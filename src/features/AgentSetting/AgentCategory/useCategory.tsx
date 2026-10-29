@@ -17,11 +17,8 @@ export const useCategory = ({ mobile }: UseCategoryOptions = {}) => {
   const cateItems: MenuProps['items'] = useMemo(
     () =>
       [
-        {
-          icon: <Icon icon={Bot} size={iconSize} />,
-          key: ChatSettingsTabs.Prompt,
-          label: t('agentTab.prompt'),
-        },
+        // Agent profile editing lives on /agent/:aid/profile. The legacy Prompt
+        // tab had no renderer in AgentSettingsContent and showed a blank panel.
         {
           icon: <Icon icon={SpeechIcon} size={iconSize} />,
           key: ChatSettingsTabs.Speaking,

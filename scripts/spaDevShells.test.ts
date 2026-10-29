@@ -54,6 +54,10 @@ describe('dev SPA shells', () => {
 
     expect(entrySrc(rootShell)).toBe(`/apps/${app}/src/entry.tsx`);
     expect(entrySrc(appShell)).toBe('/src/entry.tsx');
-    expect(rootShell.replace(`/apps/${app}/src/entry.tsx`, '/src/entry.tsx')).toBe(appShell);
+    // The root shell carries the fork's dark page colour (#1a1b1d), while the
+    // workbench app shell keeps the upstream #000; compare them apart from that.
+    expect(rootShell.replace(`/apps/${app}/src/entry.tsx`, '/src/entry.tsx')).toBe(
+      appShell.replace('background-color: #000;', 'background-color: #1a1b1d;'),
+    );
   });
 });

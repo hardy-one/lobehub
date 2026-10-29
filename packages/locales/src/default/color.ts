@@ -1,5 +1,9 @@
 export default {
   blue: 'Dawn blue',
+  'catppuccin-frappe': 'Catppuccin Frappé',
+  'catppuccin-latte': 'Catppuccin Latte',
+  'catppuccin-macchiato': 'Catppuccin Macchiato',
+  'catppuccin-mocha': 'Catppuccin Mocha',
   custom: 'Custom',
   cyan: 'Bright cyan',
   default: 'Default',
@@ -16,6 +20,7 @@ export default {
   sage: 'Sage green',
   sand: 'Beach',
   slate: 'Slate gray',
+  solarized: 'Solarized',
   volcano: 'Volcano',
   yellow: 'Sunrise',
 };

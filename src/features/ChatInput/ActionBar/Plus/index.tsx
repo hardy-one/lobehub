@@ -24,7 +24,11 @@ import { useAgentStore } from '@/store/agent';
 import { agentSelectors } from '@/store/agent/selectors';
 import { useGlobalStore } from '@/store/global';
 import { systemStatusSelectors } from '@/store/global/selectors';
-import { featureFlagsSelectors, useServerConfigStore } from '@/store/serverConfig';
+import {
+  featureFlagsSelectors,
+  serverConfigSelectors,
+  useServerConfigStore,
+} from '@/store/serverConfig';
 import { useDensityTokens } from '@/styles/density';
 import { densityTokens } from '@/styles/density.stylex';
 
@@ -39,6 +43,7 @@ import { type ActionDropdownMenuItems } from '../components/ActionDropdown';
 import { ChatInputAction } from '../components/ChatInputAction';
 import SubmenuChevron from '../components/SubmenuChevron';
 import { useControls as useKnowledgeControls } from '../Knowledge/useControls';
+import Controls from '../Params/Controls';
 import { usePopupToolsMenuItem } from './usePopupToolsMenuItem';
 import { useSkillsMenuItem } from './useSkillsMenuItem';
 import { useToolsMenuItem } from './useToolsMenuItem';
@@ -82,6 +87,21 @@ const styles = stylex.create({
     },
   },
   labelWithChip: { display: 'inline-flex', gap: '8px', alignItems: 'center' },
+  // The mobile advanced-parameters panel is rendered inside DropdownMenuHeader.
+  // Keep it inside the header's content box; the submenu owns the viewport-sized
+  // width/height and Controls.body owns the vertical scroll.
+  paramsSubmenuContent: {
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    height: '100%',
+    maxWidth: '100%',
+    minHeight: 0,
+    minWidth: 0,
+    overscrollBehavior: 'contain',
+    overflow: 'hidden',
+    width: '100%',
+  },
 });
 
 const renderActive = (label: string, active: boolean) =>
@@ -232,6 +252,7 @@ const useConversationPlusMenuItems = ({
   const { goalItems, typoItem, uploadItems } = useMessageMenuItems(close);
 
   const { enableKnowledgeBase } = useServerConfigStore(featureFlagsSelectors);
+  const isMobile = useServerConfigStore(serverConfigSelectors.isMobile);
 
   const { model, provider } = useEffectiveModel(agentId);
   const isAgentModeEnabled = useAgentStore(agentSelectors.isAgentModeEnabled);
@@ -281,13 +302,30 @@ const useConversationPlusMenuItems = ({
       skillsMenuItem,
     ];
 
-    // Formatting toolbar is always available; advanced params only when the
-    // user can configure resources.
-    const formatItems: ActionDropdownMenuItems = [
-      typoItem,
-      // Advanced parameter settings — only when resources can be configured.
-      ...(canConfigureResource
+    // Advanced parameter settings — a second-level panel inside this menu on
+    // mobile, where the working sidebar is too narrow for the form, and the
+    // working sidebar toggle on wider viewports. Only when resources can be
+    // configured.
+    const paramsItems: ActionDropdownMenuItems = canConfigureResource
+      ? isMobile
         ? [
+            {
+              children: [],
+              extra: <SubmenuChevron />,
+              header: (
+                <div
+                  className={`lobe-params-submenu-content ${stylex.props(styles.paramsSubmenuContent).className}`}
+                >
+                  <Controls variant={'sidebar'} />
+                </div>
+              ),
+              icon: Settings2Icon,
+              key: 'params',
+              label: tSetting('settingModel.params.title'),
+              type: 'submenu',
+            } as ActionDropdownMenuItems[number],
+          ]
+        : [
             {
               icon: Settings2Icon,
               key: 'params',
@@ -295,8 +333,11 @@ const useConversationPlusMenuItems = ({
               onClick: handleToggleParams,
             } as ActionDropdownMenuItems[number],
           ]
-        : []),
-    ];
+      : [];
+
+    // Formatting toolbar is always available; advanced params only when the
+    // user can configure resources.
+    const formatItems: ActionDropdownMenuItems = [typoItem, ...paramsItems];
 
     // "Add Attachments..." merges file upload with the knowledge base (libraries / files).
     // When the knowledge base is disabled there is no submenu, so Upload stays a top-level entry.
@@ -340,6 +381,7 @@ const useConversationPlusMenuItems = ({
     goalItems,
     handleToggleParams,
     isAgentModeEnabled,
+    isMobile,
     isParamsPanelActive,
     knowledgeEnabledCount,
     knowledgeFooter,
@@ -398,6 +440,7 @@ const PlusActionBase = memo<{ useItems: PlusMenuItemsHook }>(({ useItems }) => {
   const { t } = useTranslation('chat');
   const { controlHeight, iconSize } = useDensityTokens();
 
+  const isMobile = useServerConfigStore(serverConfigSelectors.isMobile);
   return (
     <ChatInputAction
       icon={PlusIcon}
@@ -407,6 +450,15 @@ const PlusActionBase = memo<{ useItems: PlusMenuItemsHook }>(({ useItems }) => {
       dropdown={{
         menu: { useItems },
         minWidth: 196,
+        popupProps: isMobile
+          ? {
+              style: {
+                maxWidth: 'calc(100vw - 32px)',
+                minWidth: 0,
+                width: 'min(320px, calc(100vw - 32px))',
+              },
+            }
+          : undefined,
         placement: 'topLeft',
       }}
     />

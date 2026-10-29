@@ -35,6 +35,12 @@ export const DEFAULT_SERVER_EXTERNAL_PACKAGES = [
   'oidc-provider',
 ];
 
+/**
+ * Directories of the SPA build whose file names carry a content hash. Only these may be cached
+ * as immutable; the rest of the entry prefix is revalidated so a deploy is picked up.
+ */
+const SPA_HASHED_DIRS = 'assets|devtools|i18n|model-bank|shiki|vendor';
+
 export function defineConfig(config: CustomNextConfig) {
   const isProd = process.env.NODE_ENV === 'production';
   const buildWithDocker = process.env.DOCKER === 'true';
@@ -153,6 +159,25 @@ export function defineConfig(config: CustomNextConfig) {
           ],
           source: '/app-icons/(.*).(png|jpe?g|gif|svg|ico|webp)',
         },
+        // The SPA build ships content-hashed files inside these directories, and only there:
+        // everything else under the entry prefix keeps its name across deploys (`sw.js`, the
+        // favicons). Marking the whole prefix immutable pinned a stale service worker for a day.
+        ...['/_spa', '/_spa-auth'].flatMap((prefix) => [
+          {
+            headers: [
+              { key: 'Cache-Control', value: 'no-cache, must-revalidate' },
+              { key: 'CDN-Cache-Control', value: 'no-cache' },
+            ],
+            source: `${prefix}/:path*`,
+          },
+          {
+            headers: [
+              { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+              { key: 'CDN-Cache-Control', value: 'public, max-age=31536000, immutable' },
+            ],
+            source: `${prefix}/:dir(${SPA_HASHED_DIRS})/:path*`,
+          },
+        ]),
         {
           headers: [
             {

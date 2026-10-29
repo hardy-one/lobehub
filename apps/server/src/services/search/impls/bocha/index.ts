@@ -97,11 +97,12 @@ export class BochaImpl implements SearchServiceImpl {
 
       const mappedResults = (bochaResponse.data.webPages.value || []).map(
         (result): UniformSearchResult => ({
+          authority: -1,
           category: 'general', // Default category
           content: result.summary || result.snippet || '', // Prioritize content, fallback to snippet
           engines: ['bocha'], // Use 'bocha' as the engine name
           parsedUrl: result.url ? new URL(result.url).hostname : '', // Basic URL parsing
-          score: 1, // Default score to 1
+          score: -1,
           title: result.name || '',
           url: result.url,
         }),

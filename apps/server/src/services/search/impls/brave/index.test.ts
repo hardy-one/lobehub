@@ -60,12 +60,13 @@ describe('BraveImpl', () => {
       expect(result.resultNumbers).toBe(2);
       expect(result.results).toHaveLength(2);
       expect(result.results[0]).toMatchObject({
+        authority: -1,
         title: 'Example Title',
         url: 'https://example.com/page',
         content: 'Example description',
         engines: ['brave'],
         category: 'general',
-        score: 1,
+        score: -1,
         parsedUrl: 'example.com',
       });
     });

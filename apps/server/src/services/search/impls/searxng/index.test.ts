@@ -21,6 +21,7 @@ describe('SearXNGImpl', () => {
 
       // Assert
       expect(results.results.length).toEqual(43);
+      expect(results.results[0]).toMatchObject({ authority: -1, score: -1 });
     });
   });
 });

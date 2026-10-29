@@ -60,13 +60,14 @@ describe('ExaImpl', () => {
       expect(result.resultNumbers).toBe(2);
       expect(result.results).toHaveLength(2);
       expect(result.results[0]).toMatchObject({
-        title: 'Example Title',
-        url: 'https://example.com/page',
+        authority: -1,
+        category: 'general',
         content: 'Example content text',
         engines: ['exa'],
-        category: 'general',
-        score: 0.95,
         parsedUrl: 'example.com',
+        score: 2.85,
+        title: 'Example Title',
+        url: 'https://example.com/page',
       });
     });
 
@@ -216,7 +217,7 @@ describe('ExaImpl', () => {
       });
     });
 
-    it('should use score 0 when result score is undefined', async () => {
+    it('should use score -1 and authority -1 when result score is undefined', async () => {
       const exaResults = [
         {
           id: 'result-1',
@@ -230,7 +231,7 @@ describe('ExaImpl', () => {
 
       const result = await impl.query('test');
 
-      expect(result.results[0].score).toBe(0);
+      expect(result.results[0]).toMatchObject({ authority: -1, score: -1 });
     });
 
     it('should use category from body for result category when news', async () => {

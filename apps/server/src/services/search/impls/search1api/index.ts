@@ -123,11 +123,12 @@ export class Search1APIImpl implements SearchServiceImpl {
           const searchService = searchParameters?.search_service;
 
           return {
+            authority: -1,
             category: 'general',
             content: result.content || result.snippet || '',
             engines: searchService ? [searchService] : [],
             parsedUrl: result.link ? new URL(result.link).hostname : '',
-            score: 1,
+            score: -1,
             title: result.title || '',
             url: result.link,
           };

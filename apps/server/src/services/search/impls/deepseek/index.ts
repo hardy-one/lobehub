@@ -7,6 +7,7 @@ import { TRPCError } from '@trpc/server';
 import debug from 'debug';
 import urlJoin from 'url-join';
 
+import { normalizeSearchAuthority } from '../../score';
 import { type SearchServiceImpl } from '../type';
 import { type DeepSeekSearchParameters, type DeepSeekSearchResponse } from './type';
 
@@ -118,13 +119,17 @@ export class DeepSeekImpl implements SearchServiceImpl {
       const deepseekResponse = (await response.json()) as DeepSeekSearchResponse;
 
       const mappedResults = (deepseekResponse.results || []).map((result): UniformSearchResult => ({
+        authority: normalizeSearchAuthority(result.authority),
         category: 'general',
         // `summary` is the longer excerpt DeepSeek prepares for model reading
         content: result.summary || result.snippet || '',
         engines: ['deepseek'],
         parsedUrl: result.url ? new URL(result.url).hostname : '',
         publishedDate: result.date || undefined,
-        score: result.rerank_score || 0,
+        score:
+          typeof result.rerank_score === 'number' && Number.isFinite(result.rerank_score)
+            ? result.rerank_score
+            : -1,
         title: result.title || '',
         url: result.url,
       }));

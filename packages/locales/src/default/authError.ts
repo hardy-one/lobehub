@@ -33,8 +33,10 @@ export default {
   'codes.ID_TOKEN_NOT_SUPPORTED': 'The ID token is not supported',
   'codes.INVALID_EMAIL': 'Invalid email format',
   'codes.INVALID_EMAIL_OR_PASSWORD': 'Incorrect email or password',
+  'codes.INVALID_INVITATION_CODE': 'The invitation code is invalid',
   'codes.INVALID_PASSWORD': 'Invalid password format',
   'codes.INVALID_TOKEN': 'Token is invalid or has expired',
+  'codes.INVITATION_CODE_REQUIRED': 'An invitation code is required to sign up',
   'codes.PASSKEY_NOT_FOUND':
     'This passkey was removed from your account. Sign in another way, then add a new one in Settings.',
   'codes.PASSWORD_TOO_LONG': 'Password is too long',

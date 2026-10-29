@@ -63,4 +63,12 @@ describe('getAuthConfig', () => {
       expect(JSON.stringify(logged.mock.calls)).not.toContain(token);
     },
   );
+
+  it('should expose the invitation codes required to sign up', async () => {
+    vi.stubEnv('AUTH_INVITATION_CODES', 'team-2026,friend-invite');
+
+    const { getAuthConfig } = await import('../auth');
+
+    expect(getAuthConfig().AUTH_INVITATION_CODES).toBe('team-2026,friend-invite');
+  });
 });

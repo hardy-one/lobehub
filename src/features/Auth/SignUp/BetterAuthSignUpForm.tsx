@@ -3,7 +3,7 @@
 import { BRANDING_NAME } from '@lobechat/business-const';
 import { Button, cssVar, Flexbox, Icon, Input, InputPassword, Text } from '@lobehub/ui';
 import { Form } from '@lobehub/ui/form';
-import { Lock, Mail } from 'lucide-react';
+import { Lock, Mail, Ticket } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -51,6 +51,7 @@ const BetterAuthSignUpForm = ({
     agreementChecked,
     businessElement,
     continueWithAgreement,
+    enableInvitationCode,
     form,
     formError,
     loading,
@@ -174,6 +175,30 @@ const BetterAuthSignUpForm = ({
             }
           />
         </Form.Field>
+
+        {enableInvitationCode && (
+          <Form.Field
+            name="invitationCode"
+            style={FIELD_STYLE}
+            validate={(value: string) => {
+              if (!value) return t('betterAuth.errors.invitationCodeRequired');
+            }}
+          >
+            <Input
+              autoComplete="off"
+              placeholder={t('betterAuth.signup.invitationCodePlaceholder')}
+              size="large"
+              prefix={
+                <Icon
+                  icon={Ticket}
+                  style={{
+                    marginInline: 6,
+                  }}
+                />
+              }
+            />
+          </Form.Field>
+        )}
 
         {businessElement && <div style={{ paddingBlockEnd: 24 }}>{businessElement}</div>}
 

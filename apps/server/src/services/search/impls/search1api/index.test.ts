@@ -90,9 +90,11 @@ describe('Search1APIImpl', () => {
     const result = await impl.query('test');
 
     expect(result.results[0]).toMatchObject({
+      authority: -1,
       content: 'Example snippet',
       engines: [],
       parsedUrl: 'example.com',
+      score: -1,
       title: 'Example result',
       url: 'https://example.com/page',
     });

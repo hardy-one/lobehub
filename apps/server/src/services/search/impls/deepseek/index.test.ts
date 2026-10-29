@@ -70,6 +70,7 @@ describe('DeepSeekImpl', () => {
     expect(result.resultNumbers).toBe(2);
     expect(result.results).toEqual([
       {
+        authority: 3,
         category: 'general',
         content: 'Longer summary for the model',
         engines: ['deepseek'],
@@ -80,16 +81,33 @@ describe('DeepSeekImpl', () => {
         url: 'https://huggingface.co/collections/deepseek-ai/deepseek-v4',
       },
       {
+        authority: -1,
         category: 'general',
         content: 'Only snippet',
         engines: ['deepseek'],
         parsedUrl: 'example.com',
         publishedDate: undefined,
-        score: 0,
+        score: -1,
         title: '',
         url: 'https://example.com/a',
       },
     ]);
+  });
+
+  it('should map missing score and authority to -1 while keeping a valid authority', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      createMockResponse({
+        results: [
+          { authority: 3, snippet: 'Has authority only', url: 'https://example.com/a' },
+          { snippet: 'Missing both', url: 'https://example.com/b' },
+        ],
+      }),
+    );
+
+    const result = await impl.query('DeepSeek V4');
+
+    expect(result.results[0]).toMatchObject({ authority: 3, score: -1 });
+    expect(result.results[1]).toMatchObject({ authority: -1, score: -1 });
   });
 
   it('should fall back to the DeepSeek model provider key', async () => {

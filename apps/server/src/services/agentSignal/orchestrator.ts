@@ -19,6 +19,7 @@ import type {
   AgentSignalExecutionContext,
   AgentSignalSourceEventInput,
 } from './emitter';
+import { resolveAgentSignalJudgeModelConfig } from './judgeModelConfig';
 import { projectAgentSignalObservability } from './observability/projector';
 import { persistAgentSignalObservability } from './observability/store';
 import type { CreateDefaultAgentSignalPoliciesOptions } from './policies';
@@ -104,14 +105,25 @@ const buildRuntimeOrchestrationResult = (
   };
 };
 
-const createPolicyOptions = (
+const createPolicyOptions = async (
   context: AgentSignalExecutionContext,
   options: ExecuteAgentSignalSourceEventOptions,
   procedurePolicyOptions: NonNullable<CreateDefaultAgentSignalPoliciesOptions['procedure']>,
-): CreateDefaultAgentSignalPoliciesOptions => {
+): Promise<CreateDefaultAgentSignalPoliciesOptions> => {
   // Nightly review writes proposal Daily Briefs in-run via the builtin review
   // serverRuntime primitive; the completion handler only writes the ideas brief.
   const policyOptions = options.policyOptions;
+
+  // The intent classifiers fire on every user message and only answer a short schema, so they
+  // read their own slot rather than following the model that generates the expertise itself.
+  let judgeModelConfig: { model: string; provider: string } | undefined;
+  if (context.db && context.userId) {
+    try {
+      judgeModelConfig = await resolveAgentSignalJudgeModelConfig(context.db, context.userId);
+    } catch {
+      // Fallback silently if settings cannot be read
+    }
+  }
 
   return {
     completion: {
@@ -155,6 +167,8 @@ const createPolicyOptions = (
     },
     feedbackDomainJudge: {
       db: context.db,
+      model: judgeModelConfig?.model,
+      provider: judgeModelConfig?.provider,
       ...policyOptions?.feedbackDomainJudge,
       userId: context.userId,
       workspaceId: context.workspaceId,
@@ -172,6 +186,8 @@ const createPolicyOptions = (
               }),
           }),
       db: context.db,
+      model: judgeModelConfig?.model,
+      provider: judgeModelConfig?.provider,
       ...policyOptions?.feedbackSatisfactionJudge,
       userId: context.userId,
       workspaceId: context.workspaceId,
@@ -196,6 +212,8 @@ const createPolicyOptions = (
     },
     skillIntentClassifier: {
       db: context.db,
+      model: judgeModelConfig?.model,
+      provider: judgeModelConfig?.provider,
       ...policyOptions?.skillIntentClassifier,
       userId: context.userId,
       workspaceId: context.workspaceId,
@@ -229,7 +247,7 @@ const executeAgentSignalSourceEventCore = async <TSourceType extends AgentSignal
     const policies =
       scenarioId === AGENT_SIGNAL_SCENARIO_IDS.selfIteration
         ? createDefaultAgentSignalPolicies(
-            createPolicyOptions(context, options, procedurePolicyOptions),
+            await createPolicyOptions(context, options, procedurePolicyOptions),
           )
         : createScenarioPolicies(scenarioId, {
             botWake: {

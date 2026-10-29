@@ -51,10 +51,14 @@ const SCREENSHOTS = (['narrow', 'wide'] as const).flatMap((formFactor) =>
 export const buildWebManifest = () =>
   manifestModule.generate({
     description: `${BRANDING_NAME} is a work-and-lifestyle space to find, build, and collaborate with agent teams that grow with you.`,
-    icons: ICON_SIZES.flatMap((sizes) => [
-      { purpose: 'any' as const, sizes, url: `/app-icons/icon-${sizes}.png` },
-      { purpose: 'maskable' as const, sizes, url: `/app-icons/icon-${sizes}.maskable.png` },
-    ]),
+    // `icon-*.maskable.png` paints ~74% of its canvas transparent, so Android's
+    // adaptive mask shows the launcher background through the icon. Only
+    // advertise the plain icons until those assets fill the safe zone.
+    icons: ICON_SIZES.map((sizes) => ({
+      purpose: 'any' as const,
+      sizes,
+      url: `/app-icons/icon-${sizes}.png`,
+    })),
     id: kebabCase(BRANDING_NAME),
     name: BRANDING_NAME,
     screenshots: BRANDING_LOGO_URL ? [] : SCREENSHOTS,

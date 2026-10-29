@@ -30,6 +30,7 @@ const SignIn = () => {
     sessionExpired,
     sentInfo,
     serverConfigInit,
+    showInvitationCode,
     setAgreementChecked,
     socialErrorProvider,
     socialLoading,
@@ -89,6 +90,7 @@ const SignIn = () => {
         serverConfigInit={serverConfigInit}
         sessionExpired={sessionExpired}
         setAgreementChecked={setAgreementChecked}
+        showInvitationCode={showInvitationCode}
         showLegacyPasskey={passkeySignIn.showLegacyPasskey}
         showPasskey={passkeySignIn.showPasskey}
         socialErrorProvider={socialErrorProvider}

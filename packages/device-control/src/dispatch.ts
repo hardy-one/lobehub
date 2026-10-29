@@ -86,6 +86,7 @@ import type {
   ListProjectSkillsParams,
   LocalFilePreviewUrlParams,
   PrepareSkillDirectoryParams,
+  ProbeHeterogeneousThinkingLevelsParams,
   ProjectDirectoryListParams,
   ProjectFileIndexParams,
   ProjectFileSearchParams,
@@ -116,6 +117,7 @@ export const DEVICE_RPC_METHODS = [
   // Remote agent CLI install or update: start in the background, then poll the job.
   'startHeterogeneousAgentCliJob',
   'getHeterogeneousAgentCliJob',
+  'probeHeterogeneousThinkingLevels',
   'getClaudeCodeQuota',
   'getCodexQuota',
   'getKimiCodeQuota',
@@ -347,6 +349,17 @@ export const executeDeviceRpc = async (
 
     case 'getHeterogeneousAgentCliJob': {
       return getAgentCliJob((params as { type: string }).type);
+    }
+
+    case 'probeHeterogeneousThinkingLevels': {
+      if (!deps.probeHeterogeneousThinkingLevels) {
+        throw new Error(
+          'This device client does not support heterogeneous agent thinking-level discovery',
+        );
+      }
+      return deps.probeHeterogeneousThinkingLevels(
+        params as ProbeHeterogeneousThinkingLevelsParams,
+      );
     }
 
     case 'getClaudeCodeQuota': {

@@ -174,4 +174,19 @@ describe('defineConfig', () => {
       expect(defineConfig({}).assetPrefix).toBe('https://assets.example.com');
     });
   });
+
+  it('revalidates the SPA entry prefix and caches only its hashed directories', async () => {
+    const headers = await defineConfig({}).headers?.();
+    const cacheControlOf = (source: string) =>
+      headers
+        ?.find((header) => header.source === source)
+        ?.headers.find((header) => header.key === 'Cache-Control')?.value;
+
+    for (const prefix of ['/_spa', '/_spa-auth']) {
+      expect(cacheControlOf(`${prefix}/:path*`)).toBe('no-cache, must-revalidate');
+      expect(
+        cacheControlOf(`${prefix}/:dir(assets|devtools|i18n|model-bank|shiki|vendor)/:path*`),
+      ).toBe('public, max-age=31536000, immutable');
+    }
+  });
 });

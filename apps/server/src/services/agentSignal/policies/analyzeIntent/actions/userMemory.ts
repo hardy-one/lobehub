@@ -69,6 +69,7 @@ export interface UserMemoryActionHandlerOptions {
     evidence?: AgentSignalFeedbackEvidence[];
     feedbackHint?: 'not_satisfied' | 'satisfied';
     memoryLanguage?: string;
+    modelConfig?: { model: string; provider: string };
     message: string;
     reason?: string;
     serializedContext?: string;
@@ -175,6 +176,7 @@ export const runMemoryActionAgent = async (
     evidence?: AgentSignalFeedbackEvidence[];
     feedbackHint?: 'not_satisfied' | 'satisfied';
     memoryLanguage?: string;
+    modelConfig?: { model: string; provider: string };
     message: string;
     reason?: string;
     serializedContext?: string;
@@ -211,6 +213,7 @@ export const runMemoryActionAgent = async (
   const pluginModel =
     options.pluginModel ?? new PluginModel(options.db, options.userId, options.workspaceId);
   const agentConfig = await agentService.getAgentConfig(input.agentId);
+  const modelConfig = input.modelConfig ?? agentConfig;
   const memoryLanguage = input.memoryLanguage ?? 'English';
 
   // Same precedence as chat (`AiAgentService.execAgent`): the agent-level memory
@@ -232,8 +235,10 @@ export const runMemoryActionAgent = async (
     };
   }
 
-  const model = LOCKED_MEMORY_WRITER_MODEL?.model ?? agentConfig?.model;
-  const provider = LOCKED_MEMORY_WRITER_MODEL?.provider ?? agentConfig?.provider;
+  const model =
+    LOCKED_MEMORY_WRITER_MODEL?.model ?? modelConfig?.model ?? agentConfig?.model;
+  const provider =
+    LOCKED_MEMORY_WRITER_MODEL?.provider ?? modelConfig?.provider ?? agentConfig?.provider;
 
   if (!agentConfig || !model || !provider) {
     return {
@@ -251,8 +256,8 @@ export const runMemoryActionAgent = async (
 
   const memoryToolsAgentConfig = {
     chatConfig: {
-      runtimeEnv: agentConfig.chatConfig?.runtimeEnv,
-      searchMode: agentConfig.chatConfig?.searchMode,
+      runtimeEnv: agentConfig?.chatConfig?.runtimeEnv,
+      searchMode: agentConfig?.chatConfig?.searchMode,
     },
     plugins: [MemoryIdentifier],
   };

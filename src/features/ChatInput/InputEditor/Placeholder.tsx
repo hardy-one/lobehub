@@ -5,6 +5,7 @@ import { memo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useAgentId } from '@/features/ChatInput/hooks/useAgentId';
+import { useServerConfigStore } from '@/store/serverConfig';
 import { useUserStore } from '@/store/user';
 import { preferenceSelectors, userGeneralSettingsSelectors } from '@/store/user/selectors';
 
@@ -25,6 +26,7 @@ const Placeholder = memo<PlaceholderProps>(
     const followUpBehavior = useUserStore(userGeneralSettingsSelectors.followUpBehavior);
     // Expanded, Cmd/Ctrl+Enter is the plain send key: nothing to send the other way.
     const offersAlternateSend = useChatInputStore((s) => !!s.resolveAlternateSend && !s.expand);
+    const mobile = useServerConfigStore((s) => s.isMobile);
     const wrapperShortcut = useCmdEnterToSend
       ? KeyEnum.Enter
       : combineKeys([KeyEnum.Mod, KeyEnum.Enter]);
@@ -64,6 +66,13 @@ const Placeholder = memo<PlaceholderProps>(
         <span>
           {t(isHeterogeneous ? 'followUpPlaceholderHeterogeneous' : 'followUpPlaceholder')}
         </span>
+      );
+    }
+
+    // Mobile sends through the send button, so a send-key hint would be wrong there.
+    if (mobile && !isHeterogeneous) {
+      return (
+        <span>{t(isAgentRuntimeMode ? 'sendPlaceholderMobile' : 'sendPlaceholderChatMobile')}</span>
       );
     }
 

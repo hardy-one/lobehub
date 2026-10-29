@@ -13,6 +13,10 @@ vi.mock('react-i18next', () => ({
   Trans: ({ i18nKey }: { i18nKey: string }) => <span>{i18nKey}</span>,
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock('@/store/serverConfig', () => ({
+  useServerConfigStore: <T,>(selector: (s: { isMobile: boolean }) => T) =>
+    selector({ isMobile: false }),
+}));
 vi.mock('@/store/user', () => ({
   useUserStore: <T,>(selector: (s: unknown) => T) => selector({}),
 }));

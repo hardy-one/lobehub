@@ -304,6 +304,45 @@ export const agentsRouter = router({
         workspaceId: ctx.workspaceId,
       });
     }),
+  /** Probe the thinking levels a heterogeneous CLI serves for one model on the executing device. */
+  probeHeterogeneousThinkingLevels: deviceProcedure
+    .input(
+      z.object({
+        args: z.array(z.string()).optional(),
+        command: z.string().optional(),
+        cwd: z.string().optional(),
+        deviceId: z.string(),
+        env: z.record(z.string(), z.string()).optional(),
+        type: z.enum([
+          'antigravity',
+          'codebuddy',
+          'codex',
+          'copilot',
+          'cursor',
+          'deepseek-harness',
+          'droid',
+          'devin',
+          'grok-build',
+          'kimi-code',
+          'opencode',
+          'pi',
+          'qoder',
+          'trae',
+        ]),
+      }),
+    )
+    .query(async ({ ctx, input }) =>
+      deviceGateway.probeHeterogeneousThinkingLevels({
+        args: input.args,
+        command: input.command,
+        cwd: input.cwd,
+        deviceId: input.deviceId,
+        env: input.env,
+        type: input.type,
+        userId: ctx.userId,
+        workspaceId: ctx.workspaceId,
+      }),
+    ),
   /**
    * Fetch an external agent's profile (title, description, avatar) from the
    * device it is installed or registered on. Used to pre-fill the creation modal.

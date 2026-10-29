@@ -33,6 +33,19 @@ describe('seoRoutes', () => {
     expect(response.headers.get('content-type')).toBe('application/manifest+json');
     const manifest = await response.json();
     expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' });
-    expect(manifest.icons).toHaveLength(4);
+    expect(manifest.icons).toHaveLength(2);
+    expect(
+      manifest.icons?.map(({ purpose, sizes }: { purpose: string; sizes: string }) => ({
+        purpose,
+        sizes,
+      })),
+    ).toEqual([
+      { purpose: 'any', sizes: '192x192' },
+      { purpose: 'any', sizes: '512x512' },
+    ]);
+    expect(manifest.color_scheme_dark).toEqual({
+      background_color: '#1a1b1d',
+      theme_color: '#1a1b1d',
+    });
   });
 });

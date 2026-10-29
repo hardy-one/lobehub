@@ -82,6 +82,7 @@ export class CoreUpdateManager {
   private idleTimer: NodeJS.Timeout | null = null;
   private gcTask: Promise<void> = Promise.resolve();
   private checkTask: Promise<void> = Promise.resolve();
+  private fullUpdatesOnly = false;
 
   constructor(app: App, options: Options = {}) {
     this.app = app;
@@ -94,9 +95,11 @@ export class CoreUpdateManager {
       this.fetchImpl(url, { ...init, signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) }),
     );
     this.builtinManifest = this.shell ? readBuiltinManifest(this.shell) : null;
-    this.activeChannel = otaChannelOf(
-      coerceStoredUpdateChannel(this.app.storeManager.get('updateChannel') ?? UPDATE_CHANNEL),
+    const updateChannel = coerceStoredUpdateChannel(
+      this.app.storeManager.get('updateChannel') ?? UPDATE_CHANNEL,
     );
+    this.fullUpdatesOnly = updateChannel === 'HARDY';
+    this.activeChannel = otaChannelOf(updateChannel === 'HARDY' ? 'stable' : updateChannel);
     this.pointer = emptyPointer(this.shell?.abi ?? '');
     this.baseDisabledReasons = [
       !this.shell && 'missing-shell',
@@ -108,9 +111,13 @@ export class CoreUpdateManager {
   }
 
   get disabledReasons() {
-    return process.platform === 'darwin' && this.activeChannel === 'stable'
-      ? [...this.baseDisabledReasons, 'macos-stable-full-updates-only']
-      : this.baseDisabledReasons;
+    return [
+      ...this.baseDisabledReasons,
+      ...(this.fullUpdatesOnly ? ['hardy-full-updates-only'] : []),
+      ...(process.platform === 'darwin' && this.activeChannel === 'stable'
+        ? ['macos-stable-full-updates-only']
+        : []),
+    ];
   }
 
   get enabled() {
@@ -193,10 +200,12 @@ export class CoreUpdateManager {
   };
 
   switchChannel = (channel: UpdateChannel) => {
-    const next = otaChannelOf(channel);
-    if (next === this.activeChannel) return;
+    const nextFullUpdatesOnly = channel === 'HARDY';
+    const next = otaChannelOf(nextFullUpdatesOnly ? 'stable' : channel);
+    if (next === this.activeChannel && nextFullUpdatesOnly === this.fullUpdatesOnly) return;
     logger.info('Core OTA channel changed', { from: this.activeChannel, to: next });
     this.activeChannel = next;
+    this.fullUpdatesOnly = nextFullUpdatesOnly;
     if (this.baseDisabledReasons.length) return;
     this.checkGeneration += 1;
     this.busy = false;

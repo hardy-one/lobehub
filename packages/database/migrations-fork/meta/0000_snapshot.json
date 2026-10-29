@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "dialect": "postgresql",
+  "enums": {},
+  "id": "1b64fbe9-9f10-47c8-a216-969c5bcaac9a",
+  "policies": {},
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "roles": {},
+  "schemas": {
+    "hardy": "hardy"
+  },
+  "sequences": {},
+  "tables": {},
+  "version": "7",
+  "views": {}
+}

@@ -87,6 +87,7 @@ const ModelSwitch = memo(() => {
       disabledReason={disabledReason}
       // A locked chip carries one tooltip that names the lock and this reason together.
       disabledReasonTooltip={interactive}
+      modelId={model}
       secondaryText={effortLabel}
       text={displayName}
       {...(interactive ? {} : { style: { cursor: 'default' } })}

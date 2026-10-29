@@ -25,6 +25,7 @@ import { createExistingUserSignUpNotifier } from '@/libs/better-auth/existing-us
 import { changeEmailUniqueness } from '@/libs/better-auth/plugins/change-email-uniqueness';
 import { deferredSessionRefresh } from '@/libs/better-auth/plugins/deferred-session-refresh';
 import { emailWhitelist } from '@/libs/better-auth/plugins/email-whitelist';
+import { invitationCode } from '@/libs/better-auth/plugins/invitation-code';
 import { createPasskeyPlugin } from '@/libs/better-auth/plugins/passkey';
 import { usernameSignIn } from '@/libs/better-auth/plugins/username-sign-in';
 import { sessionOptions } from '@/libs/better-auth/session-options';
@@ -372,6 +373,7 @@ export function defineConfig(customOptions: CustomBetterAuthOptions) {
       deferredSessionRefresh(),
       changeEmailUniqueness(),
       emailWhitelist(),
+      invitationCode(),
       expo(),
       admin(),
       // Email OTP for mobile email verification and sign-in; an email sign-in method, so off in SSO-only mode

@@ -49,7 +49,8 @@ export const chatViaMessages = async (
     })
       ? await anchorToolsInToolResults(payload, options.toolActivationPlan)
       : payload;
-  const build = (input: ChatStreamPayload) => handlePayload(input, runtime._options);
+  const build = (input: ChatStreamPayload) =>
+    handlePayload(input, { ...runtime._options, localObjectReader: runtime.localObjectReader });
   const { body: postPayload, headers } = await prepareAnthropicToolChanges(
     runtime,
     anchored,

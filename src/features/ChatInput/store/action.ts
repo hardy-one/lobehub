@@ -3,6 +3,7 @@ import { t } from 'i18next';
 import { KEY_ESCAPE_COMMAND } from 'lexical';
 import { type StateCreator } from 'zustand/vanilla';
 
+import { readEditorText } from '@/libs/editor/readEditorText';
 import { installMarketMentions, MarketMentionInstallError } from '@/services/mentionMarketInstall';
 import { useAgentStore } from '@/store/agent';
 import { fileChatSelectors, useFileStore } from '@/store/file';
@@ -86,9 +87,7 @@ export const store: CreateStore = (publicState) => (set, get) => ({
   getJSONState: () => {
     return storeInputSlots(readDocument(get().editor, 'json') as Record<string, any> | undefined);
   },
-  getMarkdownContent: () => {
-    return String(readDocument(get().editor, 'markdown', { format: false }) || '').trimEnd();
-  },
+  getMarkdownContent: () => readEditorText(get().editor),
   handleSendButton: (options) => {
     const alternate = !!options?.alternate;
     const editor = get().editor;

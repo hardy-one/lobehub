@@ -29,7 +29,9 @@ vi.mock('@/store/agent', () => ({
 vi.mock('@/store/agent/selectors', () => ({ agentSelectors: { isAgentModeEnabled: () => true } }));
 vi.mock('@/store/serverConfig', () => ({
   featureFlagsSelectors: () => ({ enableKnowledgeBase: true }),
-  useServerConfigStore: (selector: (state: object) => unknown) => selector({}),
+  serverConfigSelectors: { isMobile: (state: { isMobile?: boolean }) => state.isMobile || false },
+  useServerConfigStore: (selector: (state: { isMobile?: boolean }) => unknown) =>
+    selector({ isMobile: false }),
 }));
 
 vi.mock('../../hooks/useAgentId', () => ({ useAgentId: () => 'agt_home' }));

@@ -40,7 +40,9 @@ import {
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ModelIcon } from '@/components/LobeIcons';
 import { ICON_SIZE } from '@/const/iconSize';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { densityTokens, sidebarRow } from '@/styles/density.stylex';
 
 import { useMenuContentLifecycle } from '../useMenuContentLifecycle';
@@ -98,6 +100,7 @@ const styles = stylex.create({
     backgroundImage: { 'default': null, ':hover': 'none' },
   },
   triggerDisabled: { cursor: 'not-allowed', opacity: 0.5 },
+  triggerMobile: { gap: '3px', paddingInline: '4px' },
   triggerLabel: { whiteSpace: 'nowrap' },
 });
 
@@ -196,15 +199,26 @@ export const ModelCatalogSelector = memo<ModelCatalogSelectorProps>(
       [completeOpenChange],
     );
 
+    const isMobile = useIsMobile();
+    const isNamedModel = currentModel !== HETEROGENEOUS_AGENT_DEFAULT_SELECTION;
+
     const trigger = (
       <div
-        {...stylex.props(styles.trigger, disabled && styles.triggerDisabled)}
+        {...stylex.props(
+          styles.trigger,
+          isMobile && isNamedModel && styles.triggerMobile,
+          disabled && styles.triggerDisabled,
+        )}
         aria-label={t('heteroAgent.cliModel.ariaLabel', {
           name: agentName,
           model: resolvedModelLabel,
         })}
       >
-        <span {...stylex.props(styles.triggerLabel)}>{standaloneTriggerLabel}</span>
+        {isMobile && isNamedModel ? (
+          <ModelIcon model={currentModel} size={ICON_SIZE.lg} />
+        ) : (
+          <span {...stylex.props(styles.triggerLabel)}>{standaloneTriggerLabel}</span>
+        )}
         <Icon icon={ChevronDownIcon} />
       </div>
     );

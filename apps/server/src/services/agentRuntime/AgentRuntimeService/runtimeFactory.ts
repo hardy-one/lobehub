@@ -19,6 +19,7 @@ import { RequestTrigger } from '@lobechat/types';
 import debug from 'debug';
 
 import { AgentInboxModel } from '@/database/models/agentInbox';
+import { AiModelModel } from '@/database/models/aiModel';
 import {
   createRuntimeExecutors,
   type RuntimeExecutorContext,
@@ -248,8 +249,14 @@ const holdsMailFromOutside = async (
  * The run's context window: the one the user set on their own model row (custom
  * models exist only there), then the model card's. Undefined when neither names
  * one, which leaves the default to the token counter.
+ *
+ * The frozen `modelFacts` snapshot covers operations created with it; the live
+ * `ai_models` row read serves older operations and attempts without a matching
+ * snapshot, so a custom provider's long-window model never falls back to the
+ * 128k default.
  */
 const resolveContextWindowTokens = async (
+  deps: RuntimeFactoryDeps,
   config: AgentState['modelRuntimeConfig'],
 ): Promise<number | undefined> => {
   if (!config?.model || !config.provider) return undefined;
@@ -258,6 +265,27 @@ const resolveContextWindowTokens = async (
   if (facts?.model === config.model && facts.provider === config.provider) {
     const userWindow = facts.userModelRow?.contextWindowTokens;
     if (userWindow && userWindow > 0) return userWindow;
+  }
+
+  if (deps.serverDB && deps.userId) {
+    try {
+      const row = await new AiModelModel(
+        deps.serverDB,
+        deps.userId,
+        deps.workspaceId,
+      ).findByIdAndProvider(config.model, config.provider);
+
+      if (typeof row?.contextWindowTokens === 'number') return row.contextWindowTokens;
+    } catch (error) {
+      // A failed row read must not kill the turn; the bundled card below still
+      // yields a usable window for most models.
+      log(
+        '[contextWindowTokens] user-row lookup failed for %s:%s; falling back to the bundled card: %O',
+        config.provider,
+        config.model,
+        error,
+      );
+    }
   }
 
   return getModelPropertyWithFallback<number | undefined>(
@@ -301,7 +329,7 @@ export async function createAgentRuntime(
 ) {
   const state = agentState as AgentState | undefined;
   const modelRuntimeConfig = state?.modelRuntimeConfig;
-  const contextWindowTokens = await resolveContextWindowTokens(modelRuntimeConfig);
+  const contextWindowTokens = await resolveContextWindowTokens(deps, modelRuntimeConfig);
 
   const world = state?.world;
   const origin = state?.origin;

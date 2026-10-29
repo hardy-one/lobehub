@@ -21,6 +21,7 @@ import { runMemoryActionAgent } from '@/server/services/agentSignal/policies/ana
 import { listAgentSignalReceipts } from '@/server/services/agentSignal/services/receiptService';
 import { SkillCaptureService } from '@/server/services/agentSignal/services/skillCapture';
 import { redisSourceEventStore } from '@/server/services/agentSignal/store/adapters/redis/sourceEventStore';
+import { resolveExpertiseModelConfig } from '@/server/services/expertise/modelConfig';
 import { SkillManagementService } from '@/server/services/skillManagement';
 
 import { projectRun } from '../projection';
@@ -537,10 +538,12 @@ export const createReviewRuntimePrimitives = (
       const input = rawInput as unknown as WriteMemoryInput;
       const memoryService = createMemoryService({
         writeMemory: async ({ content, evidenceRefs, idempotencyKey }) => {
+          const modelConfig = await resolveExpertiseModelConfig(db, userId);
           const result = await runMemoryActionAgent(
             {
               agentId,
               message: content,
+              modelConfig,
               reason: `Agent Signal self-review memory candidate from ${evidenceRefs.length} evidence refs.`,
             },
             { db, userId, workspaceId },

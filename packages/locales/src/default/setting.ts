@@ -2368,13 +2368,17 @@ When I am ___, I need ___
   'systemAgent.agentMeta.modelDesc':
     'Model used to generate names, descriptions, avatars, and tags',
   'systemAgent.agentMeta.title': 'Profile Generation',
+  'systemAgent.agentSignalJudge.label': 'Model',
+  'systemAgent.agentSignalJudge.modelDesc':
+    'Model used to judge user feedback: satisfaction, domain, and skill intent. It runs on every message and must follow the structured output contract.',
+  'systemAgent.agentSignalJudge.title': 'Agent Self-Evolution Decision',
   'systemAgent.asr.modelDesc':
     'Transcribes voice messages to Claude Code and other external agents, which only accept text. Voice input for those agents stays hidden while no model is set or its provider is not enabled.',
   'systemAgent.asr.placeholder': 'Select a speech-to-text model',
   'systemAgent.asr.title': 'Voice Message Transcription',
   'systemAgent.expertise.modelDesc':
     'Model used to draft expertise domains and extract reusable experience from conversations.',
-  'systemAgent.expertise.title': 'Agent Self-Evolution',
+  'systemAgent.expertise.title': 'Agent Self-Evolution Writer',
   'systemAgent.fileEmbedding.modelDesc': 'Embeds file chunks and knowledge base search queries',
   'systemAgent.fileEmbedding.precedence':
     'In your personal space, this choice overrides the deployment default. System recommended uses DEFAULT_FILES_CONFIG or the built-in default.',

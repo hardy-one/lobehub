@@ -24,7 +24,8 @@ vi.mock('@/modules/updater/configs', () => ({
   BUILD_CHANNEL: 'stable',
   UPDATE_CHANNEL: 'stable',
   UPDATE_SERVER_URL: 'https://updates.test/stable',
-  coerceStoredUpdateChannel: (channel?: string) => (channel === 'canary' ? 'canary' : 'stable'),
+  coerceStoredUpdateChannel: (channel?: string) =>
+    channel === 'canary' ? 'canary' : channel === 'HARDY' ? 'HARDY' : 'stable',
 }));
 vi.mock('@/modules/cliEmbedding', () => ({
   CLI_POINTER_ABI: 'cli-host-api-1',
@@ -387,5 +388,21 @@ describe('CliUpdateManager', () => {
     expect(manager.getStatus().disabledReasons).toContain('missing-shell');
     expect(await manager.checkForUpdates()).toBeUndefined();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stays disabled on HARDY and re-enables when switching back to stable', async () => {
+    const manager = await loadManager({ channel: 'HARDY' });
+    expect(manager.getStatus().enabled).toBe(false);
+    expect(manager.getStatus().disabledReasons).toContain('hardy-full-updates-only');
+    expect(await manager.checkForUpdates()).toBeUndefined();
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    manager.switchChannel('stable');
+    expect(manager.getStatus().enabled).toBe(true);
+    expect(manager.getStatus().disabledReasons).not.toContain('hardy-full-updates-only');
+
+    manager.switchChannel('HARDY');
+    expect(manager.getStatus().enabled).toBe(false);
+    expect(manager.getStatus().disabledReasons).toContain('hardy-full-updates-only');
   });
 });

@@ -1,3 +1,4 @@
+import { LOBE_USER_AGENT } from '@lobechat/const';
 import debug from 'debug';
 import type OpenAI from 'openai';
 
@@ -75,6 +76,23 @@ export type {
 } from './factoryOptions';
 export { CHAT_MODELS_BLOCK_LIST } from './models';
 
+// The SDK names itself after `this.constructor.name`, which a minified build leaves a single
+// letter, so the request would introduce LobeHub as `k/JS …`. Every OpenAI-compatible call —
+// chat, embeddings and background analysis — goes through these clients, so the default
+// belongs here. A provider that names its own agent keeps its value.
+const withLobeUserAgent = <T extends Record<string, any>>(
+  options: T,
+): Omit<T, 'defaultHeaders'> & { defaultHeaders: Record<string, string> } => {
+  const { defaultHeaders, ...rest } = options;
+
+  return Object.assign(rest, {
+    defaultHeaders: {
+      'User-Agent': LOBE_USER_AGENT,
+      ...(defaultHeaders as Record<string, string>),
+    },
+  });
+};
+
 export const createOpenAICompatibleRuntime = <T extends Record<string, any> = any>(
   factory: OpenAICompatibleFactoryOptions<T>,
 ) => {
@@ -131,7 +149,7 @@ export const createOpenAICompatibleRuntime = <T extends Record<string, any> = an
 
       if (!apiKey) throw AgentRuntimeError.createError(ErrorType?.invalidAPIKey);
 
-      const initOptions = { apiKey, baseURL, ...constructorOptions, ...res };
+      const initOptions = withLobeUserAgent({ apiKey, baseURL, ...constructorOptions, ...res });
 
       // if the custom client is provided, use it as client
       if (customClient?.createClient) {
@@ -303,12 +321,12 @@ export const createOpenAICompatibleRuntime = <T extends Record<string, any> = an
         baseURL: targetBaseURL,
       } as ConstructorOptions<T>;
 
-      const initOptions = {
+      const initOptions = withLobeUserAgent({
         apiKey: sanitizedApiKey,
         baseURL: targetBaseURL,
         ...constructorOptions,
         ...restOptions,
-      } as ConstructorOptions<T> & Record<string, any>;
+      }) as ConstructorOptions<T> & Record<string, any>;
 
       this._options = nextOptions;
 

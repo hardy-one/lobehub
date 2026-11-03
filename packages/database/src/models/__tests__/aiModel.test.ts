@@ -240,6 +240,23 @@ describe('AiModelModel', () => {
       });
     });
 
+    it('should store the manual ability marker only when the caller sends one', async () => {
+      const { id } = await aiProviderModel.create({ id: 'claude-x', providerId: 'anthropic' });
+
+      // A plain abilities write (a refresh carrying gateway values) must not claim the
+      // values as the user's choice.
+      await aiProviderModel.update(id, 'anthropic', { abilities: { functionCall: true } });
+      expect((await aiProviderModel.findById(id))?.settings?.manualAbilities).toBeUndefined();
+
+      await aiProviderModel.update(id, 'anthropic', {
+        abilities: { functionCall: true, vision: false },
+        settings: { manualAbilities: { vision: false } },
+      });
+      expect((await aiProviderModel.findById(id))?.settings?.manualAbilities).toEqual({
+        vision: false,
+      });
+    });
+
     it('should merge config instead of replacing it, preserving chatConfig', async () => {
       const { id } = await aiProviderModel.create({ id: 'gpt-5.6-sol', providerId: 'azure' });
       await aiProviderModel.updateModelReasoningConfig(id, 'azure', {

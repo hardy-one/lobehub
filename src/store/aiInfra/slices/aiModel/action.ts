@@ -7,6 +7,7 @@ import type {
   AiProviderModelListItem,
   CreateAiModelParams,
   EnabledAiModel,
+  ModelAbilities,
   ToggleAiModelEnableParams,
   UpdateAiModelParams,
 } from 'model-bank';
@@ -32,6 +33,28 @@ import { aiModelSelectors } from './selectors';
 import { deduplicateRemoteModels } from './utils';
 
 const MAX_DUPLICATE_MODEL_IDS_IN_WARNING = 3;
+
+/**
+ * The abilities whose value differs from the row already stored — what the user changed by
+ * hand in this save. A missing ability means "off", so a key present before and absent now
+ * is a change to `false`; keys that were never set and still are not stay out of the set.
+ */
+const changedAbilities = (
+  previous: ModelAbilities | undefined,
+  next: ModelAbilities | undefined,
+): ModelAbilities | undefined => {
+  if (!next) return undefined;
+
+  const read = (abilities: ModelAbilities | undefined, key: string) =>
+    Boolean((abilities as Record<string, boolean | undefined> | undefined)?.[key]);
+
+  const keys = new Set([...Object.keys(previous ?? {}), ...Object.keys(next)]);
+  const changed = [...keys]
+    .filter((key) => read(previous, key) !== read(next, key))
+    .map((key): [string, boolean] => [key, read(next, key)]);
+
+  return changed.length > 0 ? (Object.fromEntries(changed) as ModelAbilities) : undefined;
+};
 
 /**
  * The effort picker, the chat input loader and the sub-agent controls can all
@@ -172,31 +195,64 @@ export class AiModelActionImpl {
         const isCustom = existingModel?.source === 'custom';
 
         const hasAnyAbility =
-          model.files ||
-          model.functionCall ||
-          model.imageOutput ||
-          model.reasoning ||
-          model.search ||
-          model.video ||
-          model.vision;
+          model.files !== undefined ||
+          model.functionCall !== undefined ||
+          model.imageOutput !== undefined ||
+          model.reasoning !== undefined ||
+          model.search !== undefined ||
+          model.video !== undefined ||
+          model.vision !== undefined;
 
         const remoteAbilities = hasAnyAbility
-          ? {
-              files: model.files,
-              functionCall: model.functionCall,
-              imageOutput: model.imageOutput,
-              reasoning: model.reasoning,
-              search: model.search,
-              video: model.video,
-              vision: model.vision,
-            }
+          ? Object.fromEntries(
+              Object.entries({
+                files: model.files,
+                functionCall: model.functionCall,
+                imageOutput: model.imageOutput,
+                reasoning: model.reasoning,
+                search: model.search,
+                video: model.video,
+                vision: model.vision,
+              }).filter(([, ability]) => ability !== undefined),
+            )
           : undefined;
+
+        // Legacy rows have no manualAbilities marker; their persisted values are treated as
+        // user choices so a refresh cannot silently overwrite them.
+        const manualAbilities =
+          existingModel?.settings?.manualAbilities ?? existingModel?.abilities;
+
+        // Field by field: what the user set by hand wins, then what the pull came back with,
+        // then the row as it was. A key missing from the manual set must not turn into
+        // `undefined` here, which would drop the pulled value.
+        const mergedAbilities = (() => {
+          const keys = new Set([
+            ...Object.keys(existingModel?.abilities ?? {}),
+            ...Object.keys(remoteAbilities ?? {}),
+            ...Object.keys(manualAbilities ?? {}),
+          ]);
+          if (keys.size === 0) return undefined;
+
+          return Object.fromEntries(
+            [...keys].flatMap((key): [string, boolean][] => {
+              const manual = manualAbilities?.[key as keyof typeof manualAbilities];
+              if (manual !== undefined) return [[key, manual]];
+
+              const remote = remoteAbilities?.[key];
+              if (remote !== undefined) return [[key, remote]];
+
+              const current =
+                existingModel?.abilities?.[key as keyof typeof existingModel.abilities];
+              return current === undefined ? [] : [[key, current]];
+            }),
+          );
+        })();
 
         // Priority during fetch action: model-bank (in model) > custom (existing) > remote
         // model contains model-bank metadata when known; if custom model has properties, preserve them
         return {
           ...model,
-          abilities: (isCustom ? existingModel?.abilities : undefined) ?? remoteAbilities,
+          abilities: isCustom ? existingModel?.abilities : mergedAbilities,
           contextWindowTokens:
             model.contextWindowTokens ??
             (isCustom ? existingModel?.contextWindowTokens : undefined),
@@ -487,7 +543,15 @@ export class AiModelActionImpl {
     providerId: string,
     data: UpdateAiModelParams,
   ): Promise<void> => {
-    await aiModelService.updateAiModel(id, providerId, data);
+    // The config form submits every ability the model has, not just the ones the user
+    // touched. Record only the differences so a refresh can still move the rest.
+    const previous = this.#get().aiModelListMap[providerId]?.find((model) => model.id === id);
+    const manualAbilities = changedAbilities(previous?.abilities, data.abilities);
+
+    await aiModelService.updateAiModel(id, providerId, {
+      ...data,
+      ...(manualAbilities ? { settings: { ...data.settings, manualAbilities } } : {}),
+    });
     await this.#get().refreshAiModelList();
   };
 

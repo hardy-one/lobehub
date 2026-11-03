@@ -248,6 +248,9 @@ export class AiModelModel {
   };
 
   update = async (id: string, providerId: string, value: Partial<AiModelSelectItem>) => {
+    // `settings.manualAbilities` records which abilities the user set by hand, so only the
+    // caller that knows the previous row may send it. Stamping every ability a save carries
+    // would pin values the user never touched and freeze them against later refreshes.
     const normalizedValue = this.normalizeAiModelValues(value);
 
     const set: Record<string, unknown> = { ...normalizedValue };

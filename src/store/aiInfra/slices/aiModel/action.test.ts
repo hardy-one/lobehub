@@ -477,6 +477,52 @@ describe('AiModelAction', () => {
       });
     });
 
+    it('should preserve manually configured abilities while filling unset abilities from remote data', async () => {
+      const mockRemoteModels = [
+        {
+          functionCall: false,
+          id: 'remote-1',
+          search: false,
+          type: 'chat',
+          vision: true,
+        },
+      ];
+
+      act(() => {
+        useStore.setState({
+          aiModelListMap: {
+            'test-provider': [
+              {
+                abilities: { functionCall: true, search: true },
+                enabled: true,
+                id: 'remote-1',
+                settings: { manualAbilities: { functionCall: true, search: true } },
+                source: 'remote',
+                type: 'chat',
+              },
+            ],
+          },
+        });
+      });
+
+      const { result } = renderHook(() => useStore());
+      const batchUpdateSpy = vi
+        .spyOn(aiModelService, 'batchUpdateAiModels')
+        .mockResolvedValue(undefined as any);
+
+      vi.resetModules();
+      vi.doMock('@/services/models', () => ({
+        modelsService: { getModels: vi.fn().mockResolvedValue(mockRemoteModels) },
+      }));
+
+      await act(async () => {
+        await result.current.fetchRemoteModelList('test-provider');
+      });
+
+      const fetched = batchUpdateSpy.mock.calls[0][1][0];
+      expect(fetched.abilities).toEqual({ functionCall: true, search: true, vision: true });
+    });
+
     it('should not update if remote service returns no data', async () => {
       const { result } = renderHook(() => useStore());
       const batchUpdateSpy = vi
@@ -706,6 +752,58 @@ describe('AiModelAction', () => {
 
       expect(serviceSpy).toHaveBeenCalledWith('model-1', 'test-provider', updateData);
       expect(refreshSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('updateAiModelsConfig manual abilities', () => {
+    const seedModel = (abilities: Record<string, boolean>) =>
+      act(() => {
+        useStore.setState({
+          aiModelListMap: {
+            'test-provider': [
+              { abilities, enabled: true, id: 'model-1', source: 'remote', type: 'chat' } as any,
+            ],
+          },
+        });
+      });
+
+    it('records only the abilities the save actually changed', async () => {
+      seedModel({ functionCall: true, vision: true });
+      const { result } = renderHook(() => useStore());
+      vi.spyOn(result.current, 'refreshAiModelList').mockResolvedValue(undefined);
+      const serviceSpy = vi
+        .spyOn(aiModelService, 'updateAiModel')
+        .mockResolvedValue(undefined as any);
+
+      await act(async () => {
+        await result.current.updateAiModelsConfig('model-1', 'test-provider', {
+          abilities: { functionCall: true, vision: true },
+          enabled: true,
+        } as any);
+      });
+
+      // Nothing changed by hand, so a later refresh is still allowed to move both abilities.
+      expect(serviceSpy.mock.calls[0][2]).not.toHaveProperty('settings.manualAbilities');
+    });
+
+    it('records the ability the user switched and nothing else', async () => {
+      seedModel({ functionCall: true, vision: true });
+      const { result } = renderHook(() => useStore());
+      vi.spyOn(result.current, 'refreshAiModelList').mockResolvedValue(undefined);
+      const serviceSpy = vi
+        .spyOn(aiModelService, 'updateAiModel')
+        .mockResolvedValue(undefined as any);
+
+      await act(async () => {
+        await result.current.updateAiModelsConfig('model-1', 'test-provider', {
+          abilities: { functionCall: true },
+          enabled: true,
+        } as any);
+      });
+
+      expect(serviceSpy.mock.calls[0][2]).toHaveProperty('settings.manualAbilities', {
+        vision: false,
+      });
     });
   });
 

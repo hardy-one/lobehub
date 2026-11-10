@@ -841,7 +841,7 @@ describe('createAnthropicCompatibleRuntime', () => {
     const messagesCreate = vi.fn().mockResolvedValue({ content: [] });
     const Runtime = createAnthropicCompatibleRuntime({
       chatCompletion: {
-        handlePayload: buildDefaultAnthropicPayload,
+        handlePayload: (payload) => buildDefaultAnthropicPayload(payload),
       },
       customClient: createCustomClientConfig(messagesCreate),
       provider: 'test-provider',

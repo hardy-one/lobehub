@@ -158,6 +158,159 @@ describe('the model list magpie serves', () => {
     expect(cards[0]).not.toHaveProperty('vision', true);
   });
 
+  it('takes the other modalities magpie lists, sound and video among them', async () => {
+    const cards = await load([
+      model({
+        id: 'google/gemini-omni-3',
+        modalities: { input: ['text', 'image', 'audio', 'video'], output: ['text', 'image'] },
+      }),
+    ]);
+
+    expect(cards[0]).toMatchObject({ audio: true, imageOutput: true, video: true, vision: true });
+  });
+
+  it('reads a modality magpie leaves out as one the model does not have', async () => {
+    const cards = await load([
+      model({ id: 'openai/gpt-5.6-sol', modalities: { input: ['text', 'image'] } }),
+    ]);
+
+    expect(cards[0].audio).toBe(false);
+    expect(cards[0].video).toBe(false);
+  });
+
+  it('leaves sound unsaid when magpie lists no modalities', async () => {
+    const cards = await load([model({ id: 'openai/gpt-5.6-sol' })]);
+
+    expect(cards[0].audio).toBeUndefined();
+  });
+
+  it('reads magpie’s price, USD a token, as the USD a million model-bank prices in', async () => {
+    const cards = await load([
+      model({
+        id: 'openai/gpt-5.6-sol',
+        pricing: {
+          completion: '0.00001',
+          input_cache_read: '0.0000001',
+          input_cache_write: '0.00000125',
+          prompt: '0.000003',
+        },
+      }),
+    ]);
+
+    expect(cards[0].pricing).toEqual({
+      currency: 'USD',
+      units: [
+        { name: 'textInput', rate: 3, strategy: 'fixed', unit: 'millionTokens' },
+        { name: 'textOutput', rate: 10, strategy: 'fixed', unit: 'millionTokens' },
+        { name: 'textInput_cacheRead', rate: 0.1, strategy: 'fixed', unit: 'millionTokens' },
+        { name: 'textInput_cacheWrite', rate: 1.25, strategy: 'fixed', unit: 'millionTokens' },
+      ],
+    });
+  });
+
+  it('takes magpie’s price over model-bank’s, which is what the gateway bills', async () => {
+    const cards = await load([
+      model({ id: 'openai/gpt-5.6-sol', pricing: { completion: '0.00001', prompt: '0.000003' } }),
+    ]);
+
+    expect(cards[0].pricing?.units).toEqual([
+      { name: 'textInput', rate: 3, strategy: 'fixed', unit: 'millionTokens' },
+      { name: 'textOutput', rate: 10, strategy: 'fixed', unit: 'millionTokens' },
+    ]);
+  });
+
+  it('keeps model-bank’s price when magpie gives none', async () => {
+    const cards = await load([model({ id: 'openai/gpt-5.6-sol' })]);
+
+    expect(cards[0].pricing?.units?.length).toBeGreaterThan(0);
+  });
+
+  it('reads magpie’s own price by the tier it names, what a request that size costs whole', async () => {
+    const cards = await load([
+      model({
+        id: 'openai/gpt-6-luna',
+        magpie_price: { input: 0.1, output: 0.5, tiers: [{ above: 272_000, input: 0.2 }] },
+      }),
+    ]);
+
+    expect(cards[0].pricing).toEqual({
+      currency: 'USD',
+      units: [
+        {
+          mode: 'volume',
+          name: 'textInput',
+          strategy: 'tiered',
+          tiers: [
+            { rate: 0.1, upTo: 272_000 },
+            { rate: 0.2, upTo: 'infinity' },
+          ],
+          unit: 'millionTokens',
+        },
+        {
+          mode: 'volume',
+          name: 'textOutput',
+          strategy: 'tiered',
+          tiers: [
+            { rate: 0.5, upTo: 272_000 },
+            // a tier naming no price for this one keeps the price below it
+            { rate: 0.5, upTo: 'infinity' },
+          ],
+          unit: 'millionTokens',
+        },
+      ],
+    });
+  });
+
+  it('reads magpie’s own price flat when it names no tier', async () => {
+    const cards = await load([
+      model({ id: 'openai/gpt-5.6-sol', magpie_price: { input: 3, output: 10 } }),
+    ]);
+
+    expect(cards[0].pricing?.units).toEqual([
+      { name: 'textInput', rate: 3, strategy: 'fixed', unit: 'millionTokens' },
+      { name: 'textOutput', rate: 10, strategy: 'fixed', unit: 'millionTokens' },
+    ]);
+  });
+
+  it('takes magpie’s own price over the same price a token', async () => {
+    const cards = await load([
+      model({
+        id: 'openai/gpt-5.6-sol',
+        magpie_price: { input: 3, output: 10 },
+        pricing: { completion: '0.00001', prompt: '0.000001' },
+      }),
+    ]);
+
+    expect(cards[0].pricing?.units).toEqual([
+      { name: 'textInput', rate: 3, strategy: 'fixed', unit: 'millionTokens' },
+      { name: 'textOutput', rate: 10, strategy: 'fixed', unit: 'millionTokens' },
+    ]);
+  });
+
+  it('reads search from either way magpie says the model searches', async () => {
+    const cards = await load([
+      model({ id: 'openai/gpt-5.6-sol', web_search: 'native' }),
+      model({ id: 'workbuddy/kimi-k3-1', web_search: 'magpie' }),
+    ]);
+
+    expect(cards.map((c) => c.search)).toEqual([true, true]);
+  });
+
+  it('leaves search to model-bank when magpie says nothing', async () => {
+    const cards = await load([model({ id: 'workbuddy/kimi-k3-1' })]);
+
+    expect(cards[0].search).not.toBe(true);
+  });
+
+  it('leaves search off a model magpie lists only to embed', async () => {
+    const cards = await load([
+      model({ id: 'chatanywhere/text-embedding-3-small', web_search: 'magpie' }),
+    ]);
+
+    expect(cards[0].type).toBe('embedding');
+    expect(cards[0].search).not.toBe(true);
+  });
+
   it('takes the reasoning levels magpie kept', async () => {
     const cards = await load([
       model({ id: 'openai/gpt-5.6-sol', reasoning_levels: ['low', 'high'] }),
@@ -181,7 +334,34 @@ describe('the model list magpie serves', () => {
     expect(cards[0].reasoning).toBe(false);
   });
 
-  it('reads tool calls from model-bank, which is the only one that says', async () => {
+  it('reads tool calls from magpie, which answers for every model it serves', async () => {
+    const cards = await load([
+      // A group of the user's own: model-bank never saw the name, so nothing
+      // else on the id would say the model takes tool calls.
+      model({ id: 'group/my-fastest', tool_call: true }),
+    ]);
+
+    expect(cards[0].functionCall).toBe(true);
+  });
+
+  it('reads the params magpie accepts when it gives no flag', async () => {
+    const cards = await load([
+      model({ id: 'group/my-fastest', supported_parameters: ['tools', 'tool_choice'] }),
+    ]);
+
+    expect(cards[0].functionCall).toBe(true);
+  });
+
+  it('keeps a model magpie reports without tool calls off, model-bank notwithstanding', async () => {
+    const cards = await load([
+      // model-bank says kimi-k3 takes tool calls; magpie says this one does not.
+      model({ id: 'moonshot/kimi-k3', tool_call: false }),
+    ]);
+
+    expect(cards[0].functionCall).toBe(false);
+  });
+
+  it('reads tool calls from model-bank when magpie says nothing', async () => {
     const cards = await load([model({ context_length: 1_000_000, id: 'moonshot/kimi-k3' })]);
 
     expect(cards[0].functionCall).toBe(true);
@@ -205,6 +385,31 @@ describe('the model list magpie serves', () => {
     const cards = await load([model({ id: 'somelab/experimental-llm-v0' })]);
 
     expect(cards[0].settings).toBeUndefined();
+  });
+
+  it('offers the gateway’s own levels when model-bank has no card for the model', async () => {
+    const cards = await load([
+      model({ id: 'somelab/experimental-llm-v0', reasoning_levels: ['low', 'high', 'max'] }),
+    ]);
+
+    // Nothing else in this deployment knows which strengths the model accepts, so the
+    // gateway's list is the only one the settings page can offer.
+    expect(cards[0].settings?.reasoningEffort).toEqual({ levels: ['low', 'high', 'max'] });
+  });
+
+  it('reads the gateway’s level objects and drops levels LobeHub does not know', async () => {
+    const cards = await load([
+      model({
+        id: 'somelab/experimental-llm-v0',
+        supported_reasoning_levels: [
+          { effort: 'high' },
+          { effort: 'turbo' },
+          { effort: 'low' },
+        ],
+      }),
+    ]);
+
+    expect(cards[0].settings?.reasoningEffort).toEqual({ levels: ['low', 'high'] });
   });
 
   it('offers no thinking strength once the user turned thinking off in magpie', async () => {
@@ -325,5 +530,108 @@ describe('the model list magpie serves', () => {
     await load([model({ id: 'openai/gpt-5.6-sol' })]);
 
     expect(listModels).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the list for the models an agent’s list never carries', async () => {
+    await load([model({ id: 'openai/gpt-5.6-sol' })]);
+
+    const headers = listModels.mock.calls[0][0].headers;
+
+    expect(headers).toMatchObject({
+      'X-Magpie-Deciders': '1',
+      'X-Magpie-Drawers': '1',
+      'X-Magpie-Prices': '1',
+      'X-Magpie-Videomakers': '1',
+    });
+  });
+
+  it('files a drawer model as an image model, with a prompt to draw from', async () => {
+    const cards = await load([
+      model({
+        id: 'qwen-token-plan/qwen-image-3.0-pro',
+        kind: 'image',
+        modalities: { input: ['text'], output: ['image'] },
+      }),
+    ]);
+
+    expect(cards[0].type).toBe('image');
+    expect(cards[0].parameters).toBeDefined();
+  });
+
+  it('reads every tier magpie names, not just the first boundary', async () => {
+    const cards = await load([
+      model({
+        id: 'openai/gpt-6-astra',
+        magpie_price: {
+          input: 0.1,
+          output: 0.5,
+          tiers: [
+            { above: 272_000, input: 0.2 },
+            { above: 1_000_000, input: 0.4 },
+          ],
+        },
+      }),
+    ]);
+
+    expect(cards[0].pricing?.units?.[0]).toEqual({
+      mode: 'volume',
+      name: 'textInput',
+      strategy: 'tiered',
+      tiers: [
+        { rate: 0.1, upTo: 272_000 },
+        { rate: 0.2, upTo: 1_000_000 },
+        { rate: 0.4, upTo: 'infinity' },
+      ],
+      unit: 'millionTokens',
+    });
+  });
+
+  it('files a video and a decision row by the kind magpie names', async () => {
+    const cards = await load([
+      model({
+        id: 'grok/grok-imagine-video',
+        kind: 'video',
+        modalities: { input: ['text'], output: ['video'] },
+      }),
+      model({ id: 'opencode-zen/jev-1.13-free', kind: 'decision' }),
+    ]);
+
+    expect(cards.map((c) => [c.id, c.type])).toEqual([
+      ['grok/grok-imagine-video', 'video'],
+      ['opencode-zen/jev-1.13-free', 'decision'],
+    ]);
+  });
+
+  const chatAndDrawerRows = () => [
+    model({
+      display_name: 'GPT Image 2',
+      id: 'sapi-2/gpt-image-2',
+      modalities: { input: ['text', 'image'], output: ['text'] },
+    }),
+    model({
+      display_name: 'gpt-image-2',
+      id: 'sapi-2/gpt-image-2',
+      kind: 'image',
+      modalities: { input: ['text'], output: ['image'] },
+    }),
+  ];
+
+  it('keeps one card for a model listed as chat and as a drawer, as a chat that draws', async () => {
+    const cards = await load(chatAndDrawerRows());
+
+    expect(cards).toHaveLength(1);
+    // Staying a chat model keeps it in the conversation model list; `imageOutput` is what lets
+    // the same card draw there instead of hiding it behind a separate image entry.
+    expect(cards[0]).toMatchObject({ imageOutput: true, type: 'chat' });
+    expect(cards[0].vision).toBe(true);
+  });
+
+  it('keeps the chat card whichever order the gateway lists the two rows in', async () => {
+    const [chat, drawer] = chatAndDrawerRows();
+    const cards = await load([drawer, chat]);
+
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ imageOutput: true, type: 'chat' });
+    expect(cards[0].vision).toBe(true);
   });
 });

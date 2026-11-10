@@ -1,6 +1,16 @@
 import { CURRENT_VERSION } from '@lobechat/const';
 import type { ChatModelCard } from '@lobechat/types';
-import { loadModels, ModelProvider } from 'model-bank';
+import {
+  type AiModelType,
+  CHAT_MODEL_IMAGE_GENERATION_PARAMS,
+  createReasoningEffortSettings,
+  loadModels,
+  ModelProvider,
+  type Pricing,
+  type PricingUnitName,
+  REASONING_EFFORT_LEVELS,
+  type ReasoningEffortLevel,
+} from 'model-bank';
 import OpenAI from 'openai';
 
 import type { OpenAICompatibleFactoryOptions } from '../../core/openaiCompatible';
@@ -8,6 +18,25 @@ import { createOpenAICompatibleRuntime } from '../../core/openaiCompatible';
 import { processMultiProviderModelList } from '../../utils/modelParse';
 
 type ModelSettings = NonNullable<ChatModelCard['settings']>;
+
+/** magpie's own price for one model, USD a million tokens, with its tiers. */
+interface MagpiePrice {
+  cache_read?: number;
+  cache_write?: number;
+  input?: number;
+  output?: number;
+  /**
+   * What a request costs whole once its input goes over `above`, lowest first:
+   * OpenAI's gpt-6-astra is 2× input and cache above 272K.
+   */
+  tiers?: Array<{
+    above: number;
+    cache_read?: number;
+    cache_write?: number;
+    input?: number;
+    output?: number;
+  }>;
+}
 
 /**
  * One row of magpie's `GET /v1/models`.
@@ -18,17 +47,29 @@ type ModelSettings = NonNullable<ChatModelCard['settings']>;
  *
  * The specs magpie can rewrite belong to magpie. Its window and reply limit
  * come from the vendor's list or models.dev and then from what the user set;
- * whether it takes images and which reasoning levels it has are the user's to
- * override too. Everything magpie neither lists nor rewrites is read from
- * model-bank.
+ * which modalities a model takes and gives, what it costs and which reasoning
+ * levels it has are the user's to override too. Everything magpie neither lists
+ * nor rewrites is read from model-bank.
  */
 interface MagpieModelCard {
   context_length?: number;
   /** The user's name for the model, else the vendor's. */
   display_name?: string;
   id: string;
+  /**
+   * Set only on the rows magpie adds for the kind headers it was asked with:
+   * `image` for its drawing models, `video` for its video models, `decision`
+   * for those it answers at `/v1/systemone`. A chat row never carries one.
+   */
+  kind?: string;
   /** The model's name as magpie's own lists label it, `· provider` and all. */
   magpie_label?: string;
+  /**
+   * The same price as `pricing`, USD a million tokens, given when the list was
+   * asked for it with `X-Magpie-Prices`: `pricing` is that price a token, and
+   * only this one says what a request over a tier's input size costs.
+   */
+  magpie_price?: MagpiePrice;
   max_input_tokens?: number;
   max_output_tokens?: number;
   modalities?: {
@@ -42,7 +83,17 @@ interface MagpieModelCard {
   /** A model thinks when it has levels, or says so. */
   reasoning?: boolean;
   reasoning_levels?: string[];
+  /** Whether the model takes tool calls, which magpie reports for every model it serves. */
+  supported_parameters?: string[];
   supported_reasoning_levels?: { effort: string }[];
+  tool_call?: boolean;
+  /**
+   * How the model searches the web, given when the list was asked with
+   * `X-Magpie-Drawers`: `native` for the vendor searching in its own answer,
+   * `magpie` for the gateway searching on the model's behalf. Left out when
+   * the model cannot search at all.
+   */
+  web_search?: string;
 }
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:3425';
@@ -107,19 +158,36 @@ const findKnownModel = (
 ): any | undefined => byId.get(id) ?? index.get(magpieModelKey(id));
 
 /**
+ * magpie's own answer on tool calls for one model, when it gave one: its
+ * `tool_call` flag, else the `tools` it names among the params it accepts.
+ *
+ * A gateway that says nothing is no answer, not `false`, since the model-bank
+ * entry then decides the same way it does for the specs magpie leaves unsaid.
+ */
+const takesToolCalls = (model: MagpieModelCard): boolean | undefined => {
+  if (typeof model.tool_call === 'boolean') return model.tool_call;
+  if (model.supported_parameters) return model.supported_parameters.includes('tools');
+
+  return undefined;
+};
+
+/**
  * magpie's own fields for one model, laid over model-bank's.
  *
  * Only what magpie can rewrite is written here, since a field this card hands
- * over wins over model-bank's. Tool calls are left to model-bank alone: magpie's
- * list says nothing of them, and `false` would turn a model's tool calls off.
+ * over wins over model-bank's. Tool calls are among them, and the one that used
+ * to be missing: a routing group or an alias whose name model-bank never saw has
+ * nothing else to say it takes them, so it was listed with tool calls off.
  */
 const fromMagpie = (model: MagpieModelCard): Partial<ChatModelCard> => {
   const contextWindow = model.context_length ?? model.max_input_tokens;
 
-  // magpie answers what a model takes; saying nothing is no answer, not `false`.
-  const takesImages = model.modalities?.input
-    ? model.modalities.input.includes('image')
-    : undefined;
+  // magpie answers what a model takes and gives; saying nothing is no answer,
+  // not `false`.
+  const takes = (kind: string) =>
+    model.modalities?.input ? model.modalities.input.includes(kind) : undefined;
+  const gives = (kind: string) =>
+    model.modalities?.output ? model.modalities.output.includes(kind) : undefined;
 
   // A model thinks when magpie says so, or when it kept reasoning levels for it.
   // Its `false` is the user switching reasoning off, which must survive rather
@@ -128,13 +196,137 @@ const fromMagpie = (model: MagpieModelCard): Partial<ChatModelCard> => {
   const thinks =
     model.reasoning === undefined ? (levels?.length ? true : undefined) : model.reasoning;
 
+  const vision = takes('image');
+  const audio = takes('audio');
+  const video = takes('video');
+  const imageOutput = gives('image');
+  const pricing = pricingFromMagpiePrice(model.magpie_price) ?? pricingOf(model.pricing);
+  const toolCalls = takesToolCalls(model);
+  // magpie names how a model searches, `native` in the vendor's own answer or
+  // `magpie` on the gateway's behalf, and says nothing at all when it cannot.
+  const search = model.web_search ? true : undefined;
+
   return {
     displayName: plainName(model),
     ...(contextWindow ? { contextWindowTokens: contextWindow } : {}),
     ...(model.max_output_tokens ? { maxOutput: model.max_output_tokens } : {}),
-    ...(takesImages === undefined ? {} : { vision: takesImages }),
+    ...(audio === undefined ? {} : { audio }),
+    ...(toolCalls === undefined ? {} : { functionCall: toolCalls }),
+    ...(imageOutput === undefined ? {} : { imageOutput }),
+    ...(pricing ? { pricing } : {}),
     ...(thinks === undefined ? {} : { reasoning: thinks }),
+    ...(search === undefined ? {} : { search }),
+    ...(video === undefined ? {} : { video }),
+    ...(vision === undefined ? {} : { vision }),
   };
+};
+
+/** magpie's price keys, as model-bank names the same unit. */
+const PRICE_UNITS: ReadonlyArray<[PricingUnitName, string]> = [
+  ['textInput', 'prompt'],
+  ['textOutput', 'completion'],
+  ['textInput_cacheRead', 'input_cache_read'],
+  ['textInput_cacheWrite', 'input_cache_write'],
+];
+
+/**
+ * A price a token as model-bank writes it, a million tokens.
+ *
+ * magpie gives USD a token as decimal strings, the shape its list has; the
+ * decimal point moves back six places to the unit model-bank prices in, and no
+ * further, so $0.3 a million reads 0.3 rather than 0.30000000000000004.
+ */
+const perMillion = (perToken: unknown): number | undefined => {
+  const value =
+    typeof perToken === 'number'
+      ? perToken
+      : typeof perToken === 'string'
+        ? Number(perToken)
+        : Number.NaN;
+
+  if (!Number.isFinite(value) || value < 0) return undefined;
+
+  return Number((value * 1_000_000).toPrecision(12));
+};
+
+/**
+ * magpie's pricing for one model as model-bank's units, when it told any: the
+ * gateway gives prices to a caller on this computer, and to one it is shared
+ * with, and leaves the field out elsewhere.
+ */
+const pricingOf = (raw: Record<string, unknown> | undefined): Pricing | undefined => {
+  if (!raw) return undefined;
+
+  const units: Pricing['units'] = [];
+  for (const [name, key] of PRICE_UNITS) {
+    const rate = perMillion(raw[key]);
+    if (rate !== undefined) units.push({ name, rate, strategy: 'fixed', unit: 'millionTokens' });
+  }
+
+  return units.length ? { currency: 'USD', units } : undefined;
+};
+
+/** A row with no type is a chat model; magpie only types the kind rows it adds. */
+const isChatCard = (card: { type?: string }): boolean => !card.type || card.type === 'chat';
+
+/** magpie's own price keys, as model-bank names the same unit. */
+const MAGPIE_PRICE_UNITS: ReadonlyArray<[PricingUnitName, keyof Omit<MagpiePrice, 'tiers'>]> = [
+  ['textInput', 'input'],
+  ['textOutput', 'output'],
+  ['textInput_cacheRead', 'cache_read'],
+  ['textInput_cacheWrite', 'cache_write'],
+];
+
+/** A rate magpie gave, when it is one a price can be written from. */
+const rateOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+
+/**
+ * magpie's own price for one model, USD a million tokens, as model-bank's units.
+ *
+ * The gateway also gives that price a token as `pricing`, which is the same
+ * number moved six places and with no word on size. This one knows that a
+ * request whose input goes over a tier's size is billed at that tier's prices
+ * whole, which model-bank writes as `volume`, not as a ladder its parts climb.
+ */
+const pricingFromMagpiePrice = (price: MagpiePrice | undefined): Pricing | undefined => {
+  if (!price) return undefined;
+
+  // Every boundary magpie named, lowest first: a request is billed whole at the price of the
+  // tier its input size falls into, so each tier runs up to the next one's `above`.
+  const tiers = (price.tiers ?? [])
+    .filter((tier) => (rateOf(tier.above) ?? 0) > 0)
+    .sort((a, b) => a.above - b.above);
+  const units: Pricing['units'] = [];
+
+  for (const [name, key] of MAGPIE_PRICE_UNITS) {
+    const basePrice = rateOf(price[key]);
+    if (basePrice === undefined) continue;
+
+    if (tiers.length === 0) {
+      units.push({ name, rate: basePrice, strategy: 'fixed', unit: 'millionTokens' });
+      continue;
+    }
+
+    const ladder: { rate: number; upTo: number | 'infinity' }[] = [];
+    let rate = basePrice;
+    for (const [index, tier] of tiers.entries()) {
+      ladder.push({ rate, upTo: tier.above });
+      // A tier naming no price for this unit keeps the price below it.
+      rate = rateOf(tier[key]) ?? rate;
+      if (index === tiers.length - 1) ladder.push({ rate, upTo: 'infinity' });
+    }
+
+    units.push({
+      mode: 'volume',
+      name,
+      strategy: 'tiered',
+      tiers: ladder,
+      unit: 'millionTokens',
+    });
+  }
+
+  return units.length ? { currency: 'USD', units } : undefined;
 };
 
 /** What magpie appends to a routing group's label, which LobeHub says by its tag. */
@@ -157,12 +349,23 @@ const plainName = (model: MagpieModelCard): string | undefined => {
     : label;
 };
 
+/** The gateway's levels as an effort spec, ignoring levels LobeHub does not know. */
+const gatewayEffort = (levels: string[] | undefined): ModelSettings['reasoningEffort'] => {
+  const accepted = (levels ?? []).filter((level): level is ReasoningEffortLevel =>
+    (REASONING_EFFORT_LEVELS as readonly string[]).includes(level),
+  );
+
+  return accepted.length ? createReasoningEffortSettings(accepted) : undefined;
+};
+
 /**
  * model-bank's settings for one model, limited to the parts magpie leaves unsaid.
  *
- * `reasoning_levels` says a model thinks, not which levels and default the
- * vendor accepts, so this entry's `reasoningEffort` is what puts the choice in
- * the chat settings at all.
+ * A card that declares `reasoningEffort` decides the levels and the default the
+ * vendor accepts. A model magpie serves without such a card still gets a choice
+ * from the gateway's own `reasoning_levels`, which is the only level list the
+ * deployment can know for it; without either, the model thinks but offers no
+ * strength to pick.
  *
  * The effort spec goes when the user turned thinking off in magpie: the card
  * says `reasoning: false`, and offering a strength beside it would let a
@@ -178,11 +381,12 @@ const plainName = (model: MagpieModelCard): string | undefined => {
 const knownSettings = (
   known: any,
   thinks: boolean | undefined,
+  levels: string[] | undefined,
 ): Pick<ChatModelCard, 'settings'> => {
   const extendParams: ModelSettings['extendParams'] = known?.settings?.extendParams;
   const disabledParams: ModelSettings['disabledParams'] = known?.settings?.disabledParams;
   const reasoningEffort: ModelSettings['reasoningEffort'] =
-    thinks === false ? undefined : known?.settings?.reasoningEffort;
+    thinks === false ? undefined : (known?.settings?.reasoningEffort ?? gatewayEffort(levels));
 
   if (!extendParams?.length && !disabledParams && !reasoningEffort) return {};
 
@@ -196,6 +400,32 @@ const knownSettings = (
 };
 
 /**
+ * The headers that ask magpie's list for more than an agent's list carries:
+ * its drawing models, its video models and its decision models, each row
+ * marked `kind`, and its own price a million tokens, tiers included (see
+ * `provider.DrawersHeader` and its siblings in magpie's
+ * `internal/provider/remote_magpie.go`). Without them the gateway lists only
+ * models to chat with at a price a token, and LobeHub's image and video
+ * pickers have nothing to offer for this provider.
+ */
+const LIST_HEADERS = {
+  'X-Magpie-Deciders': '1',
+  'X-Magpie-Drawers': '1',
+  'X-Magpie-Prices': '1',
+  'X-Magpie-Videomakers': '1',
+};
+
+/**
+ * What magpie's `kind` says a row is, as the model type LobeHub files it
+ * under. A chat row names no kind and keeps the default.
+ */
+const KIND_TO_TYPE: Record<string, AiModelType | undefined> = {
+  decision: 'decision',
+  image: 'image',
+  video: 'video',
+};
+
+/**
  * What magpie serves, as model cards.
  *
  * The gateway's list is the only source: the models come and go with the
@@ -205,7 +435,7 @@ const knownSettings = (
  * calls as its vendor's entry says.
  */
 const fetchMagpieModels = async (client: OpenAI): Promise<ChatModelCard[]> => {
-  const response = await client.models.list();
+  const response = await client.models.list({ headers: LIST_HEADERS });
   const rows = (response.data as unknown as MagpieModelCard[]).filter((row) => !!row?.id);
 
   const models = await loadModels();
@@ -215,41 +445,86 @@ const fetchMagpieModels = async (client: OpenAI): Promise<ChatModelCard[]> => {
   const prepared = rows.map((row) => {
     const known = findKnownModel(row.id, index, byId);
     const card = fromMagpie(row);
+    // magpie answers this one for every model it serves, so model-bank only
+    // fills in a gateway that left it out.
+    const functionCall = card.functionCall ?? known?.abilities?.functionCall;
+    const kind = row.kind ? KIND_TO_TYPE[row.kind] : undefined;
 
     return {
       id: row.id,
       ...card,
-      // What magpie never says anything about, and only model-bank knows.
-      ...(known?.abilities?.functionCall === undefined
-        ? {}
-        : { functionCall: known.abilities.functionCall }),
+      ...(functionCall === undefined ? {} : { functionCall }),
+      // The kind rows name generation models, not ones to chat with, so they
+      // are filed under their type. The shared pipeline drops an image card
+      // without parameters, so the gateway's plain prompt schema is given when
+      // model-bank has none; magpie's `/v1/images/generations` takes it for
+      // any drawer. A video card takes no parameters of its own.
+      ...(kind === 'image'
+        ? { parameters: known?.parameters ?? CHAT_MODEL_IMAGE_GENERATION_PARAMS }
+        : {}),
+      ...(kind ? { type: kind } : {}),
       // `card.reasoning` is magpie's own answer, so a model it reports as not
       // thinking offers no strength to choose.
-      ...knownSettings(known, card.reasoning),
+      ...knownSettings(
+        known,
+        card.reasoning,
+        row.reasoning_levels ?? row.supported_reasoning_levels?.map((level) => level.effort),
+      ),
     };
   });
 
-  // magpie lists a model by its bare id too when the user asks for it, next to
-  // its `provider/model` row. The bare row names the same model, so the
-  // prefixed one is kept and the alias dropped. Two providers serving one model
-  // stay apart: their ids both carry a prefix.
-  const byName = new Set<string>();
+  // A model that both chats and draws comes back twice under one id: its chat row and the
+  // row the kind header added. One card has to stand for both, and it stays a chat model:
+  // `type: 'chat'` keeps it in the conversation model list, where `imageOutput` lets it draw.
+  // Two providers serving one model stay apart: their ids differ.
+  const unique: typeof prepared = [];
+  const positionById = new Map<string, number>();
   for (const card of prepared) {
-    if (card.id.includes('/')) byName.add(card.id.slice(card.id.lastIndexOf('/') + 1));
+    const seen = positionById.get(card.id);
+    if (seen === undefined) {
+      positionById.set(card.id, unique.length);
+      unique.push(card);
+      continue;
+    }
+
+    const existing = unique[seen];
+    const chatCard = isChatCard(card) ? card : isChatCard(existing) ? existing : undefined;
+    const imageCard =
+      card.type === 'image' ? card : existing.type === 'image' ? existing : undefined;
+
+    // The chat card keeps the abilities and reasoning levels it answered with. Its drawing
+    // row cannot hand over `parameters` on the way: the shared card pipeline keeps that field
+    // for image-typed cards only, which is the price of keeping this model in the chat list.
+    if (chatCard && imageCard && chatCard !== imageCard) {
+      unique[seen] = { ...chatCard, imageOutput: true, type: 'chat' };
+      continue;
+    }
+
+    unique[seen] = {
+      ...existing,
+      ...(card.type ? { type: card.type } : {}),
+      ...(existing.parameters || !card.parameters ? {} : { parameters: card.parameters }),
+    };
   }
 
-  const seen = new Set<string>();
-  const unique = prepared.filter((card) => {
-    if (seen.has(card.id)) return false;
+  // A gateway listing bare ids beside the prefixed ones names the same model
+  // twice; the prefixed row is kept and the alias dropped.
+  const names = new Set(
+    unique
+      .filter((card) => card.id.includes('/'))
+      .map((card) => card.id.slice(card.id.lastIndexOf('/') + 1)),
+  );
+  const kept = unique.filter((card) => card.id.includes('/') || !names.has(card.id));
 
-    // A bare id, when a prefixed row already names that model.
-    if (!card.id.includes('/') && byName.has(card.id)) return false;
-
-    seen.add(card.id);
-    return true;
+  const cards = await processMultiProviderModelList(kept, ModelProvider.Magpie, {
+    preferCardValues: true,
   });
 
-  return processMultiProviderModelList(unique, ModelProvider.Magpie);
+  return cards.map((card) =>
+    // magpie lists a model it only serves for embeddings as a chat row, so it
+    // answers `web_search` for it too; a model that embeds does not search.
+    card.type === 'embedding' && card.search ? { ...card, search: false } : card,
+  );
 };
 
 export const params = {

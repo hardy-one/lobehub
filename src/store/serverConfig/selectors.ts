@@ -10,6 +10,31 @@ export const serverConfigSelectors = {
   disableEmailPassword: (s: ServerConfigStore) => s.serverConfig.disableEmailPassword || false,
   enableArtboard: (s: ServerConfigStore) => s.featureFlags.enableArtboard === true,
   enableBusinessFeatures: (s: ServerConfigStore) => s.serverConfig.enableBusinessFeatures || false,
+  /**
+   * Runtime flag `voice_dictation`, which business deployments set from the business gate: the
+   * dictation entry only makes sense where the realtime ASR session endpoint exists.
+   */
+  enableVoiceDictation: (s: ServerConfigStore) => s.featureFlags.enableVoiceDictation === true,
+  /**
+   * Whether the dictation entry renders. The runtime flag decides on every mode: a pinned
+   * transport cannot open the feature on a deployment whose business gate says no.
+   *
+   * Self-hosted deployments have no gate to answer for, and pinning `VOICE_DICTATION_MODE`
+   * is their declaration that dictation is available — `oneshot` in particular needs no
+   * realtime ASR session endpoint. That reading applies only there; a business deployment
+   * keeps the flag authoritative whatever the transport is pinned to.
+   */
+  enableVoiceDictationEntry: (s: ServerConfigStore) => {
+    if (s.featureFlags.enableVoiceDictation === true) return true;
+    if (s.serverConfig.enableBusinessFeatures) return false;
+
+    return (s.serverConfig.voiceDictationMode ?? 'auto') !== 'auto';
+  },
+  /**
+   * Transport the deployment pinned. `auto` probes the realtime gateway and falls back to
+   * one-shot transcription; the other two values skip the probe entirely.
+   */
+  voiceDictationMode: (s: ServerConfigStore) => s.serverConfig.voiceDictationMode ?? 'auto',
   enableEmailVerification: (s: ServerConfigStore) =>
     s.serverConfig.enableEmailVerification || false,
   enableComposio: (s: ServerConfigStore) => s.serverConfig.enableComposio || false,

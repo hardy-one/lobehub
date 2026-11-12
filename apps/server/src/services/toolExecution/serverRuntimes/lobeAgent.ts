@@ -673,9 +673,9 @@ class LobeAgentExecutionRuntime {
     const findUnsupportedMedia = (items: MediaFileItem[]) => {
       const has = (type: MediaFileItem['type']) => items.some((item) => item.type === type);
 
-      if (has('audio') && abilities?.audio === false) {
+      if (has('audio') && abilities?.audio !== true) {
         return buildError(
-          `Configured multimodal understanding model "${provider}/${model}" does not support audio understanding.`,
+          `Configured multimodal understanding model "${provider}/${model}" does not have confirmed audio support. Use ASR for voice messages or configure MULTIMODAL_UNDERSTANDING_MODEL with a model that supports audio.`,
           'MULTIMODAL_MODEL_AUDIO_UNSUPPORTED',
         );
       }

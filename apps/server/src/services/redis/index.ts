@@ -21,6 +21,7 @@ import { linear } from './linear';
 import { managedCredentialCommand, managedCredentialRun } from './managedCredentialCommand';
 import { mcpDeviceRelay } from './mcpDeviceRelay';
 import { openapi } from './openapi';
+import { ownerBinding } from './ownerBinding';
 import { pageCollab } from './pageCollab';
 import { qqPassive } from './qqPassive';
 import { sandboxContext } from './sandboxContext';
@@ -58,6 +59,7 @@ export const redisService = {
   managedCredentialRun,
   mcpDeviceRelay,
   openapi,
+  ownerBinding,
   pageCollab,
   qqPassive,
   sandboxContext,

@@ -20,6 +20,7 @@ import {
   buildRuntimeKey,
   type DmSettings,
   extractDmSettings,
+  extractGroupSettings,
   extractGuestSettings,
   type GuestSettings,
   type PlatformClient,
@@ -28,6 +29,10 @@ import {
   resolveBotConcurrency,
   resolveBotProviderConfig,
 } from '../platforms';
+import {
+  normalizeQqAccessSettings,
+  QQ_GROUP_ACCEPTED_POLICIES,
+} from '../platforms/qq/accessSettings';
 import { buildCommands } from './commands';
 import { registerHandlers } from './handlers';
 import type { RegisteredBot } from './types';
@@ -98,8 +103,38 @@ export class BotMessageRouter {
     const existing = this.bots.get(key);
     if (!existing) return;
 
-    log('invalidateBot: removing cached bot %s', key);
+    // Detach synchronously first: a webhook arriving while the shutdown is in
+    // flight must not bind to an instance that is being torn down. Then close
+    // the old instance gracefully. Shutdown is best-effort (see shutdownBot),
+    // so invalidation always completes even when the old instance refuses to
+    // close.
+    log('invalidateBot: removing + shutting down cached bot %s', key);
     this.bots.delete(key);
+    await this.shutdownBot(key, existing);
+  }
+
+  /**
+   * Gracefully tear down a Chat instance that is no longer reachable from the
+   * router cache.
+   *
+   * The chat SDK's `Chat#shutdown()` walks every adapter in its registry and
+   * awaits `adapter.disconnect()` when the adapter implements it (collected
+   * with `Promise.allSettled`, so one failing adapter cannot block the rest),
+   * then disconnects the state adapter and marks the instance uninitialized.
+   * That is the single teardown hook we need: platform connections such as a
+   * QQ WebSocket gateway are closed by the adapter's `disconnect`, and the
+   * same path applies uniformly to every platform. See chat's
+   * `Chat.prototype.shutdown` and the optional `Adapter.disconnect` hook.
+   *
+   * Teardown is best-effort: a rejection is logged and swallowed so an
+   * invalidation / reload is never blocked by a stuck old connection.
+   */
+  private async shutdownBot(key: string, bot: RegisteredBot): Promise<void> {
+    try {
+      await bot.chatBot.shutdown();
+    } catch (error) {
+      log('shutdownBot: failed to shut down bot %s: %O', key, error);
+    }
   }
 
   // ------------------------------------------------------------------
@@ -212,6 +247,8 @@ export class BotMessageRouter {
 
     // Deduplicate concurrent loads for the same key
     const inflight = this.loadingPromises.get(key);
+    // Every concurrent caller shares this one in-flight promise, so exactly one
+    // Chat instance is created for the key and none is dropped by the dedup.
     if (inflight) return inflight;
 
     const promise = this.loadBot(platform, appId);
@@ -269,6 +306,8 @@ export class BotMessageRouter {
     const key = buildRuntimeKey(platform, applicationId);
 
     const { config: providerConfig, settings } = resolveBotProviderConfig(entry, provider);
+    const runtimeSettings =
+      platform === 'qq' ? (normalizeQqAccessSettings(settings) ?? settings) : settings;
 
     // Decrypted provider settings can carry platform credentials: log key names only.
     log(
@@ -291,11 +330,15 @@ export class BotMessageRouter {
     // the owner-only gate and to know whether pairing is enabled), and by
     // registerHandlers. Extract once, share with commands; registerHandlers
     // re-derives from `settings` to keep its closure self-contained.
-    const dmSettings: DmSettings = extractDmSettings(settings);
-    const guestSettings: GuestSettings = extractGuestSettings(settings);
+    const dmSettings: DmSettings = extractDmSettings(runtimeSettings);
+    const guestSettings: GuestSettings = extractGuestSettings(runtimeSettings);
+    const groupSettings = extractGroupSettings(
+      runtimeSettings,
+      platform === 'qq' ? { acceptedPolicies: QQ_GROUP_ACCEPTED_POLICIES } : undefined,
+    );
     const operatorUserId =
-      typeof settings.userId === 'string'
-        ? (settings.userId as string).trim() || undefined
+      typeof runtimeSettings.userId === 'string'
+        ? (runtimeSettings.userId as string).trim() || undefined
         : undefined;
 
     const commands = buildCommands(serverDB, {
@@ -303,6 +346,8 @@ export class BotMessageRouter {
       applicationId,
       client,
       dmSettings,
+      groupSettings,
+      ownerBindingEnabled: entry.accessCapabilities?.ownerBinding === true,
       getRedisClient: () => getAgentRuntimeRedisClient(),
       guestSettings,
       invalidateBot: (platform, appId) => this.invalidateBot(platform, appId),
@@ -339,7 +384,7 @@ export class BotMessageRouter {
         agentId,
         applicationId,
         platform,
-        settings,
+        settings: runtimeSettings,
         userId,
         workspaceId: workspaceId ?? undefined,
       },
@@ -367,7 +412,16 @@ export class BotMessageRouter {
       client,
     };
 
+    // `getOrCreateBot` dedupes concurrent loads, but a load that raced with an
+    // invalidation (or any direct re-registration) can still find an older
+    // instance under this key. Never overwrite a live Chat instance silently:
+    // close the displaced one so its adapters, handlers and state connection
+    // do not leak alongside the new instance.
+    const previous = this.bots.get(key);
     this.bots.set(key, registered);
+    if (previous && previous !== registered) {
+      await this.shutdownBot(key, previous);
+    }
 
     return registered;
   }

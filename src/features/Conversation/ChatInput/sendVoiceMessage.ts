@@ -39,6 +39,7 @@ export interface UploadedTurn {
   editorData?: Record<string, any>;
   files: UploadFileItem[];
   message: string;
+  metadata?: Record<string, any>;
   pageSelections?: PageSelection[];
 }
 
@@ -50,7 +51,7 @@ export interface UploadedTurn {
  */
 export const sendUploadedTurn = (
   sendMessage: SendMessage,
-  { contextSelections, editorData, files, message, pageSelections }: UploadedTurn,
+  { contextSelections, editorData, files, message, metadata, pageSelections }: UploadedTurn,
   options: Pick<SendVoiceMessageOptions, 'context' | 'optimisticUserMessageId' | 'signal'> & {
     prepared?: DraftGitSendResult;
   } = {},
@@ -66,6 +67,7 @@ export const sendUploadedTurn = (
       ...(editorData ? { editorData } : {}),
       files,
       message,
+      ...(metadata ? { metadata } : {}),
       onMessageAccepted: () => {
         accepted = true;
         resolve();
@@ -122,7 +124,13 @@ export const sendVoiceMessage = async (
 
   return sendUploadedTurn(
     sendMessage,
-    { files: [file], message },
+    {
+      files: [file],
+      message,
+      // The transcript already carries the words, so the recording is playback-only: mark it
+      // so request building leaves it out instead of letting the model analyze it again.
+      ...(transcribe ? { metadata: { voiceMessage: { transcribed: true } } } : {}),
+    },
     { context, optimisticUserMessageId, prepared, signal },
   );
 };

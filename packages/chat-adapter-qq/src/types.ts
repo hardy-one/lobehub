@@ -18,9 +18,21 @@ export interface QQThreadId {
 }
 
 export interface QQAuthor {
-  id: string;
+  id?: string;
+  /** Set on a `mentions` entry when that mention is the bot itself, on payloads that report it. */
+  is_you?: boolean;
   member_openid?: string;
+  member_role?: 'admin' | 'member' | 'owner';
+  /** Scope a `mentions` entry applies to, as reported by some payloads. */
+  scope?: string;
   union_openid?: string;
+  user_openid?: string;
+  /**
+   * The sender's nickname. QQ sets it on group events and may leave it blank elsewhere; inside a
+   * group it can also be the member's group card. Treat it as a display name only - the openid
+   * stays the identity used for matching and replies.
+   */
+  username?: string;
 }
 
 export interface QQAttachment {
@@ -38,7 +50,7 @@ export interface QQMessageReference {
 
 export interface QQRawMessage {
   attachments?: QQAttachment[];
-  author: QQAuthor;
+  author: QQAuthor & { id: string };
   channel_id?: string;
   content: string;
   group_openid?: string;
@@ -76,6 +88,8 @@ export interface QQWebhookEventData {
     joined_at: string;
     roles?: string[];
   };
+  /** Users @-mentioned by the message. Present on group message events. */
+  mentions?: QQAuthor[];
   plain_token?: string;
   timestamp?: string;
 }
@@ -130,6 +144,12 @@ export const QQ_EVENT_TYPES = {
   C2C_MESSAGE_CREATE: 'C2C_MESSAGE_CREATE',
   DIRECT_MESSAGE_CREATE: 'DIRECT_MESSAGE_CREATE',
   GROUP_AT_MESSAGE_CREATE: 'GROUP_AT_MESSAGE_CREATE',
+  /**
+   * Every group message, not just the ones that @ the bot. Only delivered once the owner turns on
+   * 「接收所有消息」 for the bot; same `GROUP_AND_C2C_EVENT` intent as `GROUP_AT_MESSAGE_CREATE` and
+   * the same payload shape.
+   */
+  GROUP_MESSAGE_CREATE: 'GROUP_MESSAGE_CREATE',
 } as const;
 
 export const QQ_OP_CODES = {

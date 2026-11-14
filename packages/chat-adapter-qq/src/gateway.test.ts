@@ -210,6 +210,69 @@ describe('QQGatewayConnection', () => {
       ws.simulateMessage({ op: QQ_WS_OP_CODES.HEARTBEAT_ACK });
       // Should not crash — just marks ACK as received
     });
+
+    it('should not let a timer from a dropped socket close the reconnected one', async () => {
+      // Long jitter so the socket can drop before the first heartbeat is scheduled.
+      vi.spyOn(Math, 'random').mockReturnValue(0.9);
+      const log = vi.fn();
+      const api = createMockApi();
+      const conn = new QQGatewayConnection(api, {
+        log,
+        webhookUrl: 'http://localhost:3000/api/agent/webhooks/qq/test_app',
+      });
+
+      const connectPromise = conn.connect();
+      await vi.advanceTimersByTimeAsync(10);
+
+      const ws1 = MockWebSocket.instances[0];
+      ws1.simulateMessage({ op: QQ_WS_OP_CODES.HELLO, d: { heartbeat_interval: 45000 } });
+      ws1.simulateMessage(createReadyPayload());
+      await connectPromise;
+
+      // Server drops the session before the jittered heartbeat fires.
+      ws1.emit('close', { code: 4009, reason: 'Session timed out' });
+
+      await vi.advanceTimersByTimeAsync(1500);
+      const ws2 = MockWebSocket.instances.at(-1)!;
+      expect(ws2).not.toBe(ws1);
+      ws2.simulateMessage({ op: QQ_WS_OP_CODES.HELLO, d: { heartbeat_interval: 45000 } });
+      ws2.simulateMessage(createReadyPayload());
+
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(45000);
+        ws2.simulateMessage({ op: QQ_WS_OP_CODES.HEARTBEAT_ACK });
+      }
+
+      expect(MockWebSocket.instances).toHaveLength(2);
+      expect(ws2.readyState).toBe(MockWebSocket.OPEN);
+      expect(log.mock.calls.filter((call) => String(call[0]).includes('ACK missed'))).toHaveLength(
+        0,
+      );
+    });
+
+    it('should log a missing ACK once and stop the heartbeat instead of looping', async () => {
+      const log = vi.fn();
+      const api = createMockApi();
+      const conn = new QQGatewayConnection(api, {
+        log,
+        webhookUrl: 'http://localhost:3000/api/agent/webhooks/qq/test_app',
+      });
+
+      const connectPromise = conn.connect();
+      await vi.advanceTimersByTimeAsync(10);
+
+      const ws = MockWebSocket.instances[0];
+      ws.simulateMessage({ op: QQ_WS_OP_CODES.HELLO, d: { heartbeat_interval: 45000 } });
+      ws.simulateMessage(createReadyPayload());
+      await connectPromise;
+
+      // Never answer with HEARTBEAT_ACK.
+      await vi.advanceTimersByTimeAsync(300_000);
+
+      expect(log.mock.calls.filter((call) => String(call[0]).includes('ACK missed'))).toHaveLength(
+        1,
+      );
+    });
   });
 
   describe('dispatch event forwarding', () => {
@@ -336,6 +399,48 @@ describe('QQGatewayConnection', () => {
 
       abort.abort();
       expect(ws.readyState).toBe(MockWebSocket.CLOSED);
+    });
+  });
+
+  describe('stale sockets', () => {
+    it('reports the failure of the socket that failed, not the one that replaced it', async () => {
+      const { api, conn } = createConnection();
+      const token = { reject: undefined as unknown as (error: Error) => void };
+      const pendingToken = new Promise<string>((_resolve, reject) => {
+        token.reject = reject;
+      });
+      api.getAccessToken.mockReturnValueOnce(pendingToken);
+
+      type OpenConnection = (url: string, isResume: boolean) => Promise<void>;
+      const open = (conn as unknown as { openConnection: OpenConnection }).openConnection.bind(
+        conn,
+      );
+
+      const firstConnection = open('wss://gateway-a', false);
+      firstConnection.catch(() => {});
+      await vi.advanceTimersByTimeAsync(10);
+
+      const staleSocket = MockWebSocket.instances[0];
+      // A real socket reports its close on a later task, which is the window in which a newer
+      // socket can start and reset per-instance state.
+      staleSocket.close = (code?: number, reason?: string) => {
+        staleSocket.readyState = MockWebSocket.CLOSED;
+        setTimeout(() => {
+          staleSocket.emit('close', { code: code ?? 1000, reason: reason ?? '' });
+        }, 0);
+      };
+      staleSocket.simulateMessage({ d: { heartbeat_interval: 45000 }, op: QQ_WS_OP_CODES.HELLO });
+
+      token.reject(new Error('token unavailable'));
+      // Let identify's rejection handler record the failure and request the close; the close event
+      // itself is still pending when the next socket opens.
+      for (let tick = 0; tick < 4; tick++) await Promise.resolve();
+
+      const secondConnection = open('wss://gateway-b', false);
+      secondConnection.catch(() => {});
+      await vi.advanceTimersByTimeAsync(10);
+
+      await expect(firstConnection).rejects.toThrow('token unavailable');
     });
   });
 

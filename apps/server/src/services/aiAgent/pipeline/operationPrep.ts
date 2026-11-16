@@ -3,7 +3,7 @@ import { extractActivatedToolIdsFromMessages } from '@lobechat/agent-runtime';
 import { ArtboardIdentifier } from '@lobechat/builtin-tool-artboard';
 import { CloudSandboxIdentifier } from '@lobechat/builtin-tool-cloud-sandbox';
 import { isGoalPrompt } from '@lobechat/builtin-tool-goal';
-import { getShellSyntaxGuidance } from '@lobechat/builtin-tool-local-system';
+import { formatDeviceHardware, getShellSyntaxGuidance } from '@lobechat/builtin-tool-local-system';
 import { TaskIdentifier } from '@lobechat/builtin-tool-task';
 import { ChannelIdentifier } from '@lobechat/const';
 import type {
@@ -538,6 +538,14 @@ export const prepareOperation = async (
         desktopPath: systemInfo.desktopPath,
         documentsPath: systemInfo.documentsPath,
         downloadsPath: systemInfo.downloadsPath,
+        // Capacity, not usage: the same rendered text must survive the
+        // prompt cache between sends.
+        hardware: formatDeviceHardware({
+          cpuCount: systemInfo.cpuCount,
+          cpuModel: systemInfo.cpuModel,
+          diskTotalBytes: systemInfo.diskTotalBytes,
+          memoryTotalBytes: systemInfo.memoryTotalBytes,
+        }),
         homePath: systemInfo.homePath,
         hostname: device?.hostname ?? 'unknown',
         musicPath: systemInfo.musicPath,

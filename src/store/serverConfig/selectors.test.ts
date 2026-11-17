@@ -55,6 +55,72 @@ describe('serverConfigSelectors', () => {
     });
   });
 
+  describe('voiceDictationMode', () => {
+    it('defaults to auto when the deployment pins nothing', () => {
+      expect(serverConfigSelectors.voiceDictationMode(initServerConfigStore({}).getState())).toBe(
+        'auto',
+      );
+    });
+
+    it('reports the pinned transport', () => {
+      const store = initServerConfigStore({
+        serverConfig: { aiProvider: {}, telemetry: {}, voiceDictationMode: 'oneshot' },
+      });
+      expect(serverConfigSelectors.voiceDictationMode(store.getState())).toBe('oneshot');
+    });
+  });
+
+  describe('enableVoiceDictationEntry', () => {
+    // `auto` must keep behaving exactly like the runtime flag alone: nothing pinned, no entry
+    // unless the deployment opted in through `voice_dictation`.
+    it('stays off under auto when the runtime flag is off', () => {
+      const store = initServerConfigStore({
+        featureFlags: mapFeatureFlagsEnvToState(DEFAULT_FEATURE_FLAGS),
+        serverConfig: { aiProvider: {}, telemetry: {}, voiceDictationMode: 'auto' },
+      });
+      expect(serverConfigSelectors.enableVoiceDictationEntry(store.getState())).toBe(false);
+    });
+
+    it('keeps honouring the runtime flag under auto', () => {
+      const store = initServerConfigStore({
+        featureFlags: {
+          ...mapFeatureFlagsEnvToState({ ...DEFAULT_FEATURE_FLAGS, voice_dictation: true }),
+        },
+        serverConfig: { aiProvider: {}, telemetry: {}, voiceDictationMode: 'auto' },
+      });
+      expect(serverConfigSelectors.enableVoiceDictationEntry(store.getState())).toBe(true);
+    });
+
+    // A self-hosted deployment has no gate to answer for: pinning the transport is its
+    // declaration that dictation is available, and `oneshot` needs no realtime session.
+    it('opens a pinned transport on a self-hosted deployment without the runtime flag', () => {
+      for (const voiceDictationMode of ['oneshot', 'realtime'] as const) {
+        const store = initServerConfigStore({
+          featureFlags: mapFeatureFlagsEnvToState(DEFAULT_FEATURE_FLAGS),
+          serverConfig: { aiProvider: {}, telemetry: {}, voiceDictationMode },
+        });
+        expect(serverConfigSelectors.enableVoiceDictationEntry(store.getState())).toBe(true);
+      }
+    });
+
+    // A business deployment keeps `voice_dictation` authoritative on every mode: a leftover pin
+    // in the environment must not hand the feature out past the gate.
+    it('stays closed on a business deployment whatever the pinned transport', () => {
+      for (const voiceDictationMode of ['auto', 'oneshot', 'realtime'] as const) {
+        const store = initServerConfigStore({
+          featureFlags: mapFeatureFlagsEnvToState(DEFAULT_FEATURE_FLAGS),
+          serverConfig: {
+            aiProvider: {},
+            enableBusinessFeatures: true,
+            telemetry: {},
+            voiceDictationMode,
+          },
+        });
+        expect(serverConfigSelectors.enableVoiceDictationEntry(store.getState())).toBe(false);
+      }
+    });
+  });
+
   describe('enableManagedCloudDevice', () => {
     it('is off by default and on only when the flag resolves to true', () => {
       expect(

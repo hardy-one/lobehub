@@ -294,6 +294,7 @@ export const buildServerCallLlmContext = async ({
       },
     }),
     enableMcpAppContext: await isMcpAppsEnabled(ctx.userId),
+    enableTimeReminder: llmPayload.enableTimeReminder,
     additionalContexts: await resolveAdditionalContexts(operationId, state, llmPayload),
     attachmentPreviewFileIds: llmPayload.attachmentPreviewFileIds,
     agentDocumentChanges: facts.agentDocumentChanges,

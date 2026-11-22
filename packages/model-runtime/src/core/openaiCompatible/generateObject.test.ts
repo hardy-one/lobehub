@@ -144,6 +144,33 @@ describe('generateObject tool-calling fallback', () => {
     expect(result).toEqual({ summary: 'Task completed', title: 'Done' });
   });
 
+  it('should fail immediately on soft tool-call failures after the json_schema fallback', async () => {
+    const instance = createInstance();
+    const textOnly = {
+      choices: [{ finish_reason: 'stop', message: { content: 'A plain-text answer.' } }],
+    };
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockRejectedValueOnce(responseFormatUnsupportedError)
+      .mockResolvedValue(textOnly as any);
+
+    await expect(
+      instance.generateObject({ ...generateObjectPayload, model: 'big-pickle' }),
+    ).rejects.toMatchObject({
+      context: {
+        finishReason: 'stop',
+        hasTextContent: true,
+        model: 'big-pickle',
+        provider: 'testprovider',
+      },
+      reason: 'no tool calls returned',
+    });
+
+    expect(createMock).toHaveBeenCalledTimes(2);
+    const fallbackPayload = createMock.mock.calls[1][0];
+    expect(fallbackPayload.messages).toEqual(generateObjectPayload.messages);
+  });
+
   it('should not retry on unrelated provider errors', async () => {
     const instance = createInstance();
     vi.spyOn((instance as any).client.chat.completions, 'create').mockRejectedValue(
@@ -361,5 +388,312 @@ describe('generateObject and the provider Responses switch', () => {
 
     expect(chatCreate).toHaveBeenCalledTimes(1);
     expect(responsesCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('generateObject forced tool-call single attempt', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const createInstance = () => new TestRuntime({ apiKey: 'test' });
+  const toolPayload = {
+    messages: [{ content: 'Write the persona', role: 'user' as const }],
+    model: 'qwen-token-plan/qwen3.8-flash',
+    tools: [
+      {
+        type: 'function' as const,
+        function: {
+          name: 'commit_user_persona',
+          parameters: { properties: { persona: { type: 'string' } }, type: 'object' as const },
+        },
+      },
+    ],
+  };
+  const textOnlyResponse = {
+    choices: [{ finish_reason: 'stop', message: { content: 'A plain-text persona.' } }],
+  };
+  const toolCallOk = {
+    choices: [
+      {
+        message: {
+          tool_calls: [
+            {
+              function: { arguments: '{"persona":"done"}', name: 'commit_user_persona' },
+              id: 'call_1',
+              type: 'function',
+            },
+          ],
+        },
+      },
+    ],
+  };
+
+  it('should fail immediately with diagnostics when no tool call is returned', async () => {
+    const instance = createInstance();
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValueOnce(textOnlyResponse as any)
+      .mockResolvedValue(toolCallOk as any);
+
+    await expect(instance.generateObject(toolPayload)).rejects.toMatchObject({
+      context: {
+        finishReason: 'stop',
+        hasTextContent: true,
+        model: 'qwen-token-plan/qwen3.8-flash',
+        provider: 'testprovider',
+      },
+      reason: 'no tool calls returned',
+    });
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(createMock.mock.calls[0][0].messages).toEqual(toolPayload.messages);
+  });
+
+  it('should parse structured JSON written to content when no tool call is returned', async () => {
+    const instance = createInstance();
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValueOnce({
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: { content: '{"persona":"done","tagline":"brief"}' },
+          },
+        ],
+      } as any);
+
+    const result = await instance.generateObject(toolPayload);
+
+    expect(result).toEqual({ persona: 'done', tagline: 'brief' });
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should recover a trailing extra brace in content when no tool call is returned', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValueOnce({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: { content: '{"persona":"done"}}' },
+        },
+      ],
+    } as any);
+
+    await expect(instance.generateObject(toolPayload)).resolves.toEqual({ persona: 'done' });
+  });
+
+  it('should keep the original error when content is invalid JSON', async () => {
+    const instance = createInstance();
+    const content = '{"persona":"done"';
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValueOnce({
+        id: 'resp_1',
+        choices: [{ finish_reason: 'stop', message: { content } }],
+      } as any);
+
+    let caught: any;
+    try {
+      await instance.generateObject(toolPayload);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({
+      context: {
+        finishReason: 'stop',
+        hasTextContent: true,
+        model: 'qwen-token-plan/qwen3.8-flash',
+        provider: 'testprovider',
+        responseId: 'resp_1',
+      },
+      name: 'StructuredOutputError',
+      reason: 'no tool calls returned',
+    });
+    expect(Object.keys(caught.context).sort()).toEqual([
+      'finishReason',
+      'hasTextContent',
+      'model',
+      'provider',
+      'responseId',
+    ]);
+    expect(caught.message).not.toContain('persona');
+    expect(caught.context).not.toHaveProperty('jsonErrorSnippet');
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the original error when content parses to an array', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValueOnce({
+      choices: [{ finish_reason: 'stop', message: { content: '[{"persona":"done"}]' } }],
+    } as any);
+
+    await expect(instance.generateObject(toolPayload)).rejects.toMatchObject({
+      context: { finishReason: 'stop', hasTextContent: true },
+      reason: 'no tool calls returned',
+    });
+  });
+
+  const invalidJsonResponse = (finishReason = 'stop', args = '{"persona":"broken"') => ({
+    choices: [
+      {
+        finish_reason: finishReason,
+        message: {
+          tool_calls: [{ function: { arguments: args, name: 'commit_user_persona' }, id: 'c1' }],
+        },
+      },
+    ],
+  });
+
+  it('should return valid tool calls after one request', async () => {
+    const instance = createInstance();
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValueOnce(toolCallOk as any);
+
+    const result = await instance.generateObject(toolPayload);
+
+    expect(result).toEqual([{ arguments: { persona: 'done' }, name: 'commit_user_persona' }]);
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should recover a trailing extra brace after one request', async () => {
+    const instance = createInstance();
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValueOnce(invalidJsonResponse('tool_calls', '{"persona":"done"}}') as any);
+
+    const result = await instance.generateObject(toolPayload);
+
+    expect(result).toEqual([{ arguments: { persona: 'done' }, name: 'commit_user_persona' }]);
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should throw on the first invalid JSON response with complete parser diagnostics', async () => {
+    const instance = createInstance();
+    const args = '{"persona":"TOP_SECRET_PERSONA_TEXT", "broken"';
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValue(invalidJsonResponse('stop', args) as any);
+
+    let caught: any;
+    try {
+      await instance.generateObject(toolPayload);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(caught).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'stop',
+        truncated: false,
+      },
+      name: 'StructuredOutputError',
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(caught.message).not.toContain('TOP_SECRET_PERSONA_TEXT');
+    expect(caught.context.jsonErrorMessage).toEqual(expect.any(String));
+    expect(caught.context.jsonErrorSnippet).toContain('TOP_SECRET_PERSONA_TEXT');
+    expect(caught.context.jsonErrorSnippet).toContain('<<<HERE>>>');
+    expect(caught.context).not.toHaveProperty('attempts');
+  });
+
+  it('should throw on the first truncated invalid JSON response and preserve diagnostics', async () => {
+    const instance = createInstance();
+    const args = '{"persona":"broken"';
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValue(invalidJsonResponse('length', args) as any);
+
+    const error = await instance.generateObject(toolPayload).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'length',
+        truncated: true,
+      },
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect((error as any).context).not.toHaveProperty('attempts');
+  });
+
+  it('should not retry valid JSON that is not an object', async () => {
+    const instance = createInstance();
+    const createMock = vi
+      .spyOn((instance as any).client.chat.completions, 'create')
+      .mockResolvedValue(invalidJsonResponse('stop', '["not-an-object"]') as any);
+
+    await expect(instance.generateObject(toolPayload)).rejects.toMatchObject({
+      context: {
+        argumentsLength: '["not-an-object"]'.length,
+        finishReason: 'stop',
+        truncated: false,
+      },
+      reason: 'JSON object required for tool arguments',
+    });
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should throw on the first missing function call through the Responses API path', async () => {
+    const instance = createInstance();
+    const createMock = vi.spyOn((instance as any).client.responses, 'create').mockResolvedValue({
+      id: 'resp_1',
+      output: [{ type: 'message' }],
+      status: 'completed',
+    } as any);
+
+    await expect(
+      instance.generateObject({ ...toolPayload, responseApi: true }),
+    ).rejects.toMatchObject({
+      context: {
+        model: 'qwen-token-plan/qwen3.8-flash',
+        outputTypes: ['message'],
+        provider: 'testprovider',
+        responseId: 'resp_1',
+        status: 'completed',
+      },
+      reason: 'no tool calls returned',
+    });
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should throw on the first invalid JSON through the Responses API path with diagnostics', async () => {
+    const instance = createInstance();
+    const args = '{"persona":"TOP_SECRET_RESPONSES_TEXT", "broken"';
+    const invalidResponse = {
+      incomplete_details: { reason: 'max_output_tokens' },
+      output: [{ arguments: args, name: 'commit_user_persona', type: 'function_call' }],
+      status: 'incomplete',
+    };
+    const createMock = vi
+      .spyOn((instance as any).client.responses, 'create')
+      .mockResolvedValue(invalidResponse as any);
+
+    let caught: any;
+    try {
+      await instance.generateObject({ ...toolPayload, responseApi: true });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(caught).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'incomplete',
+        incompleteReason: 'max_output_tokens',
+        truncated: true,
+      },
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(caught.context.jsonErrorMessage).toEqual(expect.any(String));
+    expect(caught.context.jsonErrorSnippet).toContain('TOP_SECRET_RESPONSES_TEXT');
+    expect(caught.context.jsonErrorSnippet).toContain('<<<HERE>>>');
+    expect(caught.context).not.toHaveProperty('attempts');
   });
 });

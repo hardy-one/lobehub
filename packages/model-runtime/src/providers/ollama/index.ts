@@ -102,7 +102,7 @@ export class LobeOllamaAI implements LobeRuntimeAI {
   }
 
   async generateObject(payload: GenerateObjectPayload, options?: GenerateObjectOptions) {
-    const { messages, model, schema, thinking, tools } = payload;
+    const { schema, tools } = payload;
     if (!tools && !schema) throw new Error('tools or schema is required');
 
     // `client.abort()` only reaches streamed requests, so a cancelled structured
@@ -116,42 +116,54 @@ export class LobeOllamaAI implements LobeRuntimeAI {
         })
       : this.client;
 
-    let response: ChatResponse;
-    try {
-      response = await client.chat({
-        format: tools ? undefined : schema!.schema,
-        messages,
-        model,
-        stream: false,
-        // Ollama rejects `think: true` on models without thinking, so only ever turn it off.
-        ...(thinking?.type === 'disabled' && { think: false }),
-        tools: tools as Tool[] | undefined,
-      });
-    } catch (error) {
-      throw await this.toRuntimeError(error);
-    }
+    const attempt = async () => {
+      let response: ChatResponse;
+      try {
+        response = await client.chat({
+          format: tools ? undefined : schema!.schema,
+          messages: payload.messages,
+          model: payload.model,
+          stream: false,
+          // Ollama rejects `think: true` on models without thinking, so only ever turn it off.
+          ...(payload.thinking?.type === 'disabled' && { think: false }),
+          tools: tools as Tool[] | undefined,
+        });
+      } catch (error) {
+        throw await this.toRuntimeError(error);
+      }
 
-    if (response.prompt_eval_count !== undefined || response.eval_count !== undefined) {
-      const inputTokens = response.prompt_eval_count ?? 0;
-      const outputTokens = response.eval_count ?? 0;
-      await options?.onUsage?.({
-        inputTextTokens: inputTokens,
-        outputTextTokens: outputTokens,
-        totalInputTokens: inputTokens,
-        totalOutputTokens: outputTokens,
-        totalTokens: inputTokens + outputTokens,
-      });
-    }
+      if (response.prompt_eval_count !== undefined || response.eval_count !== undefined) {
+        const inputTokens = response.prompt_eval_count ?? 0;
+        const outputTokens = response.eval_count ?? 0;
+        await options?.onUsage?.({
+          inputTextTokens: inputTokens,
+          outputTextTokens: outputTokens,
+          totalInputTokens: inputTokens,
+          totalOutputTokens: outputTokens,
+          totalTokens: inputTokens + outputTokens,
+        });
+      }
 
-    if (!tools) return parseStructuredOutputText(response.message?.content);
+      if (!tools) return parseStructuredOutputText(response.message?.content);
 
-    const toolCalls = response.message?.tool_calls;
-    if (!toolCalls?.length) throw new StructuredOutputError('no tool calls returned');
+      const toolCalls = response.message?.tool_calls;
+      if (!toolCalls?.length)
+        throw new StructuredOutputError('no tool calls returned', {
+          hasTextContent: !!response.message?.content,
+          model: payload.model,
+          provider: 'ollama',
+        });
 
-    return toolCalls.map((item) => ({
-      arguments: parseStructuredToolArguments(item.function.arguments),
-      name: item.function.name,
-    }));
+      return toolCalls.map((item) => ({
+        arguments: parseStructuredToolArguments(item.function.arguments, {
+          finishReason: response.done_reason,
+          truncated: response.done_reason === 'length',
+        }),
+        name: item.function.name,
+      }));
+    };
+
+    return attempt();
   }
 
   private async toRuntimeError(error: unknown) {

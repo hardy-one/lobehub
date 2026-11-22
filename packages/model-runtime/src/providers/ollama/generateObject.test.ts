@@ -17,6 +17,26 @@ const schema = {
   },
 };
 
+const suggestTools = [{ function: { name: 'suggest', parameters: {} }, type: 'function' as const }];
+
+const toolCallResponse = (args: string, doneReason = 'stop') => ({
+  done_reason: doneReason,
+  message: {
+    content: '',
+    role: 'assistant',
+    tool_calls: [{ function: { arguments: args, name: 'suggest' } }],
+  },
+});
+
+const captureStructuredError = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+  } catch (error) {
+    return error as StructuredOutputError;
+  }
+  throw new Error('expected the call to reject');
+};
+
 describe('LobeOllamaAI.generateObject', () => {
   let ollamaAI: LobeOllamaAI;
 
@@ -120,18 +140,177 @@ describe('LobeOllamaAI.generateObject', () => {
     ).rejects.toBeInstanceOf(StructuredOutputError);
   });
 
+  it('reports invalid tool arguments with Ollama done_reason and a bounded snippet', async () => {
+    const args = '{"items":"TOP_SECRET_OLLAMA", "broken"';
+    vi.mocked(Ollama.prototype.chat).mockResolvedValue({
+      done_reason: 'length',
+      message: {
+        content: '',
+        role: 'assistant',
+        tool_calls: [{ function: { arguments: args, name: 'suggest' } }],
+      },
+    } as any);
+
+    let caught: any;
+    try {
+      await ollamaAI.generateObject({
+        messages: [{ content: 'hi', role: 'user' }],
+        model: 'llama3.2:3b',
+        tools: [{ function: { name: 'suggest', parameters: {} }, type: 'function' }],
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(StructuredOutputError);
+    expect(caught).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'length',
+        truncated: true,
+      },
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(caught.context.jsonErrorMessage).toEqual(expect.any(String));
+    expect(caught.context.jsonErrorSnippet).toContain('TOP_SECRET_OLLAMA');
+    expect(caught.context.jsonErrorSnippet).toContain('<<<HERE>>>');
+  });
+
   it('rejects a tools call that returns no tool calls', async () => {
     vi.mocked(Ollama.prototype.chat).mockResolvedValue({
       message: { content: 'no tools', role: 'assistant' },
     } as any);
 
-    await expect(
+    const error = await captureStructuredError(
       ollamaAI.generateObject({
         messages: [{ content: 'hi', role: 'user' }],
         model: 'llama3.2:3b',
         tools: [{ function: { name: 'suggest', parameters: {} }, type: 'function' }],
       }),
-    ).rejects.toBeInstanceOf(StructuredOutputError);
+    );
+
+    expect(error).toBeInstanceOf(StructuredOutputError);
+    expect(error).toMatchObject({
+      context: {
+        hasTextContent: true,
+        model: 'llama3.2:3b',
+        provider: 'ollama',
+      },
+      reason: 'no tool calls returned',
+    });
+    expect(error.context).not.toHaveProperty('attempts');
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns valid tool calls after one request', async () => {
+    vi.mocked(Ollama.prototype.chat).mockResolvedValueOnce(
+      toolCallResponse('{"items":["a"]}') as any,
+    );
+
+    const result = await ollamaAI.generateObject({
+      messages: [{ content: 'follow ups?', role: 'user' }],
+      model: 'llama3.2:3b',
+      tools: suggestTools,
+    });
+
+    expect(result).toEqual([{ arguments: { items: ['a'] }, name: 'suggest' }]);
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers a trailing extra brace after one request', async () => {
+    vi.mocked(Ollama.prototype.chat).mockResolvedValueOnce(
+      toolCallResponse('{"items":["a"]}}') as any,
+    );
+
+    const result = await ollamaAI.generateObject({
+      messages: [{ content: 'follow ups?', role: 'user' }],
+      model: 'llama3.2:3b',
+      tools: suggestTools,
+    });
+
+    expect(result).toEqual([{ arguments: { items: ['a'] }, name: 'suggest' }]);
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws on the first invalid JSON tool reply without an attempt count', async () => {
+    const args = '{"items":"SECRET_ATTEMPTS", "broken"';
+    vi.mocked(Ollama.prototype.chat).mockResolvedValue(toolCallResponse(args) as any);
+
+    const error = await captureStructuredError(
+      ollamaAI.generateObject({
+        messages: [{ content: 'follow ups?', role: 'user' }],
+        model: 'llama3.2:3b',
+        tools: suggestTools,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(StructuredOutputError);
+    expect(error).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'stop',
+        truncated: false,
+      },
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+    expect(error.context).not.toHaveProperty('attempts');
+  });
+
+  it('throws on the first truncated tool arguments with diagnostics', async () => {
+    const args = '{"items":["a"';
+    vi.mocked(Ollama.prototype.chat).mockResolvedValue(toolCallResponse(args, 'length') as any);
+
+    const error = await captureStructuredError(
+      ollamaAI.generateObject({
+        messages: [{ content: 'follow ups?', role: 'user' }],
+        model: 'llama3.2:3b',
+        tools: suggestTools,
+      }),
+    );
+
+    expect(error).toMatchObject({
+      context: {
+        argumentsLength: args.length,
+        finishReason: 'length',
+        truncated: true,
+      },
+      reason: 'invalid JSON in tool arguments',
+    });
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+    expect(error.context).not.toHaveProperty('attempts');
+  });
+
+  it('does not retry arguments that are valid JSON but not an object', async () => {
+    vi.mocked(Ollama.prototype.chat).mockResolvedValue(toolCallResponse('[1,2]') as any);
+
+    const error = await captureStructuredError(
+      ollamaAI.generateObject({
+        messages: [{ content: 'follow ups?', role: 'user' }],
+        model: 'llama3.2:3b',
+        tools: suggestTools,
+      }),
+    );
+
+    expect(error).toMatchObject({ reason: 'JSON object required for tool arguments' });
+    expect(Ollama.prototype.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('includes a bounded snippet in first-failure errors', async () => {
+    const args = '{"items":"TOP_SECRET_RETRY", "broken"';
+    vi.mocked(Ollama.prototype.chat).mockResolvedValue(toolCallResponse(args) as any);
+
+    const error = await captureStructuredError(
+      ollamaAI.generateObject({
+        messages: [{ content: 'follow ups?', role: 'user' }],
+        model: 'llama3.2:3b',
+        tools: suggestTools,
+      }),
+    );
+
+    expect(error.message).not.toContain('TOP_SECRET_RETRY');
+    expect(error.context?.jsonErrorSnippet).toContain('TOP_SECRET_RETRY');
+    expect(String(error.context?.jsonErrorSnippet).length).toBeLessThanOrEqual(700);
   });
 
   it('maps Ollama failures to an OllamaBizError', async () => {

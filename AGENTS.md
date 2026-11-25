@@ -63,8 +63,8 @@ This proxy is a **development convenience, not a verification surface**: it runs
 
 ### Git Workflow
 
-- **Branch strategy**: `canary` is the development branch (cloud production); `main` is the release branch (periodically cherry-picks from canary)
-- New branches should be created from `canary`; PRs should target `canary`
+- **Branch strategy (upstream lobehub/lobehub)**: `canary` is the development branch (cloud production); `main` is the release branch (periodically cherry-picks from canary)
+- **This fork (hardy-one/lobehub)**: `next` is the target/trunk branch. Create new branches from `origin/next`, open PRs with `--base next`, and do not treat `canary` or `main` as this fork's target branch.
 - Use rebase for `git pull`
 - Commit messages: prefix with gitmoji
 - Branch format: `<type>/<feature-name>`
@@ -114,6 +114,29 @@ When acceptance is required, put its published `https://app.lobehub.com/acceptan
 Before reviewing a PR / diff / branch change, read the **deep-review** skill. Ordinary review requests use its light mode (one independent reviewer against the dimension quick checklists); the full multi-subagent deep mode runs only on explicit invocation.
 
 When designing or reviewing user-facing flows (empty/loading/error states, confirmations, async feedback, button hierarchy, lists at scale, pickers), follow LobeHub's design values — Natural / Meaningful / Certainty / Growth (自然 / 意义感 / 确定性 / 成长) — in the `ux` skill; [`DESIGN.md`](./DESIGN.md) covers visual tokens and voice.
+
+## Fork Maintenance
+
+This repository is a fork (`hardy-one/lobehub`) whose trunk `next` is rebased onto `upstream/canary` continuously. Every rule below exists to keep that rebase cheap: each commit we add is replayed on every upstream update, and each file we touch is a place where an upstream refactor can collide with us.
+
+### Fold a fix into the commit it fixes
+
+- A correction to code our own history introduced belongs in that commit, not in a new one. Rewrite the original with `git rebase -i` (`edit` then `--amend`, or `fixup` for its content).
+- Do not add a "fix my previous fix" commit, a test-only commit for behaviour upstream already ships, or a follow-up commit that only rewords a message. Squash adjacent iterations of one feature while it is still ours to edit; commit count is a maintenance cost, not a record of effort.
+- Verify the rewrite did not change content: `git rev-parse <old>^{tree}` must equal `git rev-parse <new>^{tree}`. A mismatch means something was dropped or duplicated along the way.
+- The exception is a change that is genuinely the first landing of a feature, and a fix that has to ship on a branch that is already published.
+
+### Re-check the rebase, not just the code
+
+- After every `git pull --rebase upstream canary`, run `bun run type-check` before anything else. Tests do not catch this class: an upstream commit can move a symbol to another module or delete a file our own commit still imports, and a three-way merge keeps both when the hunks do not overlap. The result is a `Duplicate identifier` error or a missing module. `packages/context-engine/src/processors/MessageContent.ts` hit exactly that when `normalizeAudioDurationMs` moved to `@lobechat/token-estimator/audio`.
+- Read what the rebase changed, do not trust the count. Git skips a commit whose patch is already upstream ("补丁内容已在上游"); an upstream commit that reimplements our change in a different shape is _not_ detected, so diff the affected area against `upstream/canary` instead.
+- Re-run the gates the rebase invalidated: `bun run check` on the touched files and the tests of the packages whose files moved.
+
+### Keep fork database migrations on their own chain
+
+- Fork tables live in the `hardy` schema and are added through `packages/database/migrations-fork/`, generated with `bun run db:generate:fork` (`drizzle.fork.config.ts`). Never put a fork table in the upstream chain under `packages/database/migrations/`, and never add its schema file to a config `drizzle.config.ts` scans.
+- The chains have independent numbering and independent record tables; upstream migrations run first, then the fork's. A fork migration may depend on an upstream table, never the reverse. Details: `packages/database/migrations-fork/README.md`.
+- When syncing upstream, check both directions: `bun run db:generate` must not emit fork tables, and `bun run db:generate:fork` must not pull in upstream tables.
 
 <!-- lobe-design:begin · managed by scripts/bootstrap.mjs · 不要手动编辑本块 -->
 

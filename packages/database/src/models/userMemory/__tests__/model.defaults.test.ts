@@ -424,6 +424,26 @@ describe('UserMemoryModel.queryMemories - filters and candidate paths', () => {
     );
   });
 
+  it('matches a keyword that only the context row carries', async () => {
+    const match = await memoryModel.createContextMemory({
+      context: { description: 'the zephyrine rollout is private', title: 'Weekly sync' },
+      memoryLayer: LayersEnum.Context,
+    } as any);
+    await memoryModel.createContextMemory({
+      context: { description: 'unrelated notes', title: 'Other' },
+      memoryLayer: LayersEnum.Context,
+    } as any);
+
+    // No candidate source is configured, so this reads the fallback text condition: it has to search
+    // the context's own columns, not only the memory that owns it.
+    const result = await memoryModel.queryMemories({
+      layer: LayersEnum.Context,
+      q: 'zephyrine',
+    });
+
+    expect(result.items.map((item: any) => item.context.id)).toEqual([match.context.id]);
+  });
+
   it('filters activities by type and status sorted by start time', async () => {
     const match = await memoryModel.createActivityMemory({
       activity: { startsAt: new Date('2024-01-01'), status: 'completed', type: 'event' },

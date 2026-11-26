@@ -7,7 +7,7 @@ import type {
 } from '@lobechat/types';
 import { LayersEnum } from '@lobechat/types';
 import type { AnyColumn, SQL } from 'drizzle-orm';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 
 import {
   userMemories,
@@ -16,8 +16,8 @@ import {
   userMemoriesPreferences,
 } from '../../../schemas';
 import { selectNonVectorColumns } from '../../../utils/columns';
-import { contextMemoryIds } from '../legacyParents';
 import type { UserMemoryModelContext } from './context';
+import { buildContextVisibilityCte } from './contextVisibility';
 
 export type ListMemoriesItem<L extends LayersEnum> = L extends LayersEnum.Context
   ? UserMemoryDetail & {
@@ -81,28 +81,29 @@ export const listMemories = async <
 
   switch (layer) {
     case LayersEnum.Context: {
-      const orderByClauses = buildOrderBy(
-        userMemoriesContexts.updatedAt,
-        userMemoriesContexts.createdAt,
-      );
-      const memoryIds = contextMemoryIds(ctx.db);
-      const joinCondition = and(
-        eq(userMemories.userId, userMemoriesContexts.userId),
-        eq(userMemories.id, memoryIds.memoryId),
-      );
+      const { applyOrder, candidateWindow, pagePairs, visiblePairs } = buildContextVisibilityCte({
+        ctx,
+        layer,
+        offset,
+        order,
+        pageSize: normalizedPageSize,
+      });
 
       const rows = await ctx.db
+        .with(candidateWindow, visiblePairs, pagePairs)
         .select({
           context: contextSelection,
           memory: baseSelection,
         })
-        .from(userMemoriesContexts)
-        .innerJoinLateral(memoryIds, sql`true`)
-        .innerJoin(userMemories, joinCondition)
-        .where(baseWhere)
-        .orderBy(...orderByClauses)
-        .limit(normalizedPageSize)
-        .offset(offset);
+        .from(pagePairs)
+        .innerJoin(userMemoriesContexts, eq(userMemoriesContexts.id, pagePairs.contextId))
+        .innerJoin(userMemories, eq(userMemories.id, pagePairs.memoryId))
+        .orderBy(
+          applyOrder(userMemoriesContexts.updatedAt),
+          applyOrder(userMemoriesContexts.createdAt),
+          asc(userMemoriesContexts.id),
+          asc(userMemories.id),
+        );
 
       return rows.map((row) => ({
         context: row.context,

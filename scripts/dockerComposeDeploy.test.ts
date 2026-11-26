@@ -144,7 +144,7 @@ describe('deploy docker-compose optional Elasticsearch', () => {
   });
 
   it('runs backfill and continuous sync from the official LobeHub image', () => {
-    expect(reindex.image).toBe('lobehub/lobehub');
+    expect(reindex.image).toBe('hardyone/lobehub:latest');
     expect(reindex.restart).toBe('no');
     // The image ENTRYPOINT is `/bin/node`, and `docker compose run <service> <args>` replaces the
     // whole command, so the script must live in the entrypoint for `run ... --apply` to work.
@@ -162,7 +162,7 @@ describe('deploy docker-compose optional Elasticsearch', () => {
       'ES_REINDEX_STATE_DIR=/app/.elasticsearch-reindex',
     );
 
-    expect(sync.image).toBe('lobehub/lobehub');
+    expect(sync.image).toBe('hardyone/lobehub:latest');
     expect(sync.restart).toBe('always');
     expect(sync.entrypoint).toEqual(['/bin/node', '/app/fts-search-elasticsearch-sync.cjs']);
     expect(sync.command).toEqual([

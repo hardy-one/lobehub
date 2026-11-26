@@ -17,9 +17,25 @@ import {
 } from '../../../schemas';
 import { normalizeBm25MatchQuery, SAFE_BM25_QUERY_OPTIONS } from '../../../utils/bm25';
 import { inJsonStringArray } from '../../../utils/inJsonStringArray';
-import { contextMemoryIds } from '../legacyParents';
+import { contextParentMemoryIdSource } from '../contextParentIds';
 import type { UserMemoryQueryContext } from './context';
+import { collectLexicalCandidateIds } from './lexicalCandidates';
 import type { Bm25MatchFieldGroup } from './types';
+
+/**
+ * `paradedb.match` takes the indexed field as a literal, so the name has to reach SQL as text. Only a
+ * plain identifier (optionally schema-qualified, e.g. `payload.summary`) is accepted; anything else
+ * is a programming error rather than something to interpolate.
+ */
+const BM25_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
+
+const toBm25MatchTarget = (field: string): SQL => {
+  if (!BM25_FIELD_PATTERN.test(field)) {
+    throw new Error(`BM25 match field is not a plain identifier: ${field}`);
+  }
+
+  return sql.raw(`'${field}'`);
+};
 
 export const buildBm25MatchCondition = (
   query: string,
@@ -31,7 +47,8 @@ export const buildBm25MatchCondition = (
       if (fields.length === 0) return undefined;
 
       const matchQueries = fields.map(
-        (field) => sql`paradedb.match(${field}, ${matchQuery}, conjunction_mode => true)`,
+        (field) =>
+          sql`paradedb.match(${toBm25MatchTarget(field)}, ${matchQuery}, conjunction_mode => true)`,
       );
 
       return sql<boolean>`${keyColumn} @@@ paradedb.boolean(should => ARRAY[${sql.join(matchQueries, sql`, `)}])`;
@@ -80,17 +97,29 @@ export async function searchActivitiesLexical(
       },
       params.timeRange,
     ),
-    normalizedQuery
-      ? candidateIds
-        ? inJsonStringArray(userMemoriesActivities.id, candidateIds)
-        : buildBm25MatchCondition(normalizedQuery, [
-            { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+    normalizedQuery && !candidateIds
+      ? inJsonStringArray(
+          userMemoriesActivities.id,
+          await collectLexicalCandidateIds(
+            ctx,
+            userMemoriesActivities,
             {
-              fields: ['narrative', 'notes', 'feedback'],
-              keyColumn: userMemoriesActivities.id,
+              child: buildBm25MatchCondition(normalizedQuery, [
+                {
+                  fields: ['narrative', 'notes', 'feedback'],
+                  keyColumn: userMemoriesActivities.id,
+                },
+              ])!,
+              parent: buildBm25MatchCondition(normalizedQuery, [
+                { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+              ])!,
             },
-          ])
-      : undefined,
+            limit,
+          ),
+        )
+      : candidateIds
+        ? inJsonStringArray(userMemoriesActivities.id, candidateIds)
+        : undefined,
     ctx.buildExactTagFilterCondition(userMemoriesActivities.tags, userMemories.tags, params),
   ].filter((condition): condition is SQL => Boolean(condition));
 
@@ -144,10 +173,20 @@ export async function searchContextsLexical(
         searchParams: params,
       })
     : undefined;
-  const conditions = [
-    ctx.memoryWhere(userMemoriesContexts),
+  const parentConditions = [
+    sql`${userMemories.userId} = ${userMemoriesContexts.userId}`,
     ctx.memoryWhere(userMemories),
     params.categories?.length ? inArray(userMemories.memoryCategory, params.categories) : undefined,
+  ].filter((condition): condition is SQL => Boolean(condition));
+
+  const conditions = [
+    ctx.memoryWhere(userMemoriesContexts),
+    sql`EXISTS (
+      SELECT 1
+      FROM ${contextParentMemoryIdSource} AS parent_ids
+      JOIN ${userMemories} ON ${userMemories.id} = parent_ids.memory_id
+      WHERE ${sql.join(parentConditions, sql` AND `)}
+    )`,
     params.status?.length ? inArray(userMemoriesContexts.currentStatus, params.status) : undefined,
     params.types?.length ? inArray(userMemoriesContexts.type, params.types) : undefined,
     ctx.buildTimeRangeCondition(
@@ -158,100 +197,74 @@ export async function searchContextsLexical(
       },
       params.timeRange,
     ),
-    normalizedQuery
-      ? candidateIds
-        ? inJsonStringArray(userMemoriesContexts.id, candidateIds)
-        : buildBm25MatchCondition(normalizedQuery, [
-            { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+    normalizedQuery && !candidateIds
+      ? inJsonStringArray(
+          userMemoriesContexts.id,
+          await collectLexicalCandidateIds(
+            ctx,
+            userMemoriesContexts,
             {
-              fields: ['title', 'description', 'current_status'],
-              keyColumn: userMemoriesContexts.id,
+              child: buildBm25MatchCondition(normalizedQuery, [
+                {
+                  fields: ['title', 'description', 'current_status'],
+                  keyColumn: userMemoriesContexts.id,
+                },
+              ])!,
+              parent: buildBm25MatchCondition(normalizedQuery, [
+                { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+              ])!,
             },
-          ])
-      : undefined,
-    ctx.buildExactTagFilterCondition(userMemoriesContexts.tags, userMemories.tags, params),
+            limit,
+          ),
+        )
+      : candidateIds
+        ? inJsonStringArray(userMemoriesContexts.id, candidateIds)
+        : undefined,
+    ctx.buildExactTagFilterCondition(
+      userMemoriesContexts.tags,
+      sql`ARRAY(
+      SELECT tag
+      FROM ${contextParentMemoryIdSource} AS parent_ids
+      JOIN ${userMemories} ON ${userMemories.id} = parent_ids.memory_id
+      CROSS JOIN LATERAL unnest(${userMemories.tags}) AS tag
+      WHERE ${userMemories.userId} = ${userMemoriesContexts.userId}
+        AND ${userMemories.isDeleted} IS NOT TRUE
+        AND (${userMemories.state} IS NULL OR ${userMemories.state} <> ALL (ARRAY['superseded', 'rejected']))
+    )`,
+      params,
+    ),
   ].filter((condition): condition is SQL => Boolean(condition));
 
-  const memoryIds = contextMemoryIds(ctx.db);
-  const contextCandidates = ctx.db.$with('lexical_context_candidates').as(
-    ctx.db
-      .select({
-        firstSeenAt: userMemoriesContexts.firstSeenAt,
-        lastEvidenceAt: userMemoriesContexts.lastEvidenceAt,
-        nextSteps: userMemoriesContexts.nextSteps,
-        now: userMemoriesContexts.now,
-        openQuestions: userMemoriesContexts.openQuestions,
-        synthesizedAt: userMemoriesContexts.synthesizedAt,
-        userMemoryId: userMemoriesContexts.userMemoryId,
-        accessedAt: userMemoriesContexts.accessedAt,
-        associatedObjects: userMemoriesContexts.associatedObjects,
-        associatedSubjects: userMemoriesContexts.associatedSubjects,
-        capturedAt: userMemoriesContexts.capturedAt,
-        createdAt: userMemoriesContexts.createdAt,
-        currentStatus: userMemoriesContexts.currentStatus,
-        dedupeRank: sql<number>`
-          row_number() over (
-            partition by ${userMemoriesContexts.id}
-            order by
-              ${userMemoriesContexts.capturedAt} desc,
-              ${userMemoriesContexts.createdAt} desc
-          )
-        `.as('dedupe_rank'),
-        description: userMemoriesContexts.description,
-        id: userMemoriesContexts.id,
-        metadata: userMemoriesContexts.metadata,
-        scoreImpact: userMemoriesContexts.scoreImpact,
-        scoreUrgency: userMemoriesContexts.scoreUrgency,
-        tags: userMemoriesContexts.tags,
-        title: userMemoriesContexts.title,
-        type: userMemoriesContexts.type,
-        updatedAt: userMemoriesContexts.updatedAt,
-        userId: userMemoriesContexts.userId,
-        userMemoryIds: userMemoriesContexts.userMemoryIds,
-      })
-      .from(userMemoriesContexts)
-      .innerJoinLateral(memoryIds, sql`true`)
-      .innerJoin(
-        userMemories,
-        and(
-          eq(userMemories.id, memoryIds.memoryId),
-          eq(userMemories.userId, userMemoriesContexts.userId),
-        ),
-      )
-      .where(and(...conditions)),
-  );
-
   const rowsQuery = ctx.db
-    .with(contextCandidates)
     .select({
-      accessedAt: contextCandidates.accessedAt,
-      associatedObjects: contextCandidates.associatedObjects,
-      associatedSubjects: contextCandidates.associatedSubjects,
-      capturedAt: contextCandidates.capturedAt,
-      createdAt: contextCandidates.createdAt,
-      currentStatus: contextCandidates.currentStatus,
-      description: contextCandidates.description,
-      id: contextCandidates.id,
-      metadata: contextCandidates.metadata,
-      scoreImpact: contextCandidates.scoreImpact,
-      scoreUrgency: contextCandidates.scoreUrgency,
-      tags: contextCandidates.tags,
-      title: contextCandidates.title,
-      type: contextCandidates.type,
-      updatedAt: contextCandidates.updatedAt,
-      userId: contextCandidates.userId,
-      firstSeenAt: contextCandidates.firstSeenAt,
-      lastEvidenceAt: contextCandidates.lastEvidenceAt,
-      nextSteps: contextCandidates.nextSteps,
-      now: contextCandidates.now,
-      openQuestions: contextCandidates.openQuestions,
-      synthesizedAt: contextCandidates.synthesizedAt,
-      userMemoryId: contextCandidates.userMemoryId,
-      userMemoryIds: contextCandidates.userMemoryIds,
+      accessedAt: userMemoriesContexts.accessedAt,
+      associatedObjects: userMemoriesContexts.associatedObjects,
+      associatedSubjects: userMemoriesContexts.associatedSubjects,
+      capturedAt: userMemoriesContexts.capturedAt,
+      createdAt: userMemoriesContexts.createdAt,
+      currentStatus: userMemoriesContexts.currentStatus,
+      description: userMemoriesContexts.description,
+      firstSeenAt: userMemoriesContexts.firstSeenAt,
+      id: userMemoriesContexts.id,
+      lastEvidenceAt: userMemoriesContexts.lastEvidenceAt,
+      metadata: userMemoriesContexts.metadata,
+      nextSteps: userMemoriesContexts.nextSteps,
+      now: userMemoriesContexts.now,
+      openQuestions: userMemoriesContexts.openQuestions,
+      scoreImpact: userMemoriesContexts.scoreImpact,
+      scoreUrgency: userMemoriesContexts.scoreUrgency,
+      synthesizedAt: userMemoriesContexts.synthesizedAt,
+      tags: userMemoriesContexts.tags,
+      title: userMemoriesContexts.title,
+      type: userMemoriesContexts.type,
+      updatedAt: userMemoriesContexts.updatedAt,
+      userId: userMemoriesContexts.userId,
+      userMemoryId: userMemoriesContexts.userMemoryId,
+      userMemoryIds: userMemoriesContexts.userMemoryIds,
     })
-    .from(contextCandidates)
-    .where(eq(contextCandidates.dedupeRank, 1))
-    .orderBy(desc(contextCandidates.capturedAt), desc(contextCandidates.createdAt))
+    .from(userMemoriesContexts)
+    .where(and(...conditions))
+    .orderBy(desc(userMemoriesContexts.capturedAt), desc(userMemoriesContexts.createdAt))
     .limit(limit);
 
   return rowsQuery as Promise<UserMemoryContextWithoutVectors[]>;
@@ -292,17 +305,29 @@ export async function searchPreferencesLexical(
       },
       params.timeRange,
     ),
-    normalizedQuery
-      ? candidateIds
-        ? inJsonStringArray(userMemoriesPreferences.id, candidateIds)
-        : buildBm25MatchCondition(normalizedQuery, [
-            { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+    normalizedQuery && !candidateIds
+      ? inJsonStringArray(
+          userMemoriesPreferences.id,
+          await collectLexicalCandidateIds(
+            ctx,
+            userMemoriesPreferences,
             {
-              fields: ['conclusion_directives', 'suggestions'],
-              keyColumn: userMemoriesPreferences.id,
+              child: buildBm25MatchCondition(normalizedQuery, [
+                {
+                  fields: ['conclusion_directives', 'suggestions'],
+                  keyColumn: userMemoriesPreferences.id,
+                },
+              ])!,
+              parent: buildBm25MatchCondition(normalizedQuery, [
+                { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+              ])!,
             },
-          ])
-      : undefined,
+            limit,
+          ),
+        )
+      : candidateIds
+        ? inJsonStringArray(userMemoriesPreferences.id, candidateIds)
+        : undefined,
     ctx.buildExactTagFilterCondition(userMemoriesPreferences.tags, userMemories.tags, params),
   ].filter((condition): condition is SQL => Boolean(condition));
 
@@ -370,14 +395,26 @@ export async function searchIdentitiesLexical(
       },
       params.timeRange,
     ),
-    normalizedQuery
-      ? candidateIds
+    normalizedQuery && !candidateIds
+      ? inJsonStringArray(
+          userMemoriesIdentities.id,
+          await collectLexicalCandidateIds(
+            ctx,
+            userMemoriesIdentities,
+            {
+              child: buildBm25MatchCondition(normalizedQuery, [
+                { fields: ['description', 'role'], keyColumn: userMemoriesIdentities.id },
+              ])!,
+              parent: buildBm25MatchCondition(normalizedQuery, [
+                { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
+              ])!,
+            },
+            limit,
+          ),
+        )
+      : candidateIds
         ? inJsonStringArray(userMemoriesIdentities.id, candidateIds)
-        : buildBm25MatchCondition(normalizedQuery, [
-            { fields: ['title', 'summary', 'details'], keyColumn: userMemories.id },
-            { fields: ['description', 'role'], keyColumn: userMemoriesIdentities.id },
-          ])
-      : undefined,
+        : undefined,
     ctx.buildExactTagFilterCondition(userMemoriesIdentities.tags, userMemories.tags, params),
   ].filter((condition): condition is SQL => Boolean(condition));
 

@@ -65,6 +65,14 @@ export const getAppConfig = () => {
 
       APP_URL: z.string(),
       INTERNAL_APP_URL: z.string().optional(),
+      /**
+       * Base URL the queue uses to call back into this deployment.
+       *
+       * Hosted QStash reaches the public APP_URL. A self-hosted queue that shares
+       * the deployment network (rustash) sets this to an internal address so
+       * deliveries never leave the network. Falls back to APP_URL.
+       */
+      QSTASH_CALLBACK_BASE_URL: z.string().optional(),
       VIDEO_GENERATION_PREFER_WEBHOOK: z.boolean().optional(),
       WEBHOOK_PROXY_URL: z.string().url().optional(),
       VERCEL_EDGE_CONFIG: z.string().optional(),

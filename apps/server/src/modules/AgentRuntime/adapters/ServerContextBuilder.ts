@@ -3,7 +3,7 @@ import type {
   ContextBuildInput,
   ContextBuildOutput,
 } from '@lobechat/agent-runtime';
-import { tryCountRequestPayloadTokens } from '@lobechat/context-engine';
+import { countRequestTokenViews } from '@lobechat/context-engine';
 
 import { revokedContextSources } from '@/server/services/contextReplay';
 import { createPhaseTimer } from '@/server/utils/phaseTimer';
@@ -42,9 +42,10 @@ export class ServerContextBuilder implements ContextBuilder {
     });
     const buildMs = Math.round(performance.now() - buildStartedAt);
 
-    // The attempt ships these messages and `resolved.tools` as-is.
-    const contextAccounting = await timer.time('countTokens', () =>
-      tryCountRequestPayloadTokens({
+    // The attempt ships these messages and `resolved.tools` as-is; both token
+    // views come from the one per-request cache this build assembles.
+    const tokenViews = await timer.time('countTokens', () =>
+      countRequestTokenViews({
         messages: result.processedMessages,
         tools: tooling.resolved.tools,
       }),
@@ -60,7 +61,7 @@ export class ServerContextBuilder implements ContextBuilder {
         buildMs,
         timer.format(),
         result.processedMessages.length,
-        contextAccounting?.total ?? 'unknown',
+        tokenViews.contextAccounting?.total ?? 'unknown',
       );
     }
 
@@ -82,7 +83,9 @@ export class ServerContextBuilder implements ContextBuilder {
           if (revoked.length) throw new Error('Context source access revoked before dispatch');
         },
       }),
-      contextAccounting,
+      // The attempt ships these messages and `resolved.tools` as-is; both token
+      // views come from the one per-request cache.
+      ...tokenViews,
       messages: result.processedMessages,
       contextReplaySnapshot: result.contextReplaySnapshot,
       getToolActivationContext: result.getToolActivationContext,

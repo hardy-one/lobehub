@@ -3,7 +3,7 @@ import type {
   ContextBuildInput,
   ContextBuildOutput,
 } from '@lobechat/agent-runtime';
-import { estimateRequestInputTokens, tryCountRequestPayloadTokens } from '@lobechat/context-engine';
+import { countRequestTokenViews } from '@lobechat/context-engine';
 
 import { revokedContextSources } from '@/server/services/contextReplay';
 
@@ -30,6 +30,11 @@ export class ServerContextBuilder implements ContextBuilder {
       tooling,
     });
 
+    const tokenViews = countRequestTokenViews({
+      messages: result.processedMessages,
+      tools: tooling.resolved.tools,
+    });
+
     return {
       ...(result.contextReplaySnapshot && {
         beforeDispatch: async () => {
@@ -48,11 +53,9 @@ export class ServerContextBuilder implements ContextBuilder {
           if (revoked.length) throw new Error('Context source access revoked before dispatch');
         },
       }),
-      // The attempt ships these messages and `resolved.tools` as-is.
-      contextAccounting: tryCountRequestPayloadTokens({
-        messages: result.processedMessages,
-        tools: tooling.resolved.tools,
-      }),
+      // The attempt ships these messages and `resolved.tools` as-is; both token
+      // views come from the one per-request cache.
+      ...tokenViews,
       messages: result.processedMessages,
       contextReplaySnapshot: result.contextReplaySnapshot,
       getToolActivationContext: result.getToolActivationContext,
@@ -63,9 +66,6 @@ export class ServerContextBuilder implements ContextBuilder {
       preserveThinking: result.preserveThinkingForPayload,
       replayAssistantReasoning: result.shouldReplayAssistantReasoning,
       resolvedTools: tooling.resolved,
-      estimatedInputTokens: estimateRequestInputTokens(result.processedMessages as any, {
-        tools: tooling.resolved.tools,
-      }),
     };
   }
 }

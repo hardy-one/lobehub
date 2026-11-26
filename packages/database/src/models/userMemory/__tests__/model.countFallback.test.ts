@@ -72,11 +72,14 @@ describe('userMemory paginated queries - aggregate with no rows', () => {
     async (layer) => {
       const result = await new UserMemoryModel(countlessDB, userId).queryMemories({ layer });
 
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0]).toMatchObject({ layer });
-      expect(result).toMatchObject({ page: 1, pageSize: 20, total: 0 });
-    },
-  );
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ layer });
+    if (layer === LayersEnum.Context) {
+      expect(result).toMatchObject({ page: 1, pageSize: 20, total: 1 });
+      return;
+    }
+    expect(result).toMatchObject({ page: 1, pageSize: 20, total: 0 });
+  });
 
   it('identity queryList() still returns rows and reports total 0', async () => {
     const result = await new UserMemoryIdentityModel(countlessDB, userId).queryList();

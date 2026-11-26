@@ -6,7 +6,7 @@ import type {
   UserMemoryPreferenceWithoutVectors,
 } from '@lobechat/types';
 import type { SQL } from 'drizzle-orm';
-import { and, cosineDistance, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, cosineDistance, desc, eq, exists, inArray, sql } from 'drizzle-orm';
 
 import {
   userMemories,
@@ -15,7 +15,7 @@ import {
   userMemoriesIdentities,
   userMemoriesPreferences,
 } from '../../../schemas';
-import { contextMemoryIds } from '../legacyParents';
+import { contextParentMemoryIds } from '../contextParentIds';
 import type { UserMemoryQueryContext } from './context';
 
 export async function searchActivitiesSemantic(
@@ -83,10 +83,10 @@ export async function searchContextsSemantic(
   limit: number,
   params: SearchMemoryParams,
 ) {
-  const conditions = [
+  if (limit <= 0) return [];
+
+  const baseConditions = [
     ctx.memoryWhere(userMemoriesContexts),
-    ctx.memoryWhere(userMemories),
-    params.categories?.length ? inArray(userMemories.memoryCategory, params.categories) : undefined,
     params.status?.length ? inArray(userMemoriesContexts.currentStatus, params.status) : undefined,
     params.types?.length ? inArray(userMemoriesContexts.type, params.types) : undefined,
     ctx.buildTimeRangeCondition(
@@ -97,10 +97,37 @@ export async function searchContextsSemantic(
       },
       params.timeRange,
     ),
-    ctx.buildExactTagFilterCondition(userMemoriesContexts.tags, userMemories.tags, params),
   ].filter((condition): condition is SQL => Boolean(condition));
 
-  const memoryIds = contextMemoryIds(ctx.db);
+  const similarity = sql<number>`
+    1 - (${cosineDistance(userMemoriesContexts.descriptionVector, embedding)})
+  `;
+
+  const parentConditions = [
+    sql`${userMemories.userId} = ${userMemoriesContexts.userId}`,
+    ctx.memoryWhere(userMemories),
+  ];
+  if (params.categories?.length) {
+    parentConditions.push(inArray(userMemories.memoryCategory, params.categories));
+  }
+  if (params.tags?.length || params.labels?.length) {
+    parentConditions.push(
+      ctx.buildExactTagFilterCondition(userMemoriesContexts.tags, userMemories.tags, params)!,
+    );
+  }
+
+  const parentMemoryIds = contextParentMemoryIds(ctx.db);
+  const contextConditions = [
+    ...baseConditions,
+    exists(
+      ctx.db
+        .select({ one: sql`1` })
+        .from(parentMemoryIds)
+        .innerJoin(userMemories, eq(userMemories.id, parentMemoryIds.memoryId))
+        .where(and(...parentConditions)),
+    ),
+  ];
+
   const contextCandidates = ctx.db.$with('semantic_context_candidates').as(
     ctx.db
       .select({
@@ -118,21 +145,11 @@ export async function searchContextsSemantic(
         createdAt: userMemoriesContexts.createdAt,
         currentStatus: userMemoriesContexts.currentStatus,
         description: userMemoriesContexts.description,
-        dedupeRank: sql<number>`
-          row_number() over (
-            partition by ${userMemoriesContexts.id}
-            order by
-              1 - (${cosineDistance(userMemoriesContexts.descriptionVector, embedding)}) desc,
-              ${userMemoriesContexts.createdAt} desc
-          )
-        `.as('dedupe_rank'),
         id: userMemoriesContexts.id,
         metadata: userMemoriesContexts.metadata,
         scoreImpact: userMemoriesContexts.scoreImpact,
         scoreUrgency: userMemoriesContexts.scoreUrgency,
-        similarity: sql<number>`
-          1 - (${cosineDistance(userMemoriesContexts.descriptionVector, embedding)})
-        `.as('similarity'),
+        similarity: similarity.as('similarity'),
         tags: userMemoriesContexts.tags,
         title: userMemoriesContexts.title,
         type: userMemoriesContexts.type,
@@ -141,15 +158,9 @@ export async function searchContextsSemantic(
         userMemoryIds: userMemoriesContexts.userMemoryIds,
       })
       .from(userMemoriesContexts)
-      .innerJoinLateral(memoryIds, sql`true`)
-      .innerJoin(
-        userMemories,
-        and(
-          eq(userMemories.id, memoryIds.memoryId),
-          eq(userMemories.userId, userMemoriesContexts.userId),
-        ),
-      )
-      .where(and(...conditions)),
+      .where(and(...contextConditions))
+      .orderBy(desc(similarity), desc(userMemoriesContexts.createdAt))
+      .limit(limit),
   );
 
   const rowsQuery = ctx.db
@@ -181,7 +192,6 @@ export async function searchContextsSemantic(
       userMemoryIds: contextCandidates.userMemoryIds,
     })
     .from(contextCandidates)
-    .where(eq(contextCandidates.dedupeRank, 1))
     .orderBy(desc(contextCandidates.similarity), desc(contextCandidates.createdAt))
     .limit(limit);
 

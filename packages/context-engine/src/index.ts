@@ -49,6 +49,7 @@ export type {
 } from './tokenAccounting/requestPayload';
 export {
   countRequestPayloadTokens,
+  countRequestTokenViews,
   tryCountRequestPayloadTokens,
 } from './tokenAccounting/requestPayload';
 export type { InputTokenRatio, InputTokenRatioAnchor } from '@lobechat/token-estimator';

@@ -33,6 +33,12 @@ export interface ContextBuildOutput {
    */
   contextAccounting?: MessageContextAccounting;
   contextReplaySnapshot?: ContextReplaySnapshot;
+  /**
+   * Input-token estimate of the same request, counted where the provider
+   * tokenizes it (`estimateRequestInputTokens`). It shares one prepared pass
+   * with {@link contextAccounting}, so both views stay consistent.
+   */
+  estimatedInputTokens?: number;
   getToolActivationContext?: ResolveToolActivationContext;
   /** Adapter-native prepared messages; kept in-memory and out of serialized state. */
   messages: unknown[];

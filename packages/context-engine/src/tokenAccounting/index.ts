@@ -1,6 +1,6 @@
 // cspell:ignore tokenx
 import { filesPrompts } from '@lobechat/prompts';
-import { estimateSerializableTokens } from '@lobechat/token-estimator';
+import { estimateTextTokens } from '@lobechat/token-estimator';
 import type { AssistantContentBlock, UIChatMessage } from '@lobechat/types';
 
 import { DEFAULT_TEMPLATE, formatTaskMessage } from '../processors/TaskMessage';
@@ -50,7 +50,16 @@ const ZERO_BY_SOURCE = (): Record<TokenSourceType, number> => ({
   toolDefinition: 0,
 });
 
-const estimate = estimateSerializableTokens;
+/**
+ * {@link estimateSerializableTokens} with the text estimator supplied by the
+ * caller, so one assembled request can share a single per-request cache across
+ * its context accounting and input-token passes.
+ */
+const estimateValue = (value: unknown, estimateText: (text: string) => number): number => {
+  if (value == null) return 0;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text ? estimateText(text) : 0;
+};
 
 const bumpSource = (
   bySource: Partial<Record<TokenSourceType, number>>,
@@ -74,7 +83,11 @@ const bumpSource = (
  * could otherwise push a single attachment over the compression threshold; on
  * Web this undercounts by one short URL per attachment.
  */
-const countFileContext = (msg: UIChatMessage, previewFileIds?: ReadonlySet<string>): number => {
+const countFileContext = (
+  msg: UIChatMessage,
+  previewFileIds?: ReadonlySet<string>,
+  estimate = (value: unknown) => estimateValue(value, estimateTextTokens),
+): number => {
   const fileList = msg.fileList ?? [];
   const imageList = msg.imageList ?? [];
   const videoList = msg.videoList ?? [];
@@ -181,11 +194,11 @@ type AssistantTokenBlock =
  * accounting.messages;
  * // → [{ index: 0, role: 'user', bySource: { content: 1234 }, total: 1234 }, ...]
  */
-export const countContextTokens = ({
-  messages,
-  tools = [],
-  options,
-}: CountContextTokensParams): ContextTokenAccounting => {
+export const countContextTokens = (
+  { messages, tools = [], options }: CountContextTokensParams,
+  estimateText: (text: string) => number = estimateTextTokens,
+): ContextTokenAccounting => {
+  const estimate = (value: unknown) => estimateValue(value, estimateText);
   const driftMultiplier = options?.driftMultiplier ?? DEFAULT_DRIFT_MULTIPLIER;
   const previewFileIds = options?.previewFileIds;
 
@@ -339,7 +352,7 @@ export const countContextTokens = ({
         bumpSource(bySource, 'content', estimate(msg.content));
 
         if (msg.role === 'user')
-          bumpSource(bySource, 'fileContext', countFileContext(msg, previewFileIds));
+          bumpSource(bySource, 'fileContext', countFileContext(msg, previewFileIds, estimate));
 
         const reasoning = msg.reasoning;
         if (reasoning) {

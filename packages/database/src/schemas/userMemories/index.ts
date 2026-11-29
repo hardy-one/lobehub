@@ -7,4 +7,5 @@ export * from './experience';
 export * from './identity';
 export * from './operation';
 export * from './persona';
+export * from './personality';
 export * from './preference';

@@ -43,6 +43,8 @@ describe('isolated fork database migrations', () => {
     expect(Object.keys(forkSnapshot.tables).sort()).toEqual([
       'hardy.artifact_deployment_revisions',
       'hardy.artifact_deployments',
+      'hardy.user_personality_profile_histories',
+      'hardy.user_personality_profiles',
     ]);
     expect(Object.keys(forkSnapshot.tables).some((key) => key in upstreamSnapshot.tables)).toBe(
       false,
@@ -56,6 +58,8 @@ describe('isolated fork database migrations', () => {
     expect(await hasTable(client, 'public.linear_sync_rules')).toBe(true);
     expect(await hasTable(client, 'hardy.artifact_deployments')).toBe(true);
     expect(await hasTable(client, 'public.artifact_deployments')).toBe(false);
+    expect(await hasTable(client, 'hardy.user_personality_profiles')).toBe(true);
+    expect(await hasTable(client, 'public.user_personality_profiles')).toBe(false);
     expect(await hasTable(client, 'drizzle.__lobehub_fork_migrations')).toBe(true);
     await migrate(db, forkConfig);
     const journal = JSON.parse(await readFile(path.join(fork, 'meta/_journal.json'), 'utf8'));

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS "user_personality_profiles" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"document" jsonb NOT NULL,
 	"metadata" jsonb,
+	"state" text DEFAULT 'persistent',
 	"captured_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"accessed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

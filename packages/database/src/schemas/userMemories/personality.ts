@@ -16,10 +16,17 @@ export const userPersonalityProfiles = pgTable(
 
     version: integer('version').notNull().default(1),
 
-    /** Current MBTI + Big Five sampling document; sampling metadata stays inside this JSONB. */
+    /** Current MBTI + Big Five document. Extraction metadata stays in `metadata`, not JSONB document. */
     document: jsonb('document').$type<UserPersonalityDocument>().notNull(),
 
+    /** `model` / `promptVersion` are stored here, one copy per row. */
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+
+    /**
+     * 当前无运行时读取者，不参与 visibleMemoryState / 对话注入，仅作未来接入的标记位。
+     * The column only mirrors the "state is a column" shape of the other memory tables.
+     */
+    state: text('state').default('persistent'),
 
     capturedAt: timestamptz('captured_at').notNull().defaultNow(),
 
@@ -51,6 +58,7 @@ export const userPersonalityProfileHistories = pgTable(
 
     memoryIds: jsonb('memory_ids').$type<string[]>(),
     sourceIds: jsonb('source_ids').$type<string[]>(),
+    /** This revision stores its own `model` / `promptVersion`; sources use the columns above. */
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
 
     previousVersion: integer('previous_version'),

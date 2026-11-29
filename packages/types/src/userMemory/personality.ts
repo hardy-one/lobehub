@@ -1,9 +1,9 @@
 /**
  * JSONB document and row shapes for the personality storage tables.
  *
- * These types describe persisted sampling results only. The extraction layer,
- * injection into conversations, and any UI rendering are intentionally outside
- * this contract.
+ * These types describe the persisted personality contract only. The extraction
+ * layer, injection into conversations, and any UI rendering are intentionally
+ * outside this contract.
  */
 
 export type PersonalityTraitRef = string;
@@ -14,6 +14,8 @@ export interface UserPersonalityEvidence {
   capturedAt: Date;
   messageIds: string[];
   quote: string;
+  /** Required reasoning chain: behavior / verbatim quote → why it supports this trait or facet. */
+  rationale: string;
   sourceIds: string[];
   /** Trait path this quote supports, e.g. `mbti.cognitiveFunctions.Ne` or `bigFive.facets.O1`. */
   traitRef: PersonalityTraitRef;
@@ -231,28 +233,20 @@ export interface UserPersonalityBigFive {
   facets: UserPersonalityBigFiveFacetScore[];
 }
 
-export interface UserPersonalitySampling {
-  model: string;
-  promptVersion: string;
-  sampleCount: number;
-  /** Stored as a serialized timestamp in JSONB, aligned with existing memory metadata. */
-  sampledAt: string;
-  /** Source identifiers consulted during this sampling run. */
-  sources: string[];
-  /** Human-readable sampling window, e.g. `last_30_days`. */
-  window: string;
-}
-
 /** Personality is persisted for later use, but is not injected in the send path yet. */
 export type UserPersonalityState = 'persistent';
 
+/**
+ * Persisted personality document. Extraction provenance lives at row level:
+ * `metadata.model` / `metadata.promptVersion` on both profile and history rows,
+ * `source_ids` / `memory_ids` on history rows, and `captured_at` for the time.
+ * There is no document-level sampling block; do not reintroduce one.
+ */
 export interface UserPersonalityDocument {
   bigFive: UserPersonalityBigFive;
   conclusion: string;
   evidence: UserPersonalityEvidence[];
   mbti: UserPersonalityMbti;
-  sampling: UserPersonalitySampling;
-  state: UserPersonalityState;
 }
 
 export interface UserPersonalityProfileDiff {
@@ -268,7 +262,16 @@ export interface UserPersonalityProfile {
   createdAt: Date;
   document: UserPersonalityDocument;
   id: string;
+  /**
+   * Extraction metadata: `model` and `promptVersion` live here, one copy per row.
+   * Sources / memories are represented by history `sourceIds` / `memoryIds`.
+   */
   metadata: Record<string, unknown> | null;
+  /**
+   * Profile-table state column. 当前无运行时读取者，不参与 visibleMemoryState /
+   * 对话注入，仅作未来接入的标记位。
+   */
+  state: string | null;
   updatedAt: Date;
   userId: string | null;
   version: number;
@@ -282,12 +285,14 @@ export interface UserPersonalityProfileInsert {
   document: UserPersonalityDocument;
   id?: string;
   metadata?: Record<string, unknown> | null;
+  /** 当前无运行时读取者，不参与 visibleMemoryState / 对话注入，仅作未来接入的标记位。 */
+  state?: string | null;
   updatedAt?: Date;
   userId?: string | null;
   version?: number;
 }
 
-/** Row of `user_personality_profile_histories` — one personality sampling revision. */
+/** Row of `user_personality_profile_histories` — one personality revision. */
 export interface UserPersonalityProfileHistory {
   accessedAt: Date;
   capturedAt: Date;
@@ -297,6 +302,10 @@ export interface UserPersonalityProfileHistory {
   editedBy: string | null;
   id: string;
   memoryIds: string[] | null;
+  /**
+   * Extraction metadata: this history row stores its own `model` and
+   * `promptVersion`; sources / memories use `sourceIds` / `memoryIds`.
+   */
   metadata: Record<string, unknown> | null;
   nextVersion: number | null;
   previousVersion: number | null;

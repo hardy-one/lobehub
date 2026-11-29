@@ -54352,6 +54352,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'persistent'"
+        },
         "captured_at": {
           "name": "captured_at",
           "type": "timestamp with time zone",

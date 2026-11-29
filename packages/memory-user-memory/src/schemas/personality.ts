@@ -8,6 +8,7 @@ import type {
   UserPersonalityDocument,
   UserPersonalityEvidence,
 } from '@lobechat/types';
+import { PERSONALITY_BIG_FIVE_ASPECTS, PERSONALITY_STEP_II_FACETS } from '@lobechat/types';
 import { z } from 'zod';
 
 const boundedNumber = (max: number) => z.number().finite().min(0).max(max);
@@ -116,6 +117,31 @@ const bigFiveAspect = z.enum([
   'N-Withdrawal',
 ]);
 
+const exactKeySet = <T extends string>(
+  expected: readonly T[],
+  label: string,
+  values: T[],
+  ctx: z.RefinementCtx,
+) => {
+  const counts = new Map<T, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+
+  const duplicates = [...counts].filter(([, count]) => count > 1).map(([value]) => value);
+  const missing = expected.filter((value) => !counts.has(value));
+  if (duplicates.length === 0 && missing.length === 0) return;
+
+  const details = [
+    duplicates.length > 0 ? `duplicate: ${duplicates.join(', ')}` : '',
+    missing.length > 0 ? `missing: ${missing.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  ctx.addIssue({
+    code: 'custom',
+    message: `${label} must contain each of the ${expected.length} values exactly once; ${details}`,
+  });
+};
+
 const assessmentShape = {
   confidence: boundedNumber(1),
   evidence: z.array(evidenceSchema),
@@ -132,7 +158,15 @@ const documentSchema = z.object({
           score: boundedNumber(100),
         }),
       )
-      .min(10),
+      .min(10)
+      .superRefine((aspects, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_ASPECTS,
+          'aspects.aspect',
+          aspects.map((item) => item.aspect),
+          ctx,
+        );
+      }),
     domains: z.array(
       z.object({
         confidence: boundedNumber(1),
@@ -166,7 +200,15 @@ const documentSchema = z.object({
           pole: stepIIFacet,
         }),
       )
-      .min(20),
+      .min(20)
+      .superRefine((stepIIFacets, ctx) => {
+        exactKeySet(
+          PERSONALITY_STEP_II_FACETS,
+          'stepIIFacets.pole',
+          stepIIFacets.map((item) => item.pole),
+          ctx,
+        );
+      }),
     type: z
       .enum([
         'INTJ',

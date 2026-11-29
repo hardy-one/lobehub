@@ -224,6 +224,46 @@ describe('personality extraction golden case', () => {
     );
   });
 
+  it('rejects duplicated or missing Step II poles and Big Five aspects but accepts the complete sets', () => {
+    const valid = buildOutput();
+    const validResult = UserPersonalityDocumentSchema.safeParse(valid);
+    expect(validResult.success).toBe(true);
+    expect(new Set(valid.mbti.stepIIFacets.map((facet) => facet.pole)).size).toBe(20);
+    expect(new Set(valid.bigFive.aspects.map((aspect) => aspect.aspect)).size).toBe(10);
+
+    const duplicateStepII = buildOutput();
+    duplicateStepII.mbti.stepIIFacets[19].pole = duplicateStepII.mbti.stepIIFacets[0].pole;
+    const duplicateStepIIResult = UserPersonalityDocumentSchema.safeParse(duplicateStepII);
+    expect(duplicateStepIIResult.success).toBe(false);
+    expect(
+      duplicateStepIIResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
+    ).toBe(true);
+
+    const duplicateAspect = buildOutput();
+    duplicateAspect.bigFive.aspects[9].aspect = duplicateAspect.bigFive.aspects[0].aspect;
+    const duplicateAspectResult = UserPersonalityDocumentSchema.safeParse(duplicateAspect);
+    expect(duplicateAspectResult.success).toBe(false);
+    expect(
+      duplicateAspectResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
+    ).toBe(true);
+
+    const missingStepII = buildOutput();
+    missingStepII.mbti.stepIIFacets[0].pole = missingStepII.mbti.stepIIFacets[1].pole;
+    const missingStepIIResult = UserPersonalityDocumentSchema.safeParse(missingStepII);
+    expect(missingStepIIResult.success).toBe(false);
+    expect(
+      missingStepIIResult.error?.issues.some((issue) => issue.message.includes('missing')),
+    ).toBe(true);
+
+    const missingAspect = buildOutput();
+    missingAspect.bigFive.aspects[0].aspect = missingAspect.bigFive.aspects[1].aspect;
+    const missingAspectResult = UserPersonalityDocumentSchema.safeParse(missingAspect);
+    expect(missingAspectResult.success).toBe(false);
+    expect(
+      missingAspectResult.error?.issues.some((issue) => issue.message.includes('missing')),
+    ).toBe(true);
+  });
+
   it('drops evidence whose rationale does not attribute the quote to User', () => {
     const document = buildOutput();
     const misattributed = {

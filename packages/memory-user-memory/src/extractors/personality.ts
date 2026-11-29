@@ -14,11 +14,29 @@ import { BaseMemoryExtractor } from './base';
 import type { PersonalityExtractionOutput } from './personalityValidation';
 import { validatePersonalityOutput } from './personalityValidation';
 
+const stepOneEvidenceSchema = z.object({
+  capturedAt: z.coerce.date().optional(),
+  messageId: z.string().optional(),
+  quote: z.string(),
+  rationale: z.string(),
+  sourceId: z.string().optional(),
+  traitRef: z.string().optional(),
+});
+
 const stepOneSchema = z.object({
+  aspects: z
+    .array(
+      z.object({
+        aspect: z.string(),
+        confidence: z.number().min(0).max(1),
+        score: z.number().min(0).max(100),
+      }),
+    )
+    .min(10),
   cognitiveFunctions: z.array(
     z.object({
       confidence: z.number().min(0).max(1),
-      evidence: z.array(z.record(z.string(), z.unknown())),
+      evidence: z.array(stepOneEvidenceSchema),
       function: z.string(),
       strength: z.number().min(0).max(5),
     }),
@@ -26,11 +44,21 @@ const stepOneSchema = z.object({
   facets: z.array(
     z.object({
       confidence: z.number().min(0).max(1),
-      evidence: z.array(z.record(z.string(), z.unknown())),
+      evidence: z.array(stepOneEvidenceSchema),
       facet: z.string(),
       score: z.number().min(0).max(100),
     }),
   ),
+  stepIIFacets: z
+    .array(
+      z.object({
+        confidence: z.number().min(0).max(1),
+        evidence: z.array(stepOneEvidenceSchema),
+        pole: z.string(),
+        strength: z.number().min(0).max(5),
+      }),
+    )
+    .min(20),
 });
 
 const stepTwoSchema = z.object({
@@ -136,7 +164,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         role: 'system' | 'user';
       }>),
       {
-        content: 'STEP 1: score each facet and cognitive function with verbatim evidence.',
+        content:
+          'STEP 1: score all 30 Big Five facets, 10 aspects, 20 Step II facets and 8 cognitive functions with verbatim User-utterance evidence.',
         role: 'user' as const,
       },
     ];

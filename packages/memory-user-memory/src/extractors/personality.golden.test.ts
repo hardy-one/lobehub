@@ -1,5 +1,9 @@
 import type { ModelRuntime, OpenAIChatMessage } from '@lobechat/model-runtime';
-import type { UserPersonalityDocument } from '@lobechat/types';
+import {
+  PERSONALITY_BIG_FIVE_ASPECTS,
+  PERSONALITY_STEP_II_FACETS,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { personalityDocumentFixture } from '../../../types/src/userMemory/__tests__/personality.fixture';
@@ -54,6 +58,11 @@ const buildOutput = (
 };
 
 const step1 = (document: UserPersonalityDocument) => ({
+  aspects: PERSONALITY_BIG_FIVE_ASPECTS.map((aspect, index) => ({
+    aspect,
+    confidence: 0.65,
+    score: 60 + index,
+  })),
   facets: document.bigFive.facets.map((facet) => ({
     confidence: facet.confidence,
     evidence: facet.evidence,
@@ -65,6 +74,12 @@ const step1 = (document: UserPersonalityDocument) => ({
     evidence: assessment.evidence,
     function: assessment.function,
     strength: assessment.strength,
+  })),
+  stepIIFacets: document.mbti.stepIIFacets.map((facet) => ({
+    confidence: facet.confidence,
+    evidence: facet.evidence,
+    pole: facet.pole,
+    strength: facet.strength,
   })),
 });
 
@@ -114,6 +129,13 @@ describe('personality extraction golden case', () => {
     expect(personalityPrompt).toContain('value statement or work principle');
     expect(personalityPrompt).toContain('behaviour→function/facet');
     expect(personalityPrompt).toContain('1 (dominant) through 8 (inferior)');
+    expect(personalityPrompt).toContain('PERSONALITY_STEP_II_FACETS');
+    expect(personalityPrompt).toContain('per-item evidence');
+    expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
+    expect(personalityPrompt).toContain('capturedAt');
+    expect(personalityPrompt).toContain('mbti.stepIIFacets.abstract-concrete');
+    expect(personalityPrompt).toContain('"stepIIFacets"');
+    expect(personalityPrompt).toContain('"aspects"');
     expect(buildPersonalityStepTwoPrompt('summary', sourceIds, messageIds)).toContain(
       JSON.stringify(sourceIds),
     );
@@ -135,6 +157,24 @@ describe('personality extraction golden case', () => {
     expect(result.mbti.type).toBe('INTJ');
     expect(result.bigFive.facets).toHaveLength(30);
     expect(result.mbti.cognitiveFunctions).toHaveLength(8);
+    expect(result.mbti.stepIIFacets).toHaveLength(20);
+    expect(result.bigFive.aspects).toHaveLength(10);
+    expect(new Set(result.mbti.stepIIFacets.map((facet) => facet.pole))).toEqual(
+      new Set(PERSONALITY_STEP_II_FACETS),
+    );
+    expect(new Set(result.bigFive.aspects?.map((aspect) => aspect.aspect))).toEqual(
+      new Set(PERSONALITY_BIG_FIVE_ASPECTS),
+    );
+    for (const facet of result.mbti.stepIIFacets) {
+      for (const evidence of facet.evidence) {
+        expect(evidence.traitRef).toMatch(/^mbti\.stepIIFacets\.[a-z-]+$/);
+      }
+    }
+    const stepOneSummary = (
+      runtime.generateObject.mock.calls[1]?.[0] as { messages: { content: string }[] }
+    ).messages.at(-1)?.content;
+    expect(stepOneSummary).toContain('"stepIIFacets"');
+    for (const pole of PERSONALITY_STEP_II_FACETS) expect(stepOneSummary).toContain(pole);
   });
 
   it('validates every evidence reference against this round input IDs', () => {
@@ -163,6 +203,64 @@ describe('personality extraction golden case', () => {
     const second = buildOutput();
     second.bigFive.facets[0].evidence[0].quote = '';
     expect(UserPersonalityDocumentSchema.safeParse(second).success).toBe(false);
+  });
+
+  it('rejects documents with empty Step II facets or Big Five aspects', () => {
+    const noStepII = buildOutput();
+    noStepII.mbti.stepIIFacets = [];
+    expect(UserPersonalityDocumentSchema.safeParse(noStepII).success).toBe(false);
+    expect(() =>
+      parseUserPersonalityDocumentSafe(noStepII, { messageIds, sourceIds }),
+    ).not.toThrow();
+    expect(parseUserPersonalityDocumentSafe(noStepII, { messageIds, sourceIds }).success).toBe(
+      false,
+    );
+
+    const noAspects = buildOutput();
+    noAspects.bigFive.aspects = [];
+    expect(UserPersonalityDocumentSchema.safeParse(noAspects).success).toBe(false);
+    expect(parseUserPersonalityDocumentSafe(noAspects, { messageIds, sourceIds }).success).toBe(
+      false,
+    );
+  });
+
+  it('drops evidence whose rationale does not attribute the quote to User', () => {
+    const document = buildOutput();
+    const misattributed = {
+      ...document.evidence[0],
+      rationale: 'The task instructions demand verification artifacts.',
+    };
+    const agentInstruction = {
+      ...document.evidence[0],
+      rationale:
+        'User requests specific verification artifacts for a handoff, as instructed to Codex.',
+    };
+    document.evidence = [misattributed];
+    document.bigFive.facets[0].evidence = [misattributed];
+    document.mbti.stepIIFacets[0].evidence = [misattributed];
+    document.mbti.cognitiveFunctions[0].evidence = [agentInstruction];
+
+    const validated = parseUserPersonalityDocumentSafe(document, { messageIds, sourceIds });
+    expect(validated.success).toBe(true);
+    expect(validated.data?.evidence).toEqual([]);
+    expect(validated.data?.bigFive.facets[0].evidence).toEqual([]);
+    expect(validated.data?.mbti.stepIIFacets[0].evidence).toEqual([]);
+    expect(validated.data?.mbti.cognitiveFunctions[0].evidence).toEqual([]);
+    expect(validated.data?.bigFive.facets[0].confidence).toBeLessThanOrEqual(0.2);
+    expect(validated.data?.mbti.stepIIFacets[0].confidence).toBeLessThanOrEqual(0.2);
+  });
+
+  it('keeps evidence that explicitly attributes the quote to User', () => {
+    const document = buildOutput();
+    const attributed = {
+      ...document.evidence[0],
+      rationale: 'User says they check each step before moving on, showing deliberate sequencing.',
+    };
+    document.evidence = [attributed];
+
+    const validated = parseUserPersonalityDocumentSafe(document, { messageIds, sourceIds });
+    expect(validated.success).toBe(true);
+    expect(validated.data?.evidence).toEqual([attributed]);
   });
 
   it('enforces strength, score, confidence and weight boundaries', () => {

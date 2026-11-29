@@ -32,6 +32,22 @@ const evidenceSchema = z.object({
   weight: boundedNumber(1),
 }) satisfies z.ZodType<UserPersonalityEvidence>;
 
+/**
+ * A rationale that does not attribute the quotation to User cannot prove that a
+ * task instruction, system prompt or assistant reply was not mistaken for User's
+ * own words. Such evidence is removed without changing the stored evidence type.
+ */
+const isUserAttributedEvidence = (item: UserPersonalityEvidence): boolean => {
+  const rationale = item.rationale;
+  const hasUserAttribution =
+    /(?:^|[\s"“'([])(?:user|用户)(?:\s+(?:says|said|wrote|states|reports|mentioned|requests?|asks?)|说|表示|提到|写道|要求|:|：|’s|'s)/i.test(
+      rationale,
+    );
+  const namesAgentInstructions =
+    /task instruction|system (?:text|prompt)|agent|assistant|handoff|codex|claude/i.test(rationale);
+  return hasUserAttribution && !namesAgentInstructions;
+};
+
 const cognitiveFunction = z.enum(['Se', 'Si', 'Ne', 'Ni', 'Te', 'Ti', 'Fe', 'Fi']);
 const stepIIFacet = z.enum([
   'abstract-concrete',
@@ -116,7 +132,7 @@ const documentSchema = z.object({
           score: boundedNumber(100),
         }),
       )
-      .optional(),
+      .min(10),
     domains: z.array(
       z.object({
         confidence: boundedNumber(1),
@@ -143,12 +159,14 @@ const documentSchema = z.object({
         position: z.number().int().min(1).max(8),
       }),
     ),
-    stepIIFacets: z.array(
-      z.object({
-        ...assessmentShape,
-        pole: stepIIFacet,
-      }),
-    ),
+    stepIIFacets: z
+      .array(
+        z.object({
+          ...assessmentShape,
+          pole: stepIIFacet,
+        }),
+      )
+      .min(20),
     type: z
       .enum([
         'INTJ',
@@ -204,6 +222,46 @@ const allEvidence = (document: UserPersonalityDocument): UserPersonalityEvidence
   ),
 ];
 
+const requireUserAttribution = (document: UserPersonalityDocument): UserPersonalityDocument => {
+  const attributed = (evidence: UserPersonalityEvidence[]) =>
+    evidence.filter(isUserAttributedEvidence);
+  const withoutAttribution = allEvidence(document).filter(
+    (evidence) => !isUserAttributedEvidence(evidence),
+  );
+
+  if (withoutAttribution.length === 0) return document;
+
+  const lowerConfidence = (value: number, evidence: UserPersonalityEvidence[]) =>
+    evidence.length === 0 ? Math.min(value, 0.2) : value;
+
+  return {
+    ...document,
+    bigFive: {
+      ...document.bigFive,
+      facets: document.bigFive.facets.map((facet) => {
+        const evidence = attributed(facet.evidence);
+        return { ...facet, confidence: lowerConfidence(facet.confidence, evidence), evidence };
+      }),
+    },
+    evidence: attributed(document.evidence),
+    mbti: {
+      ...document.mbti,
+      cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => {
+        const evidence = attributed(assessment.evidence);
+        return {
+          ...assessment,
+          confidence: lowerConfidence(assessment.confidence, evidence),
+          evidence,
+        };
+      }),
+      stepIIFacets: document.mbti.stepIIFacets.map((facet) => {
+        const evidence = attributed(facet.evidence);
+        return { ...facet, confidence: lowerConfidence(facet.confidence, evidence), evidence };
+      }),
+    },
+  };
+};
+
 /**
  * Runtime extraction contract. `UserPersonalityDocumentSchema` matches the stored document
  * shape; `parseUserPersonalityDocument` additionally binds every evidence reference to the
@@ -218,6 +276,7 @@ export const parseUserPersonalityDocument = (
   allowedIds: PersonalityInputIds,
 ): UserPersonalityDocument => {
   const document = documentSchema.parse(value);
+  const attributed = requireUserAttribution(document);
   const unknownRefs = allEvidence(document).flatMap((evidence) =>
     invalidRefs(evidence, allowedIds),
   );
@@ -232,7 +291,7 @@ export const parseUserPersonalityDocument = (
     ]);
   }
 
-  return document;
+  return attributed;
 };
 
 export const parseUserPersonalityDocumentSafe = (

@@ -8,6 +8,7 @@ vi.mock('./credentials', () => ({ loadCredentials: vi.fn() }));
 describe('pickAuthSource', () => {
   beforeEach(() => {
     vi.stubEnv('LOBEHUB_JWT', '');
+    vi.stubEnv('LOBEHUB_JWT_FILE', '');
     vi.stubEnv('LOBEHUB_CLI_API_KEY', 'machine-api-key');
     vi.stubEnv('LOBEHUB_OPERATION_ID', '');
     vi.stubEnv('LOBEHUB_TOPIC_ID', '');
@@ -25,12 +26,33 @@ describe('pickAuthSource', () => {
    */
   it('offers no machine credential inside an agent run', () => {
     vi.stubEnv('LOBEHUB_TOPIC_ID', 'tpc_1');
+    vi.stubEnv('LOBEHUB_JWT', 'run-token');
 
     const source = pickAuthSource();
 
-    expect(source.kind).toBe('stored');
-    expect(source.token).toBeUndefined();
+    expect(source).toMatchObject({ kind: 'env-jwt', token: 'run-token' });
     expect(loadCredentials).not.toHaveBeenCalled();
+  });
+
+  it('uses the device login in a tool shell with only an operation id', () => {
+    vi.stubEnv('LOBEHUB_OPERATION_ID', 'op_tool_shell');
+
+    expect(pickAuthSource()).toMatchObject({
+      kind: 'env-api-key',
+      token: 'machine-api-key',
+    });
+    expect(loadCredentials).not.toHaveBeenCalled();
+  });
+
+  it('still reads the device login when no API key is exported', () => {
+    vi.stubEnv('LOBEHUB_OPERATION_ID', 'op_tool_shell');
+    vi.stubEnv('LOBEHUB_CLI_API_KEY', '');
+
+    expect(pickAuthSource()).toMatchObject({
+      kind: 'stored',
+      token: 'machine-login',
+    });
+    expect(loadCredentials).toHaveBeenCalledOnce();
   });
 
   it("still uses the run's own sign-in inside an agent run", () => {

@@ -1,0 +1,206 @@
+import type { ModelRuntime, OpenAIChatMessage } from '@lobechat/model-runtime';
+import type { UserPersonalityDocument } from '@lobechat/types';
+import { describe, expect, it, vi } from 'vitest';
+
+import { personalityDocumentFixture } from '../../../types/src/userMemory/__tests__/personality.fixture';
+import { buildPersonalityStepTwoPrompt, personalityPrompt } from '../prompts/layers/personality';
+import {
+  parseUserPersonalityDocumentSafe,
+  UserPersonalityDocumentSchema,
+} from '../schemas/personality';
+import { PersonalityExtractor } from './personality';
+import { validatePersonalityOutput } from './personalityValidation';
+
+vi.mock('@lobechat/context-engine', () => ({
+  renderPlaceholderTemplate: (template: string) => template,
+}));
+
+const sourceIds = ['source_example_001'];
+const messageIds = ['msg_example_001'];
+
+const buildOutput = (
+  overrides: Partial<{
+    confidence: number;
+    score: number;
+    strength: number;
+    weight: number;
+    sourceId: string;
+    messageId: string;
+  }> = {},
+) => {
+  const document = structuredClone(personalityDocumentFixture);
+  document.evidence = document.evidence.map((evidence) => ({
+    ...evidence,
+    messageIds: [overrides.messageId ?? messageIds[0]],
+    sourceIds: [overrides.sourceId ?? sourceIds[0]],
+    weight: overrides.weight ?? evidence.weight,
+  }));
+  document.bigFive.facets = document.bigFive.facets.map((facet) => ({
+    ...facet,
+    confidence: overrides.confidence ?? facet.confidence,
+    score: overrides.score ?? facet.score,
+    evidence: facet.evidence.map((evidence) => ({
+      ...evidence,
+      messageIds: [overrides.messageId ?? messageIds[0]],
+      sourceIds: [overrides.sourceId ?? sourceIds[0]],
+      weight: overrides.weight ?? evidence.weight,
+    })),
+  }));
+  document.mbti.cognitiveFunctions = document.mbti.cognitiveFunctions.map((assessment) => ({
+    ...assessment,
+    strength: overrides.strength ?? assessment.strength,
+  }));
+  return document;
+};
+
+const step1 = (document: UserPersonalityDocument) => ({
+  facets: document.bigFive.facets.map((facet) => ({
+    confidence: facet.confidence,
+    evidence: facet.evidence,
+    facet: facet.facet,
+    score: facet.score,
+  })),
+  cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => ({
+    confidence: assessment.confidence,
+    evidence: assessment.evidence,
+    function: assessment.function,
+    strength: assessment.strength,
+  })),
+});
+
+const step2 = (document: UserPersonalityDocument) => ({
+  conclusion: document.conclusion,
+  document,
+  positions: document.mbti.cognitiveFunctions.map((assessment, index) => ({
+    function: assessment.function,
+    position: index + 1,
+  })),
+  reasoning: 'Synthesized from step 1 item scores only.',
+  type: document.mbti.type,
+});
+
+const createRuntime = (document: UserPersonalityDocument) => {
+  const calls: OpenAIChatMessage[][] = [];
+  const generateObject = vi
+    .fn()
+    .mockResolvedValueOnce(step1(document))
+    .mockResolvedValueOnce(step2(document));
+  const runtime = { generateObject } as unknown as ModelRuntime;
+  return { calls, runtime };
+};
+
+const options = {
+  language: 'English',
+  messageIds,
+  retrievedContexts: [
+    '<user_memories><user_memories_activity id="source_example_001">I broke the release into small steps and checked each one.</user_memories_activity></user_memories>',
+  ],
+  retrievedIdentitiesContext: '<user_memories_identities />',
+  recentMessages:
+    '<recent_messages id="msg_example_001">I checked each step before moving on.</recent_messages>',
+  sourceIds,
+};
+
+describe('personality extraction golden case', () => {
+  it('two-step prompt requires item scoring, synthesis and anti-fabrication rules', () => {
+    expect(personalityPrompt).toContain('## Step 1 — facet and cognitive-function item scoring');
+    expect(personalityPrompt).toContain('quote (verbatim real text), sourceId');
+    expect(personalityPrompt).toContain('messageId');
+    expect(personalityPrompt).toContain('rationale');
+    expect(personalityPrompt).toContain(
+      'leave its `evidence` as an empty array and lower its `confidence`',
+    );
+    expect(personalityPrompt).toContain('NEVER invent');
+    expect(personalityPrompt).toContain('value statement or work principle');
+    expect(personalityPrompt).toContain('behaviour→function/facet');
+    expect(personalityPrompt).toContain('1 (dominant) through 8 (inferior)');
+    expect(buildPersonalityStepTwoPrompt('summary', sourceIds, messageIds)).toContain(
+      JSON.stringify(sourceIds),
+    );
+  });
+
+  it('extractor calls the model twice and returns a schema-valid document', async () => {
+    const document = buildOutput();
+    const { runtime } = createRuntime(document);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result: UserPersonalityDocument = await extractor.structuredCall(options);
+
+    expect(runtime.generateObject).toHaveBeenCalledTimes(2);
+    expect(UserPersonalityDocumentSchema.safeParse(result).success).toBe(true);
+    expect(result.mbti.type).toBe('INTJ');
+    expect(result.bigFive.facets).toHaveLength(30);
+    expect(result.mbti.cognitiveFunctions).toHaveLength(8);
+  });
+
+  it('validates every evidence reference against this round input IDs', () => {
+    const valid = parseUserPersonalityDocumentSafe(buildOutput(), { messageIds, sourceIds });
+    expect(valid.success).toBe(true);
+
+    const badSource = parseUserPersonalityDocumentSafe(
+      buildOutput({ sourceId: 'source_not_in_input' }),
+      { messageIds, sourceIds },
+    );
+    expect(badSource.success).toBe(false);
+    expect(badSource.error?.issues[0]?.message).toContain('outside this extraction round');
+
+    const badMessage = parseUserPersonalityDocumentSafe(
+      buildOutput({ messageId: 'message_not_in_input' }),
+      { messageIds, sourceIds },
+    );
+    expect(badMessage.success).toBe(false);
+  });
+
+  it('rejects empty rationale and empty quote', () => {
+    const document = buildOutput();
+    document.evidence[0].rationale = '   ';
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
+
+    const second = buildOutput();
+    second.bigFive.facets[0].evidence[0].quote = '';
+    expect(UserPersonalityDocumentSchema.safeParse(second).success).toBe(false);
+  });
+
+  it('enforces strength, score, confidence and weight boundaries', () => {
+    expect(UserPersonalityDocumentSchema.safeParse(buildOutput({ strength: 6 })).success).toBe(
+      false,
+    );
+    expect(UserPersonalityDocumentSchema.safeParse(buildOutput({ score: 101 })).success).toBe(
+      false,
+    );
+    expect(UserPersonalityDocumentSchema.safeParse(buildOutput({ confidence: 1.5 })).success).toBe(
+      false,
+    );
+    expect(UserPersonalityDocumentSchema.safeParse(buildOutput({ weight: -0.1 })).success).toBe(
+      false,
+    );
+  });
+
+  it('drops and downgrades unsupported conclusions instead of keeping fabricated evidence', () => {
+    const document = buildOutput();
+    document.bigFive.facets[0].evidence = [
+      {
+        ...document.bigFive.facets[0].evidence[0],
+        rationale: '   ',
+      },
+    ];
+    document.bigFive.facets[0].confidence = 0.95;
+    document.bigFive.facets[0].score = 95;
+
+    const validated = validatePersonalityOutput(
+      { step1: step1(document), step2: step2(document) },
+      {
+        messageIds,
+        sourceIds,
+      },
+    );
+    const facet = validated.bigFive.facets[0];
+    expect(facet.evidence).toEqual([]);
+    expect(facet.confidence).toBeLessThanOrEqual(0.2);
+    expect(UserPersonalityDocumentSchema.safeParse(validated).success).toBe(true);
+  });
+});

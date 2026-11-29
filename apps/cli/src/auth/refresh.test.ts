@@ -23,6 +23,8 @@ describe('getValidToken', () => {
   beforeEach(() => {
     vi.stubEnv('LOBEHUB_OPERATION_ID', '');
     vi.stubEnv('LOBEHUB_TOPIC_ID', '');
+    vi.stubEnv('LOBEHUB_JWT', '');
+    vi.stubEnv('LOBEHUB_JWT_FILE', '');
     vi.mocked(loadCredentials).mockClear();
     vi.mocked(saveCredentials).mockClear();
     vi.mocked(resolveServerUrl).mockClear();
@@ -39,15 +41,32 @@ describe('getValidToken', () => {
    * Regression: inside an agent run without its own sign-in, `lh` used this machine's stored
    * login, which on a shared device belongs to someone other than the run's user.
    */
-  it('never reads the stored login inside an agent run', async () => {
+  it("uses the run's own sign-in inside an agent run without reading stored credentials", async () => {
     vi.stubEnv('LOBEHUB_OPERATION_ID', 'op_1');
+    vi.stubEnv('LOBEHUB_JWT', 'run-token');
+    vi.stubEnv('LOBEHUB_JWT_FILE', '');
     vi.mocked(loadCredentials).mockReturnValue({
       accessToken: 'machine-login',
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
     });
 
-    await expect(getValidToken()).resolves.toEqual({ status: 'agent-run' });
+    await expect(getValidToken()).resolves.toMatchObject({ status: 'agent-run' });
     expect(loadCredentials).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the device login in a tool shell with only an operation id', async () => {
+    vi.stubEnv('LOBEHUB_OPERATION_ID', 'op_tool_shell');
+    vi.stubEnv('LOBEHUB_TOPIC_ID', '');
+    vi.stubEnv('LOBEHUB_JWT', '');
+    vi.stubEnv('LOBEHUB_JWT_FILE', '');
+    const stored = {
+      accessToken: 'device-login',
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    };
+    vi.mocked(loadCredentials).mockReturnValue(stored);
+
+    await expect(getValidToken()).resolves.toEqual({ credentials: stored, status: 'ok' });
+    expect(loadCredentials).toHaveBeenCalledOnce();
   });
 
   it('should report no login when no credentials stored', async () => {

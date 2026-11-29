@@ -55,8 +55,9 @@ export function pickAuthSource(
   if (apiKey)
     return { kind: 'env-api-key', origin: apiKey.name, token: apiKey.value, tokenType: 'apiKey' };
 
-  // Inside an agent run, the stored login is never the run's credential (`getValidToken`).
-  if (isInsideAgentRun())
+  // Inside an agent run without a run sign-in, the stored login is never the run's credential
+  // (`getValidToken`). A tool shell only carries the run id and may use the device login.
+  if (isInsideAgentRun() && !envJwt)
     return {
       kind: 'stored',
       origin: 'none: an agent run uses only its own sign-in',

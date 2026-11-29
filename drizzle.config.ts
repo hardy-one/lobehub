@@ -17,8 +17,10 @@ export default {
   out: './packages/database/migrations',
 
   schema: [
-    './packages/database/src/schemas/!(artifactDeployment|index).ts',
-    './packages/database/src/schemas/userMemories/index.ts',
+    './packages/database/src/schemas/!(artifactDeployment|hardy|index).ts',
+    // `personality` is a fork table (see `drizzle.fork.config.ts`); the barrel is
+    // not scanned because it re-exports it.
+    './packages/database/src/schemas/userMemories/!(index|personality|rowTypes.check).ts',
   ],
   strict: true,
 } satisfies Config;

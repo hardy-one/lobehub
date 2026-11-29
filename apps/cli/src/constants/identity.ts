@@ -83,12 +83,13 @@ const firstEnvEntry = (names: readonly string[]): { name: string; value: string 
 const firstEnvValue = (names: readonly string[]): string | undefined => firstEnvEntry(names)?.value;
 
 /**
- * Whether this process runs inside a LobeHub agent run: the app stamps the run's ids into the
- * environment of every agent it launches, and every shell that agent opens inherits them (Codex
- * included, through `shell_environment_policy.set`).
+ * Strict agent-run mode: only a run that carries its own sign-in may suppress the machine's
+ * credentials. Run ids alone are not enough — a device tool shell inherits `LOBEHUB_OPERATION_ID`
+ * by design while authentication stays with the device login. `LOBEHUB_JWT_FILE` counts because
+ * the file is hydrated into `LOBEHUB_JWT` at startup, so both forms name a run-supplied credential.
  */
 export const isInsideAgentRun = (env: NodeJS.ProcessEnv = process.env): boolean =>
-  !!(env.LOBEHUB_TOPIC_ID || env.LOBEHUB_OPERATION_ID);
+  !!(env.LOBEHUB_JWT || env.LOBEHUB_JWT_FILE);
 
 /**
  * API key from the environment, honouring every accepted variable name.

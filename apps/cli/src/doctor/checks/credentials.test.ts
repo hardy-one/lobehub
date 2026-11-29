@@ -27,6 +27,8 @@ describe('credentials.source', () => {
       source.value = { kind: 'stored', origin: 'stored login', tokenType: 'jwt' };
       vi.stubEnv('LOBEHUB_OPERATION_ID', '');
       vi.stubEnv('LOBEHUB_TOPIC_ID', '');
+      vi.stubEnv('LOBEHUB_JWT', '');
+      vi.stubEnv('LOBEHUB_JWT_FILE', '');
     });
     afterEach(() => vi.unstubAllEnvs());
 
@@ -41,6 +43,8 @@ describe('credentials.source', () => {
     /** The agent that hit this pointed the user at a desktop restart instead of a login. */
     it('tells an agent run why it has no credential, without sending it to log in', async () => {
       vi.stubEnv('LOBEHUB_TOPIC_ID', 'tpc_1');
+      vi.stubEnv('LOBEHUB_JWT', 'run-token');
+      vi.stubEnv('LOBEHUB_JWT_FILE', '');
 
       const outcome = await runCheck(credentialChecks, 'credentials.source');
 

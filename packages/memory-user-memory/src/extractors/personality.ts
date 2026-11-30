@@ -8,14 +8,15 @@ import {
   buildPersonalityStepOnePrompt,
   buildPersonalityStepTwoPrompt,
 } from '../prompts/layers/personality';
-import { UserPersonalityDocumentSchema } from '../schemas/personality';
+import { PersonalityDocumentSchema, UserPersonalityDocumentSchema } from '../schemas/personality';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
-import { BaseMemoryExtractor } from './base';
+import { buildGenerateObjectSchema } from '../utils/zod';
+import { BaseMemoryExtractor, parseModelOutput } from './base';
 import type { PersonalityExtractionOutput } from './personalityValidation';
 import { validatePersonalityOutput } from './personalityValidation';
 
 const stepOneEvidenceSchema = z.object({
-  capturedAt: z.coerce.date().optional(),
+  capturedAt: z.string().datetime().optional(),
   messageId: z.string().optional(),
   quote: z.string(),
   rationale: z.string(),
@@ -63,16 +64,25 @@ const stepOneSchema = z.object({
 
 const stepTwoSchema = z.object({
   conclusion: z.string().min(1),
-  document: z.unknown(),
+  document: PersonalityDocumentSchema,
   positions: z.array(z.object({ function: z.string(), position: z.number().int().min(1).max(8) })),
   reasoning: z.string(),
   type: z.string().regex(/^[EI][SN][TF][JP]$/),
 });
 
 const extractionResultSchema = z.object({
-  document: z.unknown().optional(),
+  document: PersonalityDocumentSchema.optional(),
   step1: stepOneSchema,
   step2: stepTwoSchema,
+});
+
+const stepOneGenerateObjectSchema = buildGenerateObjectSchema(stepOneSchema, {
+  name: 'personality_step1',
+  strict: true,
+});
+const stepTwoGenerateObjectSchema = buildGenerateObjectSchema(stepTwoSchema, {
+  name: 'personality_step2',
+  strict: true,
 });
 
 const stringify = (value: unknown): string => {
@@ -111,6 +121,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
   protected getTemplateProps(options: PersonalityExtractorOptions) {
     return {
+      availableCategories: options.availableCategories,
       language: options.language,
       recentMessages: options.recentMessages?.trim() || 'No recent messages provided.',
       retrievedContext: options.retrievedContexts?.join('\n\n') || 'No similar memories retrieved.',
@@ -131,16 +142,26 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
   private async callModel(
     messages: Array<{ content: string; role: 'system' | 'user' }>,
-    _options: PersonalityExtractorOptions,
+    options: PersonalityExtractorOptions,
+    schema: ReturnType<typeof buildGenerateObjectSchema>,
   ): Promise<unknown> {
     return this.runtime.generateObject(
       {
         messages,
         model: this.model,
-        schema: undefined,
+        schema,
         tools: undefined,
       },
-      { metadata: { trigger: RequestTrigger.Memory } },
+      {
+        metadata: {
+          ...(options.parentMemoryTraceKey
+            ? { parent_memory_trace_key: options.parentMemoryTraceKey }
+            : {}),
+          ...(options.taskId ? { taskId: options.taskId } : {}),
+          ...(options.topicId ? { topicId: options.topicId } : {}),
+          trigger: RequestTrigger.Memory,
+        },
+      },
     );
   }
 
@@ -165,12 +186,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       }>),
       {
         content:
-          'STEP 1: score all 30 Big Five facets, 10 aspects, 20 Step II facets and 8 cognitive functions with verbatim User-utterance evidence.',
+          'STEP 1: score all 30 Big Five facets, 10 aspects, 20 Step II facets and 8 cognitive functions (facet and cognitive-function item scoring) with verbatim User-utterance evidence.',
         role: 'user' as const,
       },
     ];
-    const stepOneRaw = await this.callModel(stepOneMessages, resolved);
-    const stepOne = stepOneSchema.parse(stepOneRaw);
+    const stepOneRaw = await this.callModel(stepOneMessages, resolved, stepOneGenerateObjectSchema);
+    const stepOne = parseModelOutput(stepOneSchema, stepOneRaw, this.agent, this.model);
     const stepOneSummary = stringify(stepOne);
 
     const stepTwoMessages = [
@@ -188,8 +209,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         role: 'user' as const,
       },
     ];
-    const stepTwoRaw = await this.callModel(stepTwoMessages, resolved);
-    const stepTwo = stepTwoSchema.parse(stepTwoRaw);
+    const stepTwoRaw = await this.callModel(stepTwoMessages, resolved, stepTwoGenerateObjectSchema);
+    const stepTwo = parseModelOutput(stepTwoSchema, stepTwoRaw, this.agent, this.model);
     const combined = extractionResultSchema.parse({
       document: stepTwo.document,
       step1: stepOne,

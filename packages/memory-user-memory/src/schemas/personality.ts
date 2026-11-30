@@ -8,7 +8,13 @@ import type {
   UserPersonalityDocument,
   UserPersonalityEvidence,
 } from '@lobechat/types';
-import { PERSONALITY_BIG_FIVE_ASPECTS, PERSONALITY_STEP_II_FACETS } from '@lobechat/types';
+import {
+  PERSONALITY_BIG_FIVE_ASPECTS,
+  PERSONALITY_BIG_FIVE_DOMAINS,
+  PERSONALITY_BIG_FIVE_FACETS,
+  PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_STEP_II_FACETS,
+} from '@lobechat/types';
 import { z } from 'zod';
 
 const boundedNumber = (max: number) => z.number().finite().min(0).max(max);
@@ -32,6 +38,15 @@ const evidenceSchema = z.object({
   traitRef: traitPath,
   weight: boundedNumber(1),
 }) satisfies z.ZodType<UserPersonalityEvidence>;
+
+/**
+ * Model-facing mirror of `evidenceSchema`: the same fields and constraints, but with the
+ * timestamp as an ISO date-time string so the shape can be converted to JSON Schema for
+ * structured generation. Runtime parsing still uses `evidenceSchema` above.
+ */
+const evidenceInputSchema = evidenceSchema.extend({
+  capturedAt: z.string().datetime(),
+});
 
 /**
  * A rationale that does not attribute the quotation to User cannot prove that a
@@ -148,6 +163,11 @@ const assessmentShape = {
   strength: boundedNumber(5),
 };
 
+const assessmentInputShape = {
+  ...assessmentShape,
+  evidence: z.array(evidenceInputSchema),
+};
+
 const documentSchema = z.object({
   bigFive: z.object({
     aspects: z
@@ -167,32 +187,62 @@ const documentSchema = z.object({
           ctx,
         );
       }),
-    domains: z.array(
-      z.object({
-        confidence: boundedNumber(1),
-        domain: z.enum(['O', 'C', 'E', 'A', 'N']),
-        score: boundedNumber(100),
+    domains: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          domain: z.enum(['O', 'C', 'E', 'A', 'N']),
+          score: boundedNumber(100),
+        }),
+      )
+      .min(5)
+      .superRefine((domains, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_DOMAINS,
+          'bigFive.domains.domain',
+          domains.map((item) => item.domain),
+          ctx,
+        );
       }),
-    ),
-    facets: z.array(
-      z.object({
-        confidence: boundedNumber(1),
-        evidence: z.array(evidenceSchema),
-        facet: bigFiveFacet,
-        score: boundedNumber(100),
+    facets: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          evidence: z.array(evidenceSchema),
+          facet: bigFiveFacet,
+          score: boundedNumber(100),
+        }),
+      )
+      .min(30)
+      .superRefine((facets, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_FACETS,
+          'bigFive.facets.facet',
+          facets.map((item) => item.facet),
+          ctx,
+        );
       }),
-    ),
   }),
   conclusion: NonEmptyString,
   evidence: z.array(evidenceSchema),
   mbti: z.object({
-    cognitiveFunctions: z.array(
-      z.object({
-        ...assessmentShape,
-        function: cognitiveFunction,
-        position: z.number().int().min(1).max(8),
+    cognitiveFunctions: z
+      .array(
+        z.object({
+          ...assessmentShape,
+          function: cognitiveFunction,
+          position: z.number().int().min(1).max(8),
+        }),
+      )
+      .min(8)
+      .superRefine((functions, ctx) => {
+        exactKeySet(
+          PERSONALITY_COGNITIVE_FUNCTIONS,
+          'mbti.cognitiveFunctions.function',
+          functions.map((item) => item.function),
+          ctx,
+        );
       }),
-    ),
     stepIIFacets: z
       .array(
         z.object({
@@ -231,6 +281,119 @@ const documentSchema = z.object({
       .transform((value): PersonalityMbtiType => value),
   }),
 }) satisfies z.ZodType<UserPersonalityDocument>;
+
+/** Model-facing mirror of `documentSchema` for strict structured generation. */
+const documentInputSchema = z.object({
+  bigFive: z.object({
+    aspects: z
+      .array(
+        z.object({
+          aspect: bigFiveAspect,
+          confidence: boundedNumber(1),
+          score: boundedNumber(100),
+        }),
+      )
+      .min(10)
+      .superRefine((aspects, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_ASPECTS,
+          'aspects.aspect',
+          aspects.map((item) => item.aspect),
+          ctx,
+        );
+      }),
+    domains: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          domain: z.enum(['O', 'C', 'E', 'A', 'N']),
+          score: boundedNumber(100),
+        }),
+      )
+      .min(5)
+      .superRefine((domains, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_DOMAINS,
+          'bigFive.domains.domain',
+          domains.map((item) => item.domain),
+          ctx,
+        );
+      }),
+    facets: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          evidence: z.array(evidenceInputSchema),
+          facet: bigFiveFacet,
+          score: boundedNumber(100),
+        }),
+      )
+      .min(30)
+      .superRefine((facets, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_FACETS,
+          'bigFive.facets.facet',
+          facets.map((item) => item.facet),
+          ctx,
+        );
+      }),
+  }),
+  conclusion: NonEmptyString,
+  evidence: z.array(evidenceInputSchema),
+  mbti: z.object({
+    cognitiveFunctions: z
+      .array(
+        z.object({
+          ...assessmentInputShape,
+          function: cognitiveFunction,
+          position: z.number().int().min(1).max(8),
+        }),
+      )
+      .min(8)
+      .superRefine((functions, ctx) => {
+        exactKeySet(
+          PERSONALITY_COGNITIVE_FUNCTIONS,
+          'mbti.cognitiveFunctions.function',
+          functions.map((item) => item.function),
+          ctx,
+        );
+      }),
+    stepIIFacets: z
+      .array(
+        z.object({
+          ...assessmentInputShape,
+          pole: stepIIFacet,
+        }),
+      )
+      .min(20)
+      .superRefine((stepIIFacets, ctx) => {
+        exactKeySet(
+          PERSONALITY_STEP_II_FACETS,
+          'stepIIFacets.pole',
+          stepIIFacets.map((item) => item.pole),
+          ctx,
+        );
+      }),
+    type: z.enum([
+      'INTJ',
+      'INTP',
+      'ENTJ',
+      'ENTP',
+      'INFJ',
+      'INFP',
+      'ENFJ',
+      'ENFP',
+      'ISTJ',
+      'ISFJ',
+      'ESTJ',
+      'ESFJ',
+      'ISTP',
+      'ISFP',
+      'ESTP',
+      'ESFP',
+    ]),
+  }),
+});
 
 export interface PersonalityInputIds {
   messageIds: readonly string[];
@@ -310,6 +473,7 @@ const requireUserAttribution = (document: UserPersonalityDocument): UserPersonal
  * IDs that were actually supplied in this extraction round.
  */
 export const UserPersonalityDocumentSchema = documentSchema;
+export { documentInputSchema as PersonalityDocumentSchema };
 
 export type ExtractedPersonalityDocument = z.infer<typeof documentSchema>;
 

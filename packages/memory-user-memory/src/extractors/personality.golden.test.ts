@@ -1,6 +1,9 @@
 import type { ModelRuntime, OpenAIChatMessage } from '@lobechat/model-runtime';
 import {
   PERSONALITY_BIG_FIVE_ASPECTS,
+  PERSONALITY_BIG_FIVE_DOMAINS,
+  PERSONALITY_BIG_FIVE_FACETS,
+  PERSONALITY_COGNITIVE_FUNCTIONS,
   PERSONALITY_STEP_II_FACETS,
   type UserPersonalityDocument,
 } from '@lobechat/types';
@@ -177,6 +180,38 @@ describe('personality extraction golden case', () => {
     for (const pole of PERSONALITY_STEP_II_FACETS) expect(stepOneSummary).toContain(pole);
   });
 
+  it('passes non-empty strict schemas to both generateObject calls', async () => {
+    const document = buildOutput();
+    const { runtime } = createRuntime(document);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    await extractor.structuredCall(options);
+
+    const calls = runtime.generateObject.mock.calls;
+    expect(calls).toHaveLength(2);
+    for (const [payload] of calls) {
+      const schema = (payload as { schema?: { name?: string; strict?: boolean; schema?: object } })
+        .schema;
+      expect(schema?.name).toBeTruthy();
+      expect(schema?.strict).toBe(true);
+      expect(Object.keys(schema?.schema ?? {}).length).toBeGreaterThan(0);
+    }
+    const stepTwoDocument = (
+      (calls[1][0] as { schema?: { schema?: { properties?: Record<string, unknown> } } }).schema
+        ?.schema?.properties?.document as { properties?: Record<string, unknown> } | undefined
+    )?.properties;
+    expect(stepTwoDocument).toBeDefined();
+    expect(Object.keys(stepTwoDocument ?? {})).toContain('bigFive');
+    expect(Object.keys(stepTwoDocument ?? {})).toContain('mbti');
+    expect(calls[0][0]).toMatchObject({
+      schema: { name: 'personality_step1', strict: true },
+    });
+  });
+
   it('validates every evidence reference against this round input IDs', () => {
     const valid = parseUserPersonalityDocumentSafe(buildOutput(), { messageIds, sourceIds });
     expect(valid.success).toBe(true);
@@ -262,6 +297,54 @@ describe('personality extraction golden case', () => {
     expect(
       missingAspectResult.error?.issues.some((issue) => issue.message.includes('missing')),
     ).toBe(true);
+  });
+
+  it('requires complete unique facet, domain and cognitive-function sets', () => {
+    const validResult = UserPersonalityDocumentSchema.safeParse(buildOutput());
+    expect(validResult.success).toBe(true);
+
+    const duplicateFacet = buildOutput();
+    duplicateFacet.bigFive.facets[29].facet = duplicateFacet.bigFive.facets[0].facet;
+    const duplicateFacetResult = UserPersonalityDocumentSchema.safeParse(duplicateFacet);
+    expect(duplicateFacetResult.success).toBe(false);
+    expect(
+      duplicateFacetResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
+    ).toBe(true);
+
+    const missingFacet = buildOutput();
+    missingFacet.bigFive.facets = missingFacet.bigFive.facets.slice(0, 29);
+    const missingFacetResult = UserPersonalityDocumentSchema.safeParse(missingFacet);
+    expect(missingFacetResult.success).toBe(false);
+    expect(missingFacetResult.error?.issues.some((issue) => issue.code === 'too_small')).toBe(true);
+
+    const duplicateDomain = buildOutput();
+    duplicateDomain.bigFive.domains[1].domain = duplicateDomain.bigFive.domains[0].domain;
+    const duplicateDomainResult = UserPersonalityDocumentSchema.safeParse(duplicateDomain);
+    expect(duplicateDomainResult.success).toBe(false);
+    expect(
+      duplicateDomainResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
+    ).toBe(true);
+
+    const missingDomain = buildOutput();
+    missingDomain.bigFive.domains = missingDomain.bigFive.domains.slice(0, 4);
+    expect(UserPersonalityDocumentSchema.safeParse(missingDomain).success).toBe(false);
+
+    const duplicateFunction = buildOutput();
+    duplicateFunction.mbti.cognitiveFunctions[7].function =
+      duplicateFunction.mbti.cognitiveFunctions[0].function;
+    const duplicateFunctionResult = UserPersonalityDocumentSchema.safeParse(duplicateFunction);
+    expect(duplicateFunctionResult.success).toBe(false);
+    expect(
+      duplicateFunctionResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
+    ).toBe(true);
+
+    const missingFunction = buildOutput();
+    missingFunction.mbti.cognitiveFunctions = missingFunction.mbti.cognitiveFunctions.slice(0, 7);
+    expect(UserPersonalityDocumentSchema.safeParse(missingFunction).success).toBe(false);
+
+    expect(new Set(PERSONALITY_BIG_FIVE_FACETS).size).toBe(30);
+    expect(new Set(PERSONALITY_BIG_FIVE_DOMAINS).size).toBe(5);
+    expect(new Set(PERSONALITY_COGNITIVE_FUNCTIONS).size).toBe(8);
   });
 
   it('drops evidence whose rationale does not attribute the quote to User', () => {

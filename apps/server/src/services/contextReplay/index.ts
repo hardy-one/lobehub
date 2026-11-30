@@ -42,6 +42,13 @@ interface ReplayAccessContext {
 
 /** Re-check old dependencies, not merely the resources selected for this turn. */
 export const revokedContextSources = async (ctx: ReplayAccessContext, sourceIds: string[]) => {
+  // Every snapshot carries the union of the sources before it, and callers
+  // concatenate those lists, so this input is heavily duplicated. Deduplicate
+  // once: re-deduplicating inside the filter below made the check O(n²) and
+  // could block the event loop for tens of seconds on a long history.
+  const unique = [...new Set(sourceIds)];
+  if (unique.length === 0) return [];
+
   const documentScope = ctx.shareVisitor
     ? agentShareDocumentAccessScope({ ...ctx.shareVisitor, topicId: ctx.topicId ?? '' })
     : ordinaryDocumentAccessScope;
@@ -58,7 +65,7 @@ export const revokedContextSources = async (ctx: ReplayAccessContext, sourceIds:
   const files = new FileModel(ctx.db, ctx.userId, ctx.workspaceId);
   const projects = new ProjectModel(ctx.db, ctx.userId, ctx.workspaceId);
   const checked = await pMap(
-    [...new Set(sourceIds)],
+    unique,
     async (source) => {
       const separator = source.indexOf(':');
       const kind = source.slice(0, separator);
@@ -185,7 +192,7 @@ export const revokedContextSources = async (ctx: ReplayAccessContext, sourceIds:
     },
     { concurrency: 8 },
   );
-  return sourceIds.filter((source) => !checked[[...new Set(sourceIds)].indexOf(source)]);
+  return unique.filter((_, index) => !checked[index]);
 };
 
 export const redactRevokedSnapshots = (
@@ -219,9 +226,11 @@ export const loadContextReplays = async (ctx: ReplayAccessContext, ids: string[]
   const snapshots = await redisService.contextReplay.getMany(ctx.userId, ids);
   if (!Object.keys(snapshots).length) return snapshots;
   await assertCanViewMessageTargets(ctx, Object.keys(snapshots));
-  const revoked = await revokedContextSources(
-    ctx,
-    Object.values(snapshots).flatMap((snapshot) => snapshot.sourceIds),
-  );
+  // Snapshots overlap heavily; merge before the per-source authorization
+  // pass instead of handing it a concatenated list.
+  const sourceIds = new Set<string>();
+  for (const snapshot of Object.values(snapshots))
+    for (const source of snapshot.sourceIds) sourceIds.add(source);
+  const revoked = await revokedContextSources(ctx, [...sourceIds]);
   return redactRevokedSnapshots(snapshots, revoked);
 };

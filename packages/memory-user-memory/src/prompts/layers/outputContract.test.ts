@@ -4,6 +4,7 @@ import { activityPrompt } from './activity';
 import { contextPrompt } from './context';
 import { experiencePrompt } from './experience';
 import { identityPrompt } from './identity';
+import { personalityPrompt } from './personality';
 import { preferencePrompt } from './preference';
 
 /**
@@ -53,6 +54,34 @@ describe('memory layer prompt output contracts', () => {
       hasActionsExample: true,
       hasLegacyWrapper: false,
       hasUnexpectedActionsWrapper: false,
+    });
+  });
+
+  /**
+   * @example
+   * The personality prompt returns one object with step1/step2/document, not a bare array.
+   */
+  it('matches the personality two-step object schema', () => {
+    expect({
+      hasStepOneKey: personalityPrompt.includes('`step1`'),
+      hasStepTwoKey: personalityPrompt.includes('`step2`'),
+      hasDocumentKey: personalityPrompt.includes('`document`'),
+      requestsBareArray: /Return (?:an|a JSON) \*{0,2}array/i.test(personalityPrompt),
+      hasNameHandling: personalityPrompt.includes('## Name Handling and Neutrality'),
+      hasSecurity: personalityPrompt.includes('## Security Considerations'),
+      hasFinalInstructions: personalityPrompt.includes('## Final Instructions'),
+      hasStrictSchema: personalityPrompt.includes('must pass validation against a strict schema'),
+      hasAvailableCategories: personalityPrompt.includes('{{ availableCategories }}'),
+    }).toEqual({
+      hasStepOneKey: true,
+      hasStepTwoKey: true,
+      hasDocumentKey: true,
+      requestsBareArray: false,
+      hasNameHandling: true,
+      hasSecurity: true,
+      hasFinalInstructions: true,
+      hasStrictSchema: true,
+      hasAvailableCategories: true,
     });
   });
 });

@@ -19,6 +19,7 @@ export type MemoryExtractionAgent =
   | 'layer-context'
   | 'layer-experience'
   | 'layer-identity'
+  | 'layer-personality'
   | 'layer-preference'
   | 'user-persona';
 
@@ -63,6 +64,7 @@ export interface ExtractorTemplateProps {
   availableLabels?: string[];
   availableTags?: string[];
   language?: string;
+  recentMessages?: string;
   retrievedContexts?: string[];
   retrievedIdentitiesContext?: string;
   sessionDate?: string;
@@ -211,3 +213,11 @@ export interface UserPersonaExtractionResult {
   sourceIds?: string[];
   tagline?: string | null;
 }
+
+export interface PersonalityExtractorTemplateProps extends ExtractorTemplateProps {
+  messageIds?: string[];
+  sourceIds?: string[];
+}
+
+export interface PersonalityExtractorOptions
+  extends ExtractorOptions, PersonalityExtractorTemplateProps {}

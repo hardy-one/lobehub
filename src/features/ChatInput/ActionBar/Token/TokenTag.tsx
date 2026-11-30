@@ -16,9 +16,6 @@ const Token = memo(() => {
   const { maxTokens, totalToken } = breakdown;
   const content = useMemo(() => <TokenDetails breakdown={breakdown} />, [breakdown]);
 
-  // Keep the composer quiet until context pressure is real.
-  if (maxTokens > 0 && totalToken / maxTokens <= 0.5) return null;
-
   return (
     <ActionPopover content={content} trigger={isMobile ? 'click' : 'hover'}>
       <TokenTag

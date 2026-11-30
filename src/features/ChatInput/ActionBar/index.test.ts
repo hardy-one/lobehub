@@ -117,7 +117,7 @@ describe('Context window token', () => {
     expect(screen.getByTestId('token-progress-system')).toBeInTheDocument();
   });
 
-  it('stays out of the composer until half the context window is used', () => {
+  it('renders the tag even when half the context window is unused', () => {
     tokenMocks.useTokenBreakdown.mockReturnValue({
       chatsToken: 1000,
       maxTokens: 8000,
@@ -126,7 +126,7 @@ describe('Context window token', () => {
 
     render(createElement(Token));
 
-    expect(screen.queryByTestId('token-tag')).not.toBeInTheDocument();
+    expect(screen.getByTestId('token-tag')).toHaveTextContent('4000');
   });
 
   it('keeps the desktop popover trigger unchanged', () => {

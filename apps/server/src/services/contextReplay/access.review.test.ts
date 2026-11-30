@@ -7,18 +7,16 @@ import { revokedContextSources } from './index';
 const mocks = vi.hoisted(() => ({
   bindings: vi.fn(),
   canPerform: vi.fn(),
-  document: vi.fn(),
   file: vi.fn(),
   fileConstructor: vi.fn(),
+  findReadableDocument: vi.fn(),
   resourceMeta: vi.fn(),
   topic: vi.fn(),
   memory: vi.fn(),
   topicConstructor: vi.fn(),
 }));
-vi.mock('@/server/services/agentDocuments', () => ({
-  AgentDocumentsService: class {
-    getDocumentById = mocks.document;
-  },
+vi.mock('@/server/services/agentDocuments/findReadableDocument', () => ({
+  findReadableDocumentById: mocks.findReadableDocument,
 }));
 vi.mock('@/database/models/agentDocuments', async (importOriginal) => ({
   ...(await importOriginal<typeof AgentDocumentsModule>()),
@@ -67,6 +65,18 @@ beforeEach(() => {
 });
 it('revokes a bound document when READ is removed without deleting its binding', async () => {
   expect(await revokedContextSources(ctx, ['document:doc'])).toEqual(['document:doc']);
+  expect(mocks.bindings).toHaveBeenCalledWith('agent', ['doc']);
+});
+it('keeps a document that still grants READ without projecting its content', async () => {
+  // READ granted: the source stays. The check reads the raw binding row in one
+  // batch query, so no document is exported to Markdown through the editor.
+  mocks.bindings.mockResolvedValue([
+    { id: 'doc', documentId: 'docs_doc', accessSelf: 2, deletedAt: null },
+  ]); // AgentAccess.READ
+
+  expect(await revokedContextSources(ctx, ['document:doc'])).toEqual([]);
+  expect(mocks.bindings).toHaveBeenCalledTimes(1);
+  expect(mocks.findReadableDocument).not.toHaveBeenCalled();
 });
 it('checks every bound document of an agent in one query', async () => {
   mocks.bindings.mockResolvedValue([

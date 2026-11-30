@@ -25,7 +25,7 @@ import {
   assertCanViewMessageTargets,
   assertCanViewTopicTargets,
 } from '@/server/routers/lambda/_helpers/conversationResourceGuard';
-import { AgentDocumentsService } from '@/server/services/agentDocuments';
+import { findReadableDocumentById } from '@/server/services/agentDocuments/findReadableDocument';
 import { findRevokedDocumentReads } from '@/server/services/agentDocuments/revokedReads';
 import { redisService } from '@/server/services/redis';
 import { canPerformResourceAction, getResourceMeta } from '@/server/services/resourcePermission';
@@ -44,13 +44,6 @@ export const revokedContextSources = async (ctx: ReplayAccessContext, sourceIds:
   const documentScope = ctx.shareVisitor
     ? agentShareDocumentAccessScope({ ...ctx.shareVisitor, topicId: ctx.topicId ?? '' })
     : ordinaryDocumentAccessScope;
-  const documents = new AgentDocumentsService(
-    ctx.db,
-    ctx.userId,
-    ctx.workspaceId,
-    undefined,
-    documentScope,
-  );
   const fileScope = ctx.shareVisitor
     ? agentShareFileAccessScope(ctx.shareVisitor)
     : ordinaryFileAccessScope;
@@ -115,7 +108,7 @@ export const revokedContextSources = async (ctx: ReplayAccessContext, sourceIds:
             const revoked = await findRevokedDocumentReads(agentDocuments, ctx.agentId, [id]);
             if (revoked.documentIds.includes(id) || revoked.agentDocumentReadIds?.includes(id))
               return false;
-            const doc = await documents.getDocumentById(id, ctx.agentId);
+            const doc = await findReadableDocumentById(agentDocuments, id, ctx.agentId);
             if (doc) return canReadDocument(doc);
             if (ctx.shareVisitor) return !!(await files.findById(id, { accessScope: fileScope }));
             const canView = await canViewResource('document', id);

@@ -4,4 +4,5 @@ export * from './context';
 export * from './experience';
 export * from './gatekeeper';
 export * from './identity';
+export * from './personality';
 export * from './preference';

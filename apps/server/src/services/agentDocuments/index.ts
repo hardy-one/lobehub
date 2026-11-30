@@ -27,7 +27,6 @@ import {
 } from '@/database/models/agentDocuments';
 import { FileModel } from '@/database/models/file';
 import { TopicDocumentModel } from '@/database/models/topicDocument';
-import { isUuid } from '@/database/utils/uuid';
 
 import { AgentDocumentVfsError } from '../agentDocumentVfs/errors';
 import { isManagedSkillDocument } from '../agentDocumentVfs/mounts/skills/providers/providerSkillsAgentDocumentUtils';
@@ -53,6 +52,7 @@ import {
   appendSpacedFilenameSuffix,
   MAX_UNIQUE_FILENAME_ATTEMPTS,
 } from './filenames';
+import { findReadableDocumentById } from './findReadableDocument';
 import {
   type AgentDocumentLiteXMLOperation,
   applyLiteXMLOperations,
@@ -522,15 +522,7 @@ export class AgentDocumentsService {
    * PostgreSQL 22P02 error.
    */
   private async findReadableDocumentById(id: string, expectedAgentId?: string) {
-    const doc = isUuid(id)
-      ? await this.agentDocumentModel.findById(id)
-      : expectedAgentId
-        ? await this.agentDocumentModel.findByDocumentId(expectedAgentId, id)
-        : undefined;
-    if (!doc) return undefined;
-    if (expectedAgentId && doc.agentId !== expectedAgentId) return undefined;
-
-    return doc;
+    return findReadableDocumentById(this.agentDocumentModel, id, expectedAgentId);
   }
 
   private async getDocumentByIdInAgent(documentId: string, expectedAgentId?: string) {

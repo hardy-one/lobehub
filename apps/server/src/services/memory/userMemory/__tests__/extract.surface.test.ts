@@ -73,10 +73,16 @@ describe('extract module surface', () => {
       'MemoryExtractionExecutor',
       'MemoryExtractionWorkflowService',
       'buildWorkflowPayloadInput',
+      'getAiProviderRuntimeState',
+      'getRuntime',
+      'listUserMemoryIdentities',
       'makeTaskErrorItem',
       'memoryExtractionPayloadSchema',
       'normalizeMemoryExtractionPayload',
+      'resolveMemoryExtractionRuntime',
       'resolveRuntimeAgentConfig',
+      'resolveRuntimeKeyVaults',
+      'withoutRetiredLobeHubMemoryModels',
     ]);
   });
 

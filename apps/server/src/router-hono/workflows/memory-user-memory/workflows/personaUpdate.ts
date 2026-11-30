@@ -2,10 +2,16 @@ import { type WorkflowContext } from '@upstash/workflow';
 import { z } from 'zod';
 
 import { getServerDB } from '@/database/server';
+import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import {
   buildUserPersonaJobInput,
   UserPersonaService,
 } from '@/server/services/memory/userMemory/persona/service';
+import { collectPersonalityExtractionMaterial } from '@/server/services/memory/userMemory/personality/retrieval';
+import {
+  resolvePersonalityExtractionRuntime,
+  UserPersonalityExtractionService,
+} from '@/server/services/memory/userMemory/personality/service';
 import { runStep } from '@/server/workflows/step';
 
 import { checkGuard, ensureWorkflowStarted } from './runGuard';
@@ -17,6 +23,36 @@ const workflowPayloadSchema = z.object({
   hourlyTaskId: z.string().uuid().optional(),
   userIds: z.array(z.string()).optional(),
 });
+
+const PERSONALITY_WORKFLOW_PATH =
+  'api/workflows/memory-user-memory/pipelines/persona/update-writing/personality';
+
+const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) => {
+  if (!parseMemoryExtractionConfig().featureFlags.enablePersonalityExtraction) {
+    return { reason: 'feature_flag_disabled', status: 'skipped' as const };
+  }
+  if (await isHourlyMemoryExtractionCancelled(hourlyTaskId)) {
+    return { reason: 'hourly_cancelled', status: 'skipped' as const };
+  }
+
+  const db = await getServerDB();
+  // Real material, not an empty template: message ids, the rendered conversation, existing
+  // memories and the user's profile. `null` means the user has no recent conversation, so the
+  // extractor could not quote a single User utterance — skip without resolving a runtime.
+  const input = await collectPersonalityExtractionMaterial(db, userId);
+  if (!input) {
+    return { reason: 'no_material', status: 'skipped' as const };
+  }
+
+  const service = new UserPersonalityExtractionService(db, (targetUserId) =>
+    resolvePersonalityExtractionRuntime(db, targetUserId),
+  );
+  const result = await service.extract(userId, input);
+
+  return result.status === 'persisted'
+    ? { previousVersion: result.previousVersion, status: result.status, version: result.version }
+    : { reason: result.reason, status: result.status };
+};
 
 export const personaUpdateHandler = async (context: WorkflowContext) => {
   await ensureWorkflowStarted(context, WORKFLOW_PATH);
@@ -78,6 +114,16 @@ export const personaUpdateHandler = async (context: WorkflowContext) => {
         version: result.document.version,
       };
     });
+
+    const personalityStepName = `memory:pipelines:persona:update-writing:users:${userId}:personality`;
+    const personalityGuard = await checkGuard(context, PERSONALITY_WORKFLOW_PATH, {
+      response: { processedUsers: 0 },
+      stepName: personalityStepName,
+    });
+    if (!personalityGuard.result) return personalityGuard.response;
+    await runStep(context, personalityStepName, () =>
+      runPersonalityExtraction(userId, payload.hourlyTaskId),
+    );
     processedUsers += 1;
   }
 

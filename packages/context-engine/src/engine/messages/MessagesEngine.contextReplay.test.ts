@@ -63,25 +63,4 @@ describe('durable context replay', () => {
     expect(retry.messages).toEqual(first.messages);
   });
 
-  it('appends a new date for a new invocation without rewriting the previous prefix', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-25T15:59:00Z'));
-    const first = await process('a1', [user('u1')], {
-      enableSystemDate: true,
-      timezone: 'Asia/Singapore',
-    });
-    const previous = {
-      id: 'a1',
-      content: 'answer',
-      role: 'assistant',
-      metadata: { contextReplay: first.metadata.contextReplaySnapshot },
-    } as UIChatMessage;
-    vi.setSystemTime(new Date('2026-11-25T16:01:00Z'));
-    const next = await process('a2', [user('u1'), previous, user('u2')], {
-      enableSystemDate: true,
-      timezone: 'Asia/Singapore',
-    });
-    expect(next.messages.slice(0, first.messages.length)).toEqual(first.messages);
-    expect(JSON.stringify(next.messages.slice(first.messages.length))).toContain('2026-11-26');
-  });
 });

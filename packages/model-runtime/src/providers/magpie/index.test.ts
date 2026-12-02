@@ -379,6 +379,31 @@ describe('the model list magpie serves', () => {
     expect(cards[0].settings).toBeUndefined();
   });
 
+  it('offers the gateway’s own levels when model-bank has no card for the model', async () => {
+    const cards = await load([
+      model({ id: 'somelab/experimental-llm-v0', reasoning_levels: ['low', 'high', 'max'] }),
+    ]);
+
+    // Nothing else in this deployment knows which strengths the model accepts, so the
+    // gateway's list is the only one the settings page can offer.
+    expect(cards[0].settings?.reasoningEffort).toEqual({ levels: ['low', 'high', 'max'] });
+  });
+
+  it('reads the gateway’s level objects and drops levels LobeHub does not know', async () => {
+    const cards = await load([
+      model({
+        id: 'somelab/experimental-llm-v0',
+        supported_reasoning_levels: [
+          { effort: 'high' },
+          { effort: 'turbo' },
+          { effort: 'low' },
+        ],
+      }),
+    ]);
+
+    expect(cards[0].settings?.reasoningEffort).toEqual({ levels: ['low', 'high'] });
+  });
+
   it('offers no thinking strength once the user turned thinking off in magpie', async () => {
     const cards = await load([
       model({ id: 'moonshot/kimi-k3', reasoning: false, reasoning_levels: ['low', 'high'] }),

@@ -68,9 +68,9 @@ export {
   skillsFromSnapshot,
   takeSkillIndexSnapshot,
 } from './SkillIndexSnapshot';
-export { SystemDateProvider } from './SystemDateProvider';
 export { SystemRoleInjector } from './SystemRoleInjector';
 export { TaskManagerContextInjector } from './TaskManagerContextInjector';
+export { TimeReminderInjector } from './TimeReminderInjector';
 export { TodoInjector } from './TodoInjector';
 export { ToolDiscoveryProvider } from './ToolDiscoveryProvider';
 export {
@@ -168,7 +168,6 @@ export type {
   SkillIndexRow,
   SkillIndexSnapshot,
 } from './SkillIndexSnapshot';
-export type { SystemDateProviderConfig } from './SystemDateProvider';
 export type { SystemRoleInjectorConfig } from './SystemRoleInjector';
 export type { TaskManagerContextInjectorConfig } from './TaskManagerContextInjector';
 export type { TodoInjectorConfig, TodoItem, TodoList } from './TodoInjector';

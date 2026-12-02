@@ -19,7 +19,6 @@ declare module '../../../types' {
 
 /** These providers describe state; their updates must not rewrite earlier turns. */
 const sessionProviders = new Set([
-  'SystemDateProvider',
   'AgentAccountContextInjector',
   'WorkspaceContextInjector',
   'ToolDiscoveryProvider',
@@ -52,6 +51,7 @@ const messageProviders = new Set([
   'DocumentReferenceContextInjector',
   'TopicReferenceContextInjector',
   'SkillImportRouteInjector',
+  'TimeReminderInjector',
 ]);
 const systemProviders = new Set([
   'AgentDocumentBeforeSystemInjector',

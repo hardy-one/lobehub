@@ -113,7 +113,7 @@ it.each([AgentDocumentsManifest, AgentAccountManifest])(
   },
 );
 
-it('preserves SystemDateProvider in both initial and canonical system prompts when activating web-browsing', async () => {
+it('keeps the system prompt intact when activating web-browsing', async () => {
   const activator = LobeActivatorManifest as LobeToolManifest;
   const webBrowsing = WebBrowsingManifest as LobeToolManifest;
   const operationToolSet = {
@@ -172,8 +172,10 @@ it('preserves SystemDateProvider in both initial and canonical system prompts wh
   const delta = await createToolActivationResolver(state, after, next, canonical.messages)?.();
 
   expect(delta?.system?.initial).toBe(initial.messages[0].content);
-  expect(delta?.system?.initial).toContain('Current date:');
-  expect(delta?.system?.current).toContain('Current date:');
+  // The time snapshot lives on the turn, not in the system prompt, so activation
+  // must keep the persona in place while it rewrites the tool instructions.
+  expect(delta?.system?.initial).toContain('Keep answers short.');
+  expect(delta?.system?.current).toContain('Keep answers short.');
   expect(canonical.messages[1]).toEqual(initial.messages[1]);
 });
 

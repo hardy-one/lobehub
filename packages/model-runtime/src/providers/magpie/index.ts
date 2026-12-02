@@ -3,10 +3,13 @@ import type { ChatModelCard } from '@lobechat/types';
 import {
   type AiModelType,
   CHAT_MODEL_IMAGE_GENERATION_PARAMS,
+  createReasoningEffortSettings,
   loadModels,
   ModelProvider,
   type Pricing,
   type PricingUnitName,
+  REASONING_EFFORT_LEVELS,
+  type ReasoningEffortLevel,
 } from 'model-bank';
 import OpenAI from 'openai';
 
@@ -333,12 +336,23 @@ const plainName = (model: MagpieModelCard): string | undefined => {
     : label;
 };
 
+/** The gateway's levels as an effort spec, ignoring levels LobeHub does not know. */
+const gatewayEffort = (levels: string[] | undefined): ModelSettings['reasoningEffort'] => {
+  const accepted = (levels ?? []).filter((level): level is ReasoningEffortLevel =>
+    (REASONING_EFFORT_LEVELS as readonly string[]).includes(level),
+  );
+
+  return accepted.length ? createReasoningEffortSettings(accepted) : undefined;
+};
+
 /**
  * model-bank's settings for one model, limited to the parts magpie leaves unsaid.
  *
- * `reasoning_levels` says a model thinks, not which levels and default the
- * vendor accepts, so this entry's `reasoningEffort` is what puts the choice in
- * the chat settings at all.
+ * A card that declares `reasoningEffort` decides the levels and the default the
+ * vendor accepts. A model magpie serves without such a card still gets a choice
+ * from the gateway's own `reasoning_levels`, which is the only level list the
+ * deployment can know for it; without either, the model thinks but offers no
+ * strength to pick.
  *
  * The effort spec goes when the user turned thinking off in magpie: the card
  * says `reasoning: false`, and offering a strength beside it would let a
@@ -354,11 +368,12 @@ const plainName = (model: MagpieModelCard): string | undefined => {
 const knownSettings = (
   known: any,
   thinks: boolean | undefined,
+  levels: string[] | undefined,
 ): Pick<ChatModelCard, 'settings'> => {
   const extendParams: ModelSettings['extendParams'] = known?.settings?.extendParams;
   const disabledParams: ModelSettings['disabledParams'] = known?.settings?.disabledParams;
   const reasoningEffort: ModelSettings['reasoningEffort'] =
-    thinks === false ? undefined : known?.settings?.reasoningEffort;
+    thinks === false ? undefined : (known?.settings?.reasoningEffort ?? gatewayEffort(levels));
 
   if (!extendParams?.length && !disabledParams && !reasoningEffort) return {};
 
@@ -437,7 +452,11 @@ const fetchMagpieModels = async (client: OpenAI): Promise<ChatModelCard[]> => {
       ...(kind ? { type: kind } : {}),
       // `card.reasoning` is magpie's own answer, so a model it reports as not
       // thinking offers no strength to choose.
-      ...knownSettings(known, card.reasoning),
+      ...knownSettings(
+        known,
+        card.reasoning,
+        row.reasoning_levels ?? row.supported_reasoning_levels?.map((level) => level.effort),
+      ),
     };
   });
 

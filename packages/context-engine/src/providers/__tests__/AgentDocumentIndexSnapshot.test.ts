@@ -122,7 +122,8 @@ describe('agent-document index snapshot', () => {
     expect(third.payload.slice(0, second.payload.length)).toEqual(second.payload);
 
     const index = JSON.stringify(first.payload[0].content);
-    expect(index).toContain('9.4k');
+    // This fork buckets sizes by magnitude (~10k) instead of printing the exact value.
+    expect(index).toContain('~10k');
     expect(index).not.toContain('Launch plan');
 
     const lastContent = (payload: typeof first.payload) => payload.at(-1)!.content as string;

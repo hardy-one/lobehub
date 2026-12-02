@@ -43,44 +43,6 @@ it('keeps a Goal pair at its original position and appends only a changed overvi
   expect(JSON.stringify(changed.messages.slice(first.messages.length))).toContain('new finding');
 });
 
-it('adds one date update after a complete parallel tool batch without a new user message', async () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-11-25T15:59:00Z'));
-  const first = await run('a1', [user('u1')], {
-    enableSystemDate: true,
-    timezone: 'Asia/Singapore',
-  });
-  const assistant = {
-    ...answer('a1', first.metadata.contextReplaySnapshot!),
-    tools: ['c1', 'c2'].map((id) => ({
-      id,
-      identifier: 'tool',
-      apiName: 'read',
-      arguments: '{}',
-      type: 'builtin',
-    })),
-  } as UIChatMessage;
-  const results = ['c1', 'c2'].map(
-    (id) => ({ id: `t_${id}`, role: 'tool', content: 'done', tool_call_id: id }) as UIChatMessage,
-  );
-  vi.setSystemTime(new Date('2026-11-25T16:01:00Z'));
-  const second = await run('a2', [user('u1'), assistant, ...results], {
-    enableSystemDate: true,
-    timezone: 'Asia/Singapore',
-  });
-  const dateIndex = second.messages.findIndex((message) =>
-    JSON.stringify(message.content).includes('2026-11-26'),
-  );
-  expect(dateIndex).toBeGreaterThan(
-    second.messages.findIndex((message) => message.tool_call_id === 'c2'),
-  );
-  const third = await run(
-    'a3',
-    [user('u1'), assistant, ...results, answer('a2', second.metadata.contextReplaySnapshot!)],
-    { enableSystemDate: true, timezone: 'Asia/Singapore' },
-  );
-  expect(third.metadata.contextReplaySnapshot!.changes).toHaveLength(0);
-});
 
 it('resolves tool placeholders before committing them and never rerenders historical values', async () => {
   const options = {

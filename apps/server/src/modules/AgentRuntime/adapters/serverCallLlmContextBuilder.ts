@@ -308,6 +308,7 @@ export const buildServerCallLlmContext = async ({
       },
     }),
     enableMcpAppContext: await isMcpAppsEnabled(ctx.userId),
+    enableTimeReminder: llmPayload.enableTimeReminder,
     additionalContexts: withTail(
       await resolveAdditionalContexts(operationId, state, llmPayload),
       sandboxOutcome.tail,

@@ -180,6 +180,8 @@ export interface CallLLMPayload {
    * immediately following a completed compression turn.
    */
   compressionBudget?: CompressionBudget;
+  /** Disable per-turn time reminders for this call (default: enabled). */
+  enableTimeReminder?: boolean;
   isFirstMessage?: boolean;
   messages: any[];
   model: string;

@@ -15,6 +15,7 @@ import OpenAI from 'openai';
 
 import type { OpenAICompatibleFactoryOptions } from '../../core/openaiCompatible';
 import { createOpenAICompatibleRuntime } from '../../core/openaiCompatible';
+import type { ToolResultAnchoringOptions } from '../../core/toolResultAnchoring';
 import { processMultiProviderModelList } from '../../utils/modelParse';
 
 type ModelSettings = NonNullable<ChatModelCard['settings']>;
@@ -127,6 +128,37 @@ export const magpieModelKey = (id: string): string => {
   key = key.replace(/[-@]\d{6}$/, '');
 
   return key;
+};
+
+// Only the families measured to call tools declared in a tool result. A channel
+// prefix is deliberately irrelevant: the same model can arrive from several
+// gateways, and the gateway's own support is an operator-level override.
+const ANCHORED_MODEL_FAMILIES = [/^deepseek-/u, /^qwen/u, /^claude-/u];
+
+export const anchorMagpieToolsInToolResults = ({
+  model,
+  options,
+}: {
+  baseURL?: string;
+  model: string;
+  options: unknown;
+}): boolean => {
+  const key = magpieModelKey(model);
+  if (!ANCHORED_MODEL_FAMILIES.some((family) => family.test(key))) return false;
+
+  const override =
+    (options as ToolResultAnchoringOptions).toolResultAnchoring ??
+    process.env.MAGPIE_TOOL_ANCHORING;
+  switch (override?.trim().toLowerCase()) {
+    case '0':
+    case 'false':
+    case 'off': {
+      return false;
+    }
+    default: {
+      return true;
+    }
+  }
 };
 
 /** model-bank's entries, by the key a magpie id for one reduces to. */
@@ -499,6 +531,9 @@ const fetchMagpieModels = async (client: OpenAI): Promise<ChatModelCard[]> => {
 export const params = {
   apiKey: 'placeholder-to-avoid-error',
   baseURL: `${DEFAULT_BASE_URL}/v1`,
+  chatCompletion: {
+    anchorToolsInToolResults: anchorMagpieToolsInToolResults,
+  },
   customClient: {
     // The gateway names the caller by its key (`magpie-<app>`) or else by its
     // User-Agent. The OpenAI SDK builds one from its class name, which a

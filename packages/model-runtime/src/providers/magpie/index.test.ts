@@ -3,7 +3,7 @@ import { ModelProvider } from 'model-bank';
 import OpenAI from 'openai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { magpieModelKey, params } from './index';
+import { anchorMagpieToolsInToolResults, magpieModelKey, params } from './index';
 
 const model = (over: Record<string, any>) => ({ object: 'model', ...over });
 
@@ -49,9 +49,113 @@ describe('magpieModelKey', () => {
   });
 });
 
+describe('anchorMagpieToolsInToolResults', () => {
+  const originalEnv = process.env.MAGPIE_TOOL_ANCHORING;
+
+  afterEach(() => {
+    if (originalEnv === undefined) delete process.env.MAGPIE_TOOL_ANCHORING;
+    else process.env.MAGPIE_TOOL_ANCHORING = originalEnv;
+  });
+
+  it.each([
+    ['workbuddy/deepseek-v4.1-flash', true],
+    ['opencode-zen/deepseek-v4.1-flash', true],
+    ['workbuddy/qwen3.5-max', true],
+    ['local/CLAUDE-Opus-5.5-20251101', true],
+    ['group/auto-claude-opus-5-5', true],
+    ['workbuddy/glm-5.1', false],
+    ['workbuddy/kimi-k3-1', false],
+    ['deepseekish-helper', false],
+    ['workbuddy/claude', false],
+  ])('resolves %s to %s by model family', (model, expected) => {
+    delete process.env.MAGPIE_TOOL_ANCHORING;
+
+    expect(anchorMagpieToolsInToolResults({ model, options: {} })).toBe(expected);
+  });
+
+  it.each([
+    ['1', true],
+    ['true', true],
+    ['on', true],
+    ['0', false],
+    ['false', false],
+    ['off', false],
+  ])('lets MAGPIE_TOOL_ANCHORING=%s force the result', (value, expected) => {
+    process.env.MAGPIE_TOOL_ANCHORING = value;
+
+    expect(
+      anchorMagpieToolsInToolResults({
+        model: 'workbuddy/deepseek-v4.1-flash',
+        options: {},
+      }),
+    ).toBe(expected);
+  });
+
+  it('lets a channel option override the env in either direction', () => {
+    process.env.MAGPIE_TOOL_ANCHORING = '0';
+
+    expect(
+      anchorMagpieToolsInToolResults({
+        model: 'workbuddy/qwen3.5-max',
+        options: { toolResultAnchoring: 'on' },
+      }),
+    ).toBe(true);
+
+    process.env.MAGPIE_TOOL_ANCHORING = '1';
+
+    expect(
+      anchorMagpieToolsInToolResults({
+        model: 'workbuddy/qwen3.5-max',
+        options: { toolResultAnchoring: 'off' },
+      }),
+    ).toBe(false);
+  });
+
+  it('defaults to on for an anchored family without an override', () => {
+    delete process.env.MAGPIE_TOOL_ANCHORING;
+
+    expect(
+      anchorMagpieToolsInToolResults({
+        model: 'workbuddy/deepseek-v4.1-flash',
+        options: {},
+      }),
+    ).toBe(true);
+  });
+
+  it.each(['0', 'false', 'off'])(
+    'turns anchoring off for an anchored family with override %s',
+    (value) => {
+      delete process.env.MAGPIE_TOOL_ANCHORING;
+
+      expect(
+        anchorMagpieToolsInToolResults({
+          model: 'workbuddy/claude-opus-5.5',
+          options: { toolResultAnchoring: value },
+        }),
+      ).toBe(false);
+    },
+  );
+
+  it('ignores a malformed base URL', () => {
+    delete process.env.MAGPIE_TOOL_ANCHORING;
+
+    expect(
+      anchorMagpieToolsInToolResults({
+        baseURL: 'not a url',
+        model: 'workbuddy/claude-opus-5.5',
+        options: {},
+      }),
+    ).toBe(true);
+  });
+});
+
 describe('params', () => {
   it('registers as its own provider', () => {
     expect(params.provider).toBe(ModelProvider.Magpie);
+  });
+
+  it('wires the family resolver into chat completions', () => {
+    expect(params.chatCompletion?.anchorToolsInToolResults).toBe(anchorMagpieToolsInToolResults);
   });
 
   it('points at the gateway on the loopback port', () => {
@@ -393,11 +497,7 @@ describe('the model list magpie serves', () => {
     const cards = await load([
       model({
         id: 'somelab/experimental-llm-v0',
-        supported_reasoning_levels: [
-          { effort: 'high' },
-          { effort: 'turbo' },
-          { effort: 'low' },
-        ],
+        supported_reasoning_levels: [{ effort: 'high' }, { effort: 'turbo' }, { effort: 'low' }],
       }),
     ]);
 

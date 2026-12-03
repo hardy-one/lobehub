@@ -15,6 +15,7 @@ const toolAnchoringProviders = new Set<string>([
   ModelProvider.OpenAI,
   ModelProvider.ChatGPT,
   ModelProvider.DeepSeek,
+  ModelProvider.Magpie,
   ModelProvider.LobeHub,
 ]);
 

@@ -54,6 +54,7 @@ import { densityTokens } from '@/styles/density.stylex';
 import { useTopicId } from '../hooks/useTopicId';
 import { formatLockedControlTooltip } from '../utils/lockedControlTooltip';
 import { autoDispatchPool, summarizeAutoTarget } from './autoTargetSummary';
+import { shouldShowCloudMachineCard } from './cloudMachineCardVisibility';
 import DeviceGroupSubmenu from './DeviceGroupSubmenu';
 import DeviceOptionRow from './DeviceOptionRow';
 import { getDevicePoolStatus } from './devicePoolStatus';
@@ -540,8 +541,7 @@ const HeteroDeviceSwitcher = memo<HeteroDeviceSwitcherProps>(({ agentId, placeme
   });
   const isPoolEmpty = poolStatus === 'empty';
   const hasCloudMachine = deviceRows.some(isManagedCloudDevice);
-  const showCloudMachineCard =
-    !hasCloudMachine && poolStatus !== 'loading' && poolStatus !== 'error';
+  const showCloudMachineCard = shouldShowCloudMachineCard({ hasCloudMachine, poolStatus });
   // On web with no device, the prominent download card below replaces the small
   // header link — avoid showing the same CTA twice. Workspace agents get the
   // enroll hint instead: downloading the desktop app wouldn't help until the
@@ -939,6 +939,7 @@ const HeteroDeviceSwitcher = memo<HeteroDeviceSwitcherProps>(({ agentId, placeme
           above desktop download on web so cloud conversion leads the flow. */}
       {showCloudMachineCard ? (
         <button
+          data-testid={'cloud-machine-card'}
           type={'button'}
           {...stylex.props(styles.cloudCard)}
           onClick={() => {

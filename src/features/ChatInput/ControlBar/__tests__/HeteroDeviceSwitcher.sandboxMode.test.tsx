@@ -55,6 +55,10 @@ vi.mock('@lobechat/const', async (importOriginal) => ({
     return state.isDesktop;
   },
 }));
+vi.mock('@lobechat/business-const', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ENABLE_BUSINESS_FEATURES: true,
+}));
 vi.mock('../localSandboxEntry', () => ({
   get LOCAL_SANDBOX_ENTRY_ENABLED() {
     return state.localSandboxEntryEnabled;

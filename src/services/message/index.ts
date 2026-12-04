@@ -46,6 +46,12 @@ export interface MessageReadQueryContext {
   agentShareId?: string;
   groupId?: string | null;
   /**
+   * Ask the server to include attachment document text (`fileList[].content`).
+   * Display lists omit it by default; a read that feeds a browser-executed
+   * model context opts in. See `message.getMessages`.
+   */
+  includeFileContent?: boolean;
+  /**
    * Ask the server to project away `reasoning.content` (and replay signatures)
    * in SQL for settled messages; the UI lazy-loads on expand via `getReasonings`.
    */

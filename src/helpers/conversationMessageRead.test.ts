@@ -40,6 +40,7 @@ describe('readConversationMessages', () => {
 
     expect(getMessages).toHaveBeenCalledWith({
       agentId: 'agent-1',
+      includeFileContent: false,
       omitReasoningContent: true,
       projectToolPayloads: true,
       topicId: 'topic-1',
@@ -53,13 +54,14 @@ describe('readConversationMessages', () => {
     await readConversationMessages({ agentId: 'agent-1', topicId: 'topic-1' });
 
     expect(getMessages).toHaveBeenCalledWith(
-      expect.objectContaining({ projectToolPayloads: false }),
+      expect.objectContaining({ includeFileContent: false, projectToolPayloads: false }),
     );
   });
 
   it('keeps whole payloads when the run can execute in the browser', async () => {
     // The browser assembles its LLM context from this very list, so a projected
-    // tool result would silently disappear from the model's view.
+    // tool result would silently disappear from the model's view — and the
+    // attachment text has to travel with it.
     mockGatewayMode({ gatewayMode: false });
     const getMessages = vi.spyOn(messageService, 'getMessages').mockResolvedValue([]);
 
@@ -67,6 +69,7 @@ describe('readConversationMessages', () => {
 
     expect(getMessages).toHaveBeenCalledWith({
       agentId: 'agent-1',
+      includeFileContent: true,
       omitReasoningContent: false,
       projectToolPayloads: false,
       topicId: 'topic-1',
@@ -83,6 +86,7 @@ describe('readConversationMessageListPage', () => {
 
     expect(getPage).toHaveBeenCalledWith({
       agentId: 'agent-1',
+      includeFileContent: false,
       omitReasoningContent: true,
       projectToolPayloads: true,
       topicId: 'topic-1',
@@ -103,6 +107,7 @@ describe('readEarlierConversationMessages', () => {
     expect(getEarlierMessages).toHaveBeenCalledWith(
       {
         agentId: 'agent-1',
+        includeFileContent: false,
         omitReasoningContent: true,
         projectToolPayloads: true,
         topicId: 'topic-1',

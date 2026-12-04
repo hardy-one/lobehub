@@ -37,6 +37,8 @@ export const messagesByCursorInputSchema = z.object({
   direction: z.enum(['backward', 'forward']).optional(),
   groupId: z.string().nullish(),
   includeArtboardWorks: z.boolean().optional(),
+  /** Same opt-in as `getMessages`: attachment document text in `fileList[].content`. */
+  includeFileContent: z.boolean().optional(),
   // Same opt-in as `getMessages`: only clients that ship the `file` work
   // descriptor ask for `file` work summaries.
   includeFileWorks: z.boolean().optional(),
@@ -70,6 +72,7 @@ export const readMessagesByCursor = async (
 ) => {
   const {
     direction = 'backward',
+    includeFileContent,
     omitReasoningContent,
     projectToolPayloads,
     topicShareId,
@@ -95,6 +98,7 @@ export const readMessagesByCursor = async (
       {
         ...queryParams,
         direction,
+        includeFileContent: includeFileContent ?? false,
         // The share record already names the topic's group, so a share link
         // reads with only its id.
         groupId: queryParams.groupId === undefined ? share.groupId : queryParams.groupId,
@@ -145,6 +149,7 @@ export const readMessagesByCursor = async (
       ...queryParams,
       ...resolved,
       direction,
+      includeFileContent: includeFileContent ?? false,
       omitReasoningContent,
       topicId,
       viewModelPluginState: projectToolPayloads,

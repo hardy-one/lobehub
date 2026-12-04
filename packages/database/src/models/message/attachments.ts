@@ -19,23 +19,39 @@ export const fileDocumentColumns = {
 };
 
 /**
+ * Metadata-only projection of {@link fileDocumentColumns}: same document rows,
+ * but the `documents.content` column is never selected. Display list reads use
+ * this so attachment text does not leave the database.
+ */
+export const fileDocumentMetadataColumns = {
+  fileId: documents.fileId,
+  originalCharCount: documentOriginalCharCount().mapWith(Number),
+};
+
+/**
  * A file can own more than one document (`parseDocument` writes a page-editor copy next to the parse
  * cache). Every reader picks the oldest, matching `DocumentModel.findByFileId`, so a preview and the
  * `readAttachment` pages that continue it come from the same text.
  */
 export const fileDocumentsOrder = [asc(documents.createdAt), asc(documents.id)];
 
-export type FileDocumentsMap = Record<string, { content: string; originalCharCount?: number }>;
+export type FileDocumentsMap = Record<string, { content?: string; originalCharCount?: number }>;
 
 export const toFileDocumentsMap = (
-  rows: { content: string | null; fileId: string | null; originalCharCount: number | null }[],
+  rows: {
+    content?: string | null;
+    fileId: string | null;
+    originalCharCount: number | null;
+  }[],
 ): FileDocumentsMap =>
   rows.reduce<FileDocumentsMap>((acc, doc) => {
     // Rows arrive oldest first (see `fileDocumentsOrder`); keep the first so the prompt shows the
     // same document `DocumentModel.findByFileId` — and therefore `readAttachment` — pages through.
     if (doc.fileId && !(doc.fileId in acc)) {
       acc[doc.fileId] = {
-        content: doc.content as string,
+        // The metadata-only projection has no `content` key at all; keep it
+        // absent rather than serializing an `undefined`/`null` body.
+        ...('content' in doc ? { content: doc.content as string } : {}),
         originalCharCount: doc.originalCharCount ?? undefined,
       };
     }

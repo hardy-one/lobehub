@@ -102,6 +102,7 @@ export class MessageConversationQueries extends MessageScope {
       before,
       current = 0,
       includeArtboardWorks,
+      includeFileContent,
       includeFileWorks,
       omitOversizedToolContent,
       omitReasoningContent,
@@ -210,6 +211,7 @@ export class MessageConversationQueries extends MessageScope {
         current,
         groupMemberScope: threadCondition,
         includeArtboardWorks,
+        includeFileContent,
         includeFileWorks,
         omitOversizedToolContent,
         omitReasoningContent,
@@ -248,6 +250,7 @@ export class MessageConversationQueries extends MessageScope {
         // Main-conversation page: leave out the groups of the topic's threads.
         groupMemberScope: this.matchThread(threadId),
         includeArtboardWorks,
+        includeFileContent,
         includeFileWorks,
         omitOversizedToolContent,
         omitReasoningContent,
@@ -290,6 +293,7 @@ export class MessageConversationQueries extends MessageScope {
       // Main-conversation page: leave out the groups of the topic's threads.
       groupMemberScope: this.matchThread(threadId),
       includeArtboardWorks,
+      includeFileContent,
       includeFileWorks,
       omitOversizedToolContent,
       omitReasoningContent,
@@ -460,6 +464,7 @@ export class MessageConversationQueries extends MessageScope {
       direction = 'backward',
       groupId,
       includeArtboardWorks,
+      includeFileContent,
       includeFileWorks,
       omitOversizedToolContent,
       omitReasoningContent,
@@ -507,6 +512,7 @@ export class MessageConversationQueries extends MessageScope {
       // The windowed `where` would drop groups whose members predate the page.
       groupMemberScope: this.matchThread(undefined),
       includeArtboardWorks,
+      includeFileContent,
       includeFileWorks,
       omitOversizedToolContent,
       omitReasoningContent,

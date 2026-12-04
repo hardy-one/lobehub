@@ -68,6 +68,13 @@ export interface QueryMessagesOptions {
   /** Same opt-in as `includeFileWorks`, for `artboard` work summaries. */
   includeArtboardWorks?: boolean;
   /**
+   * Load attachment document text into `fileList[].content`. Defaults to true
+   * so model-context readers keep the text; display list calls pass false so
+   * the `documents.content` column is never selected. See
+   * `QueryMessageParams.includeFileContent`.
+   */
+  includeFileContent?: boolean;
+  /**
    * Opt-in for `file` work summaries in the payload (see
    * `QueryMessageParams.includeFileWorks`).
    */
@@ -167,6 +174,8 @@ export interface QueryTopicByCursorParams {
   groupId?: string | null;
   /** See {@link QueryMessageParams.includeFileWorks}. */
   includeArtboardWorks?: boolean;
+  /** See {@link QueryMessageParams.includeFileContent}. Defaults to true. */
+  includeFileContent?: boolean;
   includeFileWorks?: boolean;
   /** See {@link QueryMessageParams.omitReasoningContent}. */
   omitReasoningContent?: boolean;

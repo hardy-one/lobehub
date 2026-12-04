@@ -540,6 +540,13 @@ export const messageRouter = router({
         current: z.number().optional(),
         groupId: z.string().nullish(),
         includeArtboardWorks: z.boolean().optional(),
+        /**
+         * Opt-in for attachment document text (`fileList[].content`). Display
+         * lists omit it by default so the `documents.content` column is never
+         * selected; a caller that assembles a model context in the browser
+         * must pass true.
+         */
+        includeFileContent: z.boolean().optional(),
         // Opt-in for `file` work summaries in the payload. Absent → the legacy
         // set, so already-deployed clients (no `file` descriptor) never receive
         // a `file` summary that would crash their works UI. New clients set it.
@@ -566,7 +573,13 @@ export const messageRouter = router({
       }),
     )
     .query(async ({ input, ctx }) => {
-      const { omitReasoningContent, projectToolPayloads, topicShareId, ...queryParams } = input;
+      const {
+        includeFileContent,
+        omitReasoningContent,
+        projectToolPayloads,
+        topicShareId,
+        ...queryParams
+      } = input;
 
       // Public access via topicShareId
       if (topicShareId) {
@@ -591,7 +604,12 @@ export const messageRouter = router({
           // Force skipWorks: Work summaries join LIVE task/version state (not a
           // share-time snapshot), so serving them here would leak post-share
           // mutations to anonymous visitors. Share pages render no Work chips.
-          { ...queryParams, skipWorks: true, topicId: share.topicId },
+          {
+            ...queryParams,
+            includeFileContent: includeFileContent ?? false,
+            skipWorks: true,
+            topicId: share.topicId,
+          },
           {
             postProcessUrl: (path, file) =>
               fileService.getFileAccessUrl({ id: file.id, url: path }),
@@ -635,6 +653,7 @@ export const messageRouter = router({
         {
           ...queryParams,
           ...resolved,
+          includeFileContent: includeFileContent ?? false,
           omitReasoningContent,
           viewModelPluginState: projectToolPayloads,
         },

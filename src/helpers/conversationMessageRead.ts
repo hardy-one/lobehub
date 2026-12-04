@@ -25,9 +25,15 @@ export const isProjectedConversationRead = (): boolean =>
 
 const withConversationReadOptions = (context: MessageReadQueryContext): MessageReadQueryContext => {
   const projected = isProjectedConversationRead();
+  // Gateway mode executes the run on the server, so this list is display-only.
+  // Without it the run executes in the browser and assembles its LLM context
+  // from this very list (`dbMessagesMap` → `ClientMessageTransport`), so the
+  // attachment text must still come with it.
+  const executesInBrowser = !resolveGatewayModeEnabled();
 
   return {
     ...context,
+    includeFileContent: executesInBrowser,
     omitReasoningContent: projected,
     projectToolPayloads: projected,
   };

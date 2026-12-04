@@ -1,4 +1,5 @@
 import type { AgentStreamEvent } from '@lobechat/agent-gateway-client';
+import type { ConversationContext } from '@lobechat/types';
 import { vi } from 'vitest';
 
 import { buildRunLifecycle } from '../../lifecycle/buildRunLifecycle';
@@ -76,3 +77,12 @@ export const flush = async () => {
     await new Promise((r) => setTimeout(r, 15));
   }
 };
+
+/** The shared conversation read resolves `includeFileContent` from gateway mode. */
+export const expectedReadOptions = (context: ConversationContext) => ({
+  ...context,
+  includeFileContent: true,
+  omitReasoningContent: false,
+  projectToolPayloads: false,
+  skipWorks: true,
+});

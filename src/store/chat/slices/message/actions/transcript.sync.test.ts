@@ -206,6 +206,7 @@ describe('useFetchMessages', () => {
       expect(messageService.getMessages).toHaveBeenCalledWith({
         agentId: 'test-session',
         groupId: null,
+        includeFileContent: true,
         omitReasoningContent: false,
         projectToolPayloads: false,
         threadId: 'test-thread',

@@ -163,6 +163,7 @@ const GATEWAY_URL = 'https://gateway.test.com';
 
 function createTestAction(overrides: Record<string, any> = {}) {
   const state: Record<string, any> = {
+    dbMessagesMap: {},
     gatewayConnections: {},
     gatewayFeed: {},
     operations: {},
@@ -184,8 +185,6 @@ function createTestAction(overrides: Record<string, any> = {}) {
 
   return { action, get, mux, muxClient, set, state, v1Client };
 }
-
-const flushMicrotasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('GatewayActionImpl (multiplexed gateway transport)', () => {
   beforeEach(() => {
@@ -711,12 +710,13 @@ describe('GatewayActionImpl (multiplexed gateway transport)', () => {
       vi.mocked(messageService.getMessages).mockClear();
 
       muxClient.emit('resume_complete', { gap: true, status: 'running' });
-      await flushMicrotasks();
-
-      expect(messageService.getMessages).toHaveBeenCalledWith(
-        expect.objectContaining({ agentId: 'agent-1', topicId: 'topic-1' }),
+      // The refresh coordinator coalesces non-terminal reads for 32ms before reading.
+      await vi.waitFor(() =>
+        expect(messageService.getMessages).toHaveBeenCalledWith(
+          expect.objectContaining({ agentId: 'agent-1', topicId: 'topic-1' }),
+        ),
       );
-      expect(replaceMessages).toHaveBeenCalled();
+      await vi.waitFor(() => expect(replaceMessages).toHaveBeenCalled());
     });
   });
 });

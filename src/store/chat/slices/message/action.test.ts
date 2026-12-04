@@ -1563,9 +1563,7 @@ describe('chatMessage actions', () => {
         topicId: 'prefetch-topic',
       };
       const messages = [{ id: 'prefetch-message', role: 'user', content: 'hi' }] as any;
-
       (messageService.getMessages as Mock).mockResolvedValue(messages);
-
       await act(async () => {
         await result.current.prefetchMessages(context);
       });
@@ -1574,6 +1572,7 @@ describe('chatMessage actions', () => {
       expect(messageService.getMessages).toHaveBeenCalledWith({
         agentId: 'prefetch-agent',
         groupId: null,
+        includeFileContent: true,
         // Whole tool payloads: the conversation read only asks for projected
         // ones for a protocol-v2 client whose runs execute on the server.
         omitReasoningContent: false,
@@ -1651,6 +1650,7 @@ describe('chatMessage actions', () => {
       expect(messageService.getMessages).toHaveBeenCalledWith({
         agentId: 'prefetch-agent',
         groupId: null,
+        includeFileContent: true,
         omitReasoningContent: false,
         projectToolPayloads: false,
         threadId: null,

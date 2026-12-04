@@ -1048,7 +1048,6 @@ describe('GatewayActionImpl', () => {
       expect(refreshTopicDetail).toHaveBeenCalledWith('target-topic');
       expect(connectToGateway).toHaveBeenCalled();
     });
-
     const precreatedInterventionResult: ExecAgentResult = {
       agentId: 'agent-1',
       assistantMessageId: 'ast-resumed',
@@ -1063,7 +1062,6 @@ describe('GatewayActionImpl', () => {
       topicId: 'topic-1',
       userMessageId: 'user-1',
     };
-
     it.each(['reconnect-first', 'primary-first', 'primary-completed', 'token-rejected'] as const)(
       'keeps one local owner when continuation races reconnect: %s',
       async (order) => {
@@ -1088,6 +1086,7 @@ describe('GatewayActionImpl', () => {
           ...originalGet(),
           completeOperation,
           connectToGateway: action.connectToGateway,
+          dbMessagesMap: {},
           internal_pinTopicStatus: vi.fn(),
           startOperation: (params: Parameters<ChatStore['startOperation']>[0]) => {
             const id = `local-${++startedOperations}`;
@@ -1171,8 +1170,9 @@ describe('GatewayActionImpl', () => {
           expect(operations['local-2'].status).toBe('running');
         }
         for (let i = 0; i < 10; i++) await Promise.resolve();
+        originalGet().replaceMessages.mockClear();
         clients.at(-1)!.emitEvent('session_complete', { source: 'raw_session_complete' });
-        for (let i = 0; i < 10; i++) await Promise.resolve();
+        await vi.waitFor(() => expect(originalGet().replaceMessages).toHaveBeenCalled());
         expect(operations.unrelated.status).toBe('running');
         if (reconnectFirst) expect(operations.reasoning.status).toBe('completed');
         expect(['local-1', 'local-2'].map((id) => operations[id].status)).toEqual([

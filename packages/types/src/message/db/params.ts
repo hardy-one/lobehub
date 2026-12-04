@@ -36,6 +36,14 @@ export interface QueryMessageParams {
   /** Same opt-in as `includeFileWorks`, for `artboard` work summaries. */
   includeArtboardWorks?: boolean;
   /**
+   * Load attachment document text (`fileList[].content`) from the `documents`
+   * table. Defaults to true at the model layer so internal readers that build
+   * model context keep the text. Display-only reads (`message.getMessages` /
+   * `message.getMessagesByCursor`) default to false and select only attachment
+   * metadata, so attachment text never leaves the database.
+   */
+  includeFileContent?: boolean;
+  /**
    * Opt-in for `file` work summaries embedded in the message payload. Absent →
    * the legacy set, so already-deployed clients (whose descriptor table lacks
    * `file`) never receive a `file` summary that would crash their works UI. New

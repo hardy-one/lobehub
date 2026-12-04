@@ -38,6 +38,9 @@ const createLifecycle = () => ({
 
 const flush = async () => {
   for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  // Gateway refreshes wait out the coordinator's coalescing window.
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
 };
 
 const workingDirectoryError = {

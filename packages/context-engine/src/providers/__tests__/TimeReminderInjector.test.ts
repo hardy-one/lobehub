@@ -20,6 +20,8 @@ const makeContext = (messages: Message[]): PipelineContext => ({
   },
 });
 
+// offsets (min): dense at first, then sparse — exercises the >= 10min cadence
+const OFFSETS = [0, 2, 4, 9, 35, 37, 70, 72, 74, 130, 132, 200];
 const messageAt = (i: number, createdAt: number | string): Message => ({
   content: `user ${i}`,
   createdAt,
@@ -36,19 +38,19 @@ const reminderTexts = (messages: Message[]): string[] => {
   return out;
 };
 
-const run = (messages: Message[], config: Record<string, unknown> = {}) =>
-  new TimeReminderInjector({ enabled: true, timezone: 'UTC', ...config }).process(
-    makeContext(messages),
-  );
-
 describe('TimeReminderInjector', () => {
-  it('stamps the current turn with a bare block, no SYSTEM CONTEXT wrapper', async () => {
-    const result = await run([messageAt(0, BASE)]);
+  it('injects a bare current_time_reminder block prepended to the user text (no SYSTEM CONTEXT wrapper)', async () => {
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext([messageAt(0, BASE)]));
 
     const content = String(result.messages[0].content);
     expect(content).toBe(
       '<current_time_reminder>\nIt is Thu 2026-11-19 20:00:00 +00:00 (UTC).\n</current_time_reminder>\n\nuser 0',
     );
+    expect(content.startsWith('<current_time_reminder>')).toBe(true);
+    expect(content.endsWith('user 0')).toBe(true);
     expect(content).not.toContain('SYSTEM CONTEXT');
     expect(content).not.toContain('context.instruction');
   });
@@ -57,111 +59,151 @@ describe('TimeReminderInjector', () => {
     const message: Message = {
       content: [
         { text: 'describe this', type: 'text' },
-        { image_url: { url: 'image' }, type: 'image_url' },
+        { image_url: { url: 'http://x/y.png' }, type: 'image_url' },
       ],
       createdAt: BASE,
       role: 'user',
     };
-    const result = await run([message]);
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext([message]));
 
     const parts = result.messages[0].content as any[];
-    expect(parts[0].text).toContain('<current_time_reminder>');
-    expect(parts[0].text).toContain('user'.length ? 'describe this' : '');
+    expect(parts[0].type).toBe('text');
+    expect(parts[0].text).toBe(
+      '<current_time_reminder>\nIt is Thu 2026-11-19 20:00:00 +00:00 (UTC).\n</current_time_reminder>\n\ndescribe this',
+    );
     expect(parts[1].type).toBe('image_url');
   });
 
-  it('leaves earlier turns byte-identical — the replay snapshot owns them', async () => {
-    // Historical turns must never be rewritten here: the context-replay
-    // coordinator captured their reminder once and replays it verbatim.
-    // Re-stamping them would add a second copy on every later invocation.
-    const messages = [messageAt(0, BASE), messageAt(1, BASE + 35 * MIN)];
-    const result = await run(messages);
+  it('injects on a deterministic 10-min cadence by createdAt', async () => {
+    const messages = OFFSETS.map((off, i) => messageAt(i, BASE + off * MIN));
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext(messages));
 
-    expect(result.messages[0].content).toBe('user 0');
-    expect(String(result.messages[1].content)).toContain('<current_time_reminder>');
-    expect(reminderTexts(result.messages)).toEqual(['Thu 2026-11-19 20:35:00 +00:00 (UTC)']);
+    // 0 -> inject; 2/4/9 skipped; 35 (>=10 from 0) inject; 37 skipped;
+    // 70 inject; 72/74 skipped; 130 inject; 132 skipped; 200 inject.
+    expect(reminderTexts(result.messages)).toEqual([
+      'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+      'Thu 2026-11-19 20:35:00 +00:00 (UTC)',
+      'Thu 2026-11-19 21:10:00 +00:00 (UTC)',
+      'Thu 2026-11-19 22:10:00 +00:00 (UTC)',
+      'Thu 2026-11-19 23:20:00 +00:00 (UTC)',
+    ]);
   });
 
-  it('reminds again only when the next turn is at least the interval later', async () => {
-    const close = await run([messageAt(0, BASE), messageAt(1, BASE + 9 * MIN)]);
-    expect(reminderTexts(close.messages)).toEqual([]);
+  it('keeps the injected prefix byte-identical as messages grow', async () => {
+    // This is the core cache regression: adding later messages must not change
+    // which earlier messages were injected (a wall-clock-based throttle would fail).
+    const all = OFFSETS.map((off, i) => messageAt(i, BASE + off * MIN));
+    const first6 = all.slice(0, 6);
 
-    const sparse = await run([messageAt(0, BASE), messageAt(1, BASE + 10 * MIN)]);
-    expect(reminderTexts(sparse.messages)).toEqual(['Thu 2026-11-19 20:10:00 +00:00 (UTC)']);
+    const provider = new TimeReminderInjector({ enabled: true, timezone: 'UTC' });
+    const from6 = reminderTexts((await provider.process(makeContext(first6))).messages);
+    const from12 = reminderTexts((await provider.process(makeContext(all))).messages);
+
+    // The reminders present in the 6-message build must be an exact prefix of
+    // the 12-message build — same values, same order, no new early insertions.
+    expect(from12.slice(0, from6.length)).toEqual(from6);
+    expect(from6).toEqual([
+      'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+      'Thu 2026-11-19 20:35:00 +00:00 (UTC)',
+    ]);
   });
 
-  it('honours a custom interval', async () => {
-    const result = await run([messageAt(0, BASE), messageAt(1, BASE + 3 * MIN)], {
-      intervalMs: 2 * MIN,
-    });
-    expect(reminderTexts(result.messages)).toEqual(['Thu 2026-11-19 20:03:00 +00:00 (UTC)']);
-  });
-
-  it('ignores synthetic carriers and stamps the last real turn', async () => {
-    // BaseFirstUserContentProvider carriers are role=user with createdAt=now and
-    // sit ahead of the real history; virtualLastUser and agent-mention-delegation
-    // carriers sit at the tail. None of them is a turn the model should be told
-    // the time of.
-    const head: Message = {
+  it('skips synthetic injection carriers so the cadence anchors on real turns', async () => {
+    // Reproduces the trace bug: BaseFirstUserContentProvider-style carriers are
+    // role=user with createdAt=now and sit ahead of the real history. Counting
+    // them anchored the first reminder on "now" and collapsed all real turns
+    // into a single reminder on the carrier.
+    const carrier: Message = {
       content: '<user_memory>...</user_memory>',
-      createdAt: BASE + 200 * MIN,
+      createdAt: BASE + 200 * MIN, // injected at "now" — newest of all
       meta: { systemInjection: true },
       role: 'user',
     };
-    const tail: Message = {
-      content: 'virtual tail',
-      createdAt: BASE + 300 * MIN,
-      meta: { virtualLastUser: true },
-      role: 'user',
-    };
-    const mention: Message = {
-      content: '<mentioned_agents>...delegate...</mentioned_agents>',
-      createdAt: BASE + 400 * MIN,
-      meta: { injectType: 'agent-mention-delegation' },
-      role: 'user',
-    };
-    const result = await run([
-      head,
+    const realMessages = [
       messageAt(0, BASE),
       { content: 'assistant', createdAt: BASE + MIN, role: 'assistant' },
       messageAt(1, BASE + 35 * MIN),
-      tail,
-      mention,
-    ]);
+    ];
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext([carrier, ...realMessages]));
 
-    for (const index of [0, 4, 5]) {
-      expect(String(result.messages[index].content)).not.toContain('<current_time_reminder>');
-    }
-    expect(result.messages[1].content).toBe('user 0');
-    expect(reminderTexts(result.messages)).toEqual(['Thu 2026-11-19 20:35:00 +00:00 (UTC)']);
+    // The carrier must stay clean...
+    expect(String(result.messages[0].content)).not.toContain('<current_time_reminder>');
+    // ...and each real turn gets its own snapshot on the normal cadence.
+    expect(reminderTexts(result.messages)).toEqual([
+      'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+      'Thu 2026-11-19 20:35:00 +00:00 (UTC)',
+    ]);
   });
 
-  it('does not stamp a turn that already carries the block', async () => {
-    const stamped: Message = {
-      content:
-        '<current_time_reminder>\nIt is Thu 2026-11-19 20:00:00 +00:00 (UTC).\n</current_time_reminder>\n\nuser 0',
-      createdAt: BASE,
+  it('skips virtual-tail carriers (virtualLastUser)', async () => {
+    const carrier: Message = {
+      content: 'virtual tail',
+      createdAt: BASE + 200 * MIN,
+      meta: { virtualLastUser: true },
       role: 'user',
     };
-    const result = await run([stamped]);
-    expect(result.messages[0].content).toBe(stamped.content);
-    expect(reminderTexts(result.messages)).toHaveLength(1);
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext([messageAt(0, BASE), carrier]));
+
+    expect(String(result.messages[1].content)).not.toContain('<current_time_reminder>');
+    expect(reminderTexts(result.messages)).toEqual(['Thu 2026-11-19 20:00:00 +00:00 (UTC)']);
   });
 
-  it('normalizes epoch number and ISO string createdAt, and survives an invalid timezone', async () => {
+  it('skips agent-mention-delegation carriers (no systemInjection tag)', async () => {
+    // AgentManagementContextInjector splices this as a standalone role:'user'
+    // message with createdAt=now, deliberately NOT tagged systemInjection. It
+    // must stay clean and must not become a false cadence anchor.
+    const mention: Message = {
+      content: '<mentioned_agents>...delegate...</mentioned_agents>',
+      createdAt: BASE + 200 * MIN,
+      meta: { injectType: 'agent-mention-delegation' },
+      role: 'user',
+    };
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'UTC',
+    }).process(makeContext([messageAt(0, BASE), mention, messageAt(1, BASE + 35 * MIN)]));
+
+    expect(String(result.messages[1].content)).not.toContain('<current_time_reminder>');
+    // The real turns still anchor on themselves, not on the mention's Date.now().
+    expect(reminderTexts(result.messages)).toEqual([
+      'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+      'Thu 2026-11-19 20:35:00 +00:00 (UTC)',
+    ]);
+  });
+
+  it('normalizes epoch number and ISO string createdAt, and ignores invalid timezone', async () => {
     const messages: Message[] = [
       { content: 'number', createdAt: BASE, role: 'user' },
       { content: 'iso', createdAt: new Date(BASE + 40 * MIN).toISOString(), role: 'user' },
     ];
 
-    const result = await run(messages, { timezone: 'Asia/Shanghai' });
+    const result = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'Asia/Shanghai',
+    }).process(makeContext(messages));
     expect(reminderTexts(result.messages)).toEqual([
-      // 20:40Z -> 04:40 next day in Shanghai
+      // 20:00Z -> 04:00 next day in Shanghai; 40min apart -> both injected
+      'Fri 2026-11-20 04:00:00 +08:00 (Asia/Shanghai)',
       'Fri 2026-11-20 04:40:00 +08:00 (Asia/Shanghai)',
     ]);
 
     // Invalid timezone: no injection, no throw (pipeline must survive).
-    const bad = await run(messages, { timezone: 'Not/AZone' });
+    const bad = await new TimeReminderInjector({
+      enabled: true,
+      timezone: 'Not/AZone',
+    }).process(makeContext(messages));
     expect(reminderTexts(bad.messages)).toEqual([]);
   });
 
@@ -170,6 +212,87 @@ describe('TimeReminderInjector', () => {
       enabled: false,
       timezone: 'UTC',
     }).process(makeContext([messageAt(0, BASE)]));
+
     expect(result.messages[0].content).toBe('user 0');
+  });
+});
+
+const runThreeTimes = async (messages: Message[]) => {
+  const runs: string[][] = [];
+  for (let run = 0; run < 3; run++) {
+    const result = await new TimeReminderInjector({ enabled: true, timezone: 'UTC' }).process(
+      makeContext(messages),
+    );
+    runs.push(reminderTexts(result.messages));
+  }
+  return runs;
+};
+
+describe('TimeReminderInjector scenarios', () => {
+  it('first single turn: exactly one block', async () => {
+    const runs = await runThreeTimes([messageAt(0, BASE)]);
+
+    for (const texts of runs) {
+      expect(texts).toEqual(['Thu 2026-11-19 20:00:00 +00:00 (UTC)']);
+    }
+  });
+
+  it('follow-up after 9 minutes: one block, the second turn stays unstamped', async () => {
+    const messages = [messageAt(0, BASE), messageAt(1, BASE + 9 * MIN)];
+    const runs = await runThreeTimes(messages);
+
+    for (const texts of runs) {
+      expect(texts).toEqual(['Thu 2026-11-19 20:00:00 +00:00 (UTC)']);
+    }
+    const result = await new TimeReminderInjector({ enabled: true, timezone: 'UTC' }).process(
+      makeContext(messages),
+    );
+    expect(String(result.messages[1].content)).toBe('user 1');
+  });
+
+  it('follow-up after 35 minutes: two blocks with each turn own time', async () => {
+    const messages = [messageAt(0, BASE), messageAt(1, BASE + 35 * MIN)];
+    const runs = await runThreeTimes(messages);
+
+    for (const texts of runs) {
+      expect(texts).toEqual([
+        'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+        'Thu 2026-11-19 20:35:00 +00:00 (UTC)',
+      ]);
+    }
+    const result = await new TimeReminderInjector({ enabled: true, timezone: 'UTC' }).process(
+      makeContext(messages),
+    );
+    expect(String(result.messages[0].content)).toContain(
+      'It is Thu 2026-11-19 20:00:00 +00:00 (UTC).',
+    );
+    expect(String(result.messages[1].content)).toContain(
+      'It is Thu 2026-11-19 20:35:00 +00:00 (UTC).',
+    );
+  });
+
+  it('one-week topic: five blocks for the first turn and every >=10 min gap', async () => {
+    const DAY = 24 * 60 * MIN;
+    const messages = [
+      messageAt(0, BASE),
+      messageAt(1, BASE + 5 * MIN),
+      messageAt(2, BASE + DAY),
+      messageAt(3, BASE + DAY + 9 * MIN),
+      messageAt(4, BASE + 3 * DAY),
+      messageAt(5, BASE + 5 * DAY),
+      messageAt(6, BASE + 7 * DAY),
+    ];
+    const runs = await runThreeTimes(messages);
+
+    const expected = [
+      'Thu 2026-11-19 20:00:00 +00:00 (UTC)',
+      'Fri 2026-11-20 20:00:00 +00:00 (UTC)',
+      'Sun 2026-11-22 20:00:00 +00:00 (UTC)',
+      'Tue 2026-11-24 20:00:00 +00:00 (UTC)',
+      'Thu 2026-11-26 20:00:00 +00:00 (UTC)',
+    ];
+    for (const texts of runs) {
+      expect(texts).toEqual(expected);
+    }
   });
 });

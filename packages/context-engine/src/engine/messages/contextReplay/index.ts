@@ -53,7 +53,6 @@ const messageProviders = new Set([
   'DocumentReferenceContextInjector',
   'TopicReferenceContextInjector',
   'SkillImportRouteInjector',
-  'TimeReminderInjector',
 ]);
 const systemProviders = new Set([
   'AgentDocumentBeforeSystemInjector',
@@ -100,6 +99,7 @@ const structuralProcessors = new Set([
   'ForceFinishSummaryInjector',
   'ToolActivationAnchorProcessor',
   'MessageCleanupProcessor',
+  'TimeReminderInjector',
 ]);
 
 export const contextReplayProcessorScope = (name: string) => {

@@ -20,6 +20,7 @@ import type { FileDocumentsMap, MessageRelatedFile } from './attachments';
 import {
   FILE_URL_POST_PROCESS_CONCURRENCY,
   fileDocumentColumns,
+  fileDocumentMetadataColumns,
   fileDocumentsOrder,
   getMessageWorkRootId,
   toFileDocumentsMap,
@@ -63,6 +64,7 @@ export class MessageRelationQueries extends MessageScope {
     messageIds: string[],
     postProcessUrl: QueryMessagesOptions['postProcessUrl'],
     timing?: ModelTimingContext,
+    includeFileContent = true,
   ): Promise<MessageFileRelations> => {
     if (messageIds.length === 0) return { documentsMap: {}, relatedFileList: [] };
 
@@ -139,11 +141,11 @@ export class MessageRelationQueries extends MessageScope {
       'db.message.queryWithWhere.documents.select',
       () =>
         this.db
-          .select(fileDocumentColumns)
+          .select(includeFileContent ? fileDocumentColumns : fileDocumentMetadataColumns)
           .from(documents)
           .where(and(inArray(documents.fileId, fileIds), notFileBackedPlaceholder()))
           .orderBy(...fileDocumentsOrder),
-      { fileCount: fileIds.length },
+      { fileCount: fileIds.length, includeFileContent },
     );
 
     const documentsMap = toFileDocumentsMap(documentsList);

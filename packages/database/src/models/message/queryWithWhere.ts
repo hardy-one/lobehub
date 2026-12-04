@@ -63,6 +63,7 @@ export class MessagePageQueries extends MessageScope {
       current = 0,
       includeArtboardWorks,
       includeFileWorks,
+      includeFileContent = true,
       omitReasoningContent,
       pageSize = 1000,
       postProcessUrl,
@@ -269,7 +270,12 @@ export class MessagePageQueries extends MessageScope {
       worksByMessageId,
     ] = await Promise.all([
       messageGroupNodesPromise,
-      this.relations.queryMessageFileRelations(messageIds, postProcessUrl, timing),
+      this.relations.queryMessageFileRelations(
+        messageIds,
+        postProcessUrl,
+        timing,
+        includeFileContent,
+      ),
       this.relations.queryMessageChunkRelations(messageIds, timing),
       this.relations.queryMessageQueryRelations(messageIds, timing),
       this.relations.queryMessageThreadRelations(taskMessageIds, timing),
@@ -345,22 +351,28 @@ export class MessagePageQueries extends MessageScope {
               fileList: fileList
                 .filter((relation) => relation.messageId === item.id)
 
-                .map<ChatFileItem>(({ id, url, size, fileType, name }) =>
+                .map<ChatFileItem>(({ id, url, size, fileType, name }) => {
                   // Nulled by the visibility guard: the viewer lost access to
                   // the referenced file. Emit a tombstone (id only) so the UI
                   // renders a no-access placeholder.
-                  name === null
-                    ? { fileType: '', id, inaccessible: true, name: '', size: 0, url: '' }
-                    : {
-                        content: documentsMap[id]?.content,
-                        originalCharCount: documentsMap[id]?.originalCharCount,
-                        fileType: fileType!,
-                        id,
-                        name,
-                        size: size!,
-                        url,
-                      },
-                ),
+                  if (name === null) {
+                    return { fileType: '', id, inaccessible: true, name: '', size: 0, url: '' };
+                  }
+
+                  const document = documentsMap[id];
+
+                  return {
+                    // Display-only reads never selected `documents.content`, so
+                    // the key stays absent instead of shipping an empty body.
+                    ...(includeFileContent ? { content: document?.content } : {}),
+                    originalCharCount: document?.originalCharCount,
+                    fileType: fileType!,
+                    id,
+                    name,
+                    size: size!,
+                    url,
+                  };
+                }),
               imageList: imageList
                 .filter((relation) => relation.messageId === item.id)
                 .map(({ fileType, id, metadata, name, url }) =>

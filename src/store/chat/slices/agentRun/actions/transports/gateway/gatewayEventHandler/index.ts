@@ -20,7 +20,6 @@ import type { BuiltinToolResult, ConversationContext, UIChatMessage } from '@lob
 import { isClientLlmWaitableError } from '@lobechat/types';
 import { isRecord, pickNonEmptyString, toRecord } from '@lobechat/utils/object';
 
-import { readConversationMessages } from '@/helpers/conversationMessageRead';
 import { llmRelayExecutor } from '@/services/llmRelay';
 import type { RelayProtocolChunk } from '@/services/llmRelay/protocolChunks';
 import { messageService } from '@/services/message';
@@ -45,6 +44,7 @@ import {
 import { applyStepMetrics } from '../stepMetrics';
 import { resolveStepSideEvent } from '../stepSideEvent';
 import { applyStreamStartMetadata, insertStreamStartSeeds } from '../streamStartSeed';
+import { getMessageRefreshCoordinator } from './messageRefreshCoordinator';
 import type { RuntimeEndData } from './runtimeEndMessages';
 import { reconcileRuntimeEndMessages } from './runtimeEndMessages';
 import { createSnapshotApplier } from './streamedSnapshot';
@@ -59,47 +59,6 @@ const loadGetExecutor = async () => {
   const mod = await import('@/store/tool/slices/builtin/executors');
   await mod.registerBuiltinToolExecutors();
   return mod.getExecutor;
-};
-
-/**
- * Fetch messages from DB and replace them in the chat store's dbMessagesMap.
- * This updates the ConversationArea component via React subscription:
- *   dbMessagesMap → ConversationArea (messages prop) → ConversationStore → UI
- *
- * `snapshotGeneration` drops a fetch that lost the race against a newer
- * snapshot on the same handler (unqueued `step_start` vs in-flight `tool_end`).
- * Last-write-wins would otherwise paint the older list over the next step.
- *
- * A dropped fetch returns `undefined` so callers that resolve an assistant id
- * from the result (hetero / old-server `stream_start`) keep the current id
- * instead of steering later chunks onto a row the store no longer has.
- */
-const fetchAndReplaceMessages = async (
-  get: () => ChatStore,
-  context: ConversationContext,
-  options?: {
-    /**
-     * Mid-stream refetches (stream_start / tool_end / step_complete) skip the
-     * server-side Work-summary assembly — each tool round would otherwise
-     * re-run the per-type Work queries. `preserveWorks` grafts the
-     * already-rendered works back so chips don't flicker; the terminal
-     * agent_runtime_end refetch recomputes them for real.
-     */
-    skipWorks?: boolean;
-    snapshotGeneration?: { current: number };
-    /** Checked after the read: a newer operation took the conversation, so keep its list. */
-    isSuperseded?: () => boolean;
-  },
-): Promise<UIChatMessage[] | undefined> => {
-  const skipWorks = options?.skipWorks;
-  const snapshotGeneration = options?.snapshotGeneration;
-  const started = snapshotGeneration?.current;
-  const messages = await readConversationMessages(skipWorks ? { ...context, skipWorks } : context);
-  if (options?.isSuperseded?.()) return undefined;
-  if (snapshotGeneration && snapshotGeneration.current !== started) return undefined;
-  if (snapshotGeneration) snapshotGeneration.current += 1;
-  get().replaceMessages(messages, { context, preserveWorks: skipWorks });
-  return messages;
 };
 
 const getToolId = (tool: unknown): string | undefined =>
@@ -282,7 +241,7 @@ const findNextAssistantMessageId = (
  * Supports multi-step agent execution (LLM → tool calls → next LLM → ...)
  * using a hybrid approach:
  * - Current LLM step: real-time streaming via stream_chunk
- * - Step transitions: fetchAndReplaceMessages from DB at stream_start / tool_end / step_complete
+ * - Step transitions: coalesced conversation refreshes at stream_start / tool_end / step_complete
  *
  * The handler queues incoming events and processes them sequentially,
  * ensuring that stream_chunk waits for stream_start's DB fetch to resolve
@@ -412,25 +371,35 @@ export const createGatewayEventHandler = (
     return processingChain;
   };
 
-  // Bumped on every snapshot this handler applies. `step_start` is not queued,
-  // so an earlier `tool_end` getMessages can still resolve after it and would
-  // otherwise last-write-wins the older list over the next step.
-  const snapshotGeneration = { current: 0 };
-
-  const refreshMessagesFromDb = (options?: { isSuperseded?: () => boolean; skipWorks?: boolean }) =>
-    fetchAndReplaceMessages(get, context, { ...options, snapshotGeneration });
+  // Every gateway refresh of this conversation shares one coordinator: a burst
+  // becomes one full read, and an in-flight read gets at most one trailing
+  // read. `notePushedSnapshot` still drops a DB read that began before an
+  // unqueued `step_start` or a `message_patch` replaced the list.
+  const messageRefresh = getMessageRefreshCoordinator(get, context);
+  const refreshMessagesFromDb = (options: {
+    immediate?: boolean;
+    isSuperseded?: () => boolean;
+    reason: string;
+    skipWorks?: boolean;
+  }) =>
+    messageRefresh.refresh({
+      ...options,
+      // The terminal reconciliation is a completion barrier: it must start
+      // now rather than wait for a coalescing window.
+      immediate: options.immediate ?? options.reason === 'agent_runtime_end',
+    });
 
   const snapshots = createSnapshotApplier(() => ({
     messageId: currentAssistantMessageId,
     readStored: (id) => dbMessageSelectors.getDbMessageById(id)(get()),
-    refetch: () => refreshMessagesFromDb({ skipWorks: true }),
+    refetch: () => refreshMessagesFromDb({ reason: 'snapshot_splice_gap', skipWorks: true }),
   }));
 
   const applyPushedSnapshot = (
     messages: UIChatMessage[],
     params: { action?: string; preserveWorks?: boolean },
   ) => {
-    snapshotGeneration.current += 1;
+    messageRefresh.notePushedSnapshot();
     get().replaceMessages(messages, { context, ...params });
   };
 
@@ -538,7 +507,10 @@ export const createGatewayEventHandler = (
     const bootstrapPromise = enqueue(async () => {
       // A preceding queued tools_calling handler may have brought the row in.
       if (!getToolMessageByCallId(data.toolCallId)) {
-        await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+        await refreshMessagesFromDb({
+          reason: 'tool_state_bootstrap',
+          skipWorks: true,
+        }).catch(console.error);
       }
       reconciled = applyLatestToolState(data.toolCallId, true);
     });
@@ -659,7 +631,10 @@ export const createGatewayEventHandler = (
                 // Older servers send only `{ id }` — fall back to a DB read.
                 // The row is inserted before stream_start is published, so the
                 // fetch is guaranteed to bring it into the store.
-                await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+                await refreshMessagesFromDb({
+                  reason: 'stream_start_shell',
+                  skipWorks: true,
+                }).catch(console.error);
               }
             }
           }
@@ -717,6 +692,7 @@ export const createGatewayEventHandler = (
           // "the assistant after the current one" (wrong for a replay).
           if (!newAssistantMessageId) {
             const messages = await refreshMessagesFromDb({
+              reason: 'stream_start_assistant_id',
               skipWorks: true,
             }).catch((error) => {
               console.error(error);
@@ -846,7 +822,10 @@ export const createGatewayEventHandler = (
             // lands — a fire-and-forget fetch would let the next event overtake
             // it and dispatch onto a message the store doesn't have yet.
             if ((data as any).toolMessageIds) {
-              await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+              await refreshMessagesFromDb({
+                reason: 'tools_calling_tool_messages',
+                skipWorks: true,
+              }).catch(console.error);
             }
           }
         });
@@ -934,8 +913,11 @@ export const createGatewayEventHandler = (
         // Server persistence runs before stream publish. Reconcile from DB so
         // both the inline tool and global InterventionBar see `pending`, even
         // when this request raced ahead of the provider's tools_calling event.
-        enqueue(async () => {
-          await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+        enqueue(() => {
+          void refreshMessagesFromDb({
+            reason: 'intervention_request',
+            skipWorks: true,
+          }).catch(console.error);
           hasStreamedContent = true;
         });
         break;
@@ -990,11 +972,14 @@ export const createGatewayEventHandler = (
         }
 
         pendingInterventionToolCallIds.delete(data.toolCallId);
-        enqueue(async () => {
+        enqueue(() => {
           // Submits, cancellation, producer timeout and teardown all converge on the durable tool
           // row before this refresh; never infer the terminal state from the identifier. A run
           // that ended meanwhile was settled by the server: `running` would pin its spinner.
-          await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+          void refreshMessagesFromDb({
+            reason: 'intervention_response',
+            skipWorks: true,
+          }).catch(console.error);
           if (!terminalState && !pendingInterventionToolCallIds.size) writeTopicStatus('running');
         });
         break;
@@ -1015,12 +1000,17 @@ export const createGatewayEventHandler = (
           typeof data?.messageRevision === 'number' &&
           data.messageRevision !== lastMessagePatchRevision
         ) {
-          enqueue(async () => {
-            const messages = await refreshMessagesFromDb({ skipWorks: true }).catch((error) => {
-              console.error(error);
-              return undefined;
-            });
-            if (messages) lastMessagePatchRevision = data.messageRevision!;
+          enqueue(() => {
+            void refreshMessagesFromDb({
+              reason: 'step_start_revision_gap',
+              skipWorks: true,
+            })
+              .then((messages) => {
+                if (messages) lastMessagePatchRevision = data.messageRevision!;
+              })
+              .catch((error) => {
+                console.error(error);
+              });
           });
         }
 
@@ -1069,7 +1059,10 @@ export const createGatewayEventHandler = (
           hasStreamedContent = true;
         } else {
           enqueue(async () => {
-            const messages = await refreshMessagesFromDb({ skipWorks: true }).catch((error) => {
+            const messages = await refreshMessagesFromDb({
+              reason: 'message_patch_gap',
+              skipWorks: true,
+            }).catch((error) => {
               console.error(error);
               return undefined;
             });
@@ -1131,9 +1124,12 @@ export const createGatewayEventHandler = (
         }
         const toolEndNeedsRefresh = refreshGate.toolEnd(event);
         enqueue(async () => {
-          const maybeRefresh = toolEndNeedsRefresh()
-            ? refreshMessagesFromDb({ skipWorks: true }).catch(console.error)
-            : Promise.resolve();
+          if (toolEndNeedsRefresh()) {
+            void refreshMessagesFromDb({
+              reason: 'tool_end',
+              skipWorks: true,
+            }).catch(console.error);
+          }
           const payload = unwrapToolPayload(data?.payload);
           const result = data?.result as
             { state?: unknown; workRegistration?: unknown } | undefined;
@@ -1149,10 +1145,7 @@ export const createGatewayEventHandler = (
             shouldRefreshWorkViews = true;
           }
 
-          await Promise.all([
-            maybeRefresh,
-            dispatchOnAfterCall(data, context.topicId ?? undefined).catch(console.error),
-          ]);
+          await dispatchOnAfterCall(data, context.topicId ?? undefined).catch(console.error);
           // Message-backed summaries refresh with the normal tool payload. Lazy
           // Work views settle once at runtime-end when a mutating tool was seen.
         });
@@ -1173,7 +1166,7 @@ export const createGatewayEventHandler = (
 
         // Refresh on execution_complete unless message revisions settle the run
         if (data?.phase === 'execution_complete') {
-          enqueue(async () => {
+          enqueue(() => {
             void emitAgentSignal({
               payload: {
                 agentId: context.agentId,
@@ -1185,7 +1178,10 @@ export const createGatewayEventHandler = (
               sourceType: 'client.gateway.step_complete',
             });
             if (refreshGate.completionNeedsRefresh(event)) {
-              await refreshMessagesFromDb({ skipWorks: true }).catch(console.error);
+              void refreshMessagesFromDb({
+                reason: 'execution_complete',
+                skipWorks: true,
+              }).catch(console.error);
             }
           });
         }
@@ -1229,7 +1225,7 @@ export const createGatewayEventHandler = (
             isSuperseded: isSuperseded(),
             lastMessagePatchRevision,
             lastStepStartRevision,
-            refresh: () => refreshMessagesFromDb({ isSuperseded }),
+            refresh: () => refreshMessagesFromDb({ isSuperseded, reason: 'agent_runtime_end' }),
           });
           lastMessagePatchRevision = settled.lastMessagePatchRevision;
           const { terminalMessages } = settled;
@@ -1271,7 +1267,7 @@ export const createGatewayEventHandler = (
               //    the two disagree (dropped chunks, server-side rewrites);
               // 2. `accumulatedContent`, the in-memory stream (a closure
               //    untouched by `replaceMessages`), for the no-snapshot path
-              //    where `fetchAndReplaceMessages` races the executor's DB
+              //    where the coalesced refresh races the executor's DB
               //    write and would otherwise leave the body empty. Its stale
               //    predecessor is NOT read back from that refetch: a not-yet-
               //    written assistant row would surface the PRIOR turn's reply;
@@ -1309,8 +1305,8 @@ export const createGatewayEventHandler = (
       case 'notify_update': {
         // Remote hetero agent (openclaw / hermes) wrote a message to DB via
         // `lh notify`. DB is the source of truth — just refresh the message list.
-        enqueue(async () => {
-          await refreshMessagesFromDb().catch(console.error);
+        enqueue(() => {
+          void refreshMessagesFromDb({ reason: 'notify_update' }).catch(console.error);
         });
         break;
       }
@@ -1330,7 +1326,9 @@ export const createGatewayEventHandler = (
           if (isClientLlmWaitableError(messageError)) {
             get().internal_toggleToolCallingStreaming(currentAssistantMessageId, undefined);
             endReasoningIfNeeded();
-            await refreshMessagesFromDb().catch(console.error);
+            await refreshMessagesFromDb({ reason: 'client_llm_waitable_error' }).catch(
+              console.error,
+            );
             return;
           }
 
@@ -1380,7 +1378,7 @@ export const createGatewayEventHandler = (
             get().replaceMessages(updateResult.messages, { context });
           } else {
             // Fallback when the mutation response doesn't include messages.
-            await refreshMessagesFromDb().catch(console.error);
+            await refreshMessagesFromDb({ reason: 'error_fallback' }).catch(console.error);
           }
 
           // Then overlay the inline error. This ensures the UI always shows the

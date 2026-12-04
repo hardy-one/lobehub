@@ -7,6 +7,7 @@ import * as agentSignalBridge from '@/store/chat/slices/agentRun/actions/lifecyc
 import type { ChatStore } from '@/store/chat/store';
 import { messageMapKey } from '@/store/chat/utils/messageMapKey';
 
+import { expectedReadOptions, flush } from '../testUtils';
 import { createGatewayEventHandler } from './index';
 
 const executorMocks = vi.hoisted(() => ({
@@ -69,14 +70,6 @@ const createGatewayLifecycleHandler = (
     runLifecycle: lifecycle as any,
     runtimeType: 'gateway',
   });
-
-// The handler enqueues work on an internal promise chain; flush the microtask
-// queue so async event handlers settle before assertions. Each `await` inside a
-// queued handler costs a tick, so keep this comfortably above the longest chain
-// rather than tuned to today's exact hop count.
-const flush = async () => {
-  for (let i = 0; i < 50; i += 1) await Promise.resolve();
-};
 
 describe('createGatewayEventHandler', () => {
   beforeEach(() => {
@@ -215,12 +208,7 @@ describe('createGatewayEventHandler', () => {
 
     // Mid-stream tool_end refetches skip the Work-summary assembly and graft
     // previously rendered works back via `preserveWorks`.
-    expect(getMessages).toHaveBeenCalledWith({
-      ...context,
-      omitReasoningContent: false,
-      projectToolPayloads: false,
-      skipWorks: true,
-    });
+    expect(getMessages).toHaveBeenCalledWith(expectedReadOptions(context));
     expect(store.replaceMessages).toHaveBeenCalledWith([], { context, preserveWorks: true });
   });
 
@@ -1044,12 +1032,7 @@ describe('createGatewayEventHandler', () => {
     handler(makeEvent('message_patch', { deletes: [], revision: 2, upserts: [] }));
     await flush();
 
-    expect(getMessages).toHaveBeenCalledWith({
-      ...context,
-      omitReasoningContent: false,
-      projectToolPayloads: false,
-      skipWorks: true,
-    });
+    expect(getMessages).toHaveBeenCalledWith(expectedReadOptions(context));
     expect(store.replaceMessages).toHaveBeenCalledWith(recovered, {
       context,
       preserveWorks: true,
@@ -1283,12 +1266,7 @@ describe('createGatewayEventHandler', () => {
       }),
     );
     await flush();
-    expect(getMessages).toHaveBeenCalledWith({
-      ...context,
-      omitReasoningContent: false,
-      projectToolPayloads: false,
-      skipWorks: true,
-    });
+    expect(getMessages).toHaveBeenCalledWith(expectedReadOptions(context));
     expect(store.updateTopicStatus).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'running', topicId: 'topic-1' }),
     );

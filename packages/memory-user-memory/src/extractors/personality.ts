@@ -1,5 +1,5 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
-import type { UserPersonalityDocument } from '@lobechat/types';
+import type { UserPersonalityDocument, UserPersonalityEvidence } from '@lobechat/types';
 import { RequestTrigger } from '@lobechat/types';
 import { z } from 'zod';
 
@@ -8,12 +8,15 @@ import {
   buildPersonalityStepOnePrompt,
   buildPersonalityStepTwoPrompt,
 } from '../prompts/layers/personality';
-import { PersonalityDocumentSchema, UserPersonalityDocumentSchema } from '../schemas/personality';
+import {
+  personalitySynthesisDocumentSchema,
+  UserPersonalityDocumentSchema,
+} from '../schemas/personality';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, parseModelOutput } from './base';
 import type { PersonalityExtractionOutput } from './personalityValidation';
-import { validatePersonalityOutput } from './personalityValidation';
+import { countPersonalityEvidence, validatePersonalityOutput } from './personalityValidation';
 
 const stepOneEvidenceSchema = z.object({
   capturedAt: z.string().datetime().optional(),
@@ -64,16 +67,11 @@ const stepOneSchema = z.object({
 
 const stepTwoSchema = z.object({
   conclusion: z.string().min(1),
-  document: PersonalityDocumentSchema,
+  /** Synthesis only: scores, domains, type and conclusion. Evidence is inherited from Step 1. */
+  document: personalitySynthesisDocumentSchema,
   positions: z.array(z.object({ function: z.string(), position: z.number().int().min(1).max(8) })),
   reasoning: z.string(),
   type: z.string().regex(/^[EI][SN][TF][JP]$/),
-});
-
-const extractionResultSchema = z.object({
-  document: PersonalityDocumentSchema.optional(),
-  step1: stepOneSchema,
-  step2: stepTwoSchema,
 });
 
 const stepOneGenerateObjectSchema = buildGenerateObjectSchema(stepOneSchema, {
@@ -91,6 +89,116 @@ const stringify = (value: unknown): string => {
   } catch {
     return String(value);
   }
+};
+
+type StepOneResult = z.infer<typeof stepOneSchema>;
+type StepOneEvidence = z.infer<typeof stepOneEvidenceSchema>;
+
+const resolveEvidenceDate = (capturedAt?: string, sessionDate?: string): Date => {
+  if (capturedAt) {
+    const parsed = new Date(capturedAt);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+
+  if (sessionDate) {
+    const parsed = new Date(sessionDate);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+
+  return new Date();
+};
+
+/** Converts one Step 1 citation into the stored evidence shape, bound to the trait it supports. */
+const toDocumentEvidence = (
+  items: StepOneEvidence[],
+  traitRef: string,
+  sessionDate?: string,
+): UserPersonalityEvidence[] =>
+  items.map((item) => ({
+    capturedAt: resolveEvidenceDate(item.capturedAt, sessionDate),
+    messageIds: item.messageId ? [item.messageId] : [],
+    quote: item.quote,
+    rationale: item.rationale,
+    sourceIds: item.sourceId ? [item.sourceId] : [],
+    traitRef,
+    weight: 1,
+  }));
+
+/**
+ * Top-level evidence is the union of the inherited trait citations. The same quotation kept for
+ * a different trait stays separate (each entry is traceable by its own `traitRef`); duplicates
+ * for the same trait and the same source are collapsed.
+ */
+const mergeTraitEvidence = (lists: UserPersonalityEvidence[][]): UserPersonalityEvidence[] => {
+  const seen = new Set<string>();
+  const merged: UserPersonalityEvidence[] = [];
+
+  for (const evidence of lists.flat()) {
+    const key = [
+      evidence.traitRef,
+      evidence.quote,
+      evidence.sourceIds.join(','),
+      evidence.messageIds.join(','),
+    ].join('\u0000');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(evidence);
+  }
+
+  return merged;
+};
+
+/**
+ * Builds the stored document from Step 1 evidence and the Step 2 synthesis: every facet,
+ * cognitive function and Step II pole inherits the evidence Step 1 produced for that exact
+ * trait, and the top-level list aggregates those citations.
+ */
+const buildDocumentFromSteps = (
+  stepOne: StepOneResult,
+  stepTwoDocument: z.infer<typeof personalitySynthesisDocumentSchema>,
+  sessionDate?: string,
+): UserPersonalityDocument => {
+  const facetEvidence = new Map(stepOne.facets.map((item) => [item.facet, item.evidence]));
+  const functionEvidence = new Map(
+    stepOne.cognitiveFunctions.map((item) => [item.function, item.evidence]),
+  );
+  const poleEvidence = new Map(stepOne.stepIIFacets.map((item) => [item.pole, item.evidence]));
+
+  const facets = stepTwoDocument.bigFive.facets.map((facet) => ({
+    ...facet,
+    evidence: toDocumentEvidence(
+      facetEvidence.get(facet.facet) ?? [],
+      `bigFive.facets.${facet.facet}`,
+      sessionDate,
+    ),
+  }));
+  const cognitiveFunctions = stepTwoDocument.mbti.cognitiveFunctions.map((assessment) => ({
+    ...assessment,
+    evidence: toDocumentEvidence(
+      functionEvidence.get(assessment.function) ?? [],
+      `mbti.cognitiveFunctions.${assessment.function}`,
+      sessionDate,
+    ),
+  }));
+  const stepIIFacets = stepTwoDocument.mbti.stepIIFacets.map((facet) => ({
+    ...facet,
+    evidence: toDocumentEvidence(
+      poleEvidence.get(facet.pole) ?? [],
+      `mbti.stepIIFacets.${facet.pole}`,
+      sessionDate,
+    ),
+  }));
+
+  return {
+    ...stepTwoDocument,
+    bigFive: { ...stepTwoDocument.bigFive, facets },
+    evidence: mergeTraitEvidence([
+      ...facets.map((facet) => facet.evidence),
+      ...cognitiveFunctions.map((assessment) => assessment.evidence),
+      ...stepIIFacets.map((facet) => facet.evidence),
+    ]),
+    mbti: { ...stepTwoDocument.mbti, cognitiveFunctions, stepIIFacets },
+  };
 };
 
 /**
@@ -211,13 +319,21 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     ];
     const stepTwoRaw = await this.callModel(stepTwoMessages, resolved, stepTwoGenerateObjectSchema);
     const stepTwo = parseModelOutput(stepTwoSchema, stepTwoRaw, this.agent, this.model);
-    const combined = extractionResultSchema.parse({
-      document: stepTwo.document,
-      step1: stepOne,
-      step2: stepTwo,
-    });
+    const document = buildDocumentFromSteps(stepOne, stepTwo.document, resolved.sessionDate);
+    const validated = validatePersonalityOutput(
+      { document, step1: stepOne, step2: stepTwo } as PersonalityExtractionOutput,
+      allowedIds,
+    );
 
-    return validatePersonalityOutput(combined as PersonalityExtractionOutput, allowedIds);
+    // An evidence-free profile is not a personality observation: refuse to hand it to the
+    // service layer, whose write transaction then never runs.
+    if (countPersonalityEvidence(validated) === 0) {
+      throw new Error(
+        'Personality extraction produced no evidence; refusing to persist an unsupported profile.',
+      );
+    }
+
+    return validated;
   }
 }
 

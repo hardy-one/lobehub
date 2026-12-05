@@ -60,6 +60,16 @@ const buildOutput = (
   return document;
 };
 
+/** Step 1's own evidence shape: one sourceId/messageId per quotation, ISO capturedAt. */
+const stepOneEvidence = (evidence: UserPersonalityDocument['evidence'][number]) => ({
+  capturedAt: evidence.capturedAt.toISOString(),
+  messageId: evidence.messageIds[0],
+  quote: evidence.quote,
+  rationale: evidence.rationale,
+  sourceId: evidence.sourceIds[0],
+  traitRef: evidence.traitRef,
+});
+
 const step1 = (document: UserPersonalityDocument) => ({
   aspects: PERSONALITY_BIG_FIVE_ASPECTS.map((aspect, index) => ({
     aspect,
@@ -68,19 +78,19 @@ const step1 = (document: UserPersonalityDocument) => ({
   })),
   facets: document.bigFive.facets.map((facet) => ({
     confidence: facet.confidence,
-    evidence: facet.evidence,
+    evidence: facet.evidence.map(stepOneEvidence),
     facet: facet.facet,
     score: facet.score,
   })),
   cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => ({
     confidence: assessment.confidence,
-    evidence: assessment.evidence,
+    evidence: assessment.evidence.map(stepOneEvidence),
     function: assessment.function,
     strength: assessment.strength,
   })),
   stepIIFacets: document.mbti.stepIIFacets.map((facet) => ({
     confidence: facet.confidence,
-    evidence: facet.evidence,
+    evidence: facet.evidence.map(stepOneEvidence),
     pole: facet.pole,
     strength: facet.strength,
   })),
@@ -105,6 +115,50 @@ const createRuntime = (document: UserPersonalityDocument) => {
     .mockResolvedValueOnce(step2(document));
   const runtime = { generateObject } as unknown as ModelRuntime;
   return { calls, runtime };
+};
+
+/** Prefixes every rationale with an explicit User attribution, as the extractor prompt requires. */
+const withUserAttribution = (document: UserPersonalityDocument): UserPersonalityDocument => {
+  const clone = structuredClone(document);
+  const attribute = <T extends { rationale: string }>(evidence: T) => ({
+    ...evidence,
+    rationale: `User says ${evidence.rationale}`,
+  });
+  clone.evidence = clone.evidence.map(attribute);
+  clone.bigFive.facets = clone.bigFive.facets.map((facet) => ({
+    ...facet,
+    evidence: facet.evidence.map(attribute),
+  }));
+  clone.mbti.cognitiveFunctions = clone.mbti.cognitiveFunctions.map((assessment) => ({
+    ...assessment,
+    evidence: assessment.evidence.map(attribute),
+  }));
+  clone.mbti.stepIIFacets = clone.mbti.stepIIFacets.map((facet) => ({
+    ...facet,
+    evidence: facet.evidence.map(attribute),
+  }));
+  return clone;
+};
+
+/** The shape Step 2 produces once evidence is no longer its responsibility. */
+const withoutEvidence = (document: UserPersonalityDocument): UserPersonalityDocument => {
+  const clone = structuredClone(document);
+  clone.evidence = [];
+  clone.bigFive.facets = clone.bigFive.facets.map((facet) => ({ ...facet, evidence: [] }));
+  clone.mbti.cognitiveFunctions = clone.mbti.cognitiveFunctions.map((assessment) => ({
+    ...assessment,
+    evidence: [],
+  }));
+  clone.mbti.stepIIFacets = clone.mbti.stepIIFacets.map((facet) => ({ ...facet, evidence: [] }));
+  return clone;
+};
+
+const createTwoStepRuntime = (stepOneOutput: unknown, stepTwoDocument: UserPersonalityDocument) => {
+  const generateObject = vi
+    .fn()
+    .mockResolvedValueOnce(stepOneOutput)
+    .mockResolvedValueOnce(step2(stepTwoDocument));
+  return { generateObject } as unknown as ModelRuntime;
 };
 
 const options = {
@@ -145,7 +199,7 @@ describe('personality extraction golden case', () => {
   });
 
   it('extractor calls the model twice and returns a schema-valid document', async () => {
-    const document = buildOutput();
+    const document = withUserAttribution(buildOutput());
     const { runtime } = createRuntime(document);
     const extractor = new PersonalityExtractor({
       agent: 'layer-personality',
@@ -181,7 +235,7 @@ describe('personality extraction golden case', () => {
   });
 
   it('passes non-empty strict schemas to both generateObject calls', async () => {
-    const document = buildOutput();
+    const document = withUserAttribution(buildOutput());
     const { runtime } = createRuntime(document);
     const extractor = new PersonalityExtractor({
       agent: 'layer-personality',
@@ -399,6 +453,97 @@ describe('personality extraction golden case', () => {
     expect(UserPersonalityDocumentSchema.safeParse(buildOutput({ weight: -0.1 })).success).toBe(
       false,
     );
+  });
+
+  it('inherits Step 1 evidence per trait when Step 2 returns empty evidence', async () => {
+    const document = withUserAttribution(buildOutput());
+    const stepOneDocument = structuredClone(document);
+    const stepTwoDocument = withoutEvidence(document);
+    const runtime = createTwoStepRuntime(step1(stepOneDocument), stepTwoDocument);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result = await extractor.structuredCall(options);
+
+    const stepOneFacet = (facet: string) =>
+      stepOneDocument.bigFive.facets.find((item) => item.facet === facet)?.evidence[0];
+    const stepOneFunction = (functionName: string) =>
+      stepOneDocument.mbti.cognitiveFunctions.find((item) => item.function === functionName)
+        ?.evidence[0];
+    const stepOnePole = (pole: string) =>
+      stepOneDocument.mbti.stepIIFacets.find((item) => item.pole === pole)?.evidence[0];
+
+    for (const facet of result.bigFive.facets) {
+      const source = stepOneFacet(facet.facet);
+      expect(facet.evidence).toHaveLength(1);
+      expect(facet.evidence[0]?.quote).toBe(source?.quote);
+      expect(facet.evidence[0]?.traitRef).toBe(`bigFive.facets.${facet.facet}`);
+    }
+    for (const assessment of result.mbti.cognitiveFunctions) {
+      const source = stepOneFunction(assessment.function);
+      expect(assessment.evidence).toHaveLength(1);
+      expect(assessment.evidence[0]?.quote).toBe(source?.quote);
+      expect(assessment.evidence[0]?.traitRef).toBe(
+        `mbti.cognitiveFunctions.${assessment.function}`,
+      );
+    }
+    for (const facet of result.mbti.stepIIFacets) {
+      const source = stepOnePole(facet.pole);
+      expect(facet.evidence).toHaveLength(1);
+      expect(facet.evidence[0]?.quote).toBe(source?.quote);
+      expect(facet.evidence[0]?.traitRef).toBe(`mbti.stepIIFacets.${facet.pole}`);
+    }
+
+    // Top-level evidence aggregates every inherited trait citation and stays traceable.
+    expect(result.evidence).toHaveLength(30 + 8 + 20);
+    expect(new Set(result.evidence.map((evidence) => evidence.traitRef)).size).toBe(58);
+    expect(result.evidence.every((evidence) => evidence.quote.trim().length > 0)).toBe(true);
+    expect(UserPersonalityDocumentSchema.safeParse(result).success).toBe(true);
+  });
+
+  it('ignores any Step 2 evidence and keeps the Step 1 inheritance', async () => {
+    const document = withUserAttribution(buildOutput());
+    const stepTwoDocument = structuredClone(document);
+    const stepTwoOnlyQuote = 'Step 2 must not supply evidence.';
+    stepTwoDocument.evidence = [
+      { ...document.evidence[0], quote: stepTwoOnlyQuote, traitRef: 'document.conclusion' },
+    ];
+    stepTwoDocument.bigFive.facets[0].evidence = [
+      { ...document.bigFive.facets[0].evidence[0], quote: stepTwoOnlyQuote },
+    ];
+
+    const runtime = createTwoStepRuntime(step1(document), stepTwoDocument);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result = await extractor.structuredCall(options);
+
+    expect(result.evidence.some((evidence) => evidence.quote === stepTwoOnlyQuote)).toBe(false);
+    const facet = result.bigFive.facets.find(
+      (item) => item.facet === document.bigFive.facets[0].facet,
+    );
+    expect(facet?.evidence[0]?.quote).toBe(document.bigFive.facets[0].evidence[0].quote);
+    expect(result.evidence).toHaveLength(30 + 8 + 20);
+  });
+
+  it('fails the extraction when neither step produced evidence', async () => {
+    const document = withUserAttribution(buildOutput());
+    const empty = withoutEvidence(document);
+    const runtime = createTwoStepRuntime(step1(empty), empty);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    await expect(extractor.structuredCall(options)).rejects.toThrow(/no .*evidence/i);
+    expect(runtime.generateObject).toHaveBeenCalledTimes(2);
   });
 
   it('drops and downgrades unsupported conclusions instead of keeping fabricated evidence', () => {

@@ -90,6 +90,10 @@ const evidenceLists = (document: UserPersonalityDocument): UserPersonalityEviden
   ...document.mbti.stepIIFacets.map((facet) => facet.evidence),
 ];
 
+/** Total evidence items across the document and every trait assessment. */
+export const countPersonalityEvidence = (document: UserPersonalityDocument): number =>
+  evidenceLists(document).reduce((total, evidence) => total + evidence.length, 0);
+
 /**
  * A claim without a quotation is not a personality observation. When one appears it is
  * removed from the document (from the facet/function assessment and from top-level evidence)

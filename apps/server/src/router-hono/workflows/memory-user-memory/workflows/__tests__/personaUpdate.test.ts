@@ -5,8 +5,10 @@ import { createStepRunner } from '@/server/workflows/testing/stepContext';
 const mocks = vi.hoisted(() => ({
   buildUserPersonaJobInput: vi.fn(),
   checkGuard: vi.fn(),
+  collectPersonalityExtractionMaterial: vi.fn(),
   composeWriting: vi.fn(),
   ensureWorkflowStarted: vi.fn(),
+  extractPersonality: vi.fn(),
   getServerDB: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
 }));
@@ -15,10 +17,27 @@ vi.mock('@/database/server', () => ({
   getServerDB: mocks.getServerDB,
 }));
 
+vi.mock('@/server/globalConfig/parseMemoryExtractionConfig', () => ({
+  parseMemoryExtractionConfig: () => ({
+    featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+  }),
+}));
+
 vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
   buildUserPersonaJobInput: mocks.buildUserPersonaJobInput,
   UserPersonaService: vi.fn(function () {
     return { composeWriting: mocks.composeWriting };
+  }),
+}));
+
+vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
+  collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
+}));
+
+vi.mock('@/server/services/memory/userMemory/personality/service', () => ({
+  resolvePersonalityExtractionRuntime: vi.fn(),
+  UserPersonalityExtractionService: vi.fn(function () {
+    return { extract: mocks.extractPersonality };
   }),
 }));
 
@@ -35,14 +54,22 @@ const { personaUpdateHandler } = await import('../personaUpdate');
 
 describe('personaUpdateHandler run guard', () => {
   beforeEach(() => {
+    mocks.buildUserPersonaJobInput.mockReset();
     mocks.checkGuard.mockReset();
+    mocks.collectPersonalityExtractionMaterial.mockReset();
     mocks.composeWriting.mockReset();
     mocks.ensureWorkflowStarted.mockReset();
+    mocks.extractPersonality.mockReset();
     mocks.getServerDB.mockReset();
     mocks.isHourlyMemoryExtractionCancellationRequested.mockReset();
     mocks.ensureWorkflowStarted.mockResolvedValue({ started: true });
     mocks.getServerDB.mockResolvedValue({});
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
+    mocks.buildUserPersonaJobInput.mockResolvedValue({});
+    mocks.composeWriting.mockResolvedValue({
+      diff: { id: 'diff-1' },
+      document: { id: 'document-1', version: 1 },
+    });
   });
 
   it('starts the workflow before checking the run guard or parsing payload', async () => {
@@ -115,5 +142,52 @@ describe('personaUpdateHandler run guard', () => {
     );
     expect(mocks.buildUserPersonaJobInput).not.toHaveBeenCalled();
     expect(mocks.composeWriting).not.toHaveBeenCalled();
+  });
+  it('skips personality extraction without spending a model call when there is no material', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_persona',
+    };
+
+    await expect(personaUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User persona processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.collectPersonalityExtractionMaterial).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.extractPersonality).not.toHaveBeenCalled();
+  });
+
+  it('hands the collected material to the extraction service', async () => {
+    const material = {
+      messageIds: ['message-1'],
+      recentMessages: '<recent_messages count="1"></recent_messages>',
+      retrievedContexts: ['<user_memories />'],
+      sourceIds: ['topic-1'],
+    };
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(material);
+    mocks.extractPersonality.mockResolvedValue({
+      previousVersion: null,
+      status: 'persisted',
+      version: 1,
+    });
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_persona',
+    };
+
+    await expect(personaUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User persona processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', material);
   });
 });

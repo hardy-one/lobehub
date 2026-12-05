@@ -134,9 +134,15 @@ export const toContextSnapshot = ({
     inlineVisuals,
     projectInstructions,
     runtimePrompt,
-    userMemory: userMemory?.memories
-      ? { enabled: true, fetchedAt: userMemory.fetchedAt, memories: userMemory.memories }
-      : undefined,
+    userMemory:
+      userMemory?.memories || userMemory?.personality
+        ? {
+            enabled: true,
+            fetchedAt: userMemory.fetchedAt,
+            memories: userMemory.memories,
+            personality: userMemory.personality,
+          }
+        : undefined,
     userTimezone,
   },
 });

@@ -56,6 +56,7 @@ export interface PersonalityHistoryDetail {
 }
 
 export interface PersonalityProfileView {
+  capturedAt: Date;
   document: UserPersonalityProfileRow['document'];
   metadata: UserPersonalityProfileRow['metadata'];
   state: string | null;
@@ -103,6 +104,7 @@ export class UserPersonalityModel {
   getProfile = async (): Promise<PersonalityProfileView | undefined> => {
     const [profile] = await this.db
       .select({
+        capturedAt: userPersonalityProfiles.capturedAt,
         document: userPersonalityProfiles.document,
         metadata: userPersonalityProfiles.metadata,
         state: userPersonalityProfiles.state,

@@ -53,6 +53,7 @@ export const personalityPrompt = [
   '- Step 2.5 — hard check: positions 1 and 2 must be one extraverted and one introverted, and one judging and one perceiving; the four letters must be uniquely implied by positions 1 and 2. If no valid combination exists, the extraction fails and nothing is written.',
   '- Never change or re-score a cognitive-function strength in Step 2; strengths are Step 1 measurements. Only positions are derived.',
   '- Write a conclusion that names the strongest supported patterns and their limits. Keep every claim traceable to Step 1 evidence.',
+  '- Keep `conclusion` at or below 400 tokens (about 500 Chinese characters). Write only the 3–5 points that most strongly support the type judgment; do not restate every facet.',
   '- Do NOT generate or copy evidence in Step 2. The extractor inherits Step 1 evidence per trait and builds the top-level evidence list from it; the Step 2 document contains no evidence arrays.',
   '\n',
   '## Evidence rules (hard constraints)',

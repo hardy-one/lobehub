@@ -1,3 +1,11 @@
+export type {
+  PersonalityInjectionBudgetDetails,
+  PersonalityInjectionRenderResult,
+  PersonalityInjectionSection,
+  PersonalityInjectionSectionName,
+  UserPersonalityConfig,
+  UserPersonalityInjectionSnapshot,
+} from '../../providers/PersonalityInjector';
 export { MessagesEngine } from './MessagesEngine';
 export type {
   AgentBuilderContext,

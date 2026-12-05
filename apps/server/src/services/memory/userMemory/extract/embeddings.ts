@@ -27,7 +27,11 @@ export async function trimTextToTokenLimit(text: string, tokenLimit?: number) {
 }
 
 export async function trimConversationsToTokenLimit<T extends OpenAIChatMessage>(
-  ctx: MemoryExtractionExecutorContext,
+  /**
+   * Only the two token helpers are read here, so callers outside the topic-extraction executor
+   * (personality extraction) pass those two functions instead of a whole fake context.
+   */
+  ctx: Pick<MemoryExtractionExecutorContext, 'countTokens' | 'trimTextToTokenLimit'>,
   conversations: (T & { createdAt: Date })[],
   tokenLimit?: number,
 ) {

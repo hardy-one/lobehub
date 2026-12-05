@@ -5,6 +5,7 @@ import {
   BrainCircuitIcon,
   BubblesIcon,
   CalendarClockIcon,
+  FingerprintIcon,
   HeartPulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -35,6 +36,7 @@ enum MemoryTabKey {
   Contexts = 'contexts',
   Home = 'home',
   Identities = 'identities',
+  Personality = 'personality',
   Preferences = 'preferences',
   Rules = 'rules',
 }
@@ -98,6 +100,12 @@ const Nav = memo(() => {
           key: MemoryTabKey.Identities,
           title: t('tab.identities'),
           url: '/memory/identities',
+        },
+        {
+          icon: FingerprintIcon,
+          key: MemoryTabKey.Personality,
+          title: t('tab.personality'),
+          url: '/memory/personality',
         },
         {
           icon: HeartPulseIcon,

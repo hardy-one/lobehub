@@ -47,6 +47,7 @@ export default {
   'navigation.memoryContexts': 'Memory - Contexts',
   'navigation.memoryIdentities': 'Memory - Identities',
   'navigation.document': 'Document',
+  'navigation.personality': 'Memory - Personality',
   'navigation.memoryPreferences': 'Memory - Preferences',
   'navigation.memoryRules': 'Memory - Self-evolving',
   'navigation.music': 'Music',

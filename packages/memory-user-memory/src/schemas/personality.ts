@@ -395,6 +395,125 @@ const documentInputSchema = z.object({
   }),
 });
 
+/**
+ * Step 2 contract: the final document structure minus every evidence array. Evidence is
+ * produced in Step 1 and inherited per trait by the extractor, so Step 2 must not (and
+ * cannot) generate it.
+ */
+export const personalitySynthesisDocumentSchema = z.object({
+  bigFive: z.object({
+    aspects: z
+      .array(
+        z.object({
+          aspect: bigFiveAspect,
+          confidence: boundedNumber(1),
+          score: boundedNumber(100),
+        }),
+      )
+      .min(10)
+      .superRefine((aspects, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_ASPECTS,
+          'aspects.aspect',
+          aspects.map((item) => item.aspect),
+          ctx,
+        );
+      }),
+    domains: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          domain: z.enum(['O', 'C', 'E', 'A', 'N']),
+          score: boundedNumber(100),
+        }),
+      )
+      .min(5)
+      .superRefine((domains, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_DOMAINS,
+          'bigFive.domains.domain',
+          domains.map((item) => item.domain),
+          ctx,
+        );
+      }),
+    facets: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          facet: bigFiveFacet,
+          score: boundedNumber(100),
+        }),
+      )
+      .min(30)
+      .superRefine((facets, ctx) => {
+        exactKeySet(
+          PERSONALITY_BIG_FIVE_FACETS,
+          'bigFive.facets.facet',
+          facets.map((item) => item.facet),
+          ctx,
+        );
+      }),
+  }),
+  conclusion: NonEmptyString,
+  mbti: z.object({
+    cognitiveFunctions: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          function: cognitiveFunction,
+          position: z.number().int().min(1).max(8),
+          strength: boundedNumber(5),
+        }),
+      )
+      .min(8)
+      .superRefine((functions, ctx) => {
+        exactKeySet(
+          PERSONALITY_COGNITIVE_FUNCTIONS,
+          'mbti.cognitiveFunctions.function',
+          functions.map((item) => item.function),
+          ctx,
+        );
+      }),
+    stepIIFacets: z
+      .array(
+        z.object({
+          confidence: boundedNumber(1),
+          pole: stepIIFacet,
+          strength: boundedNumber(5),
+        }),
+      )
+      .min(20)
+      .superRefine((stepIIFacets, ctx) => {
+        exactKeySet(
+          PERSONALITY_STEP_II_FACETS,
+          'stepIIFacets.pole',
+          stepIIFacets.map((item) => item.pole),
+          ctx,
+        );
+      }),
+    type: z.enum([
+      'INTJ',
+      'INTP',
+      'ENTJ',
+      'ENTP',
+      'INFJ',
+      'INFP',
+      'ENFJ',
+      'ENFP',
+      'ISTJ',
+      'ISFJ',
+      'ESTJ',
+      'ESFJ',
+      'ISTP',
+      'ISFP',
+      'ESTP',
+      'ESFP',
+    ]),
+  }),
+});
+
+export type PersonalitySynthesisDocument = z.infer<typeof personalitySynthesisDocumentSchema>;
+
 export interface PersonalityInputIds {
   messageIds: readonly string[];
   sourceIds: readonly string[];

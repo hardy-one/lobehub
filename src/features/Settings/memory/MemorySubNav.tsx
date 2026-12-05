@@ -5,6 +5,7 @@ import {
   BrainCircuitIcon,
   BubblesIcon,
   CalendarClockIcon,
+  FingerprintIcon,
   HeartPulseIcon,
   ScaleIcon,
   SignatureIcon,
@@ -25,6 +26,7 @@ interface MemorySection {
     | 'tab.contexts'
     | 'tab.identities'
     | 'tab.overview'
+    | 'tab.personality'
     | 'tab.preferences'
     | 'tab.rules';
 }
@@ -37,6 +39,7 @@ const OVERVIEW: MemorySection = {
 const RULES: MemorySection = { icon: ScaleIcon, key: 'rules', titleKey: 'tab.rules' };
 const RECORDS: MemorySection[] = [
   { icon: SignatureIcon, key: 'identities', titleKey: 'tab.identities' },
+  { icon: FingerprintIcon, key: 'personality', titleKey: 'tab.personality' },
   { icon: HeartPulseIcon, key: 'preferences', titleKey: 'tab.preferences' },
   { icon: BubblesIcon, key: 'contexts', titleKey: 'tab.contexts' },
   { icon: CalendarClockIcon, key: 'activities', titleKey: 'tab.activities' },

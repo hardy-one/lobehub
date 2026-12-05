@@ -56,12 +56,6 @@ export const styles = stylex.create({
     backgroundColor: cssVar.colorBgContainer,
     backgroundImage: 'none',
   },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
   dimensionGrid: {
     display: 'grid',
     gridTemplateColumns: {
@@ -119,15 +113,6 @@ export const styles = stylex.create({
     lineHeight: 1.5,
     color: cssVar.colorTextSecondary,
     wordBreak: 'break-word',
-  },
-  emptyBody: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 8,
-    alignItems: 'center',
-    paddingBlock: 48,
-    paddingInline: 24,
-    textAlign: 'center',
   },
   panelBox: {
     display: 'flex',
@@ -243,18 +228,6 @@ export const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     gap: 2,
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: 650,
-    lineHeight: 1.1,
-    color: cssVar.colorText,
-    fontVariantNumeric: 'tabular-nums',
-  },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 1.5,
-    color: cssVar.colorTextDescription,
   },
   title: {
     margin: 0,

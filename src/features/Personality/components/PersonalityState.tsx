@@ -1,6 +1,6 @@
 'use client';
 
-import { Empty, Skeleton, Text } from '@lobehub/ui';
+import { Empty, Skeleton } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { FingerprintIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -62,14 +62,6 @@ export const PersonalityEmpty = () => {
         title={t('personality.empty.title')}
         type={'page'}
       />
-      <Text
-        align={'center'}
-        fontSize={12}
-        style={{ display: 'block', marginBlockStart: 8 }}
-        type={'secondary'}
-      >
-        {t('personality.empty.hint')}
-      </Text>
     </WideScreenContainer>
   );
 };
@@ -80,7 +72,6 @@ export const PersonalityError = ({ error, onRetry }: { error: unknown; onRetry: 
   return (
     <WideScreenContainer paddingBlock={48}>
       <AsyncError
-        description={t('personality.error.description')}
         error={error}
         title={t('personality.error.title')}
         variant={'page'}

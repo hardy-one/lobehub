@@ -11,7 +11,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
-const PROMPT_VERSION = 'personality-extraction-v1';
+const PROMPT_VERSION = 'personality-extraction-v2';
 const EXTRACTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export type PersonalityExtractionInput = {

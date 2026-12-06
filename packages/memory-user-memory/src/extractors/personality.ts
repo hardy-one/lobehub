@@ -1,6 +1,10 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
-import type { UserPersonalityDocument, UserPersonalityEvidence } from '@lobechat/types';
-import { RequestTrigger } from '@lobechat/types';
+import type {
+  PersonalityCognitiveFunction,
+  UserPersonalityDocument,
+  UserPersonalityEvidence,
+} from '@lobechat/types';
+import { PERSONALITY_COGNITIVE_FUNCTIONS, RequestTrigger } from '@lobechat/types';
 import { z } from 'zod';
 
 import { personalityPrompt } from '../prompts';
@@ -9,9 +13,15 @@ import {
   buildPersonalityStepTwoPrompt,
 } from '../prompts/layers/personality';
 import {
+  describeDomainLevel,
   personalitySynthesisDocumentSchema,
   UserPersonalityDocumentSchema,
 } from '../schemas/personality';
+import type {
+  DerivedPersonalityStack,
+  PersonalityFunctionStrengths,
+} from '../schemas/personalityStack';
+import { deriveTypeFromStack, describeFunctionStackDerivation } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, parseModelOutput } from './base';
@@ -67,11 +77,12 @@ const stepOneSchema = z.object({
 
 const stepTwoSchema = z.object({
   conclusion: z.string().min(1),
-  /** Synthesis only: scores, domains, type and conclusion. Evidence is inherited from Step 1. */
+  /**
+   * Aggregation only. Evidence is inherited from Step 1; type and positions are derived from
+   * the Step 1 strengths by the extractor, never generated here.
+   */
   document: personalitySynthesisDocumentSchema,
-  positions: z.array(z.object({ function: z.string(), position: z.number().int().min(1).max(8) })),
   reasoning: z.string(),
-  type: z.string().regex(/^[EI][SN][TF][JP]$/),
 });
 
 const stepOneGenerateObjectSchema = buildGenerateObjectSchema(stepOneSchema, {
@@ -93,6 +104,29 @@ const stringify = (value: unknown): string => {
 
 type StepOneResult = z.infer<typeof stepOneSchema>;
 type StepOneEvidence = z.infer<typeof stepOneEvidenceSchema>;
+
+export interface PersonalitySynthesisTrace {
+  derivation: DerivedPersonalityStack;
+  reasoning: string;
+}
+
+const isCognitiveFunction = (value: string): value is PersonalityCognitiveFunction =>
+  PERSONALITY_COGNITIVE_FUNCTIONS.includes(value as PersonalityCognitiveFunction);
+
+/** The single strength source for type and position derivation: Step 1's measured values. */
+const strengthsFromStepOne = (stepOne: StepOneResult): PersonalityFunctionStrengths => {
+  const strengths: PersonalityFunctionStrengths = {};
+  for (const assessment of stepOne.cognitiveFunctions) {
+    if (!isCognitiveFunction(assessment.function)) {
+      throw new Error(`Step 1 returned an unknown cognitive function: ${assessment.function}`);
+    }
+    if (strengths[assessment.function] !== undefined) {
+      throw new Error(`Step 1 returned cognitive function ${assessment.function} more than once.`);
+    }
+    strengths[assessment.function] = assessment.strength;
+  }
+  return strengths;
+};
 
 const resolveEvidenceDate = (capturedAt?: string, sessionDate?: string): Date => {
   if (capturedAt) {
@@ -156,11 +190,19 @@ const mergeTraitEvidence = (lists: UserPersonalityEvidence[][]): UserPersonality
 const buildDocumentFromSteps = (
   stepOne: StepOneResult,
   stepTwoDocument: z.infer<typeof personalitySynthesisDocumentSchema>,
+  derivation: DerivedPersonalityStack,
+  conclusion: string,
   sessionDate?: string,
 ): UserPersonalityDocument => {
   const facetEvidence = new Map(stepOne.facets.map((item) => [item.facet, item.evidence]));
   const functionEvidence = new Map(
     stepOne.cognitiveFunctions.map((item) => [item.function, item.evidence]),
+  );
+  const functionStrengths = new Map(
+    stepOne.cognitiveFunctions.map((item) => [item.function, item.strength]),
+  );
+  const functionConfidence = new Map(
+    stepOne.cognitiveFunctions.map((item) => [item.function, item.confidence]),
   );
   const poleEvidence = new Map(stepOne.stepIIFacets.map((item) => [item.pole, item.evidence]));
 
@@ -172,13 +214,16 @@ const buildDocumentFromSteps = (
       sessionDate,
     ),
   }));
-  const cognitiveFunctions = stepTwoDocument.mbti.cognitiveFunctions.map((assessment) => ({
-    ...assessment,
+  const cognitiveFunctions = derivation.positions.map(({ function: functionName, position }) => ({
+    confidence: functionConfidence.get(functionName) ?? 0,
     evidence: toDocumentEvidence(
-      functionEvidence.get(assessment.function) ?? [],
-      `mbti.cognitiveFunctions.${assessment.function}`,
+      functionEvidence.get(functionName) ?? [],
+      `mbti.cognitiveFunctions.${functionName}`,
       sessionDate,
     ),
+    function: functionName,
+    position,
+    strength: functionStrengths.get(functionName) ?? 0,
   }));
   const stepIIFacets = stepTwoDocument.mbti.stepIIFacets.map((facet) => ({
     ...facet,
@@ -191,13 +236,25 @@ const buildDocumentFromSteps = (
 
   return {
     ...stepTwoDocument,
-    bigFive: { ...stepTwoDocument.bigFive, facets },
+    conclusion,
+    bigFive: {
+      ...stepTwoDocument.bigFive,
+      domains: stepTwoDocument.bigFive.domains.map((domain) => ({
+        ...domain,
+        level: describeDomainLevel(domain.score),
+      })),
+      facets,
+    },
     evidence: mergeTraitEvidence([
       ...facets.map((facet) => facet.evidence),
       ...cognitiveFunctions.map((assessment) => assessment.evidence),
       ...stepIIFacets.map((facet) => facet.evidence),
     ]),
-    mbti: { ...stepTwoDocument.mbti, cognitiveFunctions, stepIIFacets },
+    mbti: {
+      cognitiveFunctions,
+      stepIIFacets,
+      type: derivation.type,
+    },
   };
 };
 
@@ -211,6 +268,9 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   PersonalityExtractorTemplateProps,
   PersonalityExtractorOptions
 > {
+  /** Diagnostics from the most recent run; the persisted document is still the return value. */
+  lastSynthesis?: PersonalitySynthesisTrace;
+
   protected getPrompt(): string {
     return personalityPrompt;
   }
@@ -319,9 +379,30 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     ];
     const stepTwoRaw = await this.callModel(stepTwoMessages, resolved, stepTwoGenerateObjectSchema);
     const stepTwo = parseModelOutput(stepTwoSchema, stepTwoRaw, this.agent, this.model);
-    const document = buildDocumentFromSteps(stepOne, stepTwo.document, resolved.sessionDate);
+    const strengths = strengthsFromStepOne(stepOne);
+    const derivation = deriveTypeFromStack(strengths);
+    derivation.reasoning = describeFunctionStackDerivation(derivation, strengths);
+    const reasoning = [derivation.reasoning, stepTwo.reasoning].filter(Boolean).join('\n\n');
+    this.lastSynthesis = { derivation, reasoning };
+
+    const document = buildDocumentFromSteps(
+      stepOne,
+      stepTwo.document,
+      derivation,
+      stepTwo.conclusion,
+      resolved.sessionDate,
+    );
     const validated = validatePersonalityOutput(
-      { document, step1: stepOne, step2: stepTwo } as PersonalityExtractionOutput,
+      {
+        document,
+        step1: stepOne,
+        step2: {
+          ...stepTwo,
+          positions: derivation.positions,
+          reasoning,
+          type: derivation.type,
+        },
+      } as PersonalityExtractionOutput,
       allowedIds,
     );
 

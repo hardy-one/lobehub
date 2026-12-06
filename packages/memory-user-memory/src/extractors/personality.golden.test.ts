@@ -186,6 +186,11 @@ describe('personality extraction golden case', () => {
     expect(personalityPrompt).toContain('value statement or work principle');
     expect(personalityPrompt).toContain('behaviour→function/facet');
     expect(personalityPrompt).toContain('1 (dominant) through 8 (inferior)');
+    expect(personalityPrompt).toContain('Step 2.1 — dominant');
+    expect(personalityPrompt).toContain('highest-strength function is position 1');
+    expect(personalityPrompt).toContain('opposite attitude');
+    expect(personalityPrompt).toContain('Step 2.5 — hard check');
+    expect(personalityPrompt).not.toContain('set every cognitive-function position from 1');
     expect(personalityPrompt).toContain('PERSONALITY_STEP_II_FACETS');
     expect(personalityPrompt).toContain('per-item evidence');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
@@ -195,6 +200,9 @@ describe('personality extraction golden case', () => {
     expect(personalityPrompt).toContain('"aspects"');
     expect(buildPersonalityStepTwoPrompt('summary', sourceIds, messageIds)).toContain(
       JSON.stringify(sourceIds),
+    );
+    expect(buildPersonalityStepTwoPrompt('summary', sourceIds, messageIds)).toContain(
+      'Do not output type, positions, cognitive functions or evidence',
     );
   });
 
@@ -264,6 +272,112 @@ describe('personality extraction golden case', () => {
     expect(calls[0][0]).toMatchObject({
       schema: { name: 'personality_step1', strict: true },
     });
+  });
+
+  it('derives type and positions from Step 1 strengths instead of Step 2 output', async () => {
+    const document = withUserAttribution(buildOutput());
+    const misleadingSynthesis = structuredClone(document);
+    misleadingSynthesis.mbti.type = 'ENFP';
+    misleadingSynthesis.mbti.cognitiveFunctions = misleadingSynthesis.mbti.cognitiveFunctions.map(
+      (assessment, index) => ({ ...assessment, position: 8 - index }),
+    );
+    const runtime = createTwoStepRuntime(step1(document), misleadingSynthesis);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result = await extractor.structuredCall(options);
+
+    expect(result.mbti.type).toBe('INTJ');
+    expect(result.mbti.cognitiveFunctions.map((item) => item.function)).toEqual([
+      'Ni',
+      'Te',
+      'Fi',
+      'Se',
+      'Ne',
+      'Ti',
+      'Fe',
+      'Si',
+    ]);
+    expect(extractor.lastSynthesis?.reasoning).toContain('Ni');
+    expect(extractor.lastSynthesis?.reasoning).toContain('Te');
+    expect(extractor.lastSynthesis?.reasoning).toContain('INTJ');
+  });
+
+  it('rejects a document whose type, positions and strengths disagree', () => {
+    const wrongType = buildOutput();
+    wrongType.mbti.type = 'ESTJ';
+    expect(UserPersonalityDocumentSchema.safeParse(wrongType).success).toBe(false);
+
+    const swappedPositions = buildOutput();
+    swappedPositions.mbti.cognitiveFunctions[0].position = 2;
+    swappedPositions.mbti.cognitiveFunctions[1].position = 1;
+    expect(UserPersonalityDocumentSchema.safeParse(swappedPositions).success).toBe(false);
+  });
+
+  it('derives every Big Five domain level from its score', async () => {
+    const document = withUserAttribution(buildOutput());
+    const { runtime } = createRuntime(document);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result = await extractor.structuredCall(options);
+
+    for (const domain of result.bigFive.domains) {
+      expect(domain.level).toBe(domain.score < 40 ? 'low' : domain.score < 60 ? 'medium' : 'high');
+    }
+  });
+
+  it('derives ESTJ from the real measured profile when Step 2 echoes the old INTJ stack', async () => {
+    const realStrengths = {
+      Fe: 3.5,
+      Fi: 4.1,
+      Ne: 3.6,
+      Ni: 2.8,
+      Se: 2.2,
+      Si: 3.8,
+      Te: 4.2,
+      Ti: 3.8,
+    } as const;
+    const document = withUserAttribution(buildOutput());
+    document.mbti.cognitiveFunctions = document.mbti.cognitiveFunctions.map((assessment) => ({
+      ...assessment,
+      strength: realStrengths[assessment.function],
+    }));
+    const stepTwoDocument = structuredClone(document);
+    stepTwoDocument.mbti.type = 'INTJ';
+
+    const runtime = createTwoStepRuntime(step1(document), stepTwoDocument);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      model: 'gpt-mock',
+      modelRuntime: runtime,
+    });
+
+    const result = await extractor.structuredCall(options);
+
+    expect(result.mbti.type).toBe('ESTJ');
+    expect(result.mbti.cognitiveFunctions.map((item) => item.function)).toEqual([
+      'Te',
+      'Si',
+      'Ne',
+      'Fi',
+      'Ti',
+      'Se',
+      'Ni',
+      'Fe',
+    ]);
+    for (const assessment of result.mbti.cognitiveFunctions) {
+      expect(assessment.strength).toBe(realStrengths[assessment.function]);
+    }
+    for (const domain of result.bigFive.domains) {
+      expect(domain.level).toBe(domain.score < 40 ? 'low' : domain.score < 60 ? 'medium' : 'high');
+    }
   });
 
   it('validates every evidence reference against this round input IDs', () => {

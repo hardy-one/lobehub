@@ -1,3 +1,4 @@
+import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
@@ -157,7 +158,7 @@ describe('PersonalityInjector', () => {
     const rendered = renderPersonalityInjection(createProfile());
 
     expect(rendered).not.toBeNull();
-    const { content, sections, totalTokens } = rendered!;
+    const { content, sections } = rendered!;
     // The block is a wrapper: one opening tag in the source section, one close at the very end.
     expect(content.match(/<user_personality /g)).toHaveLength(1);
     expect(content.trimEnd().endsWith('</user_personality>')).toBe(true);
@@ -222,7 +223,6 @@ describe('PersonalityInjector', () => {
       'facets',
       'conclusion',
     ]);
-    expect(totalTokens).toBeGreaterThan(0);
   });
 
   it('renders no evidence at all: no tag, no section, no quote, no rationale', () => {
@@ -242,9 +242,10 @@ describe('PersonalityInjector', () => {
    */
   it('renders the real-shaped ESTJ archive under a fixed upper bound', () => {
     const rendered = renderPersonalityInjection(createProfile())!;
+    const totalTokens = estimateTextTokens(rendered.content);
 
-    expect(rendered.totalTokens).toBeGreaterThanOrEqual(900);
-    expect(rendered.totalTokens).toBeLessThan(1300);
+    expect(totalTokens).toBeGreaterThanOrEqual(900);
+    expect(totalTokens).toBeLessThan(1300);
   });
 
   it('returns null when none of the thirty facets carries evidence', () => {

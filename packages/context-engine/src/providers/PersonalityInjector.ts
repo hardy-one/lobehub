@@ -51,7 +51,6 @@ export interface PersonalityInjectionSection {
 export interface PersonalityInjectionRenderResult {
   content: string;
   sections: PersonalityInjectionSection[];
-  totalTokens: number;
 }
 
 const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt']): string => {
@@ -201,9 +200,8 @@ export const renderPersonalityInjection = (
     name,
     tokens: estimateTextTokens(content),
   }));
-  const totalTokens = estimateTextTokens(content);
 
-  return { content, sections, totalTokens };
+  return { content, sections };
 };
 
 /**
@@ -230,9 +228,10 @@ export class PersonalityInjector extends BaseFirstUserContentProvider {
     if (!rendered) return null;
 
     log(
-      'Personality snapshot prepared: version=%d, tokens=%d',
+      'Personality snapshot prepared: version=%d, capturedAt=%s, userId=%s',
       profile.version,
-      rendered.totalTokens,
+      formatCapturedAt(profile.capturedAt),
+      profile.userId ?? 'unknown',
     );
 
     return rendered.content;

@@ -4,14 +4,12 @@ import {
   type PersonalityBigFiveFacet,
   type UserPersonalityDocument,
 } from '@lobechat/types';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { contextReplayProcessorScope } from '../../engine/messages/contextReplay';
 import { MessagesEngine } from '../../engine/messages/MessagesEngine';
 import type { MessagesEngineParams } from '../../engine/messages/types';
 import {
-  PERSONALITY_INJECTION_MAX_TOKENS,
-  PersonalityInjectionBudgetError,
   PersonalityInjector,
   renderPersonalityInjection,
   type UserPersonalityInjectionSnapshot,
@@ -237,12 +235,16 @@ describe('PersonalityInjector', () => {
     expect(content).not.toContain('bigFive.facets.');
   });
 
-  it('renders the real-shaped ESTJ archive inside the 1200-token budget', () => {
+  /**
+   * The block is not budgeted at render time: its length is bounded where the content is generated,
+   * so the renderer must always emit everything. This fixed upper bound keeps that promise honest —
+   * adding a section, a longer description or a loose conclusion cap pushes CI red.
+   */
+  it('renders the real-shaped ESTJ archive under a fixed upper bound', () => {
     const rendered = renderPersonalityInjection(createProfile())!;
 
-    expect(PERSONALITY_INJECTION_MAX_TOKENS).toBe(1200);
     expect(rendered.totalTokens).toBeGreaterThanOrEqual(900);
-    expect(rendered.totalTokens).toBeLessThanOrEqual(PERSONALITY_INJECTION_MAX_TOKENS);
+    expect(rendered.totalTokens).toBeLessThan(1300);
   });
 
   it('returns null when none of the thirty facets carries evidence', () => {
@@ -311,77 +313,6 @@ describe('PersonalityInjector', () => {
     expect(content).toContain('Openness (O): 67/100');
     expect(content).not.toMatch(/\d+\/100 — (high|low|medium)/);
     expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high);
-  });
-
-  it('skips an over-budget profile without failing the request and logs a warn line', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const profile = createProfile({
-      document: createDocument({ conclusion: 'oversized-conclusion '.repeat(500) }),
-      userId: 'user-1',
-    });
-
-    try {
-      const result = await new MessagesEngine(
-        createParams({
-          userMemory: {
-            enabled: true,
-            memories: {
-              contexts: [{ description: 'Works on a compiler', id: 'ctx-1', title: 'work' }],
-              experiences: [],
-              preferences: [],
-            },
-            personality: { enabled: true, profile },
-          },
-        }),
-      ).process();
-      const serialized = JSON.stringify(result.messages);
-
-      expect(serialized).not.toContain('<user_personality');
-      expect(serialized).not.toContain('oversized-conclusion');
-      // Other injectors keep running: skipping personality does not skip the memory block.
-      expect(serialized).toContain('<user_memory>');
-
-      expect(warn).toHaveBeenCalledTimes(1);
-      const [message] = warn.mock.calls[0];
-
-      expect(message).toContain('total=');
-      expect(message).toContain('source=');
-      expect(message).toContain('mbti=');
-      expect(message).toContain('bigFive=');
-      expect(message).toContain('facets=');
-      expect(message).toContain('conclusion=');
-      expect(message).toContain('largest=conclusion');
-      expect(message).toContain('version=7');
-      expect(message).toContain('capturedAt=2026-11-21T08:30:00.000Z');
-      expect(message).toContain('userId=user-1');
-      expect(message).toContain('skipped, not trimmed');
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('throws with per-section counts and the largest section instead of trimming', () => {
-    const profile = createProfile({
-      document: createDocument({ conclusion: 'oversized-conclusion '.repeat(500) }),
-    });
-
-    expect(() => renderPersonalityInjection(profile)).toThrow(PersonalityInjectionBudgetError);
-
-    try {
-      renderPersonalityInjection(profile);
-    } catch (error) {
-      const budgetError = error as PersonalityInjectionBudgetError;
-
-      expect(budgetError.message).toContain('exceeds the 1200-token budget');
-      expect(budgetError.message).toContain('source=');
-      expect(budgetError.message).toContain('mbti=');
-      expect(budgetError.message).toContain('bigFive=');
-      expect(budgetError.message).toContain('facets=');
-      expect(budgetError.message).toContain('conclusion=');
-      expect(budgetError.details.largestSection.name).toBe('conclusion');
-      expect(budgetError.message).toContain('Largest section: conclusion');
-      expect(budgetError.message).toContain('not trimmed');
-    }
   });
 
   it('does not inject when the independent flag is off, even if a profile is present', async () => {

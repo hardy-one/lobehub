@@ -38,8 +38,6 @@ export { LocalSystemToolSnapshotInjector } from './LocalSystemToolSnapshotInject
 export { ModelInfoProvider } from './ModelInfoProvider';
 export {
   hasPersonalityEvidence,
-  PERSONALITY_INJECTION_MAX_TOKENS,
-  PersonalityInjectionBudgetError,
   PersonalityInjector,
   renderPersonalityInjection,
 } from './PersonalityInjector';
@@ -152,7 +150,6 @@ export type { KnowledgeInjectorConfig } from './KnowledgeInjector';
 export type { LocalSystemToolSnapshotInjectorConfig } from './LocalSystemToolSnapshotInjector';
 export type { ModelInfoProviderConfig } from './ModelInfoProvider';
 export type {
-  PersonalityInjectionBudgetDetails,
   PersonalityInjectionRenderResult,
   PersonalityInjectionSection,
   PersonalityInjectionSectionName,

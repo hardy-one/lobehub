@@ -1,6 +1,7 @@
 import type {
   PersonalityBigFiveDomain,
   PersonalityBigFiveDomainLevel,
+  PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
 } from './personality';
 
@@ -99,4 +100,43 @@ export const BIG_FIVE_DOMAIN_DESCRIPTIONS: Record<
     low: 'Prefers concrete, familiar, verifiable information; cautious toward new concept and practice; falls back on validated method.',
     medium: 'Accepts new method while retaining proven ones; trades off case by case.',
   },
+};
+/**
+ * English display names of the thirty IPIP-NEO facets, keyed by the facet id the document stores.
+ *
+ * The wording mirrors the `personality.facet.bigFive.*` locale entries the profile page renders, so a
+ * score reads the same in the prompt and on the page. Prompt rendering has no locale, hence the
+ * plain map instead of the i18n lookup.
+ */
+export const BIG_FIVE_FACET_LABELS: Record<PersonalityBigFiveFacet, string> = {
+  A1: 'Trust',
+  A2: 'Morality',
+  A3: 'Altruism',
+  A4: 'Cooperation',
+  A5: 'Modesty',
+  A6: 'Sympathy',
+  C1: 'Self-efficacy',
+  C2: 'Orderliness',
+  C3: 'Dutifulness',
+  C4: 'Achievement striving',
+  C5: 'Self-discipline',
+  C6: 'Cautiousness',
+  E1: 'Friendliness',
+  E2: 'Gregariousness',
+  E3: 'Assertiveness',
+  E4: 'Activity level',
+  E5: 'Excitement-seeking',
+  E6: 'Cheerfulness',
+  N1: 'Anxiety',
+  N2: 'Anger',
+  N3: 'Depression',
+  N4: 'Self-consciousness',
+  N5: 'Immoderation',
+  N6: 'Vulnerability',
+  O1: 'Imagination',
+  O2: 'Artistic interests',
+  O3: 'Emotionality',
+  O4: 'Adventurousness',
+  O5: 'Intellect',
+  O6: 'Liberalism',
 };

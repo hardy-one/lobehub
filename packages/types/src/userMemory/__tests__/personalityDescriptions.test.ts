@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PersonalityBigFiveDomain } from '../personality';
+import { PERSONALITY_BIG_FIVE_FACETS, type PersonalityBigFiveDomain } from '../personality';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  BIG_FIVE_FACET_LABELS,
   COGNITIVE_FUNCTION_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
 } from '../personalityDescriptions';
@@ -76,6 +77,18 @@ describe('personality descriptions', () => {
       expect(value, key).not.toMatch(/\byour\b/i);
       expect(value, key).not.toMatch(/\byours\b/i);
       expect(value, key).not.toMatch(/\byourself\b/i);
+    }
+  });
+
+  it('names the thirty facets once each, in English', () => {
+    expect(Object.keys(BIG_FIVE_FACET_LABELS).sort()).toEqual(
+      [...PERSONALITY_BIG_FIVE_FACETS].sort(),
+    );
+    expect(Object.values(BIG_FIVE_FACET_LABELS)).toHaveLength(30);
+
+    for (const [key, value] of Object.entries(BIG_FIVE_FACET_LABELS)) {
+      expect(value.trim(), key).not.toBe('');
+      expect(value, key).not.toMatch(/[\u4E00-\u9FFF]/);
     }
   });
 

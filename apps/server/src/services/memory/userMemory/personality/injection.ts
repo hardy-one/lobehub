@@ -31,8 +31,9 @@ export interface LoadPersonalityInjectionOptions {
 
 /**
  * Resolves the snapshot a run may inject, or `undefined` when injection is off, the profile is
- * absent, or it has no evidence. The flag is checked before the model is constructed, so an
- * off-flag run performs no personality-profile database read at all.
+ * absent, or none of its thirty facets carries evidence. Evidence lives only on the facet that
+ * quotes it, so the facet set is the only gate. The flag is checked before the model is
+ * constructed, so an off-flag run performs no personality-profile database read at all.
  */
 export const loadPersonalityInjectionSnapshot = async (
   db: LobeChatDatabase,

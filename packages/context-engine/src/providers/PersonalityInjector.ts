@@ -1,5 +1,15 @@
 import { estimateTextTokens } from '@lobechat/token-estimator';
-import type { PersonalityBigFiveDomainLevel, UserPersonalityDocument } from '@lobechat/types';
+import {
+  BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  BIG_FIVE_FACET_LABELS,
+  COGNITIVE_FUNCTION_DESCRIPTIONS,
+  MBTI_TYPE_DESCRIPTIONS,
+  PERSONALITY_BIG_FIVE_FACETS,
+  type PersonalityBigFiveDomain,
+  type PersonalityBigFiveDomainLevel,
+  type PersonalityMbtiTypeName,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
 import debug from 'debug';
 
 import { BaseFirstUserContentProvider } from '../base/BaseFirstUserContentProvider';
@@ -7,7 +17,13 @@ import { type PipelineContext, type ProcessorOptions } from '../types';
 
 const log = debug('context-engine:provider:PersonalityInjector');
 
-export const PERSONALITY_INJECTION_MAX_TOKENS = 800;
+/**
+ * Hard ceiling for the rendered block. The v3 render sends measurements and the conclusion only:
+ * the type with its description, eight function strengths with their descriptions, five domain
+ * scores with band and description, thirty facet scores and the conclusion. It never sends evidence,
+ * so a complete profile lands around 1.1k tokens.
+ */
+export const PERSONALITY_INJECTION_MAX_TOKENS = 1200;
 
 const BIG_FIVE_DOMAIN_LABELS = {
   A: 'Agreeableness',
@@ -16,6 +32,9 @@ const BIG_FIVE_DOMAIN_LABELS = {
   N: 'Neuroticism',
   O: 'Openness',
 } as const;
+
+/** Rendering order of the five domains, matching the injected facet groups. */
+const BIG_FIVE_DOMAIN_ORDER: readonly PersonalityBigFiveDomain[] = ['O', 'C', 'E', 'A', 'N'];
 
 export interface UserPersonalityInjectionSnapshot {
   capturedAt: Date | number | string;
@@ -34,7 +53,8 @@ export interface UserPersonalityConfig {
   profile?: UserPersonalityInjectionSnapshot;
 }
 
-export type PersonalityInjectionSectionName = 'bigFive' | 'conclusion' | 'mbti' | 'source';
+export type PersonalityInjectionSectionName =
+  'bigFive' | 'conclusion' | 'facets' | 'mbti' | 'source';
 
 export interface PersonalityInjectionSection {
   name: PersonalityInjectionSectionName;
@@ -77,19 +97,20 @@ const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt'])
   return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
 };
 
-const renderMbtiSection = (document: UserPersonalityDocument): string => {
-  const functions = [...document.mbti.cognitiveFunctions].sort(
-    (left, right) => left.position - right.position,
-  );
-  const stack = functions.map((item) => `  ${item.position}. ${item.function}`).join('\n');
-
-  return ['## MBTI', `- Type: ${document.mbti.type}`, '- Function stack:', stack].join('\n');
-};
+/**
+ * `document.mbti.type` is a template literal over the eight letters, which also admits combinations
+ * that never occur. The description record only covers the sixteen real types, so an unknown type
+ * renders without a description instead of inventing one.
+ */
+const readTypeDescription = (type: UserPersonalityDocument['mbti']['type']): string | undefined =>
+  Object.hasOwn(MBTI_TYPE_DESCRIPTIONS, type)
+    ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName]
+    : undefined;
 
 /**
  * #86 derives the band during extraction and persists it on the domain. Older documents have no
- * `level`; the injection layer must not backfill it from `score`, so a missing level is simply not
- * rendered.
+ * `level`; the injection layer must not backfill it from `score`, so a missing level simply renders
+ * the score without a band and without a description.
  */
 const readDomainLevel = (item: {
   level?: PersonalityBigFiveDomainLevel;
@@ -98,63 +119,127 @@ const readDomainLevel = (item: {
   return level === 'high' || level === 'low' || level === 'medium' ? level : undefined;
 };
 
+const renderSourceSection = (profile: UserPersonalityInjectionSnapshot): string =>
+  [
+    `<user_personality source="人格档案 (personality profile)" capturedAt="${formatCapturedAt(profile.capturedAt)}" version="${profile.version}">`,
+    'This is a historical personality snapshot captured at the time and version above. It can age; use it as background, not as live state.',
+  ].join('\n');
+
+/** The strength is the measurement; the description explains what the function judges by. */
+const renderMbtiSection = (document: UserPersonalityDocument): string => {
+  const functions = [...document.mbti.cognitiveFunctions].sort(
+    (left, right) => left.position - right.position,
+  );
+  const description = readTypeDescription(document.mbti.type);
+  const lines = ['## MBTI', `- Type: ${document.mbti.type}`];
+
+  if (description) lines.push(`- Description: ${description}`);
+
+  if (functions.length > 0) {
+    lines.push('- Function stack:');
+    for (const item of functions) {
+      lines.push(
+        `  ${item.position}. ${item.function} (strength ${item.strength}) — ${COGNITIVE_FUNCTION_DESCRIPTIONS[item.function]}`,
+      );
+    }
+  }
+
+  return lines.join('\n');
+};
+
+/** One line per domain: score / 100 — band — description. */
 const renderBigFiveSection = (document: UserPersonalityDocument): string => {
   const domains = new Map(document.bigFive.domains.map((item) => [item.domain, item]));
-  const lines = (['O', 'C', 'E', 'A', 'N'] as const).map((domain) => {
+  const lines = BIG_FIVE_DOMAIN_ORDER.map((domain) => {
     const label = BIG_FIVE_DOMAIN_LABELS[domain];
     const item = domains.get(domain);
 
     if (item === undefined) return `- ${label} (${domain}): not available`;
 
     const level = readDomainLevel(item);
-    const band = level ? ` — ${level}` : '';
 
-    return `- ${label} (${domain}): ${item.score}/100${band}`;
+    if (level === undefined) return `- ${label} (${domain}): ${item.score}/100`;
+
+    return `- ${label} (${domain}): ${item.score}/100 — ${level} — ${BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level]}`;
   });
 
   return ['## Big Five', ...lines].join('\n');
 };
 
-/**
- * A profile without any trait evidence is not a personality observation, so nothing is injected.
- * Evidence now lives only on the facets and functions that quote it.
- */
-export const hasPersonalityEvidence = (document: UserPersonalityDocument): boolean =>
-  document.bigFive.facets.some((facet) => facet.evidence.length > 0) ||
-  document.mbti.cognitiveFunctions.some((assessment) => assessment.evidence.length > 0);
+/** Thirty facet scores, grouped O / C / E / A / N and named, so a facet reads without a legend. */
+const renderFacetSection = (document: UserPersonalityDocument): string => {
+  const scores = new Map(document.bigFive.facets.map((item) => [item.facet, item.score]));
+  const lines: string[] = ['## Big Five facets'];
+
+  for (const domain of BIG_FIVE_DOMAIN_ORDER) {
+    const domainLines = PERSONALITY_BIG_FIVE_FACETS.filter((facet) =>
+      facet.startsWith(domain),
+    ).flatMap((facet) => {
+      const score = scores.get(facet);
+
+      return score === undefined ? [] : [`  ${BIG_FIVE_FACET_LABELS[facet]}: ${score}`];
+    });
+
+    if (domainLines.length === 0) continue;
+
+    lines.push(`${domain} (${BIG_FIVE_DOMAIN_LABELS[domain]})`, ...domainLines);
+  }
+
+  // A document with no facet scores renders nothing rather than a bare header.
+  return lines.length === 1 ? '' : lines.join('\n');
+};
+
+const renderConclusionSection = (document: UserPersonalityDocument): string =>
+  document.conclusion.trim() ? ['## Conclusion', document.conclusion].join('\n') : '';
 
 /**
- * Render the persisted personality profile with a fixed template. Every section is always
- * emitted in full; the caller decides whether the total fits its budget.
+ * A profile without facet evidence is not a personality observation, so nothing is injected.
+ * Evidence now lives only on the facet that quotes it; the document has no evidence array.
+ */
+export const hasPersonalityEvidence = (document: UserPersonalityDocument): boolean =>
+  document.bigFive.facets.some((facet) => facet.evidence.length > 0);
+
+interface RenderedSection {
+  content: string;
+  name: PersonalityInjectionSectionName;
+}
+
+const buildSections = (profile: UserPersonalityInjectionSnapshot): RenderedSection[] => {
+  const { document } = profile;
+
+  const sections: RenderedSection[] = [
+    { content: renderSourceSection(profile), name: 'source' },
+    { content: renderMbtiSection(document), name: 'mbti' },
+    { content: renderBigFiveSection(document), name: 'bigFive' },
+    { content: renderFacetSection(document), name: 'facets' },
+    { content: renderConclusionSection(document), name: 'conclusion' },
+  ];
+
+  return sections.filter((section) => section.content.length > 0);
+};
+
+/**
+ * Render the persisted personality profile with a fixed template. Every section is always emitted
+ * in full; the caller decides whether the total fits its budget. Evidence is never rendered, only
+ * the measurements it supports.
  */
 export const renderPersonalityInjection = (
   profile: UserPersonalityInjectionSnapshot,
   options: { maxTokens?: number } = {},
 ): PersonalityInjectionRenderResult | null => {
-  const { document } = profile;
-  if (!hasPersonalityEvidence(document)) return null;
+  if (!hasPersonalityEvidence(profile.document)) return null;
 
   const maxTokens = options.maxTokens ?? PERSONALITY_INJECTION_MAX_TOKENS;
-  const sectionContents: Record<PersonalityInjectionSectionName, string> = {
-    bigFive: renderBigFiveSection(document),
-    conclusion: ['## Conclusion', document.conclusion].join('\n'),
-    mbti: renderMbtiSection(document),
-    source: [
-      `<user_personality source="人格档案 (personality profile)" capturedAt="${formatCapturedAt(profile.capturedAt)}" version="${profile.version}">`,
-      'This is a historical personality snapshot captured at the time and version above. It can age; use it as background, not as live state.',
-    ].join('\n'),
-  };
-
-  const content = [
-    sectionContents.source,
-    sectionContents.mbti,
-    sectionContents.bigFive,
-    sectionContents.conclusion,
-  ].join('\n\n');
-
-  const sections: PersonalityInjectionSection[] = (
-    ['source', 'mbti', 'bigFive', 'conclusion'] as const
-  ).map((name) => ({ name, tokens: estimateTextTokens(sectionContents[name]) }));
+  const rendered = buildSections(profile);
+  // The opening tag in the source section wraps the whole block, so the close must be emitted even
+  // though no section renders anymore (the old evidence section used to carry it).
+  const content = [...rendered.map((section) => section.content), '</user_personality>'].join(
+    '\n\n',
+  );
+  const sections: PersonalityInjectionSection[] = rendered.map(({ content, name }) => ({
+    name,
+    tokens: estimateTextTokens(content),
+  }));
   const totalTokens = estimateTextTokens(content);
 
   if (totalTokens > maxTokens) {
@@ -209,7 +294,7 @@ export class PersonalityInjector extends BaseFirstUserContentProvider {
       return rendered.content;
     } catch (error) {
       // A historical profile can outgrow the budget after extraction rules change. Skipping the
-      // block keeps every request working; trimming it here would silently drop persisted evidence.
+      // block keeps every request working; trimming it here would silently drop measurements.
       if (!(error instanceof PersonalityInjectionBudgetError)) throw error;
 
       this.warnBudgetExceeded(error.details, profile);

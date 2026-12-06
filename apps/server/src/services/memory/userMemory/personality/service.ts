@@ -3,7 +3,7 @@ import {
   userPersonalityProfiles,
 } from '@lobechat/database/schemas';
 import type { UserPersonalityDocument } from '@lobechat/types';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { LobeChatDatabase } from '@/database/type';
 import { PersonalityExtractor } from '@/memory-user-memory/extractors/personality';
@@ -11,8 +11,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
-const PROMPT_VERSION = 'personality-extraction-v2';
-const EXTRACTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const PROMPT_VERSION = 'personality-extraction-v3';
 
 export type PersonalityExtractionInput = {
   capturedAt?: Date;
@@ -28,13 +27,36 @@ export type PersonalityExtractionInput = {
   username?: string;
 };
 
+/**
+ * Where one half of a round's document came from. The extractor reports this per half, because a
+ * failed half is filled with the previous revision while a successful half is measured anew.
+ */
+export type PersonalityPartOrigin = 'carried-over' | 'fresh';
+
+export interface PersonalityExtractionSources {
+  bigFive: PersonalityPartOrigin;
+  mbti: PersonalityPartOrigin;
+}
+
+/** The extractor's v3 result: a full document plus where each half of it came from. */
+export interface PersonalityExtractionOutcome {
+  document: UserPersonalityDocument;
+  /** Model-written conclusion; the history row stores it as `reasoning`. */
+  reasoning?: string;
+  sources: PersonalityExtractionSources;
+}
+
+/** `metadata.sources`: one label per half, `fresh` or `carried-over:<revision it was taken from>`. */
+export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
+
 export type PersonalityExtractionResult =
   | { reason: 'disabled'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
-  | { reason: 'within_interval'; status: 'skipped' }
+  | { reason: 'version_conflict'; status: 'skipped' }
   | {
       document: UserPersonalityDocument;
       previousVersion: number | null;
+      sources: PersonalityStoredSources;
       status: 'persisted';
       version: number;
     };
@@ -61,33 +83,62 @@ const isUniqueViolation = (error: unknown): boolean => {
   return false;
 };
 
-const PROFILE_WRITE_ATTEMPTS = 3;
-
 /**
- * The first revision of a user has no row to lock, so two concurrent first runs both see none and
- * the unique per-user index rejects the loser. Replaying the transaction after that error lets it
- * read the committed row and write the next version instead of failing the workflow step (whose
- * retry would pay for the extraction's model calls again).
+ * Turns the extractor's per-half origin into the stored label. `carried-over` always names the
+ * revision it was taken from, which only this layer knows (it read the previous document).
  */
-const retryOnProfileInsertConflict = async <T>(write: () => Promise<T>): Promise<T> => {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await write();
-    } catch (error) {
-      if (attempt >= PROFILE_WRITE_ATTEMPTS || !isUniqueViolation(error)) throw error;
-    }
+export const describeStoredSource = (
+  origin: PersonalityPartOrigin,
+  previousVersion: number | null,
+): string => {
+  if (origin === 'fresh') return 'fresh';
+  if (previousVersion === null) {
+    throw new Error('The extractor carried a half over, but no previous revision exists.');
   }
+
+  return `carried-over:${previousVersion}`;
+};
+
+const describeSources = (
+  sources: PersonalityExtractionSources,
+  previousVersion: number | null,
+): PersonalityStoredSources => ({
+  bigFive: describeStoredSource(sources.bigFive, previousVersion),
+  mbti: describeStoredSource(sources.mbti, previousVersion),
+});
+
+type PreviousProfile = {
+  document: UserPersonalityDocument;
+  id: string;
+  version: number;
 };
 
 /**
- * Runs personality extraction once per user per 24h and persists one profile revision.
+ * The v3 extractor signature: one material object plus the previous document.
  *
- * The flag, material and rate-limit checks happen before any runtime or model work: a round with
- * no recent User utterance cannot produce evidence, so it must not spend a model call. The write
- * path takes a `FOR UPDATE` lock on the unique per-user profile row, so two concurrent triggers
- * serialize on the same user and produce consecutive versions; the first insert has no row to lock
- * yet, so the unique index rejects the loser and the transaction is replayed once it can see the
- * committed row.
+ * NOTICE: the extractor itself is rewritten in a sibling branch (feat/personality-v3-extract), so
+ * the call is cast to the v3 contract here instead of importing a signature that does not exist on
+ * this branch yet. Drop the cast once both branches are on the integration branch.
+ */
+type PersonalityExtractorCall = (options: {
+  material: PersonalityExtractionInput;
+  previousProfile: UserPersonalityDocument | null;
+}) => Promise<PersonalityExtractionOutcome>;
+
+/**
+ * Runs one personality extraction round and persists it as one profile revision.
+ *
+ * The service only orchestrates: it decides whether there is material, supplies the previous
+ * revision, and writes the result. It no longer throttles by time (repeated rounds are bounded by
+ * the webhook schedule) and no longer judges a document's evidence — the extractor validates every
+ * scored item as it receives it, and a half that fails there is either carried over or the round is
+ * abandoned before reaching this layer.
+ *
+ * Locking: the model calls run outside any transaction. The write is a single transaction whose
+ * update is conditional on the revision the round was based on, so a round that lost a race sees a
+ * changed `version` and gives up instead of overwriting the newer profile. A concurrent first
+ * revision has no row to compare against; the per-user unique index rejects the loser and that
+ * rejection is reported as the same conflict.
  */
 export class UserPersonalityExtractionService {
   constructor(
@@ -104,28 +155,16 @@ export class UserPersonalityExtractionService {
       logSkip(userId, 'feature_flag_disabled');
       return { reason: 'disabled', status: 'skipped' };
     }
-    // No message ids and no rendered conversation means there is nothing to quote: the extractor
-    // can only return an evidence-free profile, which the parser refuses. Skip before resolving a
-    // runtime so an empty round never reaches a model.
+    // No message ids and no rendered conversation means the round has nothing to assess. This is a
+    // material check, not an evidence check: an empty round must not reach a model at all.
     if (input.messageIds.length === 0 && !input.recentMessages?.trim()) {
       logSkip(userId, 'no_material');
       return { reason: 'no_material', status: 'skipped' };
     }
 
-    // NOTICE: this precheck stays outside the write transaction on purpose. Reading it under the
-    // `FOR UPDATE` lock would mean holding a row lock across the extractor's model calls (minutes,
-    // not milliseconds), which blocks the same user's hourly workflow and can outlive the lock
-    // timeout. Two overlapping triggers therefore can both extract; the lock and version increment
-    // still produce consecutive versions, and the duplicate costs one extra round for one user.
-    const [latest] = await this.db
-      .select({ capturedAt: userPersonalityProfiles.capturedAt })
-      .from(userPersonalityProfiles)
-      .where(eq(userPersonalityProfiles.userId, userId))
-      .limit(1);
-    if (latest && this.now().getTime() - latest.capturedAt.getTime() < EXTRACTION_INTERVAL_MS) {
-      logSkip(userId, 'within_24h');
-      return { reason: 'within_interval', status: 'skipped' };
-    }
+    // The previous revision is both the extractor's fallback input and the optimistic baseline of
+    // the write below; reading it once keeps those two consistent.
+    const previous = await this.readPreviousProfile(userId);
 
     const { model, runtimes } = await this.resolveRuntime(userId);
     const extractor = new PersonalityExtractor({
@@ -133,76 +172,106 @@ export class UserPersonalityExtractionService {
       model,
       modelRuntime: runtimes.layerExtractor,
     });
-    const document = await extractor.structuredCall({
-      language: input.language,
-      messageIds: input.messageIds,
-      recentMessages: input.recentMessages,
-      retrievedContexts: input.retrievedContexts,
-      retrievedIdentitiesContext: input.retrievedIdentitiesContext,
-      sessionDate: input.sessionDate,
-      sourceIds: input.sourceIds,
-      topK: input.topK,
-      username: input.username,
+    const call = extractor.structuredCall.bind(extractor) as unknown as PersonalityExtractorCall;
+    const outcome = await call({
+      material: input,
+      previousProfile: previous?.document ?? null,
     });
 
     const { agentLayerExtractor } = parseMemoryExtractionConfig();
+    const previousVersion = previous?.version ?? null;
+    const version = previousVersion === null ? 1 : previousVersion + 1;
     const capturedAt = input.capturedAt ?? this.now();
     const metadata = {
       model,
       promptVersion: PROMPT_VERSION,
       provider: agentLayerExtractor.provider,
+      sources: describeSources(outcome.sources, previousVersion),
     };
 
     const writeRevision = () =>
       this.db.transaction(async (tx) => {
-        const [existing] = await tx
-          .select({ id: userPersonalityProfiles.id, version: userPersonalityProfiles.version })
-          .from(userPersonalityProfiles)
-          .where(eq(userPersonalityProfiles.userId, userId))
-          .limit(1)
-          .for('update');
+        let profileId = previous?.id;
 
-        const previousVersion = existing?.version ?? null;
-        const version = previousVersion === null ? 1 : previousVersion + 1;
-        const profileId =
-          existing?.id ??
-          (
-            await tx
-              .insert(userPersonalityProfiles)
-              .values({
-                capturedAt,
-                document,
-                metadata,
-                userId,
-                version,
-              })
-              .returning({ id: userPersonalityProfiles.id })
-          )[0].id;
-
-        if (existing) {
-          await tx
+        if (previous) {
+          // Optimistic write: only the round that still sees the revision it read may replace it.
+          const updated = await tx
             .update(userPersonalityProfiles)
-            .set({ capturedAt, document, metadata, updatedAt: capturedAt, version })
-            .where(eq(userPersonalityProfiles.id, profileId));
+            .set({
+              capturedAt,
+              document: outcome.document,
+              metadata,
+              updatedAt: capturedAt,
+              version,
+            })
+            .where(
+              and(
+                eq(userPersonalityProfiles.id, previous.id),
+                eq(userPersonalityProfiles.version, previous.version),
+              ),
+            )
+            .returning({ id: userPersonalityProfiles.id });
+
+          if (updated.length === 0) {
+            logSkip(userId, 'version_conflict');
+            return { reason: 'version_conflict', status: 'skipped' } as const;
+          }
+          profileId = updated[0].id;
+        } else {
+          const [inserted] = await tx
+            .insert(userPersonalityProfiles)
+            .values({ capturedAt, document: outcome.document, metadata, userId, version })
+            .returning({ id: userPersonalityProfiles.id });
+          profileId = inserted.id;
         }
 
         await tx.insert(userPersonalityProfileHistories).values({
           capturedAt,
-          document,
+          document: outcome.document,
           metadata,
           nextVersion: version,
           previousVersion,
           profileId,
-          reasoning: document.conclusion,
+          reasoning: outcome.reasoning ?? outcome.document.conclusion,
           sourceIds: input.sourceIds,
           userId,
         });
 
-        return { document, previousVersion, status: 'persisted' as const, version };
+        return {
+          document: outcome.document,
+          previousVersion,
+          sources: metadata.sources,
+          status: 'persisted' as const,
+          version,
+        };
       });
 
-    return retryOnProfileInsertConflict(writeRevision);
+    try {
+      return await writeRevision();
+    } catch (error) {
+      // Two first revisions race on a row that does not exist yet; the unique index decides and
+      // the loser must not overwrite the winner either.
+      if (!previous && isUniqueViolation(error)) {
+        logSkip(userId, 'version_conflict');
+        return { reason: 'version_conflict', status: 'skipped' };
+      }
+      throw error;
+    }
   }
+
+  private readPreviousProfile = async (userId: string): Promise<PreviousProfile | undefined> => {
+    const [row] = await this.db
+      .select({
+        document: userPersonalityProfiles.document,
+        id: userPersonalityProfiles.id,
+        version: userPersonalityProfiles.version,
+      })
+      .from(userPersonalityProfiles)
+      .where(eq(userPersonalityProfiles.userId, userId))
+      .limit(1);
+
+    return row;
+  };
 }
 
 export const buildPersonalityExtractorInput = (params: {

@@ -104,38 +104,51 @@ export type PersonalityBigFiveFacet =
   | 'O5'
   | 'O6';
 
-export const PERSONALITY_BIG_FIVE_FACETS: readonly PersonalityBigFiveFacet[] = [
-  'O1',
-  'O2',
-  'O3',
-  'O4',
-  'O5',
-  'O6',
-  'C1',
-  'C2',
-  'C3',
-  'C4',
-  'C5',
-  'C6',
-  'E1',
-  'E2',
-  'E3',
-  'E4',
-  'E5',
-  'E6',
-  'A1',
-  'A2',
-  'A3',
-  'A4',
-  'A5',
-  'A6',
-  'N1',
-  'N2',
-  'N3',
-  'N4',
-  'N5',
-  'N6',
-];
+/**
+ * Facet → domain ownership of the thirty IPIP-NEO facets.
+ *
+ * This map is the single declaration of the grouping. The ordered facet list below is read from
+ * it, and every consumer that groups facets by domain (score derivation, conversation injection,
+ * the profile page) resolves the domain here instead of re-deriving it from the facet id.
+ */
+export const PERSONALITY_FACET_DOMAINS: Record<PersonalityBigFiveFacet, PersonalityBigFiveDomain> =
+  {
+    O1: 'O',
+    O2: 'O',
+    O3: 'O',
+    O4: 'O',
+    O5: 'O',
+    O6: 'O',
+    C1: 'C',
+    C2: 'C',
+    C3: 'C',
+    C4: 'C',
+    C5: 'C',
+    C6: 'C',
+    E1: 'E',
+    E2: 'E',
+    E3: 'E',
+    E4: 'E',
+    E5: 'E',
+    E6: 'E',
+    A1: 'A',
+    A2: 'A',
+    A3: 'A',
+    A4: 'A',
+    A5: 'A',
+    A6: 'A',
+    N1: 'N',
+    N2: 'N',
+    N3: 'N',
+    N4: 'N',
+    N5: 'N',
+    N6: 'N',
+  };
+
+/** Canonical facet order, grouped by domain through `PERSONALITY_FACET_DOMAINS`. */
+export const PERSONALITY_BIG_FIVE_FACETS: readonly PersonalityBigFiveFacet[] = Object.keys(
+  PERSONALITY_FACET_DOMAINS,
+) as PersonalityBigFiveFacet[];
 
 export type PersonalityBigFiveAspect =
   | 'A-Compassion'

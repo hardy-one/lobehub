@@ -3,6 +3,7 @@ import {
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_FACET_DOMAINS,
   type PersonalityBigFiveAspect,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
@@ -124,7 +125,8 @@ export const getMbtiDimensions = (
 export const getDomainFacets = (
   document: UserPersonalityDocument,
   domain: PersonalityBigFiveDomain,
-): PersonalityBigFiveFacet[] => BIG_FIVE_FACET_ORDER.filter((facet) => facet.startsWith(domain));
+): PersonalityBigFiveFacet[] =>
+  BIG_FIVE_FACET_ORDER.filter((facet) => PERSONALITY_FACET_DOMAINS[facet] === domain);
 
 /** 0–5 function strength as a 0–100 bar. */
 export const strengthToPercent = (strength: number) =>

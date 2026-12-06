@@ -16,6 +16,7 @@ import {
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_FACET_DOMAINS,
 } from '@lobechat/types';
 import { z } from 'zod';
 
@@ -125,7 +126,9 @@ export const computeDerivedValues = (
   });
 
   const domains = PERSONALITY_BIG_FIVE_DOMAINS.map((domain) => {
-    const group = groupOf(PERSONALITY_BIG_FIVE_FACETS.filter((facet) => facet.startsWith(domain)));
+    const group = groupOf(
+      PERSONALITY_BIG_FIVE_FACETS.filter((facet) => PERSONALITY_FACET_DOMAINS[facet] === domain),
+    );
     const score = Math.round(
       arithmeticMean(
         group.map((item) => item.score),

@@ -52,7 +52,7 @@ vi.mock('../utils', () => ({
 
 const { personaUpdateHandler } = await import('../personaUpdate');
 
-describe('personaUpdateHandler run guard', () => {
+describe('personaUpdateHandler', () => {
   beforeEach(() => {
     mocks.buildUserPersonaJobInput.mockReset();
     mocks.checkGuard.mockReset();
@@ -73,10 +73,6 @@ describe('personaUpdateHandler run guard', () => {
   });
 
   it('starts the workflow before checking the run guard or parsing payload', async () => {
-    /**
-     * @example
-     * await expect(personaUpdateHandler(context)).resolves.toMatchObject({ skipped: true });
-     */
     mocks.checkGuard.mockResolvedValue({
       block: {
         matchedKey: 'workflow:run-guard:global',
@@ -116,10 +112,6 @@ describe('personaUpdateHandler run guard', () => {
   });
 
   it('skips persona writing when the hourly task is cancelled', async () => {
-    /**
-     * @example
-     * await expect(personaUpdateHandler(context)).resolves.toMatchObject({ processedUsers: 0 });
-     */
     mocks.checkGuard.mockResolvedValue({ result: true });
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(true);
 
@@ -143,9 +135,9 @@ describe('personaUpdateHandler run guard', () => {
     expect(mocks.buildUserPersonaJobInput).not.toHaveBeenCalled();
     expect(mocks.composeWriting).not.toHaveBeenCalled();
   });
-  it('skips personality extraction without spending a model call when there is no material', async () => {
+
+  it('composes the persona writing profile without running personality extraction', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
 
     const context = {
       requestPayload: { userIds: ['user-1'] },
@@ -158,36 +150,9 @@ describe('personaUpdateHandler run guard', () => {
       processedUsers: 1,
     });
 
-    expect(mocks.collectPersonalityExtractionMaterial).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.buildUserPersonaJobInput).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.composeWriting).toHaveBeenCalledWith({ userId: 'user-1' });
+    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
-  });
-
-  it('hands the collected material to the extraction service', async () => {
-    const material = {
-      messageIds: ['message-1'],
-      recentMessages: '<recent_messages count="1"></recent_messages>',
-      retrievedContexts: ['<user_memories />'],
-      sourceIds: ['topic-1'],
-    };
-    mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(material);
-    mocks.extractPersonality.mockResolvedValue({
-      previousVersion: null,
-      status: 'persisted',
-      version: 1,
-    });
-
-    const context = {
-      requestPayload: { userIds: ['user-1'] },
-      run: createStepRunner(),
-      workflowRunId: 'wfr_persona',
-    };
-
-    await expect(personaUpdateHandler(context as never)).resolves.toEqual({
-      message: 'User persona processed via workflow.',
-      processedUsers: 1,
-    });
-
-    expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', material);
   });
 });

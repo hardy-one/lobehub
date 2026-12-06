@@ -1,6 +1,7 @@
 import type {
   PersonalityBigFiveAspect,
   PersonalityBigFiveDomain,
+  PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
   PersonalityMbtiType,
@@ -17,9 +18,27 @@ import {
 } from '@lobechat/types';
 import { z } from 'zod';
 
+import type { PersonalityFunctionPosition, PersonalityFunctionStrengths } from './personalityStack';
+import { deriveTypeFromStack, validateFunctionStack } from './personalityStack';
+
 const boundedNumber = (max: number) => z.number().finite().min(0).max(max);
 
 const NonEmptyString = z.string().trim().min(1);
+
+/**
+ * Single implementation of the persisted Big Five domain bands.
+ * low < 40 ≤ medium < 60 ≤ high.
+ */
+export const describeDomainLevel = (score: number): PersonalityBigFiveDomainLevel => {
+  if (!Number.isFinite(score)) {
+    throw new RangeError(`Big Five domain score must be finite, received ${String(score)}.`);
+  }
+  if (score < 40) return 'low';
+  if (score < 60) return 'medium';
+  return 'high';
+};
+
+const domainLevel = z.enum(['low', 'medium', 'high']);
 
 const traitPath = z
   .string()
@@ -157,6 +176,63 @@ const exactKeySet = <T extends string>(
   });
 };
 
+interface MbtiStackInput {
+  cognitiveFunctions: Array<{
+    function: PersonalityCognitiveFunction;
+    position: number;
+    strength: number;
+  }>;
+  type: PersonalityMbtiType;
+}
+
+const samePositions = (
+  left: readonly PersonalityFunctionPosition[],
+  right: readonly PersonalityFunctionPosition[],
+): boolean =>
+  left.length === right.length &&
+  left.every(
+    (item, index) =>
+      item.function === right[index]?.function && item.position === right[index]?.position,
+  );
+
+/**
+ * A stored/extracted document must keep `type`, the eight positions and the measured
+ * strengths mutually consistent. Type and positions are never accepted as independent fields.
+ */
+const validateMbtiStack = (mbti: MbtiStackInput, ctx: z.RefinementCtx) => {
+  try {
+    const supplied = validateFunctionStack(mbti.cognitiveFunctions);
+    if (supplied.type !== mbti.type) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `MBTI type ${mbti.type} is not implied by positions 1-2 (${supplied.dominant}, ${supplied.auxiliary}); expected ${supplied.type}.`,
+        path: ['type'],
+      });
+      return;
+    }
+
+    const strengths = Object.fromEntries(
+      mbti.cognitiveFunctions.map((item) => [item.function, item.strength]),
+    ) as PersonalityFunctionStrengths;
+    const derived = deriveTypeFromStack(strengths);
+    if (!samePositions(derived.positions, supplied.positions)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Positions do not match the stack derived from strengths (expected ${derived.positions
+          .map((item) => item.function)
+          .join(' ')}).`,
+        path: ['cognitiveFunctions'],
+      });
+    }
+  } catch (error) {
+    ctx.addIssue({
+      code: 'custom',
+      message: error instanceof Error ? error.message : String(error),
+      path: ['cognitiveFunctions'],
+    });
+  }
+};
+
 const assessmentShape = {
   confidence: boundedNumber(1),
   evidence: z.array(evidenceSchema),
@@ -192,6 +268,7 @@ const documentSchema = z.object({
         z.object({
           confidence: boundedNumber(1),
           domain: z.enum(['O', 'C', 'E', 'A', 'N']),
+          level: domainLevel,
           score: boundedNumber(100),
         }),
       )
@@ -203,6 +280,15 @@ const documentSchema = z.object({
           domains.map((item) => item.domain),
           ctx,
         );
+        for (const item of domains) {
+          const expected = describeDomainLevel(item.score);
+          if (item.level !== expected) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Domain ${item.domain} level ${item.level} does not match score ${item.score} (expected ${expected}).`,
+            });
+          }
+        }
       }),
     facets: z
       .array(
@@ -225,61 +311,63 @@ const documentSchema = z.object({
   }),
   conclusion: NonEmptyString,
   evidence: z.array(evidenceSchema),
-  mbti: z.object({
-    cognitiveFunctions: z
-      .array(
-        z.object({
-          ...assessmentShape,
-          function: cognitiveFunction,
-          position: z.number().int().min(1).max(8),
+  mbti: z
+    .object({
+      cognitiveFunctions: z
+        .array(
+          z.object({
+            ...assessmentShape,
+            function: cognitiveFunction,
+            position: z.number().int().min(1).max(8),
+          }),
+        )
+        .min(8)
+        .superRefine((functions, ctx) => {
+          exactKeySet(
+            PERSONALITY_COGNITIVE_FUNCTIONS,
+            'mbti.cognitiveFunctions.function',
+            functions.map((item) => item.function),
+            ctx,
+          );
         }),
-      )
-      .min(8)
-      .superRefine((functions, ctx) => {
-        exactKeySet(
-          PERSONALITY_COGNITIVE_FUNCTIONS,
-          'mbti.cognitiveFunctions.function',
-          functions.map((item) => item.function),
-          ctx,
-        );
-      }),
-    stepIIFacets: z
-      .array(
-        z.object({
-          ...assessmentShape,
-          pole: stepIIFacet,
+      stepIIFacets: z
+        .array(
+          z.object({
+            ...assessmentShape,
+            pole: stepIIFacet,
+          }),
+        )
+        .min(20)
+        .superRefine((stepIIFacets, ctx) => {
+          exactKeySet(
+            PERSONALITY_STEP_II_FACETS,
+            'stepIIFacets.pole',
+            stepIIFacets.map((item) => item.pole),
+            ctx,
+          );
         }),
-      )
-      .min(20)
-      .superRefine((stepIIFacets, ctx) => {
-        exactKeySet(
-          PERSONALITY_STEP_II_FACETS,
-          'stepIIFacets.pole',
-          stepIIFacets.map((item) => item.pole),
-          ctx,
-        );
-      }),
-    type: z
-      .enum([
-        'INTJ',
-        'INTP',
-        'ENTJ',
-        'ENTP',
-        'INFJ',
-        'INFP',
-        'ENFJ',
-        'ENFP',
-        'ISTJ',
-        'ISFJ',
-        'ESTJ',
-        'ESFJ',
-        'ISTP',
-        'ISFP',
-        'ESTP',
-        'ESFP',
-      ])
-      .transform((value): PersonalityMbtiType => value),
-  }),
+      type: z
+        .enum([
+          'INTJ',
+          'INTP',
+          'ENTJ',
+          'ENTP',
+          'INFJ',
+          'INFP',
+          'ENFJ',
+          'ENFP',
+          'ISTJ',
+          'ISFJ',
+          'ESTJ',
+          'ESFJ',
+          'ISTP',
+          'ISFP',
+          'ESTP',
+          'ESFP',
+        ])
+        .transform((value): PersonalityMbtiType => value),
+    })
+    .superRefine(validateMbtiStack),
 }) satisfies z.ZodType<UserPersonalityDocument>;
 
 /** Model-facing mirror of `documentSchema` for strict structured generation. */
@@ -307,6 +395,7 @@ const documentInputSchema = z.object({
         z.object({
           confidence: boundedNumber(1),
           domain: z.enum(['O', 'C', 'E', 'A', 'N']),
+          level: domainLevel,
           score: boundedNumber(100),
         }),
       )
@@ -318,6 +407,15 @@ const documentInputSchema = z.object({
           domains.map((item) => item.domain),
           ctx,
         );
+        for (const item of domains) {
+          const expected = describeDomainLevel(item.score);
+          if (item.level !== expected) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Domain ${item.domain} level ${item.level} does not match score ${item.score} (expected ${expected}).`,
+            });
+          }
+        }
       }),
     facets: z
       .array(
@@ -340,65 +438,67 @@ const documentInputSchema = z.object({
   }),
   conclusion: NonEmptyString,
   evidence: z.array(evidenceInputSchema),
-  mbti: z.object({
-    cognitiveFunctions: z
-      .array(
-        z.object({
-          ...assessmentInputShape,
-          function: cognitiveFunction,
-          position: z.number().int().min(1).max(8),
+  mbti: z
+    .object({
+      cognitiveFunctions: z
+        .array(
+          z.object({
+            ...assessmentInputShape,
+            function: cognitiveFunction,
+            position: z.number().int().min(1).max(8),
+          }),
+        )
+        .min(8)
+        .superRefine((functions, ctx) => {
+          exactKeySet(
+            PERSONALITY_COGNITIVE_FUNCTIONS,
+            'mbti.cognitiveFunctions.function',
+            functions.map((item) => item.function),
+            ctx,
+          );
         }),
-      )
-      .min(8)
-      .superRefine((functions, ctx) => {
-        exactKeySet(
-          PERSONALITY_COGNITIVE_FUNCTIONS,
-          'mbti.cognitiveFunctions.function',
-          functions.map((item) => item.function),
-          ctx,
-        );
-      }),
-    stepIIFacets: z
-      .array(
-        z.object({
-          ...assessmentInputShape,
-          pole: stepIIFacet,
+      stepIIFacets: z
+        .array(
+          z.object({
+            ...assessmentInputShape,
+            pole: stepIIFacet,
+          }),
+        )
+        .min(20)
+        .superRefine((stepIIFacets, ctx) => {
+          exactKeySet(
+            PERSONALITY_STEP_II_FACETS,
+            'stepIIFacets.pole',
+            stepIIFacets.map((item) => item.pole),
+            ctx,
+          );
         }),
-      )
-      .min(20)
-      .superRefine((stepIIFacets, ctx) => {
-        exactKeySet(
-          PERSONALITY_STEP_II_FACETS,
-          'stepIIFacets.pole',
-          stepIIFacets.map((item) => item.pole),
-          ctx,
-        );
-      }),
-    type: z.enum([
-      'INTJ',
-      'INTP',
-      'ENTJ',
-      'ENTP',
-      'INFJ',
-      'INFP',
-      'ENFJ',
-      'ENFP',
-      'ISTJ',
-      'ISFJ',
-      'ESTJ',
-      'ESFJ',
-      'ISTP',
-      'ISFP',
-      'ESTP',
-      'ESFP',
-    ]),
-  }),
+      type: z.enum([
+        'INTJ',
+        'INTP',
+        'ENTJ',
+        'ENTP',
+        'INFJ',
+        'INFP',
+        'ENFJ',
+        'ENFP',
+        'ISTJ',
+        'ISFJ',
+        'ESTJ',
+        'ESFJ',
+        'ISTP',
+        'ISFP',
+        'ESTP',
+        'ESFP',
+      ]),
+    })
+    .superRefine(validateMbtiStack),
 });
 
 /**
- * Step 2 contract: the final document structure minus every evidence array. Evidence is
- * produced in Step 1 and inherited per trait by the extractor, so Step 2 must not (and
- * cannot) generate it.
+ * Step 2 contract: aggregation only. Evidence is produced in Step 1 and inherited per trait;
+ * the MBTI type, cognitive-function strengths and positions are derived from Step 1 by the
+ * extractor, so Step 2 must not (and cannot) generate them independently.
  */
 export const personalitySynthesisDocumentSchema = z.object({
   bigFive: z.object({
@@ -454,26 +554,7 @@ export const personalitySynthesisDocumentSchema = z.object({
         );
       }),
   }),
-  conclusion: NonEmptyString,
   mbti: z.object({
-    cognitiveFunctions: z
-      .array(
-        z.object({
-          confidence: boundedNumber(1),
-          function: cognitiveFunction,
-          position: z.number().int().min(1).max(8),
-          strength: boundedNumber(5),
-        }),
-      )
-      .min(8)
-      .superRefine((functions, ctx) => {
-        exactKeySet(
-          PERSONALITY_COGNITIVE_FUNCTIONS,
-          'mbti.cognitiveFunctions.function',
-          functions.map((item) => item.function),
-          ctx,
-        );
-      }),
     stepIIFacets: z
       .array(
         z.object({
@@ -491,24 +572,6 @@ export const personalitySynthesisDocumentSchema = z.object({
           ctx,
         );
       }),
-    type: z.enum([
-      'INTJ',
-      'INTP',
-      'ENTJ',
-      'ENTP',
-      'INFJ',
-      'INFP',
-      'ENFJ',
-      'ENFP',
-      'ISTJ',
-      'ISFJ',
-      'ESTJ',
-      'ESFJ',
-      'ISTP',
-      'ISFP',
-      'ESTP',
-      'ESFP',
-    ]),
   }),
 });
 

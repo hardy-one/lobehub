@@ -117,6 +117,14 @@ export const PERSONALITY_BIG_FIVE_DOMAINS: readonly PersonalityBigFiveDomain[] =
   'N',
 ];
 
+export type PersonalityBigFiveDomainLevel = 'high' | 'low' | 'medium';
+
+export const PERSONALITY_BIG_FIVE_DOMAIN_LEVELS: readonly PersonalityBigFiveDomainLevel[] = [
+  'low',
+  'medium',
+  'high',
+];
+
 export type PersonalityBigFiveFacet =
   | 'A1'
   | 'A2'
@@ -210,6 +218,8 @@ export const PERSONALITY_BIG_FIVE_ASPECTS: readonly PersonalityBigFiveAspect[] =
 export interface UserPersonalityBigFiveDomainScore {
   confidence: number;
   domain: PersonalityBigFiveDomain;
+  /** Band derived from `score` at extraction time: low < 40 ≤ medium < 60 ≤ high. */
+  level: PersonalityBigFiveDomainLevel;
   score: number;
 }
 

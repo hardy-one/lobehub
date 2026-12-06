@@ -21,7 +21,18 @@ const evidence = (traitRef: string, quote: string, rationale: string): UserPerso
   weight: 1,
 });
 
-const cognitiveFunctions = (['Se', 'Si', 'Ne', 'Ni', 'Te', 'Ti', 'Fe', 'Fi'] as const).map(
+const intjStrengths = {
+  Fe: 2,
+  Fi: 4,
+  Ne: 3,
+  Ni: 5,
+  Se: 3.5,
+  Si: 1.5,
+  Te: 4.5,
+  Ti: 2.5,
+} as const;
+
+const cognitiveFunctions = (['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'] as const).map(
   (functionName, index) => ({
     confidence: 0.72,
     evidence: [
@@ -33,7 +44,7 @@ const cognitiveFunctions = (['Se', 'Si', 'Ne', 'Ni', 'Te', 'Ti', 'Fe', 'Fi'] as 
     ],
     function: functionName satisfies PersonalityCognitiveFunction,
     position: index + 1,
-    strength: 0.68,
+    strength: intjStrengths[functionName],
   }),
 );
 
@@ -76,7 +87,8 @@ const stepIIFacets = (
 const bigFiveDomains = (['O', 'C', 'E', 'A', 'N'] as const).map((domain) => ({
   confidence: 0.7,
   domain: domain satisfies PersonalityBigFiveDomain,
-  score: 0.55,
+  level: 'medium' as const,
+  score: 55,
 }));
 
 const facetIds = [

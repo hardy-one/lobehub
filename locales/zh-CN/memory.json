@@ -252,7 +252,6 @@
   "personality.level.mid": "中等",
   "personality.loading": "正在加载性格档案",
   "personality.mbti.functions": "认知功能栈",
-  "personality.mbti.leaningToward": "偏向{{pole}}",
   "personality.mbti.shadowStack": "阴影功能",
   "personality.mbti.stackPositionNote": "位置为 MBTI 功能栈角色，强度为独立实测值，二者不必同序。",
   "personality.openTrait": "查看 {{name}} 的证据",

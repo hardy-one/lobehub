@@ -180,9 +180,9 @@ const buildSections = (profile: UserPersonalityInjectionSnapshot): RenderedSecti
 };
 
 /**
- * Render the persisted personality profile with a fixed template. The block length is bounded where
- * the content is generated — the conclusion is capped at 200 tokens and every other section is a
- * fixed-size measurement list — so the whole block is always emitted, never dropped or trimmed.
+ * Render the persisted personality profile with a fixed template. Every section is a fixed-size
+ * measurement list except the conclusion, whose length is bounded by the extraction prompt
+ * (at most 300 words) rather than by this renderer, so the whole block is always emitted.
  * Evidence is never rendered, only the measurements it supports.
  */
 export const renderPersonalityInjection = (

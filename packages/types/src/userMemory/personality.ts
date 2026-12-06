@@ -164,9 +164,10 @@ export const PERSONALITY_BIG_FIVE_ASPECTS: readonly PersonalityBigFiveAspect[] =
 
 /**
  * Facet → aspect split of every Big Five domain: the six facets of a domain form two
- * three-facet aspects. This follows the NEO-PI-R facet grouping that DeYoung, Quilty &
- * Peterson (2007) used when they named the ten aspects, so an aspect is always exactly
- * half of its domain and its score is arithmetic, not a second model judgement.
+ * three-facet aspects. The ten aspect names come from DeYoung, Quilty & Peterson (2007);
+ * the facet membership below is this project's own even split, not that paper's NEO-PI-R
+ * assignment. An aspect is always exactly half of its domain and its score is arithmetic,
+ * not a second model judgement.
  */
 export const PERSONALITY_ASPECT_FACETS: Record<
   PersonalityBigFiveAspect,

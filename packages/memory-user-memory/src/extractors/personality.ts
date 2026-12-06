@@ -1,131 +1,190 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
 import type {
+  PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
   UserPersonalityDocument,
   UserPersonalityEvidence,
 } from '@lobechat/types';
-import { PERSONALITY_COGNITIVE_FUNCTIONS, RequestTrigger } from '@lobechat/types';
-import { z } from 'zod';
+import { RequestTrigger } from '@lobechat/types';
 
-import { personalityPrompt } from '../prompts';
 import {
-  buildPersonalityStepOnePrompt,
-  buildPersonalityStepTwoPrompt,
+  buildPersonalityBigFivePrompt,
+  buildPersonalityConclusionPrompt,
+  buildPersonalityMbtiPrompt,
+  type PersonalityConclusionInput,
+  personalityConclusionPrompt,
+  personalityPrompt,
 } from '../prompts/layers/personality';
 import {
-  describeDomainLevel,
-  personalitySynthesisDocumentSchema,
-  UserPersonalityDocumentSchema,
+  type BigFiveStep,
+  bigFiveStepSchema,
+  computeDerivedValues,
+  type ConclusionStep,
+  conclusionStepSchema,
+  type MbtiStep,
+  mbtiStepSchema,
+  parseUserPersonalityDocument,
+  type PersonalityInputIds,
 } from '../schemas/personality';
-import type {
-  DerivedPersonalityStack,
-  PersonalityFunctionStrengths,
-} from '../schemas/personalityStack';
-import { deriveTypeFromStack, describeFunctionStackDerivation } from '../schemas/personalityStack';
+import type { PersonalityFunctionStrengths } from '../schemas/personalityStack';
+import { deriveTypeFromStack } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, parseModelOutput } from './base';
-import type { PersonalityExtractionOutput } from './personalityValidation';
-import { countPersonalityEvidence, validatePersonalityOutput } from './personalityValidation';
 
-const stepOneEvidenceSchema = z.object({
-  capturedAt: z.string().datetime().optional(),
-  messageId: z.string().optional(),
-  quote: z.string(),
-  rationale: z.string(),
-  sourceId: z.string().optional(),
-  traitRef: z.string().optional(),
-});
-
-const stepOneSchema = z.object({
-  aspects: z
-    .array(
-      z.object({
-        aspect: z.string(),
-        confidence: z.number().min(0).max(1),
-        score: z.number().min(0).max(100),
-      }),
-    )
-    .min(10),
-  cognitiveFunctions: z.array(
-    z.object({
-      confidence: z.number().min(0).max(1),
-      evidence: z.array(stepOneEvidenceSchema),
-      function: z.string(),
-      strength: z.number().min(0).max(5),
-    }),
-  ),
-  facets: z.array(
-    z.object({
-      confidence: z.number().min(0).max(1),
-      evidence: z.array(stepOneEvidenceSchema),
-      facet: z.string(),
-      score: z.number().min(0).max(100),
-    }),
-  ),
-  stepIIFacets: z
-    .array(
-      z.object({
-        confidence: z.number().min(0).max(1),
-        evidence: z.array(stepOneEvidenceSchema),
-        pole: z.string(),
-        strength: z.number().min(0).max(5),
-      }),
-    )
-    .min(20),
-});
-
-const stepTwoSchema = z.object({
-  conclusion: z.string().min(1),
-  /**
-   * Aggregation only. Evidence is inherited from Step 1; type and positions are derived from
-   * the Step 1 strengths by the extractor, never generated here.
-   */
-  document: personalitySynthesisDocumentSchema,
-  reasoning: z.string(),
-});
-
-const stepOneGenerateObjectSchema = buildGenerateObjectSchema(stepOneSchema, {
-  name: 'personality_step1',
+const bigFiveGenerateObjectSchema = buildGenerateObjectSchema(bigFiveStepSchema, {
+  name: 'personality_big_five',
   strict: true,
 });
-const stepTwoGenerateObjectSchema = buildGenerateObjectSchema(stepTwoSchema, {
-  name: 'personality_step2',
+const mbtiGenerateObjectSchema = buildGenerateObjectSchema(mbtiStepSchema, {
+  name: 'personality_mbti',
+  strict: true,
+});
+const conclusionGenerateObjectSchema = buildGenerateObjectSchema(conclusionStepSchema, {
+  name: 'personality_conclusion',
   strict: true,
 });
 
-const stringify = (value: unknown): string => {
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    return String(value);
+type MeasurementEvidence = BigFiveStep['facets'][number]['evidence'][number];
+
+export type PersonalityExtractionSource = 'carried-over' | 'fresh';
+
+export interface PersonalityExtractionSources {
+  bigFive: PersonalityExtractionSource;
+  mbti: PersonalityExtractionSource;
+}
+
+export interface PersonalityExtractionOutcome {
+  document: UserPersonalityDocument;
+  reasoning: string;
+  sources: PersonalityExtractionSources;
+}
+
+/** The material fields a v3 extraction round reads. */
+export interface PersonalityExtractionMaterial {
+  language?: string;
+  messageIds?: string[];
+  recentMessages?: string;
+  retrievedContexts?: string[];
+  retrievedIdentitiesContext?: string;
+  sessionDate?: string;
+  sourceIds?: string[];
+  topK?: number;
+  username?: string;
+}
+
+/**
+ * Extraction options for the v3 path: either the flat extractor options or one `material` object,
+ * plus the previous persisted document (or `null`). The service owns the previous revision number
+ * and expands `carried-over` into `carried-over:<n>` when it records `metadata.sources`.
+ */
+export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptions {
+  material?: PersonalityExtractionMaterial;
+  previousProfile?: null | UserPersonalityDocument;
+}
+
+/** One named v3 extraction round: the material to read plus the previous persisted document. */
+export interface PersonalityExtractionRequest {
+  material: PersonalityExtractionMaterial;
+  previousProfile: null | UserPersonalityDocument;
+}
+
+interface MeasuredFacet {
+  confidence: number;
+  evidence: UserPersonalityEvidence[];
+  facet: PersonalityBigFiveFacet;
+  score: number;
+}
+
+interface MeasuredFunction {
+  confidence: number;
+  evidence: UserPersonalityEvidence[];
+  function: PersonalityCognitiveFunction;
+  strength: number;
+}
+
+type MeasurementOutcome<T> = { data: T; ok: true } | { ok: false; reason: string };
+
+type PersonalityDocumentBase = Omit<UserPersonalityDocument, 'conclusion'>;
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+const assertRange = (value: number, min: number, max: number, label: string): void => {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${label} must be a finite number in [${min}, ${max}], received ${value}.`);
   }
 };
 
-type StepOneResult = z.infer<typeof stepOneSchema>;
-type StepOneEvidence = z.infer<typeof stepOneEvidenceSchema>;
+const assertMeasurementEvidence = (
+  items: readonly MeasurementEvidence[],
+  allowed: PersonalityInputIds,
+  label: string,
+): void => {
+  const messageIds = new Set(allowed.messageIds);
+  const sourceIds = new Set(allowed.sourceIds);
 
-export interface PersonalitySynthesisTrace {
-  derivation: DerivedPersonalityStack;
-  reasoning: string;
-}
-
-const isCognitiveFunction = (value: string): value is PersonalityCognitiveFunction =>
-  PERSONALITY_COGNITIVE_FUNCTIONS.includes(value as PersonalityCognitiveFunction);
-
-/** The single strength source for type and position derivation: Step 1's measured values. */
-const strengthsFromStepOne = (stepOne: StepOneResult): PersonalityFunctionStrengths => {
-  const strengths: PersonalityFunctionStrengths = {};
-  for (const assessment of stepOne.cognitiveFunctions) {
-    if (!isCognitiveFunction(assessment.function)) {
-      throw new Error(`Step 1 returned an unknown cognitive function: ${assessment.function}`);
+  items.forEach((item, index) => {
+    if (!item.messageId && !item.sourceId) {
+      throw new Error(
+        `${label} evidence item ${index + 1} cites neither a messageId nor a sourceId from this round.`,
+      );
     }
-    if (strengths[assessment.function] !== undefined) {
-      throw new Error(`Step 1 returned cognitive function ${assessment.function} more than once.`);
+    if (item.messageId && !messageIds.has(item.messageId)) {
+      throw new Error(
+        `${label} evidence item ${index + 1} cites messageId outside this round: ${item.messageId}.`,
+      );
     }
-    strengths[assessment.function] = assessment.strength;
+    if (item.sourceId && !sourceIds.has(item.sourceId)) {
+      throw new Error(
+        `${label} evidence item ${index + 1} cites sourceId outside this round: ${item.sourceId}.`,
+      );
+    }
+  });
+};
+
+/** Rejects a Big Five measurement before merge; the whole A path becomes null on failure. */
+export const validateBigFiveMeasurement = (
+  step: BigFiveStep,
+  allowed: PersonalityInputIds,
+): BigFiveStep => {
+  const evidence = step.facets.flatMap((facet) => facet.evidence);
+  if (evidence.length === 0) {
+    throw new Error('Big Five measurement returned no evidence.');
   }
+
+  assertMeasurementEvidence(evidence, allowed, 'Big Five');
+  for (const facet of step.facets) {
+    assertRange(facet.score, 0, 100, `Big Five facet ${facet.facet} score`);
+    assertRange(facet.confidence, 0, 1, `Big Five facet ${facet.facet} confidence`);
+  }
+
+  return step;
+};
+
+const strengthsFromMeasurement = (step: MbtiStep): PersonalityFunctionStrengths => {
+  const strengths: PersonalityFunctionStrengths = {};
+  for (const item of step.cognitiveFunctions) strengths[item.function] = item.strength;
   return strengths;
+};
+
+/** Rejects an MBTI measurement before merge; the whole B path becomes null on failure. */
+export const validateMbtiMeasurement = (step: MbtiStep, allowed: PersonalityInputIds): MbtiStep => {
+  const evidence = step.cognitiveFunctions.flatMap((assessment) => assessment.evidence);
+  if (evidence.length === 0) {
+    throw new Error('MBTI measurement returned no evidence.');
+  }
+
+  assertMeasurementEvidence(evidence, allowed, 'MBTI');
+  for (const item of step.cognitiveFunctions) {
+    assertRange(item.strength, 0, 5, `Cognitive function ${item.function} strength`);
+    assertRange(item.confidence, 0, 1, `Cognitive function ${item.function} confidence`);
+  }
+
+  // A measurement that cannot produce a legal four-letter type and stack is not adoptable.
+  deriveTypeFromStack(strengthsFromMeasurement(step));
+
+  return step;
 };
 
 const resolveEvidenceDate = (capturedAt?: string, sessionDate?: string): Date => {
@@ -142,9 +201,8 @@ const resolveEvidenceDate = (capturedAt?: string, sessionDate?: string): Date =>
   return new Date();
 };
 
-/** Converts one Step 1 citation into the stored evidence shape, bound to the trait it supports. */
 const toDocumentEvidence = (
-  items: StepOneEvidence[],
+  items: readonly MeasurementEvidence[],
   traitRef: string,
   sessionDate?: string,
 ): UserPersonalityEvidence[] =>
@@ -158,119 +216,192 @@ const toDocumentEvidence = (
     weight: 1,
   }));
 
-/**
- * Top-level evidence is the union of the inherited trait citations. The same quotation kept for
- * a different trait stays separate (each entry is traceable by its own `traitRef`); duplicates
- * for the same trait and the same source are collapsed.
- */
-const mergeTraitEvidence = (lists: UserPersonalityEvidence[][]): UserPersonalityEvidence[] => {
-  const seen = new Set<string>();
-  const merged: UserPersonalityEvidence[] = [];
+const freshFacets = (step: BigFiveStep, sessionDate?: string): MeasuredFacet[] =>
+  step.facets.map((facet) => ({
+    confidence: facet.confidence,
+    evidence: toDocumentEvidence(facet.evidence, `bigFive.facets.${facet.facet}`, sessionDate),
+    facet: facet.facet,
+    score: facet.score,
+  }));
 
-  for (const evidence of lists.flat()) {
-    const key = [
-      evidence.traitRef,
-      evidence.quote,
-      evidence.sourceIds.join(','),
-      evidence.messageIds.join(','),
-    ].join('\u0000');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(evidence);
+const freshFunctions = (step: MbtiStep, sessionDate?: string): MeasuredFunction[] =>
+  step.cognitiveFunctions.map((assessment) => ({
+    confidence: assessment.confidence,
+    evidence: toDocumentEvidence(
+      assessment.evidence,
+      `mbti.cognitiveFunctions.${assessment.function}`,
+      sessionDate,
+    ),
+    function: assessment.function,
+    strength: assessment.strength,
+  }));
+
+/** Carries the previous document's facets verbatim, evidence included. */
+const carriedFacets = (document: UserPersonalityDocument): MeasuredFacet[] =>
+  document.bigFive.facets.map((facet) => ({
+    confidence: facet.confidence,
+    evidence: facet.evidence.map((item) => ({ ...item })),
+    facet: facet.facet,
+    score: facet.score,
+  }));
+
+/** Carries the previous document's measured strengths and evidence, never its label or positions. */
+const carriedFunctions = (document: UserPersonalityDocument): MeasuredFunction[] =>
+  document.mbti.cognitiveFunctions.map((assessment) => ({
+    confidence: assessment.confidence,
+    evidence: assessment.evidence.map((item) => ({ ...item })),
+    function: assessment.function,
+    strength: assessment.strength,
+  }));
+
+/**
+ * Evidence ids the merged measurement may legally cite: this round's ids plus the ids carried
+ * verbatim from the previous revision. A carried-over path was validated against its own round
+ * when it was written, so its citations stay valid without entering the current round's input.
+ */
+const measurementAllowedIds = (
+  allowed: PersonalityInputIds,
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+): PersonalityInputIds => {
+  const messageIds = new Set(allowed.messageIds);
+  const sourceIds = new Set(allowed.sourceIds);
+
+  for (const item of [
+    ...facets.flatMap((facet) => facet.evidence),
+    ...functions.flatMap((assessment) => assessment.evidence),
+  ]) {
+    for (const id of item.messageIds) messageIds.add(id);
+    for (const id of item.sourceIds) sourceIds.add(id);
   }
 
-  return merged;
+  return { messageIds: [...messageIds], sourceIds: [...sourceIds] };
 };
 
-/**
- * Builds the stored document from Step 1 evidence and the Step 2 synthesis: every facet,
- * cognitive function and Step II pole inherits the evidence Step 1 produced for that exact
- * trait, and the top-level list aggregates those citations.
- */
-const buildDocumentFromSteps = (
-  stepOne: StepOneResult,
-  stepTwoDocument: z.infer<typeof personalitySynthesisDocumentSchema>,
-  derivation: DerivedPersonalityStack,
-  conclusion: string,
-  sessionDate?: string,
-): UserPersonalityDocument => {
-  const facetEvidence = new Map(stepOne.facets.map((item) => [item.facet, item.evidence]));
-  const functionEvidence = new Map(
-    stepOne.cognitiveFunctions.map((item) => [item.function, item.evidence]),
-  );
-  const functionStrengths = new Map(
-    stepOne.cognitiveFunctions.map((item) => [item.function, item.strength]),
-  );
-  const functionConfidence = new Map(
-    stepOne.cognitiveFunctions.map((item) => [item.function, item.confidence]),
-  );
-  const poleEvidence = new Map(stepOne.stepIIFacets.map((item) => [item.pole, item.evidence]));
+/** Placeholder required by the document schema while the attribution filter runs before call C. */
+const ATTRIBUTION_PROBE_CONCLUSION = 'Pending conclusion.';
 
-  const facets = stepTwoDocument.bigFive.facets.map((facet) => ({
-    ...facet,
-    evidence: toDocumentEvidence(
-      facetEvidence.get(facet.facet) ?? [],
-      `bigFive.facets.${facet.facet}`,
-      sessionDate,
-    ),
-  }));
-  const cognitiveFunctions = derivation.positions.map(({ function: functionName, position }) => ({
-    confidence: functionConfidence.get(functionName) ?? 0,
-    evidence: toDocumentEvidence(
-      functionEvidence.get(functionName) ?? [],
-      `mbti.cognitiveFunctions.${functionName}`,
-      sessionDate,
-    ),
-    function: functionName,
-    position,
-    strength: functionStrengths.get(functionName) ?? 0,
-  }));
-  const stepIIFacets = stepTwoDocument.mbti.stepIIFacets.map((facet) => ({
-    ...facet,
-    evidence: toDocumentEvidence(
-      poleEvidence.get(facet.pole) ?? [],
-      `mbti.stepIIFacets.${facet.pole}`,
-      sessionDate,
-    ),
-  }));
+/**
+ * Applies the same user-attribution filter the stored contract enforces and returns the
+ * measurements that survived it. A placeholder conclusion lets the filter run before call C, so a
+ * path with no attributed evidence is detected before the conclusion request is spent.
+ */
+const attributeMeasurements = (
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+  allowedIds: PersonalityInputIds,
+): { facets: MeasuredFacet[]; functions: MeasuredFunction[] } => {
+  const document = parseUserPersonalityDocument(
+    { ...buildDocumentBase(facets, functions), conclusion: ATTRIBUTION_PROBE_CONCLUSION },
+    allowedIds,
+  );
 
   return {
-    ...stepTwoDocument,
-    conclusion,
-    bigFive: {
-      ...stepTwoDocument.bigFive,
-      domains: stepTwoDocument.bigFive.domains.map((domain) => ({
-        ...domain,
-        level: describeDomainLevel(domain.score),
-      })),
-      facets,
-    },
-    evidence: mergeTraitEvidence([
-      ...facets.map((facet) => facet.evidence),
-      ...cognitiveFunctions.map((assessment) => assessment.evidence),
-      ...stepIIFacets.map((facet) => facet.evidence),
-    ]),
-    mbti: {
-      cognitiveFunctions,
-      stepIIFacets,
-      type: derivation.type,
-    },
+    facets: document.bigFive.facets.map(({ confidence, evidence, facet, score }) => ({
+      confidence,
+      evidence,
+      facet,
+      score,
+    })),
+    functions: document.mbti.cognitiveFunctions.map(
+      ({ confidence, evidence, function: functionName, strength }) => ({
+        confidence,
+        evidence,
+        function: functionName,
+        strength,
+      }),
+    ),
   };
 };
 
+/** Names of the measurement paths that carry no user-attributed evidence after filtering. */
+const emptyEvidencePaths = (
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+): Array<'bigFive' | 'mbti'> => {
+  const empty: Array<'bigFive' | 'mbti'> = [];
+  if (!facets.some((facet) => facet.evidence.length > 0)) empty.push('bigFive');
+  if (!functions.some((assessment) => assessment.evidence.length > 0)) empty.push('mbti');
+  return empty;
+};
+
 /**
- * Two-step personality extraction: step 1 scores individual facets/functions against real
- * quotations; step 2 synthesizes the MBTI type, function stack and final document. Only the
- * final document is returned, validated against the stored contract and this round's IDs.
+ * Aggregates the merged measurements in code. Aspect, domain, level, type and position are never
+ * read from a model response; `computeDerivedValues` is the only source.
+ */
+const buildDocumentBase = (
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+): PersonalityDocumentBase => {
+  const derived = computeDerivedValues(facets, functions);
+  const byFunction = new Map(functions.map((item) => [item.function, item]));
+
+  const cognitiveFunctions = derived.positions.map(({ function: functionName, position }) => {
+    const measurement = byFunction.get(functionName);
+    if (!measurement) {
+      throw new Error(`Derived position references an unmeasured function: ${functionName}.`);
+    }
+
+    return {
+      confidence: measurement.confidence,
+      evidence: measurement.evidence,
+      function: functionName,
+      position,
+      strength: measurement.strength,
+    };
+  });
+
+  return {
+    bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
+    mbti: { cognitiveFunctions, type: derived.type },
+  };
+};
+
+const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclusionInput => ({
+  bigFive: {
+    aspects: document.bigFive.aspects,
+    domains: document.bigFive.domains,
+    facets: document.bigFive.facets.map((facet) => ({
+      confidence: facet.confidence,
+      evidence: facet.evidence.map(({ quote, rationale, traitRef }) => ({
+        quote,
+        rationale,
+        traitRef,
+      })),
+      facet: facet.facet,
+      score: facet.score,
+    })),
+  },
+  mbti: {
+    cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => ({
+      confidence: assessment.confidence,
+      evidence: assessment.evidence.map(({ quote, rationale, traitRef }) => ({
+        quote,
+        rationale,
+        traitRef,
+      })),
+      function: assessment.function,
+      position: assessment.position,
+      strength: assessment.strength,
+    })),
+    type: document.mbti.type,
+  },
+});
+
+/**
+ * v3 personality extraction.
+ *
+ * Call A measures the 30 Big Five facets and call B the eight cognitive-function strengths; they
+ * run in parallel. Each path is validated on arrival and only adopted when it passes; a failed
+ * path falls back to the previous document, while two failed paths abort the round. After the
+ * merge, `computeDerivedValues` supplies every aggregate and call C writes the conclusion from
+ * that merged structure alone, never from the original conversation.
  */
 export class PersonalityExtractor extends BaseMemoryExtractor<
-  UserPersonalityDocument,
+  PersonalityExtractionOutcome,
   PersonalityExtractorTemplateProps,
   PersonalityExtractorOptions
 > {
-  /** Diagnostics from the most recent run; the persisted document is still the return value. */
-  lastSynthesis?: PersonalitySynthesisTrace;
-
   protected getPrompt(): string {
     return personalityPrompt;
   }
@@ -280,7 +411,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   }
 
   protected getResultSchema() {
-    return UserPersonalityDocumentSchema;
+    return undefined;
   }
 
   protected getSchema() {
@@ -304,7 +435,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   buildUserPrompt(_options: PersonalityExtractorOptions): string {
     return this.buildTaskPrompt(
       'personality',
-      'Return empty evidence arrays when no real material supports a facet or function.',
+      'Return empty evidence arrays when no real material supports an item.',
     );
   }
 
@@ -333,89 +464,220 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     );
   }
 
-  /** Runs both extraction steps and returns a validated UserPersonalityDocument. */
-  async structuredCall(options?: PersonalityExtractorOptions): Promise<UserPersonalityDocument> {
-    await this.ensurePromptTemplate();
-    const resolved = options ?? {};
+  private measurementMessages(
+    options: PersonalityV3ExtractorOptions,
+    userPrompt: string,
+  ): Array<{ content: string; role: 'system' | 'user' }> {
     const systemPrompt = renderPlaceholderTemplate(
-      this.promptTemplate || '',
-      this.getTemplateProps(resolved),
+      this.promptTemplate || personalityPrompt,
+      this.getTemplateProps(options),
     );
-    const allowedIds = {
+
+    return [
+      { content: systemPrompt, role: 'system' as const },
+      ...((options.additionalMessages || []) as Array<{
+        content: string;
+        role: 'system' | 'user';
+      }>),
+      { content: userPrompt, role: 'user' as const },
+    ];
+  }
+
+  private async measureBigFive(
+    options: PersonalityExtractorOptions,
+    previous: null | UserPersonalityDocument,
+    allowed: PersonalityInputIds,
+  ): Promise<MeasurementOutcome<BigFiveStep>> {
+    try {
+      const messages = this.measurementMessages(options, buildPersonalityBigFivePrompt(previous));
+      const raw = await this.callModel(messages, options, bigFiveGenerateObjectSchema);
+      const parsed = parseModelOutput(bigFiveStepSchema, raw, this.agent, this.model);
+
+      return { data: validateBigFiveMeasurement(parsed, allowed), ok: true };
+    } catch (error) {
+      return { ok: false, reason: errorMessage(error) };
+    }
+  }
+
+  private async measureMbti(
+    options: PersonalityExtractorOptions,
+    previous: null | UserPersonalityDocument,
+    allowed: PersonalityInputIds,
+  ): Promise<MeasurementOutcome<MbtiStep>> {
+    try {
+      const messages = this.measurementMessages(options, buildPersonalityMbtiPrompt(previous));
+      const raw = await this.callModel(messages, options, mbtiGenerateObjectSchema);
+      const parsed = parseModelOutput(mbtiStepSchema, raw, this.agent, this.model);
+
+      return { data: validateMbtiMeasurement(parsed, allowed), ok: true };
+    } catch (error) {
+      return { ok: false, reason: errorMessage(error) };
+    }
+  }
+
+  private conclusionMessages(
+    document: PersonalityDocumentBase,
+    options: PersonalityExtractorOptions,
+  ): Array<{ content: string; role: 'system' | 'user' }> {
+    // Deliberately excludes additionalMessages and every material field: call C reads the merged
+    // measurement only.
+    const systemPrompt = renderPlaceholderTemplate(
+      personalityConclusionPrompt,
+      this.getTemplateProps(options),
+    );
+
+    return [
+      { content: systemPrompt, role: 'system' as const },
+      {
+        content: buildPersonalityConclusionPrompt(toConclusionInput(document)),
+        role: 'user' as const,
+      },
+    ];
+  }
+
+  private async requestConclusion(
+    messages: Array<{ content: string; role: 'system' | 'user' }>,
+    options: PersonalityExtractorOptions,
+  ): Promise<string> {
+    const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema);
+    const parsed: ConclusionStep = parseModelOutput(
+      conclusionStepSchema,
+      raw,
+      this.agent,
+      this.model,
+    );
+    const conclusion = parsed.conclusion.trim();
+
+    if (!conclusion) throw new Error('Personality conclusion was empty.');
+
+    return conclusion;
+  }
+
+  private async conclude(
+    document: PersonalityDocumentBase,
+    options: PersonalityExtractorOptions,
+  ): Promise<string> {
+    const messages = this.conclusionMessages(document, options);
+    return this.requestConclusion(messages, options);
+  }
+
+  /**
+   * Strongly typed entry for one v3 extraction round. Callers pass the material and the previous
+   * document explicitly instead of binding or narrowing the generic base extractor API.
+   */
+  async extract(options: PersonalityExtractionRequest): Promise<PersonalityExtractionOutcome> {
+    return this.structuredCall(options);
+  }
+
+  /**
+   * Runs A and B in parallel, falls back per path, derives every aggregate, then asks call C for
+   * the conclusion. Both measurement paths failing aborts the round; a half document is never
+   * returned.
+   */
+  async structuredCall(
+    options?: PersonalityV3ExtractorOptions,
+  ): Promise<PersonalityExtractionOutcome> {
+    const { material, previousProfile, ...flat } = options ?? {};
+    const resolved: PersonalityExtractorOptions = { ...material, ...flat };
+    await this.ensurePromptTemplate();
+
+    const allowed: PersonalityInputIds = {
       messageIds: resolved.messageIds ?? [],
       sourceIds: resolved.sourceIds ?? [],
     };
+    const previous = previousProfile ?? null;
 
-    const stepOneMessages = [
-      { content: systemPrompt, role: 'system' as const },
-      ...((resolved.additionalMessages || []) as Array<{
-        content: string;
-        role: 'system' | 'user';
-      }>),
-      {
-        content:
-          'STEP 1: score all 30 Big Five facets, 10 aspects, 20 Step II facets and 8 cognitive functions (facet and cognitive-function item scoring) with verbatim User-utterance evidence.',
-        role: 'user' as const,
-      },
-    ];
-    const stepOneRaw = await this.callModel(stepOneMessages, resolved, stepOneGenerateObjectSchema);
-    const stepOne = parseModelOutput(stepOneSchema, stepOneRaw, this.agent, this.model);
-    const stepOneSummary = stringify(stepOne);
+    const [bigFive, mbti] = await Promise.all([
+      this.measureBigFive(resolved, previous, allowed),
+      this.measureMbti(resolved, previous, allowed),
+    ]);
 
-    const stepTwoMessages = [
-      { content: systemPrompt, role: 'system' as const },
-      ...((resolved.additionalMessages || []) as Array<{
-        content: string;
-        role: 'system' | 'user';
-      }>),
-      {
-        content: buildPersonalityStepTwoPrompt(
-          stepOneSummary,
-          allowedIds.sourceIds,
-          allowedIds.messageIds,
-        ),
-        role: 'user' as const,
-      },
-    ];
-    const stepTwoRaw = await this.callModel(stepTwoMessages, resolved, stepTwoGenerateObjectSchema);
-    const stepTwo = parseModelOutput(stepTwoSchema, stepTwoRaw, this.agent, this.model);
-    const strengths = strengthsFromStepOne(stepOne);
-    const derivation = deriveTypeFromStack(strengths);
-    derivation.reasoning = describeFunctionStackDerivation(derivation, strengths);
-    const reasoning = [derivation.reasoning, stepTwo.reasoning].filter(Boolean).join('\n\n');
-    this.lastSynthesis = { derivation, reasoning };
+    const failureNotes = [
+      bigFive.ok ? null : `Big Five measurement rejected: ${bigFive.reason}`,
+      mbti.ok ? null : `MBTI measurement rejected: ${mbti.reason}`,
+    ].filter(Boolean);
 
-    const document = buildDocumentFromSteps(
-      stepOne,
-      stepTwo.document,
-      derivation,
-      stepTwo.conclusion,
-      resolved.sessionDate,
-    );
-    const validated = validatePersonalityOutput(
-      {
-        document,
-        step1: stepOne,
-        step2: {
-          ...stepTwo,
-          positions: derivation.positions,
-          reasoning,
-          type: derivation.type,
-        },
-      } as PersonalityExtractionOutput,
-      allowedIds,
-    );
-
-    // An evidence-free profile is not a personality observation: refuse to hand it to the
-    // service layer, whose write transaction then never runs.
-    if (countPersonalityEvidence(validated) === 0) {
-      throw new Error(
-        'Personality extraction produced no evidence; refusing to persist an unsupported profile.',
-      );
+    // A round in which both model measurements failed has nothing fresh to contribute; carrying
+    // both halves over would return the previous profile as if it were a new observation.
+    if (!bigFive.ok && !mbti.ok) {
+      throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    return validated;
+    let facets = bigFive.ok
+      ? freshFacets(bigFive.data, resolved.sessionDate)
+      : previous
+        ? carriedFacets(previous)
+        : null;
+    let functions = mbti.ok
+      ? freshFunctions(mbti.data, resolved.sessionDate)
+      : previous
+        ? carriedFunctions(previous)
+        : null;
+
+    if (!facets || !functions) {
+      throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
+    }
+
+    const sources: PersonalityExtractionSources = {
+      bigFive: bigFive.ok ? 'fresh' : 'carried-over',
+      mbti: mbti.ok ? 'fresh' : 'carried-over',
+    };
+
+    let attributed = attributeMeasurements(
+      facets,
+      functions,
+      measurementAllowedIds(allowed, facets, functions),
+    );
+    let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+
+    if (emptyPaths.length > 0) {
+      let recovered = false;
+      for (const path of emptyPaths) {
+        if (path === 'bigFive' && sources.bigFive === 'fresh' && previous) {
+          facets = carriedFacets(previous);
+          sources.bigFive = 'carried-over';
+          recovered = true;
+        }
+        if (path === 'mbti' && sources.mbti === 'fresh' && previous) {
+          functions = carriedFunctions(previous);
+          sources.mbti = 'carried-over';
+          recovered = true;
+        }
+      }
+
+      if (!recovered) {
+        throw new Error(
+          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')}.`,
+        );
+      }
+
+      attributed = attributeMeasurements(
+        facets,
+        functions,
+        measurementAllowedIds(allowed, facets, functions),
+      );
+      emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+      if (emptyPaths.length > 0) {
+        throw new Error(
+          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')} ` +
+            'even after falling back to the previous revision.',
+        );
+      }
+    }
+
+    const documentBase = buildDocumentBase(attributed.facets, attributed.functions);
+    const conclusion = await this.conclude(documentBase, resolved);
+    const document = parseUserPersonalityDocument(
+      { ...documentBase, conclusion },
+      measurementAllowedIds(allowed, attributed.facets, attributed.functions),
+    );
+
+    const reasoning = [
+      `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,
+      `Derived ${document.mbti.type} and the eight positions from the measured strengths; derived aspects, domains and level bands from the 30 facet scores.`,
+      ...failureNotes,
+    ].join(' ');
+
+    return { document, reasoning, sources };
   }
 }
-
-export { buildPersonalityStepOnePrompt, buildPersonalityStepTwoPrompt };

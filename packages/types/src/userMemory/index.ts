@@ -6,6 +6,7 @@ export * from './identity';
 export * from './layers';
 export * from './list';
 export * from './personality';
+export * from './personalityDescriptions';
 export * from './rows';
 export * from './shared';
 export * from './structure';

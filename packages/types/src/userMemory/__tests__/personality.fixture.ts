@@ -3,7 +3,6 @@ import type {
   PersonalityBigFiveDomain,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
-  PersonalityStepIIFacet,
   UserPersonalityDocument,
   UserPersonalityEvidence,
   UserPersonalityProfile,
@@ -47,42 +46,6 @@ const cognitiveFunctions = (['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'] as 
     strength: intjStrengths[functionName],
   }),
 );
-
-const stepIIFacets = (
-  [
-    'abstract-concrete',
-    'accommodating-assertive',
-    'act-imagine',
-    'adhoc-systematic',
-    'administrator-entrepreneur',
-    'aggressive-peaceful',
-    'change-excitement-seeking',
-    'compassionate-logical',
-    'compliant-dominant',
-    'considerate-forceful',
-    'controlling-informative',
-    'enjoy-abstract',
-    'enthusiastic-quiet',
-    'exhausting-relaxed',
-    'inclusive-logical',
-    'judicial-intellectual',
-    'leisurely-busy',
-    'literary-technical',
-    'orderly-unrestricted',
-    'reflective-reactive',
-  ] as const
-).map((pole, index) => ({
-  confidence: 0.65,
-  evidence: [
-    evidence(
-      `mbti.stepIIFacets.${pole}`,
-      `[示例引文 ${index + 21}] 我会先把方案的边界条件写清楚，再决定要不要推进。`,
-      `[示例推理 ${index + 21}] 这句话先限定边界再行动，对应 ${pole} 的一侧；实际提取需替换为可核实原话。`,
-    ),
-  ],
-  pole: pole satisfies PersonalityStepIIFacet,
-  strength: 0.6,
-}));
 
 const bigFiveDomains = (['O', 'C', 'E', 'A', 'N'] as const).map((domain) => ({
   confidence: 0.7,
@@ -156,7 +119,7 @@ const bigFiveAspects = aspectIds.map((aspect) => ({
   score: 0.57,
 }));
 
-/** Contract golden case: 8 functions, 20 Step II facets, 5 domains, 30 facets, 10 aspects. */
+/** Contract golden case: 8 functions, 5 domains, 30 facets, 10 aspects. */
 export const personalityDocumentFixture: UserPersonalityDocument = {
   bigFive: {
     aspects: bigFiveAspects,
@@ -164,16 +127,8 @@ export const personalityDocumentFixture: UserPersonalityDocument = {
     facets: bigFiveFacets,
   },
   conclusion: '示例结论：这份文档只展示存储层形状，不代表对任何真实用户的判断。',
-  evidence: [
-    evidence(
-      'bigFive.facets.C3',
-      '[示例引文 71] 我上周把任务拆成小步骤，并在周五逐项核对结果。',
-      '[示例推理 71] 拆步骤并逐项核对是达成目标后的坚持行为，指向 C3 的一个观测点。',
-    ),
-  ],
   mbti: {
     cognitiveFunctions,
-    stepIIFacets,
     type: 'INTJ',
   },
 };
@@ -187,7 +142,7 @@ export const personalityProfileRowFixture: UserPersonalityProfile = {
   id: 'personality_profile_example',
   metadata: {
     model: 'example-model-2026-01',
-    promptVersion: 'personality-extraction-v2',
+    promptVersion: 'personality-extraction',
   },
   state: 'persistent',
   updatedAt: capturedAt,

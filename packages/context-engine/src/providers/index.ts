@@ -37,8 +37,7 @@ export { KnowledgeInjector } from './KnowledgeInjector';
 export { LocalSystemToolSnapshotInjector } from './LocalSystemToolSnapshotInjector';
 export { ModelInfoProvider } from './ModelInfoProvider';
 export {
-  PERSONALITY_INJECTION_MAX_TOKENS,
-  PersonalityInjectionBudgetError,
+  hasPersonalityEvidence,
   PersonalityInjector,
   renderPersonalityInjection,
 } from './PersonalityInjector';
@@ -151,7 +150,6 @@ export type { KnowledgeInjectorConfig } from './KnowledgeInjector';
 export type { LocalSystemToolSnapshotInjectorConfig } from './LocalSystemToolSnapshotInjector';
 export type { ModelInfoProviderConfig } from './ModelInfoProvider';
 export type {
-  PersonalityInjectionBudgetDetails,
   PersonalityInjectionRenderResult,
   PersonalityInjectionSection,
   PersonalityInjectionSectionName,

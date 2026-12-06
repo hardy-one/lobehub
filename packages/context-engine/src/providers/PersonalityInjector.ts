@@ -5,6 +5,7 @@ import {
   COGNITIVE_FUNCTION_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_FACETS,
+  PERSONALITY_FACET_DOMAINS,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
   type PersonalityMbtiTypeName,
@@ -133,8 +134,8 @@ const renderFacetSection = (document: UserPersonalityDocument): string => {
   const lines: string[] = ['## Big Five facets'];
 
   for (const domain of BIG_FIVE_DOMAIN_ORDER) {
-    const domainLines = PERSONALITY_BIG_FIVE_FACETS.filter((facet) =>
-      facet.startsWith(domain),
+    const domainLines = PERSONALITY_BIG_FIVE_FACETS.filter(
+      (facet) => PERSONALITY_FACET_DOMAINS[facet] === domain,
     ).flatMap((facet) => {
       const score = scores.get(facet);
 

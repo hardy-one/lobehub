@@ -191,6 +191,10 @@ describe('personality extraction golden case', () => {
     expect(personalityPrompt).toContain('opposite attitude');
     expect(personalityPrompt).toContain('Step 2.5 — hard check');
     expect(personalityPrompt).not.toContain('set every cognitive-function position from 1');
+    expect(personalityPrompt).toContain('400 tokens');
+    expect(personalityPrompt).toContain('about 500 Chinese characters');
+    expect(personalityPrompt).toContain('3–5 points');
+    expect(personalityPrompt).toContain('do not restate every facet');
     expect(personalityPrompt).toContain('PERSONALITY_STEP_II_FACETS');
     expect(personalityPrompt).toContain('per-item evidence');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');

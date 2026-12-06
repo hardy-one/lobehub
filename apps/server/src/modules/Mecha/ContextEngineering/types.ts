@@ -22,6 +22,7 @@ import type {
   ToolDiscoveryConfig,
   TopicReferenceItem,
   UserMemoryData,
+  UserPersonalityConfig,
   WorkspaceContext,
 } from '@lobechat/context-engine';
 import type { AgentIdentityContext } from '@lobechat/prompts';
@@ -78,6 +79,8 @@ export interface ServerUserMemoryConfig {
   fetchedAt?: number;
   /** User memories data */
   memories?: UserMemoryData;
+  /** Persisted personality snapshot, gated by its own feature flag. */
+  personality?: UserPersonalityConfig;
 }
 
 /**

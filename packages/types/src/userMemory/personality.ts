@@ -48,61 +48,8 @@ export interface UserPersonalityCognitiveFunctionAssessment {
   strength: number;
 }
 
-export type PersonalityStepIIFacet =
-  | 'abstract-concrete'
-  | 'accommodating-assertive'
-  | 'act-imagine'
-  | 'adhoc-systematic'
-  | 'administrator-entrepreneur'
-  | 'aggressive-peaceful'
-  | 'change-excitement-seeking'
-  | 'compassionate-logical'
-  | 'compliant-dominant'
-  | 'considerate-forceful'
-  | 'controlling-informative'
-  | 'enjoy-abstract'
-  | 'enthusiastic-quiet'
-  | 'exhausting-relaxed'
-  | 'inclusive-logical'
-  | 'judicial-intellectual'
-  | 'leisurely-busy'
-  | 'literary-technical'
-  | 'orderly-unrestricted'
-  | 'reflective-reactive';
-
-export const PERSONALITY_STEP_II_FACETS: readonly PersonalityStepIIFacet[] = [
-  'abstract-concrete',
-  'accommodating-assertive',
-  'act-imagine',
-  'adhoc-systematic',
-  'administrator-entrepreneur',
-  'aggressive-peaceful',
-  'change-excitement-seeking',
-  'compassionate-logical',
-  'compliant-dominant',
-  'considerate-forceful',
-  'controlling-informative',
-  'enjoy-abstract',
-  'enthusiastic-quiet',
-  'exhausting-relaxed',
-  'inclusive-logical',
-  'judicial-intellectual',
-  'leisurely-busy',
-  'literary-technical',
-  'orderly-unrestricted',
-  'reflective-reactive',
-];
-
-export interface UserPersonalityStepIIFacetAssessment {
-  confidence: number;
-  evidence: UserPersonalityEvidence[];
-  pole: PersonalityStepIIFacet;
-  strength: number;
-}
-
 export interface UserPersonalityMbti {
   cognitiveFunctions: UserPersonalityCognitiveFunctionAssessment[];
-  stepIIFacets: UserPersonalityStepIIFacetAssessment[];
   /** Four-letter MBTI type, one letter from each dichotomy (E/I, S/N, T/F, J/P). */
   type: PersonalityMbtiType;
 }
@@ -255,7 +202,6 @@ export type UserPersonalityState = 'persistent';
 export interface UserPersonalityDocument {
   bigFive: UserPersonalityBigFive;
   conclusion: string;
-  evidence: UserPersonalityEvidence[];
   mbti: UserPersonalityMbti;
 }
 

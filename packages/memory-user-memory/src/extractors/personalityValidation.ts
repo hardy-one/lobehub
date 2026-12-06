@@ -40,7 +40,6 @@ const pruneMalformedEvidence = (value: unknown): unknown => {
 
   const pruned: Record<string, unknown> = {
     ...value,
-    evidence: pruneList(value.evidence),
   };
 
   if (isRecord(value.bigFive)) {
@@ -76,7 +75,6 @@ const pruneMalformedEvidence = (value: unknown): unknown => {
     pruned.mbti = {
       ...value.mbti,
       cognitiveFunctions: pruneAssessments(value.mbti.cognitiveFunctions),
-      stepIIFacets: pruneAssessments(value.mbti.stepIIFacets),
     };
   }
 
@@ -84,10 +82,8 @@ const pruneMalformedEvidence = (value: unknown): unknown => {
 };
 
 const evidenceLists = (document: UserPersonalityDocument): UserPersonalityEvidence[][] => [
-  document.evidence,
   ...document.bigFive.facets.map((facet) => facet.evidence),
   ...document.mbti.cognitiveFunctions.map((assessment) => assessment.evidence),
-  ...document.mbti.stepIIFacets.map((facet) => facet.evidence),
 ];
 
 /** Total evidence items across the document and every trait assessment. */
@@ -95,9 +91,8 @@ export const countPersonalityEvidence = (document: UserPersonalityDocument): num
   evidenceLists(document).reduce((total, evidence) => total + evidence.length, 0);
 
 /**
- * A claim without a quotation is not a personality observation. When one appears it is
- * removed from the document (from the facet/function assessment and from top-level evidence)
- * rather than being kept as an unsupported assertion.
+ * A claim without a quotation is not a personality observation. When one appears it is removed
+ * from that facet/function assessment rather than being kept as an unsupported assertion.
  */
 const dropUnsupportedEvidence = (
   document: UserPersonalityDocument,
@@ -106,59 +101,44 @@ const dropUnsupportedEvidence = (
   dropped: number;
 } => {
   let dropped = 0;
-  const filtered = evidenceLists(document).map((evidence) => {
+
+  const keepSupported = (evidence: UserPersonalityEvidence[]): UserPersonalityEvidence[] => {
     const kept = evidence.filter(
       (item) => item.quote.trim().length > 0 && item.rationale.trim().length > 0,
     );
     dropped += evidence.length - kept.length;
     return kept;
-  });
-
-  const [topLevel, ...nested] = filtered;
-  let facetIndex = 0;
-  let functionIndex = 0;
-  let stepIIIndex = 0;
-
-  const documentWithDroppedEvidence = {
-    ...document,
-    bigFive: {
-      ...document.bigFive,
-      facets: document.bigFive.facets.map((facet) => {
-        const evidence = nested[facetIndex++] ?? [];
-        return {
-          ...facet,
-          confidence: evidence.length === 0 ? Math.min(facet.confidence, 0.2) : facet.confidence,
-          evidence,
-        };
-      }),
-    },
-    evidence: topLevel ?? [],
-    mbti: {
-      ...document.mbti,
-      cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => {
-        const evidence = nested[document.bigFive.facets.length + functionIndex++] ?? [];
-        return {
-          ...assessment,
-          confidence:
-            evidence.length === 0 ? Math.min(assessment.confidence, 0.2) : assessment.confidence,
-          evidence,
-        };
-      }),
-      stepIIFacets: document.mbti.stepIIFacets.map((facet) => {
-        const evidence =
-          nested[
-            document.bigFive.facets.length + document.mbti.cognitiveFunctions.length + stepIIIndex++
-          ] ?? [];
-        return {
-          ...facet,
-          confidence: evidence.length === 0 ? Math.min(facet.confidence, 0.2) : facet.confidence,
-          evidence,
-        };
-      }),
-    },
   };
 
-  return { document: documentWithDroppedEvidence, dropped };
+  return {
+    document: {
+      ...document,
+      bigFive: {
+        ...document.bigFive,
+        facets: document.bigFive.facets.map((facet) => {
+          const evidence = keepSupported(facet.evidence);
+          return {
+            ...facet,
+            confidence: evidence.length === 0 ? Math.min(facet.confidence, 0.2) : facet.confidence,
+            evidence,
+          };
+        }),
+      },
+      mbti: {
+        ...document.mbti,
+        cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => {
+          const evidence = keepSupported(assessment.evidence);
+          return {
+            ...assessment,
+            confidence:
+              evidence.length === 0 ? Math.min(assessment.confidence, 0.2) : assessment.confidence,
+            evidence,
+          };
+        }),
+      },
+    },
+    dropped,
+  };
 };
 
 export const validatePersonalityOutput = (

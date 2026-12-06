@@ -38,18 +38,16 @@ const createDocument = (
   },
   conclusion:
     'The user consistently prefers planning before acting and keeps a small, deliberate social circle. Their strongest pattern is long-horizon systems thinking, with low need for external validation.',
-  evidence: [
-    evidence('low-weight quote', 0.1, 'bigFive.facets.N1'),
-    evidence('medium quote', 0.5, 'bigFive.facets.C2'),
-    evidence('highest quote', 0.95, 'mbti.cognitiveFunctions.Ni'),
-    evidence('third quote', 0.7, 'mbti.cognitiveFunctions.Te'),
-    evidence('second quote', 0.9, 'mbti.type'),
-    evidence('fourth quote', 0.3, 'bigFive.domains.O'),
-  ],
   mbti: {
     cognitiveFunctions: [
       { confidence: 0.8, evidence: [], function: 'Se', position: 8, strength: 1 },
-      { confidence: 0.8, evidence: [], function: 'Ni', position: 1, strength: 5 },
+      {
+        confidence: 0.8,
+        evidence: [evidence('highest quote', 0.95, 'mbti.cognitiveFunctions.Ni')],
+        function: 'Ni',
+        position: 1,
+        strength: 5,
+      },
       { confidence: 0.8, evidence: [], function: 'Te', position: 2, strength: 4 },
       { confidence: 0.8, evidence: [], function: 'Fi', position: 3, strength: 3 },
       { confidence: 0.8, evidence: [], function: 'Ne', position: 4, strength: 3 },
@@ -57,10 +55,21 @@ const createDocument = (
       { confidence: 0.8, evidence: [], function: 'Fe', position: 6, strength: 2 },
       { confidence: 0.8, evidence: [], function: 'Si', position: 7, strength: 1 },
     ],
-    stepIIFacets: [],
     type: 'INTJ',
   },
   ...overrides,
+});
+
+/** The v3 document stores evidence per trait, so an observation-free profile means no citations. */
+const withoutTraitEvidence = (document: UserPersonalityDocument): UserPersonalityDocument => ({
+  ...document,
+  mbti: {
+    ...document.mbti,
+    cognitiveFunctions: document.mbti.cognitiveFunctions.map((item) => ({
+      ...item,
+      evidence: [],
+    })),
+  },
 });
 
 const createProfile = (
@@ -101,7 +110,7 @@ const messageText = (content: unknown): string => {
 };
 
 describe('PersonalityInjector', () => {
-  it('renders the fixed template and never emits more than five evidence items', () => {
+  it('renders the fixed template without an evidence section', () => {
     const rendered = renderPersonalityInjection(createProfile());
 
     expect(rendered).not.toBeNull();
@@ -123,28 +132,23 @@ describe('PersonalityInjector', () => {
     expect(content).toContain('Agreeableness (A): 52/100 — medium');
     expect(content).toContain(createDocument().conclusion);
 
-    const evidenceLines = content.split('\n').filter((line) => line.startsWith('<evidence'));
-    expect(evidenceLines).toHaveLength(5);
-    expect(evidenceLines[0]).toContain('highest quote');
-    expect(evidenceLines[1]).toContain('second quote');
-    expect(evidenceLines[2]).toContain('third quote');
-    expect(evidenceLines[3]).toContain('medium quote');
-    expect(evidenceLines[4]).toContain('fourth quote');
-    expect(content).not.toContain('low-weight quote');
+    // Evidence is never rendered: v3 keeps it on the trait it supports, not in the prompt.
+    expect(content).not.toContain('<evidence');
+    expect(content).not.toContain('## Evidence');
+    expect(content).not.toContain('highest quote');
 
     expect(sections.map((section) => section.name)).toEqual([
       'source',
       'mbti',
       'bigFive',
       'conclusion',
-      'evidence',
     ]);
     expect(totalTokens).toBeLessThanOrEqual(800);
     expect(totalTokens).toBeGreaterThan(0);
   });
 
   it('returns null when the profile has no evidence', () => {
-    const profile = createProfile({ document: createDocument({ evidence: [] }) });
+    const profile = createProfile({ document: withoutTraitEvidence(createDocument()) });
 
     expect(renderPersonalityInjection(profile)).toBeNull();
   });
@@ -226,7 +230,6 @@ describe('PersonalityInjector', () => {
       expect(message).toContain('mbti=');
       expect(message).toContain('bigFive=');
       expect(message).toContain('conclusion=');
-      expect(message).toContain('evidence=');
       expect(message).toContain('largest=conclusion');
       expect(message).toContain('version=7');
       expect(message).toContain('capturedAt=2026-11-21T08:30:00.000Z');
@@ -237,7 +240,7 @@ describe('PersonalityInjector', () => {
     }
   });
 
-  it('keeps the within-budget payload byte-identical to the pre-fix renderer', () => {
+  it('keeps the within-budget payload byte-identical to the v3 renderer', () => {
     const legacyBandProfile = createProfile({
       document: createDocument({
         bigFive: {
@@ -256,41 +259,8 @@ describe('PersonalityInjector', () => {
     const content = renderPersonalityInjection(legacyBandProfile)!.content;
 
     expect(createHash('sha256').update(content).digest('hex')).toBe(
-      '2c27a65452b7300499a0ca5b238c2cea905ae0e1bf8bedb881cc12462878f58e',
+      '6231e6b4c1bfaa96e07f463011a484798a0658a73d29ba7c1e7d38d364c02d3c',
     );
-  });
-
-  it('deduplicates repeated quotes and renders them in a stable order', () => {
-    const profile = createProfile({
-      document: createDocument({
-        evidence: [
-          evidence('shared quote one', 1, 'bigFive.facets.A4'),
-          evidence('shared quote one', 1, 'bigFive.facets.A1'),
-          evidence('shared quote two', 1, 'bigFive.facets.A5'),
-          evidence('shared quote two', 1, 'bigFive.facets.A2'),
-          evidence('unique quote three', 1, 'bigFive.facets.A3'),
-          evidence('unique quote four', 0.5, 'bigFive.facets.C1'),
-        ],
-      }),
-    });
-
-    const rendered = renderPersonalityInjection(profile);
-    const content = rendered!.content;
-    const evidenceLines = content.split('\n').filter((line) => line.startsWith('<evidence'));
-    const quotes = evidenceLines.map((line) =>
-      line.replaceAll(/^<evidence[^>]*>|<\/evidence>$/g, ''),
-    );
-
-    expect(evidenceLines).toHaveLength(4);
-    expect(new Set(quotes).size).toBe(quotes.length);
-    expect(quotes).toEqual([
-      'shared quote one',
-      'shared quote two',
-      'unique quote three',
-      'unique quote four',
-    ]);
-    expect(evidenceLines[0]).toContain('traitRef="bigFive.facets.A1"');
-    expect(content).not.toContain('bigFive.facets.A4');
   });
 
   it('throws with per-section counts and the largest section instead of trimming', () => {
@@ -310,7 +280,6 @@ describe('PersonalityInjector', () => {
       expect(budgetError.message).toContain('mbti=');
       expect(budgetError.message).toContain('bigFive=');
       expect(budgetError.message).toContain('conclusion=');
-      expect(budgetError.message).toContain('evidence=');
       expect(budgetError.details.largestSection.name).toBe('conclusion');
       expect(budgetError.message).toContain('Largest section: conclusion');
       expect(budgetError.message).toContain('not trimmed');
@@ -333,7 +302,7 @@ describe('PersonalityInjector', () => {
         userMemory: {
           personality: {
             enabled: true,
-            profile: createProfile({ document: createDocument({ evidence: [] }) }),
+            profile: createProfile({ document: withoutTraitEvidence(createDocument()) }),
           },
         },
       }),

@@ -58,7 +58,6 @@ const document = {
     ),
   },
   conclusion: 'Example conclusion derived from the supplied conversation.',
-  evidence: [],
   mbti: {
     cognitiveFunctions: (
       [
@@ -78,28 +77,6 @@ const document = {
       position: index + 1,
       strength,
     })),
-    stepIIFacets: [
-      'abstract-concrete',
-      'accommodating-assertive',
-      'act-imagine',
-      'adhoc-systematic',
-      'administrator-entrepreneur',
-      'aggressive-peaceful',
-      'change-excitement-seeking',
-      'compassionate-logical',
-      'compliant-dominant',
-      'considerate-forceful',
-      'controlling-informative',
-      'enjoy-abstract',
-      'enthusiastic-quiet',
-      'exhausting-relaxed',
-      'inclusive-logical',
-      'judicial-intellectual',
-      'leisurely-busy',
-      'literary-technical',
-      'orderly-unrestricted',
-      'reflective-reactive',
-    ].map((pole) => ({ confidence: 0.7, evidence: [], pole, strength: 0.6 })),
     type: 'INTJ',
   },
 };

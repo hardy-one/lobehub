@@ -3,27 +3,14 @@
 import type {
   UserPersonalityCognitiveFunctionAssessment,
   UserPersonalityDocument,
-  UserPersonalityStepIIFacetAssessment,
 } from '@lobechat/types';
 import { Tag, Text } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  DIMENSION_KEYS,
-  FUNCTION_LABEL_KEYS,
-  POLE_KEYS,
-  STEP_II_LABEL_KEYS,
-  STEP_II_POLE_KEYS,
-} from '../i18nKeys';
-import {
-  FUNCTION_POSITION_KEYS,
-  getMbtiDimensions,
-  getStepIILean,
-  type StepIIPole,
-  type TraitSelection,
-} from '../model';
+import { DIMENSION_KEYS, FUNCTION_LABEL_KEYS, POLE_KEYS } from '../i18nKeys';
+import { FUNCTION_POSITION_KEYS, getMbtiDimensions, type TraitSelection } from '../model';
 import { styles } from '../style';
 import StrengthBar from './StrengthBar';
 
@@ -77,37 +64,6 @@ const FunctionRow = ({
   );
 };
 
-const StepIIRow = ({
-  assessment,
-  onSelect,
-}: {
-  assessment: UserPersonalityStepIIFacetAssessment;
-  onSelect: (selection: TraitSelection) => void;
-}) => {
-  const { t } = useTranslation('memory');
-  const label = t(STEP_II_LABEL_KEYS[assessment.pole]);
-
-  return (
-    <button
-      aria-label={t('personality.openTrait', { name: label })}
-      className={stylex.props(styles.rowButton).className}
-      type={'button'}
-      onClick={() => onSelect({ id: assessment.pole, kind: 'stepII' })}
-    >
-      <div className={stylex.props(styles.rowLabel).className}>
-        <Text fontSize={13}>{label}</Text>
-        <StrengthBar
-          label={`${label} ${assessment.strength.toFixed(1)}`}
-          percent={(assessment.strength / 5) * 100}
-        />
-      </div>
-      <Text fontSize={12} style={{ fontVariantNumeric: 'tabular-nums' }} type={'secondary'}>
-        {assessment.strength.toFixed(1)}
-      </Text>
-    </button>
-  );
-};
-
 const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
   const { t } = useTranslation('memory');
 
@@ -117,20 +73,6 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
   );
 
   const dimensions = useMemo(() => getMbtiDimensions(document), [document]);
-
-  const stepIIGroups = useMemo(() => {
-    const groups = new Map<StepIIPole, UserPersonalityStepIIFacetAssessment[]>();
-    for (const assessment of document.mbti.stepIIFacets) {
-      const { leaning } = getStepIILean(assessment.pole, assessment.strength);
-      const list = groups.get(leaning) ?? [];
-      list.push(assessment);
-      groups.set(leaning, list);
-    }
-    return [...groups.entries()].sort(([aKey, aItems], [bKey, bItems]) => {
-      if (aItems.length !== bItems.length) return bItems.length - aItems.length;
-      return aKey.localeCompare(bKey);
-    });
-  }, [document.mbti.stepIIFacets]);
 
   return (
     <>
@@ -213,27 +155,6 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
               ))}
           </div>
         </div>
-      </section>
-
-      <section className={stylex.props(styles.card).className}>
-        <h3 className={stylex.props(styles.title).className}>{t('personality.mbti.stepII')}</h3>
-
-        {stepIIGroups.map(([leaning, assessments]) => (
-          <div className={stylex.props(styles.poleGroup).className} key={leaning}>
-            <div className={stylex.props(styles.poleHeader).className}>
-              <Text strong style={{ fontSize: 13 }}>
-                {t('personality.mbti.leaningToward', {
-                  pole: t(STEP_II_POLE_KEYS[leaning]),
-                })}
-              </Text>
-            </div>
-            <div className={stylex.props(styles.facetList).className}>
-              {assessments.map((assessment) => (
-                <StepIIRow assessment={assessment} key={assessment.pole} onSelect={onSelect} />
-              ))}
-            </div>
-          </div>
-        ))}
       </section>
     </>
   );

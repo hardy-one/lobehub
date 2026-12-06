@@ -21,6 +21,7 @@ const BIG_FIVE_DOMAIN_LABELS = {
 export interface UserPersonalityInjectionSnapshot {
   capturedAt: Date | number | string;
   document: UserPersonalityDocument;
+  userId?: string;
   version: number;
 }
 
@@ -256,17 +257,22 @@ export class PersonalityInjector extends BaseFirstUserContentProvider {
       // block keeps every request working; trimming it here would silently drop persisted evidence.
       if (!(error instanceof PersonalityInjectionBudgetError)) throw error;
 
-      this.warnBudgetExceeded(error.details);
+      this.warnBudgetExceeded(error.details, profile);
       return null;
     }
   }
 
-  private warnBudgetExceeded(details: PersonalityInjectionBudgetDetails): void {
+  private warnBudgetExceeded(
+    details: PersonalityInjectionBudgetDetails,
+    profile: UserPersonalityInjectionSnapshot,
+  ): void {
     const perSection = details.sections
       .map((section) => `${section.name}=${section.tokens} tokens`)
       .join(', ');
     const message =
-      `skipped personality injection: the rendered block exceeds the ${details.maxTokens}-token ` +
+      `skipped personality injection (version=${profile.version}, ` +
+      `capturedAt=${formatCapturedAt(profile.capturedAt)}, userId=${profile.userId ?? 'unknown'}): ` +
+      `the rendered block exceeds the ${details.maxTokens}-token ` +
       `budget (total=${details.totalTokens} tokens; per-section ${perSection}; ` +
       `largest=${details.largestSection.name}:${details.largestSection.tokens} tokens). ` +
       'The whole block was skipped, not trimmed.';

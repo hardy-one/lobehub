@@ -5,7 +5,6 @@ import {
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
-  PERSONALITY_COGNITIVE_FUNCTIONS,
   PERSONALITY_STEP_II_FACETS,
 } from '../personality';
 import { personalityDocumentFixture, personalityProfileRowFixture } from './personality.fixture';
@@ -20,7 +19,7 @@ const evidenceSets: UserPersonalityEvidence[][] = [
 describe('personality storage golden fixture', () => {
   it('uses the full document shape without sampling or document state', () => {
     expect(personalityDocumentFixture.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
-      [...PERSONALITY_COGNITIVE_FUNCTIONS],
+      ['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'],
     );
     expect(personalityDocumentFixture.mbti.stepIIFacets.map((item) => item.pole)).toEqual([
       ...PERSONALITY_STEP_II_FACETS,
@@ -36,6 +35,32 @@ describe('personality storage golden fixture', () => {
     ]);
     expect(personalityDocumentFixture).not.toHaveProperty('sampling');
     expect(personalityDocumentFixture).not.toHaveProperty('state');
+  });
+
+  it('keeps type, positions and strengths mutually consistent', () => {
+    expect(personalityDocumentFixture.mbti.type).toBe('INTJ');
+    expect(
+      personalityDocumentFixture.mbti.cognitiveFunctions
+        .slice()
+        .sort((left, right) => left.position - right.position)
+        .map((item) => item.function),
+    ).toEqual(['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si']);
+
+    const strengths = Object.fromEntries(
+      personalityDocumentFixture.mbti.cognitiveFunctions.map((item) => [
+        item.function,
+        item.strength,
+      ]),
+    );
+    expect(strengths.Ni).toBeGreaterThan(strengths.Te);
+    expect(strengths.Te).toBeGreaterThan(strengths.Fe);
+  });
+
+  it('stores a level on every Big Five domain', () => {
+    for (const domain of personalityDocumentFixture.bigFive.domains) {
+      expect(domain.level).toMatch(/^(low|medium|high)$/);
+      expect(domain.level).toBe(domain.score < 40 ? 'low' : domain.score < 60 ? 'medium' : 'high');
+    }
   });
 
   it('fills a rationale on every evidence occurrence', () => {

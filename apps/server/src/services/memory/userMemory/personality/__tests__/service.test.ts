@@ -35,7 +35,8 @@ const document = {
     domains: ['O', 'C', 'E', 'A', 'N'].map((domain) => ({
       confidence: 0.7,
       domain,
-      score: 0.6,
+      level: 'high',
+      score: 60,
     })),
     facets: ['O', 'C', 'E', 'A', 'N'].flatMap((domain) =>
       [1, 2, 3, 4, 5, 6].map((index) => ({
@@ -59,12 +60,23 @@ const document = {
   conclusion: 'Example conclusion derived from the supplied conversation.',
   evidence: [],
   mbti: {
-    cognitiveFunctions: ['Se', 'Si', 'Ne', 'Ni', 'Te', 'Ti', 'Fe', 'Fi'].map((fn, index) => ({
+    cognitiveFunctions: (
+      [
+        ['Ni', 5],
+        ['Te', 4.5],
+        ['Fi', 4],
+        ['Se', 3.5],
+        ['Ne', 3],
+        ['Ti', 2.5],
+        ['Fe', 2],
+        ['Si', 1.5],
+      ] as const
+    ).map(([fn, strength], index) => ({
       confidence: 0.7,
       evidence: [],
       function: fn,
       position: index + 1,
-      strength: 0.6,
+      strength,
     })),
     stepIIFacets: [
       'abstract-concrete',

@@ -54,18 +54,15 @@ const FunctionRow = ({
       <Tag
         color={shadow ? undefined : 'blue'}
         size={'small'}
-        style={{ minWidth: 22, justifyContent: 'center' }}
+        style={{ flexShrink: 0, justifyContent: 'center' }}
       >
-        {assessment.position}
+        {positionLabel}
       </Tag>
       <div className={stylex.props(styles.rowLabel).className}>
         <div style={{ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Text strong>{assessment.function}</Text>
           <Text fontSize={12} type={'secondary'}>
             {name}
-          </Text>
-          <Text fontSize={12} type={'secondary'}>
-            · {positionLabel}
           </Text>
         </div>
         <StrengthBar
@@ -181,7 +178,14 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
       </section>
 
       <section className={stylex.props(styles.card).className}>
-        <h3 className={stylex.props(styles.title).className}>{t('personality.mbti.functions')}</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <h3 className={stylex.props(styles.title).className}>
+            {t('personality.mbti.functions')}
+          </h3>
+          <Text fontSize={12} style={{ lineHeight: 1.5 }} type={'secondary'}>
+            {t('personality.mbti.stackPositionNote')}
+          </Text>
+        </div>
 
         <div className={stylex.props(styles.facetList).className}>
           {functions

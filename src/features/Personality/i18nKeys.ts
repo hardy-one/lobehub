@@ -1,6 +1,7 @@
 import type {
   PersonalityBigFiveAspect,
   PersonalityBigFiveDomain,
+  PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
   PersonalityStepIIFacet,
@@ -134,29 +135,32 @@ export const DOMAIN_DESCRIPTION_KEYS = {
   A: {
     high: 'personality.domainDescription.A.high',
     low: 'personality.domainDescription.A.low',
-    mid: 'personality.domainDescription.A.mid',
+    medium: 'personality.domainDescription.A.mid',
   },
   C: {
     high: 'personality.domainDescription.C.high',
     low: 'personality.domainDescription.C.low',
-    mid: 'personality.domainDescription.C.mid',
+    medium: 'personality.domainDescription.C.mid',
   },
   E: {
     high: 'personality.domainDescription.E.high',
     low: 'personality.domainDescription.E.low',
-    mid: 'personality.domainDescription.E.mid',
+    medium: 'personality.domainDescription.E.mid',
   },
   N: {
     high: 'personality.domainDescription.N.high',
     low: 'personality.domainDescription.N.low',
-    mid: 'personality.domainDescription.N.mid',
+    medium: 'personality.domainDescription.N.mid',
   },
   O: {
     high: 'personality.domainDescription.O.high',
     low: 'personality.domainDescription.O.low',
-    mid: 'personality.domainDescription.O.mid',
+    medium: 'personality.domainDescription.O.mid',
   },
-} as const;
+} as const satisfies Record<
+  PersonalityBigFiveDomain,
+  Record<PersonalityBigFiveDomainLevel, string>
+>;
 
 export const ASPECT_KEYS = {
   'A-Compassion': 'personality.aspect.A-Compassion',
@@ -189,11 +193,16 @@ export const POLE_KEYS = {
   T: 'personality.pole.T',
 } as const;
 
+/**
+ * Keyed by the contract's domain level. The shipped locale keys still spell the
+ * middle band `mid`; renaming them would drop every generated locale back to
+ * English until the daily translation run, so the two names meet here.
+ */
 export const LEVEL_KEYS = {
   high: 'personality.level.high',
   low: 'personality.level.low',
-  mid: 'personality.level.mid',
-} as const;
+  medium: 'personality.level.mid',
+} as const satisfies Record<PersonalityBigFiveDomainLevel, string>;
 
 export const STATE_KEYS = {
   persistent: 'personality.state.persistent',

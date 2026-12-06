@@ -1,20 +1,17 @@
 'use client';
 
-import type {
-  PersonalityMbtiType,
-  UserPersonalityCognitiveFunctionAssessment,
-  UserPersonalityDocument,
+import {
+  COGNITIVE_FUNCTION_DESCRIPTIONS,
+  MBTI_TYPE_DESCRIPTIONS,
+  type PersonalityMbtiType,
+  type PersonalityMbtiTypeName,
+  type UserPersonalityCognitiveFunctionAssessment,
+  type UserPersonalityDocument,
 } from '@lobechat/types';
 import { Tag, Text } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import {
-  COGNITIVE_FUNCTION_DESCRIPTIONS,
-  MBTI_TYPE_DESCRIPTIONS,
-  type PersonalityMbtiTypeName,
-} from '@/types/userMemory/personalityDescriptions';
 
 import { DIMENSION_KEYS, FUNCTION_LABEL_KEYS, POLE_KEYS } from '../i18nKeys';
 import { FUNCTION_POSITION_KEYS, getMbtiDimensions, type TraitSelection } from '../model';

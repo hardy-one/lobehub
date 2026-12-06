@@ -1,4 +1,5 @@
 import {
+  PERSONALITY_ASPECT_FACETS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
@@ -22,19 +23,7 @@ export const COGNITIVE_FUNCTION_ORDER: PersonalityCognitiveFunction[] = [
 
 export const BIG_FIVE_ASPECT_ORDER: PersonalityBigFiveAspect[] = [...PERSONALITY_BIG_FIVE_ASPECTS];
 
-/** DeYoung aspects cover three IPIP-NEO facets each; used to aggregate their evidence. */
-export const ASPECT_FACETS: Record<PersonalityBigFiveAspect, PersonalityBigFiveFacet[]> = {
-  'A-Compassion': ['A1', 'A2', 'A3'],
-  'A-Politeness': ['A4', 'A5', 'A6'],
-  'C-Orderliness': ['C1', 'C2', 'C3'],
-  'C-Productivity': ['C4', 'C5', 'C6'],
-  'E-Assertiveness': ['E1', 'E2', 'E3'],
-  'E-Enthusiasm': ['E4', 'E5', 'E6'],
-  'N-Emotionality': ['N1', 'N2', 'N3'],
-  'N-Withdrawal': ['N4', 'N5', 'N6'],
-  'O-Intellect': ['O1', 'O2', 'O5'],
-  'O-OpennessToExperience': ['O3', 'O4', 'O6'],
-};
+export { PERSONALITY_ASPECT_FACETS as ASPECT_FACETS } from '@lobechat/types';
 
 export type MbtiDimensionKey = 'EI' | 'JP' | 'SN' | 'TF';
 
@@ -193,7 +182,7 @@ export const getTraitEvidence = (
   document: UserPersonalityDocument,
   selection: TraitSelection,
 ): TraitEvidence => {
-  const fromFacets = (facets: PersonalityBigFiveFacet[]) =>
+  const fromFacets = (facets: readonly PersonalityBigFiveFacet[]) =>
     facets.flatMap((facet) => {
       const assessment = document.bigFive.facets.find((item) => item.facet === facet);
       return assessment ? assessment.evidence : [];
@@ -224,9 +213,9 @@ export const getTraitEvidence = (
       };
     }
     case 'aspect': {
-      const facets = ASPECT_FACETS[selection.id];
+      const facets = PERSONALITY_ASPECT_FACETS[selection.id];
       return {
-        aggregatedFrom: facets,
+        aggregatedFrom: [...facets],
         items: sortByTime(dedupe(fromFacets(facets))),
       };
     }

@@ -194,6 +194,7 @@ describe('PersonalityInjector', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const profile = createProfile({
       document: createDocument({ conclusion: 'oversized-conclusion '.repeat(500) }),
+      userId: 'user-1',
     });
 
     try {
@@ -227,6 +228,9 @@ describe('PersonalityInjector', () => {
       expect(message).toContain('conclusion=');
       expect(message).toContain('evidence=');
       expect(message).toContain('largest=conclusion');
+      expect(message).toContain('version=7');
+      expect(message).toContain('capturedAt=2026-11-21T08:30:00.000Z');
+      expect(message).toContain('userId=user-1');
       expect(message).toContain('skipped, not trimmed');
     } finally {
       warn.mockRestore();

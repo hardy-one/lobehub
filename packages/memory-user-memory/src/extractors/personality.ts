@@ -1,5 +1,4 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
-import { estimateTextTokens } from '@lobechat/token-estimator';
 import type {
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
@@ -24,8 +23,8 @@ import {
   conclusionStepSchema,
   type MbtiStep,
   mbtiStepSchema,
+  parseUserPersonalityDocument,
   type PersonalityInputIds,
-  UserPersonalityDocumentSchema,
 } from '../schemas/personality';
 import type { PersonalityFunctionStrengths } from '../schemas/personalityStack';
 import { deriveTypeFromStack } from '../schemas/personalityStack';
@@ -45,9 +44,6 @@ const conclusionGenerateObjectSchema = buildGenerateObjectSchema(conclusionStepS
   name: 'personality_conclusion',
   strict: true,
 });
-
-/** Hard ceiling for call C. The same input is retried once, then the round is abandoned. */
-export const PERSONALITY_CONCLUSION_MAX_TOKENS = 200;
 
 type MeasurementEvidence = BigFiveStep['facets'][number]['evidence'][number];
 
@@ -257,6 +253,77 @@ const carriedFunctions = (document: UserPersonalityDocument): MeasuredFunction[]
     function: assessment.function,
     strength: assessment.strength,
   }));
+
+/**
+ * Evidence ids the merged measurement may legally cite: this round's ids plus the ids carried
+ * verbatim from the previous revision. A carried-over path was validated against its own round
+ * when it was written, so its citations stay valid without entering the current round's input.
+ */
+const measurementAllowedIds = (
+  allowed: PersonalityInputIds,
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+): PersonalityInputIds => {
+  const messageIds = new Set(allowed.messageIds);
+  const sourceIds = new Set(allowed.sourceIds);
+
+  for (const item of [
+    ...facets.flatMap((facet) => facet.evidence),
+    ...functions.flatMap((assessment) => assessment.evidence),
+  ]) {
+    for (const id of item.messageIds) messageIds.add(id);
+    for (const id of item.sourceIds) sourceIds.add(id);
+  }
+
+  return { messageIds: [...messageIds], sourceIds: [...sourceIds] };
+};
+
+/** Placeholder required by the document schema while the attribution filter runs before call C. */
+const ATTRIBUTION_PROBE_CONCLUSION = 'Pending conclusion.';
+
+/**
+ * Applies the same user-attribution filter the stored contract enforces and returns the
+ * measurements that survived it. A placeholder conclusion lets the filter run before call C, so a
+ * path with no attributed evidence is detected before the conclusion request is spent.
+ */
+const attributeMeasurements = (
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+  allowedIds: PersonalityInputIds,
+): { facets: MeasuredFacet[]; functions: MeasuredFunction[] } => {
+  const document = parseUserPersonalityDocument(
+    { ...buildDocumentBase(facets, functions), conclusion: ATTRIBUTION_PROBE_CONCLUSION },
+    allowedIds,
+  );
+
+  return {
+    facets: document.bigFive.facets.map(({ confidence, evidence, facet, score }) => ({
+      confidence,
+      evidence,
+      facet,
+      score,
+    })),
+    functions: document.mbti.cognitiveFunctions.map(
+      ({ confidence, evidence, function: functionName, strength }) => ({
+        confidence,
+        evidence,
+        function: functionName,
+        strength,
+      }),
+    ),
+  };
+};
+
+/** Names of the measurement paths that carry no user-attributed evidence after filtering. */
+const emptyEvidencePaths = (
+  facets: MeasuredFacet[],
+  functions: MeasuredFunction[],
+): Array<'bigFive' | 'mbti'> => {
+  const empty: Array<'bigFive' | 'mbti'> = [];
+  if (!facets.some((facet) => facet.evidence.length > 0)) empty.push('bigFive');
+  if (!functions.some((assessment) => assessment.evidence.length > 0)) empty.push('mbti');
+  return empty;
+};
 
 /**
  * Aggregates the merged measurements in code. Aspect, domain, level, type and position are never
@@ -491,18 +558,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     options: PersonalityExtractorOptions,
   ): Promise<string> {
     const messages = this.conclusionMessages(document, options);
-    const first = await this.requestConclusion(messages, options);
-    const firstTokens = estimateTextTokens(first);
-    if (firstTokens <= PERSONALITY_CONCLUSION_MAX_TOKENS) return first;
-
-    const retry = await this.requestConclusion(messages, options);
-    const retryTokens = estimateTextTokens(retry);
-    if (retryTokens <= PERSONALITY_CONCLUSION_MAX_TOKENS) return retry;
-
-    throw new Error(
-      `Personality conclusion exceeded ${PERSONALITY_CONCLUSION_MAX_TOKENS} tokens after one retry ` +
-        `(${firstTokens} then ${retryTokens} tokens).`,
-    );
+    return this.requestConclusion(messages, options);
   }
 
   /**
@@ -547,12 +603,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    const facets = bigFive.ok
+    let facets = bigFive.ok
       ? freshFacets(bigFive.data, resolved.sessionDate)
       : previous
         ? carriedFacets(previous)
         : null;
-    const functions = mbti.ok
+    let functions = mbti.ok
       ? freshFunctions(mbti.data, resolved.sessionDate)
       : previous
         ? carriedFunctions(previous)
@@ -562,14 +618,59 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    const documentBase = buildDocumentBase(facets, functions);
-    const conclusion = await this.conclude(documentBase, resolved);
-    const document = UserPersonalityDocumentSchema.parse({ ...documentBase, conclusion });
-
     const sources: PersonalityExtractionSources = {
       bigFive: bigFive.ok ? 'fresh' : 'carried-over',
       mbti: mbti.ok ? 'fresh' : 'carried-over',
     };
+
+    let attributed = attributeMeasurements(
+      facets,
+      functions,
+      measurementAllowedIds(allowed, facets, functions),
+    );
+    let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+
+    if (emptyPaths.length > 0) {
+      let recovered = false;
+      for (const path of emptyPaths) {
+        if (path === 'bigFive' && sources.bigFive === 'fresh' && previous) {
+          facets = carriedFacets(previous);
+          sources.bigFive = 'carried-over';
+          recovered = true;
+        }
+        if (path === 'mbti' && sources.mbti === 'fresh' && previous) {
+          functions = carriedFunctions(previous);
+          sources.mbti = 'carried-over';
+          recovered = true;
+        }
+      }
+
+      if (!recovered) {
+        throw new Error(
+          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')}.`,
+        );
+      }
+
+      attributed = attributeMeasurements(
+        facets,
+        functions,
+        measurementAllowedIds(allowed, facets, functions),
+      );
+      emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+      if (emptyPaths.length > 0) {
+        throw new Error(
+          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')} ` +
+            'even after falling back to the previous revision.',
+        );
+      }
+    }
+
+    const documentBase = buildDocumentBase(attributed.facets, attributed.functions);
+    const conclusion = await this.conclude(documentBase, resolved);
+    const document = parseUserPersonalityDocument(
+      { ...documentBase, conclusion },
+      measurementAllowedIds(allowed, attributed.facets, attributed.functions),
+    );
 
     const reasoning = [
       `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,

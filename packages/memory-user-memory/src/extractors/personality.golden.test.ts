@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { personalityDocumentFixture } from '../../../types/src/userMemory/__tests__/personality.fixture';
 import {
   buildPersonalityBigFivePrompt,
+  buildPersonalityConclusionPrompt,
   buildPersonalityMbtiPrompt,
   personalityConclusionPrompt,
   personalityPrompt,
@@ -80,12 +81,17 @@ const evidence = (trait: string) => ({
 const bigFiveOutput = (
   args: {
     evidence?: 'empty' | 'foreign' | 'valid';
+    rationale?: (facet: PersonalityBigFiveFacet) => string;
     score?: (facet: PersonalityBigFiveFacet) => number;
   } = {},
 ) => ({
   facets: PERSONALITY_BIG_FIVE_FACETS.map((facet) => {
     const mode = args.evidence ?? 'valid';
-    const item = evidence(`facet ${facet}`);
+    const base = evidence(`facet ${facet}`);
+    const item = {
+      ...base,
+      rationale: args.rationale?.(facet) ?? base.rationale,
+    };
 
     return {
       confidence: 0.6,
@@ -134,10 +140,23 @@ const previousProfile = (): UserPersonalityDocument => {
         ...facet.evidence[0],
         messageIds: [previousMessageId],
         quote: `previous quote for ${facet.facet}`,
+        rationale: `User says the previous quote for ${facet.facet} describes a stable habit.`,
         sourceIds: [previousSourceId],
       },
     ],
     score: 12 + index,
+  }));
+  document.mbti.cognitiveFunctions = document.mbti.cognitiveFunctions.map((assessment) => ({
+    ...assessment,
+    evidence: [
+      {
+        ...assessment.evidence[0],
+        messageIds: [previousMessageId],
+        quote: `previous quote for ${assessment.function}`,
+        rationale: `User says the previous quote for ${assessment.function} describes a stable pattern.`,
+        sourceIds: [previousSourceId],
+      },
+    ],
   }));
   return document;
 };
@@ -215,7 +234,13 @@ describe('personality extraction v3 prompt contract', () => {
       'Begin every rationale with the exact token phrase `User says `',
     );
     expect(personalityConclusionPrompt).toContain('Do NOT restate specific numbers');
-    expect(personalityConclusionPrompt).toContain('at or below 200 tokens');
+    expect(personalityConclusionPrompt).not.toContain('200 tokens');
+    expect(
+      buildPersonalityConclusionPrompt({
+        bigFive: { aspects: [], domains: [], facets: [] },
+        mbti: { cognitiveFunctions: [], type: 'INTJ' },
+      }),
+    ).toContain('Write three to five sentences (at most 300 words)');
     expect(personalityConclusionPrompt).not.toContain('{{ recentMessages }}');
     expect(personalityConclusionPrompt).not.toContain('{{ retrievedContext }}');
   });
@@ -424,34 +449,88 @@ describe('personality extraction v3', () => {
     await expect(extractor.structuredCall(options)).rejects.toThrow(/messageId outside this round/);
   });
 
-  it('retries the conclusion once with the same input and accepts the shorter retry', async () => {
-    const longConclusion = 'pattern '.repeat(600);
-    const shortConclusion = 'User is deliberate and systems-oriented.';
+  it('keeps an assistant-attributed quotation out of the finalized document', async () => {
+    const assistantQuote = 'Assistant: I will double-check every number before shipping.';
     const { runtime, calls } = createRuntime({
-      bigFive: () => bigFiveOutput(),
-      conclusion: [() => ({ conclusion: longConclusion }), () => ({ conclusion: shortConclusion })],
+      bigFive: () => {
+        const output = bigFiveOutput();
+        output.facets[0]!.evidence = [
+          {
+            ...output.facets[0]!.evidence[0]!,
+            quote: assistantQuote,
+            rationale: 'User says the assistant checked every number before shipping.',
+          },
+        ];
+        return output;
+      },
       mbti: () => mbtiOutput(),
     });
     const extractor = extractorFor(runtime);
 
     const result = await extractor.structuredCall(options);
 
-    expect(calls).toHaveLength(4);
-    expect(calls[2]?.messages).toEqual(calls[3]?.messages);
-    expect(calls[2]?.schema).toEqual(calls[3]?.schema);
-    expect(result.document.conclusion).toBe(shortConclusion);
+    const quotes = [
+      ...result.document.bigFive.facets.flatMap((facet) =>
+        facet.evidence.map((item) => item.quote),
+      ),
+      ...result.document.mbti.cognitiveFunctions.flatMap((assessment) =>
+        assessment.evidence.map((item) => item.quote),
+      ),
+    ];
+    expect(quotes).not.toContain(assistantQuote);
+    expect(result.document.bigFive.facets[0]?.evidence).toEqual([]);
+    expect(result.document.bigFive.facets[0]?.confidence).toBeLessThanOrEqual(0.2);
+    expect(calls).toHaveLength(3);
   });
 
-  it('aborts after one conclusion retry that is still over the token ceiling', async () => {
-    const longConclusion = 'pattern '.repeat(600);
+  it('falls back to the previous revision when a fresh path loses all attributed evidence', async () => {
+    const previous = previousProfile();
     const { runtime, calls } = createRuntime({
-      bigFive: () => bigFiveOutput(),
-      conclusion: [() => ({ conclusion: longConclusion }), () => ({ conclusion: longConclusion })],
+      bigFive: () =>
+        bigFiveOutput({
+          rationale: () => 'Assistant says the checking habit was shown in the reply.',
+        }),
       mbti: () => mbtiOutput(),
     });
     const extractor = extractorFor(runtime);
 
-    await expect(extractor.structuredCall(options)).rejects.toThrow(/after one retry/i);
-    expect(calls).toHaveLength(4);
+    const result = await extractor.structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    expect(result.sources).toEqual({ bigFive: 'carried-over', mbti: 'fresh' });
+    expect(result.document.bigFive.facets[0]?.score).toBe(previous.bigFive.facets[0]?.score);
+    expect(result.document.bigFive.facets[0]?.evidence[0]?.quote).toBe('previous quote for O1');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('aborts when a fresh path loses all attributed evidence and no previous revision exists', async () => {
+    const { runtime, calls } = createRuntime({
+      bigFive: () =>
+        bigFiveOutput({
+          rationale: () => 'Assistant says the checking habit was shown in the reply.',
+        }),
+      mbti: () => mbtiOutput(),
+    });
+    const extractor = extractorFor(runtime);
+
+    await expect(extractor.structuredCall(options)).rejects.toThrow(/no user-attributed evidence/i);
+    expect(calls.some((call) => call.schema?.name === 'personality_conclusion')).toBe(false);
+  });
+
+  it('returns a conclusion over 300 words without retrying or throwing', async () => {
+    const longConclusion = Array.from({ length: 400 }, () => 'pattern').join(' ');
+    const { runtime, calls } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      conclusion: [() => ({ conclusion: longConclusion })],
+      mbti: () => mbtiOutput(),
+    });
+    const extractor = extractorFor(runtime);
+
+    const result = await extractor.structuredCall(options);
+
+    expect(calls).toHaveLength(3);
+    expect(result.document.conclusion).toBe(longConclusion);
   });
 });

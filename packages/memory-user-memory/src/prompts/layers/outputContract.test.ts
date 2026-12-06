@@ -4,7 +4,11 @@ import { activityPrompt } from './activity';
 import { contextPrompt } from './context';
 import { experiencePrompt } from './experience';
 import { identityPrompt } from './identity';
-import { personalityConclusionPrompt, personalityPrompt } from './personality';
+import {
+  buildPersonalityConclusionPrompt,
+  personalityConclusionPrompt,
+  personalityPrompt,
+} from './personality';
 import { preferencePrompt } from './preference';
 
 /**
@@ -100,10 +104,17 @@ describe('memory layer prompt output contracts', () => {
       requestsBareArray: /Return (?:an|a JSON) \*{0,2}array/i.test(personalityConclusionPrompt),
     }).toEqual({
       forbidsNumbers: true,
-      hasTokenCeiling: true,
+      hasTokenCeiling: false,
       leaksRecentMessages: false,
       leaksRetrievedContext: false,
       requestsBareArray: false,
     });
+
+    expect(
+      buildPersonalityConclusionPrompt({
+        bigFive: { aspects: [], domains: [], facets: [] },
+        mbti: { cognitiveFunctions: [], type: 'INTJ' },
+      }),
+    ).toContain('Write three to five sentences (at most 300 words)');
   });
 });

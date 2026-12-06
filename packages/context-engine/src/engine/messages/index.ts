@@ -1,5 +1,4 @@
 export type {
-  PersonalityInjectionBudgetDetails,
   PersonalityInjectionRenderResult,
   PersonalityInjectionSection,
   PersonalityInjectionSectionName,

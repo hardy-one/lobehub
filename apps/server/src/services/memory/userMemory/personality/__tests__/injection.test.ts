@@ -9,21 +9,29 @@ import {
   PERSONALITY_INJECTION_FEATURE_FLAG,
 } from '../injection';
 
+const citation = {
+  capturedAt: new Date('2026-11-20T10:00:00.000Z'),
+  messageIds: ['msg-1'],
+  quote: 'I plan first.',
+  rationale: 'User says I plan first.',
+  sourceIds: ['source-1'],
+  traitRef: 'mbti.cognitiveFunctions.Ni',
+  weight: 0.9,
+};
+
 const document: UserPersonalityDocument = {
-  bigFive: { domains: [], facets: [] },
+  // v3 keeps evidence on the trait it supports and the gate reads the facets only.
+  bigFive: {
+    domains: [],
+    facets: [{ confidence: 0.8, evidence: [citation], facet: 'C2', score: 85 }],
+  },
   conclusion: 'A supported conclusion.',
-  evidence: [
-    {
-      capturedAt: new Date('2026-11-20T10:00:00.000Z'),
-      messageIds: ['msg-1'],
-      quote: 'I plan first.',
-      rationale: 'User says I plan first.',
-      sourceIds: ['source-1'],
-      traitRef: 'mbti.cognitiveFunctions.Ni',
-      weight: 0.9,
-    },
-  ],
-  mbti: { cognitiveFunctions: [], stepIIFacets: [], type: 'INTJ' },
+  mbti: {
+    cognitiveFunctions: [
+      { confidence: 0.9, evidence: [citation], function: 'Ni', position: 1, strength: 4.5 },
+    ],
+    type: 'INTJ',
+  },
 };
 
 const profile = {
@@ -62,7 +70,7 @@ describe('loadPersonalityInjectionSnapshot', () => {
     expect(reader.getProfile).not.toHaveBeenCalled();
   });
 
-  it('returns the snapshot when the flag is on and the profile has evidence', async () => {
+  it('returns the snapshot when the flag is on and a facet carries evidence', async () => {
     process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
 
@@ -94,12 +102,19 @@ describe('loadPersonalityInjectionSnapshot', () => {
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('returns undefined when the profile has no evidence', async () => {
+  it('returns undefined when no facet carries evidence', async () => {
     process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = {
-      getProfile: vi
-        .fn()
-        .mockResolvedValue({ ...profile, document: { ...document, evidence: [] } }),
+      getProfile: vi.fn().mockResolvedValue({
+        ...profile,
+        document: {
+          ...document,
+          bigFive: {
+            ...document.bigFive,
+            facets: document.bigFive.facets.map((item) => ({ ...item, evidence: [] })),
+          },
+        },
+      }),
     };
 
     await expect(

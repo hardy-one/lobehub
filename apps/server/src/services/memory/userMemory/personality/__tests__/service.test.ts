@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type * as MemoryUserMemoryModule from '@lobechat/memory-user-memory';
 import { type MemoryExtractionRuntimeOptions } from '@lobechat/memory-user-memory';
+import type { UserPersonalityDocument } from '@lobechat/types';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,31 +12,32 @@ import {
   users,
 } from '@/database/schemas';
 
-import { UserPersonalityExtractionService } from '../service';
+import type { PersonalityExtractionOutcome, PersonalityExtractionSources } from '../service';
+import { describeStoredSource, UserPersonalityExtractionService } from '../service';
 
 const { parseUserPersonalityDocument } =
   await import('../../../../../../../../packages/memory-user-memory/src/schemas/personality');
 
 const configService = await import('@/server/globalConfig/parseMemoryExtractionConfig');
 
-const document = {
+const document: UserPersonalityDocument = {
   bigFive: {
     aspects: [
-      { aspect: 'O-Intellect', confidence: 0.7, score: 0.6 },
-      { aspect: 'O-OpennessToExperience', confidence: 0.7, score: 0.6 },
-      { aspect: 'C-Orderliness', confidence: 0.7, score: 0.6 },
-      { aspect: 'C-Productivity', confidence: 0.7, score: 0.6 },
-      { aspect: 'E-Assertiveness', confidence: 0.7, score: 0.6 },
-      { aspect: 'E-Enthusiasm', confidence: 0.7, score: 0.6 },
-      { aspect: 'A-Compassion', confidence: 0.7, score: 0.6 },
-      { aspect: 'A-Politeness', confidence: 0.7, score: 0.6 },
-      { aspect: 'N-Emotionality', confidence: 0.7, score: 0.6 },
-      { aspect: 'N-Withdrawal', confidence: 0.7, score: 0.6 },
+      { aspect: 'O-Intellect', confidence: 0.7, score: 60 },
+      { aspect: 'O-OpennessToExperience', confidence: 0.7, score: 60 },
+      { aspect: 'C-Orderliness', confidence: 0.7, score: 60 },
+      { aspect: 'C-Productivity', confidence: 0.7, score: 60 },
+      { aspect: 'E-Assertiveness', confidence: 0.7, score: 60 },
+      { aspect: 'E-Enthusiasm', confidence: 0.7, score: 60 },
+      { aspect: 'A-Compassion', confidence: 0.7, score: 60 },
+      { aspect: 'A-Politeness', confidence: 0.7, score: 60 },
+      { aspect: 'N-Emotionality', confidence: 0.7, score: 60 },
+      { aspect: 'N-Withdrawal', confidence: 0.7, score: 60 },
     ],
     domains: ['O', 'C', 'E', 'A', 'N'].map((domain) => ({
       confidence: 0.7,
-      domain,
-      level: 'high',
+      domain: domain as 'O' | 'C' | 'E' | 'A' | 'N',
+      level: 'high' as const,
       score: 60,
     })),
     facets: ['O', 'C', 'E', 'A', 'N'].flatMap((domain) =>
@@ -43,7 +45,7 @@ const document = {
         confidence: 0.7,
         evidence: [
           {
-            capturedAt: '2026-01-15T08:00:00.000Z',
+            capturedAt: new Date('2026-01-15T08:00:00.000Z'),
             messageIds: ['msg-1'],
             quote: 'User says: 我习惯先把边界写清楚再推进。',
             rationale: 'User states that the scope is defined before acting.',
@@ -52,13 +54,12 @@ const document = {
             weight: 1,
           },
         ],
-        facet: `${domain}${index}`,
-        score: 0.6,
+        facet: `${domain}${index}` as UserPersonalityDocument['bigFive']['facets'][number]['facet'],
+        score: 60,
       })),
     ),
   },
   conclusion: 'Example conclusion derived from the supplied conversation.',
-  evidence: [],
   mbti: {
     cognitiveFunctions: (
       [
@@ -78,28 +79,6 @@ const document = {
       position: index + 1,
       strength,
     })),
-    stepIIFacets: [
-      'abstract-concrete',
-      'accommodating-assertive',
-      'act-imagine',
-      'adhoc-systematic',
-      'administrator-entrepreneur',
-      'aggressive-peaceful',
-      'change-excitement-seeking',
-      'compassionate-logical',
-      'compliant-dominant',
-      'considerate-forceful',
-      'controlling-informative',
-      'enjoy-abstract',
-      'enthusiastic-quiet',
-      'exhausting-relaxed',
-      'inclusive-logical',
-      'judicial-intellectual',
-      'leisurely-busy',
-      'literary-technical',
-      'orderly-unrestricted',
-      'reflective-reactive',
-    ].map((pole) => ({ confidence: 0.7, evidence: [], pole, strength: 0.6 })),
     type: 'INTJ',
   },
 };
@@ -110,6 +89,15 @@ const input = {
   sourceIds: ['topic-1'],
 };
 
+const outcomeOf = (
+  overrides: Partial<PersonalityExtractionOutcome> = {},
+): PersonalityExtractionOutcome => ({
+  document,
+  reasoning: document.conclusion,
+  sources: { bigFive: 'fresh', mbti: 'fresh' },
+  ...overrides,
+});
+
 const setupUser = async (userId: string) => {
   const db = await getTestDB();
   await db.delete(users).where(eq(users.id, userId));
@@ -119,6 +107,10 @@ const setupUser = async (userId: string) => {
 
 let extractCalls = 0;
 let extractorOptions: Record<string, unknown> | undefined;
+let extractorHandler: (
+  options?: Record<string, unknown>,
+) => Promise<PersonalityExtractionOutcome> = async () => outcomeOf();
+
 vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) => {
   const original = await importOriginal<typeof MemoryUserMemoryModule>();
 
@@ -126,10 +118,10 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
     ...original,
     parseUserPersonalityDocument: original.parseUserPersonalityDocument,
     PersonalityExtractor: class {
-      async structuredCall(options?: Record<string, unknown>) {
+      async extract(options?: Record<string, unknown>) {
         extractCalls += 1;
         extractorOptions = options;
-        return document;
+        return extractorHandler(options);
       }
     },
   };
@@ -144,6 +136,8 @@ describe('UserPersonalityExtractionService', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     extractCalls = 0;
+    extractorOptions = undefined;
+    extractorHandler = async () => outcomeOf();
   });
 
   it('makes zero LLM calls and zero writes when the flag is disabled', async () => {
@@ -180,7 +174,7 @@ describe('UserPersonalityExtractionService', () => {
     expect(db.transaction).not.toHaveBeenCalled();
   });
 
-  it('feeds the collected material into the extractor', async () => {
+  it('feeds the collected material and the previous document into the extractor', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
       featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
@@ -207,85 +201,183 @@ describe('UserPersonalityExtractionService', () => {
       username: 'User',
     };
 
+    // First round: there is no previous revision to hand over.
     await expect(service.extract(userId, material)).resolves.toMatchObject({
       status: 'persisted',
       version: 1,
     });
-
     expect(extractorOptions).toMatchObject({
-      language: 'zh-CN',
-      messageIds: ['msg-1', 'msg-2'],
-      recentMessages: material.recentMessages,
-      retrievedContexts: material.retrievedContexts,
-      retrievedIdentitiesContext: material.retrievedIdentitiesContext,
-      sessionDate: '2026-01-15T08:00:00.000Z',
-      sourceIds: ['topic-1'],
-      topK: 10,
-      username: 'User',
+      material,
+      previousProfile: null,
     });
+
+    const stored = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+
+    // Second round: the stored document must arrive as the extractor's previous revision.
+    await expect(service.extract(userId, material)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 2,
+    });
+    expect(extractorOptions?.material).toMatchObject(material);
+    expect(extractorOptions?.previousProfile).toEqual(stored?.document);
   });
 
-  it('replays the write transaction when a concurrent first insert wins the unique index', async () => {
+  it('records where each half of the document came from in metadata.sources', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
       featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
     } as any);
-    const userId = 'insert-conflict-user';
-    const realDb = await setupUser(userId);
-    const transaction = vi
-      .fn()
-      .mockRejectedValueOnce(
-        Object.assign(new Error('duplicate key value violates unique constraint'), {
-          code: '23505',
-        }),
-      )
-      .mockImplementationOnce((run: (tx: unknown) => Promise<unknown>) => realDb.transaction(run));
-    const db = {
-      select: vi.fn(() => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) })),
-      transaction,
-    } as any;
+    const userId = 'sources-user';
+    const db = await setupUser(userId);
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
 
-    await expect(service.extract(userId, input)).resolves.toMatchObject({
-      status: 'persisted',
-      version: 1,
+    const first = await service.extract(userId, input);
+    expect(first).toMatchObject({ sources: { bigFive: 'fresh', mbti: 'fresh' } });
+    const afterFirst = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    expect(afterFirst?.metadata).toMatchObject({
+      sources: { bigFive: 'fresh', mbti: 'fresh' },
     });
 
-    expect(transaction).toHaveBeenCalledTimes(2);
-    expect(
-      await realDb.query.userPersonalityProfiles.findMany({
-        where: eq(userPersonalityProfiles.userId, userId),
-      }),
-    ).toHaveLength(1);
+    // Second round: Big Five is measured again, MBTI is carried over from revision 1.
+    extractorHandler = async () =>
+      outcomeOf({ sources: { bigFive: 'fresh', mbti: 'carried-over' } });
+    const second = await service.extract(userId, input);
+
+    expect(second).toMatchObject({
+      previousVersion: 1,
+      sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
+      status: 'persisted',
+      version: 2,
+    });
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    const latestHistory = await db.query.userPersonalityProfileHistories.findFirst({
+      where: eq(userPersonalityProfileHistories.userId, userId),
+      orderBy: (table, { desc }) => [desc(table.nextVersion)],
+    });
+    expect(profile?.metadata).toMatchObject({
+      promptVersion: 'personality-extraction',
+      sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
+    });
+    expect(latestHistory?.metadata).toMatchObject({
+      sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
+    });
   });
-  it('skips a second extraction within 24h', async () => {
+
+  it('abandons the round when another revision landed before the write', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
       featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
     } as any);
-    const userId = 'rate-limit-user';
+    const userId = 'version-conflict-user';
     const db = await setupUser(userId);
-    const runtime = vi.fn(runtimeForTest);
-    const fixedNow = new Date('2026-01-15T12:00:00.000Z');
-    const service = new UserPersonalityExtractionService(db, runtime, () => fixedNow);
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
 
-    const first = await service.extract(userId, input);
-    const second = await service.extract(userId, input);
+    await service.extract(userId, input);
 
-    expect(first).toMatchObject({ status: 'persisted', version: 1 });
-    expect(second).toEqual({ reason: 'within_interval', status: 'skipped' });
-    expect(runtime).toHaveBeenCalledTimes(1);
-    expect(extractCalls).toBe(1);
-    expect(
-      await db.query.userPersonalityProfiles.findMany({
-        where: eq(userPersonalityProfiles.userId, userId),
-      }),
-    ).toHaveLength(1);
+    // Another round finishes while this round is still in its model calls.
+    const competitor: UserPersonalityDocument = {
+      ...document,
+      conclusion: 'Competing round wrote this revision.',
+    };
+    const challenger: UserPersonalityDocument = {
+      ...document,
+      conclusion: 'This round lost the race and must not be stored.',
+    };
+    extractorHandler = async () => {
+      await db
+        .update(userPersonalityProfiles)
+        .set({ document: competitor, version: 2 })
+        .where(eq(userPersonalityProfiles.userId, userId));
+      return outcomeOf({ document: challenger });
+    };
+
+    await expect(service.extract(userId, input)).resolves.toEqual({
+      reason: 'version_conflict',
+      status: 'skipped',
+    });
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    expect(profile?.version).toBe(2);
+    expect(profile?.document.conclusion).toBe(competitor.conclusion);
     expect(
       await db.query.userPersonalityProfileHistories.findMany({
         where: eq(userPersonalityProfileHistories.userId, userId),
       }),
     ).toHaveLength(1);
+  });
+
+  it('persists a document without evidence instead of judging it here', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const userId = 'evidence-free-user';
+    const db = await setupUser(userId);
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+
+    extractorHandler = async () =>
+      outcomeOf({
+        document: {
+          ...document,
+          bigFive: {
+            ...document.bigFive,
+            facets: document.bigFive.facets.map((facet) => ({ ...facet, evidence: [] })),
+          },
+          mbti: {
+            ...document.mbti,
+            cognitiveFunctions: document.mbti.cognitiveFunctions.map((item) => ({
+              ...item,
+              evidence: [],
+            })),
+          },
+        },
+      });
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+    expect(
+      await db.query.userPersonalityProfiles.findMany({
+        where: eq(userPersonalityProfiles.userId, userId),
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('writes nothing when the first extraction throws', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const userId = 'first-round-failure-user';
+    const db = await setupUser(userId);
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+
+    extractorHandler = async () => {
+      throw new Error('both extraction paths failed');
+    };
+
+    await expect(service.extract(userId, input)).rejects.toThrow('both extraction paths failed');
+
+    expect(
+      await db.query.userPersonalityProfiles.findMany({
+        where: eq(userPersonalityProfiles.userId, userId),
+      }),
+    ).toHaveLength(0);
+    expect(
+      await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      }),
+    ).toHaveLength(0);
   });
 
   it('persists one revision and parses the stored document', async () => {
@@ -314,12 +406,13 @@ describe('UserPersonalityExtractionService', () => {
     expect(history).toMatchObject({
       nextVersion: 1,
       previousVersion: null,
+      reasoning: document.conclusion,
       sourceIds: ['topic-1'],
     });
     expect(() => parseUserPersonalityDocument(profile!.document, input)).not.toThrow();
   });
 
-  it('serializes concurrent triggers without skipping versions', async () => {
+  it('lets only one of two concurrent first rounds keep the revision', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
       featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
@@ -339,10 +432,30 @@ describe('UserPersonalityExtractionService', () => {
       where: eq(userPersonalityProfileHistories.userId, userId),
     });
 
-    expect([left.version, right.version].sort()).toEqual([1, 2]);
+    expect([left.status, right.status].sort()).toEqual(['persisted', 'skipped']);
+    expect([left, right].filter((item) => item.status === 'skipped')).toEqual([
+      { reason: 'version_conflict', status: 'skipped' },
+    ]);
     expect(profiles).toHaveLength(1);
-    expect(profiles[0].version).toBe(2);
-    expect(histories.map((item) => item.nextVersion).sort()).toEqual([1, 2]);
-    expect(histories.map((item) => item.previousVersion).sort()).toEqual([1, null]);
+    expect(profiles[0].version).toBe(1);
+    expect(histories.map((item) => item.nextVersion)).toEqual([1]);
+  });
+});
+
+describe('describeStoredSource', () => {
+  it('names the revision a carried-over half came from', () => {
+    expect(describeStoredSource('fresh', null)).toBe('fresh');
+    expect(describeStoredSource('fresh', 3)).toBe('fresh');
+    expect(describeStoredSource('carried-over', 3)).toBe('carried-over:3');
+    expect(() => describeStoredSource('carried-over', null)).toThrow();
+  });
+
+  it('keeps the two source labels independent', () => {
+    const sources: PersonalityExtractionSources = { bigFive: 'fresh', mbti: 'carried-over' };
+
+    expect({
+      bigFive: describeStoredSource(sources.bigFive, 2),
+      mbti: describeStoredSource(sources.mbti, 2),
+    }).toEqual({ bigFive: 'fresh', mbti: 'carried-over:2' });
   });
 });

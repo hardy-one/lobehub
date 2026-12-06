@@ -1,14 +1,13 @@
 import {
+  PERSONALITY_ASPECT_FACETS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
-  PERSONALITY_STEP_II_FACETS,
   type PersonalityBigFiveAspect,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
   type PersonalityBigFiveFacet,
   type PersonalityCognitiveFunction,
-  type PersonalityStepIIFacet,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
 } from '@lobechat/types';
@@ -18,95 +17,13 @@ export const BIG_FIVE_DOMAIN_ORDER: PersonalityBigFiveDomain[] = ['O', 'C', 'E',
 /** Canonical IPIP-NEO facet order, already grouped by domain. */
 export const BIG_FIVE_FACET_ORDER: PersonalityBigFiveFacet[] = [...PERSONALITY_BIG_FIVE_FACETS];
 
-export const STEP_II_ORDER: PersonalityStepIIFacet[] = [...PERSONALITY_STEP_II_FACETS];
-
 export const COGNITIVE_FUNCTION_ORDER: PersonalityCognitiveFunction[] = [
   ...PERSONALITY_COGNITIVE_FUNCTIONS,
 ];
 
 export const BIG_FIVE_ASPECT_ORDER: PersonalityBigFiveAspect[] = [...PERSONALITY_BIG_FIVE_ASPECTS];
 
-/**
- * The 20 Step II entries are stored as `<first pole>-<second pole>` slugs, and the
- * hyphen inside a pole (`change-excitement-seeking`) makes a split unreliable.
- * Keep the pair explicit instead.
- */
-export type StepIIPole =
-  | 'abstract'
-  | 'accommodating'
-  | 'act'
-  | 'adhoc'
-  | 'administrator'
-  | 'aggressive'
-  | 'assertive'
-  | 'busy'
-  | 'change'
-  | 'compassionate'
-  | 'compliant'
-  | 'concrete'
-  | 'considerate'
-  | 'controlling'
-  | 'dominant'
-  | 'enjoy'
-  | 'entrepreneur'
-  | 'enthusiastic'
-  | 'exhausting'
-  | 'excitement-seeking'
-  | 'forceful'
-  | 'imagine'
-  | 'inclusive'
-  | 'informative'
-  | 'intellectual'
-  | 'judicial'
-  | 'leisurely'
-  | 'literary'
-  | 'logical'
-  | 'orderly'
-  | 'peaceful'
-  | 'quiet'
-  | 'reactive'
-  | 'reflective'
-  | 'relaxed'
-  | 'systematic'
-  | 'technical'
-  | 'unrestricted';
-
-export const STEP_II_POLES: Record<PersonalityStepIIFacet, [StepIIPole, StepIIPole]> = {
-  'abstract-concrete': ['abstract', 'concrete'],
-  'accommodating-assertive': ['accommodating', 'assertive'],
-  'act-imagine': ['act', 'imagine'],
-  'adhoc-systematic': ['adhoc', 'systematic'],
-  'administrator-entrepreneur': ['administrator', 'entrepreneur'],
-  'aggressive-peaceful': ['aggressive', 'peaceful'],
-  'change-excitement-seeking': ['change', 'excitement-seeking'],
-  'compassionate-logical': ['compassionate', 'logical'],
-  'compliant-dominant': ['compliant', 'dominant'],
-  'considerate-forceful': ['considerate', 'forceful'],
-  'controlling-informative': ['controlling', 'informative'],
-  'enjoy-abstract': ['enjoy', 'abstract'],
-  'enthusiastic-quiet': ['enthusiastic', 'quiet'],
-  'exhausting-relaxed': ['exhausting', 'relaxed'],
-  'inclusive-logical': ['inclusive', 'logical'],
-  'judicial-intellectual': ['judicial', 'intellectual'],
-  'leisurely-busy': ['leisurely', 'busy'],
-  'literary-technical': ['literary', 'technical'],
-  'orderly-unrestricted': ['orderly', 'unrestricted'],
-  'reflective-reactive': ['reflective', 'reactive'],
-};
-
-/** DeYoung aspects cover three IPIP-NEO facets each; used to aggregate their evidence. */
-export const ASPECT_FACETS: Record<PersonalityBigFiveAspect, PersonalityBigFiveFacet[]> = {
-  'A-Compassion': ['A3', 'A4', 'A6'],
-  'A-Politeness': ['A1', 'A2', 'A5'],
-  'C-Orderliness': ['C1', 'C2', 'C6'],
-  'C-Productivity': ['C3', 'C4', 'C5'],
-  'E-Assertiveness': ['E1', 'E3', 'E5'],
-  'E-Enthusiasm': ['E2', 'E4', 'E6'],
-  'N-Emotionality': ['N1', 'N2', 'N6'],
-  'N-Withdrawal': ['N3', 'N4', 'N5'],
-  'O-Intellect': ['O1', 'O4', 'O5'],
-  'O-OpennessToExperience': ['O2', 'O3', 'O6'],
-};
+export { PERSONALITY_ASPECT_FACETS as ASPECT_FACETS } from '@lobechat/types';
 
 export type MbtiDimensionKey = 'EI' | 'JP' | 'SN' | 'TF';
 
@@ -209,7 +126,7 @@ export const getDomainFacets = (
   domain: PersonalityBigFiveDomain,
 ): PersonalityBigFiveFacet[] => BIG_FIVE_FACET_ORDER.filter((facet) => facet.startsWith(domain));
 
-/** 0–5 function / Step II strength as a 0–100 bar. */
+/** 0–5 function strength as a 0–100 bar. */
 export const strengthToPercent = (strength: number) =>
   Math.max(0, Math.min(100, (strength / 5) * 100));
 
@@ -229,17 +146,8 @@ export const getDomainLevel = (
 ): PersonalityBigFiveDomainLevel | undefined =>
   document.bigFive.domains.find((item) => item.domain === domain)?.level;
 
-export const getStepIILean = (
-  pole: PersonalityStepIIFacet,
-  strength: number,
-): { leaning: StepIIPole; pair: [StepIIPole, StepIIPole] } => {
-  const pair = STEP_II_POLES[pole];
-  return { leaning: strength >= 2.5 ? pair[0] : pair[1], pair };
-};
-
 export type TraitSelection =
   | { id: PersonalityCognitiveFunction; kind: 'function' }
-  | { id: PersonalityStepIIFacet; kind: 'stepII' }
   | { id: PersonalityBigFiveFacet; kind: 'facet' }
   | { id: PersonalityBigFiveDomain; kind: 'domain' }
   | { id: PersonalityBigFiveAspect; kind: 'aspect' }
@@ -274,10 +182,7 @@ export const getTraitEvidence = (
   document: UserPersonalityDocument,
   selection: TraitSelection,
 ): TraitEvidence => {
-  const topLevel = (traitRef: string) =>
-    document.evidence.filter((item) => item.traitRef === traitRef);
-
-  const fromFacets = (facets: PersonalityBigFiveFacet[]) =>
+  const fromFacets = (facets: readonly PersonalityBigFiveFacet[]) =>
     facets.flatMap((facet) => {
       const assessment = document.bigFive.facets.find((item) => item.facet === facet);
       return assessment ? assessment.evidence : [];
@@ -290,33 +195,14 @@ export const getTraitEvidence = (
       );
       return {
         aggregatedFrom: [],
-        items: sortByTime(
-          dedupe([
-            ...(assessment?.evidence ?? []),
-            ...topLevel(`mbti.cognitiveFunctions.${selection.id}`),
-          ]),
-        ),
-      };
-    }
-    case 'stepII': {
-      const assessment = document.mbti.stepIIFacets.find((item) => item.pole === selection.id);
-      return {
-        aggregatedFrom: [],
-        items: sortByTime(
-          dedupe([
-            ...(assessment?.evidence ?? []),
-            ...topLevel(`mbti.stepIIFacets.${selection.id}`),
-          ]),
-        ),
+        items: sortByTime(dedupe(assessment?.evidence ?? [])),
       };
     }
     case 'facet': {
       const assessment = document.bigFive.facets.find((item) => item.facet === selection.id);
       return {
         aggregatedFrom: [],
-        items: sortByTime(
-          dedupe([...(assessment?.evidence ?? []), ...topLevel(`bigFive.facets.${selection.id}`)]),
-        ),
+        items: sortByTime(dedupe(assessment?.evidence ?? [])),
       };
     }
     case 'domain': {
@@ -327,9 +213,9 @@ export const getTraitEvidence = (
       };
     }
     case 'aspect': {
-      const facets = ASPECT_FACETS[selection.id];
+      const facets = PERSONALITY_ASPECT_FACETS[selection.id];
       return {
-        aggregatedFrom: facets,
+        aggregatedFrom: [...facets],
         items: sortByTime(dedupe(fromFacets(facets))),
       };
     }

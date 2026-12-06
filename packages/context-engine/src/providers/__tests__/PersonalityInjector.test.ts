@@ -1,66 +1,116 @@
-import { createHash } from 'node:crypto';
-
-import type { UserPersonalityDocument } from '@lobechat/types';
-import { describe, expect, it, vi } from 'vitest';
+import { estimateTextTokens } from '@lobechat/token-estimator';
+import {
+  BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  MBTI_TYPE_DESCRIPTIONS,
+  type PersonalityBigFiveFacet,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
+import { describe, expect, it } from 'vitest';
 
 import { contextReplayProcessorScope } from '../../engine/messages/contextReplay';
 import { MessagesEngine } from '../../engine/messages/MessagesEngine';
 import type { MessagesEngineParams } from '../../engine/messages/types';
 import {
-  PersonalityInjectionBudgetError,
   PersonalityInjector,
   renderPersonalityInjection,
   type UserPersonalityInjectionSnapshot,
 } from '../PersonalityInjector';
 
-const evidence = (quote: string, weight: number, traitRef: string) => ({
+/** Marker shared by every stored quote, so a render that leaks evidence is easy to catch. */
+const QUOTE_MARKER = 'verbatim-quote-marker';
+
+const evidenceFor = (traitRef: string) => ({
   capturedAt: new Date('2026-11-20T10:00:00.000Z'),
-  messageIds: [`msg-${quote}`],
-  quote,
-  rationale: `User says ${quote}`,
-  sourceIds: [`source-${quote}`],
+  messageIds: ['msg-1'],
+  quote: `${QUOTE_MARKER} for ${traitRef}`,
+  rationale: `The quote shows a behaviour that maps to ${traitRef}.`,
+  sourceIds: ['source-1'],
   traitRef,
-  weight,
+  weight: 0.9,
 });
+
+/**
+ * A real-shaped archive: ESTJ with O67 / C83 / E47 / A76 / N70 and thirty facet scores, taken from a
+ * profile the extractor produced before the v3 contract landed. Scores are measurements, so they are
+ * what the renderer is expected to survive.
+ */
+const FACET_SCORES: Record<PersonalityBigFiveFacet, number> = {
+  O1: 72,
+  O2: 70,
+  O3: 60,
+  O4: 67,
+  O5: 58,
+  O6: 75,
+  C1: 92,
+  C2: 85,
+  C3: 82,
+  C4: 83,
+  C5: 74,
+  C6: 80,
+  E1: 48,
+  E2: 38,
+  E3: 55,
+  E4: 44,
+  E5: 47,
+  E6: 50,
+  A1: 78,
+  A2: 76,
+  A3: 80,
+  A4: 82,
+  A5: 70,
+  A6: 68,
+  N1: 69,
+  N2: 77,
+  N3: 68,
+  N4: 65,
+  N5: 66,
+  N6: 72,
+};
 
 const createDocument = (
   overrides: Partial<UserPersonalityDocument> = {},
 ): UserPersonalityDocument => ({
   bigFive: {
     domains: [
-      { confidence: 0.9, domain: 'O', level: 'high', score: 78 },
-      { confidence: 0.8, domain: 'C', level: 'high', score: 64 },
-      { confidence: 0.7, domain: 'E', level: 'low', score: 35 },
-      { confidence: 0.8, domain: 'A', level: 'medium', score: 52 },
-      { confidence: 0.9, domain: 'N', level: 'low', score: 22 },
+      { confidence: 0.56, domain: 'O', level: 'high', score: 67 },
+      { confidence: 0.78, domain: 'C', level: 'high', score: 83 },
+      { confidence: 0.42, domain: 'E', level: 'medium', score: 47 },
+      { confidence: 0.68, domain: 'A', level: 'high', score: 76 },
+      { confidence: 0.67, domain: 'N', level: 'high', score: 70 },
     ],
-    facets: [],
+    facets: (Object.keys(FACET_SCORES) as PersonalityBigFiveFacet[]).map((facet) => ({
+      confidence: 0.7,
+      evidence: [evidenceFor(`bigFive.facets.${facet}`)],
+      facet,
+      score: FACET_SCORES[facet],
+    })),
   },
   conclusion:
-    'The user consistently prefers planning before acting and keeps a small, deliberate social circle. Their strongest pattern is long-horizon systems thinking, with low need for external validation.',
-  evidence: [
-    evidence('low-weight quote', 0.1, 'bigFive.facets.N1'),
-    evidence('medium quote', 0.5, 'bigFive.facets.C2'),
-    evidence('highest quote', 0.95, 'mbti.cognitiveFunctions.Ni'),
-    evidence('third quote', 0.7, 'mbti.cognitiveFunctions.Te'),
-    evidence('second quote', 0.9, 'mbti.type'),
-    evidence('fourth quote', 0.3, 'bigFive.domains.O'),
-  ],
+    'User 的资料显示，较突出的模式是条理性、计划性与按优先级推进任务，同时表现出对新想法的兴趣、对他人感受的体察，以及较明显的压力反应。认知功能分数中，Te 最高（4.2），Fi 次之（4.1），Si 与 Ti 均为 3.8；这些分数来自有限的工作对话，应视为初步倾向，不能单独确定稳定的人格类型。',
+  // Deliberately out of stack order: the renderer owns the position sort.
   mbti: {
     cognitiveFunctions: [
-      { confidence: 0.8, evidence: [], function: 'Se', position: 8, strength: 1 },
-      { confidence: 0.8, evidence: [], function: 'Ni', position: 1, strength: 5 },
-      { confidence: 0.8, evidence: [], function: 'Te', position: 2, strength: 4 },
-      { confidence: 0.8, evidence: [], function: 'Fi', position: 3, strength: 3 },
-      { confidence: 0.8, evidence: [], function: 'Ne', position: 4, strength: 3 },
-      { confidence: 0.8, evidence: [], function: 'Ti', position: 5, strength: 2 },
-      { confidence: 0.8, evidence: [], function: 'Fe', position: 6, strength: 2 },
-      { confidence: 0.8, evidence: [], function: 'Si', position: 7, strength: 1 },
+      { confidence: 0.48, evidence: [], function: 'Ni', position: 7, strength: 2.8 },
+      { confidence: 0.74, evidence: [], function: 'Ti', position: 5, strength: 3.8 },
+      { confidence: 0.82, evidence: [], function: 'Te', position: 1, strength: 4.2 },
+      { confidence: 0.68, evidence: [], function: 'Fe', position: 8, strength: 3.5 },
+      { confidence: 0.7, evidence: [], function: 'Si', position: 2, strength: 3.8 },
+      { confidence: 0.8, evidence: [], function: 'Fi', position: 4, strength: 4.1 },
+      { confidence: 0.38, evidence: [], function: 'Se', position: 6, strength: 2.2 },
+      { confidence: 0.69, evidence: [], function: 'Ne', position: 3, strength: 3.6 },
     ],
-    stepIIFacets: [],
-    type: 'INTJ',
+    type: 'ESTJ',
   },
   ...overrides,
+});
+
+/** The v3 gate reads the facet evidence only; a profile without it is not an observation. */
+const withoutFacetEvidence = (document: UserPersonalityDocument): UserPersonalityDocument => ({
+  ...document,
+  bigFive: {
+    ...document.bigFive,
+    facets: document.bigFive.facets.map((facet) => ({ ...facet, evidence: [] })),
+  },
 });
 
 const createProfile = (
@@ -100,53 +150,124 @@ const messageText = (content: unknown): string => {
   return '';
 };
 
+const facetLines = (content: string): string[] =>
+  content.split('\n').filter((line) => /^ {2}\S.*: \d+$/.test(line));
+
 describe('PersonalityInjector', () => {
-  it('renders the fixed template and never emits more than five evidence items', () => {
+  it('renders the v3 template: source, MBTI, five domains, thirty facets and the conclusion', () => {
     const rendered = renderPersonalityInjection(createProfile());
 
     expect(rendered).not.toBeNull();
-    const { content, sections, totalTokens } = rendered!;
+    const { content, sections } = rendered!;
+    // The block is a wrapper: one opening tag in the source section, one close at the very end.
+    expect(content.match(/<user_personality /g)).toHaveLength(1);
+    expect(content.trimEnd().endsWith('</user_personality>')).toBe(true);
 
     expect(content).toContain(
       '<user_personality source="人格档案 (personality profile)" capturedAt="2026-11-21T08:30:00.000Z" version="7">',
     );
-    expect(content).toContain('- Type: INTJ');
-    expect(content.indexOf('  1. Ni')).toBeLessThan(content.indexOf('  2. Te'));
-    expect(content.indexOf('  2. Te')).toBeLessThan(content.indexOf('  3. Fi'));
-    expect(content.indexOf('  3. Fi')).toBeLessThan(content.indexOf('  4. Ne'));
-    expect(content.indexOf('  4. Ne')).toBeLessThan(content.indexOf('  5. Ti'));
-    expect(content.indexOf('  5. Ti')).toBeLessThan(content.indexOf('  6. Fe'));
-    expect(content.indexOf('  6. Fe')).toBeLessThan(content.indexOf('  7. Si'));
-    expect(content.indexOf('  7. Si')).toBeLessThan(content.indexOf('  8. Se'));
-    expect(content).toContain('Openness (O): 78/100 — high');
-    expect(content).toContain('Extraversion (E): 35/100 — low');
-    expect(content).toContain('Agreeableness (A): 52/100 — medium');
-    expect(content).toContain(createDocument().conclusion);
+    expect(content).toContain('This is a historical personality snapshot');
 
-    const evidenceLines = content.split('\n').filter((line) => line.startsWith('<evidence'));
-    expect(evidenceLines).toHaveLength(5);
-    expect(evidenceLines[0]).toContain('highest quote');
-    expect(evidenceLines[1]).toContain('second quote');
-    expect(evidenceLines[2]).toContain('third quote');
-    expect(evidenceLines[3]).toContain('medium quote');
-    expect(evidenceLines[4]).toContain('fourth quote');
-    expect(content).not.toContain('low-weight quote');
+    // MBTI: the type, its English description, then the eight functions by position.
+    expect(content).toContain('- Type: ESTJ');
+    expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ);
+    expect(content).toContain('  1. Te (strength 4.2)');
+    expect(content).toContain('  8. Fe (strength 3.5)');
+    for (const position of [1, 2, 3, 4, 5, 6, 7]) {
+      expect(content.indexOf(`  ${position}. `)).toBeLessThan(
+        content.indexOf(`  ${position + 1}. `),
+      );
+    }
+
+    // Big Five: score / 100 — band — description, one line per domain.
+    expect(content).toContain(
+      `- Openness (O): 67/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high}`,
+    );
+    expect(content).toContain(
+      `- Conscientiousness (C): 83/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.C.high}`,
+    );
+    expect(content).toContain(
+      `- Extraversion (E): 47/100 — medium — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.E.medium}`,
+    );
+    expect(content).toContain(
+      `- Agreeableness (A): 76/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.A.high}`,
+    );
+    expect(content).toContain(
+      `- Neuroticism (N): 70/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.N.high}`,
+    );
+
+    // Thirty facets, named and grouped O / C / E / A / N.
+    expect(facetLines(content)).toHaveLength(30);
+    expect(content).toContain('  Self-efficacy: 92');
+    expect(content).toContain('  Vulnerability: 72');
+    const groups = [
+      'O (Openness)',
+      'C (Conscientiousness)',
+      'E (Extraversion)',
+      'A (Agreeableness)',
+      'N (Neuroticism)',
+    ];
+    for (const [index, group] of groups.entries()) {
+      expect(content).toContain(group);
+      if (index > 0) {
+        expect(content.indexOf(groups[index - 1])).toBeLessThan(content.indexOf(group));
+      }
+    }
+
+    expect(content).toContain(createDocument().conclusion);
 
     expect(sections.map((section) => section.name)).toEqual([
       'source',
       'mbti',
       'bigFive',
+      'facets',
       'conclusion',
-      'evidence',
     ]);
-    expect(totalTokens).toBeLessThanOrEqual(800);
-    expect(totalTokens).toBeGreaterThan(0);
   });
 
-  it('returns null when the profile has no evidence', () => {
-    const profile = createProfile({ document: createDocument({ evidence: [] }) });
+  it('renders no evidence at all: no tag, no section, no quote, no rationale', () => {
+    const content = renderPersonalityInjection(createProfile())!.content;
+
+    expect(content).not.toContain('<evidence');
+    expect(content).not.toContain('## Evidence');
+    expect(content).not.toContain(QUOTE_MARKER);
+    expect(content).not.toContain('The quote shows a behaviour');
+    expect(content).not.toContain('bigFive.facets.');
+  });
+
+  /**
+   * The block is not budgeted at render time: its length is bounded where the content is generated,
+   * so the renderer must always emit everything. This fixed upper bound keeps that promise honest —
+   * adding a section, a longer description or a loose conclusion cap pushes CI red.
+   */
+  it('renders the real-shaped ESTJ archive under a fixed upper bound', () => {
+    const rendered = renderPersonalityInjection(createProfile())!;
+    const totalTokens = estimateTextTokens(rendered.content);
+
+    expect(totalTokens).toBeGreaterThanOrEqual(900);
+    expect(totalTokens).toBeLessThan(1300);
+  });
+
+  it('returns null when none of the thirty facets carries evidence', () => {
+    const profile = createProfile({ document: withoutFacetEvidence(createDocument()) });
 
     expect(renderPersonalityInjection(profile)).toBeNull();
+  });
+
+  it('keeps function evidence alone from opening the gate', () => {
+    const base = createDocument();
+    const document = withoutFacetEvidence({
+      ...base,
+      mbti: {
+        ...base.mbti,
+        cognitiveFunctions: base.mbti.cognitiveFunctions.map((item) => ({
+          ...item,
+          evidence: [evidenceFor(`mbti.cognitiveFunctions.${item.function}`)],
+        })),
+      },
+    });
+
+    expect(renderPersonalityInjection(createProfile({ document }))).toBeNull();
   });
 
   it('renders the persisted level verbatim instead of deriving a band from the score', () => {
@@ -154,25 +275,29 @@ describe('PersonalityInjector', () => {
       document: createDocument({
         bigFive: {
           domains: [{ confidence: 0.9, domain: 'O', level: 'low', score: 95 }],
-          facets: [],
+          facets: createDocument().bigFive.facets,
         },
       }),
     });
 
     const content = renderPersonalityInjection(profile)!.content;
 
-    expect(content).toContain('Openness (O): 95/100 — low');
+    expect(content).toContain(
+      `- Openness (O): 95/100 — low — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.low}`,
+    );
     expect(content).not.toContain('95/100 — high');
   });
 
-  it('renders a legacy profile without level and does not backfill a band', async () => {
+  it('renders a legacy profile without level and does not backfill a band or a description', async () => {
     const legacyDomains = createDocument().bigFive.domains.map(({ domain, score, confidence }) => ({
       confidence,
       domain,
       score,
     })) as unknown as UserPersonalityDocument['bigFive']['domains'];
     const profile = createProfile({
-      document: createDocument({ bigFive: { domains: legacyDomains, facets: [] } }),
+      document: createDocument({
+        bigFive: { domains: legacyDomains, facets: createDocument().bigFive.facets },
+      }),
     });
 
     const result = await new MessagesEngine(
@@ -186,135 +311,9 @@ describe('PersonalityInjector', () => {
     const content = messageText(injection?.content);
 
     expect(content).toContain('<user_personality');
-    expect(content).toContain('Openness (O): 78/100');
+    expect(content).toContain('Openness (O): 67/100');
     expect(content).not.toMatch(/\d+\/100 — (high|low|medium)/);
-  });
-
-  it('skips an over-budget profile without failing the request and logs a warn line', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const profile = createProfile({
-      document: createDocument({ conclusion: 'oversized-conclusion '.repeat(500) }),
-      userId: 'user-1',
-    });
-
-    try {
-      const result = await new MessagesEngine(
-        createParams({
-          userMemory: {
-            enabled: true,
-            memories: {
-              contexts: [{ description: 'Works on a compiler', id: 'ctx-1', title: 'work' }],
-              experiences: [],
-              preferences: [],
-            },
-            personality: { enabled: true, profile },
-          },
-        }),
-      ).process();
-      const serialized = JSON.stringify(result.messages);
-
-      expect(serialized).not.toContain('<user_personality');
-      expect(serialized).not.toContain('oversized-conclusion');
-      // Other injectors keep running: skipping personality does not skip the memory block.
-      expect(serialized).toContain('<user_memory>');
-
-      expect(warn).toHaveBeenCalledTimes(1);
-      const [message] = warn.mock.calls[0];
-
-      expect(message).toContain('total=');
-      expect(message).toContain('source=');
-      expect(message).toContain('mbti=');
-      expect(message).toContain('bigFive=');
-      expect(message).toContain('conclusion=');
-      expect(message).toContain('evidence=');
-      expect(message).toContain('largest=conclusion');
-      expect(message).toContain('version=7');
-      expect(message).toContain('capturedAt=2026-11-21T08:30:00.000Z');
-      expect(message).toContain('userId=user-1');
-      expect(message).toContain('skipped, not trimmed');
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('keeps the within-budget payload byte-identical to the pre-fix renderer', () => {
-    const legacyBandProfile = createProfile({
-      document: createDocument({
-        bigFive: {
-          domains: [
-            { confidence: 0.9, domain: 'O', level: 'high', score: 78 },
-            { confidence: 0.8, domain: 'C', level: 'high', score: 64 },
-            { confidence: 0.7, domain: 'E', level: 'low', score: 35 },
-            { confidence: 0.8, domain: 'A', level: 'high', score: 52 },
-            { confidence: 0.9, domain: 'N', level: 'low', score: 22 },
-          ],
-          facets: [],
-        },
-      }),
-    });
-
-    const content = renderPersonalityInjection(legacyBandProfile)!.content;
-
-    expect(createHash('sha256').update(content).digest('hex')).toBe(
-      '2c27a65452b7300499a0ca5b238c2cea905ae0e1bf8bedb881cc12462878f58e',
-    );
-  });
-
-  it('deduplicates repeated quotes and renders them in a stable order', () => {
-    const profile = createProfile({
-      document: createDocument({
-        evidence: [
-          evidence('shared quote one', 1, 'bigFive.facets.A4'),
-          evidence('shared quote one', 1, 'bigFive.facets.A1'),
-          evidence('shared quote two', 1, 'bigFive.facets.A5'),
-          evidence('shared quote two', 1, 'bigFive.facets.A2'),
-          evidence('unique quote three', 1, 'bigFive.facets.A3'),
-          evidence('unique quote four', 0.5, 'bigFive.facets.C1'),
-        ],
-      }),
-    });
-
-    const rendered = renderPersonalityInjection(profile);
-    const content = rendered!.content;
-    const evidenceLines = content.split('\n').filter((line) => line.startsWith('<evidence'));
-    const quotes = evidenceLines.map((line) =>
-      line.replaceAll(/^<evidence[^>]*>|<\/evidence>$/g, ''),
-    );
-
-    expect(evidenceLines).toHaveLength(4);
-    expect(new Set(quotes).size).toBe(quotes.length);
-    expect(quotes).toEqual([
-      'shared quote one',
-      'shared quote two',
-      'unique quote three',
-      'unique quote four',
-    ]);
-    expect(evidenceLines[0]).toContain('traitRef="bigFive.facets.A1"');
-    expect(content).not.toContain('bigFive.facets.A4');
-  });
-
-  it('throws with per-section counts and the largest section instead of trimming', () => {
-    const profile = createProfile({
-      document: createDocument({ conclusion: 'oversized-conclusion '.repeat(500) }),
-    });
-
-    expect(() => renderPersonalityInjection(profile)).toThrow(PersonalityInjectionBudgetError);
-
-    try {
-      renderPersonalityInjection(profile);
-    } catch (error) {
-      const budgetError = error as PersonalityInjectionBudgetError;
-
-      expect(budgetError.message).toContain('exceeds the 800-token budget');
-      expect(budgetError.message).toContain('source=');
-      expect(budgetError.message).toContain('mbti=');
-      expect(budgetError.message).toContain('bigFive=');
-      expect(budgetError.message).toContain('conclusion=');
-      expect(budgetError.message).toContain('evidence=');
-      expect(budgetError.details.largestSection.name).toBe('conclusion');
-      expect(budgetError.message).toContain('Largest section: conclusion');
-      expect(budgetError.message).toContain('not trimmed');
-    }
+    expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high);
   });
 
   it('does not inject when the independent flag is off, even if a profile is present', async () => {
@@ -333,7 +332,7 @@ describe('PersonalityInjector', () => {
         userMemory: {
           personality: {
             enabled: true,
-            profile: createProfile({ document: createDocument({ evidence: [] }) }),
+            profile: createProfile({ document: withoutFacetEvidence(createDocument()) }),
           },
         },
       }),

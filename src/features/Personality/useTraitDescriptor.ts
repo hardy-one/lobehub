@@ -12,9 +12,8 @@ import {
   DOMAIN_KEYS,
   FUNCTION_LABEL_KEYS,
   POLE_KEYS,
-  STEP_II_LABEL_KEYS,
 } from './i18nKeys';
-import { FUNCTION_POSITION_KEYS, type MbtiPole, STEP_II_POLES, type TraitSelection } from './model';
+import { FUNCTION_POSITION_KEYS, type MbtiPole, type TraitSelection } from './model';
 
 export interface TraitDescriptor {
   /** Secondary line: score, strength or the pole pair. */
@@ -50,15 +49,6 @@ export const useTraitDescriptor = (document: UserPersonalityDocument | null) => 
               FUNCTION_POSITION_KEYS[position - 1],
             )} · ${formatStrength(assessment?.strength ?? 0)}`,
             title: selection.id,
-          };
-        }
-        case 'stepII': {
-          const assessment = document?.mbti.stepIIFacets.find((item) => item.pole === selection.id);
-          return {
-            detail: `${STEP_II_POLES[selection.id].join(' – ')} · ${formatStrength(
-              assessment?.strength ?? 0,
-            )}`,
-            title: t(STEP_II_LABEL_KEYS[selection.id]),
           };
         }
         case 'facet': {

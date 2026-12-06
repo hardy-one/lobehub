@@ -214,7 +214,7 @@ export const processTopicsHandler = (context: WorkflowContext<MemoryExtractionPa
         }
 
         // Persona and personality are sibling pipelines on the hourly chain. Each trigger is its
-        // own step and settles independently, so a failed enqueue in one never blocks the other.
+        // own step, caught on its own, so a failed enqueue in one never blocks the other.
         const personaUpdateStepName = `memory:user-memory:users:${userId}`;
         const personaUpdateGuard = await checkGuard(context, WORKFLOW_PATH, {
           response: { processedTopics: 0, processedUsers: 0 },
@@ -231,41 +231,42 @@ export const processTopicsHandler = (context: WorkflowContext<MemoryExtractionPa
           stepName: personalityUpdateStepName,
         });
         if (!personalityUpdateGuard.result) {
-          span.setStatus({ code: SpanStatusCode.OK });
-          return personalityUpdateGuard.response;
+          // A personality guard only skips the personality trigger; persona still runs.
+          log('personality update guard blocked; skipping personality trigger only');
         }
 
-        const [personaUpdateResult, personalityUpdateResult] = await Promise.allSettled([
-          runStep(context, personaUpdateStepName, () =>
+        // NOTICE: These must stay sequential awaits with separate try/catch blocks.
+        // `context.run` throws WorkflowAbort to suspend/replay the workflow; an all-settled
+        // combinator turns that abort into a settled rejection and silently loses it.
+        try {
+          const personaUpdateResult = await runStep(context, personaUpdateStepName, () =>
             MemoryExtractionWorkflowService.triggerPersonaUpdate(userId, payload.baseUrl, {
               extraHeaders: upstashWorkflowExtraHeaders,
               hourlyTaskId: payload.hourlyTaskId,
             }),
-          ),
-          runStep(context, personalityUpdateStepName, () =>
-            MemoryExtractionWorkflowService.triggerPersonalityUpdate(userId, payload.baseUrl, {
-              extraHeaders: upstashWorkflowExtraHeaders,
-              hourlyTaskId: payload.hourlyTaskId,
-            }),
-          ),
-        ]);
-
-        if (personaUpdateResult.status === 'fulfilled') {
-          await appendHourlyWorkflowRunId(
-            payload.hourlyTaskId,
-            personaUpdateResult.value.workflowRunId,
           );
-        } else {
-          log('persona update trigger failed: %O', personaUpdateResult.reason);
+          await appendHourlyWorkflowRunId(payload.hourlyTaskId, personaUpdateResult.workflowRunId);
+        } catch (error) {
+          if (error instanceof WorkflowAbort) throw error;
+          log('persona update trigger failed: %O', error);
         }
 
-        if (personalityUpdateResult.status === 'fulfilled') {
-          await appendHourlyWorkflowRunId(
-            payload.hourlyTaskId,
-            personalityUpdateResult.value.workflowRunId,
-          );
-        } else {
-          log('personality update trigger failed: %O', personalityUpdateResult.reason);
+        if (personalityUpdateGuard.result) {
+          try {
+            const personalityUpdateResult = await runStep(context, personalityUpdateStepName, () =>
+              MemoryExtractionWorkflowService.triggerPersonalityUpdate(userId, payload.baseUrl, {
+                extraHeaders: upstashWorkflowExtraHeaders,
+                hourlyTaskId: payload.hourlyTaskId,
+              }),
+            );
+            await appendHourlyWorkflowRunId(
+              payload.hourlyTaskId,
+              personalityUpdateResult.workflowRunId,
+            );
+          } catch (error) {
+            if (error instanceof WorkflowAbort) throw error;
+            log('personality update trigger failed: %O', error);
+          }
         }
 
         span.setStatus({ code: SpanStatusCode.OK });

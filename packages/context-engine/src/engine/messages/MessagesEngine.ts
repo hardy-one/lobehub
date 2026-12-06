@@ -63,6 +63,7 @@ import {
   KnowledgeInjector,
   LocalSystemToolSnapshotInjector,
   ModelInfoProvider,
+  PersonalityInjector,
   PlanInjector,
   ProjectContextInjector,
   ProjectInstructionsInjector,
@@ -249,6 +250,9 @@ export class MessagesEngine {
     const isGroupContextEnabled =
       isAgentGroupEnabled || !!agentGroup?.currentAgentId || !!agentGroup?.members;
     const isUserMemoryEnabled = !!(userMemory?.enabled && userMemory?.memories);
+    const isUserPersonalityEnabled = !!(
+      userMemory?.personality?.enabled && userMemory.personality.profile
+    );
     const hasSelectedSkills = (selectedSkills?.length ?? 0) > 0;
     const hasSelectedTools = (selectedTools?.length ?? 0) > 0;
 
@@ -464,6 +468,11 @@ export class MessagesEngine {
 
       // User memory
       new UserMemoryInjector({ ...userMemory, enabled: isUserMemoryEnabled }),
+      // Persisted personality profile (historical snapshot, independent feature flag)
+      new PersonalityInjector({
+        ...userMemory?.personality,
+        enabled: isUserPersonalityEnabled,
+      }),
       // Operation-scoped learned expertise (captured once and reused verbatim across steps)
       new ExpertiseContextInjector({
         enabled: this.params.enableExpertise,

@@ -27,6 +27,7 @@ const sessionProviders = new Set([
   'SkillContextProvider',
   'ToolSystemRoleProvider',
   'UserMemoryInjector',
+  'PersonalityInjector',
   'KnowledgeInjector',
   'AgentDocumentContextInjector',
   'AgentDocumentMessageInjector',

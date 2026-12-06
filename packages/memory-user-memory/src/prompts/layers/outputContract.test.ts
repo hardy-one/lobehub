@@ -4,7 +4,7 @@ import { activityPrompt } from './activity';
 import { contextPrompt } from './context';
 import { experiencePrompt } from './experience';
 import { identityPrompt } from './identity';
-import { personalityPrompt } from './personality';
+import { personalityConclusionPrompt, personalityPrompt } from './personality';
 import { preferencePrompt } from './preference';
 
 /**
@@ -59,13 +59,15 @@ describe('memory layer prompt output contracts', () => {
 
   /**
    * @example
-   * The personality prompt returns one object with step1/step2/document, not a bare array.
+   * The measurement prompt asks for one call's raw items, not a wrapped step/document object.
    */
-  it('matches the personality two-step object schema', () => {
+  it('matches the personality three-call contract', () => {
     expect({
-      hasStepOneKey: personalityPrompt.includes('`step1`'),
-      hasStepTwoKey: personalityPrompt.includes('`step2`'),
-      hasDocumentKey: personalityPrompt.includes('`document`'),
+      hasBigFiveCall: personalityPrompt.includes('Call A — Big Five facet measurement'),
+      hasMbtiCall: personalityPrompt.includes('Call B — cognitive-function measurement'),
+      forbidsDerivedOutput: personalityPrompt.includes(
+        'Never output any of those aggregate values',
+      ),
       requestsBareArray: /Return (?:an|a JSON) \*{0,2}array/i.test(personalityPrompt),
       hasNameHandling: personalityPrompt.includes('## Name Handling and Neutrality'),
       hasSecurity: personalityPrompt.includes('## Security Considerations'),
@@ -73,15 +75,35 @@ describe('memory layer prompt output contracts', () => {
       hasStrictSchema: personalityPrompt.includes('must pass validation against a strict schema'),
       hasAvailableCategories: personalityPrompt.includes('{{ availableCategories }}'),
     }).toEqual({
-      hasStepOneKey: true,
-      hasStepTwoKey: true,
-      hasDocumentKey: true,
+      hasBigFiveCall: true,
+      hasMbtiCall: true,
+      forbidsDerivedOutput: true,
       requestsBareArray: false,
       hasNameHandling: true,
       hasSecurity: true,
       hasFinalInstructions: true,
       hasStrictSchema: true,
       hasAvailableCategories: true,
+    });
+  });
+
+  /**
+   * @example
+   * Call C reads the merged measurement only, so its prompt carries no conversation placeholder.
+   */
+  it('keeps the personality conclusion prompt off the raw conversation', () => {
+    expect({
+      forbidsNumbers: personalityConclusionPrompt.includes('Do NOT restate specific numbers'),
+      hasTokenCeiling: personalityConclusionPrompt.includes('200 tokens'),
+      leaksRecentMessages: personalityConclusionPrompt.includes('{{ recentMessages }}'),
+      leaksRetrievedContext: personalityConclusionPrompt.includes('{{ retrievedContext }}'),
+      requestsBareArray: /Return (?:an|a JSON) \*{0,2}array/i.test(personalityConclusionPrompt),
+    }).toEqual({
+      forbidsNumbers: true,
+      hasTokenCeiling: true,
+      leaksRecentMessages: false,
+      leaksRetrievedContext: false,
+      requestsBareArray: false,
     });
   });
 });

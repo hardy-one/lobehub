@@ -69,9 +69,19 @@ describe('loadPersonalityInjectionSnapshot', () => {
     await expect(loadPersonalityInjectionSnapshot(db, 'user-1', { reader })).resolves.toEqual({
       capturedAt: profile.capturedAt,
       document,
+      userId: 'user-1',
       version: 7,
     });
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the requested user when the profile row has no userId', async () => {
+    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
+    const reader = { getProfile: vi.fn().mockResolvedValue({ ...profile, userId: null }) };
+
+    await expect(loadPersonalityInjectionSnapshot(db, 'user-1', { reader })).resolves.toMatchObject(
+      { userId: 'user-1' },
+    );
   });
 
   it('returns undefined when the profile is missing', async () => {

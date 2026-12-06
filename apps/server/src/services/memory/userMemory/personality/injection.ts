@@ -48,6 +48,7 @@ export const loadPersonalityInjectionSnapshot = async (
   return {
     capturedAt: profile.capturedAt,
     document: profile.document,
+    userId: profile.userId ?? userId,
     version: profile.version,
   };
 };

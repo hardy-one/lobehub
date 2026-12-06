@@ -17,14 +17,6 @@ import { type PipelineContext, type ProcessorOptions } from '../types';
 
 const log = debug('context-engine:provider:PersonalityInjector');
 
-/**
- * Hard ceiling for the rendered block. The v3 render sends measurements and the conclusion only:
- * the type with its description, eight function strengths with their descriptions, five domain
- * scores with band and description, thirty facet scores and the conclusion. It never sends evidence,
- * so a complete profile lands around 1.1k tokens.
- */
-export const PERSONALITY_INJECTION_MAX_TOKENS = 1200;
-
 const BIG_FIVE_DOMAIN_LABELS = {
   A: 'Agreeableness',
   C: 'Conscientiousness',
@@ -45,11 +37,6 @@ export interface UserPersonalityInjectionSnapshot {
 
 export interface UserPersonalityConfig {
   enabled?: boolean;
-  /**
-   * Hard ceiling for the rendered block. Exceeding it skips the whole block and logs a warning;
-   * content is never trimmed.
-   */
-  maxTokens?: number;
   profile?: UserPersonalityInjectionSnapshot;
 }
 
@@ -65,31 +52,6 @@ export interface PersonalityInjectionRenderResult {
   content: string;
   sections: PersonalityInjectionSection[];
   totalTokens: number;
-}
-
-export interface PersonalityInjectionBudgetDetails {
-  largestSection: PersonalityInjectionSection;
-  maxTokens: number;
-  sections: PersonalityInjectionSection[];
-  totalTokens: number;
-}
-
-export class PersonalityInjectionBudgetError extends Error {
-  readonly code = 'PERSONALITY_INJECTION_BUDGET_EXCEEDED';
-
-  constructor(readonly details: PersonalityInjectionBudgetDetails) {
-    const counts = details.sections
-      .map((section) => `${section.name}=${section.tokens}`)
-      .join(', ');
-
-    super(
-      `Personality injection exceeds the ${details.maxTokens}-token budget ` +
-        `(${details.totalTokens} tokens). Per-section tokens: ${counts}. ` +
-        `Largest section: ${details.largestSection.name} (${details.largestSection.tokens} tokens). ` +
-        'The block is not trimmed; shorten the source profile instead.',
-    );
-    this.name = 'PersonalityInjectionBudgetError';
-  }
 }
 
 const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt']): string => {
@@ -219,17 +181,16 @@ const buildSections = (profile: UserPersonalityInjectionSnapshot): RenderedSecti
 };
 
 /**
- * Render the persisted personality profile with a fixed template. Every section is always emitted
- * in full; the caller decides whether the total fits its budget. Evidence is never rendered, only
- * the measurements it supports.
+ * Render the persisted personality profile with a fixed template. The block length is bounded where
+ * the content is generated — the conclusion is capped at 200 tokens and every other section is a
+ * fixed-size measurement list — so the whole block is always emitted, never dropped or trimmed.
+ * Evidence is never rendered, only the measurements it supports.
  */
 export const renderPersonalityInjection = (
   profile: UserPersonalityInjectionSnapshot,
-  options: { maxTokens?: number } = {},
 ): PersonalityInjectionRenderResult | null => {
   if (!hasPersonalityEvidence(profile.document)) return null;
 
-  const maxTokens = options.maxTokens ?? PERSONALITY_INJECTION_MAX_TOKENS;
   const rendered = buildSections(profile);
   // The opening tag in the source section wraps the whole block, so the close must be emitted even
   // though no section renders anymore (the old evidence section used to carry it).
@@ -242,37 +203,21 @@ export const renderPersonalityInjection = (
   }));
   const totalTokens = estimateTextTokens(content);
 
-  if (totalTokens > maxTokens) {
-    const largestSection = sections.reduce((largest, section) =>
-      section.tokens > largest.tokens ? section : largest,
-    );
-
-    throw new PersonalityInjectionBudgetError({
-      largestSection,
-      maxTokens,
-      sections,
-      totalTokens,
-    });
-  }
-
   return { content, sections, totalTokens };
 };
 
 /**
  * Injects the persisted personality profile as a separate historical-snapshot block after user
- * memories. It never trims: an oversized profile is skipped as a whole so the request can proceed.
+ * memories. Its length is bounded where the content is generated, so it is always emitted in full.
  */
 export class PersonalityInjector extends BaseFirstUserContentProvider {
   readonly name = 'PersonalityInjector';
-
-  private readonly logger?: ProcessorOptions['logger'];
 
   constructor(
     private config: UserPersonalityConfig,
     options: ProcessorOptions = {},
   ) {
     super(options);
-    this.logger = options.logger;
   }
 
   protected buildContent(_context: PipelineContext): string | null {
@@ -281,47 +226,15 @@ export class PersonalityInjector extends BaseFirstUserContentProvider {
     const { profile } = this.config;
     if (!profile || !hasPersonalityEvidence(profile.document)) return null;
 
-    try {
-      const rendered = renderPersonalityInjection(profile, { maxTokens: this.config.maxTokens });
-      if (!rendered) return null;
+    const rendered = renderPersonalityInjection(profile);
+    if (!rendered) return null;
 
-      log(
-        'Personality snapshot prepared: version=%d, tokens=%d',
-        profile.version,
-        rendered.totalTokens,
-      );
+    log(
+      'Personality snapshot prepared: version=%d, tokens=%d',
+      profile.version,
+      rendered.totalTokens,
+    );
 
-      return rendered.content;
-    } catch (error) {
-      // A historical profile can outgrow the budget after extraction rules change. Skipping the
-      // block keeps every request working; trimming it here would silently drop measurements.
-      if (!(error instanceof PersonalityInjectionBudgetError)) throw error;
-
-      this.warnBudgetExceeded(error.details, profile);
-      return null;
-    }
-  }
-
-  private warnBudgetExceeded(
-    details: PersonalityInjectionBudgetDetails,
-    profile: UserPersonalityInjectionSnapshot,
-  ): void {
-    const perSection = details.sections
-      .map((section) => `${section.name}=${section.tokens} tokens`)
-      .join(', ');
-    const message =
-      `skipped personality injection (version=${profile.version}, ` +
-      `capturedAt=${formatCapturedAt(profile.capturedAt)}, userId=${profile.userId ?? 'unknown'}): ` +
-      `the rendered block exceeds the ${details.maxTokens}-token ` +
-      `budget (total=${details.totalTokens} tokens; per-section ${perSection}; ` +
-      `largest=${details.largestSection.name}:${details.largestSection.tokens} tokens). ` +
-      'The whole block was skipped, not trimmed.';
-
-    if (this.logger) {
-      this.logger(message, 'warn');
-      return;
-    }
-
-    console.warn(`[PersonalityInjector] ${message}`);
+    return rendered.content;
   }
 }

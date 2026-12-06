@@ -173,15 +173,6 @@ const evidenceSchema = z.object({
 }) satisfies z.ZodType<UserPersonalityEvidence>;
 
 /**
- * Model-facing mirror of `evidenceSchema`: the same fields and constraints, but with the
- * timestamp as an ISO date-time string so the shape can be converted to JSON Schema for
- * structured generation. Runtime parsing still uses `evidenceSchema` above.
- */
-const evidenceInputSchema = evidenceSchema.extend({
-  capturedAt: z.string().datetime(),
-});
-
-/**
  * A rationale that does not attribute the quotation to User cannot prove that a
  * task instruction, system prompt or assistant reply was not mistaken for User's
  * own words. Such evidence is removed without changing the stored evidence type.
@@ -329,11 +320,6 @@ const assessmentShape = {
   confidence: boundedNumber(1),
   evidence: z.array(evidenceSchema),
   strength: boundedNumber(5),
-};
-
-const assessmentInputShape = {
-  ...assessmentShape,
-  evidence: z.array(evidenceInputSchema),
 };
 
 /**
@@ -515,177 +501,6 @@ const documentSchema = z.object({
     .superRefine(validateMbtiStack),
 }) satisfies z.ZodType<UserPersonalityDocument>;
 
-/** Model-facing mirror of `documentSchema` for strict structured generation. */
-const documentInputSchema = z.object({
-  bigFive: z.object({
-    aspects: z
-      .array(
-        z.object({
-          aspect: bigFiveAspect,
-          confidence: boundedNumber(1),
-          score: boundedNumber(100),
-        }),
-      )
-      .min(10)
-      .superRefine((aspects, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_ASPECTS,
-          'aspects.aspect',
-          aspects.map((item) => item.aspect),
-          ctx,
-        );
-      }),
-    domains: z
-      .array(
-        z.object({
-          confidence: boundedNumber(1),
-          domain: z.enum(['O', 'C', 'E', 'A', 'N']),
-          level: domainLevel,
-          score: boundedNumber(100),
-        }),
-      )
-      .min(5)
-      .superRefine((domains, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_DOMAINS,
-          'bigFive.domains.domain',
-          domains.map((item) => item.domain),
-          ctx,
-        );
-        for (const item of domains) {
-          const expected = describeDomainLevel(item.score);
-          if (item.level !== expected) {
-            ctx.addIssue({
-              code: 'custom',
-              message: `Domain ${item.domain} level ${item.level} does not match score ${item.score} (expected ${expected}).`,
-            });
-          }
-        }
-      }),
-    facets: z
-      .array(
-        z.object({
-          confidence: boundedNumber(1),
-          evidence: z.array(evidenceInputSchema),
-          facet: bigFiveFacet,
-          score: boundedNumber(100),
-        }),
-      )
-      .min(30)
-      .superRefine((facets, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_FACETS,
-          'bigFive.facets.facet',
-          facets.map((item) => item.facet),
-          ctx,
-        );
-      }),
-  }),
-  conclusion: NonEmptyString,
-  mbti: z
-    .object({
-      cognitiveFunctions: z
-        .array(
-          z.object({
-            ...assessmentInputShape,
-            function: cognitiveFunction,
-            position: z.number().int().min(1).max(8),
-          }),
-        )
-        .min(8)
-        .superRefine((functions, ctx) => {
-          exactKeySet(
-            PERSONALITY_COGNITIVE_FUNCTIONS,
-            'mbti.cognitiveFunctions.function',
-            functions.map((item) => item.function),
-            ctx,
-          );
-        }),
-      type: z.enum([
-        'INTJ',
-        'INTP',
-        'ENTJ',
-        'ENTP',
-        'INFJ',
-        'INFP',
-        'ENFJ',
-        'ENFP',
-        'ISTJ',
-        'ISFJ',
-        'ESTJ',
-        'ESFJ',
-        'ISTP',
-        'ISFP',
-        'ESTP',
-        'ESFP',
-      ]),
-    })
-    .superRefine(validateMbtiStack),
-});
-
-/**
- * Step 2 contract: aggregation only. Evidence is produced in Step 1 and inherited per trait;
- * the MBTI type, cognitive-function strengths and positions are derived from Step 1 by the
- * extractor, so Step 2 must not (and cannot) generate them independently.
- */
-export const personalitySynthesisDocumentSchema = z.object({
-  bigFive: z.object({
-    aspects: z
-      .array(
-        z.object({
-          aspect: bigFiveAspect,
-          confidence: boundedNumber(1),
-          score: boundedNumber(100),
-        }),
-      )
-      .min(10)
-      .superRefine((aspects, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_ASPECTS,
-          'aspects.aspect',
-          aspects.map((item) => item.aspect),
-          ctx,
-        );
-      }),
-    domains: z
-      .array(
-        z.object({
-          confidence: boundedNumber(1),
-          domain: z.enum(['O', 'C', 'E', 'A', 'N']),
-          score: boundedNumber(100),
-        }),
-      )
-      .min(5)
-      .superRefine((domains, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_DOMAINS,
-          'bigFive.domains.domain',
-          domains.map((item) => item.domain),
-          ctx,
-        );
-      }),
-    facets: z
-      .array(
-        z.object({
-          confidence: boundedNumber(1),
-          facet: bigFiveFacet,
-          score: boundedNumber(100),
-        }),
-      )
-      .min(30)
-      .superRefine((facets, ctx) => {
-        exactKeySet(
-          PERSONALITY_BIG_FIVE_FACETS,
-          'bigFive.facets.facet',
-          facets.map((item) => item.facet),
-          ctx,
-        );
-      }),
-  }),
-});
-
-export type PersonalitySynthesisDocument = z.infer<typeof personalitySynthesisDocumentSchema>;
-
 export interface PersonalityInputIds {
   messageIds: readonly string[];
   sourceIds: readonly string[];
@@ -755,9 +570,6 @@ const requireUserAttribution = (document: UserPersonalityDocument): UserPersonal
  * IDs that were actually supplied in this extraction round.
  */
 export const UserPersonalityDocumentSchema = documentSchema;
-export { documentInputSchema as PersonalityDocumentSchema };
-
-export type ExtractedPersonalityDocument = z.infer<typeof documentSchema>;
 
 export const parseUserPersonalityDocument = (
   value: unknown,

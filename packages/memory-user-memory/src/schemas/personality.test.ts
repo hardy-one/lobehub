@@ -10,7 +10,6 @@ import {
   computeDerivedValues,
   describeDomainLevel,
   type PersonalityCognitiveFunctionMeasurement,
-  personalitySynthesisDocumentSchema,
   UserPersonalityDocumentSchema,
 } from './personality';
 
@@ -61,11 +60,6 @@ describe('Big Five domain level schema', () => {
     expect(
       result.error?.issues.some((issue) => issue.message.includes('does not match score')),
     ).toBe(true);
-  });
-
-  it('keeps level out of the Step 2 synthesis contract', () => {
-    const domains = personalitySynthesisDocumentSchema.shape.bigFive.shape.domains.element.shape;
-    expect(Object.keys(domains)).not.toContain('level');
   });
 });
 

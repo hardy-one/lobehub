@@ -94,6 +94,7 @@ describe('extract module surface', () => {
       'triggerHourly',
       'triggerHourlyTracked',
       'triggerPersonaUpdate',
+      'triggerPersonalityUpdate',
       'triggerProcessTopic',
       'triggerProcessTopics',
       'triggerProcessUserTopics',

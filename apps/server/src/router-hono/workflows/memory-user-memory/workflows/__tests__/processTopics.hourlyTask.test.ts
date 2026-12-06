@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   appendUserMemoryWorkflowRunIds: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
   triggerPersonaUpdate: vi.fn(),
+  triggerPersonalityUpdate: vi.fn(),
   triggerProcessTopic: vi.fn(),
 }));
 
@@ -40,6 +41,7 @@ vi.mock('@/server/services/memory/userMemory/extract', () => ({
   buildWorkflowPayloadInput: (payload: unknown) => payload,
   MemoryExtractionWorkflowService: {
     triggerPersonaUpdate: mocks.triggerPersonaUpdate,
+    triggerPersonalityUpdate: mocks.triggerPersonalityUpdate,
     triggerProcessTopic: mocks.triggerProcessTopic,
   },
   normalizeMemoryExtractionPayload: (payload: Record<string, unknown>) => ({
@@ -91,6 +93,7 @@ describe('processTopicsHandler hourly task behavior', () => {
     mocks.appendUserMemoryWorkflowRunIds.mockResolvedValue(undefined);
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
     mocks.triggerPersonaUpdate.mockResolvedValue({ workflowRunId: 'persona-update-run' });
+    mocks.triggerPersonalityUpdate.mockResolvedValue({ workflowRunId: 'personality-update-run' });
     mocks.triggerProcessTopic.mockResolvedValue({ workflowRunId: 'process-topic-run' });
   });
 
@@ -164,6 +167,14 @@ describe('processTopicsHandler hourly task behavior', () => {
       '00000000-0000-4000-8000-000000000001',
       ['persona-update-run'],
     );
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledWith('u1', 'https://app.example.com', {
+      extraHeaders: {},
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+    });
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
   });
 
   it('fans out without the retired experience layer', async () => {
@@ -230,5 +241,36 @@ describe('processTopicsHandler hourly task behavior', () => {
     });
     expect(mocks.triggerProcessTopic).not.toHaveBeenCalled();
     expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps both sibling triggers independent when one enqueue fails', async () => {
+    mocks.triggerPersonaUpdate.mockRejectedValue(new Error('persona queue unavailable'));
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toMatchObject({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledWith('u1', 'https://app.example.com', {
+      extraHeaders: {},
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+    });
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
+    expect(mocks.appendUserMemoryWorkflowRunIds).not.toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['persona-update-run'],
+    );
   });
 });

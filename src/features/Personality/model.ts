@@ -24,16 +24,16 @@ export const BIG_FIVE_ASPECT_ORDER: PersonalityBigFiveAspect[] = [...PERSONALITY
 
 /** DeYoung aspects cover three IPIP-NEO facets each; used to aggregate their evidence. */
 export const ASPECT_FACETS: Record<PersonalityBigFiveAspect, PersonalityBigFiveFacet[]> = {
-  'A-Compassion': ['A3', 'A4', 'A6'],
-  'A-Politeness': ['A1', 'A2', 'A5'],
-  'C-Orderliness': ['C1', 'C2', 'C6'],
-  'C-Productivity': ['C3', 'C4', 'C5'],
-  'E-Assertiveness': ['E1', 'E3', 'E5'],
-  'E-Enthusiasm': ['E2', 'E4', 'E6'],
-  'N-Emotionality': ['N1', 'N2', 'N6'],
-  'N-Withdrawal': ['N3', 'N4', 'N5'],
-  'O-Intellect': ['O1', 'O4', 'O5'],
-  'O-OpennessToExperience': ['O2', 'O3', 'O6'],
+  'A-Compassion': ['A1', 'A2', 'A3'],
+  'A-Politeness': ['A4', 'A5', 'A6'],
+  'C-Orderliness': ['C1', 'C2', 'C3'],
+  'C-Productivity': ['C4', 'C5', 'C6'],
+  'E-Assertiveness': ['E1', 'E2', 'E3'],
+  'E-Enthusiasm': ['E4', 'E5', 'E6'],
+  'N-Emotionality': ['N1', 'N2', 'N3'],
+  'N-Withdrawal': ['N4', 'N5', 'N6'],
+  'O-Intellect': ['O1', 'O2', 'O5'],
+  'O-OpennessToExperience': ['O3', 'O4', 'O6'],
 };
 
 export type MbtiDimensionKey = 'EI' | 'JP' | 'SN' | 'TF';

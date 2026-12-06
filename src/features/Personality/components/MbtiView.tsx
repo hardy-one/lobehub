@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  PersonalityMbtiType,
   UserPersonalityCognitiveFunctionAssessment,
   UserPersonalityDocument,
 } from '@lobechat/types';
@@ -8,6 +9,12 @@ import { Tag, Text } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import {
+  COGNITIVE_FUNCTION_DESCRIPTIONS,
+  MBTI_TYPE_DESCRIPTIONS,
+  type PersonalityMbtiTypeName,
+} from '@/types/userMemory/personalityDescriptions';
 
 import { DIMENSION_KEYS, FUNCTION_LABEL_KEYS, POLE_KEYS } from '../i18nKeys';
 import { FUNCTION_POSITION_KEYS, getMbtiDimensions, type TraitSelection } from '../model';
@@ -18,6 +25,11 @@ interface MbtiViewProps {
   document: UserPersonalityDocument;
   onSelect: (selection: TraitSelection) => void;
 }
+
+const getMbtiTypeDescription = (type: PersonalityMbtiType): string | undefined =>
+  Object.hasOwn(MBTI_TYPE_DESCRIPTIONS, type)
+    ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName]
+    : undefined;
 
 const FunctionRow = ({
   assessment,
@@ -52,6 +64,9 @@ const FunctionRow = ({
             {name}
           </Text>
         </div>
+        <Text fontSize={12} type={'secondary'}>
+          {COGNITIVE_FUNCTION_DESCRIPTIONS[assessment.function]}
+        </Text>
         <StrengthBar
           label={`${assessment.function} ${assessment.strength.toFixed(1)}`}
           percent={(assessment.strength / 5) * 100}
@@ -73,12 +88,20 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
   );
 
   const dimensions = useMemo(() => getMbtiDimensions(document), [document]);
+  const typeDescription = getMbtiTypeDescription(document.mbti.type);
 
   return (
     <>
       <section className={stylex.props(styles.card).className}>
         <div className={stylex.props(styles.hero).className}>
-          <div className={stylex.props(styles.typeLetters).className}>{document.mbti.type}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className={stylex.props(styles.typeLetters).className}>{document.mbti.type}</div>
+            {typeDescription && (
+              <Text fontSize={13} style={{ lineHeight: 1.6 }} type={'secondary'}>
+                {typeDescription}
+              </Text>
+            )}
+          </div>
         </div>
 
         <div className={stylex.props(styles.dimensionGrid).className}>

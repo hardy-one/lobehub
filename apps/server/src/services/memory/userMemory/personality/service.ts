@@ -12,7 +12,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
-const PROMPT_VERSION = 'personality-extraction-v3';
+const PROMPT_VERSION = 'personality-extraction';
 
 export type PersonalityExtractionInput = {
   capturedAt?: Date;

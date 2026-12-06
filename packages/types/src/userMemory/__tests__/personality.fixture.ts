@@ -142,7 +142,7 @@ export const personalityProfileRowFixture: UserPersonalityProfile = {
   id: 'personality_profile_example',
   metadata: {
     model: 'example-model-2026-01',
-    promptVersion: 'personality-extraction-v2',
+    promptVersion: 'personality-extraction',
   },
   state: 'persistent',
   updatedAt: capturedAt,

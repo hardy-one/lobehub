@@ -262,7 +262,7 @@ describe('UserPersonalityExtractionService', () => {
       orderBy: (table, { desc }) => [desc(table.nextVersion)],
     });
     expect(profile?.metadata).toMatchObject({
-      promptVersion: 'personality-extraction-v3',
+      promptVersion: 'personality-extraction',
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
     });
     expect(latestHistory?.metadata).toMatchObject({

@@ -274,6 +274,7 @@
   "personality.mbti.functions": "认知功能栈",
   "personality.mbti.leaningToward": "偏向{{pole}}",
   "personality.mbti.shadowStack": "阴影功能",
+  "personality.mbti.stackPositionNote": "位置为 MBTI 功能栈角色，强度为独立实测值，二者不必同序。",
   "personality.mbti.stepII": "Step II 面向",
   "personality.openTrait": "查看 {{name}} 的证据",
   "personality.pole.E": "外倾",

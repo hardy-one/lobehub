@@ -274,6 +274,7 @@
   "personality.mbti.functions": "Cognitive function stack",
   "personality.mbti.leaningToward": "Leaning {{pole}}",
   "personality.mbti.shadowStack": "Shadow functions",
+  "personality.mbti.stackPositionNote": "The tag is the MBTI function-stack role; the strength is an independent measured value. The two need not rank in the same order.",
   "personality.mbti.stepII": "Step II facets",
   "personality.openTrait": "View evidence for {{name}}",
   "personality.pole.E": "Extraversion",

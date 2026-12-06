@@ -9,21 +9,25 @@ import {
   PERSONALITY_INJECTION_FEATURE_FLAG,
 } from '../injection';
 
+const citation = {
+  capturedAt: new Date('2026-11-20T10:00:00.000Z'),
+  messageIds: ['msg-1'],
+  quote: 'I plan first.',
+  rationale: 'User says I plan first.',
+  sourceIds: ['source-1'],
+  traitRef: 'mbti.cognitiveFunctions.Ni',
+  weight: 0.9,
+};
+
 const document: UserPersonalityDocument = {
   bigFive: { domains: [], facets: [] },
   conclusion: 'A supported conclusion.',
-  evidence: [
-    {
-      capturedAt: new Date('2026-11-20T10:00:00.000Z'),
-      messageIds: ['msg-1'],
-      quote: 'I plan first.',
-      rationale: 'User says I plan first.',
-      sourceIds: ['source-1'],
-      traitRef: 'mbti.cognitiveFunctions.Ni',
-      weight: 0.9,
-    },
-  ],
-  mbti: { cognitiveFunctions: [], stepIIFacets: [], type: 'INTJ' },
+  mbti: {
+    cognitiveFunctions: [
+      { confidence: 0.9, evidence: [citation], function: 'Ni', position: 1, strength: 4.5 },
+    ],
+    type: 'INTJ',
+  },
 };
 
 const profile = {
@@ -97,9 +101,19 @@ describe('loadPersonalityInjectionSnapshot', () => {
   it('returns undefined when the profile has no evidence', async () => {
     process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = {
-      getProfile: vi
-        .fn()
-        .mockResolvedValue({ ...profile, document: { ...document, evidence: [] } }),
+      getProfile: vi.fn().mockResolvedValue({
+        ...profile,
+        document: {
+          ...document,
+          mbti: {
+            ...document.mbti,
+            cognitiveFunctions: document.mbti.cognitiveFunctions.map((item) => ({
+              ...item,
+              evidence: [],
+            })),
+          },
+        },
+      }),
     };
 
     await expect(

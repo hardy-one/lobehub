@@ -1,4 +1,5 @@
 import type { UserPersonalityInjectionSnapshot } from '@lobechat/context-engine';
+import { hasPersonalityEvidence } from '@lobechat/context-engine';
 
 import {
   type PersonalityProfileView,
@@ -43,7 +44,7 @@ export const loadPersonalityInjectionSnapshot = async (
 
   const reader = options.reader ?? new UserPersonalityModel(db, userId);
   const profile = await reader.getProfile();
-  if (!profile || profile.document.evidence.length === 0) return undefined;
+  if (!profile || !hasPersonalityEvidence(profile.document)) return undefined;
 
   return {
     capturedAt: profile.capturedAt,

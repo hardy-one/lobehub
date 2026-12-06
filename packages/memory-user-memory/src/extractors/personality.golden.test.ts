@@ -4,8 +4,8 @@ import {
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
-  PERSONALITY_STEP_II_FACETS,
   type UserPersonalityDocument,
+  type UserPersonalityEvidence,
 } from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,12 +36,6 @@ const buildOutput = (
   }> = {},
 ) => {
   const document = structuredClone(personalityDocumentFixture);
-  document.evidence = document.evidence.map((evidence) => ({
-    ...evidence,
-    messageIds: [overrides.messageId ?? messageIds[0]],
-    sourceIds: [overrides.sourceId ?? sourceIds[0]],
-    weight: overrides.weight ?? evidence.weight,
-  }));
   document.bigFive.facets = document.bigFive.facets.map((facet) => ({
     ...facet,
     confidence: overrides.confidence ?? facet.confidence,
@@ -61,7 +55,7 @@ const buildOutput = (
 };
 
 /** Step 1's own evidence shape: one sourceId/messageId per quotation, ISO capturedAt. */
-const stepOneEvidence = (evidence: UserPersonalityDocument['evidence'][number]) => ({
+const stepOneEvidence = (evidence: UserPersonalityEvidence) => ({
   capturedAt: evidence.capturedAt.toISOString(),
   messageId: evidence.messageIds[0],
   quote: evidence.quote,
@@ -87,12 +81,6 @@ const step1 = (document: UserPersonalityDocument) => ({
     evidence: assessment.evidence.map(stepOneEvidence),
     function: assessment.function,
     strength: assessment.strength,
-  })),
-  stepIIFacets: document.mbti.stepIIFacets.map((facet) => ({
-    confidence: facet.confidence,
-    evidence: facet.evidence.map(stepOneEvidence),
-    pole: facet.pole,
-    strength: facet.strength,
   })),
 });
 
@@ -124,7 +112,6 @@ const withUserAttribution = (document: UserPersonalityDocument): UserPersonality
     ...evidence,
     rationale: `User says ${evidence.rationale}`,
   });
-  clone.evidence = clone.evidence.map(attribute);
   clone.bigFive.facets = clone.bigFive.facets.map((facet) => ({
     ...facet,
     evidence: facet.evidence.map(attribute),
@@ -133,23 +120,17 @@ const withUserAttribution = (document: UserPersonalityDocument): UserPersonality
     ...assessment,
     evidence: assessment.evidence.map(attribute),
   }));
-  clone.mbti.stepIIFacets = clone.mbti.stepIIFacets.map((facet) => ({
-    ...facet,
-    evidence: facet.evidence.map(attribute),
-  }));
   return clone;
 };
 
 /** The shape Step 2 produces once evidence is no longer its responsibility. */
 const withoutEvidence = (document: UserPersonalityDocument): UserPersonalityDocument => {
   const clone = structuredClone(document);
-  clone.evidence = [];
   clone.bigFive.facets = clone.bigFive.facets.map((facet) => ({ ...facet, evidence: [] }));
   clone.mbti.cognitiveFunctions = clone.mbti.cognitiveFunctions.map((assessment) => ({
     ...assessment,
     evidence: [],
   }));
-  clone.mbti.stepIIFacets = clone.mbti.stepIIFacets.map((facet) => ({ ...facet, evidence: [] }));
   return clone;
 };
 
@@ -195,12 +176,8 @@ describe('personality extraction golden case', () => {
     expect(personalityPrompt).toContain('about 500 Chinese characters');
     expect(personalityPrompt).toContain('3–5 points');
     expect(personalityPrompt).toContain('do not restate every facet');
-    expect(personalityPrompt).toContain('PERSONALITY_STEP_II_FACETS');
-    expect(personalityPrompt).toContain('per-item evidence');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
     expect(personalityPrompt).toContain('capturedAt');
-    expect(personalityPrompt).toContain('mbti.stepIIFacets.abstract-concrete');
-    expect(personalityPrompt).toContain('"stepIIFacets"');
     expect(personalityPrompt).toContain('"aspects"');
     expect(buildPersonalityStepTwoPrompt('summary', sourceIds, messageIds)).toContain(
       JSON.stringify(sourceIds),
@@ -226,24 +203,10 @@ describe('personality extraction golden case', () => {
     expect(result.mbti.type).toBe('INTJ');
     expect(result.bigFive.facets).toHaveLength(30);
     expect(result.mbti.cognitiveFunctions).toHaveLength(8);
-    expect(result.mbti.stepIIFacets).toHaveLength(20);
     expect(result.bigFive.aspects).toHaveLength(10);
-    expect(new Set(result.mbti.stepIIFacets.map((facet) => facet.pole))).toEqual(
-      new Set(PERSONALITY_STEP_II_FACETS),
-    );
     expect(new Set(result.bigFive.aspects?.map((aspect) => aspect.aspect))).toEqual(
       new Set(PERSONALITY_BIG_FIVE_ASPECTS),
     );
-    for (const facet of result.mbti.stepIIFacets) {
-      for (const evidence of facet.evidence) {
-        expect(evidence.traitRef).toMatch(/^mbti\.stepIIFacets\.[a-z-]+$/);
-      }
-    }
-    const stepOneSummary = (
-      runtime.generateObject.mock.calls[1]?.[0] as { messages: { content: string }[] }
-    ).messages.at(-1)?.content;
-    expect(stepOneSummary).toContain('"stepIIFacets"');
-    for (const pole of PERSONALITY_STEP_II_FACETS) expect(stepOneSummary).toContain(pole);
   });
 
   it('passes non-empty strict schemas to both generateObject calls', async () => {
@@ -272,7 +235,8 @@ describe('personality extraction golden case', () => {
     )?.properties;
     expect(stepTwoDocument).toBeDefined();
     expect(Object.keys(stepTwoDocument ?? {})).toContain('bigFive');
-    expect(Object.keys(stepTwoDocument ?? {})).toContain('mbti');
+    // Step 2 never generates MBTI: the type and the eight positions come from the Step 1 strengths.
+    expect(Object.keys(stepTwoDocument ?? {})).not.toContain('mbti');
     expect(calls[0][0]).toMatchObject({
       schema: { name: 'personality_step1', strict: true },
     });
@@ -404,7 +368,7 @@ describe('personality extraction golden case', () => {
 
   it('rejects empty rationale and empty quote', () => {
     const document = buildOutput();
-    document.evidence[0].rationale = '   ';
+    document.bigFive.facets[0].evidence[0].rationale = '   ';
     expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
 
     const second = buildOutput();
@@ -412,17 +376,7 @@ describe('personality extraction golden case', () => {
     expect(UserPersonalityDocumentSchema.safeParse(second).success).toBe(false);
   });
 
-  it('rejects documents with empty Step II facets or Big Five aspects', () => {
-    const noStepII = buildOutput();
-    noStepII.mbti.stepIIFacets = [];
-    expect(UserPersonalityDocumentSchema.safeParse(noStepII).success).toBe(false);
-    expect(() =>
-      parseUserPersonalityDocumentSafe(noStepII, { messageIds, sourceIds }),
-    ).not.toThrow();
-    expect(parseUserPersonalityDocumentSafe(noStepII, { messageIds, sourceIds }).success).toBe(
-      false,
-    );
-
+  it('rejects a document with no Big Five aspects', () => {
     const noAspects = buildOutput();
     noAspects.bigFive.aspects = [];
     expect(UserPersonalityDocumentSchema.safeParse(noAspects).success).toBe(false);
@@ -431,20 +385,11 @@ describe('personality extraction golden case', () => {
     );
   });
 
-  it('rejects duplicated or missing Step II poles and Big Five aspects but accepts the complete sets', () => {
+  it('rejects duplicated or missing Big Five aspects but accepts the complete set', () => {
     const valid = buildOutput();
     const validResult = UserPersonalityDocumentSchema.safeParse(valid);
     expect(validResult.success).toBe(true);
-    expect(new Set(valid.mbti.stepIIFacets.map((facet) => facet.pole)).size).toBe(20);
     expect(new Set(valid.bigFive.aspects.map((aspect) => aspect.aspect)).size).toBe(10);
-
-    const duplicateStepII = buildOutput();
-    duplicateStepII.mbti.stepIIFacets[19].pole = duplicateStepII.mbti.stepIIFacets[0].pole;
-    const duplicateStepIIResult = UserPersonalityDocumentSchema.safeParse(duplicateStepII);
-    expect(duplicateStepIIResult.success).toBe(false);
-    expect(
-      duplicateStepIIResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
-    ).toBe(true);
 
     const duplicateAspect = buildOutput();
     duplicateAspect.bigFive.aspects[9].aspect = duplicateAspect.bigFive.aspects[0].aspect;
@@ -452,14 +397,6 @@ describe('personality extraction golden case', () => {
     expect(duplicateAspectResult.success).toBe(false);
     expect(
       duplicateAspectResult.error?.issues.some((issue) => issue.message.includes('duplicate')),
-    ).toBe(true);
-
-    const missingStepII = buildOutput();
-    missingStepII.mbti.stepIIFacets[0].pole = missingStepII.mbti.stepIIFacets[1].pole;
-    const missingStepIIResult = UserPersonalityDocumentSchema.safeParse(missingStepII);
-    expect(missingStepIIResult.success).toBe(false);
-    expect(
-      missingStepIIResult.error?.issues.some((issue) => issue.message.includes('missing')),
     ).toBe(true);
 
     const missingAspect = buildOutput();
@@ -521,41 +458,37 @@ describe('personality extraction golden case', () => {
 
   it('drops evidence whose rationale does not attribute the quote to User', () => {
     const document = buildOutput();
+    const source = document.bigFive.facets[0].evidence[0];
     const misattributed = {
-      ...document.evidence[0],
+      ...source,
       rationale: 'The task instructions demand verification artifacts.',
     };
     const agentInstruction = {
-      ...document.evidence[0],
+      ...source,
       rationale:
         'User requests specific verification artifacts for a handoff, as instructed to Codex.',
     };
-    document.evidence = [misattributed];
     document.bigFive.facets[0].evidence = [misattributed];
-    document.mbti.stepIIFacets[0].evidence = [misattributed];
     document.mbti.cognitiveFunctions[0].evidence = [agentInstruction];
 
     const validated = parseUserPersonalityDocumentSafe(document, { messageIds, sourceIds });
     expect(validated.success).toBe(true);
-    expect(validated.data?.evidence).toEqual([]);
     expect(validated.data?.bigFive.facets[0].evidence).toEqual([]);
-    expect(validated.data?.mbti.stepIIFacets[0].evidence).toEqual([]);
     expect(validated.data?.mbti.cognitiveFunctions[0].evidence).toEqual([]);
     expect(validated.data?.bigFive.facets[0].confidence).toBeLessThanOrEqual(0.2);
-    expect(validated.data?.mbti.stepIIFacets[0].confidence).toBeLessThanOrEqual(0.2);
   });
 
   it('keeps evidence that explicitly attributes the quote to User', () => {
     const document = buildOutput();
     const attributed = {
-      ...document.evidence[0],
+      ...document.bigFive.facets[0].evidence[0],
       rationale: 'User says they check each step before moving on, showing deliberate sequencing.',
     };
-    document.evidence = [attributed];
+    document.bigFive.facets[0].evidence = [attributed];
 
     const validated = parseUserPersonalityDocumentSafe(document, { messageIds, sourceIds });
     expect(validated.success).toBe(true);
-    expect(validated.data?.evidence).toEqual([attributed]);
+    expect(validated.data?.bigFive.facets[0].evidence).toEqual([attributed]);
   });
 
   it('enforces strength, score, confidence and weight boundaries', () => {
@@ -591,8 +524,6 @@ describe('personality extraction golden case', () => {
     const stepOneFunction = (functionName: string) =>
       stepOneDocument.mbti.cognitiveFunctions.find((item) => item.function === functionName)
         ?.evidence[0];
-    const stepOnePole = (pole: string) =>
-      stepOneDocument.mbti.stepIIFacets.find((item) => item.pole === pole)?.evidence[0];
 
     for (const facet of result.bigFive.facets) {
       const source = stepOneFacet(facet.facet);
@@ -608,17 +539,14 @@ describe('personality extraction golden case', () => {
         `mbti.cognitiveFunctions.${assessment.function}`,
       );
     }
-    for (const facet of result.mbti.stepIIFacets) {
-      const source = stepOnePole(facet.pole);
-      expect(facet.evidence).toHaveLength(1);
-      expect(facet.evidence[0]?.quote).toBe(source?.quote);
-      expect(facet.evidence[0]?.traitRef).toBe(`mbti.stepIIFacets.${facet.pole}`);
-    }
-
-    // Top-level evidence aggregates every inherited trait citation and stays traceable.
-    expect(result.evidence).toHaveLength(30 + 8 + 20);
-    expect(new Set(result.evidence.map((evidence) => evidence.traitRef)).size).toBe(58);
-    expect(result.evidence.every((evidence) => evidence.quote.trim().length > 0)).toBe(true);
+    // Every inherited citation stays traceable through the trait it supports.
+    const inherited = [
+      ...result.bigFive.facets.flatMap((facet) => facet.evidence),
+      ...result.mbti.cognitiveFunctions.flatMap((assessment) => assessment.evidence),
+    ];
+    expect(inherited).toHaveLength(30 + 8);
+    expect(new Set(inherited.map((evidence) => evidence.traitRef)).size).toBe(38);
+    expect(inherited.every((evidence) => evidence.quote.trim().length > 0)).toBe(true);
     expect(UserPersonalityDocumentSchema.safeParse(result).success).toBe(true);
   });
 
@@ -626,9 +554,6 @@ describe('personality extraction golden case', () => {
     const document = withUserAttribution(buildOutput());
     const stepTwoDocument = structuredClone(document);
     const stepTwoOnlyQuote = 'Step 2 must not supply evidence.';
-    stepTwoDocument.evidence = [
-      { ...document.evidence[0], quote: stepTwoOnlyQuote, traitRef: 'document.conclusion' },
-    ];
     stepTwoDocument.bigFive.facets[0].evidence = [
       { ...document.bigFive.facets[0].evidence[0], quote: stepTwoOnlyQuote },
     ];
@@ -642,12 +567,11 @@ describe('personality extraction golden case', () => {
 
     const result = await extractor.structuredCall(options);
 
-    expect(result.evidence.some((evidence) => evidence.quote === stepTwoOnlyQuote)).toBe(false);
     const facet = result.bigFive.facets.find(
       (item) => item.facet === document.bigFive.facets[0].facet,
     );
+    expect(facet?.evidence[0]?.quote).not.toBe(stepTwoOnlyQuote);
     expect(facet?.evidence[0]?.quote).toBe(document.bigFive.facets[0].evidence[0].quote);
-    expect(result.evidence).toHaveLength(30 + 8 + 20);
   });
 
   it('fails the extraction when neither step produced evidence', async () => {

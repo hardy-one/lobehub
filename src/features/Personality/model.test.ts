@@ -22,7 +22,6 @@ const REAL_FUNCTION_STRENGTHS: Array<[PersonalityCognitiveFunction, number]> = [
 const documentWith = (type: PersonalityMbtiType): UserPersonalityDocument => ({
   bigFive: { domains: [], facets: [] },
   conclusion: '',
-  evidence: [],
   mbti: {
     cognitiveFunctions: REAL_FUNCTION_STRENGTHS.map(([fn, strength], index) => ({
       confidence: 0.8,
@@ -31,7 +30,6 @@ const documentWith = (type: PersonalityMbtiType): UserPersonalityDocument => ({
       position: index + 1,
       strength,
     })),
-    stepIIFacets: [],
     type,
   },
 });
@@ -69,8 +67,7 @@ type DomainEntry = UserPersonalityDocument['bigFive']['domains'][number];
 const documentWithDomain = (domain: DomainEntry): UserPersonalityDocument => ({
   bigFive: { domains: [domain], facets: [] },
   conclusion: '',
-  evidence: [],
-  mbti: { cognitiveFunctions: [], stepIIFacets: [], type: 'ESTJ' },
+  mbti: { cognitiveFunctions: [], type: 'ESTJ' },
 });
 
 describe('getDomainLevel', () => {

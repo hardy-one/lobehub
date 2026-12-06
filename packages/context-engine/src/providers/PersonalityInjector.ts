@@ -8,7 +8,6 @@ import { type PipelineContext, type ProcessorOptions } from '../types';
 const log = debug('context-engine:provider:PersonalityInjector');
 
 export const PERSONALITY_INJECTION_MAX_TOKENS = 800;
-const PERSONALITY_EVIDENCE_LIMIT = 5;
 
 const BIG_FIVE_DOMAIN_LABELS = {
   A: 'Agreeableness',
@@ -35,8 +34,7 @@ export interface UserPersonalityConfig {
   profile?: UserPersonalityInjectionSnapshot;
 }
 
-export type PersonalityInjectionSectionName =
-  'bigFive' | 'conclusion' | 'evidence' | 'mbti' | 'source';
+export type PersonalityInjectionSectionName = 'bigFive' | 'conclusion' | 'mbti' | 'source';
 
 export interface PersonalityInjectionSection {
   name: PersonalityInjectionSectionName;
@@ -117,53 +115,13 @@ const renderBigFiveSection = (document: UserPersonalityDocument): string => {
   return ['## Big Five', ...lines].join('\n');
 };
 
-const compareStrings = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0;
-
 /**
- * Extraction can attach the same verbatim quote to several traits. Render each quote once and
- * pick the lexicographically smallest traitRef so the same document always produces the same
- * block. Ordering falls back to traitRef and then quote when weights tie.
+ * A profile without any trait evidence is not a personality observation, so nothing is injected.
+ * Evidence now lives only on the facets and functions that quote it.
  */
-const selectDistinctEvidence = (
-  evidence: UserPersonalityDocument['evidence'],
-): UserPersonalityDocument['evidence'] => {
-  const byQuote = new Map<
-    string,
-    { item: UserPersonalityDocument['evidence'][number]; weight: number }
-  >();
-
-  for (const item of evidence) {
-    const existing = byQuote.get(item.quote);
-    if (!existing) {
-      byQuote.set(item.quote, { item, weight: item.weight });
-      continue;
-    }
-
-    if (compareStrings(item.traitRef, existing.item.traitRef) < 0) {
-      existing.item = item;
-    }
-    existing.weight = Math.max(existing.weight, item.weight);
-  }
-
-  return [...byQuote.values()]
-    .sort(
-      (left, right) =>
-        right.weight - left.weight ||
-        compareStrings(left.item.traitRef, right.item.traitRef) ||
-        compareStrings(left.item.quote, right.item.quote),
-    )
-    .slice(0, PERSONALITY_EVIDENCE_LIMIT)
-    .map(({ item }) => item);
-};
-
-const renderEvidenceSection = (document: UserPersonalityDocument): string => {
-  const evidence = selectDistinctEvidence(document.evidence).map(
-    (item) => `<evidence traitRef="${item.traitRef}">${item.quote}</evidence>`,
-  );
-
-  return ['## Evidence', ...evidence, '</user_personality>'].join('\n');
-};
+export const hasPersonalityEvidence = (document: UserPersonalityDocument): boolean =>
+  document.bigFive.facets.some((facet) => facet.evidence.length > 0) ||
+  document.mbti.cognitiveFunctions.some((assessment) => assessment.evidence.length > 0);
 
 /**
  * Render the persisted personality profile with a fixed template. Every section is always
@@ -174,13 +132,12 @@ export const renderPersonalityInjection = (
   options: { maxTokens?: number } = {},
 ): PersonalityInjectionRenderResult | null => {
   const { document } = profile;
-  if (document.evidence.length === 0) return null;
+  if (!hasPersonalityEvidence(document)) return null;
 
   const maxTokens = options.maxTokens ?? PERSONALITY_INJECTION_MAX_TOKENS;
   const sectionContents: Record<PersonalityInjectionSectionName, string> = {
     bigFive: renderBigFiveSection(document),
     conclusion: ['## Conclusion', document.conclusion].join('\n'),
-    evidence: renderEvidenceSection(document),
     mbti: renderMbtiSection(document),
     source: [
       `<user_personality source="人格档案 (personality profile)" capturedAt="${formatCapturedAt(profile.capturedAt)}" version="${profile.version}">`,
@@ -193,11 +150,10 @@ export const renderPersonalityInjection = (
     sectionContents.mbti,
     sectionContents.bigFive,
     sectionContents.conclusion,
-    sectionContents.evidence,
   ].join('\n\n');
 
   const sections: PersonalityInjectionSection[] = (
-    ['source', 'mbti', 'bigFive', 'conclusion', 'evidence'] as const
+    ['source', 'mbti', 'bigFive', 'conclusion'] as const
   ).map((name) => ({ name, tokens: estimateTextTokens(sectionContents[name]) }));
   const totalTokens = estimateTextTokens(content);
 
@@ -238,16 +194,15 @@ export class PersonalityInjector extends BaseFirstUserContentProvider {
     if (this.config.enabled === false) return null;
 
     const { profile } = this.config;
-    if (!profile || profile.document.evidence.length === 0) return null;
+    if (!profile || !hasPersonalityEvidence(profile.document)) return null;
 
     try {
       const rendered = renderPersonalityInjection(profile, { maxTokens: this.config.maxTokens });
       if (!rendered) return null;
 
       log(
-        'Personality snapshot prepared: version=%d, evidence=%d, tokens=%d',
+        'Personality snapshot prepared: version=%d, tokens=%d',
         profile.version,
-        Math.min(profile.document.evidence.length, PERSONALITY_EVIDENCE_LIMIT),
         rendered.totalTokens,
       );
 

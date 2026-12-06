@@ -37,6 +37,7 @@ export { KnowledgeInjector } from './KnowledgeInjector';
 export { LocalSystemToolSnapshotInjector } from './LocalSystemToolSnapshotInjector';
 export { ModelInfoProvider } from './ModelInfoProvider';
 export {
+  hasPersonalityEvidence,
   PERSONALITY_INJECTION_MAX_TOKENS,
   PersonalityInjectionBudgetError,
   PersonalityInjector,

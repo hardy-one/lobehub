@@ -63,16 +63,6 @@ const stepOneSchema = z.object({
       score: z.number().min(0).max(100),
     }),
   ),
-  stepIIFacets: z
-    .array(
-      z.object({
-        confidence: z.number().min(0).max(1),
-        evidence: z.array(stepOneEvidenceSchema),
-        pole: z.string(),
-        strength: z.number().min(0).max(5),
-      }),
-    )
-    .min(20),
 });
 
 const stepTwoSchema = z.object({
@@ -159,33 +149,8 @@ const toDocumentEvidence = (
   }));
 
 /**
- * Top-level evidence is the union of the inherited trait citations. The same quotation kept for
- * a different trait stays separate (each entry is traceable by its own `traitRef`); duplicates
- * for the same trait and the same source are collapsed.
- */
-const mergeTraitEvidence = (lists: UserPersonalityEvidence[][]): UserPersonalityEvidence[] => {
-  const seen = new Set<string>();
-  const merged: UserPersonalityEvidence[] = [];
-
-  for (const evidence of lists.flat()) {
-    const key = [
-      evidence.traitRef,
-      evidence.quote,
-      evidence.sourceIds.join(','),
-      evidence.messageIds.join(','),
-    ].join('\u0000');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(evidence);
-  }
-
-  return merged;
-};
-
-/**
- * Builds the stored document from Step 1 evidence and the Step 2 synthesis: every facet,
- * cognitive function and Step II pole inherits the evidence Step 1 produced for that exact
- * trait, and the top-level list aggregates those citations.
+ * Builds the stored document from Step 1 evidence and the Step 2 synthesis: every facet and
+ * cognitive function inherits the evidence Step 1 produced for that exact trait.
  */
 const buildDocumentFromSteps = (
   stepOne: StepOneResult,
@@ -204,7 +169,6 @@ const buildDocumentFromSteps = (
   const functionConfidence = new Map(
     stepOne.cognitiveFunctions.map((item) => [item.function, item.confidence]),
   );
-  const poleEvidence = new Map(stepOne.stepIIFacets.map((item) => [item.pole, item.evidence]));
 
   const facets = stepTwoDocument.bigFive.facets.map((facet) => ({
     ...facet,
@@ -225,14 +189,6 @@ const buildDocumentFromSteps = (
     position,
     strength: functionStrengths.get(functionName) ?? 0,
   }));
-  const stepIIFacets = stepTwoDocument.mbti.stepIIFacets.map((facet) => ({
-    ...facet,
-    evidence: toDocumentEvidence(
-      poleEvidence.get(facet.pole) ?? [],
-      `mbti.stepIIFacets.${facet.pole}`,
-      sessionDate,
-    ),
-  }));
 
   return {
     ...stepTwoDocument,
@@ -245,14 +201,8 @@ const buildDocumentFromSteps = (
       })),
       facets,
     },
-    evidence: mergeTraitEvidence([
-      ...facets.map((facet) => facet.evidence),
-      ...cognitiveFunctions.map((assessment) => assessment.evidence),
-      ...stepIIFacets.map((facet) => facet.evidence),
-    ]),
     mbti: {
       cognitiveFunctions,
-      stepIIFacets,
       type: derivation.type,
     },
   };

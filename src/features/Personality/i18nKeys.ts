@@ -4,10 +4,9 @@ import type {
   PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
-  PersonalityStepIIFacet,
 } from '@lobechat/types';
 
-import type { MbtiDimensionKey, StepIIPole } from './model';
+import type { MbtiDimensionKey } from './model';
 
 /**
  * Literal key maps for the values that arrive from the contract (function names,
@@ -25,70 +24,6 @@ export const FUNCTION_LABEL_KEYS = {
   Te: 'personality.function.Te',
   Ti: 'personality.function.Ti',
 } as const satisfies Record<PersonalityCognitiveFunction, string>;
-
-export const STEP_II_LABEL_KEYS = {
-  'abstract-concrete': 'personality.facet.stepII.abstract-concrete',
-  'accommodating-assertive': 'personality.facet.stepII.accommodating-assertive',
-  'act-imagine': 'personality.facet.stepII.act-imagine',
-  'adhoc-systematic': 'personality.facet.stepII.adhoc-systematic',
-  'administrator-entrepreneur': 'personality.facet.stepII.administrator-entrepreneur',
-  'aggressive-peaceful': 'personality.facet.stepII.aggressive-peaceful',
-  'change-excitement-seeking': 'personality.facet.stepII.change-excitement-seeking',
-  'compassionate-logical': 'personality.facet.stepII.compassionate-logical',
-  'compliant-dominant': 'personality.facet.stepII.compliant-dominant',
-  'considerate-forceful': 'personality.facet.stepII.considerate-forceful',
-  'controlling-informative': 'personality.facet.stepII.controlling-informative',
-  'enjoy-abstract': 'personality.facet.stepII.enjoy-abstract',
-  'enthusiastic-quiet': 'personality.facet.stepII.enthusiastic-quiet',
-  'exhausting-relaxed': 'personality.facet.stepII.exhausting-relaxed',
-  'inclusive-logical': 'personality.facet.stepII.inclusive-logical',
-  'judicial-intellectual': 'personality.facet.stepII.judicial-intellectual',
-  'leisurely-busy': 'personality.facet.stepII.leisurely-busy',
-  'literary-technical': 'personality.facet.stepII.literary-technical',
-  'orderly-unrestricted': 'personality.facet.stepII.orderly-unrestricted',
-  'reflective-reactive': 'personality.facet.stepII.reflective-reactive',
-} as const satisfies Record<PersonalityStepIIFacet, string>;
-
-export const STEP_II_POLE_KEYS = {
-  'abstract': 'personality.stepIIPole.abstract',
-  'accommodating': 'personality.stepIIPole.accommodating',
-  'act': 'personality.stepIIPole.act',
-  'adhoc': 'personality.stepIIPole.adhoc',
-  'administrator': 'personality.stepIIPole.administrator',
-  'aggressive': 'personality.stepIIPole.aggressive',
-  'assertive': 'personality.stepIIPole.assertive',
-  'busy': 'personality.stepIIPole.busy',
-  'change': 'personality.stepIIPole.change',
-  'compassionate': 'personality.stepIIPole.compassionate',
-  'compliant': 'personality.stepIIPole.compliant',
-  'concrete': 'personality.stepIIPole.concrete',
-  'considerate': 'personality.stepIIPole.considerate',
-  'controlling': 'personality.stepIIPole.controlling',
-  'dominant': 'personality.stepIIPole.dominant',
-  'enjoy': 'personality.stepIIPole.enjoy',
-  'entrepreneur': 'personality.stepIIPole.entrepreneur',
-  'enthusiastic': 'personality.stepIIPole.enthusiastic',
-  'exhausting': 'personality.stepIIPole.exhausting',
-  'excitement-seeking': 'personality.stepIIPole.excitement-seeking',
-  'forceful': 'personality.stepIIPole.forceful',
-  'imagine': 'personality.stepIIPole.imagine',
-  'inclusive': 'personality.stepIIPole.inclusive',
-  'informative': 'personality.stepIIPole.informative',
-  'intellectual': 'personality.stepIIPole.intellectual',
-  'judicial': 'personality.stepIIPole.judicial',
-  'leisurely': 'personality.stepIIPole.leisurely',
-  'literary': 'personality.stepIIPole.literary',
-  'logical': 'personality.stepIIPole.logical',
-  'orderly': 'personality.stepIIPole.orderly',
-  'peaceful': 'personality.stepIIPole.peaceful',
-  'quiet': 'personality.stepIIPole.quiet',
-  'reactive': 'personality.stepIIPole.reactive',
-  'reflective': 'personality.stepIIPole.reflective',
-  'relaxed': 'personality.stepIIPole.relaxed',
-  'systematic': 'personality.stepIIPole.systematic',
-  'technical': 'personality.stepIIPole.technical',
-  'unrestricted': 'personality.stepIIPole.unrestricted',
-} as const satisfies Record<StepIIPole, string>;
 
 export const BIG_FIVE_FACET_KEYS = {
   A1: 'personality.facet.bigFive.A1',

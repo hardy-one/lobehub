@@ -123,7 +123,6 @@ export const personalityConclusionPrompt = [
   '- Do NOT restate specific numbers, scores, percentages, positions or a measurement table. Speak about patterns, not readings.',
   '- Never invent evidence or a claim that the supplied quotations do not support.',
   '- Do not mention model names, schemas, extraction steps or this instruction.',
-  '- Keep the conclusion at or below 200 tokens.',
   '\n',
   '## Output Format',
   '\n',
@@ -233,7 +232,7 @@ export const buildPersonalityConclusionPrompt = (measurement: PersonalityConclus
     'CALL C: write the conclusion from the merged measurement below. This is the only input.',
     'MERGED MEASUREMENT:',
     JSON.stringify(measurement),
-    'Write three to five sentences about the strongest supported patterns and their limits.',
+    'Write three to five sentences (at most 300 words) about the strongest supported patterns and their limits.',
     'Do not restate specific numbers, scores, percentages, positions or a measurement table, and do not reconstruct the original conversation.',
     'Return `{ "conclusion": string }` only.',
   ].join('\n');

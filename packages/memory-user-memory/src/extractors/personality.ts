@@ -58,7 +58,7 @@ export interface PersonalityExtractionSources {
   mbti: PersonalityExtractionSource;
 }
 
-export interface PersonalityExtractionResult {
+export interface PersonalityExtractionOutcome {
   document: UserPersonalityDocument;
   reasoning: string;
   sources: PersonalityExtractionSources;
@@ -85,6 +85,12 @@ export interface PersonalityExtractionMaterial {
 export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptions {
   material?: PersonalityExtractionMaterial;
   previousProfile?: null | UserPersonalityDocument;
+}
+
+/** One named v3 extraction round: the material to read plus the previous persisted document. */
+export interface PersonalityExtractionRequest {
+  material: PersonalityExtractionMaterial;
+  previousProfile: null | UserPersonalityDocument;
 }
 
 interface MeasuredFacet {
@@ -325,7 +331,7 @@ const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclu
  * that merged structure alone, never from the original conversation.
  */
 export class PersonalityExtractor extends BaseMemoryExtractor<
-  PersonalityExtractionResult,
+  PersonalityExtractionOutcome,
   PersonalityExtractorTemplateProps,
   PersonalityExtractorOptions
 > {
@@ -500,13 +506,21 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   }
 
   /**
+   * Strongly typed entry for one v3 extraction round. Callers pass the material and the previous
+   * document explicitly instead of binding or narrowing the generic base extractor API.
+   */
+  async extract(options: PersonalityExtractionRequest): Promise<PersonalityExtractionOutcome> {
+    return this.structuredCall(options);
+  }
+
+  /**
    * Runs A and B in parallel, falls back per path, derives every aggregate, then asks call C for
    * the conclusion. Both measurement paths failing aborts the round; a half document is never
    * returned.
    */
   async structuredCall(
     options?: PersonalityV3ExtractorOptions,
-  ): Promise<PersonalityExtractionResult> {
+  ): Promise<PersonalityExtractionOutcome> {
     const { material, previousProfile, ...flat } = options ?? {};
     const resolved: PersonalityExtractorOptions = { ...material, ...flat };
     await this.ensurePromptTemplate();

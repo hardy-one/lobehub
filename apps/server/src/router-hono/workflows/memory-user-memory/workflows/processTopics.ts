@@ -221,8 +221,8 @@ export const processTopicsHandler = (context: WorkflowContext<MemoryExtractionPa
           stepName: personaUpdateStepName,
         });
         if (!personaUpdateGuard.result) {
-          span.setStatus({ code: SpanStatusCode.OK });
-          return personaUpdateGuard.response;
+          // A persona guard only skips the persona trigger; personality still runs.
+          log('persona update guard blocked; skipping persona trigger only');
         }
 
         const personalityUpdateStepName = `memory:user-memory:users:${userId}:personality`;
@@ -238,17 +238,22 @@ export const processTopicsHandler = (context: WorkflowContext<MemoryExtractionPa
         // NOTICE: These must stay sequential awaits with separate try/catch blocks.
         // `context.run` throws WorkflowAbort to suspend/replay the workflow; an all-settled
         // combinator turns that abort into a settled rejection and silently loses it.
-        try {
-          const personaUpdateResult = await runStep(context, personaUpdateStepName, () =>
-            MemoryExtractionWorkflowService.triggerPersonaUpdate(userId, payload.baseUrl, {
-              extraHeaders: upstashWorkflowExtraHeaders,
-              hourlyTaskId: payload.hourlyTaskId,
-            }),
-          );
-          await appendHourlyWorkflowRunId(payload.hourlyTaskId, personaUpdateResult.workflowRunId);
-        } catch (error) {
-          if (error instanceof WorkflowAbort) throw error;
-          log('persona update trigger failed: %O', error);
+        if (personaUpdateGuard.result) {
+          try {
+            const personaUpdateResult = await runStep(context, personaUpdateStepName, () =>
+              MemoryExtractionWorkflowService.triggerPersonaUpdate(userId, payload.baseUrl, {
+                extraHeaders: upstashWorkflowExtraHeaders,
+                hourlyTaskId: payload.hourlyTaskId,
+              }),
+            );
+            await appendHourlyWorkflowRunId(
+              payload.hourlyTaskId,
+              personaUpdateResult.workflowRunId,
+            );
+          } catch (error) {
+            if (error instanceof WorkflowAbort) throw error;
+            log('persona update trigger failed: %O', error);
+          }
         }
 
         if (personalityUpdateGuard.result) {

@@ -88,7 +88,19 @@ const createContext = (requestPayload: Record<string, unknown>) => ({
   run: createStepRunner(),
 });
 
+const PERSONA_STEP_NAME = 'memory:user-memory:users:u1';
 const PERSONALITY_STEP_NAME = 'memory:user-memory:users:u1:personality';
+
+const blockedGuardResult = (scope: string) => ({
+  block: { matchedKey: 'guard:key', scope },
+  response: {
+    message: 'Memory workflow disabled by run guard',
+    processedTopics: 0,
+    processedUsers: 0,
+    skipped: true,
+  },
+  result: false as const,
+});
 
 describe('processTopicsHandler hourly task behavior', () => {
   beforeEach(() => {
@@ -377,16 +389,7 @@ describe('processTopicsHandler hourly task behavior', () => {
   it('still triggers persona when the personality guard blocks only personality', async () => {
     mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
       options?.stepName === PERSONALITY_STEP_NAME
-        ? {
-            block: { matchedKey: 'guard:key', scope: 'personality' },
-            response: {
-              message: 'Memory workflow disabled by run guard',
-              processedTopics: 0,
-              processedUsers: 0,
-              skipped: true,
-            },
-            result: false,
-          }
+        ? blockedGuardResult('personality')
         : { result: true },
     );
 
@@ -409,6 +412,58 @@ describe('processTopicsHandler hourly task behavior', () => {
       '00000000-0000-4000-8000-000000000001',
       ['persona-update-run'],
     );
+  });
+
+  it('still triggers personality and keeps the counts when the persona guard blocks only persona', async () => {
+    mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
+      options?.stepName === PERSONA_STEP_NAME ? blockedGuardResult('persona') : { result: true },
+    );
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toEqual({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
+  });
+
+  it('keeps the non-zero counts when both sibling guards block', async () => {
+    mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
+      options?.stepName === PERSONA_STEP_NAME
+        ? blockedGuardResult('persona')
+        : options?.stepName === PERSONALITY_STEP_NAME
+          ? blockedGuardResult('personality')
+          : { result: true },
+    );
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toEqual({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
   });
 });
 

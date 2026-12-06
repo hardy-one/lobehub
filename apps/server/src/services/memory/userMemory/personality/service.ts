@@ -6,6 +6,7 @@ import type { UserPersonalityDocument } from '@lobechat/types';
 import { and, eq } from 'drizzle-orm';
 
 import type { LobeChatDatabase } from '@/database/type';
+import type { PersonalityExtractionOutcome } from '@/memory-user-memory/extractors/personality';
 import { PersonalityExtractor } from '@/memory-user-memory/extractors/personality';
 import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/services/extractExecutor';
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
@@ -39,12 +40,7 @@ export interface PersonalityExtractionSources {
 }
 
 /** The extractor's v3 result: a full document plus where each half of it came from. */
-export interface PersonalityExtractionOutcome {
-  document: UserPersonalityDocument;
-  /** Model-written conclusion; the history row stores it as `reasoning`. */
-  reasoning?: string;
-  sources: PersonalityExtractionSources;
-}
+export type { PersonalityExtractionOutcome };
 
 /** `metadata.sources`: one label per half, `fresh` or `carried-over:<revision it was taken from>`. */
 export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
@@ -114,18 +110,6 @@ type PreviousProfile = {
 };
 
 /**
- * The v3 extractor signature: one material object plus the previous document.
- *
- * NOTICE: the extractor itself is rewritten in a sibling branch (feat/personality-v3-extract), so
- * the call is cast to the v3 contract here instead of importing a signature that does not exist on
- * this branch yet. Drop the cast once both branches are on the integration branch.
- */
-type PersonalityExtractorCall = (options: {
-  material: PersonalityExtractionInput;
-  previousProfile: UserPersonalityDocument | null;
-}) => Promise<PersonalityExtractionOutcome>;
-
-/**
  * Runs one personality extraction round and persists it as one profile revision.
  *
  * The service only orchestrates: it decides whether there is material, supplies the previous
@@ -172,8 +156,7 @@ export class UserPersonalityExtractionService {
       model,
       modelRuntime: runtimes.layerExtractor,
     });
-    const call = extractor.structuredCall.bind(extractor) as unknown as PersonalityExtractorCall;
-    const outcome = await call({
+    const outcome = await extractor.extract({
       material: input,
       previousProfile: previous?.document ?? null,
     });

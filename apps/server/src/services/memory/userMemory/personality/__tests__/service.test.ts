@@ -118,7 +118,7 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
     ...original,
     parseUserPersonalityDocument: original.parseUserPersonalityDocument,
     PersonalityExtractor: class {
-      async structuredCall(options?: Record<string, unknown>) {
+      async extract(options?: Record<string, unknown>) {
         extractCalls += 1;
         extractorOptions = options;
         return extractorHandler(options);

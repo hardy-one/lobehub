@@ -1,11 +1,22 @@
-import type {
-  PersonalityCognitiveFunction,
-  PersonalityMbtiType,
-  UserPersonalityDocument,
+import {
+  PERSONALITY_BIG_FIVE_ASPECTS,
+  PERSONALITY_BIG_FIVE_DOMAINS,
+  PERSONALITY_BIG_FIVE_FACETS,
+  type PersonalityBigFiveFacet,
+  type PersonalityCognitiveFunction,
+  type PersonalityMbtiType,
+  type UserPersonalityDocument,
+  type UserPersonalityEvidence,
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
-import { getDomainLevel, getMbtiDimensions } from './model';
+import {
+  ASPECT_FACETS,
+  getDomainFacets,
+  getDomainLevel,
+  getMbtiDimensions,
+  getTraitEvidence,
+} from './model';
 
 /** Function strengths of the real `lobe429-llm-run` archive, strongest first. */
 const REAL_FUNCTION_STRENGTHS: Array<[PersonalityCognitiveFunction, number]> = [
@@ -112,5 +123,110 @@ describe('getDomainLevel', () => {
     });
 
     expect(getDomainLevel(document, 'O')).toBeUndefined();
+  });
+});
+
+const evidenceFor = (
+  traitRef: string,
+  quote: string,
+  time = '2026-12-01T00:00:00Z',
+): UserPersonalityEvidence => ({
+  capturedAt: new Date(time),
+  messageIds: ['msg-1'],
+  quote,
+  rationale: `Supports ${traitRef}`,
+  sourceIds: ['src-1'],
+  traitRef,
+  weight: 0.8,
+});
+
+describe('getDomainFacets and ASPECT_FACETS', () => {
+  it('groups all 30 Big Five facets into 5 domains of 6 facets each', () => {
+    const emptyDoc = documentWith('INTJ');
+    const grouped = PERSONALITY_BIG_FIVE_DOMAINS.flatMap((domain) =>
+      getDomainFacets(emptyDoc, domain),
+    );
+
+    for (const domain of PERSONALITY_BIG_FIVE_DOMAINS) {
+      const facets = getDomainFacets(emptyDoc, domain);
+      expect(facets).toHaveLength(6);
+      expect(facets.every((facet) => facet.startsWith(domain))).toBe(true);
+    }
+
+    expect(grouped).toEqual([...PERSONALITY_BIG_FIVE_FACETS]);
+  });
+
+  it('covers all 30 facets once across the 10 aspects', () => {
+    const covered: PersonalityBigFiveFacet[] = [];
+    for (const aspect of PERSONALITY_BIG_FIVE_ASPECTS) {
+      expect(ASPECT_FACETS[aspect]).toHaveLength(3);
+      covered.push(...ASPECT_FACETS[aspect]);
+    }
+    expect([...covered].sort()).toEqual([...PERSONALITY_BIG_FIVE_FACETS].sort());
+  });
+});
+
+describe('getTraitEvidence', () => {
+  it('reads evidence directly from trait entries without a top-level document.evidence field', () => {
+    const document: UserPersonalityDocument = {
+      bigFive: {
+        domains: [{ confidence: 0.8, domain: 'O', level: 'high', score: 80 }],
+        facets: [
+          {
+            confidence: 0.9,
+            evidence: [evidenceFor('bigFive.facets.O1', 'Always sketching wild ideas')],
+            facet: 'O1',
+            score: 85,
+          },
+          {
+            confidence: 0.7,
+            evidence: [evidenceFor('bigFive.facets.O3', 'Attentive to emotional nuance')],
+            facet: 'O3',
+            score: 75,
+          },
+        ],
+      },
+      conclusion: 'Analytical and curious.',
+      mbti: {
+        cognitiveFunctions: [
+          {
+            confidence: 0.85,
+            evidence: [evidenceFor('mbti.cognitiveFunctions.Ni', 'Connects long-term patterns')],
+            function: 'Ni',
+            position: 1,
+            strength: 4.5,
+          },
+          {
+            confidence: 0.8,
+            evidence: [evidenceFor('mbti.cognitiveFunctions.Te', 'Breaks goals into steps')],
+            function: 'Te',
+            position: 2,
+            strength: 4.1,
+          },
+        ],
+        type: 'INTJ',
+      },
+    };
+
+    expect('evidence' in document).toBe(false);
+
+    const fnEvidence = getTraitEvidence(document, { id: 'Ni', kind: 'function' });
+    expect(fnEvidence.aggregatedFrom).toEqual([]);
+    expect(fnEvidence.items.map((item) => item.quote)).toEqual(['Connects long-term patterns']);
+
+    const facetEvidence = getTraitEvidence(document, { id: 'O1', kind: 'facet' });
+    expect(facetEvidence.aggregatedFrom).toEqual([]);
+    expect(facetEvidence.items.map((item) => item.quote)).toEqual(['Always sketching wild ideas']);
+
+    const domainEvidence = getTraitEvidence(document, { id: 'O', kind: 'domain' });
+    expect(domainEvidence.aggregatedFrom).toEqual(['O1', 'O2', 'O3', 'O4', 'O5', 'O6']);
+    expect(domainEvidence.items.map((item) => item.quote)).toEqual([
+      'Always sketching wild ideas',
+      'Attentive to emotional nuance',
+    ]);
+
+    const aspectEvidence = getTraitEvidence(document, { id: 'O-Intellect', kind: 'aspect' });
+    expect(aspectEvidence.aggregatedFrom).toEqual(['O1', 'O2', 'O5']);
+    expect(aspectEvidence.items.map((item) => item.quote)).toEqual(['Always sketching wild ideas']);
   });
 });

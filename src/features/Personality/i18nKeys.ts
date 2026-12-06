@@ -66,37 +66,6 @@ export const DOMAIN_KEYS = {
   O: 'personality.domain.O',
 } as const satisfies Record<PersonalityBigFiveDomain, string>;
 
-export const DOMAIN_DESCRIPTION_KEYS = {
-  A: {
-    high: 'personality.domainDescription.A.high',
-    low: 'personality.domainDescription.A.low',
-    medium: 'personality.domainDescription.A.mid',
-  },
-  C: {
-    high: 'personality.domainDescription.C.high',
-    low: 'personality.domainDescription.C.low',
-    medium: 'personality.domainDescription.C.mid',
-  },
-  E: {
-    high: 'personality.domainDescription.E.high',
-    low: 'personality.domainDescription.E.low',
-    medium: 'personality.domainDescription.E.mid',
-  },
-  N: {
-    high: 'personality.domainDescription.N.high',
-    low: 'personality.domainDescription.N.low',
-    medium: 'personality.domainDescription.N.mid',
-  },
-  O: {
-    high: 'personality.domainDescription.O.high',
-    low: 'personality.domainDescription.O.low',
-    medium: 'personality.domainDescription.O.mid',
-  },
-} as const satisfies Record<
-  PersonalityBigFiveDomain,
-  Record<PersonalityBigFiveDomainLevel, string>
->;
-
 export const ASPECT_KEYS = {
   'A-Compassion': 'personality.aspect.A-Compassion',
   'A-Politeness': 'personality.aspect.A-Politeness',

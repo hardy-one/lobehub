@@ -5,7 +5,7 @@ import type {
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
-import { getMbtiDimensions } from './model';
+import { getDomainLevel, getMbtiDimensions } from './model';
 
 /** Function strengths of the real `lobe429-llm-run` archive, strongest first. */
 const REAL_FUNCTION_STRENGTHS: Array<[PersonalityCognitiveFunction, number]> = [
@@ -61,5 +61,59 @@ describe('getMbtiDimensions', () => {
     const dimensions = getMbtiDimensions(documentWith('ENTJ'));
 
     expect(dimensions.EI).toEqual({ letter: 'E', percent: 51, poles: ['E', 'I'] });
+  });
+});
+
+type DomainEntry = UserPersonalityDocument['bigFive']['domains'][number];
+
+const documentWithDomain = (domain: DomainEntry): UserPersonalityDocument => ({
+  bigFive: { domains: [domain], facets: [] },
+  conclusion: '',
+  evidence: [],
+  mbti: { cognitiveFunctions: [], stepIIFacets: [], type: 'ESTJ' },
+});
+
+describe('getDomainLevel', () => {
+  /**
+   * The stored band is authoritative: this domain scores 92, which any local
+   * 65/40 rule would call `high`, yet the extraction layer wrote `low`.
+   */
+  it('returns the level the document carries, not one derived from the score', () => {
+    const document = documentWithDomain({ confidence: 0.5, domain: 'C', level: 'low', score: 92 });
+
+    expect(getDomainLevel(document, 'C')).toBe('low');
+  });
+
+  it('passes the contract middle band through unchanged', () => {
+    const document = documentWithDomain({
+      confidence: 0.5,
+      domain: 'E',
+      level: 'medium',
+      score: 47,
+    });
+
+    expect(getDomainLevel(document, 'E')).toBe('medium');
+  });
+
+  it('reports no level for a document written before the field existed', () => {
+    // A stored row from before `level` was added: the property is simply absent.
+    const legacyDomain = {
+      confidence: 0.5,
+      domain: 'C',
+      score: 92,
+    } as unknown as DomainEntry;
+
+    expect(getDomainLevel(documentWithDomain(legacyDomain), 'C')).toBeUndefined();
+  });
+
+  it('reports no level for a domain the document does not carry', () => {
+    const document = documentWithDomain({
+      confidence: 0.5,
+      domain: 'C',
+      level: 'high',
+      score: 83,
+    });
+
+    expect(getDomainLevel(document, 'O')).toBeUndefined();
   });
 });

@@ -16,8 +16,8 @@ import {
 } from '../i18nKeys';
 import {
   BIG_FIVE_DOMAIN_ORDER,
-  getBigFiveLevel,
   getDomainFacets,
+  getDomainLevel,
   type TraitSelection,
 } from '../model';
 import { styles } from '../style';
@@ -40,7 +40,7 @@ const DomainCard = ({
   const { t } = useTranslation('memory');
   const [open, setOpen] = useState(false);
   const score = document.bigFive.domains.find((item) => item.domain === domain)?.score ?? 0;
-  const level = getBigFiveLevel(score);
+  const level = getDomainLevel(document, domain);
   const facets = getDomainFacets(document, domain);
   const aspects = (document.bigFive.aspects ?? []).filter((item) => item.aspect.startsWith(domain));
   const name = t(DOMAIN_KEYS[domain]);
@@ -59,16 +59,20 @@ const DomainCard = ({
           <div className={stylex.props(styles.rowLabel).className}>
             <div style={{ alignItems: 'baseline', display: 'flex', gap: 8 }}>
               <Text strong>{name}</Text>
-              <Tag
-                color={level === 'high' ? 'green' : level === 'low' ? 'orange' : undefined}
-                size={'small'}
-              >
-                {t(LEVEL_KEYS[level])}
-              </Tag>
+              {level && (
+                <Tag
+                  color={level === 'high' ? 'green' : level === 'low' ? 'orange' : undefined}
+                  size={'small'}
+                >
+                  {t(LEVEL_KEYS[level])}
+                </Tag>
+              )}
             </div>
-            <Text fontSize={12} type={'secondary'}>
-              {t(DOMAIN_DESCRIPTION_KEYS[domain][level])}
-            </Text>
+            {level && (
+              <Text fontSize={12} type={'secondary'}>
+                {t(DOMAIN_DESCRIPTION_KEYS[domain][level])}
+              </Text>
+            )}
             <StrengthBar label={`${name} ${score}`} percent={score} />
           </div>
           <Text strong style={{ fontVariantNumeric: 'tabular-nums' }}>

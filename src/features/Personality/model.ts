@@ -5,6 +5,7 @@ import {
   PERSONALITY_STEP_II_FACETS,
   type PersonalityBigFiveAspect,
   type PersonalityBigFiveDomain,
+  type PersonalityBigFiveDomainLevel,
   type PersonalityBigFiveFacet,
   type PersonalityCognitiveFunction,
   type PersonalityStepIIFacet,
@@ -215,10 +216,18 @@ export const strengthToPercent = (strength: number) =>
 /** 0–100 Big Five score as a 0–100 bar. */
 export const scoreToPercent = (score: number) => Math.max(0, Math.min(100, score));
 
-export type BigFiveLevel = 'high' | 'low' | 'mid';
-
-export const getBigFiveLevel = (score: number): BigFiveLevel =>
-  score >= 65 ? 'high' : score <= 40 ? 'low' : 'mid';
+/**
+ * Band for one Big Five domain, read from the extraction layer's own `level`.
+ * The page never derives it from `score`: a second banding rule here would drift
+ * from the written one, and a reader could not tell which rule produced the tag.
+ * Documents captured before the field existed carry no `level`, so the caller
+ * gets `undefined` and shows the score on its own instead of inventing a band.
+ */
+export const getDomainLevel = (
+  document: UserPersonalityDocument,
+  domain: PersonalityBigFiveDomain,
+): PersonalityBigFiveDomainLevel | undefined =>
+  document.bigFive.domains.find((item) => item.domain === domain)?.level;
 
 export const getStepIILean = (
   pole: PersonalityStepIIFacet,

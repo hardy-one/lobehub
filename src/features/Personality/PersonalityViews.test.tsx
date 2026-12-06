@@ -1,4 +1,7 @@
 import {
+  BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  COGNITIVE_FUNCTION_DESCRIPTIONS,
+  MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
@@ -8,12 +11,6 @@ import {
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import {
-  BIG_FIVE_DOMAIN_DESCRIPTIONS,
-  COGNITIVE_FUNCTION_DESCRIPTIONS,
-  MBTI_TYPE_DESCRIPTIONS,
-} from '@/types/userMemory/personalityDescriptions';
 
 import BigFiveView from './components/BigFiveView';
 import EvidenceDrawer from './components/EvidenceDrawer';

@@ -1,13 +1,15 @@
 'use client';
 
-import type { PersonalityBigFiveDomain, UserPersonalityDocument } from '@lobechat/types';
+import {
+  BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  type PersonalityBigFiveDomain,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
 import { ActionIcon, Icon, Tag, Text } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import { BIG_FIVE_DOMAIN_DESCRIPTIONS } from '@/types/userMemory/personalityDescriptions';
 
 import { ASPECT_KEYS, BIG_FIVE_FACET_KEYS, DOMAIN_KEYS, LEVEL_KEYS } from '../i18nKeys';
 import {

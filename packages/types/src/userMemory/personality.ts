@@ -162,6 +162,28 @@ export const PERSONALITY_BIG_FIVE_ASPECTS: readonly PersonalityBigFiveAspect[] =
   'N-Withdrawal',
 ];
 
+/**
+ * Facet → aspect split of every Big Five domain: the six facets of a domain form two
+ * three-facet aspects. This follows the NEO-PI-R facet grouping that DeYoung, Quilty &
+ * Peterson (2007) used when they named the ten aspects, so an aspect is always exactly
+ * half of its domain and its score is arithmetic, not a second model judgement.
+ */
+export const PERSONALITY_ASPECT_FACETS: Record<
+  PersonalityBigFiveAspect,
+  readonly PersonalityBigFiveFacet[]
+> = {
+  'A-Compassion': ['A1', 'A2', 'A3'],
+  'A-Politeness': ['A4', 'A5', 'A6'],
+  'C-Orderliness': ['C1', 'C2', 'C3'],
+  'C-Productivity': ['C4', 'C5', 'C6'],
+  'E-Assertiveness': ['E1', 'E2', 'E3'],
+  'E-Enthusiasm': ['E4', 'E5', 'E6'],
+  'N-Emotionality': ['N1', 'N2', 'N3'],
+  'N-Withdrawal': ['N4', 'N5', 'N6'],
+  'O-Intellect': ['O1', 'O2', 'O5'],
+  'O-OpennessToExperience': ['O3', 'O4', 'O6'],
+};
+
 export interface UserPersonalityBigFiveDomainScore {
   confidence: number;
   domain: PersonalityBigFiveDomain;

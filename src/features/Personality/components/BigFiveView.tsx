@@ -1,19 +1,17 @@
 'use client';
 
-import type { PersonalityBigFiveDomain, UserPersonalityDocument } from '@lobechat/types';
+import {
+  BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  type PersonalityBigFiveDomain,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
 import { ActionIcon, Icon, Tag, Text } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  ASPECT_KEYS,
-  BIG_FIVE_FACET_KEYS,
-  DOMAIN_DESCRIPTION_KEYS,
-  DOMAIN_KEYS,
-  LEVEL_KEYS,
-} from '../i18nKeys';
+import { ASPECT_KEYS, BIG_FIVE_FACET_KEYS, DOMAIN_KEYS, LEVEL_KEYS } from '../i18nKeys';
 import {
   BIG_FIVE_DOMAIN_ORDER,
   getDomainFacets,
@@ -38,7 +36,7 @@ const DomainCard = ({
   onSelect: (selection: TraitSelection) => void;
 }) => {
   const { t } = useTranslation('memory');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const score = document.bigFive.domains.find((item) => item.domain === domain)?.score ?? 0;
   const level = getDomainLevel(document, domain);
   const facets = getDomainFacets(document, domain);
@@ -70,7 +68,7 @@ const DomainCard = ({
             </div>
             {level && (
               <Text fontSize={12} type={'secondary'}>
-                {t(DOMAIN_DESCRIPTION_KEYS[domain][level])}
+                {BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level]}
               </Text>
             )}
             <StrengthBar label={`${name} ${score}`} percent={score} />

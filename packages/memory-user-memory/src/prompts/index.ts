@@ -4,6 +4,7 @@ export {
   contextPrompt,
   experiencePrompt,
   identityPrompt,
+  personalityConclusionPrompt,
   personalityPrompt,
   preferencePrompt,
 } from './layers';

@@ -23,8 +23,14 @@ import { buildPersonalityExtractorInput, type PersonalityExtractionInput } from 
 
 /** Newest messages considered per run. The token budget below is the real bound. */
 const MESSAGE_LIMIT = 200;
-/** Existing memories per non-identity layer used as comparison material. */
-const MEMORY_LIMIT = 20;
+/**
+ * Existing memories used as comparison material, per non-identity layer (20 in total).
+ *
+ * These memories are a reference for reading the round, not evidence: every judgement has to
+ * quote the messages of the current round, so five per layer is enough to calibrate the reading
+ * without turning the prompt into a memory dump.
+ */
+const MEMORY_LIMIT = 5;
 /** Mirrors the five-layer extractor's hard-coded recall depth. */
 const TOP_K = 10;
 

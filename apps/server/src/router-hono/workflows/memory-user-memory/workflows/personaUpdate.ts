@@ -47,10 +47,17 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
   const service = new UserPersonalityExtractionService(db, (targetUserId) =>
     resolvePersonalityExtractionRuntime(db, targetUserId),
   );
+  // No time-based throttle here any more: repeated rounds are bounded by the webhook schedule, and
+  // a round that loses the write race reports `version_conflict` instead of overwriting the winner.
   const result = await service.extract(userId, input);
 
   return result.status === 'persisted'
-    ? { previousVersion: result.previousVersion, status: result.status, version: result.version }
+    ? {
+        previousVersion: result.previousVersion,
+        sources: result.sources,
+        status: result.status,
+        version: result.version,
+      }
     : { reason: result.reason, status: result.status };
 };
 

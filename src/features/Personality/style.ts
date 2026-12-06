@@ -180,12 +180,6 @@ export const styles = stylex.create({
     height: '100%',
     overflowY: 'auto',
   },
-  poleGroup: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-    paddingBlock: 8,
-  },
   poleHeader: {
     display: 'flex',
     alignItems: 'center',

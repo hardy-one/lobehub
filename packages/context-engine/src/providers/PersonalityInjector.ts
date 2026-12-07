@@ -66,7 +66,7 @@ const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt'])
  */
 const readTypeDescription = (type: UserPersonalityDocument['mbti']['type']): string | undefined =>
   Object.hasOwn(MBTI_TYPE_DESCRIPTIONS, type)
-    ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName]
+    ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName].en
     : undefined;
 
 /**
@@ -101,7 +101,7 @@ const renderMbtiSection = (document: UserPersonalityDocument): string => {
     lines.push('- Function stack:');
     for (const item of functions) {
       lines.push(
-        `  ${item.position}. ${item.function} (strength ${item.strength}) — ${COGNITIVE_FUNCTION_DESCRIPTIONS[item.function]}`,
+        `  ${item.position}. ${item.function} (strength ${item.strength}) — ${COGNITIVE_FUNCTION_DESCRIPTIONS[item.function].en}`,
       );
     }
   }
@@ -122,7 +122,7 @@ const renderBigFiveSection = (document: UserPersonalityDocument): string => {
 
     if (level === undefined) return `- ${label} (${domain}): ${item.score}/100`;
 
-    return `- ${label} (${domain}): ${item.score}/100 — ${level} — ${BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level]}`;
+    return `- ${label} (${domain}): ${item.score}/100 — ${level} — ${BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level].en}`;
   });
 
   return ['## Big Five', ...lines].join('\n');

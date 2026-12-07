@@ -14,7 +14,12 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DIMENSION_KEYS, FUNCTION_LABEL_KEYS, POLE_KEYS } from '../i18nKeys';
-import { FUNCTION_POSITION_KEYS, getMbtiDimensions, type TraitSelection } from '../model';
+import {
+  FUNCTION_POSITION_KEYS,
+  getMbtiDimensions,
+  pickLocalizedText,
+  type TraitSelection,
+} from '../model';
 import { styles } from '../style';
 import StrengthBar from './StrengthBar';
 
@@ -23,9 +28,9 @@ interface MbtiViewProps {
   onSelect: (selection: TraitSelection) => void;
 }
 
-const getMbtiTypeDescription = (type: PersonalityMbtiType): string | undefined =>
+const getMbtiTypeDescription = (type: PersonalityMbtiType, language: string): string | undefined =>
   Object.hasOwn(MBTI_TYPE_DESCRIPTIONS, type)
-    ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName]
+    ? pickLocalizedText(MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName], language)
     : undefined;
 
 const FunctionRow = ({
@@ -35,7 +40,7 @@ const FunctionRow = ({
   assessment: UserPersonalityCognitiveFunctionAssessment;
   onSelect: (selection: TraitSelection) => void;
 }) => {
-  const { t } = useTranslation('memory');
+  const { i18n, t } = useTranslation('memory');
   const positionLabel = t(FUNCTION_POSITION_KEYS[assessment.position - 1]);
   const name = t(FUNCTION_LABEL_KEYS[assessment.function]);
   const shadow = assessment.position > 4;
@@ -62,7 +67,7 @@ const FunctionRow = ({
           </Text>
         </div>
         <Text fontSize={12} type={'secondary'}>
-          {COGNITIVE_FUNCTION_DESCRIPTIONS[assessment.function]}
+          {pickLocalizedText(COGNITIVE_FUNCTION_DESCRIPTIONS[assessment.function], i18n.language)}
         </Text>
         <StrengthBar
           label={`${assessment.function} ${assessment.strength.toFixed(1)}`}
@@ -77,7 +82,7 @@ const FunctionRow = ({
 };
 
 const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
-  const { t } = useTranslation('memory');
+  const { i18n, t } = useTranslation('memory');
 
   const functions = useMemo(
     () => [...document.mbti.cognitiveFunctions].sort((a, b) => a.position - b.position),
@@ -85,7 +90,7 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
   );
 
   const dimensions = useMemo(() => getMbtiDimensions(document), [document]);
-  const typeDescription = getMbtiTypeDescription(document.mbti.type);
+  const typeDescription = getMbtiTypeDescription(document.mbti.type, i18n.language);
 
   return (
     <>

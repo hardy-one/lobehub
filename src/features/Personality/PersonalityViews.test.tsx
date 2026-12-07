@@ -16,8 +16,12 @@ import BigFiveView from './components/BigFiveView';
 import EvidenceDrawer from './components/EvidenceDrawer';
 import MbtiView from './components/MbtiView';
 
+/** The components read `i18n.language`; tests switch it to drive the copy language. */
+const { i18nMock } = vi.hoisted(() => ({ i18nMock: { language: 'en-US' } }));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: i18nMock,
     t: (key: string, params?: Record<string, unknown>) =>
       params ? `${key}:${JSON.stringify(params)}` : key,
   }),
@@ -118,6 +122,7 @@ const createFullDocument = (): UserPersonalityDocument => ({
 
 afterEach(() => {
   cleanup();
+  i18nMock.language = 'en-US';
 });
 
 describe('Personality v3 views', () => {
@@ -130,7 +135,7 @@ describe('Personality v3 views', () => {
     for (const domainScore of document.bigFive.domains) {
       expect(screen.getByText(String(domainScore.score))).toBeTruthy();
       expect(
-        screen.getByText(BIG_FIVE_DOMAIN_DESCRIPTIONS[domainScore.domain][domainScore.level]),
+        screen.getByText(BIG_FIVE_DOMAIN_DESCRIPTIONS[domainScore.domain][domainScore.level].en),
       ).toBeTruthy();
     }
 
@@ -161,13 +166,52 @@ describe('Personality v3 views', () => {
     const { container } = render(<MbtiView document={document} onSelect={onSelect} />);
 
     expect(screen.getByText('INTJ')).toBeTruthy();
-    expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ)).toBeTruthy();
+    expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ.en)).toBeTruthy();
 
     for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
-      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn])).toBeTruthy();
+      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn].en)).toBeTruthy();
     }
 
     expect(container.textContent).not.toMatch(/step\s*II/i);
+  });
+
+  it('renders the Chinese copy when the interface language is zh-CN', () => {
+    i18nMock.language = 'zh-CN';
+    const document = createFullDocument();
+    const onSelect = vi.fn();
+
+    const mbti = render(<MbtiView document={document} onSelect={onSelect} />);
+
+    expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ['zh-CN'])).toBeTruthy();
+
+    for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
+      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn]['zh-CN'])).toBeTruthy();
+    }
+
+    expect(mbti.container.textContent).not.toContain(MBTI_TYPE_DESCRIPTIONS.INTJ.en);
+
+    cleanup();
+
+    const bigFive = render(<BigFiveView document={document} onSelect={onSelect} />);
+
+    for (const domainScore of document.bigFive.domains) {
+      expect(bigFive.container.textContent, domainScore.domain).toContain(
+        BIG_FIVE_DOMAIN_DESCRIPTIONS[domainScore.domain][domainScore.level]['zh-CN'],
+      );
+    }
+  });
+
+  it('falls back to the English copy for an interface language without a translation', () => {
+    i18nMock.language = 'ja-JP';
+    const document = createFullDocument();
+
+    const { container } = render(<MbtiView document={document} onSelect={vi.fn()} />);
+
+    expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ.en)).toBeTruthy();
+    for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
+      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn].en)).toBeTruthy();
+    }
+    expect(container.textContent).not.toContain(MBTI_TYPE_DESCRIPTIONS.INTJ['zh-CN']);
   });
 
   it('reads drawer evidence directly from trait entries without document.evidence', () => {

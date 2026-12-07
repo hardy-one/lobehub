@@ -16,6 +16,7 @@ import {
   BIG_FIVE_DOMAIN_ORDER,
   getDomainFacets,
   getDomainLevel,
+  pickLocalizedText,
   type TraitSelection,
 } from '../model';
 import { styles } from '../style';
@@ -35,7 +36,7 @@ const DomainCard = ({
   domain: PersonalityBigFiveDomain;
   onSelect: (selection: TraitSelection) => void;
 }) => {
-  const { t } = useTranslation('memory');
+  const { i18n, t } = useTranslation('memory');
   const [open, setOpen] = useState(true);
   const score = document.bigFive.domains.find((item) => item.domain === domain)?.score ?? 0;
   const level = getDomainLevel(document, domain);
@@ -68,7 +69,7 @@ const DomainCard = ({
             </div>
             {level && (
               <Text fontSize={12} type={'secondary'}>
-                {BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level]}
+                {pickLocalizedText(BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level], i18n.language)}
               </Text>
             )}
             <StrengthBar label={`${name} ${score}`} percent={score} />

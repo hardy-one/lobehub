@@ -1,4 +1,5 @@
 import {
+  type LocalizedText,
   PERSONALITY_ASPECT_FACETS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_FACETS,
@@ -134,6 +135,14 @@ export const strengthToPercent = (strength: number) =>
 
 /** 0–100 Big Five score as a 0–100 bar. */
 export const scoreToPercent = (score: number) => Math.max(0, Math.min(100, score));
+
+/**
+ * Description copy is stored in both interface languages next to the data it describes. Only
+ * `zh-CN` has its own translation; every other language reads the English source rather than a
+ * machine translation nobody reviewed.
+ */
+export const pickLocalizedText = (text: LocalizedText, language?: string): string =>
+  language === 'zh-CN' ? text['zh-CN'] : text.en;
 
 /**
  * Band for one Big Five domain, read from the extraction layer's own `level`.

@@ -251,9 +251,13 @@ export class MessagesEngine {
     // The profile is a section of the memory block, so one provider serves both switches and either
     // one may turn the block on. The envelope's `enabled` is still the run's memory gate, so a run
     // that may not read the user's memory cannot reach the profile through this surface either.
+    // The personality switch is opt-out: `undefined` means on, only an explicit `false` turns it
+    // off. `UserMemoryInjector.renderPersonality` applies the same rule, so both entries agree on
+    // an omitted flag instead of one treating it as a refusal.
+    const isPersonalityEnabled = userMemory?.personality?.enabled !== false;
     const isUserMemoryEnabled = !!(
       userMemory?.enabled &&
-      (userMemory.memories || (userMemory.personality?.enabled && userMemory.personality.profile))
+      (userMemory.memories || (isPersonalityEnabled && userMemory.personality?.profile))
     );
     const hasSelectedSkills = (selectedSkills?.length ?? 0) > 0;
     const hasSelectedTools = (selectedTools?.length ?? 0) > 0;

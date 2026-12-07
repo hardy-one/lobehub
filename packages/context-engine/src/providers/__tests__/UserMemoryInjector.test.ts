@@ -310,15 +310,35 @@ describe('UserMemoryInjector', () => {
       expect(result.metadata.userMemoryInjected).toBe(true);
     });
 
-    it('should set userMemoryInjected when config has memories even if empty', async () => {
+    it('should not report injection when the config has memories but nothing renders', async () => {
       const provider = new UserMemoryInjector(emptyMemoryInput());
 
       const context = createContext([{ content: 'Hello', id: 'user-1', role: 'user' }]);
 
       const result = await provider.process(context);
 
-      // memories exists in config, so metadata is set
-      expect(result.metadata.userMemoryInjected).toBe(true);
+      // The config held a `memories` object, but no row survived filtering, so nothing was injected.
+      expect(result.messages).toHaveLength(1);
+      expect(result.metadata.userMemoryInjected).toBe(false);
+    });
+
+    it('should not report injection when the memory switch is off', async () => {
+      const provider = new UserMemoryInjector({ ...testContextMemory(), enabled: false });
+
+      const context = createContext([{ content: 'Hello', id: 'user-1', role: 'user' }]);
+
+      const result = await provider.process(context);
+
+      expect(result.messages).toHaveLength(1);
+      expect(result.metadata.userMemoryInjected).not.toBe(true);
+    });
+
+    it('should not report injection when there is no user message to inject before', async () => {
+      const provider = new UserMemoryInjector(testContextMemory());
+
+      const result = await provider.process(createContext([]));
+
+      expect(result.metadata.userMemoryInjected).toBe(false);
     });
   });
 });

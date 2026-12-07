@@ -11,13 +11,10 @@ import {
   type PersonalityMbtiTypeName,
   type UserPersonalityDocument,
 } from '@lobechat/types';
-import debug from 'debug';
-
-import { BaseFirstUserContentProvider } from '../base/BaseFirstUserContentProvider';
-import { type PipelineContext, type ProcessorOptions } from '../types';
-
-const log = debug('context-engine:provider:PersonalityInjector');
-
+/**
+ * Rendering of the persisted personality profile. The block is a section of `<user_memory>`, which
+ * `UserMemoryInjector` composes through `promptUserMemory`; this module owns the text only.
+ */
 const BIG_FIVE_DOMAIN_LABELS = {
   A: 'Agreeableness',
   C: 'Conscientiousness',
@@ -54,7 +51,7 @@ export interface PersonalityInjectionRenderResult {
   sections: PersonalityInjectionSection[];
 }
 
-const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt']): string => {
+export const formatCapturedAt = (value: UserPersonalityInjectionSnapshot['capturedAt']): string => {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
 };
@@ -204,37 +201,3 @@ export const renderPersonalityInjection = (
 
   return { content, sections };
 };
-
-/**
- * Injects the persisted personality profile as a separate historical-snapshot block after user
- * memories. Its length is bounded where the content is generated, so it is always emitted in full.
- */
-export class PersonalityInjector extends BaseFirstUserContentProvider {
-  readonly name = 'PersonalityInjector';
-
-  constructor(
-    private config: UserPersonalityConfig,
-    options: ProcessorOptions = {},
-  ) {
-    super(options);
-  }
-
-  protected buildContent(_context: PipelineContext): string | null {
-    if (this.config.enabled === false) return null;
-
-    const { profile } = this.config;
-    if (!profile || !hasPersonalityEvidence(profile.document)) return null;
-
-    const rendered = renderPersonalityInjection(profile);
-    if (!rendered) return null;
-
-    log(
-      'Personality snapshot prepared: version=%d, capturedAt=%s, userId=%s',
-      profile.version,
-      formatCapturedAt(profile.capturedAt),
-      profile.userId ?? 'unknown',
-    );
-
-    return rendered.content;
-  }
-}

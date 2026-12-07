@@ -189,8 +189,9 @@ export interface UserMemoryConfig {
   /** User memories data */
   memories?: UserMemoryData;
   /**
-   * Persisted personality profile snapshot. It shares the run's user-memory envelope, but has its
-   * own feature flag and injector; an absent profile means no personality block is rendered.
+   * Persisted personality profile snapshot. It shares the run's user-memory envelope and renders as
+   * a section of the `<user_memory>` block, so it has its own flag but no injector of its own; an
+   * absent profile means the section is not rendered.
    */
   personality?: UserPersonalityConfig;
 }

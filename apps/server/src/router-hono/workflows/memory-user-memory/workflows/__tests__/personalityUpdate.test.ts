@@ -8,12 +8,25 @@ const mocks = vi.hoisted(() => ({
   composeWriting: vi.fn(),
   ensureWorkflowStarted: vi.fn(),
   extractPersonality: vi.fn(),
+  getUserSettings: vi.fn(),
   getServerDB: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
 }));
 
 vi.mock('@/database/server', () => ({
   getServerDB: mocks.getServerDB,
+}));
+
+vi.mock('@/database/models/user', () => ({
+  UserModel: class {
+    private readonly userId: string;
+
+    constructor(_db: unknown, userId: string) {
+      this.userId = userId;
+    }
+
+    getUserSettings = () => mocks.getUserSettings(this.userId);
+  },
 }));
 
 vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
@@ -52,9 +65,11 @@ describe('personalityUpdateHandler', () => {
     mocks.composeWriting.mockReset();
     mocks.ensureWorkflowStarted.mockReset();
     mocks.extractPersonality.mockReset();
+    mocks.getUserSettings.mockReset();
     mocks.getServerDB.mockReset();
     mocks.isHourlyMemoryExtractionCancellationRequested.mockReset();
     mocks.ensureWorkflowStarted.mockResolvedValue({ started: true });
+    mocks.getUserSettings.mockResolvedValue({ memory: {} });
     mocks.getServerDB.mockResolvedValue({});
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
   });
@@ -169,5 +184,83 @@ describe('personalityUpdateHandler', () => {
 
     expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', material);
     expect(mocks.composeWriting).not.toHaveBeenCalled();
+  });
+
+  it('reads the switch before collecting material and skips an opted-out user', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.getUserSettings.mockResolvedValue({ memory: { personalityAnalysis: false } });
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.getUserSettings).toHaveBeenCalledWith('user-1');
+    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.extractPersonality).not.toHaveBeenCalled();
+  });
+
+  it('skips material and model calls when the parent memory switch is off', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.getUserSettings.mockResolvedValue({
+      memory: { enabled: false, personalityAnalysis: true },
+    });
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.extractPersonality).not.toHaveBeenCalled();
+  });
+
+  it('reads settings once for a user repeated in the payload', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
+
+    const context = {
+      requestPayload: { userIds: ['user-1', 'user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.getUserSettings).toHaveBeenCalledTimes(1);
+    expect(mocks.getUserSettings).toHaveBeenCalledWith('user-1');
+  });
+
+  it('reads settings once for each different user in the same run', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
+
+    const context = {
+      requestPayload: { userIds: ['user-1', 'user-2'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 2,
+    });
+
+    expect(mocks.getUserSettings.mock.calls).toEqual([['user-1'], ['user-2']]);
   });
 });

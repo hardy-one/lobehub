@@ -13,9 +13,9 @@ import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryEx
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
 import {
+  createRunPersonalityAnalysisGate,
   createUserMemorySettingsReader,
-  isPersonalityAnalysisEnabled,
-  type UserMemorySettingsReader,
+  type PersonalityAnalysisGate,
 } from './switch';
 
 const PROMPT_VERSION = 'personality-extraction';
@@ -135,9 +135,13 @@ export class UserPersonalityExtractionService {
     private readonly db: LobeChatDatabase,
     private readonly resolveRuntime: PersonalityRuntimeResolver,
     private readonly now: () => Date = () => new Date(),
-    /** Test seam for the user-facing switch; the production path reads the settings row. */
-    private readonly readUserSettings: UserMemorySettingsReader = createUserMemorySettingsReader(
-      db,
+    /**
+     * Test seam for the user-facing switch. A workflow passes the gate it already checked for this
+     * user, so the settings row is read once instead of once per check; the default keeps a
+     * directly constructed service self-contained.
+     */
+    private readonly isPersonalityAnalysisEnabled: PersonalityAnalysisGate = createRunPersonalityAnalysisGate(
+      createUserMemorySettingsReader(db),
     ),
   ) {}
 
@@ -153,8 +157,10 @@ export class UserPersonalityExtractionService {
     }
 
     // The user-facing opt-out runs after the material check and before anything reads a profile or
-    // resolves a model: a switched-off account costs one settings read and no LLM call.
-    if (!(await isPersonalityAnalysisEnabled(userId, this.readUserSettings))) {
+    // resolves a model: a switched-off account costs one settings read and no LLM call. The
+    // workflow checks the same gate before collecting material; this second call reuses that
+    // decision for the run instead of reading `user_settings` again.
+    if (!(await this.isPersonalityAnalysisEnabled(userId))) {
       logSkip(userId, 'personality_disabled');
       return { reason: 'personality_disabled', status: 'skipped' };
     }

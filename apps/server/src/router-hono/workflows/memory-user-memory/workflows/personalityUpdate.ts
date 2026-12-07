@@ -7,6 +7,10 @@ import {
   resolvePersonalityExtractionRuntime,
   UserPersonalityExtractionService,
 } from '@/server/services/memory/userMemory/personality/service';
+import {
+  createRunPersonalityAnalysisGate,
+  createUserMemorySettingsReader,
+} from '@/server/services/memory/userMemory/personality/switch';
 import { runStep } from '@/server/workflows/step';
 
 import { checkGuard, ensureWorkflowStarted } from './runGuard';
@@ -20,11 +24,21 @@ const workflowPayloadSchema = z.object({
 });
 
 const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) => {
+  const db = await getServerDB();
+  // The switch is read before any material collection: a user who opted out must not pay for
+  // reading messages, memories, or a profile. The gate is memoized for this user in this run, so
+  // the extraction service reuses the decision instead of reading `user_settings` again.
+  const isPersonalityAnalysisEnabled = createRunPersonalityAnalysisGate(
+    createUserMemorySettingsReader(db),
+  );
+  if (!(await isPersonalityAnalysisEnabled(userId))) {
+    return { reason: 'personality_disabled', status: 'skipped' as const };
+  }
+
   if (await isHourlyMemoryExtractionCancelled(hourlyTaskId)) {
     return { reason: 'hourly_cancelled', status: 'skipped' as const };
   }
 
-  const db = await getServerDB();
   // Real material, not an empty template: message ids, the rendered conversation, existing
   // memories and the user's profile. `null` means the user has no recent conversation, so the
   // extractor could not quote a single User utterance — skip without resolving a runtime.
@@ -33,8 +47,11 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
     return { reason: 'no_material', status: 'skipped' as const };
   }
 
-  const service = new UserPersonalityExtractionService(db, (targetUserId) =>
-    resolvePersonalityExtractionRuntime(db, targetUserId),
+  const service = new UserPersonalityExtractionService(
+    db,
+    (targetUserId) => resolvePersonalityExtractionRuntime(db, targetUserId),
+    undefined,
+    isPersonalityAnalysisEnabled,
   );
   // No time-based throttle here any more: repeated rounds are bounded by the webhook schedule, and
   // a round that loses the write race reports `version_conflict` instead of overwriting the winner.

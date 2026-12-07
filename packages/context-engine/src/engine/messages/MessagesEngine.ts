@@ -251,7 +251,9 @@ export class MessagesEngine {
       isAgentGroupEnabled || !!agentGroup?.currentAgentId || !!agentGroup?.members;
     const isUserMemoryEnabled = !!(userMemory?.enabled && userMemory?.memories);
     const isUserPersonalityEnabled = !!(
-      userMemory?.personality?.enabled && userMemory.personality.profile
+      // The envelope's `enabled` is the run's memory gate, so a run that may not read the user's
+      // memory cannot reach the personality profile through this surface either.
+      userMemory?.enabled && userMemory.personality?.enabled && userMemory.personality.profile
     );
     const hasSelectedSkills = (selectedSkills?.length ?? 0) > 0;
     const hasSelectedTools = (selectedTools?.length ?? 0) > 0;
@@ -468,7 +470,8 @@ export class MessagesEngine {
 
       // User memory
       new UserMemoryInjector({ ...userMemory, enabled: isUserMemoryEnabled }),
-      // Persisted personality profile (historical snapshot, independent feature flag)
+      // Persisted personality profile (historical snapshot). Gated by the run's memory gate and the
+      // user's own switch; an absent profile renders nothing.
       new PersonalityInjector({
         ...userMemory?.personality,
         enabled: isUserPersonalityEnabled,

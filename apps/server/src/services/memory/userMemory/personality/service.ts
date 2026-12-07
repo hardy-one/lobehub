@@ -12,6 +12,12 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
+import {
+  createUserMemorySettingsReader,
+  isPersonalityAnalysisEnabled,
+  type UserMemorySettingsReader,
+} from './switch';
+
 const PROMPT_VERSION = 'personality-extraction';
 
 export type PersonalityExtractionInput = {
@@ -46,7 +52,7 @@ export type { PersonalityExtractionOutcome };
 export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
 
 export type PersonalityExtractionResult =
-  | { reason: 'disabled'; status: 'skipped' }
+  | { reason: 'personality_disabled'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
   | { reason: 'version_conflict'; status: 'skipped' }
   | {
@@ -61,9 +67,6 @@ export type PersonalityRuntimeResolver = (userId: string) => Promise<{
   model: string;
   runtimes: MemoryExtractionRuntimeOptions;
 }>;
-
-export const isPersonalityExtractionEnabled = () =>
-  parseMemoryExtractionConfig().featureFlags.enablePersonalityExtraction;
 
 const logSkip = (userId: string, reason: string) => {
   console.info('[personality-extraction] skipped', { reason, userId });
@@ -129,21 +132,28 @@ export class UserPersonalityExtractionService {
     private readonly db: LobeChatDatabase,
     private readonly resolveRuntime: PersonalityRuntimeResolver,
     private readonly now: () => Date = () => new Date(),
+    /** Test seam for the user-facing switch; the production path reads the settings row. */
+    private readonly readUserSettings: UserMemorySettingsReader = createUserMemorySettingsReader(
+      db,
+    ),
   ) {}
 
   async extract(
     userId: string,
     input: PersonalityExtractionInput,
   ): Promise<PersonalityExtractionResult> {
-    if (!isPersonalityExtractionEnabled()) {
-      logSkip(userId, 'feature_flag_disabled');
-      return { reason: 'disabled', status: 'skipped' };
-    }
     // No message ids and no rendered conversation means the round has nothing to assess. This is a
     // material check, not an evidence check: an empty round must not reach a model at all.
     if (input.messageIds.length === 0 && !input.recentMessages?.trim()) {
       logSkip(userId, 'no_material');
       return { reason: 'no_material', status: 'skipped' };
+    }
+
+    // The user-facing opt-out runs after the material check and before anything reads a profile or
+    // resolves a model: a switched-off account costs one settings read and no LLM call.
+    if (!(await isPersonalityAnalysisEnabled(userId, this.readUserSettings))) {
+      logSkip(userId, 'personality_disabled');
+      return { reason: 'personality_disabled', status: 'skipped' };
     }
 
     // The previous revision is both the extractor's fallback input and the optimistic baseline of

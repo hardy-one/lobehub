@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   checkGuard: vi.fn(),
   collectPersonalityExtractionMaterial: vi.fn(),
   composeWriting: vi.fn(),
-  enablePersonalityExtraction: true,
   ensureWorkflowStarted: vi.fn(),
   extractPersonality: vi.fn(),
   getServerDB: vi.fn(),
@@ -15,15 +14,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/database/server', () => ({
   getServerDB: mocks.getServerDB,
-}));
-
-vi.mock('@/server/globalConfig/parseMemoryExtractionConfig', () => ({
-  parseMemoryExtractionConfig: () => ({
-    featureFlags: {
-      enableBenchmarkLoCoMo: false,
-      enablePersonalityExtraction: mocks.enablePersonalityExtraction,
-    },
-  }),
 }));
 
 vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
@@ -60,7 +50,6 @@ describe('personalityUpdateHandler', () => {
     mocks.checkGuard.mockReset();
     mocks.collectPersonalityExtractionMaterial.mockReset();
     mocks.composeWriting.mockReset();
-    mocks.enablePersonalityExtraction = true;
     mocks.ensureWorkflowStarted.mockReset();
     mocks.extractPersonality.mockReset();
     mocks.getServerDB.mockReset();
@@ -131,25 +120,6 @@ describe('personalityUpdateHandler', () => {
       '00000000-0000-4000-8000-000000000001',
     );
     expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
-  });
-
-  it('skips personality extraction without spending a model call when the feature is disabled', async () => {
-    mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.enablePersonalityExtraction = false;
-
-    const context = {
-      requestPayload: { userIds: ['user-1'] },
-      run: createStepRunner(),
-      workflowRunId: 'wfr_personality',
-    };
-
-    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
-      message: 'User personality processed via workflow.',
-      processedUsers: 1,
-    });
-
-    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
-    expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
   it('skips personality extraction without spending a model call when there is no material', async () => {

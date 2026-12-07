@@ -11,7 +11,6 @@ import { UserMemoryModel } from '@/database/models/userMemory';
 import type { LobeChatDatabase } from '@/database/type';
 import { notEvalTopic } from '@/database/utils/evalTopic';
 import { buildWorkspaceWhere } from '@/database/utils/workspace';
-import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { LayersEnum } from '@/types/userMemory';
 
 import {
@@ -21,8 +20,22 @@ import {
 } from '../extract/embeddings';
 import { buildPersonalityExtractorInput, type PersonalityExtractionInput } from './service';
 
-/** Newest messages considered per run. The token budget below is the real bound. */
-const MESSAGE_LIMIT = 200;
+/**
+ * Newest messages considered per run.
+ *
+ * 1000 is the material ceiling, not the real bound: the 200K token budget below decides how much
+ * of that window reaches the prompt.
+ */
+const MESSAGE_LIMIT = 1000;
+/**
+ * Token budget for one round's personality material, independent of the five-layer extractor.
+ *
+ * Qwen3.8 Flash accepts 1M input tokens, but a profile refresh is a background job whose cost must
+ * stay bounded: 200K leaves roughly 5x headroom for the prompt template, comparison memories and
+ * the model's output inside that window. The old code borrowed the five-layer extractor's context
+ * limit, which production left unset, so personality material actually had no bound.
+ */
+const MATERIAL_TOKEN_LIMIT = 200_000;
 /**
  * Existing memories used as comparison material, per non-identity layer (20 in total).
  *
@@ -174,6 +187,46 @@ const buildRetrievedIdentitiesContext = async (
   return (await provider.buildContext(userId, `personality:${userId}`)).context;
 };
 
+const countMessageContentTokens = async (messages: PersonalitySourceMessage[]) => {
+  const counts = await Promise.all(messages.map((message) => countTokens(message.content)));
+
+  return counts.reduce((total, count) => total + count, 0);
+};
+
+/**
+ * Keeps the newest material that fits one round's budget.
+ *
+ * The shared trimmer budgets message bodies only, but the prompt also carries the `<message …>`
+ * wrappers. Fold that overhead into the same budget with one second pass: it keeps a suffix of the
+ * first result, so every wrapper counted in the overhead is either unchanged or gone.
+ */
+const trimPersonalityMaterial = async (messages: PersonalitySourceMessage[]) => {
+  const trimOptions = { sentenceBoundary: true } as const;
+  const ctx = { countTokens, trimTextToTokenLimit };
+
+  let trimmed = await trimConversationsToTokenLimit(
+    ctx,
+    messages,
+    MATERIAL_TOKEN_LIMIT,
+    trimOptions,
+  );
+
+  const renderedTokens = await countTokens(formatRecentMessages(trimmed));
+  if (renderedTokens > MATERIAL_TOKEN_LIMIT) {
+    const wrapperTokens = renderedTokens - (await countMessageContentTokens(trimmed));
+    if (wrapperTokens > 0) {
+      trimmed = await trimConversationsToTokenLimit(
+        ctx,
+        trimmed,
+        Math.max(1, MATERIAL_TOKEN_LIMIT - wrapperTokens),
+        trimOptions,
+      );
+    }
+  }
+
+  return trimmed;
+};
+
 const readUserProfile = async (db: LobeChatDatabase, userId: string) => {
   // Read straight from the account row: a display name and a response language do not justify
   // decrypting the user's key vaults outside the runtime resolution.
@@ -216,12 +269,7 @@ export const collectPersonalityExtractionMaterial = async (
 
   if (recentMessages.length === 0) return null;
 
-  const { agentLayerExtractor } = parseMemoryExtractionConfig();
-  const trimmed = await trimConversationsToTokenLimit(
-    { countTokens, trimTextToTokenLimit },
-    recentMessages,
-    agentLayerExtractor.contextLimit,
-  );
+  const trimmed = await trimPersonalityMaterial(recentMessages);
 
   if (trimmed.length === 0) return null;
 

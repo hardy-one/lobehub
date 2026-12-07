@@ -8,6 +8,7 @@ import {
   loadPersonalityInjectionSnapshot,
   PERSONALITY_INJECTION_FEATURE_FLAG,
 } from '../injection';
+import type { UserMemorySettingsReader } from '../switch';
 
 const citation = {
   capturedAt: new Date('2026-11-20T10:00:00.000Z'),
@@ -46,8 +47,16 @@ const profile = {
 
 const db = {} as LobeChatDatabase;
 
+/** The user has no switch stored, which the opt-out contract reads as "allowed". */
+const allowedSettings: UserMemorySettingsReader = vi.fn().mockResolvedValue({});
+
+const switchedOffSettings: UserMemorySettingsReader = vi
+  .fn()
+  .mockResolvedValue({ personalityAnalysis: false });
+
 afterEach(() => {
   delete process.env[PERSONALITY_INJECTION_FEATURE_FLAG];
+  vi.restoreAllMocks();
 });
 
 describe('loadPersonalityInjectionSnapshot', () => {
@@ -55,7 +64,10 @@ describe('loadPersonalityInjectionSnapshot', () => {
     const reader = { getProfile: vi.fn() };
 
     await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', { reader }),
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
     ).resolves.toBeUndefined();
     expect(reader.getProfile).not.toHaveBeenCalled();
   });
@@ -65,8 +77,39 @@ describe('loadPersonalityInjectionSnapshot', () => {
     const reader = { getProfile: vi.fn() };
 
     await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', { reader }),
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
     ).resolves.toBeUndefined();
+    expect(reader.getProfile).not.toHaveBeenCalled();
+  });
+
+  it('checks the flag before the user switch, so an off flag reads no settings', async () => {
+    const readSettings = vi.fn();
+    const reader = { getProfile: vi.fn() };
+
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: readSettings,
+      }),
+    ).resolves.toBeUndefined();
+    expect(readSettings).not.toHaveBeenCalled();
+  });
+
+  it('performs zero profile reads when the user switched the analysis off', async () => {
+    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
+    const readSettings = vi.fn(switchedOffSettings);
+    const reader = { getProfile: vi.fn() };
+
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: readSettings,
+      }),
+    ).resolves.toBeUndefined();
+    expect(readSettings).toHaveBeenCalledWith('user-1');
     expect(reader.getProfile).not.toHaveBeenCalled();
   });
 
@@ -74,7 +117,12 @@ describe('loadPersonalityInjectionSnapshot', () => {
     process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
 
-    await expect(loadPersonalityInjectionSnapshot(db, 'user-1', { reader })).resolves.toEqual({
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
+    ).resolves.toEqual({
       capturedAt: profile.capturedAt,
       document,
       userId: 'user-1',
@@ -83,13 +131,47 @@ describe('loadPersonalityInjectionSnapshot', () => {
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
   });
 
+  it('returns the snapshot when the switch is explicitly on', async () => {
+    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
+    const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
+
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: vi.fn().mockResolvedValue({ personalityAnalysis: true }),
+      }),
+    ).resolves.toMatchObject({ version: 7 });
+    expect(reader.getProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a failed settings read as allowed and warns', async () => {
+    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
+
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: vi.fn().mockRejectedValue(new Error('connection terminated')),
+      }),
+    ).resolves.toMatchObject({ version: 7 });
+    expect(reader.getProfile).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('treating personality analysis as allowed'),
+      expect.objectContaining({ userId: 'user-1' }),
+    );
+  });
+
   it('falls back to the requested user when the profile row has no userId', async () => {
     process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue({ ...profile, userId: null }) };
 
-    await expect(loadPersonalityInjectionSnapshot(db, 'user-1', { reader })).resolves.toMatchObject(
-      { userId: 'user-1' },
-    );
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
+    ).resolves.toMatchObject({ userId: 'user-1' });
   });
 
   it('returns undefined when the profile is missing', async () => {
@@ -97,7 +179,10 @@ describe('loadPersonalityInjectionSnapshot', () => {
     const reader = { getProfile: vi.fn().mockResolvedValue(undefined) };
 
     await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', { reader }),
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
     ).resolves.toBeUndefined();
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
   });
@@ -118,7 +203,10 @@ describe('loadPersonalityInjectionSnapshot', () => {
     };
 
     await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', { reader }),
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: allowedSettings,
+      }),
     ).resolves.toBeUndefined();
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
   });

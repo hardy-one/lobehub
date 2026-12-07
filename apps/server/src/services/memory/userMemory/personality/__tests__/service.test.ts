@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type * as MemoryUserMemoryModule from '@lobechat/memory-user-memory';
 import { type MemoryExtractionRuntimeOptions } from '@lobechat/memory-user-memory';
-import type { UserPersonalityDocument } from '@lobechat/types';
+import type { UserMemorySettings, UserPersonalityDocument } from '@lobechat/types';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   userPersonalityProfileHistories,
   userPersonalityProfiles,
   users,
+  userSettings,
 } from '@/database/schemas';
 
 import type { PersonalityExtractionOutcome, PersonalityExtractionSources } from '../service';
@@ -105,6 +106,14 @@ const setupUser = async (userId: string) => {
   return db;
 };
 
+const setupUserWithMemorySettings = async (userId: string, memory: UserMemorySettings) => {
+  const db = await setupUser(userId);
+
+  await db.insert(userSettings).values({ id: userId, memory });
+
+  return db;
+};
+
 let extractCalls = 0;
 let extractorOptions: Record<string, unknown> | undefined;
 let extractorHandler: (
@@ -172,6 +181,70 @@ describe('UserPersonalityExtractionService', () => {
     expect(extractCalls).toBe(0);
     expect(db.select).not.toHaveBeenCalled();
     expect(db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('skips a switched-off user without resolving a runtime or calling a model', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const runtime = vi.fn(runtimeForTest);
+    const userId = 'switched-off-user';
+    const db = await setupUserWithMemorySettings(userId, { personalityAnalysis: false });
+    const service = new UserPersonalityExtractionService(db, runtime);
+
+    await expect(service.extract(userId, input)).resolves.toEqual({
+      reason: 'personality_disabled',
+      status: 'skipped',
+    });
+
+    expect(runtime).not.toHaveBeenCalled();
+    expect(extractCalls).toBe(0);
+    expect(
+      await db.query.userPersonalityProfiles.findMany({
+        where: eq(userPersonalityProfiles.userId, userId),
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('runs the round when the switch is explicitly on', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const userId = 'switched-on-user';
+    const db = await setupUserWithMemorySettings(userId, { personalityAnalysis: true });
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+    expect(extractCalls).toBe(1);
+  });
+
+  it('treats a failed settings read as allowed and warns', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const userId = 'settings-read-failure-user';
+    const db = await setupUser(userId);
+    const service = new UserPersonalityExtractionService(
+      db,
+      runtimeForTest,
+      () => new Date('2026-01-15T12:00:00.000Z'),
+      () => Promise.reject(new Error('connection terminated')),
+    );
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('treating personality analysis as allowed'),
+      expect.objectContaining({ userId }),
+    );
   });
 
   it('feeds the collected material and the previous document into the extractor', async () => {

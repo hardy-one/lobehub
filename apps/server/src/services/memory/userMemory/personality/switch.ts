@@ -19,8 +19,8 @@ export const createUserMemorySettingsReader =
  * The user-facing opt-out switch for personality (MBTI + Big Five) analysis.
  *
  * The contract is opt-out: absent or `true` both mean allowed, and only an explicit `false` turns
- * it off. That keeps existing accounts migration-free and leaves the server feature flags as the
- * real rollout gate — this switch can only narrow what the flags already allow.
+ * it off. That keeps existing accounts migration-free, and because the switch is the only gate, an
+ * account that never touches it keeps the analysis it has today.
  *
  * A failed read must not pause analysis for everyone, so it is treated as allowed and logged:
  * otherwise one database hiccup would read as a global opt-out.

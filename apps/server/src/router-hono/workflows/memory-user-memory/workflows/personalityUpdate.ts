@@ -2,7 +2,6 @@ import { type WorkflowContext } from '@upstash/workflow';
 import { z } from 'zod';
 
 import { getServerDB } from '@/database/server';
-import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { collectPersonalityExtractionMaterial } from '@/server/services/memory/userMemory/personality/retrieval';
 import {
   resolvePersonalityExtractionRuntime,
@@ -21,9 +20,6 @@ const workflowPayloadSchema = z.object({
 });
 
 const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) => {
-  if (!parseMemoryExtractionConfig().featureFlags.enablePersonalityExtraction) {
-    return { reason: 'feature_flag_disabled', status: 'skipped' as const };
-  }
   if (await isHourlyMemoryExtractionCancelled(hourlyTaskId)) {
     return { reason: 'hourly_cancelled', status: 'skipped' as const };
   }

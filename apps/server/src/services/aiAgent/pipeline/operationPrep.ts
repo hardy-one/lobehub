@@ -618,9 +618,9 @@ export const prepareOperation = async (
     }
   }
 
-  // 10.5. Persisted personality profile for prompt injection. The helper owns the independent
-  // feature flag and returns before constructing the model, so an off-flag run has zero
-  // personality-profile DB reads. It travels in the user-memory envelope to avoid adding a new
+  // 10.5. Persisted personality profile for prompt injection. The helper checks the user's
+  // personality switch and returns before constructing the model, so a switched-off account has
+  // zero personality-profile DB reads. It travels in the user-memory envelope to avoid adding a new
   // AgentState slot.
   try {
     const personality = await loadPersonalityInjectionSnapshot(deps.db, deps.userId);

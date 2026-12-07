@@ -3,11 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LobeChatDatabase } from '@/database/type';
 
-import {
-  isPersonalityInjectionEnabled,
-  loadPersonalityInjectionSnapshot,
-  PERSONALITY_INJECTION_FEATURE_FLAG,
-} from '../injection';
+import { loadPersonalityInjectionSnapshot } from '../injection';
 import type { UserMemorySettingsReader } from '../switch';
 
 const citation = {
@@ -55,51 +51,11 @@ const switchedOffSettings: UserMemorySettingsReader = vi
   .mockResolvedValue({ personalityAnalysis: false });
 
 afterEach(() => {
-  delete process.env[PERSONALITY_INJECTION_FEATURE_FLAG];
   vi.restoreAllMocks();
 });
 
 describe('loadPersonalityInjectionSnapshot', () => {
-  it('performs zero profile reads when the flag is unset', async () => {
-    const reader = { getProfile: vi.fn() };
-
-    await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', {
-        reader,
-        readUserMemorySettings: allowedSettings,
-      }),
-    ).resolves.toBeUndefined();
-    expect(reader.getProfile).not.toHaveBeenCalled();
-  });
-
-  it('performs zero profile reads when the flag is false', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'false';
-    const reader = { getProfile: vi.fn() };
-
-    await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', {
-        reader,
-        readUserMemorySettings: allowedSettings,
-      }),
-    ).resolves.toBeUndefined();
-    expect(reader.getProfile).not.toHaveBeenCalled();
-  });
-
-  it('checks the flag before the user switch, so an off flag reads no settings', async () => {
-    const readSettings = vi.fn();
-    const reader = { getProfile: vi.fn() };
-
-    await expect(
-      loadPersonalityInjectionSnapshot(db, 'user-1', {
-        reader,
-        readUserMemorySettings: readSettings,
-      }),
-    ).resolves.toBeUndefined();
-    expect(readSettings).not.toHaveBeenCalled();
-  });
-
   it('performs zero profile reads when the user switched the analysis off', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const readSettings = vi.fn(switchedOffSettings);
     const reader = { getProfile: vi.fn() };
 
@@ -113,8 +69,7 @@ describe('loadPersonalityInjectionSnapshot', () => {
     expect(reader.getProfile).not.toHaveBeenCalled();
   });
 
-  it('returns the snapshot when the flag is on and a facet carries evidence', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
+  it("returns the snapshot when the user's switch allows analysis and a facet carries evidence", async () => {
     const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
 
     await expect(
@@ -132,7 +87,6 @@ describe('loadPersonalityInjectionSnapshot', () => {
   });
 
   it('returns the snapshot when the switch is explicitly on', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
 
     await expect(
@@ -145,7 +99,6 @@ describe('loadPersonalityInjectionSnapshot', () => {
   });
 
   it('treats a failed settings read as allowed and warns', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const reader = { getProfile: vi.fn().mockResolvedValue(profile) };
 
@@ -163,7 +116,6 @@ describe('loadPersonalityInjectionSnapshot', () => {
   });
 
   it('falls back to the requested user when the profile row has no userId', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue({ ...profile, userId: null }) };
 
     await expect(
@@ -175,7 +127,6 @@ describe('loadPersonalityInjectionSnapshot', () => {
   });
 
   it('returns undefined when the profile is missing', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = { getProfile: vi.fn().mockResolvedValue(undefined) };
 
     await expect(
@@ -188,7 +139,6 @@ describe('loadPersonalityInjectionSnapshot', () => {
   });
 
   it('returns undefined when no facet carries evidence', async () => {
-    process.env[PERSONALITY_INJECTION_FEATURE_FLAG] = 'true';
     const reader = {
       getProfile: vi.fn().mockResolvedValue({
         ...profile,
@@ -211,13 +161,27 @@ describe('loadPersonalityInjectionSnapshot', () => {
     expect(reader.getProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the independent flag from the environment', () => {
-    expect(isPersonalityInjectionEnabled({})).toBe(false);
-    expect(isPersonalityInjectionEnabled({ [PERSONALITY_INJECTION_FEATURE_FLAG]: 'false' })).toBe(
-      false,
-    );
-    expect(isPersonalityInjectionEnabled({ [PERSONALITY_INJECTION_FEATURE_FLAG]: 'true' })).toBe(
-      true,
-    );
+  it('reads the user switch before it touches the profile', async () => {
+    const calls: string[] = [];
+    const readSettings = vi.fn(async () => {
+      calls.push('settings');
+
+      return {};
+    });
+    const reader = {
+      getProfile: vi.fn(async () => {
+        calls.push('profile');
+
+        return profile;
+      }),
+    };
+
+    await expect(
+      loadPersonalityInjectionSnapshot(db, 'user-1', {
+        reader,
+        readUserMemorySettings: readSettings,
+      }),
+    ).resolves.toMatchObject({ version: 7 });
+    expect(calls).toEqual(['settings', 'profile']);
   });
 });

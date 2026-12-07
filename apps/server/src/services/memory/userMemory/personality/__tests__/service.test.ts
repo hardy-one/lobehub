@@ -149,25 +149,9 @@ describe('UserPersonalityExtractionService', () => {
     extractorHandler = async () => outcomeOf();
   });
 
-  it('makes zero LLM calls and zero writes when the flag is disabled', async () => {
-    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: false },
-    } as any);
-    const runtime = vi.fn(runtimeForTest);
-    const db = { transaction: vi.fn() } as any;
-    const service = new UserPersonalityExtractionService(db, runtime);
-
-    await expect(service.extract('flag-off-user', input)).resolves.toEqual({
-      reason: 'disabled',
-      status: 'skipped',
-    });
-    expect(runtime).not.toHaveBeenCalled();
-    expect(db.transaction).not.toHaveBeenCalled();
-  });
-
   it('skips an empty round without resolving a runtime, calling a model or writing', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const runtime = vi.fn(runtimeForTest);
     const db = { select: vi.fn(), transaction: vi.fn() } as any;
@@ -185,7 +169,7 @@ describe('UserPersonalityExtractionService', () => {
 
   it('skips a switched-off user without resolving a runtime or calling a model', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const runtime = vi.fn(runtimeForTest);
     const userId = 'switched-off-user';
@@ -209,7 +193,7 @@ describe('UserPersonalityExtractionService', () => {
   it('runs the round when the switch is explicitly on', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'switched-on-user';
     const db = await setupUserWithMemorySettings(userId, { personalityAnalysis: true });
@@ -225,7 +209,7 @@ describe('UserPersonalityExtractionService', () => {
   it('treats a failed settings read as allowed and warns', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const userId = 'settings-read-failure-user';
@@ -250,7 +234,7 @@ describe('UserPersonalityExtractionService', () => {
   it('feeds the collected material and the previous document into the extractor', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'material-user';
     const db = await setupUser(userId);
@@ -300,7 +284,7 @@ describe('UserPersonalityExtractionService', () => {
   it('records where each half of the document came from in metadata.sources', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'sources-user';
     const db = await setupUser(userId);
@@ -346,7 +330,7 @@ describe('UserPersonalityExtractionService', () => {
   it('abandons the round when another revision landed before the write', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'version-conflict-user';
     const db = await setupUser(userId);
@@ -391,7 +375,7 @@ describe('UserPersonalityExtractionService', () => {
   it('persists a document without evidence instead of judging it here', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'evidence-free-user';
     const db = await setupUser(userId);
@@ -429,7 +413,7 @@ describe('UserPersonalityExtractionService', () => {
   it('writes nothing when the first extraction throws', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'first-round-failure-user';
     const db = await setupUser(userId);
@@ -456,7 +440,7 @@ describe('UserPersonalityExtractionService', () => {
   it('persists one revision and parses the stored document', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'persist-user';
     const db = await setupUser(userId);
@@ -488,7 +472,7 @@ describe('UserPersonalityExtractionService', () => {
   it('lets only one of two concurrent first rounds keep the revision', async () => {
     vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
       agentLayerExtractor: { provider: 'test-provider' },
-      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+      featureFlags: { enableBenchmarkLoCoMo: false },
     } as any);
     const userId = 'concurrency-user';
     const db = await setupUser(userId);

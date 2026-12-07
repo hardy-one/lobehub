@@ -19,7 +19,7 @@ vi.mock('@/database/server', () => ({
 
 vi.mock('@/server/globalConfig/parseMemoryExtractionConfig', () => ({
   parseMemoryExtractionConfig: () => ({
-    featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    featureFlags: { enableBenchmarkLoCoMo: false },
   }),
 }));
 

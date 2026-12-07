@@ -323,6 +323,30 @@ A product designer who transitioned from engineering. Enjoys bridging the gap be
 </user_memory>"
 `;
 
+exports[`promptUserMemory > personality section > should render instruction and personality without any memory row 1`] = `
+"<user_memory>
+<instruction>The following are memories about this user retrieved from previous conversations. Use this information to personalize your responses and maintain continuity.</instruction>
+<user_personality source="profile" version="3">
+- Type: ISTJ
+</user_personality>
+</user_memory>"
+`;
+
+exports[`promptUserMemory > personality section > should render the personality right after the persona and before identities 1`] = `
+"<user_memory>
+<instruction>The following are memories about this user retrieved from previous conversations. Use this information to personalize your responses and maintain continuity.</instruction>
+<persona tagline="Planner">
+A compiler engineer.
+</persona>
+<user_personality source="profile" version="3">
+- Type: ISTJ
+</user_personality>
+<identities count="1">
+  <identity type="professional" id="id-1">Compiler engineer</identity>
+</identities>
+</user_memory>"
+`;
+
 exports[`promptUserMemory > preferences only > should filter out empty preferences and keep valid ones 1`] = `
 "<user_memory>
 <instruction>The following are memories about this user retrieved from previous conversations. Use this information to personalize your responses and maintain continuity.</instruction>

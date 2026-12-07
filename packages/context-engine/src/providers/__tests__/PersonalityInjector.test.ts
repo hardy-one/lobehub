@@ -11,7 +11,6 @@ import { contextReplayProcessorScope } from '../../engine/messages/contextReplay
 import { MessagesEngine } from '../../engine/messages/MessagesEngine';
 import type { MessagesEngineParams } from '../../engine/messages/types';
 import {
-  PersonalityInjector,
   renderPersonalityInjection,
   type UserPersonalityInjectionSnapshot,
 } from '../PersonalityInjector';
@@ -153,7 +152,7 @@ const messageText = (content: unknown): string => {
 const facetLines = (content: string): string[] =>
   content.split('\n').filter((line) => /^ {2}\S.*: \d+$/.test(line));
 
-describe('PersonalityInjector', () => {
+describe('personality profile rendering', () => {
   it('renders the v3 template: source, MBTI, five domains, thirty facets and the conclusion', () => {
     const rendered = renderPersonalityInjection(createProfile());
 
@@ -342,7 +341,7 @@ describe('PersonalityInjector', () => {
     expect(JSON.stringify(result.messages)).not.toContain('<user_personality');
   });
 
-  it('appends the personality snapshot after the user-memory block', async () => {
+  it('renders the profile inside the user-memory block, after the persona and before identities', async () => {
     const result = await new MessagesEngine(
       createParams({
         userMemory: {
@@ -350,6 +349,8 @@ describe('PersonalityInjector', () => {
           memories: {
             contexts: [{ description: 'Works on a compiler', id: 'ctx-1', title: 'work' }],
             experiences: [],
+            identities: [{ description: 'Compiler engineer', id: 'id-1', type: 'professional' }],
+            persona: { narrative: 'A compiler engineer.', tagline: 'Compiler engineer' },
             preferences: [],
           },
           personality: { enabled: true, profile: createProfile() },
@@ -357,19 +358,40 @@ describe('PersonalityInjector', () => {
       }),
     ).process();
 
-    const injection = result.messages.find((message) =>
-      messageText(message.content).includes('<user_personality'),
+    const injections = result.messages.filter((message) =>
+      messageText(message.content).includes('<user_memory>'),
     );
-    const content = messageText(injection?.content);
+    const content = messageText(injections[0].content);
 
-    expect(content).toContain('<user_memory>');
-    expect(content.indexOf('<user_memory>')).toBeLessThan(content.indexOf('<user_personality'));
+    // One block, and the profile travels inside it instead of as a segment of its own.
+    expect(injections).toHaveLength(1);
+    expect(content.match(/<user_memory>/g)).toHaveLength(1);
+    expect(content.match(/<user_personality /g)).toHaveLength(1);
+    expect(content.indexOf('<persona')).toBeLessThan(content.indexOf('<user_personality'));
+    expect(content.indexOf('<user_personality')).toBeLessThan(content.indexOf('<identities'));
+    expect(content.trimEnd().endsWith('</user_memory>')).toBe(true);
   });
 
-  it('is classified as a session provider for context replay', () => {
-    const injector = new PersonalityInjector({});
+  it('injects instruction and profile when the user has a profile but no memory rows', async () => {
+    const result = await new MessagesEngine(
+      createParams({
+        userMemory: { enabled: true, personality: { enabled: true, profile: createProfile() } },
+      }),
+    ).process();
 
-    expect(injector.name).toBe('PersonalityInjector');
-    expect(contextReplayProcessorScope(injector.name)).toBe('session');
+    const content = messageText(
+      result.messages.find((message) => messageText(message.content).includes('<user_memory>'))
+        ?.content,
+    );
+
+    expect(content).toContain('<instruction>');
+    expect(content).toContain('<user_personality');
+    expect(content).not.toContain('<identities');
+  });
+
+  it('no longer exists as a standalone replay provider', () => {
+    // The profile is a section of the memory block, so replay only ever renders one segment for it.
+    expect(contextReplayProcessorScope('PersonalityInjector')).toBeUndefined();
+    expect(contextReplayProcessorScope('UserMemoryInjector')).toBe('session');
   });
 });

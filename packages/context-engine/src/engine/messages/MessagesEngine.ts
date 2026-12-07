@@ -63,7 +63,6 @@ import {
   KnowledgeInjector,
   LocalSystemToolSnapshotInjector,
   ModelInfoProvider,
-  PersonalityInjector,
   PlanInjector,
   ProjectContextInjector,
   ProjectInstructionsInjector,
@@ -249,11 +248,12 @@ export class MessagesEngine {
     const isAgentGroupEnabled = agentGroup?.agentMap && Object.keys(agentGroup.agentMap).length > 0;
     const isGroupContextEnabled =
       isAgentGroupEnabled || !!agentGroup?.currentAgentId || !!agentGroup?.members;
-    const isUserMemoryEnabled = !!(userMemory?.enabled && userMemory?.memories);
-    const isUserPersonalityEnabled = !!(
-      // The envelope's `enabled` is the run's memory gate, so a run that may not read the user's
-      // memory cannot reach the personality profile through this surface either.
-      userMemory?.enabled && userMemory.personality?.enabled && userMemory.personality.profile
+    // The profile is a section of the memory block, so one provider serves both switches and either
+    // one may turn the block on. The envelope's `enabled` is still the run's memory gate, so a run
+    // that may not read the user's memory cannot reach the profile through this surface either.
+    const isUserMemoryEnabled = !!(
+      userMemory?.enabled &&
+      (userMemory.memories || (userMemory.personality?.enabled && userMemory.personality.profile))
     );
     const hasSelectedSkills = (selectedSkills?.length ?? 0) > 0;
     const hasSelectedTools = (selectedTools?.length ?? 0) > 0;
@@ -468,14 +468,8 @@ export class MessagesEngine {
       // Order matters: first executed = first in content
       // =============================================
 
-      // User memory
+      // User memory, with the persisted personality profile as one of its sections
       new UserMemoryInjector({ ...userMemory, enabled: isUserMemoryEnabled }),
-      // Persisted personality profile (historical snapshot). Gated by the run's memory gate and the
-      // user's own switch; an absent profile renders nothing.
-      new PersonalityInjector({
-        ...userMemory?.personality,
-        enabled: isUserPersonalityEnabled,
-      }),
       // Operation-scoped learned expertise (captured once and reused verbatim across steps)
       new ExpertiseContextInjector({
         enabled: this.params.enableExpertise,

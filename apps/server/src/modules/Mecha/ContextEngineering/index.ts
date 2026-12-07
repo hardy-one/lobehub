@@ -4,7 +4,26 @@ import {
   runContextEngineering,
 } from '@lobechat/mecha';
 
-import { type ServerMessagesEngineParams } from './types';
+import { type ServerMessagesEngineParams, type ServerUserMemoryConfig } from './types';
+
+/**
+ * Project the server's user-memory envelope into the context-engine world.
+ *
+ * The envelope's `enabled` is the run's memory gate, and it is checked last on purpose: a run whose
+ * memory is switched off must inject neither half, even when a producer handed both over. The
+ * personality profile is part of the creator's personal context, and a share visitor without
+ * `allowReadMemory` runs as the creator (`resolveRunSettings` folds that gate into
+ * `globalMemoryEnabled: false`), so this is a privacy boundary rather than a rendering preference.
+ */
+const toUserMemoryWorld = (userMemory?: ServerUserMemoryConfig) => {
+  const allowed = userMemory?.enabled !== false;
+  const memories = allowed ? userMemory?.memories : undefined;
+  const personality = allowed ? userMemory?.personality : undefined;
+
+  if (!memories && !personality) return undefined;
+
+  return { enabled: allowed, fetchedAt: userMemory?.fetchedAt, memories, personality };
+};
 
 /**
  * Shape the server's per-step gathering into the host-agnostic context
@@ -134,15 +153,7 @@ export const toContextSnapshot = ({
     inlineVisuals,
     projectInstructions,
     runtimePrompt,
-    userMemory:
-      userMemory?.memories || userMemory?.personality
-        ? {
-            enabled: true,
-            fetchedAt: userMemory.fetchedAt,
-            memories: userMemory.memories,
-            personality: userMemory.personality,
-          }
-        : undefined,
+    userMemory: toUserMemoryWorld(userMemory),
     userTimezone,
   },
 });

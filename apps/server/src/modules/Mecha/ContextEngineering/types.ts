@@ -75,11 +75,18 @@ export interface ServerToolsConfig {
  * User memory configuration for server context engineering
  */
 export interface ServerUserMemoryConfig {
+  /**
+   * The run's memory gate (`globalMemoryEnabled`). `false` suppresses both the memories and the
+   * personality profile: a run that may not read the user's memory may not read their personality
+   * either. Absent means the producer did not state a gate, which the envelope treats as allowed —
+   * but only a producer that never loaded anything leaves it absent.
+   */
+  enabled?: boolean;
   /** When the memories were fetched */
   fetchedAt?: number;
   /** User memories data */
   memories?: UserMemoryData;
-  /** Persisted personality snapshot, gated by its own feature flag. */
+  /** Persisted personality snapshot, gated by the run's memory gate and the user's own switch. */
   personality?: UserPersonalityConfig;
 }
 

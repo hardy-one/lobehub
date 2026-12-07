@@ -302,7 +302,7 @@ describe('PersonalityInjector', () => {
 
     const result = await new MessagesEngine(
       createParams({
-        userMemory: { personality: { enabled: true, profile } },
+        userMemory: { enabled: true, personality: { enabled: true, profile } },
       }),
     ).process();
     const injection = result.messages.find((message) =>
@@ -319,7 +319,7 @@ describe('PersonalityInjector', () => {
   it('does not inject when the independent flag is off, even if a profile is present', async () => {
     const result = await new MessagesEngine(
       createParams({
-        userMemory: { personality: { enabled: false, profile: createProfile() } },
+        userMemory: { enabled: true, personality: { enabled: false, profile: createProfile() } },
       }),
     ).process();
 
@@ -330,6 +330,7 @@ describe('PersonalityInjector', () => {
     const result = await new MessagesEngine(
       createParams({
         userMemory: {
+          enabled: true,
           personality: {
             enabled: true,
             profile: createProfile({ document: withoutFacetEvidence(createDocument()) }),

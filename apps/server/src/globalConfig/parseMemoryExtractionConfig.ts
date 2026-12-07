@@ -87,7 +87,6 @@ export interface MemoryExtractionPrivateConfig {
   embeddingPreferredProviders?: string[];
   featureFlags: {
     enableBenchmarkLoCoMo: boolean;
-    enablePersonalityExtraction: boolean;
   };
   observabilityS3?: {
     accessKeyId?: string;
@@ -301,8 +300,6 @@ export const parseMemoryExtractionConfig = (): MemoryExtractionPrivateConfig => 
   const extractorObservabilityS3 = parseExtractorAgentObservabilityS3();
   const featureFlags = {
     enableBenchmarkLoCoMo: process.env.MEMORY_USER_MEMORY_FEATURE_FLAG_BENCHMARK_LOCOMO === 'true',
-    enablePersonalityExtraction:
-      process.env.MEMORY_USER_MEMORY_FEATURE_FLAG_PERSONALITY_EXTRACTION === 'true',
   };
   const concurrencyRaw = process.env.MEMORY_USER_MEMORY_CONCURRENCY;
   const concurrency =

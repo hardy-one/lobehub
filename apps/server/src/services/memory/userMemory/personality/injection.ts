@@ -7,41 +7,52 @@ import {
 } from '@/database/models/userMemory/personality';
 import type { LobeChatDatabase } from '@/database/type';
 
-/**
- * Independent rollout gate for injecting the persisted personality profile. It is deliberately
- * separate from `MEMORY_USER_MEMORY_FEATURE_FLAG_PERSONALITY_EXTRACTION`: extraction can keep
- * running while injection stays off.
- */
-export const PERSONALITY_INJECTION_FEATURE_FLAG =
-  'MEMORY_USER_MEMORY_FEATURE_FLAG_PERSONALITY_INJECTION';
-
-export const isPersonalityInjectionEnabled = (env: NodeJS.ProcessEnv = process.env): boolean =>
-  env[PERSONALITY_INJECTION_FEATURE_FLAG] === 'true';
+import {
+  createUserMemorySettingsReader,
+  isPersonalityAnalysisEnabled,
+  type UserMemorySettingsReader,
+} from './switch';
 
 export interface PersonalityProfileReader {
   getProfile: () => Promise<PersonalityProfileView | undefined>;
 }
 
 export interface LoadPersonalityInjectionOptions {
-  /** Test/rollout override. Defaults to the environment flag. */
-  enabled?: boolean;
+  /**
+   * The run's memory gate — `globalMemoryEnabled` at the call site. It is required so no entry point
+   * can load a profile without stating whether this run may read the user's memory at all: the
+   * personality profile is part of that personal context, and a share visitor running without
+   * `allowReadMemory` executes as the creator, so the share gate folds into the same flag.
+   */
+  memoryEnabled: boolean;
   /** Test seam; the production path reads through a user-scoped model. */
   reader?: PersonalityProfileReader;
+  /**
+   * Test seam for the user-facing opt-out; the production path reads the settings row with the
+   * same database handle this load uses.
+   */
+  readUserMemorySettings?: UserMemorySettingsReader;
 }
 
 /**
- * Resolves the snapshot a run may inject, or `undefined` when injection is off, the profile is
- * absent, or none of its thirty facets carries evidence. Evidence lives only on the facet that
- * quotes it, so the facet set is the only gate. The flag is checked before the model is
- * constructed, so an off-flag run performs no personality-profile database read at all.
+ * Resolves the snapshot a run may inject, or `undefined` when the run may not read the user's
+ * memory, the user switched personality analysis off, the profile is absent, or none of its thirty
+ * facets carries evidence. Evidence lives only on the facet that quotes it, so the facet set is the
+ * only content gate.
+ *
+ * The memory gate runs first and reads nothing at all, so a run that may not read memory neither
+ * constructs the model nor touches the profile. The user's opt-out switch runs next, before the
+ * profile read, so a switched-off account also performs no personality-profile database read.
  */
 export const loadPersonalityInjectionSnapshot = async (
   db: LobeChatDatabase,
   userId: string,
-  options: LoadPersonalityInjectionOptions = {},
+  options: LoadPersonalityInjectionOptions,
 ): Promise<UserPersonalityInjectionSnapshot | undefined> => {
-  const enabled = options.enabled ?? isPersonalityInjectionEnabled();
-  if (!enabled) return undefined;
+  if (!options.memoryEnabled) return undefined;
+
+  const readSettings = options.readUserMemorySettings ?? createUserMemorySettingsReader(db);
+  if (!(await isPersonalityAnalysisEnabled(userId, readSettings))) return undefined;
 
   const reader = options.reader ?? new UserPersonalityModel(db, userId);
   const profile = await reader.getProfile();

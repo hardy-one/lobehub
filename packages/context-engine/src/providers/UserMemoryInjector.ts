@@ -3,7 +3,7 @@ import { promptUserMemory } from '@lobechat/prompts';
 import debug from 'debug';
 
 import { BaseFirstUserContentProvider } from '../base/BaseFirstUserContentProvider';
-import { type PipelineContext, type ProcessorOptions } from '../types';
+import { type Message, type PipelineContext, type ProcessorOptions } from '../types';
 import {
   formatCapturedAt,
   hasPersonalityEvidence,
@@ -18,6 +18,13 @@ declare module '../types' {
 }
 
 const log = debug('context-engine:provider:UserMemoryInjector');
+const messageText = (content: Message['content']): string =>
+  typeof content === 'string'
+    ? content
+    : content
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text)
+        .join('\n');
 
 export interface UserMemoryInjectorConfig {
   enabled?: boolean;
@@ -44,6 +51,9 @@ export interface MemoryContext {
 export class UserMemoryInjector extends BaseFirstUserContentProvider {
   readonly name = 'UserMemoryInjector';
 
+  /** The block `buildContent` rendered for this run, or null when there was nothing to inject. */
+  private injectedContent: string | null = null;
+
   constructor(
     private config: UserMemoryInjectorConfig,
     options: ProcessorOptions = {},
@@ -54,6 +64,10 @@ export class UserMemoryInjector extends BaseFirstUserContentProvider {
   /**
    * Render the profile once so the same gate decides both what is injected and what is logged.
    * Nothing is rendered when the personality switch is off or when no facet carries evidence.
+   *
+   * The switch is opt-out: `undefined` means on, only an explicit `false` turns it off.
+   * `MessagesEngine` gates the same envelope before it builds this provider, so both entries read
+   * an omitted flag the same way.
    */
   private renderPersonality(config?: UserPersonalityConfig): string | null {
     if (!config || config.enabled === false) return null;
@@ -75,6 +89,7 @@ export class UserMemoryInjector extends BaseFirstUserContentProvider {
   }
 
   protected buildContent(_context: PipelineContext): string | null {
+    this.injectedContent = null;
     if (this.config.enabled === false) return null;
 
     const { memories, personality } = this.config;
@@ -100,16 +115,22 @@ export class UserMemoryInjector extends BaseFirstUserContentProvider {
       `User memories prepared: persona=${hasPersona}, personality=${!!personalityContent}, ${identitiesCount} identity(ies), ${contextsCount} context(s), ${experiencesCount} experience(s), ${preferencesCount} preference(s)`,
     );
 
+    this.injectedContent = content;
+
     return content;
   }
 
   protected async doProcess(context: PipelineContext): Promise<PipelineContext> {
     const result = await super.doProcess(context);
 
-    // Update metadata
-    if (this.config.memories || this.config.personality?.profile) {
-      result.metadata.userMemoryInjected = true;
-    }
+    // Report what the request actually carries: a switched-off envelope, a config with no
+    // renderable evidence, or a context without a user turn injects no block even though the
+    // config may still hold memories or a profile.
+    result.metadata.userMemoryInjected =
+      !!this.injectedContent &&
+      result.messages.some((message) =>
+        messageText(message.content).includes(this.injectedContent!),
+      );
 
     return result;
   }

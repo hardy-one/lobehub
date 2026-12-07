@@ -221,6 +221,65 @@ describe('personality profile inside the user memory block', () => {
       expect(rendered).toContain('user_personality');
     });
 
+    /**
+     * Snapshots written before the profile moved into the memory block stored the profile as a
+     * `PersonalityInjector` change of its own. Replaying that change would inject the block a
+     * second time, so it is skipped while reading — and only while reading.
+     */
+    it('skips a retired PersonalityInjector change and leaves the stored snapshot untouched', async () => {
+      const first = await run({ contextReplay: { invocationId: 'a1' }, userMemory: withProfile });
+      const captured = first.metadata.contextReplaySnapshot!;
+      const legacy = {
+        ...captured,
+        changes: [
+          ...captured.changes,
+          {
+            key: 'PersonalityInjector',
+            messages: [{ content: personalityBlock, id: 'legacy:0', role: 'user' as const }],
+            sourceIds: [],
+          },
+        ],
+      };
+      const storedBefore = JSON.stringify(legacy);
+      const answer = {
+        content: 'EARLIER ANSWER',
+        id: 'a1',
+        metadata: { contextReplay: legacy },
+        role: 'assistant',
+      } as MessagesEngineParams['messages'][number];
+
+      const next = await run({
+        contextReplay: { invocationId: 'a2' },
+        messages: [
+          { content: 'u1', id: 'u1', role: 'user' } as MessagesEngineParams['messages'][number],
+          answer,
+        ],
+        userMemory: withProfile,
+      });
+
+      const rendered = JSON.stringify(next.messages);
+
+      // Before the fix this was two: the historical block plus the replayed legacy change.
+      expect(rendered.match(/<user_personality /g)).toHaveLength(1);
+      expect(rendered).not.toContain('source=\\"PersonalityInjector\\"');
+      // Skipping is a read-side filter: the snapshot the turn was replayed from is unchanged.
+      expect(JSON.stringify(legacy)).toBe(storedBefore);
+      expect(JSON.stringify(answer.metadata?.contextReplay)).toBe(storedBefore);
+    });
+
+    /** Both entries read an omitted switch the same way: on, unless it is explicitly `false`. */
+    it('injects the profile when the personality switch is undefined at both entries', async () => {
+      // Entry 1: the injector's own switch.
+      expect(await inject({ enabled: true, personality: { profile } })).toContain(
+        '<user_personality ',
+      );
+
+      // Entry 2: the engine's gate, which decides whether the provider is built at all.
+      const engine = await run({ userMemory: { enabled: true, personality: { profile } } });
+
+      expect(JSON.stringify(engine.messages)).toContain('<user_personality ');
+    });
+
     it('dumps the three switch scenarios as the final message sequence', async () => {
       const on = segment((await replay(withProfile)).messages);
       const off = segment(

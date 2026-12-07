@@ -6,12 +6,23 @@ import type {
   OpenAIChatMessage,
 } from '@lobechat/types';
 import { stableJsonDigest } from '@lobechat/utils';
+import debug from 'debug';
 import { escapeRegExp } from 'es-toolkit';
 
 import { SYSTEM_CONTEXT_END, SYSTEM_CONTEXT_START } from '../../../base/constants';
 import { PlaceholderVariablesProcessor } from '../../../processors/PlaceholderVariables';
 import type { ContextProcessor, Message } from '../../../types';
 import type { UniformTool } from '../../tools/types';
+
+const log = debug('context-engine:contextReplay');
+
+/**
+ * Providers that have been removed from the pipeline can still appear in snapshots written before
+ * their removal. A stored change is replayed as part of the history, so replaying a retired block
+ * would inject the same content a second time. Skip it while reading the snapshot; the stored
+ * snapshot itself stays byte-for-byte unchanged so it remains auditable and rollback-safe.
+ */
+const retiredProviders = new Set(['PersonalityInjector']);
 
 declare module '../../../types' {
   interface PipelineContextMetadataOverrides {
@@ -265,10 +276,15 @@ export class ContextReplayCoordinator {
           : undefined;
       const system = baseline ?? currentSystem;
       const withheld = new Set(this.input.withheldSourceIds ?? []);
+      // A retired provider's stored block is not replayed; reading is filtered, writing is not.
       const visibleChanges = (snapshot: ContextReplaySnapshot) =>
-        snapshot.changes.filter(
-          (change) => !change.sourceIds.some((source) => withheld.has(source)),
-        );
+        snapshot.changes.filter((change) => {
+          if (retiredProviders.has(change.key)) {
+            log('Skipping retired provider %s from snapshot %s', change.key, snapshot.invocationId);
+            return false;
+          }
+          return !change.sourceIds.some((source) => withheld.has(source));
+        });
       const latest = new Map<string, ContextReplaySegment>();
       for (const entry of history)
         for (const change of visibleChanges(entry.snapshot)) latest.set(change.key, change);

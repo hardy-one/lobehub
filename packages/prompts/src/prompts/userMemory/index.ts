@@ -142,7 +142,7 @@ const formatPersonaItem = (item: UserMemoryPersonaItem): string => {
 /**
  * Format user memories as unified XML prompt
  *
- * The memories are organized into five categories, rendered in this order:
+ * The memories are grouped into the categories below, rendered in this order:
  * - persona: The user's narrative and tagline
  * - personality: The persisted personality profile block, already rendered by the caller
  * - identities: User's identity information (who the user is)

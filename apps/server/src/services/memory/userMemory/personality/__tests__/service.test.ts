@@ -115,6 +115,7 @@ const setupUserWithMemorySettings = async (userId: string, memory: UserMemorySet
 };
 
 let extractCalls = 0;
+let extractorConfig: Record<string, unknown> | undefined;
 let extractorOptions: Record<string, unknown> | undefined;
 let extractorHandler: (
   options?: Record<string, unknown>,
@@ -127,6 +128,10 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
     ...original,
     parseUserPersonalityDocument: original.parseUserPersonalityDocument,
     PersonalityExtractor: class {
+      constructor(config: Record<string, unknown>) {
+        extractorConfig = config;
+      }
+
       async extract(options?: Record<string, unknown>) {
         extractCalls += 1;
         extractorOptions = options;
@@ -137,14 +142,20 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
 });
 
 const runtimeForTest = async (): Promise<{
+  conclusionModel: string;
   model: string;
   runtimes: MemoryExtractionRuntimeOptions;
-}> => ({ model: 'test-model', runtimes: { layerExtractor: {} as never } });
+}> => ({
+  conclusionModel: 'test-conclusion-model',
+  model: 'test-model',
+  runtimes: { layerExtractor: {} as never },
+});
 
 describe('UserPersonalityExtractionService', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     extractCalls = 0;
+    extractorConfig = undefined;
     extractorOptions = undefined;
     extractorHandler = async () => outcomeOf();
   });
@@ -324,6 +335,56 @@ describe('UserPersonalityExtractionService', () => {
     });
     expect(latestHistory?.metadata).toMatchObject({
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
+    });
+  });
+
+  it('writes the conclusion with the profile writer model and records both models', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false, enablePersonalityExtraction: true },
+    } as any);
+    const userId = 'conclusion-model-user';
+    const db = await setupUser(userId);
+    const layerExtractorRuntime = { name: 'layer-extractor-runtime' } as never;
+    const personaWriterRuntime = { name: 'persona-writer-runtime' } as never;
+    const runtime = vi.fn(async () => ({
+      conclusionModel: 'writer-model',
+      model: 'analysis-model',
+      runtimes: {
+        layerExtractor: layerExtractorRuntime,
+        personaWriter: personaWriterRuntime,
+      },
+    }));
+    const service = new UserPersonalityExtractionService(db, runtime);
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+
+    // A/B score with the memory analysis model; C writes with the profile writer's pair.
+    expect(extractorConfig).toMatchObject({
+      conclusionModel: 'writer-model',
+      conclusionModelRuntime: personaWriterRuntime,
+      model: 'analysis-model',
+      modelRuntime: layerExtractorRuntime,
+    });
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    // `model` keeps its historical meaning (the scoring model) so older rows stay comparable.
+    expect(profile?.metadata).toMatchObject({
+      conclusionModel: 'writer-model',
+      model: 'analysis-model',
+    });
+
+    const history = await db.query.userPersonalityProfileHistories.findFirst({
+      where: eq(userPersonalityProfileHistories.userId, userId),
+    });
+    expect(history?.metadata).toMatchObject({
+      conclusionModel: 'writer-model',
+      model: 'analysis-model',
     });
   });
 

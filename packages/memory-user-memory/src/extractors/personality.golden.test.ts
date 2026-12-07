@@ -170,6 +170,7 @@ interface RuntimePlan {
 const createRuntime = (plan: RuntimePlan) => {
   const calls: Array<{
     messages: Array<{ content: string; role: string }>;
+    model?: string;
     schema?: { name?: string; strict?: boolean };
   }> = [];
   let conclusionIndex = 0;
@@ -532,5 +533,72 @@ describe('personality extraction v3', () => {
 
     expect(calls).toHaveLength(3);
     expect(result.document.conclusion).toBe(longConclusion);
+  });
+});
+
+describe('personality conclusion model', () => {
+  const extractorWithWriter = (
+    measurementRuntime: ModelRuntime,
+    writerRuntime: ModelRuntime,
+    writerModel?: string,
+  ) =>
+    new PersonalityExtractor({
+      agent: 'layer-personality',
+      // `conclusionModel` / `conclusionModelRuntime` are the memory profile writer's pair; the
+      // measurement pair stays on the memory analysis model.
+      ...(writerModel ? { conclusionModel: writerModel } : {}),
+      conclusionModelRuntime: writerRuntime,
+      model: 'analysis-model',
+      modelRuntime: measurementRuntime,
+    });
+
+  it('sends calls A/B to the analysis model and call C to the profile writer model', async () => {
+    const measurement = createRuntime({ bigFive: () => bigFiveOutput(), mbti: () => mbtiOutput() });
+    const writer = createRuntime({});
+
+    const result = await extractorWithWriter(
+      measurement.runtime,
+      writer.runtime,
+      'writer-model',
+    ).structuredCall(options);
+
+    // Each call is captured with the model it asked for, so the split is observable per call.
+    expect(measurement.calls.map((call) => [call.schema?.name, call.model])).toEqual([
+      ['personality_big_five', 'analysis-model'],
+      ['personality_mbti', 'analysis-model'],
+    ]);
+    expect(writer.calls.map((call) => [call.schema?.name, call.model])).toEqual([
+      ['personality_conclusion', 'writer-model'],
+    ]);
+    expect(result.document.conclusion).toBe('User is deliberate and systems-oriented.');
+  });
+
+  it('keeps the A/B request models when only the profile writer model differs', async () => {
+    const run = async (writerModel?: string) => {
+      const measurement = createRuntime({
+        bigFive: () => bigFiveOutput(),
+        mbti: () => mbtiOutput(),
+      });
+      const writer = createRuntime({});
+
+      await extractorWithWriter(measurement.runtime, writer.runtime, writerModel).structuredCall(
+        options,
+      );
+
+      return {
+        conclusion: writer.calls.map((call) => call.model),
+        measurement: measurement.calls.map((call) => call.model),
+      };
+    };
+
+    // Same writer model as the analysis model, then a different one.
+    const same = await run(undefined);
+    const different = await run('writer-model');
+
+    expect(same.measurement).toEqual(['analysis-model', 'analysis-model']);
+    expect(different.measurement).toEqual(same.measurement);
+    // Without a separate writer model, call C keeps the analysis model (backward compatible).
+    expect(same.conclusion).toEqual(['analysis-model']);
+    expect(different.conclusion).toEqual(['writer-model']);
   });
 });

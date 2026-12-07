@@ -64,6 +64,9 @@ export type PersonalityExtractionResult =
     };
 
 export type PersonalityRuntimeResolver = (userId: string) => Promise<{
+  /** Model `userMemoryPersonaWriter` (memory profile writer) resolves to; call C writes with it. */
+  conclusionModel: string;
+  /** Model `memoryAnalysisAgentConfig` (memory analysis) resolves to; calls A and B score with it. */
   model: string;
   runtimes: MemoryExtractionRuntimeOptions;
 }>;
@@ -160,9 +163,14 @@ export class UserPersonalityExtractionService {
     // the write below; reading it once keeps those two consistent.
     const previous = await this.readPreviousProfile(userId);
 
-    const { model, runtimes } = await this.resolveRuntime(userId);
+    const { conclusionModel, model, runtimes } = await this.resolveRuntime(userId);
     const extractor = new PersonalityExtractor({
       agent: 'layer-personality',
+      // Calls A/B keep the memory analysis runtime; call C writes with the memory profile writer's
+      // model and runtime. Without a separate writer runtime the measurement pair serves both, so a
+      // caller that only resolves the layer extractor still gets a working round.
+      conclusionModel,
+      conclusionModelRuntime: runtimes.personaWriter ?? runtimes.layerExtractor,
       model,
       modelRuntime: runtimes.layerExtractor,
     });
@@ -176,6 +184,10 @@ export class UserPersonalityExtractionService {
     const version = previousVersion === null ? 1 : previousVersion + 1;
     const capturedAt = input.capturedAt ?? this.now();
     const metadata = {
+      // `model` stays the scoring model so rows written before this split keep their meaning;
+      // `conclusionModel` names the writer that produced `document.conclusion`. Rows already in the
+      // table are never backfilled.
+      conclusionModel,
       model,
       promptVersion: PROMPT_VERSION,
       provider: agentLayerExtractor.provider,
@@ -293,6 +305,10 @@ export const buildPersonalityExtractorInput = (params: {
 export const resolvePersonalityExtractionRuntime = async (
   db: LobeChatDatabase,
   userId: string,
-): Promise<{ model: string; runtimes: MemoryExtractionRuntimeOptions }> => {
+): Promise<{
+  conclusionModel: string;
+  model: string;
+  runtimes: MemoryExtractionRuntimeOptions;
+}> => {
   return resolveMemoryExtractionRuntime(db, userId);
 };

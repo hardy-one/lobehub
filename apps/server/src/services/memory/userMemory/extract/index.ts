@@ -144,6 +144,14 @@ export async function resolveMemoryExtractionRuntime(
     'memoryAnalysisAgentConfig',
     privateConfig.agentLayerExtractor,
   );
+  // The conclusion call (C) writes prose about the finished measurement, which is the job of the
+  // user's "memory profile writer" model. The two measurement calls (A/B) keep the memory analysis
+  // model; the writer resolution is independent of it and falls back on its own.
+  const personaWriterAgent = resolveUserMemoryAgent(
+    systemAgent,
+    'userMemoryPersonaWriter',
+    privateConfig.agentPersonaWriter,
+  );
   const config = {
     agents: {
       embedding: resolveUserMemoryAgent(
@@ -157,6 +165,7 @@ export async function resolveMemoryExtractionRuntime(
         privateConfig.agentGateKeeper,
       ),
       layerExtractor: layerAgent,
+      personaWriter: personaWriterAgent,
     },
     embeddingContextLimit: privateConfig.embedding.contextLimit,
     extractorContextLimit: privateConfig.agentLayerExtractor.contextLimit,
@@ -170,6 +179,7 @@ export async function resolveMemoryExtractionRuntime(
       embedding: { model: false, provider: false },
       gatekeeper: { model: false, provider: false },
       layerExtractor: { model: false, provider: false },
+      personaWriter: { model: false, provider: false },
     },
   } satisfies ResolvedMemoryServiceConfig;
   const context = {
@@ -178,12 +188,14 @@ export async function resolveMemoryExtractionRuntime(
     embeddingPreferredProviders: privateConfig.embeddingPreferredProviders,
     gatekeeperPreferredProviders: privateConfig.agentGateKeeperPreferredProviders,
     layerPreferredProviders: privateConfig.agentLayerExtractorPreferredProviders,
+    personaWriterPreferredModels: privateConfig.agentPersonaWriterPreferredModels,
+    personaWriterPreferredProviders: privateConfig.agentPersonaWriterPreferredProviders,
     runtimeCache: new Map(),
   } as unknown as MemoryExtractionExecutorContext;
   const keyVaults = await resolveRuntimeKeyVaults(context, runtimeState, config);
   const runtimes = await getRuntime(context, userId, config, keyVaults);
 
-  return { model: layerAgent.model, runtimes };
+  return { conclusionModel: personaWriterAgent.model, model: layerAgent.model, runtimes };
 }
 
 export class MemoryExtractionExecutor {
@@ -194,6 +206,8 @@ export class MemoryExtractionExecutor {
   private readonly gatekeeperPreferredProviders?: string[];
   private readonly layerPreferredModels?: string[];
   private readonly layerPreferredProviders?: string[];
+  private readonly personaWriterPreferredModels?: string[];
+  private readonly personaWriterPreferredProviders?: string[];
   private readonly privateConfig: MemoryExtractionConfig;
   private readonly modelConfig: MemoryExtractionModelConfig;
   private readonly runtimeCache = new Map<string, RuntimeBundle>();
@@ -209,6 +223,8 @@ export class MemoryExtractionExecutor {
     this.gatekeeperPreferredModels = privateConfig.agentGateKeeperPreferredModels;
     this.layerPreferredProviders = privateConfig.agentLayerExtractorPreferredProviders;
     this.layerPreferredModels = privateConfig.agentLayerExtractorPreferredModels;
+    this.personaWriterPreferredProviders = privateConfig.agentPersonaWriterPreferredProviders;
+    this.personaWriterPreferredModels = privateConfig.agentPersonaWriterPreferredModels;
 
     const publicMemoryConfig = serverConfig.memory?.userMemory;
 
@@ -255,6 +271,12 @@ export class MemoryExtractionExecutor {
       },
       get modelConfig() {
         return executor.modelConfig;
+      },
+      get personaWriterPreferredModels() {
+        return executor.personaWriterPreferredModels;
+      },
+      get personaWriterPreferredProviders() {
+        return executor.personaWriterPreferredProviders;
       },
       get privateConfig() {
         return executor.privateConfig;

@@ -1,4 +1,5 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
+import type { ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
@@ -30,7 +31,7 @@ import type { PersonalityFunctionStrengths } from '../schemas/personalityStack';
 import { deriveTypeFromStack } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
-import { BaseMemoryExtractor, parseModelOutput } from './base';
+import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
 
 const bigFiveGenerateObjectSchema = buildGenerateObjectSchema(bigFiveStepSchema, {
   name: 'personality_big_five',
@@ -58,6 +59,18 @@ export interface PersonalityExtractionOutcome {
   document: UserPersonalityDocument;
   reasoning: string;
   sources: PersonalityExtractionSources;
+}
+
+/**
+ * Extractor config for one v3 round. Calls A (Big Five) and B (cognitive functions) share
+ * `model` / `modelRuntime`; call C (conclusion) may run on its own writer model, defaulting to the
+ * measurement pair when no separate runtime is supplied.
+ */
+export interface PersonalityExtractorConfig extends BaseMemoryExtractorConfig {
+  /** Model that writes the conclusion (call C). Falls back to `model`. */
+  conclusionModel?: string;
+  /** Runtime that serves the conclusion call. Falls back to `modelRuntime`. */
+  conclusionModelRuntime?: ModelRuntime;
 }
 
 /** The material fields a v3 extraction round reads. */
@@ -402,6 +415,18 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   PersonalityExtractorTemplateProps,
   PersonalityExtractorOptions
 > {
+  private readonly conclusionModel: string;
+  private readonly conclusionRuntime: ModelRuntime;
+  /** Calls A and B: the measurement model and runtime the round was constructed with. */
+  private readonly measurementTarget: { model: string; runtime: ModelRuntime };
+
+  constructor(config: PersonalityExtractorConfig) {
+    super(config);
+    this.measurementTarget = { model: config.model, runtime: config.modelRuntime };
+    this.conclusionModel = config.conclusionModel || config.model;
+    this.conclusionRuntime = config.conclusionModelRuntime ?? config.modelRuntime;
+  }
+
   protected getPrompt(): string {
     return personalityPrompt;
   }
@@ -443,11 +468,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     messages: Array<{ content: string; role: 'system' | 'user' }>,
     options: PersonalityExtractorOptions,
     schema: ReturnType<typeof buildGenerateObjectSchema>,
+    target: { model: string; runtime: ModelRuntime },
   ): Promise<unknown> {
-    return this.runtime.generateObject(
+    return target.runtime.generateObject(
       {
         messages,
-        model: this.model,
+        model: target.model,
         schema,
         tools: undefined,
       },
@@ -490,7 +516,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   ): Promise<MeasurementOutcome<BigFiveStep>> {
     try {
       const messages = this.measurementMessages(options, buildPersonalityBigFivePrompt(previous));
-      const raw = await this.callModel(messages, options, bigFiveGenerateObjectSchema);
+      const raw = await this.callModel(
+        messages,
+        options,
+        bigFiveGenerateObjectSchema,
+        this.measurementTarget,
+      );
       const parsed = parseModelOutput(bigFiveStepSchema, raw, this.agent, this.model);
 
       return { data: validateBigFiveMeasurement(parsed, allowed), ok: true };
@@ -506,7 +537,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   ): Promise<MeasurementOutcome<MbtiStep>> {
     try {
       const messages = this.measurementMessages(options, buildPersonalityMbtiPrompt(previous));
-      const raw = await this.callModel(messages, options, mbtiGenerateObjectSchema);
+      const raw = await this.callModel(
+        messages,
+        options,
+        mbtiGenerateObjectSchema,
+        this.measurementTarget,
+      );
       const parsed = parseModelOutput(mbtiStepSchema, raw, this.agent, this.model);
 
       return { data: validateMbtiMeasurement(parsed, allowed), ok: true };
@@ -539,12 +575,15 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     messages: Array<{ content: string; role: 'system' | 'user' }>,
     options: PersonalityExtractorOptions,
   ): Promise<string> {
-    const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema);
+    const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema, {
+      model: this.conclusionModel,
+      runtime: this.conclusionRuntime,
+    });
     const parsed: ConclusionStep = parseModelOutput(
       conclusionStepSchema,
       raw,
       this.agent,
-      this.model,
+      this.conclusionModel,
     );
     const conclusion = parsed.conclusion.trim();
 

@@ -157,6 +157,7 @@
   "personality.bigFive.domains": "大五领域",
   "personality.bigFive.hideFacets": "收起 {{domain}} 的子维度",
   "personality.bigFive.showFacets": "展开 {{domain}} 的子维度",
+  "personality.conclusion": "结论",
   "personality.dimension.EI": "精力来源",
   "personality.dimension.JP": "生活方式",
   "personality.dimension.SN": "信息偏好",

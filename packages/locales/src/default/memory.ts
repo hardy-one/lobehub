@@ -463,6 +463,7 @@ export default {
   'personality.bigFive.domains': 'Big Five domains',
   'personality.bigFive.hideFacets': 'Hide facets for {{domain}}',
   'personality.bigFive.showFacets': 'Show facets for {{domain}}',
+  'personality.conclusion': 'Conclusion',
   'personality.dimension.EI': 'Energy',
   'personality.dimension.JP': 'Lifestyle',
   'personality.dimension.SN': 'Information',

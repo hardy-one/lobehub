@@ -26,6 +26,57 @@ export async function trimTextToTokenLimit(text: string, tokenLimit?: number) {
   return trimBasedOnBatchProbe(text, tokenLimit);
 }
 
+/**
+ * Sentence terminators and line breaks. Deliberately narrower than `\p{Punctuation}`: hyphens,
+ * commas and colons are not sentence ends, and cutting after them would leave a half word or a
+ * dangling clause in the material.
+ */
+const SENTENCE_BOUNDARY_SPLIT_REGEXP = /(?<=[.!?。！？…]|\n)\s*/gu;
+
+/**
+ * Tail-trims `text` to `tokenLimit`, starting the kept tail right after a sentence terminator or a
+ * line break. Used where the prompt quotes the text as evidence (personality material): a raw
+ * token cut there would open the quote mid-sentence.
+ *
+ * The newest end of the message is always preserved. If not even the last sentence fits, the
+ * shared hard truncation is the last resort, so the newest message is never dropped outright.
+ */
+export async function trimTextToTokenLimitAtSentenceBoundary(text: string, tokenLimit?: number) {
+  if (!tokenLimit || tokenLimit <= 0) return text;
+
+  const boundaries = [0];
+  for (const match of text.matchAll(SENTENCE_BOUNDARY_SPLIT_REGEXP)) {
+    const boundary = (match.index ?? 0) + match[0].length;
+    if (boundary > boundaries.at(-1)!) boundaries.push(boundary);
+  }
+  boundaries.push(text.length);
+
+  let start = boundaries.length - 1;
+  let tokenCount = 0;
+  for (let index = boundaries.length - 2; index >= 0; index -= 1) {
+    const nextTokenCount =
+      tokenCount + (await countTokens(text.slice(boundaries[index], boundaries[index + 1])));
+    if (nextTokenCount > tokenLimit) break;
+
+    tokenCount = nextTokenCount;
+    start = index;
+  }
+
+  if (start < boundaries.length - 1) {
+    return text.slice(boundaries[start]).trim();
+  }
+
+  return trimBasedOnBatchProbe(text, { tokenLimit, tryChunkingByPunctuation: false });
+}
+
+export interface TrimConversationsToTokenLimitOptions {
+  /**
+   * Cut the straddling message on a sentence or line boundary instead of a raw token cut. Off by
+   * default: the five-layer extractor keeps its shipped trimming behavior.
+   */
+  sentenceBoundary?: boolean;
+}
+
 export async function trimConversationsToTokenLimit<T extends OpenAIChatMessage>(
   /**
    * Only the two token helpers are read here, so callers outside the topic-extraction executor
@@ -34,6 +85,7 @@ export async function trimConversationsToTokenLimit<T extends OpenAIChatMessage>
   ctx: Pick<MemoryExtractionExecutorContext, 'countTokens' | 'trimTextToTokenLimit'>,
   conversations: (T & { createdAt: Date })[],
   tokenLimit?: number,
+  options?: TrimConversationsToTokenLimitOptions,
 ) {
   if (!tokenLimit || tokenLimit <= 0) return conversations;
 
@@ -58,7 +110,9 @@ export async function trimConversationsToTokenLimit<T extends OpenAIChatMessage>
 
     const trimmedContent =
       typeof conversation.content === 'string'
-        ? await ctx.trimTextToTokenLimit(conversation.content, remaining)
+        ? options?.sentenceBoundary
+          ? await trimTextToTokenLimitAtSentenceBoundary(conversation.content, remaining)
+          : await ctx.trimTextToTokenLimit(conversation.content, remaining)
         : conversation.content;
 
     if (trimmedContent && remaining > 0) {

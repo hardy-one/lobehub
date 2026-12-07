@@ -18,6 +18,13 @@ export interface PersonalityProfileReader {
 }
 
 export interface LoadPersonalityInjectionOptions {
+  /**
+   * The run's memory gate — `globalMemoryEnabled` at the call site. It is required so no entry point
+   * can load a profile without stating whether this run may read the user's memory at all: the
+   * personality profile is part of that personal context, and a share visitor running without
+   * `allowReadMemory` executes as the creator, so the share gate folds into the same flag.
+   */
+  memoryEnabled: boolean;
   /** Test seam; the production path reads through a user-scoped model. */
   reader?: PersonalityProfileReader;
   /**
@@ -28,18 +35,22 @@ export interface LoadPersonalityInjectionOptions {
 }
 
 /**
- * Resolves the snapshot a run may inject, or `undefined` when the user switched personality
- * analysis off, the profile is absent, or none of its thirty facets carries evidence. Evidence
- * lives only on the facet that quotes it, so the facet set is the only content gate.
+ * Resolves the snapshot a run may inject, or `undefined` when the run may not read the user's
+ * memory, the user switched personality analysis off, the profile is absent, or none of its thirty
+ * facets carries evidence. Evidence lives only on the facet that quotes it, so the facet set is the
+ * only content gate.
  *
- * The user's opt-out switch runs before the profile read, so a switched-off account performs no
- * personality-profile database read at all.
+ * The memory gate runs first and reads nothing at all, so a run that may not read memory neither
+ * constructs the model nor touches the profile. The user's opt-out switch runs next, before the
+ * profile read, so a switched-off account also performs no personality-profile database read.
  */
 export const loadPersonalityInjectionSnapshot = async (
   db: LobeChatDatabase,
   userId: string,
-  options: LoadPersonalityInjectionOptions = {},
+  options: LoadPersonalityInjectionOptions,
 ): Promise<UserPersonalityInjectionSnapshot | undefined> => {
+  if (!options.memoryEnabled) return undefined;
+
   const readSettings = options.readUserMemorySettings ?? createUserMemorySettingsReader(db);
   if (!(await isPersonalityAnalysisEnabled(userId, readSettings))) return undefined;
 

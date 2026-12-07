@@ -40,6 +40,51 @@ describe('isPersonalityAnalysisEnabled', () => {
     ).resolves.toBe(false);
   });
 
+  it('turns analysis off when the parent memory switch is off and no sub-switch is stored', async () => {
+    await expect(
+      isPersonalityAnalysisEnabled('user-1', readerFor({ enabled: false })),
+    ).resolves.toBe(false);
+  });
+
+  it('turns analysis off when the parent memory switch is off even with the sub-switch stored on', async () => {
+    // The UI renders the sub-switch as off while memory is off but keeps the stored value, so the
+    // server cannot consult it: parent off wins over a stored `true`.
+    await expect(
+      isPersonalityAnalysisEnabled(
+        'user-1',
+        readerFor({ enabled: false, personalityAnalysis: true }),
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it('still turns analysis off with both switches off', async () => {
+    await expect(
+      isPersonalityAnalysisEnabled(
+        'user-1',
+        readerFor({ enabled: false, personalityAnalysis: false }),
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it('keeps the opt-out only for the sub-switch while the parent switch is on', async () => {
+    // Criterion: enabled on, sub-switch absent / true -> allowed, explicit false -> off.
+    await expect(
+      isPersonalityAnalysisEnabled('user-1', readerFor({ enabled: true })),
+    ).resolves.toBe(true);
+    await expect(
+      isPersonalityAnalysisEnabled(
+        'user-1',
+        readerFor({ enabled: true, personalityAnalysis: true }),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      isPersonalityAnalysisEnabled(
+        'user-1',
+        readerFor({ enabled: true, personalityAnalysis: false }),
+      ),
+    ).resolves.toBe(false);
+  });
+
   it('treats a failed settings read as allowed and warns', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const readSettings: UserMemorySettingsReader = vi

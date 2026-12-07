@@ -618,16 +618,20 @@ export const prepareOperation = async (
     }
   }
 
-  // 10.5. Persisted personality profile for prompt injection. The helper checks the user's
-  // personality switch and returns before constructing the model, so a switched-off account has
-  // zero personality-profile DB reads. It travels in the user-memory envelope to avoid adding a new
-  // AgentState slot.
+  // 10.5. Persisted personality profile for prompt injection. The helper applies the run's memory
+  // gate first — `globalMemoryEnabled` is false for a user or agent with memory switched off and for
+  // a share visitor without `allowReadMemory` — and returns before constructing the model, so none of
+  // those runs performs a personality-profile DB read. It travels in the user-memory envelope to
+  // avoid adding a new AgentState slot.
   try {
-    const personality = await loadPersonalityInjectionSnapshot(deps.db, deps.userId);
+    const personality = await loadPersonalityInjectionSnapshot(deps.db, deps.userId, {
+      memoryEnabled: globalMemoryEnabled,
+    });
 
     if (personality) {
       userMemory = {
         ...userMemory,
+        enabled: globalMemoryEnabled,
         fetchedAt: userMemory?.fetchedAt ?? Date.now(),
         personality: { enabled: true, profile: personality },
       };

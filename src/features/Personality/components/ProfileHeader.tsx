@@ -9,14 +9,13 @@ import { getStateLabelKey } from '../i18nKeys';
 import { styles } from '../style';
 import { formatDateTime } from '../useTraitDescriptor';
 
-/** Version, state and last update, plus the profile's own one-paragraph conclusion. */
+/** State and last update, plus the profile's own one-paragraph conclusion under a heading. */
 const ProfileHeader = ({ profile }: { profile: PersonalityProfileView }) => {
   const { t } = useTranslation('memory');
 
   return (
     <section className={stylex.props(styles.card).className}>
       <div className={stylex.props(styles.metaRow).className}>
-        <Tag size={'small'}>{t('personality.version', { version: profile.version })}</Tag>
         <Tag color={'green'} size={'small'}>
           {t(getStateLabelKey(profile.state))}
         </Tag>
@@ -25,7 +24,10 @@ const ProfileHeader = ({ profile }: { profile: PersonalityProfileView }) => {
         </Text>
       </div>
       {profile.document.conclusion && (
-        <Text style={{ lineHeight: 1.6 }}>{profile.document.conclusion}</Text>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h3 className={stylex.props(styles.title).className}>{t('personality.conclusion')}</h3>
+          <Text style={{ lineHeight: 1.6 }}>{profile.document.conclusion}</Text>
+        </div>
       )}
     </section>
   );

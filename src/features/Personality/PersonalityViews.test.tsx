@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import BigFiveView from './components/BigFiveView';
 import EvidenceDrawer from './components/EvidenceDrawer';
 import MbtiView from './components/MbtiView';
+import ProfileHeader from './components/ProfileHeader';
 
 /** The components read `i18n.language`; tests switch it to drive the copy language. */
 const { i18nMock } = vi.hoisted(() => ({ i18nMock: { language: 'en-US' } }));
@@ -237,5 +238,28 @@ describe('Personality v3 views', () => {
     );
 
     expect(screen.getByText('Synthesizes disparate bugs into one root pattern')).toBeTruthy();
+  });
+
+  it('heads the conclusion without repeating the version tag in the profile header', () => {
+    const document = createFullDocument();
+
+    const { container } = render(
+      <ProfileHeader
+        profile={{
+          document,
+          metadata: null,
+          state: 'persistent',
+          updatedAt: new Date('2026-12-01T10:00:00Z'),
+          userId: 'u1',
+          version: 1,
+        }}
+      />,
+    );
+
+    expect(container.textContent).not.toContain('personality.version');
+    expect(container.textContent).not.toContain('Version 1');
+    expect(screen.getByText('personality.conclusion')).toBeTruthy();
+    expect(screen.getByText('Structured yet exploratory thinker.')).toBeTruthy();
+    expect(screen.getByText('personality.state.persistent')).toBeTruthy();
   });
 });

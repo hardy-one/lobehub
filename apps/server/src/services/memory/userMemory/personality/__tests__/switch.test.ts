@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LobeChatDatabase } from '@/database/type';
 
 import {
+  createRunPersonalityAnalysisGate,
   createUserMemorySettingsReader,
   isPersonalityAnalysisEnabled,
   type UserMemorySettingsReader,
@@ -118,5 +119,51 @@ describe('createUserMemorySettingsReader', () => {
     } as unknown as LobeChatDatabase;
 
     await expect(createUserMemorySettingsReader(db)('user-1')).resolves.toBeUndefined();
+  });
+});
+
+describe('createRunPersonalityAnalysisGate', () => {
+  it('reads one user once per run and reuses the decision', async () => {
+    const getUserSettings = vi.fn().mockResolvedValue({ personalityAnalysis: false });
+    const gate = createRunPersonalityAnalysisGate(getUserSettings);
+
+    await expect(gate('user-1')).resolves.toBe(false);
+    await expect(gate('user-1')).resolves.toBe(false);
+
+    expect(getUserSettings).toHaveBeenCalledTimes(1);
+    expect(getUserSettings).toHaveBeenCalledWith('user-1');
+  });
+
+  it('reads each different user once in the same run', async () => {
+    const getUserSettings = vi.fn().mockResolvedValue({ personalityAnalysis: true });
+    const gate = createRunPersonalityAnalysisGate(getUserSettings);
+
+    await expect(gate('user-1')).resolves.toBe(true);
+    await expect(gate('user-2')).resolves.toBe(true);
+
+    expect(getUserSettings.mock.calls).toEqual([['user-1'], ['user-2']]);
+  });
+
+  it('re-reads settings in the next run instead of caching across runs', async () => {
+    const getUserSettings = vi.fn().mockResolvedValue({ personalityAnalysis: true });
+    const firstRun = createRunPersonalityAnalysisGate(getUserSettings);
+    const secondRun = createRunPersonalityAnalysisGate(getUserSettings);
+
+    await firstRun('user-1');
+    await secondRun('user-1');
+
+    expect(getUserSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns once when the memoized read fails and keeps allowing analysis', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const getUserSettings = vi.fn().mockRejectedValue(new Error('connection terminated'));
+    const gate = createRunPersonalityAnalysisGate(getUserSettings);
+
+    await expect(gate('user-1')).resolves.toBe(true);
+    await expect(gate('user-1')).resolves.toBe(true);
+
+    expect(getUserSettings).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

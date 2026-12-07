@@ -15,6 +15,7 @@ import {
 
 import type { PersonalityExtractionOutcome, PersonalityExtractionSources } from '../service';
 import { describeStoredSource, UserPersonalityExtractionService } from '../service';
+import { isPersonalityAnalysisEnabled } from '../switch';
 
 const { parseUserPersonalityDocument } =
   await import('../../../../../../../../packages/memory-user-memory/src/schemas/personality');
@@ -229,7 +230,10 @@ describe('UserPersonalityExtractionService', () => {
       db,
       runtimeForTest,
       () => new Date('2026-01-15T12:00:00.000Z'),
-      () => Promise.reject(new Error('connection terminated')),
+      (targetUserId) =>
+        isPersonalityAnalysisEnabled(targetUserId, () =>
+          Promise.reject(new Error('connection terminated')),
+        ),
     );
 
     await expect(service.extract(userId, input)).resolves.toMatchObject({

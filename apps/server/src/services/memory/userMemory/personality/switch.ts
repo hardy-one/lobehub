@@ -50,3 +50,31 @@ export const isPersonalityAnalysisEnabled = async (
     return true;
   }
 };
+
+/** Resolves the opt-out switch for one user. Injectable so a workflow can reuse one decision. */
+export type PersonalityAnalysisGate = (userId: string) => Promise<boolean>;
+
+/**
+ * Memoizes the opt-out gate for one run segment, such as one user's extraction step.
+ *
+ * A step asks the switch more than once for the same user (the workflow before collecting material,
+ * the extraction service before reading a profile), and every distinct user is read once. The memo
+ * lives only in this closure, so the next run (or the next user's step) creates a new gate and
+ * re-reads `user_settings`: a user who changes the switch is honored by the next round instead of a
+ * stale process-wide cache.
+ */
+export const createRunPersonalityAnalysisGate = (
+  readSettings: UserMemorySettingsReader,
+): PersonalityAnalysisGate => {
+  const decisions = new Map<string, Promise<boolean>>();
+
+  return (userId) => {
+    let decision = decisions.get(userId);
+    if (!decision) {
+      decision = isPersonalityAnalysisEnabled(userId, readSettings);
+      decisions.set(userId, decision);
+    }
+
+    return decision;
+  };
+};

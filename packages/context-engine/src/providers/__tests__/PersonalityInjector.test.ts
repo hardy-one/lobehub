@@ -170,7 +170,7 @@ describe('PersonalityInjector', () => {
 
     // MBTI: the type, its English description, then the eight functions by position.
     expect(content).toContain('- Type: ESTJ');
-    expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ);
+    expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ.en);
     expect(content).toContain('  1. Te (strength 4.2)');
     expect(content).toContain('  8. Fe (strength 3.5)');
     for (const position of [1, 2, 3, 4, 5, 6, 7]) {
@@ -181,19 +181,19 @@ describe('PersonalityInjector', () => {
 
     // Big Five: score / 100 — band — description, one line per domain.
     expect(content).toContain(
-      `- Openness (O): 67/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high}`,
+      `- Openness (O): 67/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high.en}`,
     );
     expect(content).toContain(
-      `- Conscientiousness (C): 83/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.C.high}`,
+      `- Conscientiousness (C): 83/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.C.high.en}`,
     );
     expect(content).toContain(
-      `- Extraversion (E): 47/100 — medium — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.E.medium}`,
+      `- Extraversion (E): 47/100 — medium — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.E.medium.en}`,
     );
     expect(content).toContain(
-      `- Agreeableness (A): 76/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.A.high}`,
+      `- Agreeableness (A): 76/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.A.high.en}`,
     );
     expect(content).toContain(
-      `- Neuroticism (N): 70/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.N.high}`,
+      `- Neuroticism (N): 70/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.N.high.en}`,
     );
 
     // Thirty facets, named and grouped O / C / E / A / N.
@@ -283,7 +283,7 @@ describe('PersonalityInjector', () => {
     const content = renderPersonalityInjection(profile)!.content;
 
     expect(content).toContain(
-      `- Openness (O): 95/100 — low — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.low}`,
+      `- Openness (O): 95/100 — low — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.low.en}`,
     );
     expect(content).not.toContain('95/100 — high');
   });
@@ -313,7 +313,7 @@ describe('PersonalityInjector', () => {
     expect(content).toContain('<user_personality');
     expect(content).toContain('Openness (O): 67/100');
     expect(content).not.toMatch(/\d+\/100 — (high|low|medium)/);
-    expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high);
+    expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high.en);
   });
 
   it('does not inject when the independent flag is off, even if a profile is present', async () => {

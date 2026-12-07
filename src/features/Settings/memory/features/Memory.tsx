@@ -2,7 +2,7 @@
 
 import { type UserMemoryEffort, type UserMemorySettings } from '@lobechat/types';
 import { Flexbox, Icon, Switch, Tooltip } from '@lobehub/ui';
-import { Form, type FormGroupItem, useForm } from '@lobehub/ui/form';
+import { Form, type FormGroupItem, useForm, useWatch } from '@lobehub/ui/form';
 import isEqual from 'fast-deep-equal';
 import { CircleHelpIcon } from 'lucide-react';
 import { memo } from 'react';
@@ -26,7 +26,12 @@ const MemorySetting = memo(() => {
   const memoryEnabled = useUserStore(settingsSelectors.memoryEnabled);
   const [setSettings, isUserStateInit] = useUserStore((s) => [s.setSettings, s.isUserStateInit]);
   const { status: saveStatus, lastSavedAt, save, retry } = useSaveState();
-  const memoryValues: UserMemorySettings = { ...memory, enabled: memoryEnabled };
+  const memoryValues: UserMemorySettings = {
+    ...memory,
+    enabled: memoryEnabled,
+    // Opt-out contract: an absent value means the user still allows personality analysis.
+    personalityAnalysis: memory.personalityAnalysis !== false,
+  };
   const form = useForm({
     initialValues: memoryValues,
     values: memoryValues,
@@ -36,6 +41,9 @@ const MemorySetting = memo(() => {
       save(() => setSettings({ memory: values }));
     },
   });
+
+  // The sub-switch only matters while memory itself is on.
+  const personalityAnalysisEnabled = useWatch(form, 'enabled') !== false;
 
   if (!isUserStateInit) return <MemorySkeleton.Body />;
 
@@ -57,6 +65,14 @@ const MemorySetting = memo(() => {
         layout: 'horizontal',
         minWidth: undefined,
         name: 'enabled',
+      },
+      {
+        children: <Switch disabled={!canManageMemory || !personalityAnalysisEnabled} />,
+        desc: t('memory.personalityAnalysis.desc'),
+        label: t('memory.personalityAnalysis.title'),
+        layout: 'horizontal',
+        minWidth: undefined,
+        name: 'personalityAnalysis',
       },
       {
         children: (

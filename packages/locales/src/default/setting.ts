@@ -1292,6 +1292,9 @@ export default {
     'Allow LobeHub to extract preferences and info from conversations and use them later. You can view, edit, or clear memory anytime.',
   'memory.enabled.title': 'Enable memory',
   'memory.manageEntry': 'Manage memories',
+  'memory.personalityAnalysis.desc':
+    'Allow LobeHub to analyse your personality (MBTI and Big Five) from conversations and use it as background context. When off, analysis stops and existing results are kept but no longer used.',
+  'memory.personalityAnalysis.title': 'Personality analysis',
   'memory.title': 'Memory settings',
   'message.success': 'Update successful',
   'notification.enabled': 'Enabled',

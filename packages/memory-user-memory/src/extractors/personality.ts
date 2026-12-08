@@ -541,7 +541,7 @@ const attributeMeasurements = (
   previous: null | UserPersonalityDocument,
   previousPending: PersonalityDimensionPending,
 ): { dimensions: MeasuredDimension[]; facets: MeasuredFacet[] } => {
-  const probe = buildDocumentBase(facets, dimensions, previous, previousPending);
+  const probe = buildDocumentBase(facets, dimensions, previous, previousPending, true);
   const document = parseUserPersonalityDocument(
     { ...probe.document, conclusion: ATTRIBUTION_PROBE_CONCLUSION },
     allowedIds,
@@ -556,13 +556,18 @@ const attributeMeasurements = (
     })),
     // The probe resolves the type so the document can be parsed, but its judgements carry stored
     // letters. The resolution must run on THIS round's reported leans, so return the originals with
-    // only their quotations replaced by the attribution-filtered ones.
-    dimensions: dimensions.map((judgement) => ({
-      ...judgement,
-      evidence:
+    // only their quotations replaced by the attribution-filtered ones. A dimension that lost all
+    // its quotations is no longer a clear determination, matching the stored-document contract.
+    dimensions: dimensions.map((judgement) => {
+      const evidence =
         document.mbti.dimensions.find((item) => item.dimension === judgement.dimension)?.evidence ??
-        [],
-    })),
+        [];
+      return {
+        ...judgement,
+        clarity: evidence.length === 0 ? ('undetermined' as const) : judgement.clarity,
+        evidence,
+      };
+    }),
   };
 };
 
@@ -587,6 +592,7 @@ const buildDocumentBase = (
   dimensions: MeasuredDimension[],
   previous: null | UserPersonalityDocument,
   previousPending: PersonalityDimensionPending,
+  keepProbeEvidence = false,
 ): {
   document: PersonalityDocumentBase;
   insufficientDimensions: boolean;
@@ -613,9 +619,14 @@ const buildDocumentBase = (
   const resolvedDimensions: UserPersonalityDimensionJudgement[] = resolution.dimensions.map(
     (judgement) => {
       const reported = byDimension.get(judgement.dimension);
-      // A letter the resolution kept against this round's report is not supported by this round's
-      // quotations, so the stored judgement keeps none instead of borrowing the opposite lean's.
-      const evidence = reported && reported.lean === judgement.lean ? reported.evidence : [];
+      // A letter held against this round's report is not supported by that report, so the stored
+      // judgement keeps no quotation. The attribution probe is the exception: it must see this
+      // round's quotations even for held letters, otherwise a four-dimension clear flip looks like
+      // a round with no evidence at all and its pending candidates are discarded.
+      const evidence =
+        reported && (keepProbeEvidence || reported.lean === judgement.lean)
+          ? reported.evidence
+          : [];
 
       return {
         clarity: judgement.clarity,

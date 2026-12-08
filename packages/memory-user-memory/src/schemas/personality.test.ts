@@ -7,6 +7,7 @@ import {
   describeDomainLevel,
   dimensionsStepSchema,
   isPersonalityMbtiTypeWithUnknowns,
+  parseUserPersonalityDocument,
   UserPersonalityDocumentSchema,
 } from './personality';
 
@@ -285,5 +286,30 @@ describe('the stored document contract', () => {
     document.mbti.dimensions[0]!.evidence[0]!.traitRef = 'mbti.cognitiveFunctions.Ne';
 
     expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
+  });
+
+  it('drops the clear signal of a dimension whose only quotation fails user attribution', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    const dimension = document.mbti.dimensions.find((item) => item.dimension === 'TF')!;
+    dimension.evidence = [
+      {
+        ...dimension.evidence[0]!,
+        quote: 'Assistant: Think about it this way.',
+        rationale: 'Assistant says the reply describes a feeling-first approach.',
+      },
+    ];
+
+    const parsed = parseUserPersonalityDocument(document, {
+      messageIds: document.mbti.dimensions.flatMap((item) =>
+        item.evidence.flatMap((entry) => entry.messageIds),
+      ),
+      sourceIds: document.mbti.dimensions.flatMap((item) =>
+        item.evidence.flatMap((entry) => entry.sourceIds),
+      ),
+    });
+
+    const attributed = parsed.mbti.dimensions.find((item) => item.dimension === 'TF')!;
+    expect(attributed.evidence).toEqual([]);
+    expect(attributed.clarity).toBe('undetermined');
   });
 });

@@ -376,7 +376,8 @@ const formatResolvedType = (dimensions: readonly PersonalityDimensionJudgement[]
  *    revision) stays `X`. A letter held this way is not a new determination: it does not count
  *    towards `insufficientDimensions`, produce a `typeSwitch`, or change `pending`.
  * 2. `weak` with a stored letter → the stored letter is carried; a weak signal never moves one.
- * 3. `weak` with `X` or no previous revision → this round's letter is taken as is.
+ * 3. `weak` with a stored `X` → X stays; only `clear` can fill an undetermined dimension. With no
+ *    previous revision at all, this round's weak letter is still taken as is.
  * 4. `clear` and equal to the stored letter → confirmed.
  * 5. `clear`, different, and a stored letter → recorded in `pending` and the stored letter is kept
  *    until `PERSONALITY_DIMENSION_SWITCH_ROUNDS` consecutive rounds report the same new letter.
@@ -434,6 +435,16 @@ export const resolveTypeFromDimensions = ({
 
     if (reported?.clarity === 'weak') {
       if (storedLetter === PERSONALITY_UNKNOWN_MBTI_LETTER) {
+        // X means no determination has ever been made. A weak signal cannot make one; only a
+        // clear judgement below may fill it, and it must not be recorded as a switch here.
+        resolved.push({
+          clarity: 'undetermined',
+          dimension,
+          lean: PERSONALITY_UNDETERMINED_LEAN,
+        });
+        continue;
+      }
+      if (storedLetter === undefined) {
         changes.push({
           dimension,
           from: PERSONALITY_UNKNOWN_MBTI_LETTER,

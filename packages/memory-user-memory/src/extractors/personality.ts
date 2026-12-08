@@ -2,11 +2,19 @@ import { renderPlaceholderTemplate } from '@lobechat/context-engine';
 import type { ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityBigFiveFacet,
-  PersonalityCognitiveFunction,
+  PersonalityDimensionClarity,
+  PersonalityDimensionKey,
+  PersonalityMbtiType,
+  UserPersonalityDimensionJudgement,
   UserPersonalityDocument,
   UserPersonalityEvidence,
 } from '@lobechat/types';
-import { RequestTrigger } from '@lobechat/types';
+import {
+  PERSONALITY_DIMENSION_KEYS,
+  PERSONALITY_DIMENSION_POLES,
+  PERSONALITY_UNDETERMINED_LEAN,
+  RequestTrigger,
+} from '@lobechat/types';
 
 import {
   buildPersonalityBigFivePrompt,
@@ -22,17 +30,18 @@ import {
   computeDerivedValues,
   type ConclusionStep,
   conclusionStepSchema,
-  type MbtiStep,
-  mbtiStepSchema,
+  type DimensionsStep,
+  dimensionsStepSchema,
+  isPersonalityMbtiTypeWithUnknowns,
   parseUserPersonalityDocument,
   type PersonalityInputIds,
 } from '../schemas/personality';
-import type {
-  PersonalityFunctionStrengths,
-  PersonalityMbtiTypeName,
-  PersonalityTypeSwitchDecision,
+import {
+  dimensionsFromLegacyType,
+  type PersonalityDimensionPending,
+  type PersonalityDimensionSwitch,
+  resolveTypeFromDimensions,
 } from '../schemas/personalityStack';
-import { deriveTypeFromStack, isPersonalityMbtiTypeName } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
@@ -41,8 +50,8 @@ const bigFiveGenerateObjectSchema = buildGenerateObjectSchema(bigFiveStepSchema,
   name: 'personality_big_five',
   strict: true,
 });
-const mbtiGenerateObjectSchema = buildGenerateObjectSchema(mbtiStepSchema, {
-  name: 'personality_mbti',
+const dimensionsGenerateObjectSchema = buildGenerateObjectSchema(dimensionsStepSchema, {
+  name: 'personality_dimensions',
   strict: true,
 });
 const conclusionGenerateObjectSchema = buildGenerateObjectSchema(conclusionStepSchema, {
@@ -59,10 +68,9 @@ export interface PersonalityExtractionSources {
   mbti: PersonalityExtractionSource;
 }
 
-/** Facet and function names, used to name the items rule 1 touched in `metadata`. */
+/** Facet ids, used to name the items rule 1 touched in `metadata`. */
 export interface PersonalityItemNames {
   facets: PersonalityBigFiveFacet[];
-  functions: PersonalityCognitiveFunction[];
 }
 
 export interface PersonalityExtractionOutcome {
@@ -71,20 +79,30 @@ export interface PersonalityExtractionOutcome {
    * previous revision because this round measured no evidence for the item.
    */
   carriedOver: PersonalityItemNames;
+  /** The four resolved judgements behind `document.mbti.type`, `X` dimensions included. */
+  dimensions: Array<{
+    clarity: PersonalityDimensionClarity;
+    dimension: PersonalityDimensionKey;
+    lean: string;
+  }>;
   document: UserPersonalityDocument;
+  /** `true` when at least three dimensions stayed `X`; the service must not persist such a round. */
+  insufficientDimensions: boolean;
+  /** Candidates a differing letter still needs a second clear round for, keyed by dimension. */
+  pending: PersonalityDimensionPending;
   reasoning: string;
   sources: PersonalityExtractionSources;
-  /** The type decision against the previous revision; `null` when there was no previous revision. */
-  typeSwitch: null | PersonalityTypeSwitchDecision;
+  /** The dimension whose letter moved this round; `null` when no letter moved. */
+  typeSwitch: null | PersonalityDimensionSwitch;
   /**
    * Items nothing measured: this round had no evidence for them and the previous revision had no
-   * value to inherit, so they were written at the unsupported floor (50 / 0).
+   * value to inherit, so they were written at the unsupported floor (50).
    */
   unmeasured: PersonalityItemNames;
 }
 
 /**
- * Extractor config for one v3 round. Calls A (Big Five) and B (cognitive functions) share
+ * Extractor config for one v3 round. Calls A (Big Five) and B (MBTI dimensions) share
  * `model` / `modelRuntime`; call C (conclusion) may run on its own writer model, defaulting to the
  * measurement pair when no separate runtime is supplied.
  */
@@ -115,12 +133,16 @@ export interface PersonalityExtractionMaterial {
  */
 export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptions {
   material?: PersonalityExtractionMaterial;
+  /** `metadata.pending` of the previous revision, so a held letter keeps its round count. */
+  previousPending?: PersonalityDimensionPending;
   previousProfile?: null | UserPersonalityDocument;
 }
 
 /** One named v3 extraction round: the material to read plus the previous persisted document. */
 export interface PersonalityExtractionRequest {
   material: PersonalityExtractionMaterial;
+  /** `metadata.pending` of `previousProfile`; omitted when it carried no candidate. */
+  previousPending?: PersonalityDimensionPending;
   previousProfile: null | UserPersonalityDocument;
 }
 
@@ -131,11 +153,12 @@ interface MeasuredFacet {
   score: number;
 }
 
-interface MeasuredFunction {
-  confidence: number;
+/** One merged MBTI judgement: the lean and clarity plus the quotations that survive attribution. */
+interface MeasuredDimension {
+  clarity: PersonalityDimensionClarity;
+  dimension: PersonalityDimensionKey;
   evidence: UserPersonalityEvidence[];
-  function: PersonalityCognitiveFunction;
-  strength: number;
+  lean: string;
 }
 
 type MeasurementOutcome<T> = { data: T; ok: true } | { ok: false; reason: string };
@@ -197,27 +220,65 @@ export const validateBigFiveMeasurement = (
   return step;
 };
 
-const strengthsFromMeasurement = (step: MbtiStep): PersonalityFunctionStrengths => {
-  const strengths: PersonalityFunctionStrengths = {};
-  for (const item of step.cognitiveFunctions) strengths[item.function] = item.strength;
-  return strengths;
-};
+/**
+ * Rejects an MBTI measurement before merge; the whole B path becomes null on failure.
+ *
+ * The judgements are the only input to the type, so a dimension the material does not quote must
+ * arrive as `undetermined`, and a round that decides nothing is not adoptable: it would replace a
+ * stored profile with four `X`.
+ */
+export const validateDimensionMeasurement = (
+  step: DimensionsStep,
+  allowed: PersonalityInputIds,
+): DimensionsStep => {
+  const seen = new Set<PersonalityDimensionKey>();
 
-/** Rejects an MBTI measurement before merge; the whole B path becomes null on failure. */
-export const validateMbtiMeasurement = (step: MbtiStep, allowed: PersonalityInputIds): MbtiStep => {
-  const evidence = step.cognitiveFunctions.flatMap((assessment) => assessment.evidence);
-  if (evidence.length === 0) {
-    throw new Error('MBTI measurement returned no evidence.');
+  for (const item of step.dimensions) {
+    if (seen.has(item.dimension)) {
+      throw new Error(`MBTI measurement reported dimension ${item.dimension} more than once.`);
+    }
+    seen.add(item.dimension);
+
+    if (item.lean === PERSONALITY_UNDETERMINED_LEAN) {
+      if (item.clarity !== 'undetermined') {
+        throw new Error(
+          `Dimension ${item.dimension} reports no lean, so its clarity must be undetermined.`,
+        );
+      }
+      continue;
+    }
+
+    if (!PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) {
+      throw new Error(
+        `Lean ${item.lean} is not a pole of ${item.dimension}: expected ${PERSONALITY_DIMENSION_POLES[
+          item.dimension
+        ].join(' or ')}, or ${PERSONALITY_UNDETERMINED_LEAN}.`,
+      );
+    }
+    if (item.evidence.length === 0) {
+      throw new Error(
+        `Dimension ${item.dimension} is decided as ${item.lean} without a quotation; it must be ${PERSONALITY_UNDETERMINED_LEAN}.`,
+      );
+    }
   }
 
-  assertMeasurementEvidence(evidence, allowed, 'MBTI');
-  for (const item of step.cognitiveFunctions) {
-    assertRange(item.strength, 0, 5, `Cognitive function ${item.function} strength`);
-    assertRange(item.confidence, 0, 1, `Cognitive function ${item.function} confidence`);
+  const missing = PERSONALITY_DIMENSION_KEYS.filter((dimension) => !seen.has(dimension));
+  if (missing.length > 0) {
+    throw new Error(`MBTI measurement is missing dimensions: ${missing.join(', ')}.`);
   }
 
-  // A measurement that cannot produce a legal four-letter type and stack is not adoptable.
-  deriveTypeFromStack(strengthsFromMeasurement(step));
+  assertMeasurementEvidence(
+    step.dimensions.flatMap((item) => item.evidence),
+    allowed,
+    'MBTI',
+  );
+
+  const decided = step.dimensions.filter((item) => item.lean !== PERSONALITY_UNDETERMINED_LEAN);
+  if (decided.length === 0) {
+    throw new Error(
+      'MBTI measurement left every dimension undetermined; at least one dimension must be measured.',
+    );
+  }
 
   return step;
 };
@@ -259,16 +320,16 @@ const freshFacets = (step: BigFiveStep, sessionDate?: string): MeasuredFacet[] =
     score: facet.score,
   }));
 
-const freshFunctions = (step: MbtiStep, sessionDate?: string): MeasuredFunction[] =>
-  step.cognitiveFunctions.map((assessment) => ({
-    confidence: assessment.confidence,
+const freshDimensions = (step: DimensionsStep, sessionDate?: string): MeasuredDimension[] =>
+  step.dimensions.map((judgement) => ({
+    clarity: judgement.clarity,
+    dimension: judgement.dimension,
     evidence: toDocumentEvidence(
-      assessment.evidence,
-      `mbti.cognitiveFunctions.${assessment.function}`,
+      judgement.evidence,
+      `mbti.dimensions.${judgement.dimension}`,
       sessionDate,
     ),
-    function: assessment.function,
-    strength: assessment.strength,
+    lean: judgement.lean,
   }));
 
 /** Carries the previous document's facets verbatim, evidence included. */
@@ -280,14 +341,44 @@ const carriedFacets = (document: UserPersonalityDocument): MeasuredFacet[] =>
     score: facet.score,
   }));
 
-/** Carries the previous document's measured strengths and evidence, never its label or positions. */
-const carriedFunctions = (document: UserPersonalityDocument): MeasuredFunction[] =>
-  document.mbti.cognitiveFunctions.map((assessment) => ({
-    confidence: assessment.confidence,
-    evidence: assessment.evidence.map((item) => ({ ...item })),
-    function: assessment.function,
-    strength: assessment.strength,
+/**
+ * A document extracted before per-dimension judgements existed carries only its four-letter type
+ * and eight cognitive-function assessments. The letters are read back as `weak` judgements and the
+ * old function evidence is attached to them, so a carried-over round neither retires a stored
+ * letter nor aborts for a missing per-dimension evidence array.
+ */
+const carriedDimensions = (document: UserPersonalityDocument): MeasuredDimension[] => {
+  const stored = document.mbti.dimensions ?? [];
+
+  if (stored.length > 0) {
+    return stored.map((judgement) => ({
+      clarity: judgement.clarity,
+      dimension: judgement.dimension,
+      evidence: judgement.evidence.map((item) => ({ ...item })),
+      lean: judgement.lean,
+    }));
+  }
+
+  const legacy = document.mbti as UserPersonalityDocument['mbti'] & {
+    cognitiveFunctions?: Array<{ evidence: UserPersonalityEvidence[] }>;
+  };
+  const legacyEvidence = (legacy.cognitiveFunctions ?? []).flatMap((assessment) =>
+    assessment.evidence.map((item) => ({ ...item })),
+  );
+  const judgements = dimensionsFromLegacyType(document.mbti.type);
+
+  // Every old function quotation supported one of the four letters; the per-dimension path did not
+  // exist yet, so the reconstructed judgements share the round's quotations under their new refs.
+  return judgements.map((judgement) => ({
+    clarity: judgement.clarity,
+    dimension: judgement.dimension,
+    evidence: legacyEvidence.map((item) => ({
+      ...item,
+      traitRef: `mbti.dimensions.${judgement.dimension}`,
+    })),
+    lean: judgement.lean,
   }));
+};
 
 /**
  * Score given to a facet whose measurement carries no evidence and for which the previous revision
@@ -295,16 +386,6 @@ const carriedFunctions = (document: UserPersonalityDocument): MeasuredFunction[]
  * tendency, which is all an unsupported facet can honestly say.
  */
 const UNSUPPORTED_FACET_SCORE = 50;
-
-/**
- * Strength given to a function whose measurement carries no evidence and for which the previous
- * revision has no strength to inherit from.
- *
- * 0 means "no measured preference". The alternative — a strength taken from the type's canonical
- * stack — was rejected because it would invent the very ordering the type is derived from: the
- * round would then derive a type from scores the model never measured.
- */
-const UNSUPPORTED_FUNCTION_STRENGTH = 0;
 
 /**
  * Whether an item still carries usable evidence. The stored evidence shape requires a non-empty
@@ -359,44 +440,6 @@ const carryOverUnsupportedFacets = (
   return { carried, facets, floored };
 };
 
-/** Rule 1 for cognitive functions: the same carry-over, on the 0-5 strength scale. */
-const carryOverUnsupportedFunctions = (
-  fresh: MeasuredFunction[],
-  previous: null | UserPersonalityDocument,
-): {
-  carried: PersonalityCognitiveFunction[];
-  floored: PersonalityCognitiveFunction[];
-  functions: MeasuredFunction[];
-} => {
-  const byFunction = new Map(
-    (previous?.mbti.cognitiveFunctions ?? []).map(
-      (assessment) => [assessment.function, assessment] as const,
-    ),
-  );
-  const carried: PersonalityCognitiveFunction[] = [];
-  const floored: PersonalityCognitiveFunction[] = [];
-
-  const functions = fresh.map((item): MeasuredFunction => {
-    if (hasEvidenceContent(item.evidence)) return item;
-
-    const prior = byFunction.get(item.function);
-    if (!prior) {
-      floored.push(item.function);
-      return { ...item, strength: UNSUPPORTED_FUNCTION_STRENGTH };
-    }
-
-    carried.push(item.function);
-    return {
-      confidence: prior.confidence,
-      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
-      function: item.function,
-      strength: prior.strength,
-    };
-  });
-
-  return { carried, floored, functions };
-};
-
 /**
  * Evidence ids the merged measurement may legally cite: this round's ids plus the ids carried
  * verbatim from the previous revision. A carried-over path was validated against its own round
@@ -405,14 +448,14 @@ const carryOverUnsupportedFunctions = (
 const measurementAllowedIds = (
   allowed: PersonalityInputIds,
   facets: MeasuredFacet[],
-  functions: MeasuredFunction[],
+  dimensions: MeasuredDimension[],
 ): PersonalityInputIds => {
   const messageIds = new Set(allowed.messageIds);
   const sourceIds = new Set(allowed.sourceIds);
 
   for (const item of [
     ...facets.flatMap((facet) => facet.evidence),
-    ...functions.flatMap((assessment) => assessment.evidence),
+    ...dimensions.flatMap((judgement) => judgement.evidence),
   ]) {
     for (const id of item.messageIds) messageIds.add(id);
     for (const id of item.sourceIds) sourceIds.add(id);
@@ -429,20 +472,20 @@ const ATTRIBUTION_PROBE_CONCLUSION = 'Pending conclusion.';
  * measurements that survived it. A placeholder conclusion lets the filter run before call C, so a
  * path with no attributed evidence is detected before the conclusion request is spent.
  *
- * `previousType` must be the one the final document will use: the probe is a full document parse,
- * and its MBTI stack has to be legal for the strengths it is given.
+ * The probe resolves the type exactly as the final document will: the stored contract requires the
+ * four letters to be the ones the dimension judgements report, so the previous revision and its
+ * pending candidates have to be supplied here too.
  */
 const attributeMeasurements = (
   facets: MeasuredFacet[],
-  functions: MeasuredFunction[],
+  dimensions: MeasuredDimension[],
   allowedIds: PersonalityInputIds,
-  previousType: null | PersonalityMbtiTypeName,
-): { facets: MeasuredFacet[]; functions: MeasuredFunction[] } => {
+  previous: null | UserPersonalityDocument,
+  previousPending: PersonalityDimensionPending,
+): { dimensions: MeasuredDimension[]; facets: MeasuredFacet[] } => {
+  const probe = buildDocumentBase(facets, dimensions, previous, previousPending);
   const document = parseUserPersonalityDocument(
-    {
-      ...buildDocumentBase(facets, functions, previousType).document,
-      conclusion: ATTRIBUTION_PROBE_CONCLUSION,
-    },
+    { ...probe.document, conclusion: ATTRIBUTION_PROBE_CONCLUSION },
     allowedIds,
   );
 
@@ -453,65 +496,86 @@ const attributeMeasurements = (
       facet,
       score,
     })),
-    functions: document.mbti.cognitiveFunctions.map(
-      ({ confidence, evidence, function: functionName, strength }) => ({
-        confidence,
-        evidence,
-        function: functionName,
-        strength,
-      }),
-    ),
+    // The probe resolves the type so the document can be parsed, but its judgements carry stored
+    // letters. The resolution must run on THIS round's reported leans, so return the originals with
+    // only their quotations replaced by the attribution-filtered ones.
+    dimensions: dimensions.map((judgement) => ({
+      ...judgement,
+      evidence:
+        document.mbti.dimensions.find((item) => item.dimension === judgement.dimension)?.evidence ??
+        [],
+    })),
   };
 };
 
 /** Names of the measurement paths that carry no user-attributed evidence after filtering. */
 const emptyEvidencePaths = (
   facets: MeasuredFacet[],
-  functions: MeasuredFunction[],
+  dimensions: MeasuredDimension[],
 ): Array<'bigFive' | 'mbti'> => {
   const empty: Array<'bigFive' | 'mbti'> = [];
   if (!facets.some((facet) => hasEvidenceContent(facet.evidence))) empty.push('bigFive');
-  if (!functions.some((assessment) => hasEvidenceContent(assessment.evidence))) empty.push('mbti');
+  if (!dimensions.some((judgement) => hasEvidenceContent(judgement.evidence))) empty.push('mbti');
   return empty;
 };
 
 /**
- * Aggregates the merged measurements in code. Aspect, domain, level, type and position are never
- * read from a model response; `computeDerivedValues` is the only source.
- *
- * `previousType` hands the stored four-letter type to `computeDerivedValues`, which decides between
- * switching and keeping it (rule 2). Positions follow that decision while every strength stays
- * exactly as this round measured it.
+ * Aggregates the merged measurements in code. Aspect, domain and level are never read from a model
+ * response, and the four-letter type is the one `resolveTypeFromDimensions` assembles from this
+ * round's judgements; nothing is derived from an eight-function score.
  */
 const buildDocumentBase = (
   facets: MeasuredFacet[],
-  functions: MeasuredFunction[],
-  previousType: null | PersonalityMbtiTypeName,
-): { document: PersonalityDocumentBase; typeSwitch: null | PersonalityTypeSwitchDecision } => {
-  const derived = computeDerivedValues(facets, functions, previousType);
-  const byFunction = new Map(functions.map((item) => [item.function, item]));
-
-  const cognitiveFunctions = derived.positions.map(({ function: functionName, position }) => {
-    const measurement = byFunction.get(functionName);
-    if (!measurement) {
-      throw new Error(`Derived position references an unmeasured function: ${functionName}.`);
-    }
-
-    return {
-      confidence: measurement.confidence,
-      evidence: measurement.evidence,
-      function: functionName,
-      position,
-      strength: measurement.strength,
-    };
+  dimensions: MeasuredDimension[],
+  previous: null | UserPersonalityDocument,
+  previousPending: PersonalityDimensionPending,
+): {
+  document: PersonalityDocumentBase;
+  insufficientDimensions: boolean;
+  pending: PersonalityDimensionPending;
+  typeSwitch: null | PersonalityDimensionSwitch;
+} => {
+  const derived = computeDerivedValues(facets);
+  const resolution = resolveTypeFromDimensions({
+    dimensions,
+    previous: previous
+      ? {
+          dimensions: previous.mbti.dimensions ?? [],
+          pending: previousPending,
+          type: previous.mbti.type,
+        }
+      : null,
   });
+
+  if (!isPersonalityMbtiTypeWithUnknowns(resolution.type)) {
+    throw new Error(`Resolved MBTI type ${resolution.type} is not a storable four-letter type.`);
+  }
+
+  const byDimension = new Map(dimensions.map((judgement) => [judgement.dimension, judgement]));
+  const resolvedDimensions: UserPersonalityDimensionJudgement[] = resolution.dimensions.map(
+    (judgement) => {
+      const reported = byDimension.get(judgement.dimension);
+      // A letter the resolution kept against this round's report is not supported by this round's
+      // quotations, so the stored judgement keeps none instead of borrowing the opposite lean's.
+      const evidence = reported && reported.lean === judgement.lean ? reported.evidence : [];
+
+      return {
+        clarity: judgement.clarity,
+        dimension: judgement.dimension,
+        evidence,
+        lean: judgement.lean,
+      };
+    },
+  );
 
   return {
     document: {
       bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
-      mbti: { cognitiveFunctions, type: derived.type },
+      mbti: { dimensions: resolvedDimensions, type: resolution.type as PersonalityMbtiType },
     },
-    typeSwitch: derived.typeSwitch,
+    insufficientDimensions: resolution.insufficientDimensions,
+    pending: resolution.pending,
+    typeSwitch: resolution.typeSwitch,
   };
 };
 
@@ -523,14 +587,8 @@ const describeCarriedOver = (
   carriedOver: PersonalityItemNames,
   unmeasured: PersonalityItemNames,
 ): string => {
-  const describe = ({ facets, functions }: PersonalityItemNames): string | null => {
-    const parts = [
-      facets.length > 0 ? `Big Five facets ${facets.join(', ')}` : null,
-      functions.length > 0 ? `cognitive functions ${functions.join(', ')}` : null,
-    ].filter(Boolean);
-
-    return parts.length > 0 ? parts.join('; ') : null;
-  };
+  const describe = ({ facets }: PersonalityItemNames): string | null =>
+    facets.length > 0 ? `Big Five facets ${facets.join(', ')}` : null;
 
   const carried = describe(carriedOver);
   const floored = describe(unmeasured);
@@ -539,7 +597,7 @@ const describeCarriedOver = (
       ? `Carried over from the previous revision because this round scored them without evidence: ${carried}.`
       : null,
     floored
-      ? `Neither this round nor the previous revision measured ${floored}, so they stay at the unsupported floor (50 for facets, 0 for functions).`
+      ? `Neither this round nor the previous revision measured ${floored}, so they stay at the unsupported facet floor (50).`
       : null,
   ].filter(Boolean);
 
@@ -564,16 +622,15 @@ const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclu
     })),
   },
   mbti: {
-    cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => ({
-      confidence: assessment.confidence,
-      evidence: assessment.evidence.map(({ quote, rationale, traitRef }) => ({
+    dimensions: document.mbti.dimensions.map((judgement) => ({
+      clarity: judgement.clarity,
+      dimension: judgement.dimension,
+      evidence: judgement.evidence.map(({ quote, rationale, traitRef }) => ({
         quote,
         rationale,
         traitRef,
       })),
-      function: assessment.function,
-      position: assessment.position,
-      strength: assessment.strength,
+      lean: judgement.lean,
     })),
     type: document.mbti.type,
   },
@@ -582,11 +639,12 @@ const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclu
 /**
  * v3 personality extraction.
  *
- * Call A measures the 30 Big Five facets and call B the eight cognitive-function strengths; they
- * run in parallel. Each path is validated on arrival and only adopted when it passes; a failed
- * path falls back to the previous document, while two failed paths abort the round. After the
- * merge, `computeDerivedValues` supplies every aggregate and call C writes the conclusion from
- * that merged structure alone, never from the original conversation.
+ * Call A measures the 30 Big Five facets and call B judges the four MBTI dichotomies; they run in
+ * parallel. Each path is validated on arrival and only adopted when it passes; a failed path falls
+ * back to the previous document, while two failed paths abort the round. After the merge,
+ * `computeDerivedValues` supplies the Big Five aggregates, `resolveTypeFromDimensions` assembles
+ * the type from the four judgements, and call C writes the conclusion from that merged structure
+ * alone, never from the original conversation.
  */
 export class PersonalityExtractor extends BaseMemoryExtractor<
   PersonalityExtractionOutcome,
@@ -708,22 +766,22 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     }
   }
 
-  private async measureMbti(
+  private async measureDimensions(
     options: PersonalityExtractorOptions,
     previous: null | UserPersonalityDocument,
     allowed: PersonalityInputIds,
-  ): Promise<MeasurementOutcome<MbtiStep>> {
+  ): Promise<MeasurementOutcome<DimensionsStep>> {
     try {
       const messages = this.measurementMessages(options, buildPersonalityMbtiPrompt(previous));
       const raw = await this.callModel(
         messages,
         options,
-        mbtiGenerateObjectSchema,
+        dimensionsGenerateObjectSchema,
         this.measurementTarget,
       );
-      const parsed = parseModelOutput(mbtiStepSchema, raw, this.agent, this.model);
+      const parsed = parseModelOutput(dimensionsStepSchema, raw, this.agent, this.model);
 
-      return { data: validateMbtiMeasurement(parsed, allowed), ok: true };
+      return { data: validateDimensionMeasurement(parsed, allowed), ok: true };
     } catch (error) {
       return { ok: false, reason: errorMessage(error) };
     }
@@ -794,8 +852,9 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   async structuredCall(
     options?: PersonalityV3ExtractorOptions,
   ): Promise<PersonalityExtractionOutcome> {
-    const { material, previousProfile, ...flat } = options ?? {};
+    const { material, previousPending, previousProfile, ...flat } = options ?? {};
     const resolved: PersonalityExtractorOptions = { ...material, ...flat };
+    const pending = previousPending ?? {};
     await this.ensurePromptTemplate();
 
     const allowed: PersonalityInputIds = {
@@ -806,7 +865,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     const [bigFive, mbti] = await Promise.all([
       this.measureBigFive(resolved, previous, allowed),
-      this.measureMbti(resolved, previous, allowed),
+      this.measureDimensions(resolved, previous, allowed),
     ]);
 
     const failureNotes = [
@@ -820,11 +879,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    // Stored documents are schema-validated, so the four-letter field is always a known type name.
-    const previousType =
-      previous && isPersonalityMbtiTypeName(previous.mbti.type) ? previous.mbti.type : null;
-    const carriedOver: PersonalityItemNames = { facets: [], functions: [] };
-    const unmeasured: PersonalityItemNames = { facets: [], functions: [] };
+    const carriedOver: PersonalityItemNames = { facets: [] };
+    const unmeasured: PersonalityItemNames = { facets: [] };
 
     let facets: MeasuredFacet[] | null;
     if (bigFive.ok) {
@@ -839,20 +895,14 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       facets = previous ? carriedFacets(previous) : null;
     }
 
-    let functions: MeasuredFunction[] | null;
+    let dimensions: MeasuredDimension[] | null;
     if (mbti.ok) {
-      const measured = carryOverUnsupportedFunctions(
-        freshFunctions(mbti.data, resolved.sessionDate),
-        previous,
-      );
-      functions = measured.functions;
-      carriedOver.functions = measured.carried;
-      unmeasured.functions = measured.floored;
+      dimensions = freshDimensions(mbti.data, resolved.sessionDate);
     } else {
-      functions = previous ? carriedFunctions(previous) : null;
+      dimensions = previous ? carriedDimensions(previous) : null;
     }
 
-    if (!facets || !functions) {
+    if (!facets || !dimensions) {
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
@@ -863,11 +913,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     let attributed = attributeMeasurements(
       facets,
-      functions,
-      measurementAllowedIds(allowed, facets, functions),
-      previousType,
+      dimensions,
+      measurementAllowedIds(allowed, facets, dimensions),
+      previous,
+      pending,
     );
-    let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+    let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
 
     if (emptyPaths.length > 0) {
       let recovered = false;
@@ -881,10 +932,9 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
           recovered = true;
         }
         if (path === 'mbti' && sources.mbti === 'fresh' && previous) {
-          functions = carriedFunctions(previous);
+          // A dimension half with no attributed quotation carries the previous judgements instead.
+          dimensions = carriedDimensions(previous);
           sources.mbti = 'carried-over';
-          carriedOver.functions = [];
-          unmeasured.functions = [];
           recovered = true;
         }
       }
@@ -897,11 +947,12 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
       attributed = attributeMeasurements(
         facets,
-        functions,
-        measurementAllowedIds(allowed, facets, functions),
-        previousType,
+        dimensions,
+        measurementAllowedIds(allowed, facets, dimensions),
+        previous,
+        pending,
       );
-      emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
+      emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
       if (emptyPaths.length > 0) {
         throw new Error(
           `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')} ` +
@@ -910,26 +961,43 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       }
     }
 
-    const { document: documentBase, typeSwitch } = buildDocumentBase(
-      attributed.facets,
-      attributed.functions,
-      previousType,
-    );
+    const {
+      document: documentBase,
+      insufficientDimensions,
+      pending: nextPending,
+      typeSwitch,
+    } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending);
     const conclusion = await this.conclude(documentBase, resolved);
     const document = parseUserPersonalityDocument(
       { ...documentBase, conclusion },
-      measurementAllowedIds(allowed, attributed.facets, attributed.functions),
+      measurementAllowedIds(allowed, attributed.facets, attributed.dimensions),
     );
 
     const reasoning = [
       `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,
       describeCarriedOver(carriedOver, unmeasured),
       typeSwitch?.reason ??
-        `No previous revision exists, so ${document.mbti.type} is derived from this round's strengths alone.`,
-      `Derived ${document.mbti.type} and the eight positions from the measured strengths; derived aspects, domains and level bands from the 30 facet scores.`,
+        (previous
+          ? `Kept ${document.mbti.type}: no dimension letter moved this round.`
+          : `No previous revision exists, so ${document.mbti.type} is assembled from this round's four dimension judgements alone.`),
+      `Assembled ${document.mbti.type} from the four dimension judgements; derived aspects, domains and level bands from the 30 facet scores.`,
       ...failureNotes,
     ].join(' ');
 
-    return { carriedOver, document, reasoning, sources, typeSwitch, unmeasured };
+    return {
+      carriedOver,
+      dimensions: document.mbti.dimensions.map(({ clarity, dimension, lean }) => ({
+        clarity,
+        dimension,
+        lean,
+      })),
+      document,
+      insufficientDimensions,
+      pending: nextPending,
+      reasoning,
+      sources,
+      typeSwitch,
+      unmeasured,
+    };
   }
 }

@@ -464,6 +464,7 @@ export default {
   'personality.bigFive.hideFacets': 'Hide facets for {{domain}}',
   'personality.bigFive.showFacets': 'Show facets for {{domain}}',
   'personality.conclusion': 'Conclusion',
+  'personality.dimension.undetermined': 'Undetermined',
   'personality.dimension.EI': 'Energy',
   'personality.dimension.JP': 'Lifestyle',
   'personality.dimension.SN': 'Information',

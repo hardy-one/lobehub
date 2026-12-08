@@ -63,24 +63,14 @@ const document: UserPersonalityDocument = {
   },
   conclusion: 'Example conclusion derived from the supplied conversation.',
   mbti: {
-    cognitiveFunctions: (
+    dimensions: (
       [
-        ['Ni', 5],
-        ['Te', 4.5],
-        ['Fi', 4],
-        ['Se', 3.5],
-        ['Ne', 3],
-        ['Ti', 2.5],
-        ['Fe', 2],
-        ['Si', 1.5],
+        ['EI', 'I'],
+        ['SN', 'N'],
+        ['TF', 'T'],
+        ['JP', 'J'],
       ] as const
-    ).map(([fn, strength], index) => ({
-      confidence: 0.7,
-      evidence: [],
-      function: fn,
-      position: index + 1,
-      strength,
-    })),
+    ).map(([dimension, lean]) => ({ clarity: 'clear', dimension, evidence: [], lean })),
     type: 'INTJ',
   },
 };
@@ -105,12 +95,15 @@ const input = {
 const outcomeOf = (
   overrides: Partial<PersonalityExtractionOutcome> = {},
 ): PersonalityExtractionOutcome => ({
-  carriedOver: { facets: [], functions: [] },
+  carriedOver: { facets: [] },
+  dimensions: document.mbti.dimensions,
   document,
+  insufficientDimensions: false,
+  pending: {},
   reasoning: document.conclusion,
   sources: { bigFive: 'fresh', mbti: 'fresh' },
   typeSwitch: null,
-  unmeasured: { facets: [], functions: [] },
+  unmeasured: { facets: [] },
   ...overrides,
 });
 
@@ -155,6 +148,9 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
     },
   };
 });
+
+const serviceWithDefaultHandler = (userId: string, db: Awaited<ReturnType<typeof getTestDB>>) =>
+  new UserPersonalityExtractionService(db, runtimeForTest);
 
 const runtimeForTest = async (): Promise<{
   conclusionModel: string;
@@ -365,18 +361,18 @@ describe('UserPersonalityExtractionService', () => {
     const db = await setupUser(userId);
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
     const typeSwitch = {
-      applied: false,
-      from: 'ISTJ' as const,
-      reason:
-        'Kept ISTJ instead of ESTJ: Te 5 vs Si 4 is a 1-point lead, below the 2-point minimum.',
-      to: 'ESTJ' as const,
+      applied: true,
+      dimension: 'EI',
+      from: 'I',
+      reason: '2 consecutive clear rounds report E.',
+      to: 'E',
     };
 
     extractorHandler = async () =>
       outcomeOf({
-        carriedOver: { facets: ['O1'], functions: ['Fe'] },
+        carriedOver: { facets: ['O1'] },
         typeSwitch,
-        unmeasured: { facets: ['O2'], functions: [] },
+        unmeasured: { facets: ['O2'] },
       });
 
     await expect(service.extract(userId, input)).resolves.toMatchObject({ status: 'persisted' });
@@ -390,14 +386,14 @@ describe('UserPersonalityExtractionService', () => {
 
     // Rule 1 and rule 2 both leave their decision readable after the round has finished.
     expect(profile?.metadata).toMatchObject({
-      carriedOver: { facets: ['O1'], functions: ['Fe'] },
+      carriedOver: { facets: ['O1'] },
       typeSwitch,
-      unmeasured: { facets: ['O2'], functions: [] },
+      unmeasured: { facets: ['O2'] },
     });
     expect(history?.metadata).toMatchObject({
-      carriedOver: { facets: ['O1'], functions: ['Fe'] },
+      carriedOver: { facets: ['O1'] },
       typeSwitch,
-      unmeasured: { facets: ['O2'], functions: [] },
+      unmeasured: { facets: ['O2'] },
     });
   });
 
@@ -449,6 +445,92 @@ describe('UserPersonalityExtractionService', () => {
       await db.query.userPersonalityProfileHistories.findMany({
         where: eq(userPersonalityProfileHistories.userId, userId),
       }),
+    ).toHaveLength(1);
+  });
+
+  it('skips a round with three undetermined dimensions without advancing the stored revision', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false },
+    } as any);
+    const userId = 'insufficient-dimensions-user';
+    const db = await setupUser(userId);
+    const firstCapturedAt = new Date('2026-01-15T08:00:00.000Z');
+    const service = new UserPersonalityExtractionService(db, runtimeForTest, () => firstCapturedAt);
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+
+    const undetermined = document.mbti.dimensions.map((judgement, index) =>
+      index === 0
+        ? judgement
+        : { ...judgement, clarity: 'undetermined' as const, evidence: [], lean: 'undetermined' },
+    );
+    extractorHandler = async () =>
+      outcomeOf({
+        dimensions: undetermined,
+        document: { ...document, mbti: { dimensions: undetermined, type: 'IXXX' } },
+        insufficientDimensions: true,
+      });
+
+    await expect(
+      service.extract(userId, {
+        ...input,
+        capturedAt: new Date('2026-02-15T12:00:00.000Z'),
+      }),
+    ).resolves.toEqual({ reason: 'insufficient_dimensions', status: 'skipped' });
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    expect(profile?.version).toBe(1);
+    expect(profile?.capturedAt).toEqual(firstCapturedAt);
+    expect(profile?.document.mbti.type).toBe('INTJ');
+    expect(
+      await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('reads a previous document written before dimensions existed', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false },
+    } as any);
+    const userId = 'legacy-document-user';
+    const db = await setupUser(userId);
+    const legacy = structuredClone(document);
+    // A row written by the eight-function extractor has no `dimensions` field.
+    Object.assign(legacy.mbti, {
+      cognitiveFunctions: [
+        { confidence: 0.7, evidence: [], function: 'Ni', position: 1, strength: 5 },
+      ],
+    });
+    delete (legacy.mbti as Partial<UserPersonalityDocument['mbti']>).dimensions;
+
+    await db.insert(userPersonalityProfiles).values({
+      capturedAt: new Date('2026-01-15T08:00:00.000Z'),
+      document: legacy,
+      metadata: { model: 'legacy', promptVersion: 'personality-extraction' },
+      userId,
+      version: 1,
+    });
+
+    await expect(
+      serviceWithDefaultHandler(userId, db).extract(userId, input),
+    ).resolves.toMatchObject({ status: 'persisted', version: 2 });
+
+    // The extractor receives the legacy document as-is; compatibility is a read concern, so the
+    // service does not rewrite or reject it.
+    expect(extractorOptions?.previousProfile?.mbti.type).toBe(legacy.mbti.type);
+    expect(
+      (extractorOptions?.previousProfile?.mbti as Record<string, unknown>).dimensions,
+    ).toBeUndefined();
+    expect(
+      (extractorOptions?.previousProfile?.mbti as Record<string, unknown>).cognitiveFunctions,
     ).toHaveLength(1);
   });
 
@@ -587,10 +669,7 @@ describe('UserPersonalityExtractionService', () => {
           },
           mbti: {
             ...document.mbti,
-            cognitiveFunctions: document.mbti.cognitiveFunctions.map((item) => ({
-              ...item,
-              evidence: [],
-            })),
+            dimensions: document.mbti.dimensions.map((item) => ({ ...item, evidence: [] })),
           },
         },
       });

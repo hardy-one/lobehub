@@ -10,10 +10,9 @@ import {
   BIG_FIVE_FACET_KEYS,
   DIMENSION_KEYS,
   DOMAIN_KEYS,
-  FUNCTION_LABEL_KEYS,
   POLE_KEYS,
 } from './i18nKeys';
-import { FUNCTION_POSITION_KEYS, type MbtiPole, type TraitSelection } from './model';
+import type { MbtiPole, TraitSelection } from './model';
 
 export interface TraitDescriptor {
   /** Secondary line: score, strength or the pole pair. */
@@ -23,8 +22,6 @@ export interface TraitDescriptor {
 
 export const formatDateTime = (value: Date | number | string, format = 'YYYY-MM-DD HH:mm') =>
   dayjs(value).format(format);
-
-export const formatStrength = (strength: number) => `${strength.toFixed(1)} / 5`;
 
 export const formatScore = (score: number) => `${Math.round(score)} / 100`;
 
@@ -38,19 +35,7 @@ export const useTraitDescriptor = (document: UserPersonalityDocument | null) => 
 
   return useCallback(
     (selection: TraitSelection): TraitDescriptor => {
-      const functions = document?.mbti.cognitiveFunctions ?? [];
-
       switch (selection.kind) {
-        case 'function': {
-          const assessment = functions.find((item) => item.function === selection.id);
-          const position = assessment?.position ?? 1;
-          return {
-            detail: `${t(FUNCTION_LABEL_KEYS[selection.id])} · ${t(
-              FUNCTION_POSITION_KEYS[position - 1],
-            )} · ${formatStrength(assessment?.strength ?? 0)}`,
-            title: selection.id,
-          };
-        }
         case 'facet': {
           const assessment = document?.bigFive.facets.find((item) => item.facet === selection.id);
           return {

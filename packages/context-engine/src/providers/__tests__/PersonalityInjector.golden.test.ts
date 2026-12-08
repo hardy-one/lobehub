@@ -69,11 +69,11 @@ const document: UserPersonalityDocument = {
   },
   conclusion: 'A calm, methodical operator.',
   mbti: {
-    cognitiveFunctions: [
-      { confidence: 0.8, evidence: [], function: 'Si', position: 1, strength: 4.1 },
-      { confidence: 0.8, evidence: [], function: 'Te', position: 2, strength: 3.9 },
-      { confidence: 0.8, evidence: [], function: 'Fi', position: 3, strength: 3.4 },
-      { confidence: 0.8, evidence: [], function: 'Ne', position: 4, strength: 2.6 },
+    dimensions: [
+      { clarity: 'weak', dimension: 'EI', evidence: [], lean: 'I' },
+      { clarity: 'weak', dimension: 'SN', evidence: [], lean: 'S' },
+      { clarity: 'weak', dimension: 'TF', evidence: [], lean: 'T' },
+      { clarity: 'weak', dimension: 'JP', evidence: [], lean: 'J' },
     ],
     type: 'ISTJ',
   },
@@ -84,12 +84,20 @@ This is a historical personality snapshot captured at the time and version above
 
 ## MBTI
 - Type: ISTJ
+- EI: I — Introversion
+- SN: S — Sensing
+- TF: T — Thinking
+- JP: J — Judging
 - Description: Si dominant, Te auxiliary. Relies on precedent and established norms; executes through validated procedure and holds detail consistency. Verifies facts before adopting an unproven approach. Needs time to absorb sudden change; under stress, falls back on routine.
 - Function stack:
-  1. Si (strength 4.1) — Judges by prior experience and internal reference. Prefers methods already validated; requires detail and consistency. Needs time to adapt to sudden change.
-  2. Te (strength 3.9) — Judges by external standards: data, rules, measurable results. Breaks goals into executable steps, tracks progress and priority. Low tolerance for redundant process and unclear requirements.
-  3. Fi (strength 3.4) — Judges by personal value and felt authenticity. Holds a clear internal standard for what matters to the self. Says little unprompted, holds firm when a value is touched.
-  4. Ne (strength 2.6) — Judges by possibility and association. Diverges from a single point into multiple directions and combinations. Low tolerance for the convergence and execution phase.
+  1. Si — Judges by prior experience and internal reference. Prefers methods already validated; requires detail and consistency. Needs time to adapt to sudden change.
+  2. Te — Judges by external standards: data, rules, measurable results. Breaks goals into executable steps, tracks progress and priority. Low tolerance for redundant process and unclear requirements.
+  3. Fi — Judges by personal value and felt authenticity. Holds a clear internal standard for what matters to the self. Says little unprompted, holds firm when a value is touched.
+  4. Ne — Judges by possibility and association. Diverges from a single point into multiple directions and combinations. Low tolerance for the convergence and execution phase.
+  5. Se — Judges by concrete, present information. Reacts quickly to situational detail and change; prefers acting and adjusting over planning. Low tolerance for long-horizon abstract planning.
+  6. Ti — Judges by internal logical consistency. Defines terms before drawing conclusions. Sensitive to imprecise definition and gaps in reasoning; revises its own framework repeatedly.
+  7. Fe — Judges by group atmosphere and others' expectations. Manages relationships actively, tends to preserve surface harmony. Sensitive to conflict and disapproval; may suppress own needs to hold alignment.
+  8. Ni — Judges by long-term trajectory and underlying intent. Compresses information into a single sense of direction. Sensitive to scattered input and frequent interruption.
 
 ## Big Five
 - Openness (O): 67/100 — high — Prefers new information, abstract concept and cross-domain association; low tolerance for routine and repetition; weighs multiple possibilities.

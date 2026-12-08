@@ -3,7 +3,8 @@ import type {
   PersonalityBigFiveDomain,
   PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
-  PersonalityCognitiveFunction,
+  PersonalityDimensionJudgement,
+  PersonalityDimensionKey,
   PersonalityMbtiType,
   UserPersonalityBigFiveAspectScore,
   UserPersonalityBigFiveDomainScore,
@@ -15,23 +16,14 @@ import {
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
-  PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_DIMENSION_CLARITIES,
+  PERSONALITY_DIMENSION_KEYS,
+  PERSONALITY_DIMENSION_POLES,
   PERSONALITY_FACET_DOMAINS,
+  PERSONALITY_UNDETERMINED_LEAN,
+  PERSONALITY_UNKNOWN_MBTI_LETTER,
 } from '@lobechat/types';
 import { z } from 'zod';
-
-import type {
-  PersonalityFunctionPosition,
-  PersonalityFunctionStrengths,
-  PersonalityMbtiTypeName,
-  PersonalityTypeSwitchDecision,
-} from './personalityStack';
-import {
-  applyTypeHysteresis,
-  deriveTypeFromStack,
-  isRetainedTypeWithinSwitchMargin,
-  validateFunctionStack,
-} from './personalityStack';
 
 const boundedNumber = (max: number) => z.number().finite().min(0).max(max);
 
@@ -57,21 +49,10 @@ export interface PersonalityFacetMeasurement {
   score: number;
 }
 
-/** One model-scored cognitive function, as call B reports it. */
-export interface PersonalityCognitiveFunctionMeasurement {
-  confidence: number;
-  function: PersonalityCognitiveFunction;
-  strength: number;
-}
-
-/** Everything the contract derives in code instead of asking the model for it. */
+/** Everything the contract derives in code from the Big Five scores. */
 export interface DerivedPersonalityValues {
   aspects: UserPersonalityBigFiveAspectScore[];
   domains: UserPersonalityBigFiveDomainScore[];
-  positions: PersonalityFunctionPosition[];
-  type: PersonalityMbtiType;
-  /** The switch/keep decision behind `type`; `null` when the round had no previous revision. */
-  typeSwitch: null | PersonalityTypeSwitchDecision;
 }
 
 const arithmeticMean = (values: readonly number[], label: string): number => {
@@ -103,18 +84,15 @@ const indexFacets = (
 };
 
 /**
- * Derives aspects, domains, levels, MBTI type and the eight positions from the model's raw
- * measurements. Scores are rounded averages, so a domain is the mean of its six facets and an
- * aspect the mean of its three; confidences stay unrounded averages on the same groups.
+ * Derives aspects, domains and their level bands from the model's 30 facet scores. Scores are
+ * rounded averages, so a domain is the mean of its six facets and an aspect the mean of its three;
+ * confidences stay unrounded averages on the same groups.
  *
- * `previousType` is the type the previous revision stored. With one, the derived type goes through
- * `applyTypeHysteresis`, which keeps the stored type while the new dominant function has not
- * cleared the switch margin; without one the strengths derive the type directly.
+ * The MBTI type is not derived here: it comes from the four per-dimension judgements through
+ * `resolveTypeFromDimensions`, which is the only source of a letter.
  */
 export const computeDerivedValues = (
   facets: readonly PersonalityFacetMeasurement[],
-  cognitiveFunctions: readonly PersonalityCognitiveFunctionMeasurement[],
-  previousType: null | PersonalityMbtiTypeName = null,
 ): DerivedPersonalityValues => {
   const byFacet = indexFacets(facets);
   const groupOf = (facetIds: readonly PersonalityBigFiveFacet[]): PersonalityFacetMeasurement[] =>
@@ -164,22 +142,7 @@ export const computeDerivedValues = (
     };
   });
 
-  const strengths = Object.fromEntries(
-    cognitiveFunctions.map((item) => [item.function, item.strength]),
-  ) as PersonalityFunctionStrengths;
-  const { derivation, typeSwitch } = applyTypeHysteresis(
-    deriveTypeFromStack(strengths),
-    strengths,
-    previousType,
-  );
-
-  return {
-    aspects,
-    domains,
-    positions: derivation.positions,
-    type: derivation.type,
-    typeSwitch,
-  };
+  return { aspects, domains };
 };
 
 const domainLevel = z.enum(['low', 'medium', 'high']);
@@ -187,8 +150,8 @@ const domainLevel = z.enum(['low', 'medium', 'high']);
 const traitPath = z
   .string()
   .regex(
-    /^(document\.conclusion|mbti\.cognitiveFunctions\.(?:Se|Si|Ne|Ni|Te|Ti|Fe|Fi)|bigFive\.facets\.[OCEAN][1-6])$/,
-    'traitRef must be a known evidence path such as mbti.cognitiveFunctions.Ne or bigFive.facets.C6',
+    /^(document\.conclusion|mbti\.dimensions\.(?:EI|SN|TF|JP)|bigFive\.facets\.[OCEAN][1-6])$/,
+    'traitRef must be a known evidence path such as mbti.dimensions.EI or bigFive.facets.C6',
   );
 
 const evidenceSchema = z.object({
@@ -218,7 +181,6 @@ const isUserAttributedEvidence = (item: UserPersonalityEvidence): boolean => {
   return hasUserAttribution && !namesAgentInstructions;
 };
 
-const cognitiveFunction = z.enum(['Se', 'Si', 'Ne', 'Ni', 'Te', 'Ti', 'Fe', 'Fi']);
 const bigFiveFacet = z.enum([
   'O1',
   'O2',
@@ -289,79 +251,70 @@ const exactKeySet = <T extends string>(
   });
 };
 
-interface MbtiStackInput {
-  cognitiveFunctions: Array<{
-    function: PersonalityCognitiveFunction;
-    position: number;
-    strength: number;
+interface StoredMbtiInput {
+  dimensions: Array<{
+    clarity: string;
+    dimension: PersonalityDimensionKey;
+    lean: string;
   }>;
-  type: PersonalityMbtiType;
+  type: string;
 }
 
-const samePositions = (
-  left: readonly PersonalityFunctionPosition[],
-  right: readonly PersonalityFunctionPosition[],
-): boolean =>
-  left.length === right.length &&
-  left.every(
-    (item, index) =>
-      item.function === right[index]?.function && item.position === right[index]?.position,
-  );
+const dimensionLetter = (judgement: { lean: string }): string =>
+  judgement.lean === PERSONALITY_UNDETERMINED_LEAN
+    ? PERSONALITY_UNKNOWN_MBTI_LETTER
+    : judgement.lean;
 
 /**
- * A stored/extracted document must keep `type`, the eight positions and the measured
- * strengths mutually consistent. Type and positions are never accepted as independent fields;
- * the one exception is a type hysteresis carried over, whose margin the derivation itself checks.
+ * A stored document's MBTI part is one claim, not two: every letter of `type` must be the lean
+ * `dimensions` reports for that position, `X` where the dimension is undetermined, and a judgement
+ * that reports no lean must also say its clarity is `undetermined`.
  */
-const validateMbtiStack = (mbti: MbtiStackInput, ctx: z.RefinementCtx) => {
-  try {
-    const supplied = validateFunctionStack(mbti.cognitiveFunctions);
-    if (supplied.type !== mbti.type) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `MBTI type ${mbti.type} is not implied by positions 1-2 (${supplied.dominant}, ${supplied.auxiliary}); expected ${supplied.type}.`,
-        path: ['type'],
-      });
-      return;
+const validateMbtiDimensions = (mbti: StoredMbtiInput, ctx: z.RefinementCtx) => {
+  exactKeySet(
+    PERSONALITY_DIMENSION_KEYS,
+    'mbti.dimensions.dimension',
+    mbti.dimensions.map((item) => item.dimension),
+    ctx,
+  );
+
+  for (const item of mbti.dimensions) {
+    if (item.lean === PERSONALITY_UNDETERMINED_LEAN) {
+      if (item.clarity !== 'undetermined') {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Dimension ${item.dimension} reports no lean, so its clarity must be undetermined.`,
+          path: ['dimensions'],
+        });
+      }
+      continue;
     }
 
-    const strengths = Object.fromEntries(
-      mbti.cognitiveFunctions.map((item) => [item.function, item.strength]),
-    ) as PersonalityFunctionStrengths;
-    const derived = deriveTypeFromStack(strengths);
-    // A type carried over by hysteresis is legal while the derived dominant has not cleared the
-    // switch margin; everything else must be the stack its own strengths derive.
-    if (
-      !samePositions(derived.positions, supplied.positions) &&
-      !isRetainedTypeWithinSwitchMargin(derived, supplied, strengths)
-    ) {
+    if (!PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) {
       ctx.addIssue({
         code: 'custom',
-        message: `Positions do not match the stack derived from strengths (expected ${derived.positions
-          .map((item) => item.function)
-          .join(' ')}).`,
-        path: ['cognitiveFunctions'],
+        message: `Lean ${item.lean} is not a pole of ${item.dimension}: expected ${PERSONALITY_DIMENSION_POLES[
+          item.dimension
+        ].join(' or ')}, or ${PERSONALITY_UNDETERMINED_LEAN}.`,
+        path: ['dimensions'],
       });
     }
-  } catch (error) {
+  }
+
+  const reported = PERSONALITY_DIMENSION_KEYS.map((dimension) => {
+    const judgement = mbti.dimensions.find((item) => item.dimension === dimension);
+    return judgement ? dimensionLetter(judgement) : (PERSONALITY_UNKNOWN_MBTI_LETTER as string);
+  }).join('');
+
+  if (reported !== mbti.type) {
     ctx.addIssue({
       code: 'custom',
-      message: error instanceof Error ? error.message : String(error),
-      path: ['cognitiveFunctions'],
+      message: `MBTI type ${mbti.type} does not match the letters the dimensions report (${reported}).`,
+      path: ['type'],
     });
   }
 };
 
-const assessmentShape = {
-  confidence: boundedNumber(1),
-  evidence: z.array(evidenceSchema),
-  strength: boundedNumber(5),
-};
-
-/**
- * Model-facing evidence for one scored item. `capturedAt` is an ISO date-time like every other
- * model-facing evidence schema; the stored evidence shape is built by the extractor.
- */
 const stepEvidenceSchema = z.object({
   capturedAt: z.string().datetime().optional(),
   messageId: z.string().optional(),
@@ -396,29 +349,70 @@ export const bigFiveStepSchema = z.object({
 });
 
 /**
- * Call B — cognitive-function strengths only. The four-letter type and the eight positions come
- * from `deriveTypeFromStack`, never from the model.
+ * Whether a four-letter type is well formed while still carrying undetermined dimensions: four
+ * letters long, every position one of that position's poles or `X`, and not four `X` (a type with
+ * nothing determined is not a type).
  */
-export const mbtiStepSchema = z.object({
-  cognitiveFunctions: z
+export const isPersonalityMbtiTypeWithUnknowns = (type: string): boolean => {
+  if (type.length !== PERSONALITY_DIMENSION_KEYS.length) return false;
+  if (type === PERSONALITY_UNKNOWN_MBTI_LETTER.repeat(type.length)) return false;
+
+  return PERSONALITY_DIMENSION_KEYS.every((dimension, index) => {
+    const letter = type[index];
+    if (!letter) return false;
+
+    return (
+      letter === PERSONALITY_UNKNOWN_MBTI_LETTER ||
+      PERSONALITY_DIMENSION_POLES[dimension].includes(letter)
+    );
+  });
+};
+
+const DIMENSION_LEANS = [
+  'E',
+  'I',
+  'S',
+  'N',
+  'T',
+  'F',
+  'J',
+  'P',
+  PERSONALITY_UNDETERMINED_LEAN,
+] as const;
+
+/**
+ * Call B (dimensions) — one judgement per dichotomy, each with the evidence behind it. The
+ * four-letter type is assembled in code from these leans; the model never writes the type itself.
+ */
+export const dimensionsStepSchema = z.object({
+  dimensions: z
     .array(
       z.object({
-        confidence: boundedNumber(1),
+        clarity: z.enum(PERSONALITY_DIMENSION_CLARITIES),
+        dimension: z.enum(PERSONALITY_DIMENSION_KEYS),
         evidence: z.array(stepEvidenceSchema),
-        function: cognitiveFunction,
-        strength: boundedNumber(5),
+        lean: z.enum(DIMENSION_LEANS),
       }),
     )
-    .min(8)
-    .superRefine((functions, ctx) => {
+    .min(4)
+    .superRefine((dimensions, ctx) => {
       exactKeySet(
-        PERSONALITY_COGNITIVE_FUNCTIONS,
-        'cognitiveFunctions.function',
-        functions.map((item) => item.function),
+        PERSONALITY_DIMENSION_KEYS,
+        'dimensions.dimension',
+        dimensions.map((item) => item.dimension),
         ctx,
       );
+      for (const item of dimensions) {
+        if (item.lean === PERSONALITY_UNDETERMINED_LEAN) continue;
+        if (PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) continue;
+
+        ctx.addIssue({
+          code: 'custom',
+          message: `Lean ${item.lean} is not a pole of ${item.dimension}: expected ${PERSONALITY_DIMENSION_POLES[item.dimension].join(' or ')}, or ${PERSONALITY_UNDETERMINED_LEAN}.`,
+        });
+      }
     }),
-});
+}) satisfies z.ZodType<{ dimensions: PersonalityDimensionJudgement[] }>;
 
 /** Call C — the written conclusion alone; it reads the merged structure, not the conversation. */
 export const conclusionStepSchema = z.object({
@@ -426,8 +420,16 @@ export const conclusionStepSchema = z.object({
 });
 
 export type BigFiveStep = z.infer<typeof bigFiveStepSchema>;
-export type MbtiStep = z.infer<typeof mbtiStepSchema>;
+export type DimensionsStep = z.infer<typeof dimensionsStepSchema>;
 export type ConclusionStep = z.infer<typeof conclusionStepSchema>;
+
+/** One stored dimension judgement: the lean and clarity plus the quotations behind them. */
+const storedDimensionSchema = z.object({
+  clarity: z.enum(PERSONALITY_DIMENSION_CLARITIES),
+  dimension: z.enum(PERSONALITY_DIMENSION_KEYS),
+  evidence: z.array(evidenceSchema),
+  lean: z.enum(DIMENSION_LEANS),
+});
 const documentSchema = z.object({
   bigFive: z.object({
     aspects: z
@@ -496,45 +498,16 @@ const documentSchema = z.object({
   conclusion: NonEmptyString,
   mbti: z
     .object({
-      cognitiveFunctions: z
-        .array(
-          z.object({
-            ...assessmentShape,
-            function: cognitiveFunction,
-            position: z.number().int().min(1).max(8),
-          }),
-        )
-        .min(8)
-        .superRefine((functions, ctx) => {
-          exactKeySet(
-            PERSONALITY_COGNITIVE_FUNCTIONS,
-            'mbti.cognitiveFunctions.function',
-            functions.map((item) => item.function),
-            ctx,
-          );
-        }),
+      dimensions: z.array(storedDimensionSchema).min(4),
       type: z
-        .enum([
-          'INTJ',
-          'INTP',
-          'ENTJ',
-          'ENTP',
-          'INFJ',
-          'INFP',
-          'ENFJ',
-          'ENFP',
-          'ISTJ',
-          'ISFJ',
-          'ESTJ',
-          'ESFJ',
-          'ISTP',
-          'ISFP',
-          'ESTP',
-          'ESFP',
-        ])
-        .transform((value): PersonalityMbtiType => value),
+        .string()
+        .refine(
+          isPersonalityMbtiTypeWithUnknowns,
+          'type must be four letters, one per dichotomy, with X where a dimension is undetermined',
+        )
+        .transform((value): PersonalityMbtiType => value as PersonalityMbtiType),
     })
-    .superRefine(validateMbtiStack),
+    .superRefine(validateMbtiDimensions),
 }) satisfies z.ZodType<UserPersonalityDocument>;
 
 export interface PersonalityInputIds {
@@ -559,10 +532,7 @@ const allEvidence = (document: UserPersonalityDocument): UserPersonalityEvidence
   ...document.bigFive.facets.flatMap(
     (facet: UserPersonalityDocument['bigFive']['facets'][number]) => facet.evidence,
   ),
-  ...document.mbti.cognitiveFunctions.flatMap(
-    (assessment: UserPersonalityDocument['mbti']['cognitiveFunctions'][number]) =>
-      assessment.evidence,
-  ),
+  ...document.mbti.dimensions.flatMap((judgement) => judgement.evidence),
 ];
 
 const requireUserAttribution = (document: UserPersonalityDocument): UserPersonalityDocument => {
@@ -588,14 +558,10 @@ const requireUserAttribution = (document: UserPersonalityDocument): UserPersonal
     },
     mbti: {
       ...document.mbti,
-      cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => {
-        const evidence = attributed(assessment.evidence);
-        return {
-          ...assessment,
-          confidence: lowerConfidence(assessment.confidence, evidence),
-          evidence,
-        };
-      }),
+      dimensions: document.mbti.dimensions.map((judgement) => ({
+        ...judgement,
+        evidence: attributed(judgement.evidence),
+      })),
     },
   };
 };
@@ -641,9 +607,4 @@ export const parseUserPersonalityDocumentSafe = (
   }
 };
 
-export type {
-  PersonalityBigFiveAspect,
-  PersonalityBigFiveDomain,
-  PersonalityBigFiveFacet,
-  PersonalityCognitiveFunction,
-};
+export type { PersonalityBigFiveAspect, PersonalityBigFiveDomain, PersonalityBigFiveFacet };

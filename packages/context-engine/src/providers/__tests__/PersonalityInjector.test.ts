@@ -1,8 +1,13 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  dimensionsFromLegacyType,
   MBTI_TYPE_DESCRIPTIONS,
   type PersonalityBigFiveFacet,
+  type PersonalityMbtiType,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
@@ -86,19 +91,14 @@ const createDocument = (
   },
   conclusion:
     'User 的资料显示，较突出的模式是条理性、计划性与按优先级推进任务，同时表现出对新想法的兴趣、对他人感受的体察，以及较明显的压力反应。认知功能分数中，Te 最高（4.2），Fi 次之（4.1），Si 与 Ti 均为 3.8；这些分数来自有限的工作对话，应视为初步倾向，不能单独确定稳定的人格类型。',
-  // Deliberately out of stack order: the renderer owns the position sort.
   mbti: {
-    cognitiveFunctions: [
-      { confidence: 0.48, evidence: [], function: 'Ni', position: 7, strength: 2.8 },
-      { confidence: 0.74, evidence: [], function: 'Ti', position: 5, strength: 3.8 },
-      { confidence: 0.82, evidence: [], function: 'Te', position: 1, strength: 4.2 },
-      { confidence: 0.68, evidence: [], function: 'Fe', position: 8, strength: 3.5 },
-      { confidence: 0.7, evidence: [], function: 'Si', position: 2, strength: 3.8 },
-      { confidence: 0.8, evidence: [], function: 'Fi', position: 4, strength: 4.1 },
-      { confidence: 0.38, evidence: [], function: 'Se', position: 6, strength: 2.2 },
-      { confidence: 0.69, evidence: [], function: 'Ne', position: 3, strength: 3.6 },
+    dimensions: [
+      { clarity: 'clear', dimension: 'EI', evidence: [], lean: 'E' },
+      { clarity: 'clear', dimension: 'SN', evidence: [], lean: 'S' },
+      { clarity: 'clear', dimension: 'TF', evidence: [], lean: 'T' },
+      { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
     ],
-    type: 'ESTJ',
+    type: 'ESTJ' as PersonalityMbtiType,
   },
   ...overrides,
 });
@@ -152,6 +152,70 @@ const messageText = (content: unknown): string => {
 const facetLines = (content: string): string[] =>
   content.split('\n').filter((line) => /^ {2}\S.*: \d+$/.test(line));
 
+/** X render samples are written when a delivery directory is provided. */
+const evidenceDir = process.env.LOBE505_EVIDENCE_DIR;
+const writeSample = (name: string, content: string) => {
+  if (!evidenceDir) return;
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(path.join(evidenceDir, name), content);
+};
+
+const mbtiBlock = (type: PersonalityMbtiType): string => {
+  const document = createDocument({
+    conclusion: 'A calm, methodical operator.',
+    mbti: {
+      type,
+      dimensions: dimensionsFromLegacyType(type).map((judgement) => ({
+        ...judgement,
+        evidence: [],
+      })),
+    },
+  });
+  const content = renderPersonalityInjection({
+    capturedAt: new Date('2026-11-21T08:30:00.000Z'),
+    document,
+    version: 3,
+  })!.content;
+
+  return content.slice(content.indexOf('## MBTI'), content.indexOf('## Big Five')).trim();
+};
+
+describe('X rendering samples', () => {
+  it('renders a complete type with eight functions and its 16-type description', () => {
+    const block = mbtiBlock('ISTJ');
+
+    expect(block).toContain(MBTI_TYPE_DESCRIPTIONS.ISTJ.en);
+    expect(block.match(/^\s+\d\. /gm)).toHaveLength(8);
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X1-complete-ISTJ.txt', block);
+  });
+
+  it('renders a partial X type only up to the determined function, with a pending branch', () => {
+    const block = mbtiBlock('ISXJ');
+
+    expect(block).not.toContain(MBTI_TYPE_DESCRIPTIONS.ISTJ.en);
+    expect(block).toContain('- TF: 未判定');
+    expect(block).toContain('  1. Si —');
+    expect(block).toContain('  2. 待定：Te or Fe');
+    expect(block).not.toContain('  3. ');
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X2-partial-ISXJ.txt', block);
+  });
+
+  it('renders an all-X type without a function stack or letters explained', () => {
+    const block = mbtiBlock('XXXX');
+
+    expect(block).toContain('- EI: 未判定');
+    expect(block).toContain('- SN: 未判定');
+    expect(block).toContain('- TF: 未判定');
+    expect(block).toContain('- JP: 未判定');
+    expect(block).toContain('no dimension determined');
+    expect(block).not.toContain('- Function stack:');
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X3-all-XXXX.txt', block);
+  });
+});
+
 describe('personality profile rendering', () => {
   it('renders the v3 template: source, MBTI, five domains, thirty facets and the conclusion', () => {
     const rendered = renderPersonalityInjection(createProfile());
@@ -167,16 +231,15 @@ describe('personality profile rendering', () => {
     );
     expect(content).toContain('This is a historical personality snapshot');
 
-    // MBTI: the type, its English description, then the eight functions by position.
+    // MBTI: the type, its English description, then the four dimension judgements.
     expect(content).toContain('- Type: ESTJ');
     expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ.en);
-    expect(content).toContain('  1. Te (strength 4.2)');
-    expect(content).toContain('  8. Fe (strength 3.5)');
-    for (const position of [1, 2, 3, 4, 5, 6, 7]) {
-      expect(content.indexOf(`  ${position}. `)).toBeLessThan(
-        content.indexOf(`  ${position + 1}. `),
-      );
-    }
+    expect(content).toContain('- EI: E — Extraversion');
+    expect(content).toContain('- SN: S — Sensing');
+    expect(content).toContain('- TF: T — Thinking');
+    expect(content).toContain('- JP: J — Judging');
+    expect(content).toContain('- Function stack:');
+    expect(content).not.toMatch(/strength \d/);
 
     // Big Five: score / 100 — band — description, one line per domain.
     expect(content).toContain(
@@ -243,8 +306,8 @@ describe('personality profile rendering', () => {
     const rendered = renderPersonalityInjection(createProfile())!;
     const totalTokens = estimateTextTokens(rendered.content);
 
-    expect(totalTokens).toBeGreaterThanOrEqual(900);
-    expect(totalTokens).toBeLessThan(1300);
+    expect(totalTokens).toBeGreaterThanOrEqual(700);
+    expect(totalTokens).toBeLessThan(1100);
   });
 
   it('returns null when none of the thirty facets carries evidence', () => {
@@ -253,15 +316,15 @@ describe('personality profile rendering', () => {
     expect(renderPersonalityInjection(profile)).toBeNull();
   });
 
-  it('keeps function evidence alone from opening the gate', () => {
+  it('keeps dimension evidence alone from opening the gate', () => {
     const base = createDocument();
     const document = withoutFacetEvidence({
       ...base,
       mbti: {
         ...base.mbti,
-        cognitiveFunctions: base.mbti.cognitiveFunctions.map((item) => ({
+        dimensions: base.mbti.dimensions.map((item) => ({
           ...item,
-          evidence: [evidenceFor(`mbti.cognitiveFunctions.${item.function}`)],
+          evidence: [evidenceFor(`mbti.dimensions.${item.dimension}`)],
         })),
       },
     });

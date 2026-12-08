@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { PersonalityHistoryDetail } from '../contract';
 import { DOMAIN_KEYS } from '../i18nKeys';
-import { BIG_FIVE_DOMAIN_ORDER } from '../model';
+import { BIG_FIVE_DOMAIN_ORDER, getDimensionJudgements } from '../model';
 import { styles } from '../style';
 import { formatDateTime } from '../useTraitDescriptor';
 
@@ -149,11 +149,9 @@ const HistoryDetailDrawer = ({
                   {detail.document.mbti.type}
                 </Text>
                 <Text fontSize={12} type={'secondary'}>
-                  {detail.document.mbti.cognitiveFunctions
-                    .slice()
-                    .sort((a, b) => a.position - b.position)
-                    .map((item) => item.function)
-                    .join(' → ')}
+                  {getDimensionJudgements(detail.document)
+                    .map((item) => (item.lean === 'undetermined' ? 'X' : item.lean))
+                    .join(' · ')}
                 </Text>
               </div>
               <div

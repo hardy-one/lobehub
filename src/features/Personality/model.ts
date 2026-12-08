@@ -1,15 +1,15 @@
 import {
+  dimensionsFromLegacyType,
   type LocalizedText,
   PERSONALITY_ASPECT_FACETS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_FACETS,
-  PERSONALITY_COGNITIVE_FUNCTIONS,
   PERSONALITY_FACET_DOMAINS,
   type PersonalityBigFiveAspect,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
   type PersonalityBigFiveFacet,
-  type PersonalityCognitiveFunction,
+  type PersonalityDimensionClarity,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
 } from '@lobechat/types';
@@ -18,10 +18,6 @@ export const BIG_FIVE_DOMAIN_ORDER: PersonalityBigFiveDomain[] = ['O', 'C', 'E',
 
 /** Canonical IPIP-NEO facet order, already grouped by domain. */
 export const BIG_FIVE_FACET_ORDER: PersonalityBigFiveFacet[] = [...PERSONALITY_BIG_FIVE_FACETS];
-
-export const COGNITIVE_FUNCTION_ORDER: PersonalityCognitiveFunction[] = [
-  ...PERSONALITY_COGNITIVE_FUNCTIONS,
-];
 
 export const BIG_FIVE_ASPECT_ORDER: PersonalityBigFiveAspect[] = [...PERSONALITY_BIG_FIVE_ASPECTS];
 
@@ -32,95 +28,64 @@ export type MbtiDimensionKey = 'EI' | 'JP' | 'SN' | 'TF';
 export type MbtiPole = 'E' | 'F' | 'I' | 'J' | 'N' | 'P' | 'S' | 'T';
 
 export interface MbtiDimension {
-  /** Letter from the four-letter type at this dimension's position, e.g. type[0] for EI. */
-  letter: MbtiPole;
-  /** 0–100 share of that letter's pole. */
-  percent: number;
+  /** How strongly this round's material supported the stored letter. */
+  clarity: PersonalityDimensionClarity;
+  /** Letter the stored type carries here; `undefined` when the dimension is undetermined. */
+  letter?: MbtiPole;
   /** The two pole letters, in display order. */
   poles: [MbtiPole, MbtiPole];
 }
 
-const EXTRAVERTED = new Set<PersonalityCognitiveFunction>(['Fe', 'Ne', 'Se', 'Te']);
-const INTROVERTED = new Set<PersonalityCognitiveFunction>(['Fi', 'Ni', 'Si', 'Ti']);
-const SENSING = new Set<PersonalityCognitiveFunction>(['Se', 'Si']);
-const INTUITION = new Set<PersonalityCognitiveFunction>(['Ne', 'Ni']);
-const THINKING = new Set<PersonalityCognitiveFunction>(['Te', 'Ti']);
-const FEELING = new Set<PersonalityCognitiveFunction>(['Fe', 'Fi']);
-const EXTRAVERTED_JUDGING = new Set<PersonalityCognitiveFunction>(['Te', 'Fe']);
-const EXTRAVERTED_PERCEIVING = new Set<PersonalityCognitiveFunction>(['Ne', 'Se']);
-
-const percentOf = (part: number, total: number) =>
-  total <= 0 ? 50 : Math.round((part / total) * 100);
-
-const stackShare = (
-  functions: UserPersonalityDocument['mbti']['cognitiveFunctions'],
-  first: Set<PersonalityCognitiveFunction>,
-  second: Set<PersonalityCognitiveFunction>,
-  poles: [MbtiPole, MbtiPole],
-  /** Letter this dimension carries in `document.mbti.type`. */
-  typeLetter: MbtiPole,
-): MbtiDimension => {
-  const firstTotal = functions
-    .filter((item) => first.has(item.function))
-    .reduce((sum, item) => sum + item.strength, 0);
-  const secondTotal = functions
-    .filter((item) => second.has(item.function))
-    .reduce((sum, item) => sum + item.strength, 0);
-
-  // The stored type owns the letter. The stack can lean the other way (the real
-  // INTJ archive sums extraverted functions slightly higher), and a tile that
-  // followed the stack would print `E` beneath an `INTJ` heading. The stack only
-  // supplies that side's share, and stays the fallback for a malformed type.
-  const letter =
-    typeLetter === poles[0] || typeLetter === poles[1]
-      ? typeLetter
-      : firstTotal >= secondTotal
-        ? poles[0]
-        : poles[1];
-  const letterTotal = letter === poles[0] ? firstTotal : secondTotal;
-
-  return {
-    letter,
-    percent: percentOf(letterTotal, firstTotal + secondTotal),
-    poles,
-  };
+/** Display order of each dichotomy's two poles. */
+const DIMENSION_POLES: Record<MbtiDimensionKey, [MbtiPole, MbtiPole]> = {
+  EI: ['E', 'I'],
+  JP: ['J', 'P'],
+  SN: ['N', 'S'],
+  TF: ['T', 'F'],
 };
 
-/**
- * A well-formed type always holds one of the eight poles at each of its four
- * positions; TypeScript widens a template-literal index to `string`, hence the
- * cast. `stackShare` re-validates the letter against the dimension's own poles,
- * so a malformed persisted type falls back to the function stack.
- */
-const typeLetterAt = (
-  type: UserPersonalityDocument['mbti']['type'],
-  index: 0 | 1 | 2 | 3,
-): MbtiPole => type[index] as MbtiPole;
+const isPole = (key: MbtiDimensionKey, letter: string | undefined): letter is MbtiPole =>
+  letter !== undefined && (DIMENSION_POLES[key] as string[]).includes(letter);
 
 /**
- * Dimensions combine the two sources the document already carries: the letter of
- * each dichotomy comes from the four-letter type (the page's headline claim), and
- * the percentage is that letter's share of the two poles measured on the assessed
- * function strengths. Keeping the type authoritative means the tiles can never
- * contradict the type printed above them.
+ * The four dimension judgements a document actually carries. Documents captured before the
+ * per-dimension contract have no `dimensions` array; their four-letter type is rebuilt through the
+ * shared fallback so UI and extractor agree on what an old revision meant.
+ */
+export const getDimensionJudgements = (
+  document: UserPersonalityDocument,
+): UserPersonalityDocument['mbti']['dimensions'] =>
+  document.mbti.dimensions && document.mbti.dimensions.length > 0
+    ? document.mbti.dimensions
+    : dimensionsFromLegacyType(document.mbti.type).map((judgement) => ({
+        ...judgement,
+        evidence: [],
+      }));
+
+/**
+ * One tile per dichotomy: the letter the stored type carries and the clarity of the judgement
+ * behind it. The letters come from the stored judgements, or the shared legacy fallback; the page
+ * never re-derives a share or a percentage, since an extraction round reports a judgement.
  */
 export const getMbtiDimensions = (
   document: UserPersonalityDocument,
 ): Record<MbtiDimensionKey, MbtiDimension> => {
-  const functions = document.mbti.cognitiveFunctions;
-  const { type } = document.mbti;
-  return {
-    EI: stackShare(functions, EXTRAVERTED, INTROVERTED, ['E', 'I'], typeLetterAt(type, 0)),
-    SN: stackShare(functions, INTUITION, SENSING, ['N', 'S'], typeLetterAt(type, 1)),
-    TF: stackShare(functions, THINKING, FEELING, ['T', 'F'], typeLetterAt(type, 2)),
-    JP: stackShare(
-      functions,
-      EXTRAVERTED_JUDGING,
-      EXTRAVERTED_PERCEIVING,
-      ['J', 'P'],
-      typeLetterAt(type, 3),
-    ),
+  const judgements = new Map(
+    getDimensionJudgements(document).map((judgement) => [judgement.dimension, judgement]),
+  );
+
+  const read = (key: MbtiDimensionKey): MbtiDimension => {
+    const judgement = judgements.get(key);
+    const letter = isPole(key, judgement?.lean) ? judgement?.lean : undefined;
+
+    return {
+      clarity: letter ? (judgement?.clarity ?? 'undetermined') : 'undetermined',
+      letter,
+      poles: DIMENSION_POLES[key],
+    };
   };
+
+  return { EI: read('EI'), JP: read('JP'), SN: read('SN'), TF: read('TF') };
 };
 
 export const getDomainFacets = (
@@ -128,10 +93,6 @@ export const getDomainFacets = (
   domain: PersonalityBigFiveDomain,
 ): PersonalityBigFiveFacet[] =>
   BIG_FIVE_FACET_ORDER.filter((facet) => PERSONALITY_FACET_DOMAINS[facet] === domain);
-
-/** 0–5 function strength as a 0–100 bar. */
-export const strengthToPercent = (strength: number) =>
-  Math.max(0, Math.min(100, (strength / 5) * 100));
 
 /** 0–100 Big Five score as a 0–100 bar. */
 export const scoreToPercent = (score: number) => Math.max(0, Math.min(100, score));
@@ -158,7 +119,6 @@ export const getDomainLevel = (
   document.bigFive.domains.find((item) => item.domain === domain)?.level;
 
 export type TraitSelection =
-  | { id: PersonalityCognitiveFunction; kind: 'function' }
   | { id: PersonalityBigFiveFacet; kind: 'facet' }
   | { id: PersonalityBigFiveDomain; kind: 'domain' }
   | { id: PersonalityBigFiveAspect; kind: 'aspect' }
@@ -200,15 +160,6 @@ export const getTraitEvidence = (
     });
 
   switch (selection.kind) {
-    case 'function': {
-      const assessment = document.mbti.cognitiveFunctions.find(
-        (item) => item.function === selection.id,
-      );
-      return {
-        aggregatedFrom: [],
-        items: sortByTime(dedupe(assessment?.evidence ?? [])),
-      };
-    }
     case 'facet': {
       const assessment = document.bigFive.facets.find((item) => item.facet === selection.id);
       return {
@@ -231,45 +182,13 @@ export const getTraitEvidence = (
       };
     }
     case 'dimension': {
-      const [first, second] = dimensionPoles(selection.id);
-      const functions = [...document.mbti.cognitiveFunctions]
-        .filter((item) => first.has(item.function) || second.has(item.function))
-        .sort((a, b) => b.strength - a.strength)
-        .slice(0, 4);
+      const judgement = getDimensionJudgements(document).find(
+        (item) => item.dimension === selection.id,
+      );
       return {
-        aggregatedFrom: functions.map((item) => item.function),
-        items: sortByTime(dedupe(functions.flatMap((item) => item.evidence))),
+        aggregatedFrom: [],
+        items: sortByTime(dedupe(judgement?.evidence ?? [])),
       };
     }
   }
 };
-
-const dimensionPoles = (
-  key: MbtiDimensionKey,
-): [Set<PersonalityCognitiveFunction>, Set<PersonalityCognitiveFunction>] => {
-  switch (key) {
-    case 'EI': {
-      return [EXTRAVERTED, INTROVERTED];
-    }
-    case 'JP': {
-      return [EXTRAVERTED_JUDGING, EXTRAVERTED_PERCEIVING];
-    }
-    case 'SN': {
-      return [INTUITION, SENSING];
-    }
-    case 'TF': {
-      return [THINKING, FEELING];
-    }
-  }
-};
-
-export const FUNCTION_POSITION_KEYS = [
-  'personality.position.dominant',
-  'personality.position.auxiliary',
-  'personality.position.tertiary',
-  'personality.position.inferior',
-  'personality.position.opposing',
-  'personality.position.critical',
-  'personality.position.trickster',
-  'personality.position.demon',
-] as const;

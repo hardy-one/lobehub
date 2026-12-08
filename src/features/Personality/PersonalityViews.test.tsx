@@ -1,11 +1,9 @@
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
-  COGNITIVE_FUNCTION_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_ASPECTS,
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
-  PERSONALITY_COGNITIVE_FUNCTIONS,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -97,26 +95,27 @@ const createFullDocument = (): UserPersonalityDocument => ({
   },
   conclusion: 'Structured yet exploratory thinker.',
   mbti: {
-    cognitiveFunctions: PERSONALITY_COGNITIVE_FUNCTIONS.map((fn, index) => ({
-      confidence: 0.85,
-      evidence:
-        fn === 'Ni'
-          ? [
-              {
-                capturedAt: new Date('2026-12-01T10:00:00Z'),
-                messageIds: ['m2'],
-                quote: 'Synthesizes disparate bugs into one root pattern',
-                rationale: 'Convergent long-range pattern recognition',
-                sourceIds: ['s2'],
-                traitRef: 'mbti.cognitiveFunctions.Ni',
-                weight: 0.95,
-              },
-            ]
-          : [],
-      function: fn,
-      position: index + 1,
-      strength: Number((4.6 - index * 0.3).toFixed(1)),
-    })),
+    dimensions: [
+      {
+        clarity: 'clear',
+        dimension: 'EI',
+        evidence: [
+          {
+            capturedAt: new Date('2026-12-01T10:00:00Z'),
+            messageIds: ['m2'],
+            quote: 'Synthesizes disparate bugs into one root pattern',
+            rationale: 'Convergent long-range pattern recognition',
+            sourceIds: ['s2'],
+            traitRef: 'mbti.dimensions.EI',
+            weight: 0.95,
+          },
+        ],
+        lean: 'I',
+      },
+      { clarity: 'clear', dimension: 'SN', evidence: [], lean: 'N' },
+      { clarity: 'clear', dimension: 'TF', evidence: [], lean: 'T' },
+      { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
+    ],
     type: 'INTJ',
   },
 });
@@ -160,7 +159,7 @@ describe('Personality v3 views', () => {
     expect(onSelect).toHaveBeenCalledWith({ id: 'O1', kind: 'facet' });
   });
 
-  it('renders MBTI type and cognitive function descriptions without any Step II section', () => {
+  it('renders the MBTI type and four dimension tiles without a function stack', () => {
     const document = createFullDocument();
     const onSelect = vi.fn();
 
@@ -169,11 +168,26 @@ describe('Personality v3 views', () => {
     expect(screen.getByText('INTJ')).toBeTruthy();
     expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ.en)).toBeTruthy();
 
-    for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
-      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn].en)).toBeTruthy();
-    }
-
+    expect(container.textContent).toContain('personality.dimension.EI');
     expect(container.textContent).not.toMatch(/step\s*II/i);
+  });
+
+  it('renders a legacy document without dimensions from its type', () => {
+    const document = createFullDocument() as UserPersonalityDocument & {
+      mbti: { dimensions?: unknown };
+    };
+    delete document.mbti.dimensions;
+
+    const { container } = render(
+      <MbtiView document={document as UserPersonalityDocument} onSelect={vi.fn()} />,
+    );
+
+    expect(screen.getByText('INTJ')).toBeTruthy();
+    expect(container.textContent).toContain('personality.pole.I');
+    expect(container.textContent).toContain('personality.pole.N');
+    expect(container.textContent).toContain('personality.pole.T');
+    expect(container.textContent).toContain('personality.pole.J');
+    expect(container.textContent).not.toContain('weak');
   });
 
   it('renders the Chinese copy when the interface language is zh-CN', () => {
@@ -184,10 +198,6 @@ describe('Personality v3 views', () => {
     const mbti = render(<MbtiView document={document} onSelect={onSelect} />);
 
     expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ['zh-CN'])).toBeTruthy();
-
-    for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
-      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn]['zh-CN'])).toBeTruthy();
-    }
 
     expect(mbti.container.textContent).not.toContain(MBTI_TYPE_DESCRIPTIONS.INTJ.en);
 
@@ -209,9 +219,6 @@ describe('Personality v3 views', () => {
     const { container } = render(<MbtiView document={document} onSelect={vi.fn()} />);
 
     expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ.en)).toBeTruthy();
-    for (const fn of PERSONALITY_COGNITIVE_FUNCTIONS) {
-      expect(screen.getByText(COGNITIVE_FUNCTION_DESCRIPTIONS[fn].en)).toBeTruthy();
-    }
     expect(container.textContent).not.toContain(MBTI_TYPE_DESCRIPTIONS.INTJ['zh-CN']);
   });
 
@@ -232,7 +239,7 @@ describe('Personality v3 views', () => {
     rerender(
       <EvidenceDrawer
         document={document}
-        selection={{ id: 'Ni', kind: 'function' }}
+        selection={{ id: 'EI', kind: 'dimension' }}
         onClose={vi.fn()}
       />,
     );

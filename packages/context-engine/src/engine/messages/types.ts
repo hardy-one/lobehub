@@ -27,6 +27,7 @@ import type { DocumentReferenceItem } from '../../providers/DocumentReferenceCon
 import type { EvalContext } from '../../providers/EvalContextSystemInjector';
 import type { GroupAgentBuilderContext } from '../../providers/GroupAgentBuilderContextInjector';
 import type { GroupMemberInfo } from '../../providers/GroupContextInjector';
+import type { UserPersonalityConfig } from '../../providers/PersonalityInjector';
 import type { Plan } from '../../providers/PlanInjector';
 import type { ProjectInstructionFile } from '../../providers/ProjectInstructionsInjector';
 import type { SandboxChangesByMessage } from '../../providers/SandboxChangesInjector';
@@ -187,6 +188,12 @@ export interface UserMemoryConfig {
   fetchedAt?: number;
   /** User memories data */
   memories?: UserMemoryData;
+  /**
+   * Persisted personality profile snapshot. It shares the run's user-memory envelope and renders as
+   * a section of the `<user_memory>` block, so it has its own flag but no injector of its own; an
+   * absent profile means the section is not rendered.
+   */
+  personality?: UserPersonalityConfig;
 }
 
 /**

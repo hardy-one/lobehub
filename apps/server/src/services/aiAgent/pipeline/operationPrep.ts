@@ -32,6 +32,7 @@ import { AgentEvalMemoryService } from '@/server/services/agentEvalMemory';
 import { deviceGateway } from '@/server/services/deviceGateway';
 import { isDesktopChannel } from '@/server/services/deviceGateway/deviceChannels';
 import { FileService } from '@/server/services/file';
+import { loadPersonalityInjectionSnapshot } from '@/server/services/memory/userMemory/personality/injection';
 import { redisService } from '@/server/services/redis';
 import { afterUnscoped } from '@/server/utils/scheduleAfterResponse';
 
@@ -615,6 +616,29 @@ export const prepareOperation = async (
     } catch (error) {
       log('execAgent: failed to fetch user persona: %O', error);
     }
+  }
+
+  // 10.5. Persisted personality profile for prompt injection. The helper applies the run's memory
+  // gate first — `globalMemoryEnabled` is false for a user or agent with memory switched off and for
+  // a share visitor without `allowReadMemory` — and returns before constructing the model, so none of
+  // those runs performs a personality-profile DB read. It travels in the user-memory envelope to
+  // avoid adding a new AgentState slot.
+  try {
+    const personality = await loadPersonalityInjectionSnapshot(deps.db, deps.userId, {
+      memoryEnabled: globalMemoryEnabled,
+    });
+
+    if (personality) {
+      userMemory = {
+        ...userMemory,
+        enabled: globalMemoryEnabled,
+        fetchedAt: userMemory?.fetchedAt ?? Date.now(),
+        personality: { enabled: true, profile: personality },
+      };
+      log('execAgent: fetched personality profile (version: %d)', personality.version);
+    }
+  } catch (error) {
+    log('execAgent: failed to fetch personality profile: %O', error);
   }
 
   // 11. Get existing messages if provided.

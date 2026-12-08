@@ -5849,7 +5849,7 @@ table user_memory_persona_documents {
   }
 }
 
-table user_personality_profile_histories {
+table hardy.user_personality_profile_histories {
   id varchar(255) [pk, not null]
   user_id text
   profile_id varchar(255)
@@ -5873,12 +5873,13 @@ table user_personality_profile_histories {
   }
 }
 
-table user_personality_profiles {
+table hardy.user_personality_profiles {
   id varchar(255) [pk, not null]
   user_id text
   version integer [not null, default: 1]
   document jsonb [not null]
   metadata jsonb
+  state text [default: 'persistent']
   captured_at "timestamp with time zone" [not null, default: `now()`]
   accessed_at "timestamp with time zone" [not null, default: `now()`]
   created_at "timestamp with time zone" [not null, default: `now()`]

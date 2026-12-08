@@ -27,8 +27,12 @@ import {
   parseUserPersonalityDocument,
   type PersonalityInputIds,
 } from '../schemas/personality';
-import type { PersonalityFunctionStrengths } from '../schemas/personalityStack';
-import { deriveTypeFromStack } from '../schemas/personalityStack';
+import type {
+  PersonalityFunctionStrengths,
+  PersonalityMbtiTypeName,
+  PersonalityTypeSwitchDecision,
+} from '../schemas/personalityStack';
+import { deriveTypeFromStack, isPersonalityMbtiTypeName } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
@@ -55,10 +59,28 @@ export interface PersonalityExtractionSources {
   mbti: PersonalityExtractionSource;
 }
 
+/** Facet and function names, used to name the items rule 1 touched in `metadata`. */
+export interface PersonalityItemNames {
+  facets: PersonalityBigFiveFacet[];
+  functions: PersonalityCognitiveFunction[];
+}
+
 export interface PersonalityExtractionOutcome {
+  /**
+   * Per-item carry-overs inside an otherwise freshly measured half: the value came from the
+   * previous revision because this round measured no evidence for the item.
+   */
+  carriedOver: PersonalityItemNames;
   document: UserPersonalityDocument;
   reasoning: string;
   sources: PersonalityExtractionSources;
+  /** The type decision against the previous revision; `null` when there was no previous revision. */
+  typeSwitch: null | PersonalityTypeSwitchDecision;
+  /**
+   * Items nothing measured: this round had no evidence for them and the previous revision had no
+   * value to inherit, so they were written at the unsupported floor (50 / 0).
+   */
+  unmeasured: PersonalityItemNames;
 }
 
 /**
@@ -268,6 +290,114 @@ const carriedFunctions = (document: UserPersonalityDocument): MeasuredFunction[]
   }));
 
 /**
+ * Score given to a facet whose measurement carries no evidence and for which the previous revision
+ * has no facet to inherit from. 50 is the scale midpoint: it claims neither a high nor a low
+ * tendency, which is all an unsupported facet can honestly say.
+ */
+const UNSUPPORTED_FACET_SCORE = 50;
+
+/**
+ * Strength given to a function whose measurement carries no evidence and for which the previous
+ * revision has no strength to inherit from.
+ *
+ * 0 means "no measured preference". The alternative — a strength taken from the type's canonical
+ * stack — was rejected because it would invent the very ordering the type is derived from: the
+ * round would then derive a type from scores the model never measured.
+ */
+const UNSUPPORTED_FUNCTION_STRENGTH = 0;
+
+/**
+ * Whether an item still carries usable evidence. The stored evidence shape requires a non-empty
+ * quote, but an item can reach this layer with entries whose text was emptied, and counting array
+ * length alone would let such an item pass as supported. Emptiness here means "no quotation left",
+ * not "no array entries".
+ */
+const hasEvidenceContent = (evidence: readonly UserPersonalityEvidence[]): boolean =>
+  evidence.some((item) => item.quote.trim().length > 0);
+
+/**
+ * Rule 1 for Big Five: a facet the model scored without evidence was not measured this round, so
+ * its previous score (with the evidence that supported it, and the confidence attached to it) is
+ * carried over instead of the score the model guessed. A facet with no previous revision to
+ * inherit from is floored at `UNSUPPORTED_FACET_SCORE`.
+ *
+ * Runs on a freshly measured half, before attribution: attribution can strip evidence from an item
+ * that had some, and that case keeps the current score with a lowered confidence.
+ */
+const carryOverUnsupportedFacets = (
+  fresh: MeasuredFacet[],
+  previous: null | UserPersonalityDocument,
+): {
+  carried: PersonalityBigFiveFacet[];
+  facets: MeasuredFacet[];
+  floored: PersonalityBigFiveFacet[];
+} => {
+  const byFacet = new Map(
+    (previous?.bigFive.facets ?? []).map((facet) => [facet.facet, facet] as const),
+  );
+  const carried: PersonalityBigFiveFacet[] = [];
+  const floored: PersonalityBigFiveFacet[] = [];
+
+  const facets = fresh.map((item): MeasuredFacet => {
+    if (hasEvidenceContent(item.evidence)) return item;
+
+    const prior = byFacet.get(item.facet);
+    if (!prior) {
+      floored.push(item.facet);
+      return { ...item, score: UNSUPPORTED_FACET_SCORE };
+    }
+
+    carried.push(item.facet);
+    return {
+      confidence: prior.confidence,
+      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
+      facet: item.facet,
+      score: prior.score,
+    };
+  });
+
+  return { carried, facets, floored };
+};
+
+/** Rule 1 for cognitive functions: the same carry-over, on the 0-5 strength scale. */
+const carryOverUnsupportedFunctions = (
+  fresh: MeasuredFunction[],
+  previous: null | UserPersonalityDocument,
+): {
+  carried: PersonalityCognitiveFunction[];
+  floored: PersonalityCognitiveFunction[];
+  functions: MeasuredFunction[];
+} => {
+  const byFunction = new Map(
+    (previous?.mbti.cognitiveFunctions ?? []).map(
+      (assessment) => [assessment.function, assessment] as const,
+    ),
+  );
+  const carried: PersonalityCognitiveFunction[] = [];
+  const floored: PersonalityCognitiveFunction[] = [];
+
+  const functions = fresh.map((item): MeasuredFunction => {
+    if (hasEvidenceContent(item.evidence)) return item;
+
+    const prior = byFunction.get(item.function);
+    if (!prior) {
+      floored.push(item.function);
+      return { ...item, strength: UNSUPPORTED_FUNCTION_STRENGTH };
+    }
+
+    carried.push(item.function);
+    return {
+      confidence: prior.confidence,
+      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
+      function: item.function,
+      strength: prior.strength,
+    };
+  });
+
+  return { carried, floored, functions };
+};
+
+/**
  * Evidence ids the merged measurement may legally cite: this round's ids plus the ids carried
  * verbatim from the previous revision. A carried-over path was validated against its own round
  * when it was written, so its citations stay valid without entering the current round's input.
@@ -298,14 +428,21 @@ const ATTRIBUTION_PROBE_CONCLUSION = 'Pending conclusion.';
  * Applies the same user-attribution filter the stored contract enforces and returns the
  * measurements that survived it. A placeholder conclusion lets the filter run before call C, so a
  * path with no attributed evidence is detected before the conclusion request is spent.
+ *
+ * `previousType` must be the one the final document will use: the probe is a full document parse,
+ * and its MBTI stack has to be legal for the strengths it is given.
  */
 const attributeMeasurements = (
   facets: MeasuredFacet[],
   functions: MeasuredFunction[],
   allowedIds: PersonalityInputIds,
+  previousType: null | PersonalityMbtiTypeName,
 ): { facets: MeasuredFacet[]; functions: MeasuredFunction[] } => {
   const document = parseUserPersonalityDocument(
-    { ...buildDocumentBase(facets, functions), conclusion: ATTRIBUTION_PROBE_CONCLUSION },
+    {
+      ...buildDocumentBase(facets, functions, previousType).document,
+      conclusion: ATTRIBUTION_PROBE_CONCLUSION,
+    },
     allowedIds,
   );
 
@@ -333,20 +470,25 @@ const emptyEvidencePaths = (
   functions: MeasuredFunction[],
 ): Array<'bigFive' | 'mbti'> => {
   const empty: Array<'bigFive' | 'mbti'> = [];
-  if (!facets.some((facet) => facet.evidence.length > 0)) empty.push('bigFive');
-  if (!functions.some((assessment) => assessment.evidence.length > 0)) empty.push('mbti');
+  if (!facets.some((facet) => hasEvidenceContent(facet.evidence))) empty.push('bigFive');
+  if (!functions.some((assessment) => hasEvidenceContent(assessment.evidence))) empty.push('mbti');
   return empty;
 };
 
 /**
  * Aggregates the merged measurements in code. Aspect, domain, level, type and position are never
  * read from a model response; `computeDerivedValues` is the only source.
+ *
+ * `previousType` hands the stored four-letter type to `computeDerivedValues`, which decides between
+ * switching and keeping it (rule 2). Positions follow that decision while every strength stays
+ * exactly as this round measured it.
  */
 const buildDocumentBase = (
   facets: MeasuredFacet[],
   functions: MeasuredFunction[],
-): PersonalityDocumentBase => {
-  const derived = computeDerivedValues(facets, functions);
+  previousType: null | PersonalityMbtiTypeName,
+): { document: PersonalityDocumentBase; typeSwitch: null | PersonalityTypeSwitchDecision } => {
+  const derived = computeDerivedValues(facets, functions, previousType);
   const byFunction = new Map(functions.map((item) => [item.function, item]));
 
   const cognitiveFunctions = derived.positions.map(({ function: functionName, position }) => {
@@ -365,9 +507,45 @@ const buildDocumentBase = (
   });
 
   return {
-    bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
-    mbti: { cognitiveFunctions, type: derived.type },
+    document: {
+      bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
+      mbti: { cognitiveFunctions, type: derived.type },
+    },
+    typeSwitch: derived.typeSwitch,
   };
+};
+
+/**
+ * Names the items rule 1 touched, for the stored round's reasoning: the ones inherited from the
+ * previous revision and the ones nothing measured, which sat at the unsupported floor.
+ */
+const describeCarriedOver = (
+  carriedOver: PersonalityItemNames,
+  unmeasured: PersonalityItemNames,
+): string => {
+  const describe = ({ facets, functions }: PersonalityItemNames): string | null => {
+    const parts = [
+      facets.length > 0 ? `Big Five facets ${facets.join(', ')}` : null,
+      functions.length > 0 ? `cognitive functions ${functions.join(', ')}` : null,
+    ].filter(Boolean);
+
+    return parts.length > 0 ? parts.join('; ') : null;
+  };
+
+  const carried = describe(carriedOver);
+  const floored = describe(unmeasured);
+  const sentences = [
+    carried
+      ? `Carried over from the previous revision because this round scored them without evidence: ${carried}.`
+      : null,
+    floored
+      ? `Neither this round nor the previous revision measured ${floored}, so they stay at the unsupported floor (50 for facets, 0 for functions).`
+      : null,
+  ].filter(Boolean);
+
+  return sentences.length > 0
+    ? sentences.join(' ')
+    : 'Every scored item carries evidence from this round.';
 };
 
 const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclusionInput => ({
@@ -642,16 +820,37 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    let facets = bigFive.ok
-      ? freshFacets(bigFive.data, resolved.sessionDate)
-      : previous
-        ? carriedFacets(previous)
-        : null;
-    let functions = mbti.ok
-      ? freshFunctions(mbti.data, resolved.sessionDate)
-      : previous
-        ? carriedFunctions(previous)
-        : null;
+    // Stored documents are schema-validated, so the four-letter field is always a known type name.
+    const previousType =
+      previous && isPersonalityMbtiTypeName(previous.mbti.type) ? previous.mbti.type : null;
+    const carriedOver: PersonalityItemNames = { facets: [], functions: [] };
+    const unmeasured: PersonalityItemNames = { facets: [], functions: [] };
+
+    let facets: MeasuredFacet[] | null;
+    if (bigFive.ok) {
+      const measured = carryOverUnsupportedFacets(
+        freshFacets(bigFive.data, resolved.sessionDate),
+        previous,
+      );
+      facets = measured.facets;
+      carriedOver.facets = measured.carried;
+      unmeasured.facets = measured.floored;
+    } else {
+      facets = previous ? carriedFacets(previous) : null;
+    }
+
+    let functions: MeasuredFunction[] | null;
+    if (mbti.ok) {
+      const measured = carryOverUnsupportedFunctions(
+        freshFunctions(mbti.data, resolved.sessionDate),
+        previous,
+      );
+      functions = measured.functions;
+      carriedOver.functions = measured.carried;
+      unmeasured.functions = measured.floored;
+    } else {
+      functions = previous ? carriedFunctions(previous) : null;
+    }
 
     if (!facets || !functions) {
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
@@ -666,6 +865,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       facets,
       functions,
       measurementAllowedIds(allowed, facets, functions),
+      previousType,
     );
     let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
 
@@ -675,11 +875,16 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         if (path === 'bigFive' && sources.bigFive === 'fresh' && previous) {
           facets = carriedFacets(previous);
           sources.bigFive = 'carried-over';
+          // The whole half now comes from the previous revision; `sources` already says so.
+          carriedOver.facets = [];
+          unmeasured.facets = [];
           recovered = true;
         }
         if (path === 'mbti' && sources.mbti === 'fresh' && previous) {
           functions = carriedFunctions(previous);
           sources.mbti = 'carried-over';
+          carriedOver.functions = [];
+          unmeasured.functions = [];
           recovered = true;
         }
       }
@@ -694,6 +899,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         facets,
         functions,
         measurementAllowedIds(allowed, facets, functions),
+        previousType,
       );
       emptyPaths = emptyEvidencePaths(attributed.facets, attributed.functions);
       if (emptyPaths.length > 0) {
@@ -704,7 +910,11 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       }
     }
 
-    const documentBase = buildDocumentBase(attributed.facets, attributed.functions);
+    const { document: documentBase, typeSwitch } = buildDocumentBase(
+      attributed.facets,
+      attributed.functions,
+      previousType,
+    );
     const conclusion = await this.conclude(documentBase, resolved);
     const document = parseUserPersonalityDocument(
       { ...documentBase, conclusion },
@@ -713,10 +923,13 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     const reasoning = [
       `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,
+      describeCarriedOver(carriedOver, unmeasured),
+      typeSwitch?.reason ??
+        `No previous revision exists, so ${document.mbti.type} is derived from this round's strengths alone.`,
       `Derived ${document.mbti.type} and the eight positions from the measured strengths; derived aspects, domains and level bands from the 30 facet scores.`,
       ...failureNotes,
     ].join(' ');
 
-    return { document, reasoning, sources };
+    return { carriedOver, document, reasoning, sources, typeSwitch, unmeasured };
   }
 }

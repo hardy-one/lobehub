@@ -85,18 +85,32 @@ const document: UserPersonalityDocument = {
   },
 };
 
+/** Renders `count` User-role messages, the material shape `formatRecentMessages` produces. */
+const userMessages = (count: number): string =>
+  `<recent_messages count="${count}">\n${Array.from(
+    { length: count },
+    (_, index) =>
+      `<message id="msg-${index + 1}" role="user" created_at="2026-01-15T08:00:0${index}.000Z">我习惯先把边界写清楚再推进。</message>`,
+  ).join('\n')}\n</recent_messages>`;
+
+/** A round with exactly the minimum behavioural sample: five User messages. */
 const input = {
-  messageIds: ['msg-1'],
+  messageIds: ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5'],
+  recentMessages: userMessages(5),
   sessionDate: '2026-01-15T08:00:00.000Z',
   sourceIds: ['topic-1'],
+  userMessageCount: 5,
 };
 
 const outcomeOf = (
   overrides: Partial<PersonalityExtractionOutcome> = {},
 ): PersonalityExtractionOutcome => ({
+  carriedOver: { facets: [], functions: [] },
   document,
   reasoning: document.conclusion,
   sources: { bigFive: 'fresh', mbti: 'fresh' },
+  typeSwitch: null,
+  unmeasured: { facets: [], functions: [] },
   ...overrides,
 });
 
@@ -260,9 +274,8 @@ describe('UserPersonalityExtractionService', () => {
     );
     const material = {
       language: 'zh-CN',
-      messageIds: ['msg-1', 'msg-2'],
-      recentMessages:
-        '<recent_messages count="2"><message id="msg-1" role="user">我习惯先把边界写清楚再推进。</message></recent_messages>',
+      messageIds: ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5'],
+      recentMessages: userMessages(5),
       retrievedContexts: [
         '<user_memories><user_memories_context id="memory-1">User plans before acting.</user_memories_context></user_memories>',
       ],
@@ -270,6 +283,7 @@ describe('UserPersonalityExtractionService', () => {
       sessionDate: '2026-01-15T08:00:00.000Z',
       sourceIds: ['topic-1'],
       topK: 10,
+      userMessageCount: 5,
       username: 'User',
     };
 
@@ -340,6 +354,123 @@ describe('UserPersonalityExtractionService', () => {
     expect(latestHistory?.metadata).toMatchObject({
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
     });
+  });
+
+  it('records which items were carried over and how the type was decided in metadata', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false },
+    } as any);
+    const userId = 'carried-over-metadata-user';
+    const db = await setupUser(userId);
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    const typeSwitch = {
+      applied: false,
+      from: 'ISTJ' as const,
+      reason:
+        'Kept ISTJ instead of ESTJ: Te 5 vs Si 4 is a 1-point lead, below the 2-point minimum.',
+      to: 'ESTJ' as const,
+    };
+
+    extractorHandler = async () =>
+      outcomeOf({
+        carriedOver: { facets: ['O1'], functions: ['Fe'] },
+        typeSwitch,
+        unmeasured: { facets: ['O2'], functions: [] },
+      });
+
+    await expect(service.extract(userId, input)).resolves.toMatchObject({ status: 'persisted' });
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    const history = await db.query.userPersonalityProfileHistories.findFirst({
+      where: eq(userPersonalityProfileHistories.userId, userId),
+    });
+
+    // Rule 1 and rule 2 both leave their decision readable after the round has finished.
+    expect(profile?.metadata).toMatchObject({
+      carriedOver: { facets: ['O1'], functions: ['Fe'] },
+      typeSwitch,
+      unmeasured: { facets: ['O2'], functions: [] },
+    });
+    expect(history?.metadata).toMatchObject({
+      carriedOver: { facets: ['O1'], functions: ['Fe'] },
+      typeSwitch,
+      unmeasured: { facets: ['O2'], functions: [] },
+    });
+  });
+
+  it('skips a round with fewer than five User messages without moving the stored revision', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false },
+    } as any);
+    const userId = 'thin-material-user';
+    const db = await setupUser(userId);
+    const firstCapturedAt = new Date('2026-01-15T12:00:00.000Z');
+    const firstRound = new UserPersonalityExtractionService(
+      db,
+      runtimeForTest,
+      () => firstCapturedAt,
+    );
+
+    await expect(firstRound.extract(userId, input)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 1,
+    });
+
+    const runtime = vi.fn(runtimeForTest);
+    const secondRound = new UserPersonalityExtractionService(
+      db,
+      runtime,
+      () => new Date('2026-02-15T12:00:00.000Z'),
+    );
+
+    await expect(
+      secondRound.extract(userId, {
+        messageIds: ['msg-1', 'msg-2', 'msg-3', 'msg-4'],
+        recentMessages: userMessages(4),
+        sourceIds: ['topic-1'],
+        userMessageCount: 4,
+      }),
+    ).resolves.toEqual({ reason: 'insufficient_material', status: 'skipped' });
+
+    // No runtime resolution and no extractor call for material below the floor.
+    expect(runtime).not.toHaveBeenCalled();
+    expect(extractCalls).toBe(1);
+
+    const profile = await db.query.userPersonalityProfiles.findFirst({
+      where: eq(userPersonalityProfiles.userId, userId),
+    });
+    expect(profile?.version).toBe(1);
+    expect(profile?.capturedAt).toEqual(firstCapturedAt);
+    expect(
+      await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('runs a round that has exactly five User messages', async () => {
+    vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+      agentLayerExtractor: { provider: 'test-provider' },
+      featureFlags: { enableBenchmarkLoCoMo: false },
+    } as any);
+    const userId = 'five-message-user';
+    const db = await setupUser(userId);
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+
+    await expect(
+      service.extract(userId, {
+        messageIds: ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5'],
+        recentMessages: userMessages(5),
+        sourceIds: ['topic-1'],
+        userMessageCount: 5,
+      }),
+    ).resolves.toMatchObject({ status: 'persisted', version: 1 });
+
+    expect(extractCalls).toBe(1);
   });
 
   it('writes the conclusion with the profile writer model and records both models', async () => {

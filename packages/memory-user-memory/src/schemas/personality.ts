@@ -20,8 +20,18 @@ import {
 } from '@lobechat/types';
 import { z } from 'zod';
 
-import type { PersonalityFunctionPosition, PersonalityFunctionStrengths } from './personalityStack';
-import { deriveTypeFromStack, validateFunctionStack } from './personalityStack';
+import type {
+  PersonalityFunctionPosition,
+  PersonalityFunctionStrengths,
+  PersonalityMbtiTypeName,
+  PersonalityTypeSwitchDecision,
+} from './personalityStack';
+import {
+  applyTypeHysteresis,
+  deriveTypeFromStack,
+  isRetainedTypeWithinSwitchMargin,
+  validateFunctionStack,
+} from './personalityStack';
 
 const boundedNumber = (max: number) => z.number().finite().min(0).max(max);
 
@@ -60,6 +70,8 @@ export interface DerivedPersonalityValues {
   domains: UserPersonalityBigFiveDomainScore[];
   positions: PersonalityFunctionPosition[];
   type: PersonalityMbtiType;
+  /** The switch/keep decision behind `type`; `null` when the round had no previous revision. */
+  typeSwitch: null | PersonalityTypeSwitchDecision;
 }
 
 const arithmeticMean = (values: readonly number[], label: string): number => {
@@ -94,10 +106,15 @@ const indexFacets = (
  * Derives aspects, domains, levels, MBTI type and the eight positions from the model's raw
  * measurements. Scores are rounded averages, so a domain is the mean of its six facets and an
  * aspect the mean of its three; confidences stay unrounded averages on the same groups.
+ *
+ * `previousType` is the type the previous revision stored. With one, the derived type goes through
+ * `applyTypeHysteresis`, which keeps the stored type while the new dominant function has not
+ * cleared the switch margin; without one the strengths derive the type directly.
  */
 export const computeDerivedValues = (
   facets: readonly PersonalityFacetMeasurement[],
   cognitiveFunctions: readonly PersonalityCognitiveFunctionMeasurement[],
+  previousType: null | PersonalityMbtiTypeName = null,
 ): DerivedPersonalityValues => {
   const byFacet = indexFacets(facets);
   const groupOf = (facetIds: readonly PersonalityBigFiveFacet[]): PersonalityFacetMeasurement[] =>
@@ -150,9 +167,19 @@ export const computeDerivedValues = (
   const strengths = Object.fromEntries(
     cognitiveFunctions.map((item) => [item.function, item.strength]),
   ) as PersonalityFunctionStrengths;
-  const derivation = deriveTypeFromStack(strengths);
+  const { derivation, typeSwitch } = applyTypeHysteresis(
+    deriveTypeFromStack(strengths),
+    strengths,
+    previousType,
+  );
 
-  return { aspects, domains, positions: derivation.positions, type: derivation.type };
+  return {
+    aspects,
+    domains,
+    positions: derivation.positions,
+    type: derivation.type,
+    typeSwitch,
+  };
 };
 
 const domainLevel = z.enum(['low', 'medium', 'high']);
@@ -283,7 +310,8 @@ const samePositions = (
 
 /**
  * A stored/extracted document must keep `type`, the eight positions and the measured
- * strengths mutually consistent. Type and positions are never accepted as independent fields.
+ * strengths mutually consistent. Type and positions are never accepted as independent fields;
+ * the one exception is a type hysteresis carried over, whose margin the derivation itself checks.
  */
 const validateMbtiStack = (mbti: MbtiStackInput, ctx: z.RefinementCtx) => {
   try {
@@ -301,7 +329,12 @@ const validateMbtiStack = (mbti: MbtiStackInput, ctx: z.RefinementCtx) => {
       mbti.cognitiveFunctions.map((item) => [item.function, item.strength]),
     ) as PersonalityFunctionStrengths;
     const derived = deriveTypeFromStack(strengths);
-    if (!samePositions(derived.positions, supplied.positions)) {
+    // A type carried over by hysteresis is legal while the derived dominant has not cleared the
+    // switch margin; everything else must be the stack its own strengths derive.
+    if (
+      !samePositions(derived.positions, supplied.positions) &&
+      !isRetainedTypeWithinSwitchMargin(derived, supplied, strengths)
+    ) {
       ctx.addIssue({
         code: 'custom',
         message: `Positions do not match the stack derived from strengths (expected ${derived.positions

@@ -99,6 +99,9 @@ describe('collectPersonalityExtractionMaterial', () => {
       sessionDate: '2026-01-15T08:00:05.000Z',
       sourceIds: [topicId],
       topK: 10,
+      // Only the single User row counts towards the minimum-material threshold; the assistant row
+      // and the whitespace-only User row do not.
+      userMessageCount: 1,
       username: 'User',
     });
     expect(material?.recentMessages).toContain('id="personality-message-1"');

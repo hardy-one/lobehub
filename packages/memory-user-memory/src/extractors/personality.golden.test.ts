@@ -63,6 +63,14 @@ const ESTJ_LEANS: Record<PersonalityDimensionKey, string> = {
   JP: 'J',
 };
 
+/** Every pole flips from the INTJ fixture to ESFP. */
+const ESFP_LEANS: Record<PersonalityDimensionKey, string> = {
+  EI: 'E',
+  SN: 'S',
+  TF: 'F',
+  JP: 'P',
+};
+
 const evidence = (trait: string) => ({
   capturedAt,
   messageId: messageIds[0],
@@ -744,6 +752,42 @@ describe('personality stability rules', () => {
     });
     expect(UserPersonalityDocumentSchema.safeParse(switched.document).success).toBe(true);
     expect(calls).toHaveLength(6);
+  });
+
+  it('advances a four-dimension INTJ → ESFP flip through pending across two rounds', async () => {
+    const previous = previousProfile(); // INTJ
+    const esfp = dimensionsOutput({ leans: ESFP_LEANS });
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => esfp,
+    });
+    const extractor = extractorFor(runtime);
+
+    const held = await extractor.structuredCall({ ...options, previousProfile: previous });
+
+    // The first clear round records every flipped pole as a pending candidate. The evidence
+    // behind those judgements must survive attribution even though the stored letters stay INTJ.
+    expect(held.document.mbti.type).toBe('INTJ');
+    expect(held.pending).toEqual({
+      EI: { lean: 'E', rounds: 1 },
+      SN: { lean: 'S', rounds: 1 },
+      TF: { lean: 'F', rounds: 1 },
+      JP: { lean: 'P', rounds: 1 },
+    });
+
+    const switched = await extractor.structuredCall({
+      ...options,
+      previousProfile: held.document,
+      previousPending: held.pending,
+    });
+
+    expect(switched.document.mbti.type).toBe('ESFP');
+    expect(switched.typeSwitch).toMatchObject({
+      applied: true,
+      dimension: 'EI',
+      from: 'I',
+      to: 'E',
+    });
   });
 
   it('marks a revision with three undetermined dimensions', async () => {

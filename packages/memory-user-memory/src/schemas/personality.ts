@@ -558,10 +558,16 @@ const requireUserAttribution = (document: UserPersonalityDocument): UserPersonal
     },
     mbti: {
       ...document.mbti,
-      dimensions: document.mbti.dimensions.map((judgement) => ({
-        ...judgement,
-        evidence: attributed(judgement.evidence),
-      })),
+      dimensions: document.mbti.dimensions.map((judgement) => {
+        const evidence = attributed(judgement.evidence);
+        // Without a quotation supporting it, a lean is no longer a determination. Keep the lean
+        // for display, but withdraw the clear signal so the type resolver cannot act on it.
+        return {
+          ...judgement,
+          clarity: evidence.length === 0 ? ('undetermined' as const) : judgement.clarity,
+          evidence,
+        };
+      }),
     },
   };
 };

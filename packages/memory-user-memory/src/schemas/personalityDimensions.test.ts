@@ -95,6 +95,43 @@ describe('resolveTypeFromDimensions', () => {
       });
     });
 
+    it('keeps a stored X when this round only has a weak signal', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'I'],
+          ['SN', 'S'],
+          ['TF', 'F', 'weak'],
+          ['JP', 'J'],
+        ]),
+        previous: { type: 'ISXJ' },
+      });
+
+      expect(result.type).toBe('ISXJ');
+      expect(judgementOf(result.dimensions, 'TF')).toEqual({
+        clarity: 'undetermined',
+        dimension: 'TF',
+        lean: 'undetermined',
+      });
+      expect(result.typeSwitch).toBeNull();
+    });
+
+    it('still takes a weak letter on the first revision (no stored X)', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'I'],
+          ['SN', 'S'],
+          ['TF', 'F', 'weak'],
+          ['JP', 'J'],
+        ]),
+        previous: null,
+      });
+
+      expect(result.type).toBe('ISFJ');
+      // First revision has no stored X: the existing weak rule still applies, including the
+      // typeSwitch that reports the letter filled from X.
+      expect(result.typeSwitch).toMatchObject({ dimension: 'TF', from: 'X', to: 'F' });
+    });
+
     it('does not count carried letters as X or trigger the material floor', () => {
       const result = resolveTypeFromDimensions({
         dimensions: round([
@@ -165,7 +202,7 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.typeSwitch).toBeNull();
     });
 
-    it('row 3 — a weak signal is taken as is when the previous revision left the dimension X', () => {
+    it('row 3 — a stored X stays X when this round only has a weak signal', () => {
       const result = resolveTypeFromDimensions({
         dimensions: round([
           ['EI', 'E', 'weak'],
@@ -176,13 +213,13 @@ describe('resolveTypeFromDimensions', () => {
         previous: { type: 'XSTJ' },
       });
 
-      expect(result.type).toBe('ESTJ');
+      expect(result.type).toBe('XSTJ');
       expect(judgementOf(result.dimensions, 'EI')).toEqual({
-        clarity: 'weak',
+        clarity: 'undetermined',
         dimension: 'EI',
-        lean: 'E',
+        lean: 'undetermined',
       });
-      expect(result.typeSwitch).toMatchObject({ dimension: 'EI', from: 'X', to: 'E' });
+      expect(result.typeSwitch).toBeNull();
     });
 
     it('row 4 — a clear signal that agrees with the stored letter confirms it', () => {
@@ -365,7 +402,7 @@ describe('resolveTypeFromDimensions', () => {
 
       expect(result.type).toBe('ISTJ');
       expect(result.pending).toEqual({});
-      expect(result.typeSwitch).toBeNull();
+      expect(result.typeSwitch).toMatchObject({ dimension: 'EI', from: 'X', to: 'I' });
     });
 
     it('reads the stored letters from the previous judgements when there is no stored type', () => {

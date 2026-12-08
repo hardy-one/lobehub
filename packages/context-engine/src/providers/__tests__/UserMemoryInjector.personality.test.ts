@@ -39,7 +39,17 @@ const document: UserPersonalityDocument = {
     })),
   },
   conclusion: 'A calm, methodical operator.',
-  mbti: { cognitiveFunctions: [], type: 'ISTJ' },
+  mbti: {
+    dimensions: (
+      [
+        ['EI', 'I'],
+        ['SN', 'S'],
+        ['TF', 'T'],
+        ['JP', 'J'],
+      ] as const
+    ).map(([dimension, lean]) => ({ clarity: 'clear' as const, dimension, evidence: [], lean })),
+    type: 'ISTJ',
+  },
 };
 
 const profile = {

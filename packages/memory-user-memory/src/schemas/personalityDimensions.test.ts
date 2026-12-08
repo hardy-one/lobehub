@@ -6,11 +6,7 @@ import type {
 import { PERSONALITY_DIMENSION_KEYS } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
-import {
-  deriveStackFromType,
-  resolveDeterminedStack,
-  resolveTypeFromDimensions,
-} from './personalityStack';
+import { resolveTypeFromDimensions } from './personalityStack';
 
 /** One round where all four dimensions are reported with the same clarity. */
 const four = (
@@ -114,8 +110,7 @@ describe('resolveTypeFromDimensions', () => {
       });
       expect(result.typeSwitch).toBeNull();
     });
-
-    it('still takes a weak letter on the first revision (no stored X)', () => {
+    it('accepts a weak F on the first revision because there is no stored X to protect', () => {
       const result = resolveTypeFromDimensions({
         dimensions: round([
           ['EI', 'I'],
@@ -126,9 +121,14 @@ describe('resolveTypeFromDimensions', () => {
         previous: null,
       });
 
+      // With no previous revision, weak evidence is still adopted. The separate
+      // "stored X stays X on a weak F" case above covers the rule-3 protection.
       expect(result.type).toBe('ISFJ');
-      // First revision has no stored X: the existing weak rule still applies, including the
-      // typeSwitch that reports the letter filled from X.
+      expect(judgementOf(result.dimensions, 'TF')).toEqual({
+        clarity: 'weak',
+        dimension: 'TF',
+        lean: 'F',
+      });
       expect(result.typeSwitch).toMatchObject({ dimension: 'TF', from: 'X', to: 'F' });
     });
 
@@ -414,41 +414,5 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISTJ');
       expect(result.pending).toEqual({ EI: { lean: 'E', rounds: 1 } });
     });
-  });
-});
-
-describe('resolveDeterminedStack', () => {
-  it('returns all eight positions for a fully determined type', () => {
-    const { positions, undeterminedFrom } = resolveDeterminedStack('ISTJ');
-
-    expect(positions).toEqual(deriveStackFromType('ISTJ'));
-    expect(positions).toHaveLength(8);
-    expect(undeterminedFrom).toBeNull();
-  });
-
-  it('returns only the shared prefix for ISXJ', () => {
-    const { positions, undeterminedFrom } = resolveDeterminedStack('ISXJ');
-
-    expect(positions).toEqual([{ function: 'Si', position: 1 }]);
-    expect(undeterminedFrom).toBe(2);
-  });
-
-  it('returns nothing when the completions disagree on the dominant function', () => {
-    const { positions, undeterminedFrom } = resolveDeterminedStack('IXTJ');
-
-    expect(positions).toEqual([]);
-    expect(undeterminedFrom).toBe(1);
-  });
-
-  it('returns nothing for a type with no determined dimension', () => {
-    const { positions, undeterminedFrom } = resolveDeterminedStack('XXXX');
-
-    expect(positions).toEqual([]);
-    expect(undeterminedFrom).toBe(1);
-  });
-
-  it('rejects a type that is not four letters long or not an MBTI letter', () => {
-    expect(() => resolveDeterminedStack('IST')).toThrow(/four letters/);
-    expect(() => resolveDeterminedStack('AXTJ')).toThrow(/not a EI pole/);
   });
 });

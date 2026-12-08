@@ -261,6 +261,34 @@ describe('personality extraction v3 prompt contract', () => {
 });
 
 describe('personality extraction v3', () => {
+  it('reads old metadata without carriedOver or pending and treats them as empty', async () => {
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+    const extractor = extractorFor(runtime);
+    const oldMetadata = {
+      model: 'legacy-model',
+      promptVersion: 'personality-extraction',
+      sources: { bigFive: 'fresh', mbti: 'fresh' },
+    };
+
+    // The service passes `metadata.pending` as `previousPending`; rows written before the
+    // dimension contract have neither `pending` nor `carriedOver`. Missing fields must not throw.
+    const result = await extractor.structuredCall({
+      ...options,
+      previousProfile: null,
+      previousPending: (oldMetadata as Record<string, unknown>).pending as any,
+    });
+
+    expect(result.pending).toEqual({});
+    expect(result.carriedOver).toEqual({
+      'no-evidence': [],
+      'unattributed-evidence': [],
+    });
+    expect(result.document.mbti.type).toBe('INTJ');
+  });
+
   it('runs calls A and B in parallel and writes call C from the merged measurement only', async () => {
     const { runtime, calls, maxInFlight } = createRuntime({
       bigFive: () => bigFiveOutput(),

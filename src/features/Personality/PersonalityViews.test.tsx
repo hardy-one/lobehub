@@ -172,6 +172,50 @@ describe('Personality v3 views', () => {
     expect(container.textContent).not.toMatch(/step\s*II/i);
   });
 
+  it('renders a pending notice only when a dimension is waiting for confirmation', () => {
+    const document = createFullDocument();
+    const metadataState = {
+      pending: { TF: { lean: 'F', rounds: 1 } },
+      typeSwitch: null,
+    };
+
+    const pending = render(
+      <MbtiView document={document} metadataState={metadataState} onSelect={vi.fn()} />,
+    );
+    expect(screen.getByText('personality.pending.notice', { exact: false })).toBeTruthy();
+    expect(pending.container.textContent).toContain(
+      'personality.pending.notice:{"dimensions":"personality.dimension.poles.TF"}',
+    );
+
+    cleanup();
+
+    const settled = render(
+      <MbtiView
+        document={document}
+        metadataState={{ pending: {}, typeSwitch: null }}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(settled.container.textContent).not.toContain('personality.pending.notice');
+  });
+
+  it('renders every dimension clarity state without a numeric score', () => {
+    const document = createFullDocument();
+    document.mbti.dimensions = [
+      { clarity: 'clear', dimension: 'EI', evidence: [], lean: 'I' },
+      { clarity: 'weak', dimension: 'SN', evidence: [], lean: 'N' },
+      { clarity: 'undetermined', dimension: 'TF', evidence: [], lean: 'undetermined' },
+      { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
+    ];
+
+    const { container } = render(<MbtiView document={document} onSelect={vi.fn()} />);
+
+    expect(container.textContent).toContain('personality.clarity.clear');
+    expect(container.textContent).toContain('personality.clarity.weak');
+    expect(container.textContent).toContain('personality.clarity.undetermined');
+    expect(container.textContent).not.toMatch(/confidence|percent|%/i);
+  });
+
   it('renders a legacy document without dimensions from its type', () => {
     const document = createFullDocument() as UserPersonalityDocument & {
       mbti: { dimensions?: unknown };
@@ -187,7 +231,7 @@ describe('Personality v3 views', () => {
     expect(container.textContent).toContain('personality.pole.N');
     expect(container.textContent).toContain('personality.pole.T');
     expect(container.textContent).toContain('personality.pole.J');
-    expect(container.textContent).not.toContain('weak');
+    expect(container.textContent).toContain('personality.clarity.weak');
   });
 
   it('renders the Chinese copy when the interface language is zh-CN', () => {
@@ -255,6 +299,7 @@ describe('Personality v3 views', () => {
         profile={{
           document,
           metadata: null,
+          metadataState: { pending: {}, typeSwitch: null },
           state: 'persistent',
           updatedAt: new Date('2026-12-01T10:00:00Z'),
           userId: 'u1',

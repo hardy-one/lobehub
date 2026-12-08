@@ -14,6 +14,8 @@ import {
   type UserPersonalityEvidence,
 } from '@lobechat/types';
 
+import type { PersonalityMetadataState } from './contract';
+
 export const BIG_FIVE_DOMAIN_ORDER: PersonalityBigFiveDomain[] = ['O', 'C', 'E', 'A', 'N'];
 
 /** Canonical IPIP-NEO facet order, already grouped by domain. */
@@ -87,6 +89,15 @@ export const getMbtiDimensions = (
 
   return { EI: read('EI'), JP: read('JP'), SN: read('SN'), TF: read('TF') };
 };
+
+/**
+ * Pending candidates are read from the server's normalized metadata view; a
+ * missing field on old documents means there is nothing waiting to confirm.
+ */
+export const getPendingDimensions = (state?: PersonalityMetadataState): MbtiDimensionKey[] =>
+  (['EI', 'JP', 'SN', 'TF'] as MbtiDimensionKey[]).filter((key) =>
+    Object.hasOwn(state?.pending ?? {}, key),
+  );
 
 export const getDomainFacets = (
   document: UserPersonalityDocument,

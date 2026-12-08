@@ -6,8 +6,13 @@ import { Undo2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { PersonalityHistoryDetail } from '../contract';
-import { DOMAIN_KEYS } from '../i18nKeys';
-import { BIG_FIVE_DOMAIN_ORDER, getDimensionJudgements } from '../model';
+import { CLARITY_KEYS, DIMENSION_KEYS, DIMENSION_POLE_KEYS, DOMAIN_KEYS } from '../i18nKeys';
+import {
+  BIG_FIVE_DOMAIN_ORDER,
+  getDimensionJudgements,
+  getMbtiDimensions,
+  getPendingDimensions,
+} from '../model';
 import { styles } from '../style';
 import { formatDateTime } from '../useTraitDescriptor';
 
@@ -44,6 +49,8 @@ const HistoryDetailDrawer = ({
   const { t } = useTranslation('memory');
   const version = detail?.nextVersion ?? currentVersion;
   const canRollback = Boolean(detail) && version !== currentVersion;
+  const pending = detail ? getPendingDimensions(detail.metadataState) : [];
+  const dimensions = detail ? getMbtiDimensions(detail.document) : null;
 
   return (
     <Drawer
@@ -153,6 +160,21 @@ const HistoryDetailDrawer = ({
                     .map((item) => (item.lean === 'undetermined' ? 'X' : item.lean))
                     .join(' · ')}
                 </Text>
+              </div>
+              {pending.length > 0 && (
+                <Text fontSize={12} style={{ lineHeight: 1.6 }} type={'secondary'}>
+                  {t('personality.pending.notice', {
+                    dimensions: pending.map((key) => t(DIMENSION_POLE_KEYS[key])).join(' / '),
+                  })}
+                </Text>
+              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {dimensions &&
+                  (Object.keys(dimensions) as Array<keyof typeof dimensions>).map((key) => (
+                    <Text fontSize={12} key={key} type={'secondary'}>
+                      {t(DIMENSION_KEYS[key])}: {t(CLARITY_KEYS[dimensions[key].clarity])}
+                    </Text>
+                  ))}
               </div>
               <div
                 style={{

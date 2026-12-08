@@ -84,10 +84,10 @@ This is a historical personality snapshot captured at the time and version above
 
 ## MBTI
 - Type: ISTJ
-- EI: I — Introversion
-- SN: S — Sensing
-- TF: T — Thinking
-- JP: J — Judging
+- EI: I — Introversion (weak evidence)
+- SN: S — Sensing (weak evidence)
+- TF: T — Thinking (weak evidence)
+- JP: J — Judging (weak evidence)
 - Description: Si dominant, Te auxiliary. Relies on precedent and established norms; executes through validated procedure and holds detail consistency. Verifies facts before adopting an unproven approach. Needs time to absorb sudden change; under stress, falls back on routine.
 - Function stack:
   1. Si — Judges by prior experience and internal reference. Prefers methods already validated; requires detail and consistency. Needs time to adapt to sudden change.

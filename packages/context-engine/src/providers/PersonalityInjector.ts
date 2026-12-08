@@ -15,6 +15,7 @@ import {
   type PersonalityBigFiveDomainLevel,
   type PersonalityCognitiveFunction,
   type PersonalityMbtiTypeName,
+  type UserPersonalityDimensionJudgement,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 /**
@@ -162,7 +163,25 @@ const DIMENSION_LEAN_LABELS: Record<string, string> = {
   P: 'Perceiving',
   S: 'Sensing',
   T: 'Thinking',
-  [PERSONALITY_UNDETERMINED_LEAN]: '未判定',
+  [PERSONALITY_UNDETERMINED_LEAN]: 'Undetermined',
+};
+
+/**
+ * One renderer for all four dimensions. `undetermined` is not a pole, so it renders alone;
+ * `weak` marks the lean as weakly evidenced, and `clear` keeps the plain letter and label.
+ */
+const renderDimensionJudgement = (
+  dimension: string,
+  judgement: UserPersonalityDimensionJudgement,
+): string => {
+  if (judgement.clarity === 'undetermined' || judgement.lean === PERSONALITY_UNDETERMINED_LEAN) {
+    return `- ${dimension}: Undetermined`;
+  }
+
+  const label = DIMENSION_LEAN_LABELS[judgement.lean] ?? 'Undetermined';
+  const suffix = judgement.clarity === 'weak' ? ' (weak evidence)' : '';
+
+  return `- ${dimension}: ${judgement.lean} — ${label}${suffix}`;
 };
 
 /** Renders the MBTI facts without any function strength: order, name and one explanation line. */
@@ -181,12 +200,7 @@ const renderMbtiSection = (document: UserPersonalityDocument): string => {
   for (const dimension of PERSONALITY_DIMENSION_KEYS) {
     const judgement = judgements.get(dimension);
     if (!judgement) continue;
-    const label = DIMENSION_LEAN_LABELS[judgement.lean] ?? '未判定';
-    lines.push(
-      judgement.lean === PERSONALITY_UNDETERMINED_LEAN
-        ? `- ${dimension}: 未判定`
-        : `- ${dimension}: ${judgement.lean} — ${label}`,
-    );
+    lines.push(renderDimensionJudgement(dimension, judgement));
     if (judgement.lean === PERSONALITY_UNDETERMINED_LEAN) open.push(dimension);
     else decided.push(`${dimension}=${judgement.lean}`);
   }
@@ -210,7 +224,7 @@ const renderMbtiSection = (document: UserPersonalityDocument): string => {
       );
     }
     if (alternatives && alternatives.length > 1) {
-      lines.push(`  ${positions.length + 1}. 待定：${alternatives.join(' or ')}`);
+      lines.push(`  ${positions.length + 1}. Undetermined: ${alternatives.join(' or ')}`);
     }
   }
 

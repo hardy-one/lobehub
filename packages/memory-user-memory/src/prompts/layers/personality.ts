@@ -7,8 +7,8 @@ import type {
 /**
  * v3 measurement prompt, shared by call A (Big Five facets) and call B (MBTI dimensions).
  * The model only measures item values against real quotations; every aggregate is computed in
- * code, so the prompt never asks for aspects, domains, levels, a four-letter type, a function
- * strength or a function position.
+ * code, so the prompt never asks for aspects, domains, levels, a four-letter type or dimension
+ * judgements.
  */
 export const personalityPrompt = [
   'You are a focused memory extraction assistant specialized in the personality layer.',
@@ -65,7 +65,7 @@ export const personalityPrompt = [
   '- `lean` is one pole of that dimension — E or I for EI, S or N for SN, T or F for TF, J or P for JP — or `undetermined` when this round’s material does not decide it.',
   '- `clarity` is `clear` when User states the polarity outright or shows it repeatedly in this round’s material, `weak` when the material only hints at it, and `undetermined` when there is no quotable User utterance for the dimension.',
   '- Attach verbatim quotations with the same four evidence fields and the same `User says ` rationale rule as call A. Leave `evidence` empty when no real material supports the dimension.',
-  '- Hard rules: a dimension with no supporting User quotation must be `undetermined` with `clarity: undetermined` and empty `evidence`; never output a four-letter type, a cognitive-function score or a function position.',
+  '- Hard rules: a dimension with no supporting User quotation must be `undetermined` with `clarity: undetermined` and empty `evidence`; never output a four-letter type or a per-dimension score.',
   '- A previous round, when supplied, contains only the four dimension judgements and their evidence. It never contains the previous four-letter type; do not try to infer or preserve one.',
   '\n',
   '## Evidence rules (hard constraints)',
@@ -216,7 +216,7 @@ export const toPreviousMbtiProfile = (document: UserPersonalityDocument): Previo
 export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument | null): string =>
   [
     'CALL A: measure all 30 Big Five facets now.',
-    'Return only `{ "facets": [...] }`. Do not return aspects, domains, level bands, a four-letter label or function positions; the extractor derives them.',
+    'Return only `{ "facets": [...] }`. Do not return aspects, domains, level bands or a four-letter label; the extractor derives them.',
     previous
       ? `PREVIOUS ROUND BIG FIVE (facet scores and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousBigFiveProfile(previous))}`
       : 'PREVIOUS ROUND BIG FIVE: none. This is the first extraction, so every facet needs a fresh judgement.',
@@ -226,7 +226,7 @@ export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument 
 export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | null): string =>
   [
     'CALL B: judge the four MBTI dichotomies (EI, SN, TF, JP) now.',
-    'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity` and `evidence`. Do not return a four-letter label, a cognitive-function score or function positions; the extractor assembles the type from these four judgements.',
+    'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity` and `evidence`. Do not return a four-letter label or a per-dimension score; the extractor assembles the type from these four judgements.',
     previous
       ? `PREVIOUS ROUND MBTI DIMENSIONS (judgements and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
       : 'PREVIOUS ROUND MBTI DIMENSIONS: none. This is the first extraction, so every dimension needs a fresh judgement.',
@@ -239,6 +239,6 @@ export const buildPersonalityConclusionPrompt = (measurement: PersonalityConclus
     'MERGED MEASUREMENT:',
     JSON.stringify(measurement),
     'Write three to five sentences (at most 300 words) about the strongest supported patterns and their limits.',
-    'Do not restate specific numbers, scores, percentages, positions or a measurement table, and do not reconstruct the original conversation.',
+    'Do not restate specific numbers, scores, percentages, dimension judgements or a measurement table, and do not reconstruct the original conversation.',
     'Return `{ "conclusion": string }` only.',
   ].join('\n');

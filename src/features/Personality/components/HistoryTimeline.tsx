@@ -89,6 +89,11 @@ const HistoryTimeline = ({
               <Text fontSize={12} type={'secondary'}>
                 {formatDateTime(item.createdAt, 'YYYY-MM-DD HH:mm')}
               </Text>
+              {item.document?.mbti?.type ? (
+                <Text fontSize={12} type={'secondary'}>
+                  {t('personality.history.type', { type: item.document.mbti.type })}
+                </Text>
+              ) : null}
               <Text fontSize={12} type={'secondary'}>
                 {item.editedBy === 'user'
                   ? t('personality.history.byUser')

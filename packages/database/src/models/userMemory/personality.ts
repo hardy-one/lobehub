@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { userPersonalityProfileHistories, userPersonalityProfiles } from '../../schemas';
 import type { LobeChatDatabase, Transaction } from '../../type';
@@ -29,6 +29,8 @@ export type UserPersonalityProfileHistoryRow = typeof userPersonalityProfileHist
 
 export interface PersonalityHistoryItem {
   createdAt: Date;
+  /** Only the MBTI type is projected from the snapshot for list rows. */
+  document?: { mbti?: { type?: string } };
   editedBy: string | null;
   id: string;
   nextVersion: number | null;
@@ -129,6 +131,9 @@ export class UserPersonalityModel {
     const rows = await this.db
       .select({
         createdAt: userPersonalityProfileHistories.createdAt,
+        mbtiType: sql<
+          string | null
+        >`${userPersonalityProfileHistories.document}->'mbti'->>'type'`.as('mbtiType'),
         editedBy: userPersonalityProfileHistories.editedBy,
         id: userPersonalityProfileHistories.id,
         nextVersion: userPersonalityProfileHistories.nextVersion,
@@ -147,6 +152,7 @@ export class UserPersonalityModel {
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit).map((row) => ({
       createdAt: row.createdAt,
+      document: row.mbtiType ? { mbti: { type: row.mbtiType } } : undefined,
       editedBy: row.editedBy,
       id: row.id,
       nextVersion: row.nextVersion,

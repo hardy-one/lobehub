@@ -549,6 +549,7 @@ export default {
   'personality.history.rollbackSuccess': 'Restored as version {{version}}',
   'personality.history.sources': '{{count}} sources',
   'personality.history.title': 'Version {{version}}',
+  'personality.history.type': 'Type: {{type}}',
   'personality.level.high': 'High',
   'personality.level.low': 'Low',
   'personality.level.mid': 'Moderate',

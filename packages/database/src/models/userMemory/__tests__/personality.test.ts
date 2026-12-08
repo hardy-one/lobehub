@@ -103,6 +103,7 @@ describe('UserPersonalityModel', () => {
     const first = await model.listHistory({ limit: 2 });
     expect(first.items.map((item) => item.nextVersion)).toEqual([5, 4]);
     expect(first.items[0]).toMatchObject({
+      document: { mbti: { type: 'INTJ' } },
       editedBy: 'agent',
       sourceIds: ['source-5'],
     });

@@ -241,6 +241,7 @@
   "personality.history.rollbackSuccess": "已恢复为版本 {{version}}",
   "personality.history.sources": "{{count}} 个来源",
   "personality.history.title": "版本 {{version}}",
+  "personality.history.type": "类型：{{type}}",
   "personality.level.high": "高",
   "personality.level.low": "低",
   "personality.level.mid": "中等",

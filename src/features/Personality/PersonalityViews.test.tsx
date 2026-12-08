@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import BigFiveView from './components/BigFiveView';
 import EvidenceDrawer from './components/EvidenceDrawer';
+import HistoryTimeline from './components/HistoryTimeline';
 import MbtiView from './components/MbtiView';
 import ProfileHeader from './components/ProfileHeader';
 
@@ -57,6 +58,7 @@ vi.mock('@lobehub/ui', () => ({
   Icon: () => null,
   Tag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Skeleton: () => <div />,
 }));
 
 const createFullDocument = (): UserPersonalityDocument => ({
@@ -313,5 +315,103 @@ describe('Personality v3 views', () => {
     expect(screen.getByText('personality.conclusion')).toBeTruthy();
     expect(screen.getByText('Structured yet exploratory thinker.')).toBeTruthy();
     expect(screen.getByText('personality.state.persistent')).toBeTruthy();
+  });
+  it('renders a normal MBTI type in each history timeline row', () => {
+    render(
+      <HistoryTimeline
+        activeId={null}
+        currentVersion={2}
+        status={'ready'}
+        items={[
+          {
+            createdAt: new Date('2026-12-01T10:00:00Z'),
+            document: { mbti: { type: 'INTJ' } },
+            editedBy: 'user',
+            id: 'h1',
+            nextVersion: 2,
+            previousVersion: 1,
+            sourceIds: [],
+          },
+        ]}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('personality.history.type:{"type":"INTJ"}')).toBeTruthy();
+  });
+
+  it('renders an MBTI type containing X verbatim in the history timeline', () => {
+    render(
+      <HistoryTimeline
+        activeId={null}
+        currentVersion={2}
+        status={'ready'}
+        items={[
+          {
+            createdAt: new Date('2026-12-01T10:00:00Z'),
+            document: { mbti: { type: 'ISXJ' } },
+            editedBy: 'agent',
+            id: 'h1',
+            nextVersion: 2,
+            previousVersion: 1,
+            sourceIds: [],
+          },
+        ]}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('personality.history.type:{"type":"ISXJ"}')).toBeTruthy();
+  });
+
+  it('renders a legacy history row with a type but no dimensions', () => {
+    render(
+      <HistoryTimeline
+        activeId={null}
+        currentVersion={1}
+        status={'ready'}
+        items={[
+          {
+            createdAt: new Date('2026-12-01T10:00:00Z'),
+            document: { mbti: { type: 'ENTP' } },
+            editedBy: 'agent',
+            id: 'legacy',
+            nextVersion: 1,
+            previousVersion: 0,
+            sourceIds: [],
+          },
+        ]}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('personality.history.type:{"type":"ENTP"}')).toBeTruthy();
+  });
+
+  it('omits the type block entirely when a history row has no type', () => {
+    const { container } = render(
+      <HistoryTimeline
+        activeId={null}
+        currentVersion={1}
+        status={'ready'}
+        items={[
+          {
+            createdAt: new Date('2026-12-01T10:00:00Z'),
+            editedBy: 'agent',
+            id: 'missing',
+            nextVersion: 1,
+            previousVersion: 0,
+            sourceIds: [],
+          },
+        ]}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).not.toContain('personality.history.type');
+    expect(screen.getByText('personality.timeline.item:{"version":1}')).toBeTruthy();
   });
 });

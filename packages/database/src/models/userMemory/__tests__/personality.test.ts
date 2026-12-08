@@ -22,7 +22,17 @@ const cleanup = () => serverDB.delete(users).where(inArray(users.id, [userId, ot
 const documentFixture = (conclusion: string): UserPersonalityDocument => ({
   bigFive: { domains: [], facets: [] },
   conclusion,
-  mbti: { cognitiveFunctions: [], type: 'INTJ' },
+  mbti: {
+    dimensions: (
+      [
+        ['EI', 'I'],
+        ['SN', 'N'],
+        ['TF', 'T'],
+        ['JP', 'J'],
+      ] as const
+    ).map(([dimension, lean]) => ({ clarity: 'clear' as const, dimension, evidence: [], lean })),
+    type: 'INTJ',
+  },
 });
 
 const seedHistory = async (

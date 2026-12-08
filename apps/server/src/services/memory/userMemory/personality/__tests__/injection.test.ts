@@ -26,8 +26,13 @@ const citation = {
   quote: 'I plan first.',
   rationale: 'User says I plan first.',
   sourceIds: ['source-1'],
-  traitRef: 'mbti.cognitiveFunctions.Ni',
+  traitRef: 'bigFive.facets.C2',
   weight: 0.9,
+};
+
+const dimensionCitation = {
+  ...citation,
+  traitRef: 'mbti.dimensions.EI',
 };
 
 const document: UserPersonalityDocument = {
@@ -38,9 +43,19 @@ const document: UserPersonalityDocument = {
   },
   conclusion: 'A supported conclusion.',
   mbti: {
-    cognitiveFunctions: [
-      { confidence: 0.9, evidence: [citation], function: 'Ni', position: 1, strength: 4.5 },
-    ],
+    dimensions: (
+      [
+        ['EI', 'I'],
+        ['SN', 'N'],
+        ['TF', 'T'],
+        ['JP', 'J'],
+      ] as const
+    ).map(([dimension, lean]) => ({
+      clarity: 'clear',
+      dimension,
+      evidence: dimension === 'EI' ? [dimensionCitation] : [],
+      lean,
+    })),
     type: 'INTJ',
   },
 };

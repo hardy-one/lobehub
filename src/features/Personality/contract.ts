@@ -44,6 +44,11 @@ export interface PersonalityProfileResponse {
 
 export interface PersonalityHistoryItem {
   createdAt: Date;
+  /**
+   * List rows only carry the MBTI type from the snapshot, so the timeline can
+   * show it without fetching the full document. Older rows may omit it.
+   */
+  document?: { mbti?: { type?: string } };
   editedBy: string | null;
   id: string;
   nextVersion: number | null;

@@ -1093,7 +1093,7 @@ describe('serverMessagesEngine', () => {
                 quote: 'I plan first.',
                 rationale: 'User says I plan first.',
                 sourceIds: ['source-1'],
-                traitRef: 'mbti.cognitiveFunctions.Ni',
+                traitRef: 'mbti.dimensions.EI',
                 weight: 0.9,
               },
             ],
@@ -1103,7 +1103,15 @@ describe('serverMessagesEngine', () => {
         ],
       },
       conclusion: 'A supported conclusion.',
-      mbti: { cognitiveFunctions: [], type: 'INTJ' },
+      mbti: {
+        dimensions: [
+          { clarity: 'clear', dimension: 'EI', evidence: [], lean: 'I' },
+          { clarity: 'clear', dimension: 'SN', evidence: [], lean: 'N' },
+          { clarity: 'clear', dimension: 'TF', evidence: [], lean: 'T' },
+          { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
+        ],
+        type: 'INTJ',
+      },
     };
 
     const personality = {

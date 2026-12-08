@@ -68,7 +68,7 @@ describe('memory layer prompt output contracts', () => {
   it('matches the personality three-call contract', () => {
     expect({
       hasBigFiveCall: personalityPrompt.includes('Call A — Big Five facet measurement'),
-      hasMbtiCall: personalityPrompt.includes('Call B — cognitive-function measurement'),
+      hasMbtiCall: personalityPrompt.includes('Call B — MBTI dimension judgement'),
       forbidsDerivedOutput: personalityPrompt.includes(
         'Never output any of those aggregate values',
       ),

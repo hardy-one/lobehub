@@ -3,7 +3,6 @@ import {
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
   type PersonalityBigFiveFacet,
-  type PersonalityCognitiveFunction,
   type PersonalityMbtiType,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
@@ -18,58 +17,44 @@ import {
   getTraitEvidence,
 } from './model';
 
-/** Function strengths of the real `lobe429-llm-run` archive, strongest first. */
-const REAL_FUNCTION_STRENGTHS: Array<[PersonalityCognitiveFunction, number]> = [
-  ['Te', 4.2],
-  ['Ne', 4.1],
-  ['Ti', 3.8],
-  ['Fe', 3.7],
-  ['Fi', 3.5],
-  ['Si', 3.5],
-  ['Ni', 3.1],
-  ['Se', 2.2],
+/** One round's four dimension judgements, in canonical order. */
+const DIMENSIONS: UserPersonalityDocument['mbti']['dimensions'] = [
+  { clarity: 'clear', dimension: 'EI', evidence: [], lean: 'I' },
+  { clarity: 'clear', dimension: 'SN', evidence: [], lean: 'N' },
+  { clarity: 'clear', dimension: 'TF', evidence: [], lean: 'T' },
+  { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
 ];
 
 const documentWith = (type: PersonalityMbtiType): UserPersonalityDocument => ({
   bigFive: { domains: [], facets: [] },
   conclusion: '',
-  mbti: {
-    cognitiveFunctions: REAL_FUNCTION_STRENGTHS.map(([fn, strength], index) => ({
-      confidence: 0.8,
-      evidence: [],
-      function: fn,
-      position: index + 1,
-      strength,
-    })),
-    type,
-  },
+  mbti: { dimensions: DIMENSIONS, type },
 });
 
 describe('getMbtiDimensions', () => {
-  /**
-   * The real archive sums extraverted functions to 14.2 and introverted to 13.9,
-   * while the stored type is INTJ. The tile must follow the type, otherwise the
-   * page prints `INTJ` next to `E 51%`.
-   */
-  it('takes the EI letter from the type when the function stack leans extraverted', () => {
+  it('reads the letter and clarity from the dimension judgement', () => {
     const dimensions = getMbtiDimensions(documentWith('INTJ'));
 
-    expect(dimensions.EI).toEqual({ letter: 'I', percent: 49, poles: ['E', 'I'] });
+    expect(dimensions.EI).toEqual({ clarity: 'clear', letter: 'I', poles: ['E', 'I'] });
+    expect(dimensions.SN).toEqual({ clarity: 'clear', letter: 'N', poles: ['N', 'S'] });
+    expect(dimensions.TF).toEqual({ clarity: 'clear', letter: 'T', poles: ['T', 'F'] });
+    expect(dimensions.JP).toEqual({ clarity: 'clear', letter: 'J', poles: ['J', 'P'] });
   });
 
-  it('keeps the other three dimensions at the values their letters already match', () => {
-    const dimensions = getMbtiDimensions(documentWith('INTJ'));
+  it('reports an undetermined dimension without a letter', () => {
+    const document = documentWith('IXTJ');
+    document.mbti.dimensions[1] = {
+      clarity: 'undetermined',
+      dimension: 'SN',
+      evidence: [],
+      lean: 'undetermined',
+    };
 
-    expect(dimensions.SN).toEqual({ letter: 'N', percent: 56, poles: ['N', 'S'] });
-    expect(dimensions.TF).toEqual({ letter: 'T', percent: 53, poles: ['T', 'F'] });
-    expect(dimensions.JP).toEqual({ letter: 'J', percent: 56, poles: ['J', 'P'] });
-  });
-
-  it('reports the share of the letter side, not of the stronger side', () => {
-    // Same stack, opposite type letter: the extraverted side now owns EI.
-    const dimensions = getMbtiDimensions(documentWith('ENTJ'));
-
-    expect(dimensions.EI).toEqual({ letter: 'E', percent: 51, poles: ['E', 'I'] });
+    expect(getMbtiDimensions(document).SN).toEqual({
+      clarity: 'undetermined',
+      letter: undefined,
+      poles: ['N', 'S'],
+    });
   });
 });
 
@@ -78,7 +63,7 @@ type DomainEntry = UserPersonalityDocument['bigFive']['domains'][number];
 const documentWithDomain = (domain: DomainEntry): UserPersonalityDocument => ({
   bigFive: { domains: [domain], facets: [] },
   conclusion: '',
-  mbti: { cognitiveFunctions: [], type: 'ESTJ' },
+  mbti: { dimensions: DIMENSIONS, type: 'INTJ' },
 });
 
 describe('getDomainLevel', () => {
@@ -188,21 +173,14 @@ describe('getTraitEvidence', () => {
       },
       conclusion: 'Analytical and curious.',
       mbti: {
-        cognitiveFunctions: [
+        dimensions: [
           {
-            confidence: 0.85,
-            evidence: [evidenceFor('mbti.cognitiveFunctions.Ni', 'Connects long-term patterns')],
-            function: 'Ni',
-            position: 1,
-            strength: 4.5,
+            clarity: 'clear',
+            dimension: 'EI',
+            evidence: [evidenceFor('mbti.dimensions.EI', 'Connects long-term patterns')],
+            lean: 'I',
           },
-          {
-            confidence: 0.8,
-            evidence: [evidenceFor('mbti.cognitiveFunctions.Te', 'Breaks goals into steps')],
-            function: 'Te',
-            position: 2,
-            strength: 4.1,
-          },
+          ...DIMENSIONS.slice(1),
         ],
         type: 'INTJ',
       },
@@ -210,9 +188,11 @@ describe('getTraitEvidence', () => {
 
     expect('evidence' in document).toBe(false);
 
-    const fnEvidence = getTraitEvidence(document, { id: 'Ni', kind: 'function' });
-    expect(fnEvidence.aggregatedFrom).toEqual([]);
-    expect(fnEvidence.items.map((item) => item.quote)).toEqual(['Connects long-term patterns']);
+    const dimensionEvidence = getTraitEvidence(document, { id: 'EI', kind: 'dimension' });
+    expect(dimensionEvidence.aggregatedFrom).toEqual([]);
+    expect(dimensionEvidence.items.map((item) => item.quote)).toEqual([
+      'Connects long-term patterns',
+    ]);
 
     const facetEvidence = getTraitEvidence(document, { id: 'O1', kind: 'facet' });
     expect(facetEvidence.aggregatedFrom).toEqual([]);

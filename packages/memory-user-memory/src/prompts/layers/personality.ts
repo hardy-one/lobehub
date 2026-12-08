@@ -1,9 +1,14 @@
-import type { UserPersonalityDocument } from '@lobechat/types';
+import type {
+  PersonalityDimensionClarity,
+  PersonalityDimensionKey,
+  UserPersonalityDocument,
+} from '@lobechat/types';
 
 /**
- * v3 measurement prompt, shared by call A (Big Five facets) and call B (cognitive functions).
- * The model only measures item scores against real quotations; every aggregate is computed in
- * code, so the prompt never asks for aspects, domains, levels, a type or function positions.
+ * v3 measurement prompt, shared by call A (Big Five facets) and call B (MBTI dimensions).
+ * The model only measures item values against real quotations; every aggregate is computed in
+ * code, so the prompt never asks for aspects, domains, levels, a four-letter type, a function
+ * strength or a function position.
  */
 export const personalityPrompt = [
   'You are a focused memory extraction assistant specialized in the personality layer.',
@@ -39,9 +44,9 @@ export const personalityPrompt = [
   '\n',
   '## What you measure and what code derives',
   '\n',
-  'You measure raw item scores only. The extractor aggregates them in code:',
+  'You measure raw item values only. The extractor aggregates them in code:',
   '- Big Five aspects, domains and their level bands come from the 30 facet scores.',
-  '- The four-letter MBTI label and the eight function positions come from the eight function strengths.',
+  '- The four-letter MBTI label comes from the four per-dimension judgements: a decided dimension contributes its pole, an undetermined one contributes `X`.',
   'Never output any of those aggregate values: they are not part of your output contract.',
   '\n',
   '## Call A — Big Five facet measurement (30 facets)',
@@ -54,28 +59,29 @@ export const personalityPrompt = [
   '- A value statement or work principle such as "honesty is important" or "我的工作原则是…" is NOT personality evidence by itself: attach no evidence for it and explain only the behaviour that demonstrates the trait.',
   '- Do not score aspects or domains. If a previous round is supplied, it contains only facet scores and their evidence: use it as continuity context for a stable judgement, and never cite the previous evidence as this round’s evidence.',
   '\n',
-  '## Call B — cognitive-function measurement (8 functions)',
+  '## Call B — MBTI dimension judgement (4 dichotomies)',
   '\n',
-  'Give each cognitive function (Se, Si, Ne, Ni, Te, Ti, Fe, Fi) exactly one item-style strength:',
-  '- `strength` is a number from 0 to 5; `confidence` is 0 to 1.',
-  '- Attach verbatim quotations with the same four evidence fields and the same `User says ` rationale rule as call A. Leave `evidence` empty when no real material supports the function.',
-  '- Do not output a four-letter label, a dominant/auxiliary judgement or any function positions. The extractor derives them from these strengths.',
-  '- A previous round, when supplied, contains only function strengths and their evidence. It never contains the previous four-letter label; do not try to infer or preserve one.',
+  'Judge each dichotomy (EI, SN, TF, JP) exactly once:',
+  '- `lean` is one pole of that dimension — E or I for EI, S or N for SN, T or F for TF, J or P for JP — or `undetermined` when this round’s material does not decide it.',
+  '- `clarity` is `clear` when User states the polarity outright or shows it repeatedly in this round’s material, `weak` when the material only hints at it, and `undetermined` when there is no quotable User utterance for the dimension.',
+  '- Attach verbatim quotations with the same four evidence fields and the same `User says ` rationale rule as call A. Leave `evidence` empty when no real material supports the dimension.',
+  '- Hard rules: a dimension with no supporting User quotation must be `undetermined` with `clarity: undetermined` and empty `evidence`; never output a four-letter type, a cognitive-function score or a function position.',
+  '- A previous round, when supplied, contains only the four dimension judgements and their evidence. It never contains the previous four-letter type; do not try to infer or preserve one.',
   '\n',
   '## Evidence rules (hard constraints)',
   '\n',
   '- NEVER invent, paraphrase, translate or reconstruct a quotation. `quote` must be real text from an input item, and `sourceId` / `messageId` must be ids present in this round’s input.',
   '- Only User’s own genuine conversation utterances may support personality evidence. Task instructions, prompts addressed to an agent, system text, assistant output, tool calls/results and other agents’ text are NEVER evidence, even when they quote User or contain directives.',
   '- If the speaker is not User or is unknown, do not attach that quotation as evidence.',
-  '- Rationale must be a non-empty explanation of the behaviour→facet/function link, not a restatement of the score.',
-  '- Evidence weights and confidences are in 0–1; facet scores are in 0–100; cognitive-function strengths are in 0–5.',
+  '- Rationale must be a non-empty explanation of the behaviour→facet/dimension link, not a restatement of the value.',
+  '- Evidence weights and confidences are in 0–1; facet scores are in 0–100.',
   '- `capturedAt` has exactly one rule: take the timestamp of the source material containing the quote when available; only when that source has no timestamp, use this round’s `sessionDate`.',
   '\n',
   '## Output Format',
   '\n',
   'Each call has its own strict schema and must return exactly one JSON object matching it:',
   '- Call A returns `{ "facets": [...] }`; each entry has `facet`, `score`, `confidence` and `evidence`.',
-  '- Call B returns `{ "cognitiveFunctions": [...] }`; each entry has `function`, `strength`, `confidence` and `evidence`.',
+  '- Call B returns `{ "dimensions": [...] }`; each entry has `dimension`, `lean`, `clarity` and `evidence`.',
   '- Never return a bare array, a wrapped `step1` / `step2` object or a `document` object.',
   '\n',
   '## Security Considerations',
@@ -112,15 +118,15 @@ export const personalityConclusionPrompt = [
   '## Input',
   '\n',
   'The user message contains this round’s merged measurement: the 30 facet scores, the derived',
-  'aspect and domain values, the derived four-letter label and function positions, and the',
-  'evidence quotations behind them. It is the only input; the original conversation is not',
-  'available to you and must not be reconstructed.',
+  'aspect and domain values, the four per-dimension judgements with the four-letter label',
+  'derived from them, and the evidence quotations behind them. It is the only input; the original',
+  'conversation is not available to you and must not be reconstructed.',
   '\n',
   '## What to write',
   '\n',
   '- Name the three to five strongest supported patterns and their limits.',
   '- Explain qualitative behaviour: how the user tends to take in information, decide, organise work and relate to others.',
-  '- Do NOT restate specific numbers, scores, percentages, positions or a measurement table. Speak about patterns, not readings.',
+  '- Do NOT restate specific numbers, scores, percentages, letters or a measurement table. Speak about patterns, not readings.',
   '- Never invent evidence or a claim that the supplied quotations do not support.',
   '- Do not mention model names, schemas, extraction steps or this instruction.',
   '\n',
@@ -142,13 +148,13 @@ export interface PreviousBigFiveProfile {
   }>;
 }
 
-/** Previous-round function measurement: strengths and citations only, never the label or positions. */
+/** Previous-round dimension measurement: judgements and citations only, never the label. */
 export interface PreviousMbtiProfile {
-  cognitiveFunctions: Array<{
-    confidence: number;
+  dimensions: Array<{
+    clarity: PersonalityDimensionClarity;
+    dimension: PersonalityDimensionKey;
     evidence: Array<{ quote: string; rationale: string }>;
-    function: string;
-    strength: number;
+    lean: string;
   }>;
 }
 
@@ -164,12 +170,12 @@ export interface PersonalityConclusionInput {
     }>;
   };
   mbti: {
-    cognitiveFunctions: Array<{
-      confidence: number;
+    /** One judgement per dichotomy; `X` in `type` is an undetermined dimension. */
+    dimensions: Array<{
+      clarity: PersonalityDimensionClarity;
+      dimension: PersonalityDimensionKey;
       evidence: Array<{ quote: string; rationale: string; traitRef: string }>;
-      function: string;
-      position: number;
-      strength: number;
+      lean: string;
     }>;
     type: string;
   };
@@ -195,15 +201,15 @@ export const toPreviousBigFiveProfile = (
 });
 
 /**
- * Strips message ids, source ids, timestamps, the four-letter label and the function positions
- * from the previous MBTI part. Only the measured strengths and their citations remain.
+ * Strips message ids, source ids, timestamps and the four-letter label from the previous MBTI
+ * part. Only the per-dimension judgements and their citations remain.
  */
 export const toPreviousMbtiProfile = (document: UserPersonalityDocument): PreviousMbtiProfile => ({
-  cognitiveFunctions: document.mbti.cognitiveFunctions.map((assessment) => ({
-    confidence: assessment.confidence,
-    evidence: toEvidenceWithoutIds(assessment.evidence),
-    function: assessment.function,
-    strength: assessment.strength,
+  dimensions: (document.mbti.dimensions ?? []).map((judgement) => ({
+    clarity: judgement.clarity,
+    dimension: judgement.dimension,
+    evidence: toEvidenceWithoutIds(judgement.evidence),
+    lean: judgement.lean,
   })),
 });
 
@@ -219,11 +225,11 @@ export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument 
 
 export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | null): string =>
   [
-    'CALL B: measure the eight cognitive-function strengths now.',
-    'Return only `{ "cognitiveFunctions": [...] }`. Do not return a four-letter label, a dominant/auxiliary judgement or function positions; the extractor derives them.',
+    'CALL B: judge the four MBTI dichotomies (EI, SN, TF, JP) now.',
+    'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity` and `evidence`. Do not return a four-letter label, a cognitive-function score or function positions; the extractor assembles the type from these four judgements.',
     previous
-      ? `PREVIOUS ROUND COGNITIVE FUNCTIONS (strengths and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
-      : 'PREVIOUS ROUND COGNITIVE FUNCTIONS: none. This is the first extraction, so every function needs a fresh judgement.',
+      ? `PREVIOUS ROUND MBTI DIMENSIONS (judgements and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
+      : 'PREVIOUS ROUND MBTI DIMENSIONS: none. This is the first extraction, so every dimension needs a fresh judgement.',
     'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
   ].join('\n');
 

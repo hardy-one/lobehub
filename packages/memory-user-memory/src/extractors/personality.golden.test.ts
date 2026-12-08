@@ -2,7 +2,7 @@ import type { ModelRuntime } from '@lobechat/model-runtime';
 import {
   PERSONALITY_BIG_FIVE_FACETS,
   type PersonalityBigFiveFacet,
-  type PersonalityCognitiveFunction,
+  type PersonalityDimensionKey,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,6 @@ import {
   toPreviousMbtiProfile,
 } from '../prompts/layers/personality';
 import { UserPersonalityDocumentSchema } from '../schemas/personality';
-import { deriveStackFromType } from '../schemas/personalityStack';
 import { PersonalityExtractor, type PersonalityV3ExtractorOptions } from './personality';
 
 vi.mock('@lobechat/context-engine', () => ({
@@ -49,26 +48,19 @@ const options: PersonalityV3ExtractorOptions = {
   sourceIds,
 };
 
-const INTJ_STRENGTHS: Record<PersonalityCognitiveFunction, number> = {
-  Fe: 2,
-  Fi: 4,
-  Ne: 3,
-  Ni: 5,
-  Se: 3.5,
-  Si: 1.5,
-  Te: 4.5,
-  Ti: 2.5,
+/** One round's four judgements, assembled in code into `INTJ`. */
+const DIMENSION_LEANS: Record<PersonalityDimensionKey, string> = {
+  EI: 'I',
+  SN: 'N',
+  TF: 'T',
+  JP: 'J',
 };
 
-const ESTJ_STRENGTHS: Record<PersonalityCognitiveFunction, number> = {
-  Fe: 1.5,
-  Fi: 3.5,
-  Ne: 4,
-  Ni: 2,
-  Se: 2.5,
-  Si: 4.5,
-  Te: 5,
-  Ti: 3,
+const ESTJ_LEANS: Record<PersonalityDimensionKey, string> = {
+  EI: 'E',
+  SN: 'S',
+  TF: 'T',
+  JP: 'J',
 };
 
 const evidence = (trait: string) => ({
@@ -106,28 +98,25 @@ const bigFiveOutput = (
   }),
 });
 
-const mbtiOutput = (
+const dimensionsOutput = (
   args: {
     evidence?: 'empty' | 'foreign' | 'valid';
-    strengths?: Record<PersonalityCognitiveFunction, number>;
+    leans?: Record<PersonalityDimensionKey, string>;
   } = {},
 ) => ({
-  cognitiveFunctions: (
-    Object.entries(args.strengths ?? INTJ_STRENGTHS) as Array<
-      [PersonalityCognitiveFunction, number]
-    >
-  ).map(([functionName, strength]) => {
+  dimensions: (['EI', 'SN', 'TF', 'JP'] as const).map((dimension) => {
     const mode = args.evidence ?? 'valid';
-    const item = evidence(`function ${functionName}`);
+    const item = evidence(`dimension ${dimension}`);
+    const lean = (args.leans ?? DIMENSION_LEANS)[dimension];
 
     return {
-      confidence: 0.7,
+      clarity: 'clear',
+      dimension,
       evidence:
         mode === 'empty'
           ? []
           : [mode === 'foreign' ? { ...item, messageId: 'msg_from_another_round' } : item],
-      function: functionName,
-      strength,
+      lean,
     };
   }),
 });
@@ -147,14 +136,14 @@ const previousProfile = (): UserPersonalityDocument => {
     ],
     score: 12 + index,
   }));
-  document.mbti.cognitiveFunctions = document.mbti.cognitiveFunctions.map((assessment) => ({
-    ...assessment,
+  document.mbti.dimensions = document.mbti.dimensions.map((judgement) => ({
+    ...judgement,
     evidence: [
       {
-        ...assessment.evidence[0],
+        ...judgement.evidence[0],
         messageIds: [previousMessageId],
-        quote: `previous quote for ${assessment.function}`,
-        rationale: `User says the previous quote for ${assessment.function} describes a stable pattern.`,
+        quote: `previous quote for ${judgement.dimension}`,
+        rationale: `User says the previous quote for ${judgement.dimension} describes a stable pattern.`,
         sourceIds: [previousSourceId],
       },
     ],
@@ -182,7 +171,7 @@ const createRuntime = (plan: RuntimePlan) => {
     calls.push(payload);
     const name = payload.schema?.name;
 
-    if (name === 'personality_big_five' || name === 'personality_mbti') {
+    if (name === 'personality_big_five' || name === 'personality_dimensions') {
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       try {
@@ -228,7 +217,7 @@ const allContent = (call: { messages: Array<{ content: string; role: string }> }
 describe('personality extraction v3 prompt contract', () => {
   it('measures items only and keeps aggregate derivation out of the model contract', () => {
     expect(personalityPrompt).toContain('Call A — Big Five facet measurement');
-    expect(personalityPrompt).toContain('Call B — cognitive-function measurement');
+    expect(personalityPrompt).toContain('Call B — MBTI dimension judgement');
     expect(personalityPrompt).toContain('Never output any of those aggregate values');
     expect(personalityPrompt).toContain('NEVER invent');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
@@ -240,7 +229,7 @@ describe('personality extraction v3 prompt contract', () => {
     expect(
       buildPersonalityConclusionPrompt({
         bigFive: { aspects: [], domains: [], facets: [] },
-        mbti: { cognitiveFunctions: [], type: 'INTJ' },
+        mbti: { dimensions: [], type: 'INTJ' },
       }),
     ).toContain('Write three to five sentences (at most 300 words)');
     expect(personalityConclusionPrompt).not.toContain('{{ recentMessages }}');
@@ -252,7 +241,7 @@ describe('personality extraction v3', () => {
   it('runs calls A and B in parallel and writes call C from the merged measurement only', async () => {
     const { runtime, calls, maxInFlight } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -260,7 +249,7 @@ describe('personality extraction v3', () => {
 
     expect(calls.map((call) => call.schema?.name)).toEqual([
       'personality_big_five',
-      'personality_mbti',
+      'personality_dimensions',
       'personality_conclusion',
     ]);
     expect(maxInFlight()).toBe(2);
@@ -282,7 +271,7 @@ describe('personality extraction v3', () => {
   it('accepts the service material envelope and still renders the material into calls A and B', async () => {
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -299,10 +288,10 @@ describe('personality extraction v3', () => {
     expect(allContent(calls[2])).not.toContain(material);
   });
 
-  it('derives aspects, domains, levels, type and positions in code', async () => {
+  it('derives aspects, domains and levels in code and assembles the type from dimensions', async () => {
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput({ score: () => 30 }),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -317,23 +306,15 @@ describe('personality extraction v3', () => {
       expect(domain.score).toBe(30);
       expect(domain.level).toBe('low');
     }
-    expect(result.document.mbti.cognitiveFunctions.map((item) => item.function)).toEqual([
-      'Ni',
-      'Te',
-      'Fi',
-      'Se',
-      'Ne',
-      'Ti',
-      'Fe',
-      'Si',
-    ]);
+    expect(result.document.mbti.dimensions.map((item) => item.lean)).toEqual(['I', 'N', 'T', 'J']);
+    expect(result.document.mbti.type).toBe('INTJ');
   });
 
   it('feeds only previous scores and evidence, never ids or derived values', async () => {
     const previous = previousProfile();
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -363,20 +344,20 @@ describe('personality extraction v3', () => {
       'facet',
       'score',
     ]);
-    expect(Object.keys(previousMbti.cognitiveFunctions[0] ?? {})).toEqual([
-      'confidence',
+    expect(Object.keys(previousMbti.dimensions[0] ?? {})).toEqual([
+      'clarity',
+      'dimension',
       'evidence',
-      'function',
-      'strength',
+      'lean',
     ]);
     expect(buildPersonalityBigFivePrompt(previous)).toContain('PREVIOUS ROUND BIG FIVE');
-    expect(buildPersonalityMbtiPrompt(previous)).toContain('PREVIOUS ROUND COGNITIVE FUNCTIONS');
+    expect(buildPersonalityMbtiPrompt(previous)).toContain('PREVIOUS ROUND MBTI DIMENSIONS');
   });
 
   it('aborts when A succeeds, B fails and there is no previous profile', async () => {
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput({ evidence: 'empty' }),
+      mbti: () => dimensionsOutput({ evidence: 'empty' }),
     });
     const extractor = extractorFor(runtime);
 
@@ -388,7 +369,7 @@ describe('personality extraction v3', () => {
     const previous = previousProfile();
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput({ evidence: 'empty' }),
-      mbti: () => mbtiOutput({ strengths: ESTJ_STRENGTHS }),
+      mbti: () => dimensionsOutput({ leans: ESTJ_LEANS }),
     });
     const extractor = extractorFor(runtime);
 
@@ -402,15 +383,17 @@ describe('personality extraction v3', () => {
     const previousFacet = previous.bigFive.facets.find((facet) => facet.facet === 'O1');
     expect(carriedFacet?.score).toBe(previousFacet?.score);
     expect(carriedFacet?.evidence[0]?.quote).toBe('previous quote for O1');
-    expect(result.document.mbti.type).toBe('ESTJ');
-    expect(result.document.mbti.type).not.toBe(previous.mbti.type);
+    // A first clear report of E/S is held until a second consecutive round, so the stored
+    // letters survive although this round's judgements differ.
+    expect(result.document.mbti.type).toBe('INTJ');
+    expect(result.pending).toEqual({ EI: { lean: 'E', rounds: 1 }, SN: { lean: 'S', rounds: 1 } });
   });
 
   it('carries over only the failed MBTI path and keeps the fresh Big Five result', async () => {
     const previous = previousProfile();
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput({ score: () => 70 }),
-      mbti: () => mbtiOutput({ evidence: 'empty' }),
+      mbti: () => dimensionsOutput({ evidence: 'empty' }),
     });
     const extractor = extractorFor(runtime);
 
@@ -423,12 +406,15 @@ describe('personality extraction v3', () => {
     expect(result.document.bigFive.facets[0]?.score).toBe(70);
     expect(result.document.bigFive.domains[0]?.level).toBe('high');
     expect(result.document.mbti.type).toBe(previous.mbti.type);
+    expect(result.document.mbti.dimensions.map((item) => item.lean)).toEqual(
+      previous.mbti.dimensions.map((item) => item.lean),
+    );
   });
 
   it('aborts when both measurement paths fail even with a previous profile', async () => {
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput({ evidence: 'empty' }),
-      mbti: () => mbtiOutput({ evidence: 'empty' }),
+      mbti: () => dimensionsOutput({ evidence: 'empty' }),
     });
     const extractor = extractorFor(runtime);
 
@@ -444,7 +430,7 @@ describe('personality extraction v3', () => {
   it('drops a measurement that cites a message id outside this round', async () => {
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput({ evidence: 'foreign' }),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -465,7 +451,7 @@ describe('personality extraction v3', () => {
         ];
         return output;
       },
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -475,8 +461,8 @@ describe('personality extraction v3', () => {
       ...result.document.bigFive.facets.flatMap((facet) =>
         facet.evidence.map((item) => item.quote),
       ),
-      ...result.document.mbti.cognitiveFunctions.flatMap((assessment) =>
-        assessment.evidence.map((item) => item.quote),
+      ...result.document.mbti.dimensions.flatMap((judgement) =>
+        judgement.evidence.map((item) => item.quote),
       ),
     ];
     expect(quotes).not.toContain(assistantQuote);
@@ -492,7 +478,7 @@ describe('personality extraction v3', () => {
         bigFiveOutput({
           rationale: () => 'Assistant says the checking habit was shown in the reply.',
         }),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -513,7 +499,7 @@ describe('personality extraction v3', () => {
         bigFiveOutput({
           rationale: () => 'Assistant says the checking habit was shown in the reply.',
         }),
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -526,7 +512,7 @@ describe('personality extraction v3', () => {
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
       conclusion: [() => ({ conclusion: longConclusion })],
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
     const extractor = extractorFor(runtime);
 
@@ -536,38 +522,6 @@ describe('personality extraction v3', () => {
     expect(result.document.conclusion).toBe(longConclusion);
   });
 });
-
-/** Si 5 / Te 4 — the stored ISTJ baseline the hysteresis tests compare against. */
-const ISTJ_STRENGTHS: Record<PersonalityCognitiveFunction, number> = {
-  Fe: 1,
-  Fi: 3,
-  Ne: 2,
-  Ni: 0.5,
-  Se: 1.5,
-  Si: 5,
-  Te: 4,
-  Ti: 1,
-};
-
-const istjPreviousProfile = (): UserPersonalityDocument => {
-  const document = previousProfile();
-  document.mbti.cognitiveFunctions = deriveStackFromType('ISTJ').map(
-    ({ function: functionName, position }) => {
-      const assessment = document.mbti.cognitiveFunctions.find(
-        (item) => item.function === functionName,
-      );
-      if (!assessment) throw new Error(`The fixture is missing ${functionName}.`);
-
-      return { ...assessment, position, strength: ISTJ_STRENGTHS[functionName] };
-    },
-  );
-  document.mbti.type = 'ISTJ';
-
-  return document;
-};
-
-const strengthsOf = (document: UserPersonalityDocument) =>
-  new Map(document.mbti.cognitiveFunctions.map((item) => [item.function, item.strength]));
 
 describe('personality stability rules', () => {
   it('carries over a facet the model scored without evidence instead of storing its guess', async () => {
@@ -580,7 +534,7 @@ describe('personality stability rules', () => {
         output.facets[0]!.score = 50;
         return output;
       },
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
 
     const result = await extractorFor(runtime).structuredCall({
@@ -607,7 +561,7 @@ describe('personality stability rules', () => {
         output.facets[0]!.score = 91;
         return output;
       },
-      mbti: () => mbtiOutput(),
+      mbti: () => dimensionsOutput(),
     });
 
     const result = await extractorFor(runtime).structuredCall(options);
@@ -617,90 +571,73 @@ describe('personality stability rules', () => {
     expect(result.unmeasured.facets).toEqual(['O1']);
   });
 
-  it('carries over a cognitive-function strength the model scored without evidence', async () => {
-    const previous = previousProfile();
-    const { runtime } = createRuntime({
+  it('holds a differing letter for one clear round and switches on the second', async () => {
+    const previous = previousProfile(); // INTJ
+    const estj = dimensionsOutput({ leans: ESTJ_LEANS });
+    const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => {
-        const output = mbtiOutput();
-        const si = output.cognitiveFunctions.find((item) => item.function === 'Si');
-        if (!si) throw new Error('The fixture is missing Si.');
-        si.evidence = [];
-        si.strength = 0;
-        return output;
-      },
+      mbti: () => estj,
     });
+    const extractor = extractorFor(runtime);
 
-    const result = await extractorFor(runtime).structuredCall({
+    const held = await extractor.structuredCall({
       ...options,
       previousProfile: previous,
     });
+    expect(held.document.mbti.type).toBe('INTJ');
+    expect(held.pending).toEqual({ EI: { lean: 'E', rounds: 1 }, SN: { lean: 'S', rounds: 1 } });
+    expect(held.typeSwitch).toBeNull();
 
-    const stored = strengthsOf(result.document).get('Si');
-    const inherited = strengthsOf(previous).get('Si');
-
-    expect(stored).toBe(inherited);
-    expect(stored).not.toBe(0);
-    expect(result.carriedOver.functions).toEqual(['Si']);
-    expect(result.sources.mbti).toBe('fresh');
-  });
-
-  it('keeps the stored type when the new dominant function leads by one point', async () => {
-    const previous = istjPreviousProfile();
-    const { runtime } = createRuntime({
-      bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 4, Te: 5 } }),
-    });
-
-    const result = await extractorFor(runtime).structuredCall({
+    const switched = await extractor.structuredCall({
       ...options,
-      previousProfile: previous,
+      previousProfile: held.document,
+      previousPending: held.pending,
     });
-
-    expect(result.document.mbti.type).toBe('ISTJ');
-    expect(result.document.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
-      deriveStackFromType('ISTJ').map((item) => item.function),
-    );
-    // The letters and positions are kept, the strengths are this round's own measurement.
-    expect(strengthsOf(result.document).get('Te')).toBe(5);
-    expect(strengthsOf(result.document).get('Si')).toBe(4);
-    expect(result.typeSwitch).toMatchObject({ applied: false, from: 'ISTJ', to: 'ESTJ' });
-    expect(result.typeSwitch?.reason).toContain('1-point lead');
-    // Te outranks Si here, so this proves the retained stack is still a storable document.
-    expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
+    expect(switched.document.mbti.type).toBe('ESTJ');
+    expect(switched.typeSwitch).toMatchObject({
+      applied: true,
+      dimension: 'EI',
+      from: 'I',
+      to: 'E',
+    });
+    expect(UserPersonalityDocumentSchema.safeParse(switched.document).success).toBe(true);
+    expect(calls).toHaveLength(6);
   });
 
-  it('switches the stored type once the new dominant function leads by two points', async () => {
-    const previous = istjPreviousProfile();
+  it('marks a revision with three undetermined dimensions', async () => {
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 2, Te: 5 } }),
-    });
-
-    const result = await extractorFor(runtime).structuredCall({
-      ...options,
-      previousProfile: previous,
-    });
-
-    expect(result.document.mbti.type).toBe('ESTJ');
-    expect(result.document.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
-      deriveStackFromType('ESTJ').map((item) => item.function),
-    );
-    expect(result.typeSwitch).toMatchObject({ applied: true, from: 'ISTJ', to: 'ESTJ' });
-    expect(result.typeSwitch?.reason).toContain('3-point lead');
-    expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
-  });
-
-  it('derives the type directly when there is no previous revision to compare against', async () => {
-    const { runtime } = createRuntime({
-      bigFive: () => bigFiveOutput(),
-      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 4, Te: 5 } }),
+      mbti: () => ({
+        dimensions: dimensionsOutput().dimensions.map((item, index) =>
+          index === 0
+            ? item
+            : { ...item, clarity: 'undetermined', evidence: [], lean: 'undetermined' },
+        ),
+      }),
     });
 
     const result = await extractorFor(runtime).structuredCall(options);
 
-    expect(result.document.mbti.type).toBe('ESTJ');
-    expect(result.typeSwitch).toBeNull();
+    expect(result.insufficientDimensions).toBe(true);
+    expect(result.document.mbti.type).toBe('IXXX');
+    expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
+  });
+
+  it('aborts when every dimension is undetermined', async () => {
+    const { runtime, calls } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => ({
+        dimensions: dimensionsOutput().dimensions.map((item) => ({
+          ...item,
+          clarity: 'undetermined',
+          evidence: [],
+          lean: 'undetermined',
+        })),
+      }),
+    });
+
+    await expect(extractorFor(runtime).structuredCall(options)).rejects.toThrow(/aborted/i);
+    expect(calls.some((call) => call.schema?.name === 'personality_conclusion')).toBe(false);
   });
 });
 
@@ -721,7 +658,10 @@ describe('personality conclusion model', () => {
     });
 
   it('sends calls A/B to the analysis model and call C to the profile writer model', async () => {
-    const measurement = createRuntime({ bigFive: () => bigFiveOutput(), mbti: () => mbtiOutput() });
+    const measurement = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => dimensionsOutput(),
+    });
     const writer = createRuntime({});
 
     const result = await extractorWithWriter(
@@ -733,7 +673,7 @@ describe('personality conclusion model', () => {
     // Each call is captured with the model it asked for, so the split is observable per call.
     expect(measurement.calls.map((call) => [call.schema?.name, call.model])).toEqual([
       ['personality_big_five', 'analysis-model'],
-      ['personality_mbti', 'analysis-model'],
+      ['personality_dimensions', 'analysis-model'],
     ]);
     expect(writer.calls.map((call) => [call.schema?.name, call.model])).toEqual([
       ['personality_conclusion', 'writer-model'],
@@ -745,7 +685,7 @@ describe('personality conclusion model', () => {
     const run = async (writerModel?: string) => {
       const measurement = createRuntime({
         bigFive: () => bigFiveOutput(),
-        mbti: () => mbtiOutput(),
+        mbti: () => dimensionsOutput(),
       });
       const writer = createRuntime({});
 

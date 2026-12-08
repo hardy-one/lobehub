@@ -69,11 +69,11 @@ const document: UserPersonalityDocument = {
   },
   conclusion: 'A calm, methodical operator.',
   mbti: {
-    cognitiveFunctions: [
-      { confidence: 0.8, evidence: [], function: 'Si', position: 1, strength: 4.1 },
-      { confidence: 0.8, evidence: [], function: 'Te', position: 2, strength: 3.9 },
-      { confidence: 0.8, evidence: [], function: 'Fi', position: 3, strength: 3.4 },
-      { confidence: 0.8, evidence: [], function: 'Ne', position: 4, strength: 2.6 },
+    dimensions: [
+      { clarity: 'weak', dimension: 'EI', evidence: [], lean: 'I' },
+      { clarity: 'weak', dimension: 'SN', evidence: [], lean: 'S' },
+      { clarity: 'weak', dimension: 'TF', evidence: [], lean: 'T' },
+      { clarity: 'weak', dimension: 'JP', evidence: [], lean: 'J' },
     ],
     type: 'ISTJ',
   },
@@ -85,11 +85,10 @@ This is a historical personality snapshot captured at the time and version above
 ## MBTI
 - Type: ISTJ
 - Description: Si dominant, Te auxiliary. Relies on precedent and established norms; executes through validated procedure and holds detail consistency. Verifies facts before adopting an unproven approach. Needs time to absorb sudden change; under stress, falls back on routine.
-- Function stack:
-  1. Si (strength 4.1) — Judges by prior experience and internal reference. Prefers methods already validated; requires detail and consistency. Needs time to adapt to sudden change.
-  2. Te (strength 3.9) — Judges by external standards: data, rules, measurable results. Breaks goals into executable steps, tracks progress and priority. Low tolerance for redundant process and unclear requirements.
-  3. Fi (strength 3.4) — Judges by personal value and felt authenticity. Holds a clear internal standard for what matters to the self. Says little unprompted, holds firm when a value is touched.
-  4. Ne (strength 2.6) — Judges by possibility and association. Diverges from a single point into multiple directions and combinations. Low tolerance for the convergence and execution phase.
+- EI: I — weak (E / I)
+- SN: S — weak (S / N)
+- TF: T — weak (T / F)
+- JP: J — weak (J / P)
 
 ## Big Five
 - Openness (O): 67/100 — high — Prefers new information, abstract concept and cross-domain association; low tolerance for routine and repetition; weighs multiple possibilities.

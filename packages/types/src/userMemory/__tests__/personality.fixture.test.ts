@@ -9,15 +9,18 @@ import {
 import { personalityDocumentFixture, personalityProfileRowFixture } from './personality.fixture';
 
 const evidenceSets: UserPersonalityEvidence[][] = [
-  ...personalityDocumentFixture.mbti.cognitiveFunctions.map((item) => item.evidence),
+  ...personalityDocumentFixture.mbti.dimensions.map((item) => item.evidence),
   ...personalityDocumentFixture.bigFive.facets.map((item) => item.evidence),
 ];
 
 describe('personality storage golden fixture', () => {
   it('uses the full document shape without sampling or document state', () => {
-    expect(personalityDocumentFixture.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
-      ['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'],
-    );
+    expect(personalityDocumentFixture.mbti.dimensions.map((item) => item.dimension)).toEqual([
+      'EI',
+      'SN',
+      'TF',
+      'JP',
+    ]);
     expect(personalityDocumentFixture.bigFive.domains.map((item) => item.domain)).toEqual([
       ...PERSONALITY_BIG_FIVE_DOMAINS,
     ]);
@@ -31,23 +34,13 @@ describe('personality storage golden fixture', () => {
     expect(personalityDocumentFixture).not.toHaveProperty('state');
   });
 
-  it('keeps type, positions and strengths mutually consistent', () => {
-    expect(personalityDocumentFixture.mbti.type).toBe('INTJ');
-    expect(
-      personalityDocumentFixture.mbti.cognitiveFunctions
-        .slice()
-        .sort((left, right) => left.position - right.position)
-        .map((item) => item.function),
-    ).toEqual(['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si']);
-
-    const strengths = Object.fromEntries(
-      personalityDocumentFixture.mbti.cognitiveFunctions.map((item) => [
-        item.function,
-        item.strength,
-      ]),
+  it('keeps the four letters consistent with the dimension judgements', () => {
+    expect(personalityDocumentFixture.mbti.type).toBe(
+      personalityDocumentFixture.mbti.dimensions.map((item) => item.lean).join(''),
     );
-    expect(strengths.Ni).toBeGreaterThan(strengths.Te);
-    expect(strengths.Te).toBeGreaterThan(strengths.Fe);
+    expect(
+      personalityDocumentFixture.mbti.dimensions.every((item) => item.clarity === 'clear'),
+    ).toBe(true);
   });
 
   it('stores a level on every Big Five domain', () => {

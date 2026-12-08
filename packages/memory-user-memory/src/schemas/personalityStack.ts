@@ -87,7 +87,6 @@ export type PersonalityStackErrorCode =
   | 'invalid-position'
   | 'missing-function'
   | 'missing-strength'
-  | 'no-valid-combination'
   | 'not-alternating'
   | 'same-attitude'
   | 'unknown-function'
@@ -134,16 +133,6 @@ const assertStrength = (
   return strength;
 };
 
-const compareByStrength = (
-  strengths: PersonalityFunctionStrengths,
-  left: PersonalityCognitiveFunction,
-  right: PersonalityCognitiveFunction,
-): number => {
-  const strengthDelta = assertStrength(strengths, right) - assertStrength(strengths, left);
-  if (strengthDelta !== 0) return strengthDelta;
-  return (FUNCTION_ORDER.get(left) ?? 0) - (FUNCTION_ORDER.get(right) ?? 0);
-};
-
 const typeFromDominantAuxiliary = (
   dominant: PersonalityCognitiveFunction,
   auxiliary: PersonalityCognitiveFunction,
@@ -157,62 +146,11 @@ const typeFromDominantAuxiliary = (
   return `${attitude}${functionLetter(perceiving)}${functionLetter(judging)}${orientation}` as PersonalityMbtiTypeName;
 };
 
-const isValidAuxiliary = (
-  dominant: PersonalityCognitiveFunction,
-  auxiliary: PersonalityCognitiveFunction,
-): boolean =>
-  isExtravertedFunction(dominant) !== isExtravertedFunction(auxiliary) &&
-  isJudgingFunction(dominant) !== isJudgingFunction(auxiliary);
-
 export const deriveStackFromType = (type: PersonalityMbtiTypeName): PersonalityFunctionPosition[] =>
   PERSONALITY_TYPE_STACKS[type].map((functionName, index) => ({
     function: functionName,
     position: index + 1,
   }));
-
-/**
- * Derives the four-letter type and the complete eight-function stack from the eight Step 1
- * strengths. The strongest function is dominant; the auxiliary is the strongest function with
- * the opposite attitude and the opposite judging/perceiving role. Type and positions always
- * come from this single source.
- */
-export const deriveTypeFromStack = (
-  strengths: PersonalityFunctionStrengths,
-): DerivedPersonalityStack => {
-  for (const functionName of PERSONALITY_COGNITIVE_FUNCTIONS) {
-    assertStrength(strengths, functionName);
-  }
-
-  const ordered = [...PERSONALITY_COGNITIVE_FUNCTIONS].sort((left, right) =>
-    compareByStrength(strengths, left, right),
-  );
-
-  for (const dominant of ordered) {
-    const auxiliaryCandidates = ordered.filter(
-      (candidate) => candidate !== dominant && isValidAuxiliary(dominant, candidate),
-    );
-
-    for (const auxiliary of auxiliaryCandidates) {
-      const type = typeFromDominantAuxiliary(dominant, auxiliary);
-      const stack = PERSONALITY_TYPE_STACKS[type];
-      if (stack[0] !== dominant || stack[1] !== auxiliary) continue;
-
-      const positions = deriveStackFromType(type);
-      return {
-        auxiliary,
-        dominant,
-        positions,
-        reasoning: '',
-        type,
-      };
-    }
-  }
-
-  throw new PersonalityStackError(
-    'No dominant/auxiliary combination satisfied the MBTI stack rules.',
-    'no-valid-combination',
-  );
-};
 
 /**
  * Validates a supplied eight-position stack. Positions 1 and 2 must be opposite attitudes and
@@ -310,114 +248,6 @@ const formatStrength = (strength: number): string =>
   Number.isInteger(strength)
     ? String(strength)
     : strength.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
-
-/**
- * Minimum lead the newly dominant function must hold over the previous revision's dominant
- * function before the four-letter type may change.
- *
- * Strengths live on a 0-5 scale, so 2 means two full points: a one-point difference sits
- * inside the measurement's own noise, and with no margin the letters flipped back and forth every
- * other round. Type is the stable half of the document; the eight strengths are what a round
- * actually re-measures.
- */
-export const TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE = 2;
-
-/** One round's type decision: the previous type, the freshly derived one, and which one applied. */
-export interface PersonalityTypeSwitchDecision {
-  /** `true` when this round's derived type replaced `from`; `false` when `from` was retained. */
-  applied: boolean;
-  /** The type the previous revision stored. */
-  from: PersonalityMbtiTypeName;
-  /** Why the round switched or kept the type, quoting the strengths that decided it. */
-  reason: string;
-  /** The type this round's strengths derive on their own, before hysteresis. */
-  to: PersonalityMbtiTypeName;
-}
-
-const retainedDerivation = (type: PersonalityMbtiTypeName): DerivedPersonalityStack => ({
-  auxiliary: PERSONALITY_TYPE_STACKS[type][1],
-  dominant: PERSONALITY_TYPE_STACKS[type][0],
-  positions: deriveStackFromType(type),
-  reasoning: '',
-  type,
-});
-
-/**
- * Applies type hysteresis to one round's derivation.
- *
- * A derived type equal to the stored one is kept as is. A different derived type replaces it only
- * when its dominant function leads the stored type's dominant function by
- * `TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE` points in this round's strengths; otherwise the stored type
- * and its eight positions are retained. Either way the strengths stay exactly as this round
- * measured them, so scores move every round while the letters only move on a real shift.
- *
- * No previous revision means no baseline to be hysteretic against: the derivation is returned
- * unchanged and there is no decision to record.
- */
-export const applyTypeHysteresis = (
-  derived: DerivedPersonalityStack,
-  strengths: PersonalityFunctionStrengths,
-  previousType: null | PersonalityMbtiTypeName,
-): { derivation: DerivedPersonalityStack; typeSwitch: null | PersonalityTypeSwitchDecision } => {
-  if (!previousType) return { derivation: derived, typeSwitch: null };
-
-  const previousDominant = PERSONALITY_TYPE_STACKS[previousType][0];
-  const measuredStrength = (functionName: PersonalityCognitiveFunction) =>
-    formatStrength(assertStrength(strengths, functionName));
-
-  if (derived.type === previousType) {
-    return {
-      derivation: derived,
-      typeSwitch: {
-        applied: false,
-        from: previousType,
-        reason: `Kept ${previousType}: this round's strengths still derive it (dominant ${derived.dominant} at ${measuredStrength(derived.dominant)}).`,
-        to: derived.type,
-      },
-    };
-  }
-
-  const advantage =
-    assertStrength(strengths, derived.dominant) - assertStrength(strengths, previousDominant);
-  const measured = `${derived.dominant} ${measuredStrength(derived.dominant)} vs ${previousDominant} ${measuredStrength(previousDominant)}`;
-
-  if (advantage >= TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE) {
-    return {
-      derivation: derived,
-      typeSwitch: {
-        applied: true,
-        from: previousType,
-        reason: `Switched ${previousType} to ${derived.type}: ${measured} is a ${formatStrength(advantage)}-point lead, at or above the ${TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE}-point minimum.`,
-        to: derived.type,
-      },
-    };
-  }
-
-  return {
-    derivation: retainedDerivation(previousType),
-    typeSwitch: {
-      applied: false,
-      from: previousType,
-      reason: `Kept ${previousType} instead of ${derived.type}: ${measured} is a ${formatStrength(advantage)}-point lead, below the ${TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE}-point minimum for a switch.`,
-      to: derived.type,
-    },
-  };
-};
-
-/**
- * Whether a stack that its own strengths do not derive may still be stored.
- *
- * The document contract cannot see the previous revision, so it accepts retained positions under
- * exactly the condition hysteresis retains a type in: the freshly derived dominant fails to clear
- * the switch margin over the retained dominant's strength.
- */
-export const isRetainedTypeWithinSwitchMargin = (
-  derived: DerivedPersonalityStack,
-  retained: DerivedPersonalityStack,
-  strengths: PersonalityFunctionStrengths,
-): boolean =>
-  assertStrength(strengths, derived.dominant) - assertStrength(strengths, retained.dominant) <
-  TYPE_SWITCH_MIN_DOMINANT_ADVANTAGE;
 
 /**
  * Human-readable derivation narrative. It records the measured Step 1 strengths so a reader can

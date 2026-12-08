@@ -149,11 +149,9 @@ const HistoryDetailDrawer = ({
                   {detail.document.mbti.type}
                 </Text>
                 <Text fontSize={12} type={'secondary'}>
-                  {detail.document.mbti.cognitiveFunctions
-                    .slice()
-                    .sort((a, b) => a.position - b.position)
-                    .map((item) => item.function)
-                    .join(' → ')}
+                  {detail.document.mbti.dimensions
+                    .map((item) => (item.lean === 'undetermined' ? 'X' : item.lean))
+                    .join(' · ')}
                 </Text>
               </div>
               <div

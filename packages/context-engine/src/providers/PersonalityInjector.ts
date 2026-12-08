@@ -2,9 +2,9 @@ import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
   BIG_FIVE_FACET_LABELS,
-  COGNITIVE_FUNCTION_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_FACETS,
+  PERSONALITY_DIMENSION_POLES,
   PERSONALITY_FACET_DOMAINS,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
@@ -84,23 +84,36 @@ const renderSourceSection = (profile: UserPersonalityInjectionSnapshot): string 
     'This is a historical personality snapshot captured at the time and version above. It can age; use it as background, not as live state.',
   ].join('\n');
 
-/** The strength is the measurement; the description explains what the function judges by. */
+/** The four judgement lines are the dimension-level facts the extractor now stores. */
 const renderMbtiSection = (document: UserPersonalityDocument): string => {
-  const functions = [...document.mbti.cognitiveFunctions].sort(
-    (left, right) => left.position - right.position,
-  );
   const description = readTypeDescription(document.mbti.type);
   const lines = ['## MBTI', `- Type: ${document.mbti.type}`];
 
   if (description) lines.push(`- Description: ${description}`);
 
-  if (functions.length > 0) {
-    lines.push('- Function stack:');
-    for (const item of functions) {
-      lines.push(
-        `  ${item.position}. ${item.function} (strength ${item.strength}) — ${COGNITIVE_FUNCTION_DESCRIPTIONS[item.function].en}`,
-      );
-    }
+  // Older profiles carry only a four-letter type; read its letters as dimension judgements
+  // instead of crashing or dropping the MBTI section for a stored revision we can still describe.
+  const fallback = (['EI', 'SN', 'TF', 'JP'] as const).map((key, index) => {
+    const pole = PERSONALITY_DIMENSION_POLES[key];
+    const letter = document.mbti.type[index];
+
+    return {
+      clarity: pole.includes(letter) ? ('weak' as const) : ('undetermined' as const),
+      dimension: key,
+      lean: pole.includes(letter) ? letter : 'undetermined',
+    };
+  });
+  const judgements = new Map(
+    (document.mbti.dimensions ?? fallback).map((item) => [item.dimension, item]),
+  );
+  for (const key of ['EI', 'SN', 'TF', 'JP'] as const) {
+    const judgement = judgements.get(key);
+    if (!judgement) continue;
+    const poles = PERSONALITY_DIMENSION_POLES[key];
+    const position = poles.indexOf(judgement.lean);
+    lines.push(
+      `- ${key}: ${position === -1 ? 'undetermined' : judgement.lean} — ${judgement.clarity} (${poles[0]} / ${poles[1]})`,
+    );
   }
 
   return lines.join('\n');

@@ -17,7 +17,7 @@ export interface UserPersonalityEvidence {
   /** Required reasoning chain: behavior / verbatim quote → why it supports this trait or facet. */
   rationale: string;
   sourceIds: string[];
-  /** Trait path this quote supports, e.g. `mbti.cognitiveFunctions.Ne` or `bigFive.facets.O1`. */
+  /** Trait path this quote supports, e.g. `mbti.dimensions.EI` or `bigFive.facets.O1`. */
   traitRef: PersonalityTraitRef;
   weight: number;
 }
@@ -86,22 +86,21 @@ export interface PersonalityDimensionJudgement {
   lean: string;
 }
 
-export interface UserPersonalityCognitiveFunctionAssessment {
-  confidence: number;
+/**
+ * One stored MBTI judgement: this round's per-dimension decision plus the quotations behind it.
+ * `evidence` is empty for a dimension the round left undetermined.
+ */
+export interface UserPersonalityDimensionJudgement extends PersonalityDimensionJudgement {
   evidence: UserPersonalityEvidence[];
-  function: PersonalityCognitiveFunction;
-  /** Dominant/auxiliary/tertiary/inferior position in the function stack. */
-  position: number;
-  strength: number;
 }
 
 export interface UserPersonalityMbti {
-  cognitiveFunctions: UserPersonalityCognitiveFunctionAssessment[];
-  /** Per-dimension judgements behind `type`; absent on documents extracted before dimensions. */
-  dimensions?: PersonalityDimensionJudgement[];
+  /** One judgement per dichotomy, in `PERSONALITY_DIMENSION_KEYS` order. */
+  dimensions: UserPersonalityDimensionJudgement[];
   /**
    * Four-letter MBTI type, one letter from each dichotomy (E/I, S/N, T/F, J/P). `X` at a position
-   * means that dichotomy is undetermined in this revision.
+   * means that dichotomy is undetermined in this revision. The letters are always the ones
+   * `dimensions` reports; the type is assembled in code and never measured on its own.
    */
   type: PersonalityMbtiType;
 }

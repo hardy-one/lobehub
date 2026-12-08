@@ -2,7 +2,6 @@ import type {
   PersonalityBigFiveAspect,
   PersonalityBigFiveDomain,
   PersonalityBigFiveFacet,
-  PersonalityCognitiveFunction,
   UserPersonalityDocument,
   UserPersonalityEvidence,
   UserPersonalityProfile,
@@ -20,32 +19,25 @@ const evidence = (traitRef: string, quote: string, rationale: string): UserPerso
   weight: 1,
 });
 
-const intjStrengths = {
-  Fe: 2,
-  Fi: 4,
-  Ne: 3,
-  Ni: 5,
-  Se: 3.5,
-  Si: 1.5,
-  Te: 4.5,
-  Ti: 2.5,
-} as const;
-
-const cognitiveFunctions = (['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'] as const).map(
-  (functionName, index) => ({
-    confidence: 0.72,
-    evidence: [
-      evidence(
-        `mbti.cognitiveFunctions.${functionName}`,
-        `[示例引文 ${index + 1}] 我习惯先列出几种可能的解释，再选出最稳妥的一种。`,
-        `[示例推理 ${index + 1}] 这句展示了先发散再收敛的信息处理方式，作为 ${functionName} 的候选证据；实际提取需替换为可核实原话。`,
-      ),
-    ],
-    function: functionName satisfies PersonalityCognitiveFunction,
-    position: index + 1,
-    strength: intjStrengths[functionName],
-  }),
-);
+const dimensions = (
+  [
+    ['EI', 'I'],
+    ['SN', 'N'],
+    ['TF', 'T'],
+    ['JP', 'J'],
+  ] as const
+).map(([dimension, lean], index) => ({
+  clarity: 'clear' as const,
+  dimension,
+  evidence: [
+    evidence(
+      `mbti.dimensions.${dimension}`,
+      `[示例判断 ${index + 1}] 我习惯先列出几种可能的解释，再选出最稳妥的一种。`,
+      `[示例推理 ${index + 1}] 用户说这句话，展示出与 ${dimension} 的 ${lean} 极一致的判断方式；实际提取需替换为可核实原话。`,
+    ),
+  ],
+  lean,
+}));
 
 const bigFiveDomains = (['O', 'C', 'E', 'A', 'N'] as const).map((domain) => ({
   confidence: 0.7,
@@ -119,7 +111,7 @@ const bigFiveAspects = aspectIds.map((aspect) => ({
   score: 0.57,
 }));
 
-/** Contract golden case: 8 functions, 5 domains, 30 facets, 10 aspects. */
+/** Contract golden case: 4 dimensions, 5 domains, 30 facets, 10 aspects. */
 export const personalityDocumentFixture: UserPersonalityDocument = {
   bigFive: {
     aspects: bigFiveAspects,
@@ -128,7 +120,7 @@ export const personalityDocumentFixture: UserPersonalityDocument = {
   },
   conclusion: '示例结论：这份文档只展示存储层形状，不代表对任何真实用户的判断。',
   mbti: {
-    cognitiveFunctions,
+    dimensions,
     type: 'INTJ',
   },
 };

@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import type { LobeChatDatabase } from '@/database/type';
 import type { PersonalityExtractionOutcome } from '@/memory-user-memory/extractors/personality';
 import { PersonalityExtractor } from '@/memory-user-memory/extractors/personality';
+import type { PersonalityDimensionPending } from '@/memory-user-memory/schemas/personalityStack';
 import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/services/extractExecutor';
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
@@ -68,6 +69,7 @@ export type { PersonalityExtractionOutcome };
 export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
 
 export type PersonalityExtractionResult =
+  | { reason: 'insufficient_dimensions'; status: 'skipped' }
   | { reason: 'insufficient_material'; status: 'skipped' }
   | { reason: 'personality_disabled'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
@@ -129,7 +131,31 @@ const describeSources = (
 type PreviousProfile = {
   document: UserPersonalityDocument;
   id: string;
+  metadata: Record<string, unknown> | null;
   version: number;
+};
+
+/**
+ * `metadata.pending` is read back defensively: it is a JSONB column, so a row written by another
+ * build (or hand-edited) must not break a round. Anything that is not a `{ lean, rounds }` record
+ * is dropped, which restarts that dimension's two-round count instead of trusting a bad shape.
+ */
+const readPendingDimensions = (
+  metadata: Record<string, unknown> | null,
+): PersonalityDimensionPending => {
+  const pending = metadata?.pending;
+  if (!pending || typeof pending !== 'object' || Array.isArray(pending)) return {};
+
+  const result: PersonalityDimensionPending = {};
+  for (const [dimension, value] of Object.entries(pending as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const { lean, rounds } = value as { lean?: unknown; rounds?: unknown };
+    if (typeof lean !== 'string' || typeof rounds !== 'number' || !Number.isInteger(rounds))
+      continue;
+    result[dimension] = { lean, rounds };
+  }
+
+  return result;
 };
 
 /**
@@ -210,10 +236,19 @@ export class UserPersonalityExtractionService {
     });
     const outcome = await extractor.extract({
       material: input,
+      previousPending: readPendingDimensions(previous?.metadata ?? null),
       previousProfile: previous?.document ?? null,
     });
 
+    // A revision with one more `X` than the contract allows is not a profile: it is declined here,
+    // before the version counter advances, so the stored type and `capturedAt` stay untouched.
+    if (outcome.insufficientDimensions) {
+      logSkip(userId, 'insufficient_dimensions');
+      return { reason: 'insufficient_dimensions', status: 'skipped' };
+    }
+
     const { agentLayerExtractor } = parseMemoryExtractionConfig();
+    const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;
     const version = previousVersion === null ? 1 : previousVersion + 1;
     const capturedAt = input.capturedAt ?? this.now();
@@ -226,13 +261,23 @@ export class UserPersonalityExtractionService {
       // being measured this round. A wholly carried half is named by `sources` and not repeated
       // here.
       carriedOver: outcome.carriedOver,
+      // The four judgements behind `document.mbti.type`, without their quotations: a reader can
+      // filter a revision by dimension without parsing the document.
+      dimensions,
       model,
+      // Candidates a differing letter still needs one more clear round for, carried to the next
+      // round through this key.
+      pending: outcome.pending,
       promptVersion: PROMPT_VERSION,
       provider: agentLayerExtractor.provider,
       sources: describeSources(outcome.sources, previousVersion),
-      // Rule 2 leaves a trace: the type the round derived, whether it replaced the stored one, and
-      // the strength difference that decided it. `null` on a first revision.
+      // Rule 2 leaves a trace: the dimension whose letter moved, what it moved from and why.
+      // `null` when no letter moved.
       typeSwitch: outcome.typeSwitch,
+      // Dimensions this round could not decide. Three or more would have skipped the round.
+      xDimensions: dimensions
+        .filter((dimension) => dimension.lean === 'undetermined')
+        .map((dimension) => dimension.dimension),
       // The other half of rule 1: items no revision measured, written at the unsupported floor.
       unmeasured: outcome.unmeasured,
     };
@@ -312,6 +357,7 @@ export class UserPersonalityExtractionService {
       .select({
         document: userPersonalityProfiles.document,
         id: userPersonalityProfiles.id,
+        metadata: userPersonalityProfiles.metadata,
         version: userPersonalityProfiles.version,
       })
       .from(userPersonalityProfiles)

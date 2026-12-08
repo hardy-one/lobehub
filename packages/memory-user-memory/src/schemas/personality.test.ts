@@ -1,8 +1,4 @@
-import {
-  PERSONALITY_BIG_FIVE_FACETS,
-  type PersonalityBigFiveFacet,
-  type PersonalityCognitiveFunction,
-} from '@lobechat/types';
+import { PERSONALITY_BIG_FIVE_FACETS, type PersonalityBigFiveFacet } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
 import { personalityDocumentFixture } from '../../../types/src/userMemory/__tests__/personality.fixture';
@@ -11,7 +7,6 @@ import {
   describeDomainLevel,
   dimensionsStepSchema,
   isPersonalityMbtiTypeWithUnknowns,
-  type PersonalityCognitiveFunctionMeasurement,
   UserPersonalityDocumentSchema,
 } from './personality';
 
@@ -81,19 +76,6 @@ const EXPECTED_ASPECT_FACETS: Record<string, PersonalityBigFiveFacet[]> = {
 
 const NEO_PI_R_ASPECTS = Object.keys(EXPECTED_ASPECT_FACETS);
 
-const cognitiveFunctions: PersonalityCognitiveFunctionMeasurement[] = (
-  [
-    ['Ni', 5],
-    ['Te', 4.5],
-    ['Fi', 4],
-    ['Se', 3.5],
-    ['Ne', 3],
-    ['Ti', 2.5],
-    ['Fe', 2],
-    ['Si', 1.5],
-  ] as Array<[PersonalityCognitiveFunction, number]>
-).map(([fn, strength]) => ({ confidence: 0.8, function: fn, strength }));
-
 const facetsWithScores = (
   scoreOf: (facet: PersonalityBigFiveFacet) => number,
   confidenceOf: (facet: PersonalityBigFiveFacet) => number = () => 0.6,
@@ -113,10 +95,7 @@ describe('computeDerivedValues', () => {
     );
     const scoreOf = (facet: PersonalityBigFiveFacet) => scores.get(facet) ?? Number.NaN;
 
-    const { aspects, domains } = computeDerivedValues(
-      facetsWithScores(scoreOf),
-      cognitiveFunctions,
-    );
+    const { aspects, domains } = computeDerivedValues(facetsWithScores(scoreOf));
 
     expect(domains).toHaveLength(5);
     for (const { domain, score } of domains) {
@@ -139,7 +118,7 @@ describe('computeDerivedValues', () => {
     const openIntellect: Record<string, number> = { O1: 10, O2: 11, O5: 14 };
     const facets = facetsWithScores((facet) => openIntellect[facet] ?? 0);
 
-    const { aspects, domains } = computeDerivedValues(facets, cognitiveFunctions);
+    const { aspects, domains } = computeDerivedValues(facets);
 
     expect(aspects.find((item) => item.aspect === 'O-Intellect')?.score).toBe(12);
     // Domain O keeps the same 45 points over six facets: mean 5.83 rounds to 6, floor keeps 5.
@@ -148,10 +127,7 @@ describe('computeDerivedValues', () => {
 
   it('maps the rounded domain score onto the low / medium / high bands', () => {
     const levelAt = (score: number) =>
-      computeDerivedValues(
-        facetsWithScores(() => score),
-        cognitiveFunctions,
-      ).domains[0]?.level;
+      computeDerivedValues(facetsWithScores(() => score)).domains[0]?.level;
 
     expect(levelAt(39)).toBe('low');
     expect(levelAt(40)).toBe('medium');
@@ -167,7 +143,7 @@ describe('computeDerivedValues', () => {
       (facet) => (facet.endsWith('1') ? 0.2 : 0.6),
     );
 
-    const { aspects, domains } = computeDerivedValues(facets, cognitiveFunctions);
+    const { aspects, domains } = computeDerivedValues(facets);
 
     for (const domain of domains) {
       const group = PERSONALITY_BIG_FIVE_FACETS.filter((facet) => facet.startsWith(domain.domain));
@@ -182,32 +158,11 @@ describe('computeDerivedValues', () => {
     }
   });
 
-  it('reuses the function stack derivation for the MBTI type and positions', () => {
-    const { positions, type } = computeDerivedValues(
-      facetsWithScores(() => 50),
-      cognitiveFunctions,
-    );
-
-    expect(type).toBe('INTJ');
-    expect(positions).toEqual([
-      { function: 'Ni', position: 1 },
-      { function: 'Te', position: 2 },
-      { function: 'Fi', position: 3 },
-      { function: 'Se', position: 4 },
-      { function: 'Ne', position: 5 },
-      { function: 'Ti', position: 6 },
-      { function: 'Fe', position: 7 },
-      { function: 'Si', position: 8 },
-    ]);
-  });
-
   it('rejects an incomplete or duplicated facet set instead of averaging it', () => {
     const facets = facetsWithScores(() => 50);
 
-    expect(() => computeDerivedValues(facets.slice(0, 29), cognitiveFunctions)).toThrow(/missing/i);
-    expect(() => computeDerivedValues([...facets, facets[0]!], cognitiveFunctions)).toThrow(
-      /duplicate/i,
-    );
+    expect(() => computeDerivedValues(facets.slice(0, 29))).toThrow(/missing/i);
+    expect(() => computeDerivedValues([...facets, facets[0]!])).toThrow(/duplicate/i);
   });
 });
 
@@ -287,24 +242,47 @@ describe('isPersonalityMbtiTypeWithUnknowns', () => {
 });
 
 describe('the stored document contract', () => {
-  it('still parses a document that carries only type and cognitiveFunctions', () => {
+  it('accepts a document that carries dimensions and their four-letter type', () => {
     const parsed = UserPersonalityDocumentSchema.parse(personalityDocumentFixture);
 
     expect(parsed.mbti.type).toBe('INTJ');
-    expect(parsed.mbti.cognitiveFunctions).toHaveLength(8);
-    expect(parsed.mbti.dimensions).toBeUndefined();
+    expect(parsed.mbti.dimensions.map((item) => item.dimension)).toEqual(['EI', 'SN', 'TF', 'JP']);
+  });
+
+  it('rejects a document with no dimension judgements', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    // @ts-expect-error -- reproduces a legacy document that predates dimensions
+    document.mbti.cognitiveFunctions = document.mbti.dimensions;
+    // @ts-expect-error -- the legacy document has no dimensions field
+    delete document.mbti.dimensions;
+
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
+  });
+
+  it('rejects a type that disagrees with the dimension judgements', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    document.mbti.type = 'ESTJ';
+
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
   });
 
   it('accepts evidence whose traitRef points at a dimension', () => {
     const document = structuredClone(personalityDocumentFixture);
-    document.mbti.cognitiveFunctions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.EI';
+    document.mbti.dimensions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.EI';
 
     expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(true);
   });
 
   it('rejects evidence whose traitRef names an unknown dimension', () => {
     const document = structuredClone(personalityDocumentFixture);
-    document.mbti.cognitiveFunctions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.XY';
+    document.mbti.dimensions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.XY';
+
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
+  });
+
+  it('rejects a cognitive-function traitRef now that MBTI has no function measurements', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    document.mbti.dimensions[0]!.evidence[0]!.traitRef = 'mbti.cognitiveFunctions.Ne';
 
     expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
   });

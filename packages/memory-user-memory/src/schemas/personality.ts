@@ -4,6 +4,7 @@ import type {
   PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
+  PersonalityDimensionJudgement,
   PersonalityMbtiType,
   UserPersonalityBigFiveAspectScore,
   UserPersonalityBigFiveDomainScore,
@@ -16,7 +17,12 @@ import {
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_DIMENSION_CLARITIES,
+  PERSONALITY_DIMENSION_KEYS,
+  PERSONALITY_DIMENSION_POLES,
   PERSONALITY_FACET_DOMAINS,
+  PERSONALITY_UNDETERMINED_LEAN,
+  PERSONALITY_UNKNOWN_MBTI_LETTER,
 } from '@lobechat/types';
 import { z } from 'zod';
 
@@ -187,8 +193,8 @@ const domainLevel = z.enum(['low', 'medium', 'high']);
 const traitPath = z
   .string()
   .regex(
-    /^(document\.conclusion|mbti\.cognitiveFunctions\.(?:Se|Si|Ne|Ni|Te|Ti|Fe|Fi)|bigFive\.facets\.[OCEAN][1-6])$/,
-    'traitRef must be a known evidence path such as mbti.cognitiveFunctions.Ne or bigFive.facets.C6',
+    /^(document\.conclusion|mbti\.cognitiveFunctions\.(?:Se|Si|Ne|Ni|Te|Ti|Fe|Fi)|mbti\.dimensions\.(?:EI|SN|TF|JP)|bigFive\.facets\.[OCEAN][1-6])$/,
+    'traitRef must be a known evidence path such as mbti.dimensions.EI, mbti.cognitiveFunctions.Ne or bigFive.facets.C6',
   );
 
 const evidenceSchema = z.object({
@@ -419,6 +425,72 @@ export const mbtiStepSchema = z.object({
       );
     }),
 });
+
+/**
+ * Whether a four-letter type is well formed while still carrying undetermined dimensions: four
+ * letters long, every position one of that position's poles or `X`, and not four `X` (a type with
+ * nothing determined is not a type).
+ */
+export const isPersonalityMbtiTypeWithUnknowns = (type: string): boolean => {
+  if (type.length !== PERSONALITY_DIMENSION_KEYS.length) return false;
+  if (type === PERSONALITY_UNKNOWN_MBTI_LETTER.repeat(type.length)) return false;
+
+  return PERSONALITY_DIMENSION_KEYS.every((dimension, index) => {
+    const letter = type[index];
+    if (!letter) return false;
+
+    return (
+      letter === PERSONALITY_UNKNOWN_MBTI_LETTER ||
+      PERSONALITY_DIMENSION_POLES[dimension].includes(letter)
+    );
+  });
+};
+
+const DIMENSION_LEANS = [
+  'E',
+  'I',
+  'S',
+  'N',
+  'T',
+  'F',
+  'J',
+  'P',
+  PERSONALITY_UNDETERMINED_LEAN,
+] as const;
+
+/**
+ * Call B (dimensions) — one judgement per dichotomy, each with the evidence behind it. The
+ * four-letter type is assembled in code from these leans; the model never writes the type itself.
+ */
+export const dimensionsStepSchema = z.object({
+  dimensions: z
+    .array(
+      z.object({
+        clarity: z.enum(PERSONALITY_DIMENSION_CLARITIES),
+        dimension: z.enum(PERSONALITY_DIMENSION_KEYS),
+        evidence: z.array(stepEvidenceSchema),
+        lean: z.enum(DIMENSION_LEANS),
+      }),
+    )
+    .min(4)
+    .superRefine((dimensions, ctx) => {
+      exactKeySet(
+        PERSONALITY_DIMENSION_KEYS,
+        'dimensions.dimension',
+        dimensions.map((item) => item.dimension),
+        ctx,
+      );
+      for (const item of dimensions) {
+        if (item.lean === PERSONALITY_UNDETERMINED_LEAN) continue;
+        if (PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) continue;
+
+        ctx.addIssue({
+          code: 'custom',
+          message: `Lean ${item.lean} is not a pole of ${item.dimension}: expected ${PERSONALITY_DIMENSION_POLES[item.dimension].join(' or ')}, or ${PERSONALITY_UNDETERMINED_LEAN}.`,
+        });
+      }
+    }),
+}) satisfies z.ZodType<{ dimensions: PersonalityDimensionJudgement[] }>;
 
 /** Call C — the written conclusion alone; it reads the merged structure, not the conversation. */
 export const conclusionStepSchema = z.object({

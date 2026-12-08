@@ -35,9 +35,56 @@ export const PERSONALITY_COGNITIVE_FUNCTIONS: readonly PersonalityCognitiveFunct
   'Fi',
 ];
 
-export type PersonalityMbtiLetter = 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P';
+/** `X` marks a dimension an extraction round could not decide; see `PersonalityDimensionJudgement`. */
+export const PERSONALITY_UNKNOWN_MBTI_LETTER = 'X';
+
+export type PersonalityMbtiLetter = 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P' | 'X';
 export type PersonalityMbtiType =
   `${PersonalityMbtiLetter}${PersonalityMbtiLetter}${PersonalityMbtiLetter}${PersonalityMbtiLetter}`;
+
+/** One MBTI dichotomy, named by its two poles in canonical position order. */
+export type PersonalityDimensionKey = 'EI' | 'SN' | 'TF' | 'JP';
+
+/** Canonical dimension order: the type's four letters, left to right. */
+export const PERSONALITY_DIMENSION_KEYS = [
+  'EI',
+  'SN',
+  'TF',
+  'JP',
+] as const satisfies readonly PersonalityDimensionKey[];
+
+/** The two poles of each dichotomy, in the same order the key spells them (E/I, S/N, T/F, J/P). */
+export const PERSONALITY_DIMENSION_POLES: Record<
+  PersonalityDimensionKey,
+  readonly [string, string]
+> = {
+  EI: ['E', 'I'],
+  JP: ['J', 'P'],
+  SN: ['S', 'N'],
+  TF: ['T', 'F'],
+};
+
+/** The lean a round reports when its material does not decide the dimension. */
+export const PERSONALITY_UNDETERMINED_LEAN = 'undetermined';
+
+export type PersonalityDimensionClarity = 'clear' | 'weak' | 'undetermined';
+
+/** How strongly a round's material supports its lean. */
+export const PERSONALITY_DIMENSION_CLARITIES = [
+  'clear',
+  'weak',
+  'undetermined',
+] as const satisfies readonly PersonalityDimensionClarity[];
+
+/**
+ * One round's judgement of one dichotomy. `lean` is one of the dimension's two poles or
+ * `undetermined`; `clarity` says how strongly this round's material supports it.
+ */
+export interface PersonalityDimensionJudgement {
+  clarity: PersonalityDimensionClarity;
+  dimension: PersonalityDimensionKey;
+  lean: string;
+}
 
 export interface UserPersonalityCognitiveFunctionAssessment {
   confidence: number;
@@ -50,7 +97,12 @@ export interface UserPersonalityCognitiveFunctionAssessment {
 
 export interface UserPersonalityMbti {
   cognitiveFunctions: UserPersonalityCognitiveFunctionAssessment[];
-  /** Four-letter MBTI type, one letter from each dichotomy (E/I, S/N, T/F, J/P). */
+  /** Per-dimension judgements behind `type`; absent on documents extracted before dimensions. */
+  dimensions?: PersonalityDimensionJudgement[];
+  /**
+   * Four-letter MBTI type, one letter from each dichotomy (E/I, S/N, T/F, J/P). `X` at a position
+   * means that dichotomy is undetermined in this revision.
+   */
   type: PersonalityMbtiType;
 }
 

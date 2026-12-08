@@ -9,6 +9,8 @@ import { personalityDocumentFixture } from '../../../types/src/userMemory/__test
 import {
   computeDerivedValues,
   describeDomainLevel,
+  dimensionsStepSchema,
+  isPersonalityMbtiTypeWithUnknowns,
   type PersonalityCognitiveFunctionMeasurement,
   UserPersonalityDocumentSchema,
 } from './personality';
@@ -206,5 +208,104 @@ describe('computeDerivedValues', () => {
     expect(() => computeDerivedValues([...facets, facets[0]!], cognitiveFunctions)).toThrow(
       /duplicate/i,
     );
+  });
+});
+
+const stepEvidence = [
+  { quote: '我更喜欢先想清楚再动手。', rationale: '用户说这句话表明判断优先。' },
+];
+
+const dimensionStep = (
+  dimension: string,
+  lean: string,
+  clarity = 'clear',
+  evidence = stepEvidence,
+) => ({ clarity, dimension, evidence, lean });
+
+describe('dimensionsStepSchema', () => {
+  const allFour = [
+    dimensionStep('EI', 'I'),
+    dimensionStep('SN', 'S'),
+    dimensionStep('TF', 'T'),
+    dimensionStep('JP', 'J'),
+  ];
+
+  it('accepts one judgement per dimension', () => {
+    expect(dimensionsStepSchema.safeParse({ dimensions: allFour }).success).toBe(true);
+  });
+
+  it('accepts an undetermined lean for a dimension', () => {
+    const dimensions = [
+      dimensionStep('EI', 'undetermined'),
+      dimensionStep('SN', 'S'),
+      dimensionStep('TF', 'T'),
+      dimensionStep('JP', 'J'),
+    ];
+
+    expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(true);
+  });
+
+  it('requires all four dimensions', () => {
+    expect(dimensionsStepSchema.safeParse({ dimensions: allFour.slice(0, 3) }).success).toBe(false);
+  });
+
+  it('rejects a duplicated dimension', () => {
+    const dimensions = [...allFour.slice(0, 3), dimensionStep('EI', 'E')];
+
+    expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(false);
+  });
+
+  it('rejects a lean that is not a pole of its own dimension', () => {
+    const dimensions = [dimensionStep('EI', 'S'), ...allFour.slice(1)];
+    const result = dimensionsStepSchema.safeParse({ dimensions });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.some((issue) => issue.message.includes('not a pole'))).toBe(true);
+  });
+
+  it('rejects an unknown clarity', () => {
+    const dimensions = [dimensionStep('EI', 'I', 'strong'), ...allFour.slice(1)];
+
+    expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(false);
+  });
+});
+
+describe('isPersonalityMbtiTypeWithUnknowns', () => {
+  it.each([
+    ['ISTJ', true],
+    ['IXXJ', true],
+    ['IXTJ', true],
+    ['XXXJ', true],
+    ['XXXX', false],
+    ['IST', false],
+    ['ISTJJ', false],
+    ['AXTJ', false],
+    ['ELTJ', false],
+  ])('answers %s with %s', (type, expected) => {
+    expect(isPersonalityMbtiTypeWithUnknowns(type)).toBe(expected);
+  });
+});
+
+describe('the stored document contract', () => {
+  it('still parses a document that carries only type and cognitiveFunctions', () => {
+    const parsed = UserPersonalityDocumentSchema.parse(personalityDocumentFixture);
+
+    expect(parsed.mbti.type).toBe('INTJ');
+    expect(parsed.mbti.cognitiveFunctions).toHaveLength(8);
+    expect(parsed.mbti.dimensions).toBeUndefined();
+  });
+
+  it('accepts evidence whose traitRef points at a dimension', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    document.mbti.cognitiveFunctions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.EI';
+
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(true);
+  });
+
+  it('rejects evidence whose traitRef names an unknown dimension', () => {
+    const document = structuredClone(personalityDocumentFixture);
+    document.mbti.cognitiveFunctions[0]!.evidence[0]!.traitRef = 'mbti.dimensions.XY';
+
+    expect(UserPersonalityDocumentSchema.safeParse(document).success).toBe(false);
   });
 });

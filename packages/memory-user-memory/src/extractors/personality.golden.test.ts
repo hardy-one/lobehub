@@ -18,6 +18,7 @@ import {
   toPreviousMbtiProfile,
 } from '../prompts/layers/personality';
 import { UserPersonalityDocumentSchema } from '../schemas/personality';
+import { deriveStackFromType } from '../schemas/personalityStack';
 import { PersonalityExtractor, type PersonalityV3ExtractorOptions } from './personality';
 
 vi.mock('@lobechat/context-engine', () => ({
@@ -533,6 +534,173 @@ describe('personality extraction v3', () => {
 
     expect(calls).toHaveLength(3);
     expect(result.document.conclusion).toBe(longConclusion);
+  });
+});
+
+/** Si 5 / Te 4 — the stored ISTJ baseline the hysteresis tests compare against. */
+const ISTJ_STRENGTHS: Record<PersonalityCognitiveFunction, number> = {
+  Fe: 1,
+  Fi: 3,
+  Ne: 2,
+  Ni: 0.5,
+  Se: 1.5,
+  Si: 5,
+  Te: 4,
+  Ti: 1,
+};
+
+const istjPreviousProfile = (): UserPersonalityDocument => {
+  const document = previousProfile();
+  document.mbti.cognitiveFunctions = deriveStackFromType('ISTJ').map(
+    ({ function: functionName, position }) => {
+      const assessment = document.mbti.cognitiveFunctions.find(
+        (item) => item.function === functionName,
+      );
+      if (!assessment) throw new Error(`The fixture is missing ${functionName}.`);
+
+      return { ...assessment, position, strength: ISTJ_STRENGTHS[functionName] };
+    },
+  );
+  document.mbti.type = 'ISTJ';
+
+  return document;
+};
+
+const strengthsOf = (document: UserPersonalityDocument) =>
+  new Map(document.mbti.cognitiveFunctions.map((item) => [item.function, item.strength]));
+
+describe('personality stability rules', () => {
+  it('carries over a facet the model scored without evidence instead of storing its guess', async () => {
+    const previous = previousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => {
+        const output = bigFiveOutput();
+        // What a model returns when it has nothing to quote for this facet.
+        output.facets[0]!.evidence = [];
+        output.facets[0]!.score = 50;
+        return output;
+      },
+      mbti: () => mbtiOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    const stored = result.document.bigFive.facets.find((facet) => facet.facet === 'O1');
+    const inherited = previous.bigFive.facets.find((facet) => facet.facet === 'O1');
+
+    expect(stored?.score).toBe(inherited?.score);
+    expect(stored?.score).not.toBe(50);
+    expect(stored?.evidence[0]?.quote).toBe('previous quote for O1');
+    expect(result.carriedOver.facets).toEqual(['O1']);
+    // Only the one item came from the previous revision; this half was still measured.
+    expect(result.sources.bigFive).toBe('fresh');
+  });
+
+  it('floors an unsupported facet at the scale midpoint when there is no previous revision', async () => {
+    const { runtime } = createRuntime({
+      bigFive: () => {
+        const output = bigFiveOutput();
+        output.facets[0]!.evidence = [];
+        output.facets[0]!.score = 91;
+        return output;
+      },
+      mbti: () => mbtiOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall(options);
+
+    expect(result.document.bigFive.facets[0]?.score).toBe(50);
+    expect(result.carriedOver.facets).toEqual([]);
+    expect(result.unmeasured.facets).toEqual(['O1']);
+  });
+
+  it('carries over a cognitive-function strength the model scored without evidence', async () => {
+    const previous = previousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => {
+        const output = mbtiOutput();
+        const si = output.cognitiveFunctions.find((item) => item.function === 'Si');
+        if (!si) throw new Error('The fixture is missing Si.');
+        si.evidence = [];
+        si.strength = 0;
+        return output;
+      },
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    const stored = strengthsOf(result.document).get('Si');
+    const inherited = strengthsOf(previous).get('Si');
+
+    expect(stored).toBe(inherited);
+    expect(stored).not.toBe(0);
+    expect(result.carriedOver.functions).toEqual(['Si']);
+    expect(result.sources.mbti).toBe('fresh');
+  });
+
+  it('keeps the stored type when the new dominant function leads by one point', async () => {
+    const previous = istjPreviousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 4, Te: 5 } }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    expect(result.document.mbti.type).toBe('ISTJ');
+    expect(result.document.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
+      deriveStackFromType('ISTJ').map((item) => item.function),
+    );
+    // The letters and positions are kept, the strengths are this round's own measurement.
+    expect(strengthsOf(result.document).get('Te')).toBe(5);
+    expect(strengthsOf(result.document).get('Si')).toBe(4);
+    expect(result.typeSwitch).toMatchObject({ applied: false, from: 'ISTJ', to: 'ESTJ' });
+    expect(result.typeSwitch?.reason).toContain('1-point lead');
+    // Te outranks Si here, so this proves the retained stack is still a storable document.
+    expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
+  });
+
+  it('switches the stored type once the new dominant function leads by two points', async () => {
+    const previous = istjPreviousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 2, Te: 5 } }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    expect(result.document.mbti.type).toBe('ESTJ');
+    expect(result.document.mbti.cognitiveFunctions.map((item) => item.function)).toEqual(
+      deriveStackFromType('ESTJ').map((item) => item.function),
+    );
+    expect(result.typeSwitch).toMatchObject({ applied: true, from: 'ISTJ', to: 'ESTJ' });
+    expect(result.typeSwitch?.reason).toContain('3-point lead');
+    expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
+  });
+
+  it('derives the type directly when there is no previous revision to compare against', async () => {
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => mbtiOutput({ strengths: { ...ISTJ_STRENGTHS, Si: 4, Te: 5 } }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall(options);
+
+    expect(result.document.mbti.type).toBe('ESTJ');
+    expect(result.typeSwitch).toBeNull();
   });
 });
 

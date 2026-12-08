@@ -300,6 +300,9 @@ export const collectPersonalityExtractionMaterial = async (
     sessionDate: trimmed.at(-1)?.createdAt.toISOString(),
     sourceIds,
     topK: TOP_K,
+    // Counted from the trimmed rows rather than from the rendered block: the service applies the
+    // minimum-material threshold, and only this layer still knows each row's role.
+    userMessageCount: trimmed.filter((message) => message.role === 'user').length,
     username: profile.username,
   });
 };

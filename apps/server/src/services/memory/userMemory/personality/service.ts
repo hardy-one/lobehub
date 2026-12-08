@@ -20,6 +20,17 @@ import {
 
 const PROMPT_VERSION = 'personality-extraction';
 
+/**
+ * User-role messages a round must contain before it is worth a model call.
+ *
+ * A personality profile summarises repeated behaviour, so it needs a minimum behavioural sample:
+ * five User utterances is the floor at which one trait can be seen more than once, and it is a
+ * floor rather than a target (retrieval reads a much larger, token-bounded window). Below it the
+ * round is skipped before any model call or write, so a thinner observation cannot replace an
+ * existing revision or advance its `capturedAt`.
+ */
+const MIN_USER_MESSAGES_FOR_EXTRACTION = 5;
+
 export type PersonalityExtractionInput = {
   capturedAt?: Date;
   language?: string;
@@ -31,6 +42,11 @@ export type PersonalityExtractionInput = {
   sessionDate?: string;
   sourceIds: string[];
   topK?: number;
+  /**
+   * User-role messages in this round's material, counted by the collector that read the rows.
+   * The threshold in `MIN_USER_MESSAGES_FOR_EXTRACTION` is applied to it.
+   */
+  userMessageCount: number;
   username?: string;
 };
 
@@ -52,6 +68,7 @@ export type { PersonalityExtractionOutcome };
 export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
 
 export type PersonalityExtractionResult =
+  | { reason: 'insufficient_material'; status: 'skipped' }
   | { reason: 'personality_disabled'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
   | { reason: 'version_conflict'; status: 'skipped' }
@@ -165,6 +182,17 @@ export class UserPersonalityExtractionService {
       return { reason: 'personality_disabled', status: 'skipped' };
     }
 
+    // Rule 3: a round below the minimum behavioural sample is skipped before any profile read,
+    // model call or write, so a thin observation cannot advance `capturedAt` or add a revision.
+    if (input.userMessageCount < MIN_USER_MESSAGES_FOR_EXTRACTION) {
+      console.info('[personality-extraction] skipped', {
+        reason: 'insufficient_material',
+        userMessageCount: input.userMessageCount,
+        userId,
+      });
+      return { reason: 'insufficient_material', status: 'skipped' };
+    }
+
     // The previous revision is both the extractor's fallback input and the optimistic baseline of
     // the write below; reading it once keeps those two consistent.
     const previous = await this.readPreviousProfile(userId);
@@ -194,10 +222,19 @@ export class UserPersonalityExtractionService {
       // `conclusionModel` names the writer that produced `document.conclusion`. Rows already in the
       // table are never backfilled.
       conclusionModel,
+      // Rule 1 leaves a trace: which items were inherited from the previous revision instead of
+      // being measured this round. A wholly carried half is named by `sources` and not repeated
+      // here.
+      carriedOver: outcome.carriedOver,
       model,
       promptVersion: PROMPT_VERSION,
       provider: agentLayerExtractor.provider,
       sources: describeSources(outcome.sources, previousVersion),
+      // Rule 2 leaves a trace: the type the round derived, whether it replaced the stored one, and
+      // the strength difference that decided it. `null` on a first revision.
+      typeSwitch: outcome.typeSwitch,
+      // The other half of rule 1: items no revision measured, written at the unsupported floor.
+      unmeasured: outcome.unmeasured,
     };
 
     const writeRevision = () =>
@@ -295,6 +332,8 @@ export const buildPersonalityExtractorInput = (params: {
   /** Source ids (topic ids) the round's messages came from; evidence must cite them exactly. */
   sourceIds: string[];
   topK?: number;
+  /** User-role messages among `messageIds`, counted from the rows the collector read. */
+  userMessageCount: number;
   username?: string;
 }): PersonalityExtractionInput => ({
   language: params.language,
@@ -305,6 +344,7 @@ export const buildPersonalityExtractorInput = (params: {
   sessionDate: params.sessionDate,
   sourceIds: params.sourceIds,
   topK: params.topK,
+  userMessageCount: params.userMessageCount,
   username: params.username,
 });
 

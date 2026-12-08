@@ -11,12 +11,20 @@ import * as stylex from '@stylexjs/stylex';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { DIMENSION_KEYS, POLE_KEYS } from '../i18nKeys';
-import { getMbtiDimensions, pickLocalizedText, type TraitSelection } from '../model';
+import type { PersonalityMetadataState } from '../contract';
+import { CLARITY_KEYS, DIMENSION_KEYS, DIMENSION_POLE_KEYS, POLE_KEYS } from '../i18nKeys';
+import {
+  getMbtiDimensions,
+  getPendingDimensions,
+  type MbtiDimensionKey,
+  pickLocalizedText,
+  type TraitSelection,
+} from '../model';
 import { styles } from '../style';
 
 interface MbtiViewProps {
   document: UserPersonalityDocument;
+  metadataState?: PersonalityMetadataState;
   onSelect: (selection: TraitSelection) => void;
 }
 
@@ -25,10 +33,11 @@ const getMbtiTypeDescription = (type: PersonalityMbtiType, language: string): st
     ? pickLocalizedText(MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName], language)
     : undefined;
 
-const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
+const MbtiView = ({ document, metadataState, onSelect }: MbtiViewProps) => {
   const { i18n, t } = useTranslation('memory');
 
   const dimensions = useMemo(() => getMbtiDimensions(document), [document]);
+  const pending = useMemo(() => getPendingDimensions(metadataState), [metadataState]);
   const typeDescription = getMbtiTypeDescription(document.mbti.type, i18n.language);
 
   return (
@@ -44,6 +53,16 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
             )}
           </div>
         </div>
+
+        {pending.length > 0 && (
+          <div className={stylex.props(styles.pendingNotice).className} role={'status'}>
+            {t('personality.pending.notice', {
+              dimensions: pending
+                .map((key: MbtiDimensionKey) => t(DIMENSION_POLE_KEYS[key]))
+                .join(' / '),
+            })}
+          </div>
+        )}
 
         <div className={stylex.props(styles.dimensionGrid).className}>
           {(Object.keys(dimensions) as Array<keyof typeof dimensions>).map((key) => {
@@ -74,6 +93,9 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
                 </div>
                 <Text fontSize={12} type={'secondary'}>
                   {label} · {dimension.letter ?? 'X'}
+                </Text>
+                <Text fontSize={12} type={'secondary'}>
+                  {t(CLARITY_KEYS[dimension.clarity])}
                 </Text>
               </button>
             );

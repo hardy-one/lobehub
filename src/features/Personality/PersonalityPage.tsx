@@ -113,7 +113,11 @@ const PersonalityPage = () => {
                 <ViewTabs value={view} onChange={setView} />
                 {view === 'mbti' ? (
                   <>
-                    <MbtiView document={profile.document} onSelect={setSelection} />
+                    <MbtiView
+                      document={profile.document}
+                      metadataState={profile.metadataState}
+                      onSelect={setSelection}
+                    />
                   </>
                 ) : (
                   <BigFiveView document={profile.document} onSelect={setSelection} />

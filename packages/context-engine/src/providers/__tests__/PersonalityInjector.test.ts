@@ -194,9 +194,9 @@ describe('X rendering samples', () => {
     const block = mbtiBlock('ISXJ');
 
     expect(block).not.toContain(MBTI_TYPE_DESCRIPTIONS.ISTJ.en);
-    expect(block).toContain('- TF: 未判定');
+    expect(block).toContain('- TF: Undetermined');
     expect(block).toContain('  1. Si —');
-    expect(block).toContain('  2. 待定：Te or Fe');
+    expect(block).toContain('  2. Undetermined: Te or Fe');
     expect(block).not.toContain('  3. ');
     expect(block).not.toMatch(/strength \d/);
     writeSample('X2-partial-ISXJ.txt', block);
@@ -205,14 +205,53 @@ describe('X rendering samples', () => {
   it('renders an all-X type without a function stack or letters explained', () => {
     const block = mbtiBlock('XXXX');
 
-    expect(block).toContain('- EI: 未判定');
-    expect(block).toContain('- SN: 未判定');
-    expect(block).toContain('- TF: 未判定');
-    expect(block).toContain('- JP: 未判定');
+    expect(block).toContain('- EI: Undetermined');
+    expect(block).toContain('- SN: Undetermined');
+    expect(block).toContain('- TF: Undetermined');
+    expect(block).toContain('- JP: Undetermined');
     expect(block).toContain('no dimension determined');
     expect(block).not.toContain('- Function stack:');
     expect(block).not.toMatch(/strength \d/);
     writeSample('X3-all-XXXX.txt', block);
+  });
+});
+
+describe('dimension clarity rendering', () => {
+  const renderJudgement = (clarity: 'clear' | 'weak' | 'undetermined', lean = 'I'): string => {
+    const document = createDocument({
+      mbti: {
+        type: 'ISTJ' as PersonalityMbtiType,
+        dimensions: [
+          { clarity, dimension: 'EI', evidence: [], lean },
+          { clarity, dimension: 'SN', evidence: [], lean: 'S' },
+          { clarity, dimension: 'TF', evidence: [], lean: 'T' },
+          { clarity, dimension: 'JP', evidence: [], lean: 'J' },
+        ],
+      },
+    });
+    const content = renderPersonalityInjection(createProfile({ document }))!.content;
+    return content.split('\n').find((line) => line.startsWith('- EI:'))!;
+  };
+
+  it('renders clear dimensions with no modifier', () => {
+    expect(renderJudgement('clear')).toBe('- EI: I — Introversion');
+  });
+
+  it('marks weakly evidenced dimensions', () => {
+    expect(renderJudgement('weak')).toBe('- EI: I — Introversion (weak evidence)');
+    expect(renderJudgement('weak', 'E')).toBe('- EI: E — Extraversion (weak evidence)');
+  });
+
+  it('renders undetermined dimensions without claiming a pole', () => {
+    expect(renderJudgement('undetermined', 'undetermined')).toBe('- EI: Undetermined');
+    expect(renderJudgement('undetermined')).toBe('- EI: Undetermined');
+  });
+  it('keeps X type behaviour: full / determined-only / hidden', () => {
+    expect(mbtiBlock('ISTJ')).toContain('- Function stack:');
+    const partial = mbtiBlock('ISXJ');
+    expect(partial).toContain('  1. Si —');
+    expect(partial).not.toContain('  3. ');
+    expect(mbtiBlock('XXXX')).not.toContain('- Function stack:');
   });
 });
 

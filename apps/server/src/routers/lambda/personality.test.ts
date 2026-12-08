@@ -82,7 +82,61 @@ describe('personalityRouter', () => {
   it('returns the current profile with its complete document', async () => {
     mocks.getProfile.mockResolvedValue(profileFixture);
 
-    await expect((await caller()).getProfile()).resolves.toEqual({ profile: profileFixture });
+    await expect((await caller()).getProfile()).resolves.toEqual({
+      profile: { ...profileFixture, metadataState: { pending: {}, typeSwitch: null } },
+    });
+  });
+
+  it('exposes pending and typeSwitch from profile metadata without changing the source', async () => {
+    const pending = { TF: { lean: 'F', rounds: 1 } };
+    const typeSwitch = {
+      applied: true,
+      dimension: 'EI',
+      from: 'I',
+      reason: '2 consecutive clear rounds report E',
+      to: 'E',
+    };
+    mocks.getProfile.mockResolvedValue({
+      ...profileFixture,
+      metadata: { ...profileFixture.metadata, pending, typeSwitch },
+    });
+
+    await expect((await caller()).getProfile()).resolves.toEqual({
+      profile: {
+        ...profileFixture,
+        metadata: { ...profileFixture.metadata, pending, typeSwitch },
+        metadataState: { pending, typeSwitch },
+      },
+    });
+  });
+
+  it('returns empty metadata state when pending and typeSwitch are missing', async () => {
+    mocks.getProfile.mockResolvedValue(profileFixture);
+
+    await expect((await caller()).getProfile()).resolves.toEqual({
+      profile: { ...profileFixture, metadataState: { pending: {}, typeSwitch: null } },
+    });
+  });
+
+  it('ignores malformed pending and typeSwitch values in older metadata', async () => {
+    mocks.getProfile.mockResolvedValue({
+      ...profileFixture,
+      metadata: {
+        pending: { TF: { lean: 'F' }, EI: { lean: 'E', rounds: 1 } },
+        typeSwitch: { dimension: 'TF', from: 'T', to: 'F' },
+      },
+    });
+
+    await expect((await caller()).getProfile()).resolves.toEqual({
+      profile: {
+        ...profileFixture,
+        metadata: {
+          pending: { TF: { lean: 'F' }, EI: { lean: 'E', rounds: 1 } },
+          typeSwitch: { dimension: 'TF', from: 'T', to: 'F' },
+        },
+        metadataState: { pending: { EI: { lean: 'E', rounds: 1 } }, typeSwitch: null },
+      },
+    });
   });
 
   it('passes the paging input through and returns items with a next cursor', async () => {
@@ -134,11 +188,51 @@ describe('personalityRouter', () => {
     };
     mocks.getHistoryDetail.mockResolvedValueOnce(item);
 
-    await expect((await caller()).getHistoryDetail({ id: 'history-1' })).resolves.toEqual({ item });
+    await expect((await caller()).getHistoryDetail({ id: 'history-1' })).resolves.toEqual({
+      item: { ...item, metadataState: { pending: {}, typeSwitch: null } },
+    });
 
     mocks.getHistoryDetail.mockResolvedValueOnce(undefined);
     await expect((await caller()).getHistoryDetail({ id: 'missing' })).rejects.toMatchObject({
       code: 'NOT_FOUND',
+    });
+  });
+
+  it('exposes pending and typeSwitch for a history detail and defaults them when absent', async () => {
+    const item = {
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      diff: [],
+      document: { conclusion: 'v1' },
+      editedBy: 'agent',
+      id: 'history-1',
+      memoryIds: ['memory-1'],
+      metadata: {
+        pending: { SN: { lean: 'N', rounds: 1 } },
+        typeSwitch: {
+          applied: true,
+          dimension: 'SN',
+          from: 'S',
+          reason: '2 consecutive clear rounds report N',
+          to: 'N',
+        },
+      },
+      nextVersion: 1,
+      previousVersion: null,
+      reasoning: 'initial',
+      sourceIds: ['source-1'],
+    };
+    mocks.getHistoryDetail.mockResolvedValueOnce(item);
+
+    const pending = { SN: { lean: 'N', rounds: 1 } };
+    const typeSwitch = item.metadata.typeSwitch;
+    await expect((await caller()).getHistoryDetail({ id: 'history-1' })).resolves.toEqual({
+      item: { ...item, metadataState: { pending, typeSwitch } },
+    });
+
+    const legacy = { ...item, metadata: { model: 'test-model' } };
+    mocks.getHistoryDetail.mockResolvedValueOnce(legacy);
+    await expect((await caller()).getHistoryDetail({ id: 'history-2' })).resolves.toEqual({
+      item: { ...legacy, metadataState: { pending: {}, typeSwitch: null } },
     });
   });
 

@@ -4,6 +4,7 @@ import type {
   PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
+  PersonalityDimensionClarity,
 } from '@lobechat/types';
 
 import type { MbtiDimensionKey } from './model';
@@ -85,6 +86,19 @@ export const DIMENSION_KEYS = {
   SN: 'personality.dimension.SN',
   TF: 'personality.dimension.TF',
 } as const satisfies Record<MbtiDimensionKey, string>;
+
+export const DIMENSION_POLE_KEYS = {
+  EI: 'personality.dimension.poles.EI',
+  JP: 'personality.dimension.poles.JP',
+  SN: 'personality.dimension.poles.SN',
+  TF: 'personality.dimension.poles.TF',
+} as const satisfies Record<MbtiDimensionKey, string>;
+
+export const CLARITY_KEYS = {
+  clear: 'personality.clarity.clear',
+  undetermined: 'personality.clarity.undetermined',
+  weak: 'personality.clarity.weak',
+} as const satisfies Record<PersonalityDimensionClarity, string>;
 
 export const POLE_KEYS = {
   E: 'personality.pole.E',

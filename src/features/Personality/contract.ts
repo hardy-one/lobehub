@@ -18,10 +18,24 @@ import type { UserPersonalityDocument, UserPersonalityProfileDiff } from '@lobec
 export interface PersonalityProfileView {
   document: UserPersonalityDocument;
   metadata: Record<string, unknown> | null;
+  metadataState: PersonalityMetadataState;
   state: string | null;
   updatedAt: Date;
   userId: string | null;
   version: number;
+}
+
+export interface PersonalityMetadataState {
+  /** Dimensions waiting for a second consistent round, keyed by dimension id. */
+  pending: Record<string, { lean: string; rounds: number }>;
+  /** The most recent letter change, or null when no letter moved. */
+  typeSwitch: {
+    applied: boolean;
+    dimension: string;
+    from: string;
+    reason: string;
+    to: string;
+  } | null;
 }
 
 export interface PersonalityProfileResponse {
@@ -44,6 +58,7 @@ export interface PersonalityHistoryDetail extends PersonalityHistoryItem {
   /** Memories behind this revision; always an array on the wire. */
   memoryIds: string[];
   metadata: Record<string, unknown> | null;
+  metadataState: PersonalityMetadataState;
   reasoning: string | null;
 }
 

@@ -40,6 +40,63 @@ const historyDetailInput = z.object({ id: z.string().trim().min(1).max(255) }).s
 
 const rollbackInput = z.object({ toVersion: z.number().int().positive() }).strict();
 
+type Metadata = Record<string, unknown> | null;
+type Pending = Record<string, { lean: string; rounds: number }>;
+type TypeSwitch = {
+  applied: boolean;
+  dimension: string;
+  from: string;
+  reason: string;
+  to: string;
+};
+
+export interface PersonalityMetadataView {
+  pending: Pending;
+  typeSwitch: TypeSwitch | null;
+}
+
+/**
+ * Read-only view of the two extraction states the page needs. A JSONB metadata
+ * bag written by an older build (or by hand) can be missing either field, so
+ * drop malformed values instead of throwing inside a profile read.
+ */
+export const readPersonalityMetadataView = (metadata: Metadata): PersonalityMetadataView => {
+  const pending: Pending = {};
+  const source = metadata?.pending;
+
+  if (source && typeof source === 'object' && !Array.isArray(source)) {
+    for (const [dimension, value] of Object.entries(source as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      const { lean, rounds } = value as { lean?: unknown; rounds?: unknown };
+      if (typeof lean === 'string' && typeof rounds === 'number' && Number.isInteger(rounds)) {
+        pending[dimension] = { lean, rounds };
+      }
+    }
+  }
+
+  const rawSwitch = metadata?.typeSwitch;
+  let typeSwitch: TypeSwitch | null = null;
+  if (rawSwitch && typeof rawSwitch === 'object' && !Array.isArray(rawSwitch)) {
+    const candidate = rawSwitch as Record<string, unknown>;
+    if (
+      typeof candidate.dimension === 'string' &&
+      typeof candidate.from === 'string' &&
+      typeof candidate.to === 'string' &&
+      typeof candidate.reason === 'string'
+    ) {
+      typeSwitch = {
+        applied: candidate.applied === true,
+        dimension: candidate.dimension,
+        from: candidate.from,
+        reason: candidate.reason,
+        to: candidate.to,
+      };
+    }
+  }
+
+  return { pending, typeSwitch };
+};
+
 export const personalityRouter = router({
   getHistoryDetail: personalityProcedure.input(historyDetailInput).query(async ({ ctx, input }) => {
     const item = await ctx.personalityModel.getHistoryDetail(input.id);
@@ -48,13 +105,19 @@ export const personalityRouter = router({
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Personality history was not found' });
     }
 
-    return { item };
+    return {
+      item: { ...item, metadataState: readPersonalityMetadataView(item.metadata) },
+    };
   }),
 
   getProfile: personalityProcedure.query(async ({ ctx }) => {
     const profile = await ctx.personalityModel.getProfile();
 
-    return { profile: profile ?? null };
+    return {
+      profile: profile
+        ? { ...profile, metadataState: readPersonalityMetadataView(profile.metadata) }
+        : null,
+    };
   }),
 
   listHistory: personalityProcedure.input(historyInput).query(async ({ ctx, input }) => {

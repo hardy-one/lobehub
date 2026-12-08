@@ -162,6 +162,7 @@
   "personality.dimension.JP": "Lifestyle",
   "personality.dimension.SN": "Information",
   "personality.dimension.TF": "Decisions",
+  "personality.dimension.undetermined": "Undetermined",
   "personality.domain.A": "Agreeableness",
   "personality.domain.C": "Conscientiousness",
   "personality.domain.E": "Extraversion",

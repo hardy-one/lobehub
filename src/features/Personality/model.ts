@@ -1,4 +1,5 @@
 import {
+  dimensionsFromLegacyType,
   type LocalizedText,
   PERSONALITY_ASPECT_FACETS,
   PERSONALITY_BIG_FIVE_ASPECTS,
@@ -47,16 +48,30 @@ const isPole = (key: MbtiDimensionKey, letter: string | undefined): letter is Mb
   letter !== undefined && (DIMENSION_POLES[key] as string[]).includes(letter);
 
 /**
+ * The four dimension judgements a document actually carries. Documents captured before the
+ * per-dimension contract have no `dimensions` array; their four-letter type is rebuilt through the
+ * shared fallback so UI and extractor agree on what an old revision meant.
+ */
+export const getDimensionJudgements = (
+  document: UserPersonalityDocument,
+): UserPersonalityDocument['mbti']['dimensions'] =>
+  document.mbti.dimensions && document.mbti.dimensions.length > 0
+    ? document.mbti.dimensions
+    : dimensionsFromLegacyType(document.mbti.type).map((judgement) => ({
+        ...judgement,
+        evidence: [],
+      }));
+
+/**
  * One tile per dichotomy: the letter the stored type carries and the clarity of the judgement
- * behind it. The letters come from `document.mbti.dimensions`, because the stored type is assembled
- * from them; the page never re-derives a share or a percentage, since an extraction round reports a
- * judgement rather than a measured quantity.
+ * behind it. The letters come from the stored judgements, or the shared legacy fallback; the page
+ * never re-derives a share or a percentage, since an extraction round reports a judgement.
  */
 export const getMbtiDimensions = (
   document: UserPersonalityDocument,
 ): Record<MbtiDimensionKey, MbtiDimension> => {
   const judgements = new Map(
-    (document.mbti.dimensions ?? []).map((judgement) => [judgement.dimension, judgement]),
+    getDimensionJudgements(document).map((judgement) => [judgement.dimension, judgement]),
   );
 
   const read = (key: MbtiDimensionKey): MbtiDimension => {
@@ -167,7 +182,7 @@ export const getTraitEvidence = (
       };
     }
     case 'dimension': {
-      const judgement = (document.mbti.dimensions ?? []).find(
+      const judgement = getDimensionJudgements(document).find(
         (item) => item.dimension === selection.id,
       );
       return {

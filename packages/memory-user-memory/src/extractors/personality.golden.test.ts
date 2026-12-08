@@ -411,6 +411,38 @@ describe('personality extraction v3', () => {
     );
   });
 
+  it('carries MBTI from the four-letter type when a legacy previous document has no dimensions', async () => {
+    const previous = previousProfile();
+    const legacy = structuredClone(previous) as UserPersonalityDocument & {
+      mbti: { dimensions?: unknown; cognitiveFunctions?: unknown };
+    };
+    // A document written before the dimension contract has only `type` and `cognitiveFunctions`.
+    delete legacy.mbti.dimensions;
+    legacy.mbti.cognitiveFunctions = [
+      {
+        evidence: previous.bigFive.facets[0].evidence.map((item) => ({
+          ...item,
+          traitRef: 'mbti.cognitiveFunctions.Ni',
+        })),
+      },
+    ];
+
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput({ score: () => 70 }),
+      mbti: () => dimensionsOutput({ evidence: 'empty' }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: legacy as UserPersonalityDocument,
+    });
+
+    expect(result.sources).toEqual({ bigFive: 'fresh', mbti: 'carried-over' });
+    expect(result.document.mbti.type).toBe('INTJ');
+    expect(result.document.mbti.dimensions.map((item) => item.lean)).toEqual(['I', 'N', 'T', 'J']);
+    expect(result.document.mbti.dimensions.every((item) => item.clarity === 'weak')).toBe(true);
+  });
+
   it('aborts when both measurement paths fail even with a previous profile', async () => {
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput({ evidence: 'empty' }),

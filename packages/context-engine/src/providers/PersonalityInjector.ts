@@ -2,12 +2,18 @@ import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
   BIG_FIVE_FACET_LABELS,
+  COGNITIVE_FUNCTION_DESCRIPTIONS,
+  dimensionsFromLegacyType,
   MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_FACETS,
-  PERSONALITY_DIMENSION_POLES,
+  PERSONALITY_COGNITIVE_FUNCTIONS,
+  PERSONALITY_DIMENSION_KEYS,
   PERSONALITY_FACET_DOMAINS,
+  PERSONALITY_UNDETERMINED_LEAN,
+  PERSONALITY_UNKNOWN_MBTI_LETTER,
   type PersonalityBigFiveDomain,
   type PersonalityBigFiveDomainLevel,
+  type PersonalityCognitiveFunction,
   type PersonalityMbtiTypeName,
   type UserPersonalityDocument,
 } from '@lobechat/types';
@@ -25,6 +31,68 @@ const BIG_FIVE_DOMAIN_LABELS = {
 
 /** Rendering order of the five domains, matching the injected facet groups. */
 const BIG_FIVE_DOMAIN_ORDER: readonly PersonalityBigFiveDomain[] = ['O', 'C', 'E', 'A', 'N'];
+
+/** Canonical function order for a fully determined type; rendering only, no strength is read. */
+const TYPE_STACKS: Record<string, readonly PersonalityCognitiveFunction[]> = {
+  ENFJ: ['Fe', 'Ni', 'Se', 'Ti', 'Fi', 'Ne', 'Si', 'Te'],
+  ENFP: ['Ne', 'Fi', 'Te', 'Si', 'Ni', 'Fe', 'Ti', 'Se'],
+  ENTJ: ['Te', 'Ni', 'Se', 'Fi', 'Ti', 'Ne', 'Si', 'Fe'],
+  ENTP: ['Ne', 'Ti', 'Fe', 'Si', 'Ni', 'Te', 'Fi', 'Se'],
+  ESFJ: ['Fe', 'Si', 'Ne', 'Ti', 'Fi', 'Se', 'Ni', 'Te'],
+  ESFP: ['Se', 'Fi', 'Te', 'Ni', 'Si', 'Fe', 'Ti', 'Ne'],
+  ESTJ: ['Te', 'Si', 'Ne', 'Fi', 'Ti', 'Se', 'Ni', 'Fe'],
+  ESTP: ['Se', 'Ti', 'Fe', 'Ni', 'Si', 'Te', 'Fi', 'Ne'],
+  INFJ: ['Ni', 'Fe', 'Ti', 'Se', 'Ne', 'Fi', 'Te', 'Si'],
+  INFP: ['Fi', 'Ne', 'Si', 'Te', 'Fe', 'Ni', 'Se', 'Ti'],
+  INTJ: ['Ni', 'Te', 'Fi', 'Se', 'Ne', 'Ti', 'Fe', 'Si'],
+  INTP: ['Ti', 'Ne', 'Si', 'Fe', 'Te', 'Ni', 'Se', 'Fi'],
+  ISFJ: ['Si', 'Fe', 'Ti', 'Ne', 'Se', 'Fi', 'Te', 'Ni'],
+  ISFP: ['Fi', 'Se', 'Ni', 'Te', 'Fe', 'Si', 'Ne', 'Ti'],
+  ISTJ: ['Si', 'Te', 'Fi', 'Ne', 'Se', 'Ti', 'Fe', 'Ni'],
+  ISTP: ['Ti', 'Se', 'Ni', 'Fe', 'Te', 'Si', 'Ne', 'Fi'],
+};
+
+/**
+ * Positions every completion of `type` agrees on. An `X` leaves its pole open; where completions
+ * disagree we stop and name the alternatives instead of claiming a function that was not decided.
+ */
+const determinedFunctionStack = (
+  type: string,
+): {
+  alternatives?: PersonalityCognitiveFunction[];
+  positions: PersonalityFunctionPositionView[];
+} => {
+  const completions = Object.keys(TYPE_STACKS).filter((name) =>
+    PERSONALITY_DIMENSION_KEYS.every(
+      (dimension, index) =>
+        type[index] === PERSONALITY_UNKNOWN_MBTI_LETTER || name[index] === type[index],
+    ),
+  );
+  const stacks = completions.map((name) => TYPE_STACKS[name]);
+  const positions: PersonalityFunctionPositionView[] = [];
+
+  for (let index = 0; index < 8; index += 1) {
+    const candidates = [...new Set(stacks.map((stack) => stack[index]).filter(Boolean))].sort(
+      (a, b) =>
+        PERSONALITY_COGNITIVE_FUNCTIONS.indexOf(a as PersonalityCognitiveFunction) -
+        PERSONALITY_COGNITIVE_FUNCTIONS.indexOf(b as PersonalityCognitiveFunction),
+    );
+    if (candidates.length !== 1) {
+      return { alternatives: candidates, positions };
+    }
+    positions.push({
+      function: candidates[0] as PersonalityCognitiveFunction,
+      position: index + 1,
+    });
+  }
+
+  return { positions };
+};
+
+interface PersonalityFunctionPositionView {
+  function: PersonalityCognitiveFunction;
+  position: number;
+}
 
 export interface UserPersonalityInjectionSnapshot {
   capturedAt: Date | number | string;
@@ -84,36 +152,66 @@ const renderSourceSection = (profile: UserPersonalityInjectionSnapshot): string 
     'This is a historical personality snapshot captured at the time and version above. It can age; use it as background, not as live state.',
   ].join('\n');
 
-/** The four judgement lines are the dimension-level facts the extractor now stores. */
+/** The dimension letter reads as a plain label; `undetermined` is not a pole and says so. */
+const DIMENSION_LEAN_LABELS: Record<string, string> = {
+  E: 'Extraversion',
+  F: 'Feeling',
+  I: 'Introversion',
+  J: 'Judging',
+  N: 'Intuition',
+  P: 'Perceiving',
+  S: 'Sensing',
+  T: 'Thinking',
+  [PERSONALITY_UNDETERMINED_LEAN]: '未判定',
+};
+
+/** Renders the MBTI facts without any function strength: order, name and one explanation line. */
 const renderMbtiSection = (document: UserPersonalityDocument): string => {
-  const description = readTypeDescription(document.mbti.type);
-  const lines = ['## MBTI', `- Type: ${document.mbti.type}`];
+  const type = document.mbti.type;
+  const hasUnknown = type.includes(PERSONALITY_UNKNOWN_MBTI_LETTER);
+  const lines = ['## MBTI', `- Type: ${type}`];
 
-  if (description) lines.push(`- Description: ${description}`);
-
-  // Older profiles carry only a four-letter type; read its letters as dimension judgements
-  // instead of crashing or dropping the MBTI section for a stored revision we can still describe.
-  const fallback = (['EI', 'SN', 'TF', 'JP'] as const).map((key, index) => {
-    const pole = PERSONALITY_DIMENSION_POLES[key];
-    const letter = document.mbti.type[index];
-
-    return {
-      clarity: pole.includes(letter) ? ('weak' as const) : ('undetermined' as const),
-      dimension: key,
-      lean: pole.includes(letter) ? letter : 'undetermined',
-    };
-  });
+  const fallback = dimensionsFromLegacyType(type);
   const judgements = new Map(
     (document.mbti.dimensions ?? fallback).map((item) => [item.dimension, item]),
   );
-  for (const key of ['EI', 'SN', 'TF', 'JP'] as const) {
-    const judgement = judgements.get(key);
+  const decided: string[] = [];
+  const open: string[] = [];
+
+  for (const dimension of PERSONALITY_DIMENSION_KEYS) {
+    const judgement = judgements.get(dimension);
     if (!judgement) continue;
-    const poles = PERSONALITY_DIMENSION_POLES[key];
-    const position = poles.indexOf(judgement.lean);
+    const label = DIMENSION_LEAN_LABELS[judgement.lean] ?? '未判定';
     lines.push(
-      `- ${key}: ${position === -1 ? 'undetermined' : judgement.lean} — ${judgement.clarity} (${poles[0]} / ${poles[1]})`,
+      judgement.lean === PERSONALITY_UNDETERMINED_LEAN
+        ? `- ${dimension}: 未判定`
+        : `- ${dimension}: ${judgement.lean} — ${label}`,
     );
+    if (judgement.lean === PERSONALITY_UNDETERMINED_LEAN) open.push(dimension);
+    else decided.push(`${dimension}=${judgement.lean}`);
+  }
+
+  // A type with X is not one of the sixteen: describe only what is actually determined.
+  if (hasUnknown) {
+    lines.push(
+      `- Description: ${decided.length > 0 ? decided.join(', ') : 'no dimension determined'}; undetermined: ${open.join(', ') || 'none'}.`,
+    );
+  } else {
+    const description = readTypeDescription(type);
+    if (description) lines.push(`- Description: ${description}`);
+  }
+
+  const { alternatives, positions } = determinedFunctionStack(type);
+  if (positions.length > 0) {
+    lines.push('- Function stack:');
+    for (const item of positions) {
+      lines.push(
+        `  ${item.position}. ${item.function} — ${COGNITIVE_FUNCTION_DESCRIPTIONS[item.function].en}`,
+      );
+    }
+    if (alternatives && alternatives.length > 1) {
+      lines.push(`  ${positions.length + 1}. 待定：${alternatives.join(' or ')}`);
+    }
   }
 
   return lines.join('\n');

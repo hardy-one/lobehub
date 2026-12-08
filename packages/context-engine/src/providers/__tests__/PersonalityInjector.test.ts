@@ -1,6 +1,10 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
   BIG_FIVE_DOMAIN_DESCRIPTIONS,
+  dimensionsFromLegacyType,
   MBTI_TYPE_DESCRIPTIONS,
   type PersonalityBigFiveFacet,
   type PersonalityMbtiType,
@@ -148,6 +152,70 @@ const messageText = (content: unknown): string => {
 const facetLines = (content: string): string[] =>
   content.split('\n').filter((line) => /^ {2}\S.*: \d+$/.test(line));
 
+/** X render samples are written when a delivery directory is provided. */
+const evidenceDir = process.env.LOBE505_EVIDENCE_DIR;
+const writeSample = (name: string, content: string) => {
+  if (!evidenceDir) return;
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(path.join(evidenceDir, name), content);
+};
+
+const mbtiBlock = (type: PersonalityMbtiType): string => {
+  const document = createDocument({
+    conclusion: 'A calm, methodical operator.',
+    mbti: {
+      type,
+      dimensions: dimensionsFromLegacyType(type).map((judgement) => ({
+        ...judgement,
+        evidence: [],
+      })),
+    },
+  });
+  const content = renderPersonalityInjection({
+    capturedAt: new Date('2026-11-21T08:30:00.000Z'),
+    document,
+    version: 3,
+  })!.content;
+
+  return content.slice(content.indexOf('## MBTI'), content.indexOf('## Big Five')).trim();
+};
+
+describe('X rendering samples', () => {
+  it('renders a complete type with eight functions and its 16-type description', () => {
+    const block = mbtiBlock('ISTJ');
+
+    expect(block).toContain(MBTI_TYPE_DESCRIPTIONS.ISTJ.en);
+    expect(block.match(/^\s+\d\. /gm)).toHaveLength(8);
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X1-complete-ISTJ.txt', block);
+  });
+
+  it('renders a partial X type only up to the determined function, with a pending branch', () => {
+    const block = mbtiBlock('ISXJ');
+
+    expect(block).not.toContain(MBTI_TYPE_DESCRIPTIONS.ISTJ.en);
+    expect(block).toContain('- TF: 未判定');
+    expect(block).toContain('  1. Si —');
+    expect(block).toContain('  2. 待定：Te or Fe');
+    expect(block).not.toContain('  3. ');
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X2-partial-ISXJ.txt', block);
+  });
+
+  it('renders an all-X type without a function stack or letters explained', () => {
+    const block = mbtiBlock('XXXX');
+
+    expect(block).toContain('- EI: 未判定');
+    expect(block).toContain('- SN: 未判定');
+    expect(block).toContain('- TF: 未判定');
+    expect(block).toContain('- JP: 未判定');
+    expect(block).toContain('no dimension determined');
+    expect(block).not.toContain('- Function stack:');
+    expect(block).not.toMatch(/strength \d/);
+    writeSample('X3-all-XXXX.txt', block);
+  });
+});
+
 describe('personality profile rendering', () => {
   it('renders the v3 template: source, MBTI, five domains, thirty facets and the conclusion', () => {
     const rendered = renderPersonalityInjection(createProfile());
@@ -166,10 +234,12 @@ describe('personality profile rendering', () => {
     // MBTI: the type, its English description, then the four dimension judgements.
     expect(content).toContain('- Type: ESTJ');
     expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ.en);
-    expect(content).toContain('- EI: E — clear (E / I)');
-    expect(content).toContain('- SN: S — clear (S / N)');
-    expect(content).toContain('- TF: T — clear (T / F)');
-    expect(content).toContain('- JP: J — clear (J / P)');
+    expect(content).toContain('- EI: E — Extraversion');
+    expect(content).toContain('- SN: S — Sensing');
+    expect(content).toContain('- TF: T — Thinking');
+    expect(content).toContain('- JP: J — Judging');
+    expect(content).toContain('- Function stack:');
+    expect(content).not.toMatch(/strength \d/);
 
     // Big Five: score / 100 — band — description, one line per domain.
     expect(content).toContain(

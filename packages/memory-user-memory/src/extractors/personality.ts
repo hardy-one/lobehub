@@ -36,11 +36,12 @@ import {
   parseUserPersonalityDocument,
   type PersonalityInputIds,
 } from '../schemas/personality';
-import type {
-  PersonalityDimensionPending,
-  PersonalityDimensionSwitch,
+import {
+  dimensionsFromLegacyType,
+  type PersonalityDimensionPending,
+  type PersonalityDimensionSwitch,
+  resolveTypeFromDimensions,
 } from '../schemas/personalityStack';
-import { resolveTypeFromDimensions } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
@@ -341,12 +342,10 @@ const carriedFacets = (document: UserPersonalityDocument): MeasuredFacet[] =>
   }));
 
 /**
- * Carries the previous document's dimension judgements verbatim, evidence included.
- *
- * A document extracted before per-dimension judgements existed carries only its four-letter type.
- * Those letters are the only per-dimension statement it holds, so they are read back as `weak`
- * judgements instead of being dropped: a carried-over round must not retire a stored letter just
- * because the previous revision is older than the judgement contract.
+ * A document extracted before per-dimension judgements existed carries only its four-letter type
+ * and eight cognitive-function assessments. The letters are read back as `weak` judgements and the
+ * old function evidence is attached to them, so a carried-over round neither retires a stored
+ * letter nor aborts for a missing per-dimension evidence array.
  */
 const carriedDimensions = (document: UserPersonalityDocument): MeasuredDimension[] => {
   const stored = document.mbti.dimensions ?? [];
@@ -360,20 +359,25 @@ const carriedDimensions = (document: UserPersonalityDocument): MeasuredDimension
     }));
   }
 
-  return PERSONALITY_DIMENSION_KEYS.map((dimension, index): MeasuredDimension => {
-    const letter = document.mbti.type[index];
-    const lean =
-      letter && PERSONALITY_DIMENSION_POLES[dimension].includes(letter)
-        ? letter
-        : PERSONALITY_UNDETERMINED_LEAN;
+  const legacy = document.mbti as UserPersonalityDocument['mbti'] & {
+    cognitiveFunctions?: Array<{ evidence: UserPersonalityEvidence[] }>;
+  };
+  const legacyEvidence = (legacy.cognitiveFunctions ?? []).flatMap((assessment) =>
+    assessment.evidence.map((item) => ({ ...item })),
+  );
+  const judgements = dimensionsFromLegacyType(document.mbti.type);
 
-    return {
-      clarity: lean === PERSONALITY_UNDETERMINED_LEAN ? 'undetermined' : 'weak',
-      dimension,
-      evidence: [],
-      lean,
-    };
-  });
+  // Every old function quotation supported one of the four letters; the per-dimension path did not
+  // exist yet, so the reconstructed judgements share the round's quotations under their new refs.
+  return judgements.map((judgement) => ({
+    clarity: judgement.clarity,
+    dimension: judgement.dimension,
+    evidence: legacyEvidence.map((item) => ({
+      ...item,
+      traitRef: `mbti.dimensions.${judgement.dimension}`,
+    })),
+    lean: judgement.lean,
+  }));
 };
 
 /**

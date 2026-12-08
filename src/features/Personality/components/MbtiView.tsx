@@ -67,14 +67,13 @@ const MbtiView = ({ document, onSelect }: MbtiViewProps) => {
                   }}
                 >
                   <Text strong style={{ fontSize: 18 }}>
-                    {dimension.letter}
-                  </Text>
-                  <Text fontSize={12} type={'secondary'}>
-                    {dimension.clarity}
+                    {dimension.letter
+                      ? t(POLE_KEYS[dimension.letter])
+                      : t('personality.dimension.undetermined')}
                   </Text>
                 </div>
                 <Text fontSize={12} type={'secondary'}>
-                  {label} · {dimension.letter ? t(POLE_KEYS[dimension.letter]) : 'X'}
+                  {label} · {dimension.letter ?? 'X'}
                 </Text>
               </button>
             );

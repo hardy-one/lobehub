@@ -172,6 +172,24 @@ describe('Personality v3 views', () => {
     expect(container.textContent).not.toMatch(/step\s*II/i);
   });
 
+  it('renders a legacy document without dimensions from its type', () => {
+    const document = createFullDocument() as UserPersonalityDocument & {
+      mbti: { dimensions?: unknown };
+    };
+    delete document.mbti.dimensions;
+
+    const { container } = render(
+      <MbtiView document={document as UserPersonalityDocument} onSelect={vi.fn()} />,
+    );
+
+    expect(screen.getByText('INTJ')).toBeTruthy();
+    expect(container.textContent).toContain('personality.pole.I');
+    expect(container.textContent).toContain('personality.pole.N');
+    expect(container.textContent).toContain('personality.pole.T');
+    expect(container.textContent).toContain('personality.pole.J');
+    expect(container.textContent).not.toContain('weak');
+  });
+
   it('renders the Chinese copy when the interface language is zh-CN', () => {
     i18nMock.language = 'zh-CN';
     const document = createFullDocument();

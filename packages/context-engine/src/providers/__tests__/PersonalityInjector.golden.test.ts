@@ -84,11 +84,20 @@ This is a historical personality snapshot captured at the time and version above
 
 ## MBTI
 - Type: ISTJ
+- EI: I — Introversion
+- SN: S — Sensing
+- TF: T — Thinking
+- JP: J — Judging
 - Description: Si dominant, Te auxiliary. Relies on precedent and established norms; executes through validated procedure and holds detail consistency. Verifies facts before adopting an unproven approach. Needs time to absorb sudden change; under stress, falls back on routine.
-- EI: I — weak (E / I)
-- SN: S — weak (S / N)
-- TF: T — weak (T / F)
-- JP: J — weak (J / P)
+- Function stack:
+  1. Si — Judges by prior experience and internal reference. Prefers methods already validated; requires detail and consistency. Needs time to adapt to sudden change.
+  2. Te — Judges by external standards: data, rules, measurable results. Breaks goals into executable steps, tracks progress and priority. Low tolerance for redundant process and unclear requirements.
+  3. Fi — Judges by personal value and felt authenticity. Holds a clear internal standard for what matters to the self. Says little unprompted, holds firm when a value is touched.
+  4. Ne — Judges by possibility and association. Diverges from a single point into multiple directions and combinations. Low tolerance for the convergence and execution phase.
+  5. Se — Judges by concrete, present information. Reacts quickly to situational detail and change; prefers acting and adjusting over planning. Low tolerance for long-horizon abstract planning.
+  6. Ti — Judges by internal logical consistency. Defines terms before drawing conclusions. Sensitive to imprecise definition and gaps in reasoning; revises its own framework repeatedly.
+  7. Fe — Judges by group atmosphere and others' expectations. Manages relationships actively, tends to preserve surface harmony. Sensitive to conflict and disapproval; may suppress own needs to hold alignment.
+  8. Ni — Judges by long-term trajectory and underlying intent. Compresses information into a single sense of direction. Sensitive to scattered input and frequent interruption.
 
 ## Big Five
 - Openness (O): 67/100 — high — Prefers new information, abstract concept and cross-domain association; low tolerance for routine and repetition; weighs multiple possibilities.

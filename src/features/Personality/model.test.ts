@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ASPECT_FACETS,
+  getDimensionJudgements,
   getDomainFacets,
   getDomainLevel,
   getMbtiDimensions,
@@ -51,6 +52,41 @@ describe('getMbtiDimensions', () => {
     };
 
     expect(getMbtiDimensions(document).SN).toEqual({
+      clarity: 'undetermined',
+      letter: undefined,
+      poles: ['N', 'S'],
+    });
+  });
+});
+
+describe('legacy document without dimensions', () => {
+  const legacy = (type: PersonalityMbtiType): UserPersonalityDocument => {
+    const document = documentWith(type) as UserPersonalityDocument & {
+      mbti: { dimensions?: unknown };
+    };
+    delete document.mbti.dimensions;
+
+    return document;
+  };
+
+  it('rebuilds the four judgements from the stored type', () => {
+    const document = legacy('INTJ');
+
+    expect(getDimensionJudgements(document)).toEqual([
+      { clarity: 'weak', dimension: 'EI', evidence: [], lean: 'I' },
+      { clarity: 'weak', dimension: 'SN', evidence: [], lean: 'N' },
+      { clarity: 'weak', dimension: 'TF', evidence: [], lean: 'T' },
+      { clarity: 'weak', dimension: 'JP', evidence: [], lean: 'J' },
+    ]);
+    expect(getMbtiDimensions(document).EI).toEqual({
+      clarity: 'weak',
+      letter: 'I',
+      poles: ['E', 'I'],
+    });
+  });
+
+  it('keeps X undetermined instead of explaining a letter', () => {
+    expect(getMbtiDimensions(legacy('IXTJ')).SN).toEqual({
       clarity: 'undetermined',
       letter: undefined,
       poles: ['N', 'S'],

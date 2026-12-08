@@ -278,6 +278,8 @@ export const PERSONALITY_DIMENSION_SWITCH_ROUNDS = 2;
 /** A revision is too thin to keep a type once this many of the four dimensions are `X`. */
 export const PERSONALITY_INSUFFICIENT_UNKNOWN_DIMENSIONS = 3;
 
+/** Shared contract for rebuilding judgements from a legacy type; see `@lobechat/types`. */
+export { dimensionsFromLegacyType } from '@lobechat/types';
 const STACK_SIZE = 8;
 
 /**

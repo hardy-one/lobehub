@@ -162,6 +162,7 @@
   "personality.dimension.JP": "生活方式",
   "personality.dimension.SN": "信息偏好",
   "personality.dimension.TF": "决策方式",
+  "personality.dimension.undetermined": "未判定",
   "personality.domain.A": "宜人性",
   "personality.domain.C": "尽责性",
   "personality.domain.E": "外向性",

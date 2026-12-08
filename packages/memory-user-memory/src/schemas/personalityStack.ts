@@ -313,11 +313,11 @@ export interface PersonalityDimensionSwitch {
 export interface PersonalityDimensionResolution {
   /** The four dimensions after this round, in `PERSONALITY_DIMENSION_KEYS` order. */
   dimensions: PersonalityDimensionJudgement[];
-  /** `true` when at least `PERSONALITY_INSUFFICIENT_UNKNOWN_DIMENSIONS` dimensions stayed `X`. */
+  /** `true` when at least `PERSONALITY_INSUFFICIENT_UNKNOWN_DIMENSIONS` dimensions stayed genuinely undetermined. */
   insufficientDimensions: boolean;
   /** Carried-over candidates waiting for one more round. */
   pending: PersonalityDimensionPending;
-  /** The resolved four-letter type; `X` marks a dimension this round could not decide. */
+  /** The resolved four-letter type; `X` marks a dimension never determined before or this round. */
   type: string;
   /** `null` unless a letter actually changed this round. */
   typeSwitch: null | PersonalityDimensionSwitch;
@@ -372,7 +372,9 @@ const formatResolvedType = (dimensions: readonly PersonalityDimensionJudgement[]
  * Every dimension is decided on its own, first matching rule wins:
  *
  * 1. The round reports `lean: undetermined`, `clarity: undetermined`, or a lean that is no pole of
- *    that dimension → `X`. A round that says nothing must not keep a letter alive by itself.
+ *    that dimension → carry the stored letter as a `weak` judgement; only an `X` (or no previous
+ *    revision) stays `X`. A letter held this way is not a new determination: it does not count
+ *    towards `insufficientDimensions`, produce a `typeSwitch`, or change `pending`.
  * 2. `weak` with a stored letter → the stored letter is carried; a weak signal never moves one.
  * 3. `weak` with `X` or no previous revision → this round's letter is taken as is.
  * 4. `clear` and equal to the stored letter → confirmed.
@@ -419,14 +421,14 @@ export const resolveTypeFromDimensions = ({
 
     if (!decided) {
       if (storedIsLetter) {
-        changes.push({
+        resolved.push({ clarity: 'weak', dimension, lean: storedLetter as string });
+      } else {
+        resolved.push({
+          clarity: 'undetermined',
           dimension,
-          from: storedLetter as string,
-          reason: 'this round reported no lean for it.',
-          to: PERSONALITY_UNKNOWN_MBTI_LETTER,
+          lean: PERSONALITY_UNDETERMINED_LEAN,
         });
       }
-      resolved.push({ clarity: 'undetermined', dimension, lean: PERSONALITY_UNDETERMINED_LEAN });
       continue;
     }
 

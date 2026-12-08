@@ -36,7 +36,83 @@ const judgementOf = (
 
 describe('resolveTypeFromDimensions', () => {
   describe('the decision table', () => {
-    it('row 1 — an undetermined lean turns the dimension into X', () => {
+    it('carries a stored letter when the round reports undetermined for that dimension', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'I'],
+          ['SN', 'S'],
+          ['TF', 'undetermined'],
+          ['JP', 'J'],
+        ]),
+        previous: { type: 'ISTJ' },
+      });
+
+      expect(result.type).toBe('ISTJ');
+      expect(judgementOf(result.dimensions, 'TF')).toEqual({
+        clarity: 'weak',
+        dimension: 'TF',
+        lean: 'T',
+      });
+      expect(result.typeSwitch).toBeNull();
+      expect(result.pending).toEqual({});
+    });
+
+    it('keeps X when the first revision reports undetermined for a dimension', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'I'],
+          ['SN', 'S'],
+          ['TF', 'undetermined'],
+          ['JP', 'J'],
+        ]),
+        previous: null,
+      });
+
+      expect(result.type).toBe('ISXJ');
+      expect(judgementOf(result.dimensions, 'TF')).toEqual({
+        clarity: 'undetermined',
+        dimension: 'TF',
+        lean: 'undetermined',
+      });
+    });
+
+    it('keeps X when the previous revision also left that dimension X', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'I'],
+          ['SN', 'S'],
+          ['TF', 'undetermined'],
+          ['JP', 'J'],
+        ]),
+        previous: { type: 'ISXJ' },
+      });
+
+      expect(result.type).toBe('ISXJ');
+      expect(judgementOf(result.dimensions, 'TF')).toEqual({
+        clarity: 'undetermined',
+        dimension: 'TF',
+        lean: 'undetermined',
+      });
+    });
+
+    it('does not count carried letters as X or trigger the material floor', () => {
+      const result = resolveTypeFromDimensions({
+        dimensions: round([
+          ['EI', 'undetermined'],
+          ['SN', 'undetermined'],
+          ['TF', 'T'],
+          ['JP', 'undetermined'],
+        ]),
+        previous: { type: 'ISTJ' },
+      });
+
+      expect(result.type).toBe('ISTJ');
+      expect(result.dimensions.filter((item) => item.lean === 'X')).toHaveLength(0);
+      expect(result.insufficientDimensions).toBe(false);
+      expect(result.typeSwitch).toBeNull();
+    });
+
+    it('row 1 — an undetermined lean turns the dimension into X on a first revision', () => {
       const result = resolveTypeFromDimensions({
         dimensions: round([
           ['EI', 'undetermined'],
@@ -44,7 +120,7 @@ describe('resolveTypeFromDimensions', () => {
           ['TF', 'T'],
           ['JP', 'J'],
         ]),
-        previous: { type: 'ISTJ' },
+        previous: null,
       });
 
       expect(result.type).toBe('XSTJ');
@@ -53,7 +129,6 @@ describe('resolveTypeFromDimensions', () => {
         dimension: 'EI',
         lean: 'undetermined',
       });
-      expect(result.typeSwitch).toMatchObject({ from: 'I', to: 'X' });
     });
 
     it('row 1 — an undetermined clarity is no signal even when it names a pole', () => {
@@ -64,11 +139,10 @@ describe('resolveTypeFromDimensions', () => {
           ['TF', 'T'],
           ['JP', 'J'],
         ]),
-        previous: { type: 'ISTJ' },
+        previous: null,
       });
 
       expect(result.type).toBe('XSTJ');
-      expect(result.typeSwitch).toMatchObject({ from: 'I', to: 'X' });
     });
 
     it('row 2 — a weak signal carries the letter the previous revision stored', () => {
@@ -244,7 +318,7 @@ describe('resolveTypeFromDimensions', () => {
           ['TF', 'undetermined'],
           ['JP', 'J'],
         ]),
-        previous: { type: 'ISTJ' },
+        previous: null,
       });
 
       expect(result.type).toBe('XXXJ');
@@ -254,7 +328,7 @@ describe('resolveTypeFromDimensions', () => {
     it('flags a revision with four undetermined dimensions', () => {
       const result = resolveTypeFromDimensions({
         dimensions: four('XXXX', 'undetermined'),
-        previous: { type: 'ISTJ' },
+        previous: null,
       });
 
       expect(result.type).toBe('XXXX');
@@ -269,7 +343,7 @@ describe('resolveTypeFromDimensions', () => {
           ['TF', 'T'],
           ['JP', 'J'],
         ]),
-        previous: { type: 'ISTJ' },
+        previous: null,
       });
 
       expect(result.type).toBe('XXTJ');

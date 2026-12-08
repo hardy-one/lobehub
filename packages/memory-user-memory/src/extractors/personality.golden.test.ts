@@ -648,8 +648,10 @@ describe('personality stability rules', () => {
       }),
     });
 
-    const result = await extractorFor(runtime).structuredCall(options);
-
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: null,
+    });
     expect(result.insufficientDimensions).toBe(true);
     expect(result.document.mbti.type).toBe('IXXX');
     expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);

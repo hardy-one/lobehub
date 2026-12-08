@@ -225,6 +225,21 @@ describe('personality extraction v3 prompt contract', () => {
       'Begin every rationale with the exact token phrase `User says `',
     );
     expect(personalityConclusionPrompt).toContain('Do NOT restate specific numbers');
+    expect(personalityConclusionPrompt).toContain(
+      'An `X` in the four-letter `type` means that dimension is still undetermined',
+    );
+    expect(personalityConclusionPrompt).toContain(
+      'Do not write behavioural conclusions about an `X` dimension',
+    );
+    expect(personalityConclusionPrompt).toContain(
+      'Base conclusions only on the dimensions that are determined',
+    );
+    expect(
+      buildPersonalityConclusionPrompt({
+        bigFive: { aspects: [], domains: [], facets: [] },
+        mbti: { dimensions: [], type: 'ISXJ' },
+      }),
+    ).toContain('Treat any `X` in the four-letter `type` as undetermined');
     expect(personalityConclusionPrompt).not.toContain('200 tokens');
     expect(
       buildPersonalityConclusionPrompt({

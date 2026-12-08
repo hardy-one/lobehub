@@ -73,12 +73,29 @@ export interface PersonalityItemNames {
   facets: PersonalityBigFiveFacet[];
 }
 
+/**
+ * Facet-level carry-overs, keyed by the reason they happened. Both reasons share the same
+ * metadata field so a reader never has to reconcile two independent lists of inherited facets.
+ */
+export interface PersonalityFacetCarryOvers {
+  'no-evidence': PersonalityBigFiveFacet[];
+  'unattributed-evidence': PersonalityBigFiveFacet[];
+}
+
+/**
+ * Facets whose score comes from neither this round nor the previous revision: both lacked
+ * usable evidence, so the score sits at the unsupported midpoint.
+ */
+export interface PersonalityUnmeasuredFacets {
+  facets: PersonalityBigFiveFacet[];
+}
+
 export interface PersonalityExtractionOutcome {
   /**
-   * Per-item carry-overs inside an otherwise freshly measured half: the value came from the
-   * previous revision because this round measured no evidence for the item.
+   * Per-item carry-overs inside an otherwise freshly measured half, keyed by why this round's
+   * measurement could not support the facet. A wholly carried half is named by `sources` instead.
    */
-  carriedOver: PersonalityItemNames;
+  carriedOver: PersonalityFacetCarryOvers;
   /** The four resolved judgements behind `document.mbti.type`, `X` dimensions included. */
   dimensions: Array<{
     clarity: PersonalityDimensionClarity;
@@ -98,7 +115,7 @@ export interface PersonalityExtractionOutcome {
    * Items nothing measured: this round had no evidence for them and the previous revision had no
    * value to inherit, so they were written at the unsupported floor (50).
    */
-  unmeasured: PersonalityItemNames;
+  unmeasured: PersonalityUnmeasuredFacets;
 }
 
 /**
@@ -402,8 +419,9 @@ const hasEvidenceContent = (evidence: readonly UserPersonalityEvidence[]): boole
  * carried over instead of the score the model guessed. A facet with no previous revision to
  * inherit from is floored at `UNSUPPORTED_FACET_SCORE`.
  *
- * Runs on a freshly measured half, before attribution: attribution can strip evidence from an item
- * that had some, and that case keeps the current score with a lowered confidence.
+ * Runs on a freshly measured half, before attribution. Attribution can also strip every quotation
+ * from a facet that measured some; that case is carried over after attribution by
+ * `carryOverUnattributedFacets`.
  */
 const carryOverUnsupportedFacets = (
   fresh: MeasuredFacet[],
@@ -438,6 +456,46 @@ const carryOverUnsupportedFacets = (
   });
 
   return { carried, facets, floored };
+};
+
+/**
+ * Applies rule 1 again after attribution: when a facet's quotations were all rejected as not
+ * belonging to the user, the score is as unsupported as one the model wrote with no evidence.
+ * The previous revision's score and evidence (or the midpoint when there is no previous revision)
+ * replace it, and the affected facet is recorded under the `unattributed-evidence` metadata key.
+ */
+const carryOverUnattributedFacets = (
+  attributed: MeasuredFacet[],
+  previous: null | UserPersonalityDocument,
+  carriedOver: PersonalityFacetCarryOvers,
+  unmeasured: PersonalityUnmeasuredFacets,
+): MeasuredFacet[] => {
+  const byFacet = new Map(
+    (previous?.bigFive.facets ?? []).map((facet) => [facet.facet, facet] as const),
+  );
+
+  return attributed.map((item): MeasuredFacet => {
+    if (hasEvidenceContent(item.evidence)) return item;
+
+    const prior = byFacet.get(item.facet);
+    if (!prior) {
+      if (!unmeasured.facets.includes(item.facet)) {
+        carriedOver['unattributed-evidence'].push(item.facet);
+      }
+      return { ...item, score: UNSUPPORTED_FACET_SCORE };
+    }
+
+    if (!carriedOver['no-evidence'].includes(item.facet)) {
+      carriedOver['unattributed-evidence'].push(item.facet);
+    }
+
+    return {
+      confidence: prior.confidence,
+      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
+      facet: item.facet,
+      score: prior.score,
+    };
+  });
 };
 
 /**
@@ -584,17 +642,21 @@ const buildDocumentBase = (
  * previous revision and the ones nothing measured, which sat at the unsupported floor.
  */
 const describeCarriedOver = (
-  carriedOver: PersonalityItemNames,
-  unmeasured: PersonalityItemNames,
+  carriedOver: PersonalityFacetCarryOvers,
+  unmeasured: PersonalityUnmeasuredFacets,
 ): string => {
   const describe = ({ facets }: PersonalityItemNames): string | null =>
     facets.length > 0 ? `Big Five facets ${facets.join(', ')}` : null;
 
-  const carried = describe(carriedOver);
+  const noEvidence = describe({ facets: carriedOver['no-evidence'] });
+  const unattributed = describe({ facets: carriedOver['unattributed-evidence'] });
   const floored = describe(unmeasured);
   const sentences = [
-    carried
-      ? `Carried over from the previous revision because this round scored them without evidence: ${carried}.`
+    noEvidence
+      ? `Carried over from the previous revision because this round scored them without evidence: ${noEvidence}.`
+      : null,
+    unattributed
+      ? `Carried over from the previous revision because attribution removed all their evidence: ${unattributed}.`
       : null,
     floored
       ? `Neither this round nor the previous revision measured ${floored}, so they stay at the unsupported facet floor (50).`
@@ -879,8 +941,11 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    const carriedOver: PersonalityItemNames = { facets: [] };
-    const unmeasured: PersonalityItemNames = { facets: [] };
+    const carriedOver: PersonalityFacetCarryOvers = {
+      'no-evidence': [],
+      'unattributed-evidence': [],
+    };
+    const unmeasured: PersonalityUnmeasuredFacets = { facets: [] };
 
     let facets: MeasuredFacet[] | null;
     if (bigFive.ok) {
@@ -889,8 +954,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         previous,
       );
       facets = measured.facets;
-      carriedOver.facets = measured.carried;
-      unmeasured.facets = measured.floored;
+      carriedOver['no-evidence'] = measured.carried;
+      if (!previous) unmeasured.facets = measured.floored;
     } else {
       facets = previous ? carriedFacets(previous) : null;
     }
@@ -927,7 +992,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
           facets = carriedFacets(previous);
           sources.bigFive = 'carried-over';
           // The whole half now comes from the previous revision; `sources` already says so.
-          carriedOver.facets = [];
+          carriedOver['no-evidence'] = [];
+          carriedOver['unattributed-evidence'] = [];
           unmeasured.facets = [];
           recovered = true;
         }
@@ -960,6 +1026,13 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         );
       }
     }
+
+    attributed.facets = carryOverUnattributedFacets(
+      attributed.facets,
+      previous,
+      carriedOver,
+      unmeasured,
+    );
 
     const {
       document: documentBase,

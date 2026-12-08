@@ -518,6 +518,66 @@ describe('personality extraction v3', () => {
     expect(calls).toHaveLength(3);
   });
 
+  it('carries over the previous score when attribution removes a facet’s only quotation', async () => {
+    const previous = previousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => {
+        const output = bigFiveOutput();
+        output.facets[0]!.evidence = [
+          {
+            ...output.facets[0]!.evidence[0]!,
+            rationale: 'Assistant says the checking habit was shown in the reply.',
+          },
+        ];
+        output.facets[0]!.score = 91;
+        return output;
+      },
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    const stored = result.document.bigFive.facets.find((facet) => facet.facet === 'O1');
+    const inherited = previous.bigFive.facets.find((facet) => facet.facet === 'O1');
+
+    expect(stored?.score).toBe(inherited?.score);
+    expect(stored?.score).not.toBe(91);
+    expect(stored?.evidence[0]?.quote).toBe('previous quote for O1');
+    expect(result.carriedOver).toEqual({
+      'no-evidence': [],
+      'unattributed-evidence': ['O1'],
+    });
+  });
+
+  it('floors an unattributed facet at 50 when there is no previous revision', async () => {
+    const { runtime } = createRuntime({
+      bigFive: () => {
+        const output = bigFiveOutput();
+        output.facets[0]!.evidence = [
+          {
+            ...output.facets[0]!.evidence[0]!,
+            rationale: 'Assistant says the checking habit was shown in the reply.',
+          },
+        ];
+        output.facets[0]!.score = 91;
+        return output;
+      },
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall(options);
+
+    expect(result.document.bigFive.facets[0]?.score).toBe(50);
+    expect(result.carriedOver).toEqual({
+      'no-evidence': [],
+      'unattributed-evidence': ['O1'],
+    });
+    expect(result.unmeasured.facets).toEqual([]);
+  });
+
   it('falls back to the previous revision when a fresh path loses all attributed evidence', async () => {
     const previous = previousProfile();
     const { runtime, calls } = createRuntime({
@@ -537,6 +597,35 @@ describe('personality extraction v3', () => {
     expect(result.sources).toEqual({ bigFive: 'carried-over', mbti: 'fresh' });
     expect(result.document.bigFive.facets[0]?.score).toBe(previous.bigFive.facets[0]?.score);
     expect(result.document.bigFive.facets[0]?.evidence[0]?.quote).toBe('previous quote for O1');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('records post-attribution facet carry-over in the extracted metadata', async () => {
+    const previous = previousProfile();
+    const { runtime, calls } = createRuntime({
+      bigFive: () => {
+        const output = bigFiveOutput();
+        output.facets[0]!.evidence = [
+          {
+            ...output.facets[0]!.evidence[0]!,
+            rationale: 'Assistant says the checking habit was shown in the reply.',
+          },
+        ];
+        return output;
+      },
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    expect(result.carriedOver).toMatchObject({
+      'no-evidence': [],
+      'unattributed-evidence': ['O1'],
+    });
+    expect(result.reasoning).toContain('attribution removed all their evidence');
     expect(calls).toHaveLength(3);
   });
 
@@ -595,7 +684,10 @@ describe('personality stability rules', () => {
     expect(stored?.score).toBe(inherited?.score);
     expect(stored?.score).not.toBe(50);
     expect(stored?.evidence[0]?.quote).toBe('previous quote for O1');
-    expect(result.carriedOver.facets).toEqual(['O1']);
+    expect(result.carriedOver).toEqual({
+      'no-evidence': ['O1'],
+      'unattributed-evidence': [],
+    });
     // Only the one item came from the previous revision; this half was still measured.
     expect(result.sources.bigFive).toBe('fresh');
   });
@@ -614,7 +706,10 @@ describe('personality stability rules', () => {
     const result = await extractorFor(runtime).structuredCall(options);
 
     expect(result.document.bigFive.facets[0]?.score).toBe(50);
-    expect(result.carriedOver.facets).toEqual([]);
+    expect(result.carriedOver).toEqual({
+      'no-evidence': [],
+      'unattributed-evidence': [],
+    });
     expect(result.unmeasured.facets).toEqual(['O1']);
   });
 

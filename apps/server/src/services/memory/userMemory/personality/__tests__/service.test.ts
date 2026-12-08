@@ -95,7 +95,7 @@ const input = {
 const outcomeOf = (
   overrides: Partial<PersonalityExtractionOutcome> = {},
 ): PersonalityExtractionOutcome => ({
-  carriedOver: { facets: [] },
+  carriedOver: { 'no-evidence': [], 'unattributed-evidence': [] },
   dimensions: document.mbti.dimensions,
   document,
   insufficientDimensions: false,
@@ -370,7 +370,7 @@ describe('UserPersonalityExtractionService', () => {
 
     extractorHandler = async () =>
       outcomeOf({
-        carriedOver: { facets: ['O1'] },
+        carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
         typeSwitch,
         unmeasured: { facets: ['O2'] },
       });
@@ -386,12 +386,12 @@ describe('UserPersonalityExtractionService', () => {
 
     // Rule 1 and rule 2 both leave their decision readable after the round has finished.
     expect(profile?.metadata).toMatchObject({
-      carriedOver: { facets: ['O1'] },
+      carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
       typeSwitch,
       unmeasured: { facets: ['O2'] },
     });
     expect(history?.metadata).toMatchObject({
-      carriedOver: { facets: ['O1'] },
+      carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
       typeSwitch,
       unmeasured: { facets: ['O2'] },
     });

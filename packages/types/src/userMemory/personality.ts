@@ -76,6 +76,17 @@ export const PERSONALITY_DIMENSION_CLARITIES = [
   'undetermined',
 ] as const satisfies readonly PersonalityDimensionClarity[];
 
+/** How strongly a stored judgement is pinned down across rounds, as opposed to one round's clarity. */
+export type PersonalityDimensionStrength = 'stable' | 'tentative' | 'weak' | 'unknown';
+
+/** The four dimension strengths, weakest first. */
+export const PERSONALITY_DIMENSION_STRENGTHS = [
+  'unknown',
+  'weak',
+  'tentative',
+  'stable',
+] as const satisfies readonly PersonalityDimensionStrength[];
+
 /**
  * One round's judgement of one dichotomy. `lean` is one of the dimension's two poles or
  * `undetermined`; `clarity` says how strongly this round's material supports it.
@@ -85,6 +96,41 @@ export interface PersonalityDimensionJudgement {
   dimension: PersonalityDimensionKey;
   lean: string;
 }
+
+/**
+ * The v3 strength fields a stored judgement carries. They are optional on the stored shape only
+ * so a v2 document (and the extractor's transient round judgements) still typechecks while
+ * `normalizePersonalityDocument` fills them on read and on write; a persisted v3 document always
+ * has all three, which is what `StoredPersonalityDimensionJudgement` spells out.
+ */
+export interface PersonalityDimensionV3Fields {
+  /** Consecutive rounds this lean has been reported `clear`; starts at 1 (or 0 when undetermined). */
+  clearRounds?: number;
+  /** Revision that moved this dimension's letter, or `null` when it never moved / is unknown. */
+  lastChangedVersion?: number | null;
+  /** `stable` only once clear rounds accumulate; a first `clear` read stays `tentative`. */
+  strength?: PersonalityDimensionStrength;
+}
+
+/** One stored judgement in its v3 form, with every strength field present. */
+export type StoredPersonalityDimensionJudgement = PersonalityDimensionJudgement &
+  Required<PersonalityDimensionV3Fields>;
+
+/**
+ * Derives the v3 strength fields from `clarity`. This single mapping is used both when an old
+ * document is read and when a fresh extraction is written, so the two paths can never drift apart:
+ * `clear` starts `tentative` (it only becomes `stable` after repeated clear rounds, which is a
+ * later round's job), `weak` reads `weak`, and `undetermined` reads `unknown` with zero clear
+ * rounds. `lastChangedVersion` is `null` because neither path knows when a letter last moved.
+ */
+export const derivePersonalityDimensionStrength = (
+  clarity: PersonalityDimensionClarity,
+): Required<PersonalityDimensionV3Fields> => {
+  if (clarity === 'clear')
+    return { clearRounds: 1, lastChangedVersion: null, strength: 'tentative' };
+  if (clarity === 'weak') return { clearRounds: 1, lastChangedVersion: null, strength: 'weak' };
+  return { clearRounds: 0, lastChangedVersion: null, strength: 'unknown' };
+};
 
 /**
  * Rebuild per-dimension judgements from a legacy four-letter type.
@@ -119,9 +165,12 @@ export const dimensionsFromLegacyType = (type: string): PersonalityDimensionJudg
 
 /**
  * One stored MBTI judgement: this round's per-dimension decision plus the quotations behind it.
- * `evidence` is empty for a dimension the round left undetermined.
+ * `evidence` is empty for a dimension the round left undetermined. The v3 strength fields are
+ * optional on this shape so a v2 stored document still reads; `normalizePersonalityDocument`
+ * fills them on every read, and newly extracted documents are written with them present.
  */
-export interface UserPersonalityDimensionJudgement extends PersonalityDimensionJudgement {
+export interface UserPersonalityDimensionJudgement
+  extends PersonalityDimensionJudgement, PersonalityDimensionV3Fields {
   evidence: UserPersonalityEvidence[];
 }
 
@@ -320,8 +369,56 @@ export type UserPersonalityState = 'persistent';
 export interface UserPersonalityDocument {
   bigFive: UserPersonalityBigFive;
   conclusion: string;
+  /**
+   * Persisted document shape version. Absent on documents written before v3 (no per-dimension
+   * strength fields); extraction writes `3`. `normalizePersonalityDocument` stamps it on read
+   * without ever writing the database.
+   */
+  documentVersion?: 3;
   mbti: UserPersonalityMbti;
 }
+
+/**
+ * Brings a persisted personality document to the v3 shape on read. One place owns the downgrade:
+ * a stored judgement without strength fields derives them from `clarity` through
+ * `derivePersonalityDimensionStrength`, and a document without a dimension array at all is
+ * rebuilt from its four-letter type through `dimensionsFromLegacyType` — the same fallback the
+ * injection renderer and the profile page already use. A judgement that already carries all
+ * three fields is kept verbatim, so a v3 document passes through unchanged.
+ *
+ * This is a read-side derivation only: it never writes the database, never backfills stored rows,
+ * and never changes a judgement's `lean` or `clarity`, so `resolveTypeFromDimensions` sees
+ * exactly the same input it did before. Calling it on an already-normalized document is a no-op.
+ */
+export const normalizePersonalityDocument = (
+  document: UserPersonalityDocument,
+): UserPersonalityDocument => {
+  const stored = document.mbti.dimensions ?? [];
+  const source: UserPersonalityDimensionJudgement[] =
+    stored.length > 0
+      ? stored
+      : dimensionsFromLegacyType(document.mbti.type).map((judgement) => ({
+          ...judgement,
+          evidence: [],
+        }));
+
+  const dimensions = source.map((judgement) => {
+    const hasV3Fields =
+      judgement.strength !== undefined &&
+      judgement.clearRounds !== undefined &&
+      judgement.lastChangedVersion !== undefined;
+
+    return hasV3Fields
+      ? { ...judgement }
+      : { ...judgement, ...derivePersonalityDimensionStrength(judgement.clarity) };
+  });
+
+  return {
+    ...document,
+    documentVersion: 3,
+    mbti: { ...document.mbti, dimensions },
+  };
+};
 
 export interface UserPersonalityProfileDiff {
   after?: unknown;

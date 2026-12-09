@@ -5,6 +5,7 @@ import {
   COGNITIVE_FUNCTION_DESCRIPTIONS,
   dimensionsFromLegacyType,
   MBTI_TYPE_DESCRIPTIONS,
+  normalizePersonalityDocument,
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_COGNITIVE_FUNCTIONS,
   PERSONALITY_DIMENSION_KEYS,
@@ -185,7 +186,8 @@ const renderDimensionJudgement = (
 };
 
 /** Renders the MBTI facts without any function strength: order, name and one explanation line. */
-const renderMbtiSection = (document: UserPersonalityDocument): string => {
+const renderMbtiSection = (rawDocument: UserPersonalityDocument): string => {
+  const document = normalizePersonalityDocument(rawDocument);
   const type = document.mbti.type;
   const hasUnknown = type.includes(PERSONALITY_UNKNOWN_MBTI_LETTER);
   const lines = ['## MBTI', `- Type: ${type}`];

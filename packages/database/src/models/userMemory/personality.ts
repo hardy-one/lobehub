@@ -1,3 +1,4 @@
+import { normalizePersonalityDocument } from '@lobechat/types';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { userPersonalityProfileHistories, userPersonalityProfiles } from '../../schemas';
@@ -118,7 +119,9 @@ export class UserPersonalityModel {
       .where(eq(userPersonalityProfiles.userId, this.userId))
       .limit(1);
 
-    return profile;
+    return profile
+      ? { ...profile, document: normalizePersonalityDocument(profile.document) }
+      : profile;
   };
 
   listHistory = async (params: {
@@ -191,6 +194,7 @@ export class UserPersonalityModel {
 
     return {
       ...row,
+      document: normalizePersonalityDocument(row.document),
       memoryIds: row.memoryIds ?? [],
       sourceIds: row.sourceIds ?? [],
     };

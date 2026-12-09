@@ -426,11 +426,15 @@ export type ConclusionStep = z.infer<typeof conclusionStepSchema>;
 /** One stored dimension judgement: the lean and clarity plus the quotations behind them. */
 const storedDimensionSchema = z.object({
   clarity: z.enum(PERSONALITY_DIMENSION_CLARITIES),
+  clearRounds: z.number().int().min(0).optional(),
   dimension: z.enum(PERSONALITY_DIMENSION_KEYS),
   evidence: z.array(evidenceSchema),
+  lastChangedVersion: z.number().int().positive().nullable().optional(),
   lean: z.enum(DIMENSION_LEANS),
+  strength: z.enum(['stable', 'tentative', 'weak', 'unknown']).optional(),
 });
 const documentSchema = z.object({
+  documentVersion: z.literal(3).optional(),
   bigFive: z.object({
     aspects: z
       .array(

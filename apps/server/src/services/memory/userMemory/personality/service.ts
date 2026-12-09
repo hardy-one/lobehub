@@ -2,7 +2,7 @@ import {
   userPersonalityProfileHistories,
   userPersonalityProfiles,
 } from '@lobechat/database/schemas';
-import type { UserPersonalityDocument } from '@lobechat/types';
+import { normalizePersonalityDocument, type UserPersonalityDocument } from '@lobechat/types';
 import { and, eq } from 'drizzle-orm';
 
 import type { LobeChatDatabase } from '@/database/type';
@@ -247,6 +247,7 @@ export class UserPersonalityExtractionService {
       return { reason: 'insufficient_dimensions', status: 'skipped' };
     }
 
+    const persistedDocument = normalizePersonalityDocument(outcome.document);
     const { agentLayerExtractor } = parseMemoryExtractionConfig();
     const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;
@@ -292,7 +293,7 @@ export class UserPersonalityExtractionService {
             .update(userPersonalityProfiles)
             .set({
               capturedAt,
-              document: outcome.document,
+              document: persistedDocument,
               metadata,
               updatedAt: capturedAt,
               version,
@@ -313,25 +314,25 @@ export class UserPersonalityExtractionService {
         } else {
           const [inserted] = await tx
             .insert(userPersonalityProfiles)
-            .values({ capturedAt, document: outcome.document, metadata, userId, version })
+            .values({ capturedAt, document: persistedDocument, metadata, userId, version })
             .returning({ id: userPersonalityProfiles.id });
           profileId = inserted.id;
         }
 
         await tx.insert(userPersonalityProfileHistories).values({
           capturedAt,
-          document: outcome.document,
+          document: persistedDocument,
           metadata,
           nextVersion: version,
           previousVersion,
           profileId,
-          reasoning: outcome.reasoning ?? outcome.document.conclusion,
+          reasoning: outcome.reasoning ?? persistedDocument.conclusion,
           sourceIds: input.sourceIds,
           userId,
         });
 
         return {
-          document: outcome.document,
+          document: persistedDocument,
           previousVersion,
           sources: metadata.sources,
           status: 'persisted' as const,

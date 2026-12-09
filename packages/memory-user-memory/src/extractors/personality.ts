@@ -10,6 +10,7 @@ import type {
   UserPersonalityEvidence,
 } from '@lobechat/types';
 import {
+  normalizePersonalityDocument,
   PERSONALITY_DIMENSION_KEYS,
   PERSONALITY_DIMENSION_POLES,
   PERSONALITY_UNDETERMINED_LEAN,
@@ -543,7 +544,10 @@ const attributeMeasurements = (
 ): { dimensions: MeasuredDimension[]; facets: MeasuredFacet[] } => {
   const probe = buildDocumentBase(facets, dimensions, previous, previousPending, true);
   const document = parseUserPersonalityDocument(
-    { ...probe.document, conclusion: ATTRIBUTION_PROBE_CONCLUSION },
+    normalizePersonalityDocument({
+      ...probe.document,
+      conclusion: ATTRIBUTION_PROBE_CONCLUSION,
+    }),
     allowedIds,
   );
 
@@ -640,6 +644,7 @@ const buildDocumentBase = (
   return {
     document: {
       bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
+      documentVersion: 3,
       mbti: { dimensions: resolvedDimensions, type: resolution.type as PersonalityMbtiType },
     },
     insufficientDimensions: resolution.insufficientDimensions,
@@ -1053,7 +1058,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending);
     const conclusion = await this.conclude(documentBase, resolved);
     const document = parseUserPersonalityDocument(
-      { ...documentBase, conclusion },
+      normalizePersonalityDocument({ ...documentBase, conclusion }),
       measurementAllowedIds(allowed, attributed.facets, attributed.dimensions),
     );
 

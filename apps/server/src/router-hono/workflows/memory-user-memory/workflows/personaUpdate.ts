@@ -78,6 +78,7 @@ export const personaUpdateHandler = async (context: WorkflowContext) => {
         version: result.document.version,
       };
     });
+
     processedUsers += 1;
   }
 

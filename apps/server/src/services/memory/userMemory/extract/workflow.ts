@@ -27,6 +27,7 @@ const WORKFLOW_PATHS = {
   consolidation: '/api/workflows/memory-user-memory/pipelines/consolidation/run',
   hourly: '/api/workflows/memory-user-memory/call-cron-hourly-analysis',
   personaUpdate: '/api/workflows/memory-user-memory/pipelines/persona/update-writing',
+  personalityUpdate: '/api/workflows/memory-user-memory/pipelines/personality/update',
   topic: '/api/workflows/memory-user-memory/pipelines/chat-topic/process-topic',
   topicBatch: '/api/workflows/memory-user-memory/pipelines/chat-topic/process-topics',
   userTopics: '/api/workflows/memory-user-memory/pipelines/chat-topic/process-user-topics',
@@ -321,6 +322,27 @@ export class MemoryExtractionWorkflowService {
       body: { hourlyTaskId: options?.hourlyTaskId, userIds: [userId] },
       flowControl: {
         key: `memory-user-memory.pipelines.persona.update-write.${userId}`,
+        parallelism: 1,
+      } satisfies FlowControl,
+      headers: options?.extraHeaders,
+      url,
+    });
+  }
+
+  static triggerPersonalityUpdate(
+    userId: string,
+    baseUrl: string,
+    options?: { extraHeaders?: Record<string, string>; hourlyTaskId?: string },
+  ) {
+    if (!baseUrl) {
+      throw new Error('Missing baseUrl for workflow trigger');
+    }
+
+    const url = getWorkflowUrl(WORKFLOW_PATHS.personalityUpdate, baseUrl);
+    return this.getClient().trigger({
+      body: { hourlyTaskId: options?.hourlyTaskId, userIds: [userId] },
+      flowControl: {
+        key: `memory-user-memory.pipelines.personality.update.${userId}`,
         parallelism: 1,
       } satisfies FlowControl,
       headers: options?.extraHeaders,

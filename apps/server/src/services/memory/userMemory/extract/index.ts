@@ -20,12 +20,14 @@ import type {
 
 import type { ListTopicsForMemoryExtractorCursor } from '@/database/models/topic';
 import type { ListUsersForMemoryExtractorCursor } from '@/database/models/user';
+import { UserModel } from '@/database/models/user';
 import type { UserMemoryHybridSearchAggregatedResult } from '@/database/models/userMemory';
 import { UserMemorySourceBenchmarkLoCoMoModel } from '@/database/models/userMemory/sources/benchmarkLoCoMo';
 import { getServerDB } from '@/database/server';
 import { getServerGlobalConfig } from '@/server/globalConfig';
 import type { MemoryAgentConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
+import { KeyVaultsGateKeeper } from '@/server/modules/KeyVaultsEncrypt';
 import type { S3 } from '@/server/modules/S3';
 import type { ProviderConfig } from '@/types/user/settings';
 import type { LayersEnum } from '@/types/userMemory';
@@ -77,6 +79,7 @@ import {
   resolveRuntimeKeyVaults,
   resolveUserMemoryAgent,
   resolveUserMemoryServiceConfig,
+  withoutRetiredLobeHubMemoryModels,
 } from './runtime';
 import type {
   MemoryExtractionConfig,
@@ -104,10 +107,96 @@ export {
   memoryExtractionPayloadSchema,
   normalizeMemoryExtractionPayload,
 } from './payload';
+export { listUserMemoryIdentities } from './queries';
 export type { ProviderCredential, ProviderKeyVaultMap, RuntimeResolveOptions } from './runtime';
 export { resolveRuntimeAgentConfig } from './runtime';
+export { getAiProviderRuntimeState, getRuntime, resolveRuntimeKeyVaults } from './runtime';
+export { withoutRetiredLobeHubMemoryModels } from './runtime';
 export type { TopicExtractionJob, TopicPaginationJob, UserPaginationResult } from './types';
 export { MemoryExtractionWorkflowService } from './workflow';
+
+/**
+ * Shares the five-layer extraction runtime with the personality extractor. Personality is not a
+ * `LayersEnum` member, so it reuses the user's layer-extractor model and provider credentials.
+ */
+export async function resolveMemoryExtractionRuntime(
+  db: Awaited<ReturnType<typeof getServerDB>>,
+  userId: string,
+) {
+  const [serverConfig, privateConfig] = await Promise.all([
+    getServerGlobalConfig(),
+    Promise.resolve(parseMemoryExtractionConfig()),
+  ]);
+  const aiProviderConfig = (serverConfig.aiProvider || {}) as Record<string, ProviderConfig>;
+  const [userState, runtimeState] = await Promise.all([
+    new UserModel(db, userId).getUserState(KeyVaultsGateKeeper.getUserKeyVaults),
+    getAiProviderRuntimeState(
+      { aiProviderConfig, db } as unknown as MemoryExtractionExecutorContext,
+      userId,
+    ),
+  ]);
+  const systemAgent = await withoutRetiredLobeHubMemoryModels(
+    userState.settings?.systemAgent as Partial<UserServiceModelConfig> | undefined,
+    userState.email,
+  );
+  const layerAgent = resolveUserMemoryAgent(
+    systemAgent,
+    'memoryAnalysisAgentConfig',
+    privateConfig.agentLayerExtractor,
+  );
+  // The conclusion call (C) writes prose about the finished measurement, which is the job of the
+  // user's "memory profile writer" model. The two measurement calls (A/B) keep the memory analysis
+  // model; the writer resolution is independent of it and falls back on its own.
+  const personaWriterAgent = resolveUserMemoryAgent(
+    systemAgent,
+    'userMemoryPersonaWriter',
+    privateConfig.agentPersonaWriter,
+  );
+  const config = {
+    agents: {
+      embedding: resolveUserMemoryAgent(
+        systemAgent,
+        'userMemoryEmbedding',
+        privateConfig.embedding,
+      ),
+      gatekeeper: resolveUserMemoryAgent(
+        systemAgent,
+        'memoryAnalysisAgentConfig',
+        privateConfig.agentGateKeeper,
+      ),
+      layerExtractor: layerAgent,
+      personaWriter: personaWriterAgent,
+    },
+    embeddingContextLimit: privateConfig.embedding.contextLimit,
+    extractorContextLimit: privateConfig.agentLayerExtractor.contextLimit,
+    modelConfig: {
+      embeddingsModel: privateConfig.embedding.model,
+      gateModel: privateConfig.agentGateKeeper.model,
+      layerModels: resolveLayerModels(undefined, privateConfig.agentLayerExtractor.layers),
+      observabilityS3: privateConfig.observabilityS3,
+    },
+    overrides: {
+      embedding: { model: false, provider: false },
+      gatekeeper: { model: false, provider: false },
+      layerExtractor: { model: false, provider: false },
+      personaWriter: { model: false, provider: false },
+    },
+  } satisfies ResolvedMemoryServiceConfig;
+  const context = {
+    aiProviderConfig,
+    db,
+    embeddingPreferredProviders: privateConfig.embeddingPreferredProviders,
+    gatekeeperPreferredProviders: privateConfig.agentGateKeeperPreferredProviders,
+    layerPreferredProviders: privateConfig.agentLayerExtractorPreferredProviders,
+    personaWriterPreferredModels: privateConfig.agentPersonaWriterPreferredModels,
+    personaWriterPreferredProviders: privateConfig.agentPersonaWriterPreferredProviders,
+    runtimeCache: new Map(),
+  } as unknown as MemoryExtractionExecutorContext;
+  const keyVaults = await resolveRuntimeKeyVaults(context, runtimeState, config);
+  const runtimes = await getRuntime(context, userId, config, keyVaults);
+
+  return { conclusionModel: personaWriterAgent.model, model: layerAgent.model, runtimes };
+}
 
 export class MemoryExtractionExecutor {
   private readonly aiProviderConfig: Record<string, ProviderConfig>;
@@ -117,6 +206,8 @@ export class MemoryExtractionExecutor {
   private readonly gatekeeperPreferredProviders?: string[];
   private readonly layerPreferredModels?: string[];
   private readonly layerPreferredProviders?: string[];
+  private readonly personaWriterPreferredModels?: string[];
+  private readonly personaWriterPreferredProviders?: string[];
   private readonly privateConfig: MemoryExtractionConfig;
   private readonly modelConfig: MemoryExtractionModelConfig;
   private readonly runtimeCache = new Map<string, RuntimeBundle>();
@@ -132,6 +223,8 @@ export class MemoryExtractionExecutor {
     this.gatekeeperPreferredModels = privateConfig.agentGateKeeperPreferredModels;
     this.layerPreferredProviders = privateConfig.agentLayerExtractorPreferredProviders;
     this.layerPreferredModels = privateConfig.agentLayerExtractorPreferredModels;
+    this.personaWriterPreferredProviders = privateConfig.agentPersonaWriterPreferredProviders;
+    this.personaWriterPreferredModels = privateConfig.agentPersonaWriterPreferredModels;
 
     const publicMemoryConfig = serverConfig.memory?.userMemory;
 
@@ -178,6 +271,12 @@ export class MemoryExtractionExecutor {
       },
       get modelConfig() {
         return executor.modelConfig;
+      },
+      get personaWriterPreferredModels() {
+        return executor.personaWriterPreferredModels;
+      },
+      get personaWriterPreferredProviders() {
+        return executor.personaWriterPreferredProviders;
       },
       get privateConfig() {
         return executor.privateConfig;

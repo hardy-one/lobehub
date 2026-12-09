@@ -697,4 +697,49 @@ Line 3: Third point`,
       expect(result).toMatchSnapshot();
     });
   });
+
+  describe('personality section', () => {
+    const profile =
+      '<user_personality source="profile" version="3">\n- Type: ISTJ\n</user_personality>';
+
+    it('should render the personality right after the persona and before identities', () => {
+      const result = promptUserMemory({
+        memories: {
+          identities: [{ description: 'Compiler engineer', id: 'id-1', type: 'professional' }],
+          persona: { narrative: 'A compiler engineer.', tagline: 'Planner' },
+        },
+        personality: profile,
+      });
+
+      const order = ['<instruction>', '<persona', '<user_personality', '<identities'].map((tag) =>
+        result.indexOf(tag),
+      );
+
+      expect(order.every((index) => index >= 0)).toBe(true);
+      expect([...order].sort((left, right) => left - right)).toEqual(order);
+      expect(result).toMatchSnapshot();
+    });
+
+    it('should render instruction and personality without any memory row', () => {
+      const result = promptUserMemory({ memories: {}, personality: profile });
+
+      expect(result).toContain('<instruction>');
+      expect(result).toContain(profile);
+      expect(result).not.toContain('<identities');
+      expect(result).toMatchSnapshot();
+    });
+
+    it('should keep the block empty when only a blank personality is passed', () => {
+      expect(promptUserMemory({ memories: {}, personality: '   ' })).toBe('');
+      expect(promptUserMemory({ memories: {}, personality: null })).toBe('');
+    });
+
+    it('should leave the memory block unchanged when no personality is passed', () => {
+      const memories = { contexts: [{ description: 'Works on a compiler', title: 'work' }] };
+
+      expect(promptUserMemory({ memories })).toBe(
+        promptUserMemory({ memories, personality: null }),
+      );
+    });
+  });
 });

@@ -1,10 +1,11 @@
-import { BrainCircuit, Scale } from 'lucide-react';
+import { BrainCircuit, Fingerprint, Scale } from 'lucide-react';
 import type { RouteObject } from 'react-router';
 
 import MemorySkeleton from '@/components/Skeleton/Memory';
 import MemoryContextsSkeleton from '@/components/Skeleton/MemoryContexts';
 import MemoryListSkeleton, { MemoryIdentitiesSkeleton } from '@/components/Skeleton/MemoryList';
 import MemoryRulesSkeleton from '@/components/Skeleton/MemoryRules';
+import { createSurfaceSkeleton } from '@/components/Skeleton/Surface';
 import { activityListLoader } from '@/spa/router/activityListLoader';
 import { memoryRulesLoader } from '@/spa/router/expertiseLoaders';
 import { identitiesListLoader } from '@/spa/router/identitiesListLoader';
@@ -96,6 +97,20 @@ export const memoryChildren: RouteObject[] = [
     },
     loader: memoryRulesLoader,
     path: 'rules',
+  },
+  {
+    element: dynamicElement(
+      () => import('@/routes/(main)/memory/personality'),
+      'Desktop > Memory > Personality',
+    ),
+    handle: {
+      meta: routeMeta({
+        icon: Fingerprint,
+        Skeleton: createSurfaceSkeleton('detail'),
+        titleKey: 'navigation.personality',
+      }),
+    },
+    path: 'personality',
   },
   {
     element: dynamicElement(

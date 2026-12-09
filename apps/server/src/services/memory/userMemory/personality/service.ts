@@ -1,0 +1,421 @@
+import {
+  userPersonalityProfileHistories,
+  userPersonalityProfiles,
+} from '@lobechat/database/schemas';
+import { normalizePersonalityDocument, type UserPersonalityDocument } from '@lobechat/types';
+import { and, eq } from 'drizzle-orm';
+
+import type { LobeChatDatabase } from '@/database/type';
+import type { PersonalityExtractionOutcome } from '@/memory-user-memory/extractors/personality';
+import { PersonalityExtractor } from '@/memory-user-memory/extractors/personality';
+import type { PersonalityDimensionPending } from '@/memory-user-memory/schemas/personalityStack';
+import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/services/extractExecutor';
+import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
+import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
+
+import { diffDimensionStrength, stampChangedVersions } from './strengthChanges';
+import {
+  createRunPersonalityAnalysisGate,
+  createUserMemorySettingsReader,
+  type PersonalityAnalysisGate,
+} from './switch';
+
+const PROMPT_VERSION = 'personality-extraction';
+
+/**
+ * User-role messages a round must contain before it is worth a model call.
+ *
+ * A personality profile summarises repeated behaviour, so it needs a minimum behavioural sample:
+ * five User utterances is the floor at which one trait can be seen more than once, and it is a
+ * floor rather than a target (retrieval reads a much larger, token-bounded window). Below it the
+ * round is skipped before any model call or write, so a thinner observation cannot replace an
+ * existing revision or advance its `capturedAt`.
+ */
+const MIN_USER_MESSAGES_FOR_EXTRACTION = 5;
+
+export type PersonalityExtractionInput = {
+  capturedAt?: Date;
+  language?: string;
+  messageIds: string[];
+  /** Rendered `<recent_messages>` block. Without it the extractor has no User utterance to quote. */
+  recentMessages?: string;
+  retrievedContexts?: string[];
+  retrievedIdentitiesContext?: string;
+  sessionDate?: string;
+  sourceIds: string[];
+  topK?: number;
+  /**
+   * User-role messages in this round's material, counted by the collector that read the rows.
+   * The threshold in `MIN_USER_MESSAGES_FOR_EXTRACTION` is applied to it.
+   */
+  userMessageCount: number;
+  username?: string;
+};
+
+/**
+ * Where one half of a round's document came from. The extractor reports this per half, because a
+ * failed half is filled with the previous revision while a successful half is measured anew.
+ */
+export type PersonalityPartOrigin = 'carried-over' | 'fresh';
+
+export interface PersonalityExtractionSources {
+  bigFive: PersonalityPartOrigin;
+  mbti: PersonalityPartOrigin;
+}
+
+/** The extractor's v3 result: a full document plus where each half of it came from. */
+export type { PersonalityExtractionOutcome };
+
+/** `metadata.sources`: one label per half, `fresh` or `carried-over:<revision it was taken from>`. */
+export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
+
+export type PersonalityExtractionResult =
+  | { reason: 'insufficient_dimensions'; status: 'skipped' }
+  | { reason: 'insufficient_material'; status: 'skipped' }
+  | { reason: 'personality_disabled'; status: 'skipped' }
+  | { reason: 'no_material'; status: 'skipped' }
+  | { reason: 'version_conflict'; status: 'skipped' }
+  | {
+      document: UserPersonalityDocument;
+      previousVersion: number | null;
+      sources: PersonalityStoredSources;
+      status: 'persisted';
+      version: number;
+    };
+
+export type PersonalityRuntimeResolver = (userId: string) => Promise<{
+  /** Model `userMemoryPersonaWriter` (memory profile writer) resolves to; call C writes with it. */
+  conclusionModel: string;
+  /** Model `memoryAnalysisAgentConfig` (memory analysis) resolves to; calls A and B score with it. */
+  model: string;
+  runtimes: MemoryExtractionRuntimeOptions;
+}>;
+
+const logSkip = (userId: string, reason: string) => {
+  console.info('[personality-extraction] skipped', { reason, userId });
+};
+
+/** Postgres unique violation, possibly wrapped by the driver/drizzle error chain. */
+const isUniqueViolation = (error: unknown): boolean => {
+  for (let current = error, depth = 0; current && depth < 5; depth += 1) {
+    if ((current as { code?: unknown }).code === '23505') return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return false;
+};
+
+/**
+ * Turns the extractor's per-half origin into the stored label. `carried-over` always names the
+ * revision it was taken from, which only this layer knows (it read the previous document).
+ */
+export const describeStoredSource = (
+  origin: PersonalityPartOrigin,
+  previousVersion: number | null,
+): string => {
+  if (origin === 'fresh') return 'fresh';
+  if (previousVersion === null) {
+    throw new Error('The extractor carried a half over, but no previous revision exists.');
+  }
+
+  return `carried-over:${previousVersion}`;
+};
+
+const describeSources = (
+  sources: PersonalityExtractionSources,
+  previousVersion: number | null,
+): PersonalityStoredSources => ({
+  bigFive: describeStoredSource(sources.bigFive, previousVersion),
+  mbti: describeStoredSource(sources.mbti, previousVersion),
+});
+
+type PreviousProfile = {
+  document: UserPersonalityDocument;
+  id: string;
+  metadata: Record<string, unknown> | null;
+  version: number;
+};
+
+/**
+ * `metadata.pending` is read back defensively: it is a JSONB column, so a row written by another
+ * build (or hand-edited) must not break a round. Anything that is not a `{ lean, rounds }` record
+ * is dropped, which restarts that dimension's two-round count instead of trusting a bad shape.
+ */
+const readPendingDimensions = (
+  metadata: Record<string, unknown> | null,
+): PersonalityDimensionPending => {
+  const pending = metadata?.pending;
+  if (!pending || typeof pending !== 'object' || Array.isArray(pending)) return {};
+
+  const result: PersonalityDimensionPending = {};
+  for (const [dimension, value] of Object.entries(pending as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const { lean, rounds } = value as { lean?: unknown; rounds?: unknown };
+    if (typeof lean !== 'string' || typeof rounds !== 'number' || !Number.isInteger(rounds))
+      continue;
+    result[dimension] = { lean, rounds };
+  }
+
+  return result;
+};
+
+/**
+ * Runs one personality extraction round and persists it as one profile revision.
+ *
+ * The service only orchestrates: it decides whether there is material, supplies the previous
+ * revision, and writes the result. It no longer throttles by time (repeated rounds are bounded by
+ * the webhook schedule) and no longer judges a document's evidence — the extractor validates every
+ * scored item as it receives it, and a half that fails there is either carried over or the round is
+ * abandoned before reaching this layer.
+ *
+ * Locking: the model calls run outside any transaction. The write is a single transaction whose
+ * update is conditional on the revision the round was based on, so a round that lost a race sees a
+ * changed `version` and gives up instead of overwriting the newer profile. A concurrent first
+ * revision has no row to compare against; the per-user unique index rejects the loser and that
+ * rejection is reported as the same conflict.
+ */
+export class UserPersonalityExtractionService {
+  constructor(
+    private readonly db: LobeChatDatabase,
+    private readonly resolveRuntime: PersonalityRuntimeResolver,
+    private readonly now: () => Date = () => new Date(),
+    /**
+     * Test seam for the user-facing switch. A workflow passes the gate it already checked for this
+     * user, so the settings row is read once instead of once per check; the default keeps a
+     * directly constructed service self-contained.
+     */
+    private readonly isPersonalityAnalysisEnabled: PersonalityAnalysisGate = createRunPersonalityAnalysisGate(
+      createUserMemorySettingsReader(db),
+    ),
+  ) {}
+
+  async extract(
+    userId: string,
+    input: PersonalityExtractionInput,
+  ): Promise<PersonalityExtractionResult> {
+    // No message ids and no rendered conversation means the round has nothing to assess. This is a
+    // material check, not an evidence check: an empty round must not reach a model at all.
+    if (input.messageIds.length === 0 && !input.recentMessages?.trim()) {
+      logSkip(userId, 'no_material');
+      return { reason: 'no_material', status: 'skipped' };
+    }
+
+    // The user-facing opt-out runs after the material check and before anything reads a profile or
+    // resolves a model: a switched-off account costs one settings read and no LLM call. The
+    // workflow checks the same gate before collecting material; this second call reuses that
+    // decision for the run instead of reading `user_settings` again.
+    if (!(await this.isPersonalityAnalysisEnabled(userId))) {
+      logSkip(userId, 'personality_disabled');
+      return { reason: 'personality_disabled', status: 'skipped' };
+    }
+
+    // Rule 3: a round below the minimum behavioural sample is skipped before any profile read,
+    // model call or write, so a thin observation cannot advance `capturedAt` or add a revision.
+    if (input.userMessageCount < MIN_USER_MESSAGES_FOR_EXTRACTION) {
+      console.info('[personality-extraction] skipped', {
+        reason: 'insufficient_material',
+        userMessageCount: input.userMessageCount,
+        userId,
+      });
+      return { reason: 'insufficient_material', status: 'skipped' };
+    }
+
+    // The previous revision is both the extractor's fallback input and the optimistic baseline of
+    // the write below; reading it once keeps those two consistent.
+    const previous = await this.readPreviousProfile(userId);
+
+    const { conclusionModel, model, runtimes } = await this.resolveRuntime(userId);
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      // Calls A/B keep the memory analysis runtime; call C writes with the memory profile writer's
+      // model and runtime. Without a separate writer runtime the measurement pair serves both, so a
+      // caller that only resolves the layer extractor still gets a working round.
+      conclusionModel,
+      conclusionModelRuntime: runtimes.personaWriter ?? runtimes.layerExtractor,
+      model,
+      modelRuntime: runtimes.layerExtractor,
+    });
+    const outcome = await extractor.extract({
+      material: input,
+      previousPending: readPendingDimensions(previous?.metadata ?? null),
+      previousProfile: previous?.document ?? null,
+    });
+
+    // A revision with one more `X` than the contract allows is not a profile: it is declined here,
+    // before the version counter advances, so the stored type and `capturedAt` stay untouched.
+    if (outcome.insufficientDimensions) {
+      logSkip(userId, 'insufficient_dimensions');
+      return { reason: 'insufficient_dimensions', status: 'skipped' };
+    }
+
+    const normalizedDocument = normalizePersonalityDocument(outcome.document);
+    const { agentLayerExtractor } = parseMemoryExtractionConfig();
+    const dimensions = outcome.dimensions ?? [];
+    const previousVersion = previous?.version ?? null;
+    const version = previousVersion === null ? 1 : previousVersion + 1;
+    const strengthChanges = diffDimensionStrength(previous?.document ?? null, normalizedDocument);
+    const persistedDocument = stampChangedVersions(
+      normalizedDocument,
+      previous?.document ?? null,
+      version,
+      strengthChanges,
+    );
+    if (strengthChanges.length > 0) {
+      console.info('[personality-extraction] strengthChanges', {
+        changes: strengthChanges,
+        userId,
+      });
+    }
+    const capturedAt = input.capturedAt ?? this.now();
+    const metadata = {
+      // `model` stays the scoring model so rows written before this split keep their meaning;
+      // `conclusionModel` names the writer that produced `document.conclusion`. Rows already in the
+      // table are never backfilled.
+      conclusionModel,
+      // Rule 1 leaves a trace: which items were inherited from the previous revision instead of
+      // being measured this round. A wholly carried half is named by `sources` and not repeated
+      // here.
+      carriedOver: outcome.carriedOver,
+      // The four judgements behind `document.mbti.type`, without their quotations: a reader can
+      // filter a revision by dimension without parsing the document.
+      dimensions,
+      model,
+      // Candidates a differing letter still needs one more clear round for, carried to the next
+      // round through this key.
+      pending: outcome.pending,
+      promptVersion: PROMPT_VERSION,
+      provider: agentLayerExtractor.provider,
+      sources: describeSources(outcome.sources, previousVersion),
+      // Rule 2 leaves a trace: the dimension whose letter moved, what it moved from and why.
+      // `null` when no letter moved.
+      typeSwitch: outcome.typeSwitch,
+      // Dimensions this round could not decide. Three or more would have skipped the round.
+      xDimensions: dimensions
+        .filter((dimension) => dimension.lean === 'undetermined')
+        .map((dimension) => dimension.dimension),
+      // The other half of rule 1: items no revision measured, written at the unsupported floor.
+      unmeasured: outcome.unmeasured,
+    };
+
+    const writeRevision = () =>
+      this.db.transaction(async (tx) => {
+        let profileId = previous?.id;
+
+        if (previous) {
+          // Optimistic write: only the round that still sees the revision it read may replace it.
+          const updated = await tx
+            .update(userPersonalityProfiles)
+            .set({
+              capturedAt,
+              document: persistedDocument,
+              metadata,
+              updatedAt: capturedAt,
+              version,
+            })
+            .where(
+              and(
+                eq(userPersonalityProfiles.id, previous.id),
+                eq(userPersonalityProfiles.version, previous.version),
+              ),
+            )
+            .returning({ id: userPersonalityProfiles.id });
+
+          if (updated.length === 0) {
+            logSkip(userId, 'version_conflict');
+            return { reason: 'version_conflict', status: 'skipped' } as const;
+          }
+          profileId = updated[0].id;
+        } else {
+          const [inserted] = await tx
+            .insert(userPersonalityProfiles)
+            .values({ capturedAt, document: persistedDocument, metadata, userId, version })
+            .returning({ id: userPersonalityProfiles.id });
+          profileId = inserted.id;
+        }
+
+        await tx.insert(userPersonalityProfileHistories).values({
+          capturedAt,
+          document: persistedDocument,
+          metadata,
+          nextVersion: version,
+          previousVersion,
+          profileId,
+          reasoning: outcome.reasoning ?? persistedDocument.conclusion,
+          sourceIds: input.sourceIds,
+          userId,
+        });
+
+        return {
+          document: persistedDocument,
+          previousVersion,
+          sources: metadata.sources,
+          status: 'persisted' as const,
+          version,
+        };
+      });
+
+    try {
+      return await writeRevision();
+    } catch (error) {
+      // Two first revisions race on a row that does not exist yet; the unique index decides and
+      // the loser must not overwrite the winner either.
+      if (!previous && isUniqueViolation(error)) {
+        logSkip(userId, 'version_conflict');
+        return { reason: 'version_conflict', status: 'skipped' };
+      }
+      throw error;
+    }
+  }
+
+  private readPreviousProfile = async (userId: string): Promise<PreviousProfile | undefined> => {
+    const [row] = await this.db
+      .select({
+        document: userPersonalityProfiles.document,
+        id: userPersonalityProfiles.id,
+        metadata: userPersonalityProfiles.metadata,
+        version: userPersonalityProfiles.version,
+      })
+      .from(userPersonalityProfiles)
+      .where(eq(userPersonalityProfiles.userId, userId))
+      .limit(1);
+
+    return row;
+  };
+}
+
+export const buildPersonalityExtractorInput = (params: {
+  language?: string;
+  messageIds: string[];
+  recentMessages?: string;
+  retrievedContexts?: string[];
+  retrievedIdentitiesContext?: string;
+  sessionDate?: string;
+  /** Source ids (topic ids) the round's messages came from; evidence must cite them exactly. */
+  sourceIds: string[];
+  topK?: number;
+  /** User-role messages among `messageIds`, counted from the rows the collector read. */
+  userMessageCount: number;
+  username?: string;
+}): PersonalityExtractionInput => ({
+  language: params.language,
+  messageIds: params.messageIds,
+  recentMessages: params.recentMessages,
+  retrievedContexts: params.retrievedContexts,
+  retrievedIdentitiesContext: params.retrievedIdentitiesContext,
+  sessionDate: params.sessionDate,
+  sourceIds: params.sourceIds,
+  topK: params.topK,
+  userMessageCount: params.userMessageCount,
+  username: params.username,
+});
+
+export const resolvePersonalityExtractionRuntime = async (
+  db: LobeChatDatabase,
+  userId: string,
+): Promise<{
+  conclusionModel: string;
+  model: string;
+  runtimes: MemoryExtractionRuntimeOptions;
+}> => {
+  return resolveMemoryExtractionRuntime(db, userId);
+};

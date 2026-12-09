@@ -71,6 +71,8 @@ export interface MemoryExtractionExecutorContext {
   persistExtraction: OmitContext<typeof persistExtraction>;
   persistIdentityMemories: OmitContext<typeof persistIdentityMemories>;
   persistPreferenceMemories: OmitContext<typeof persistPreferenceMemories>;
+  readonly personaWriterPreferredModels: string[] | undefined;
+  readonly personaWriterPreferredProviders: string[] | undefined;
   readonly privateConfig: MemoryExtractionConfig;
   recordJobMetrics: typeof recordJobMetrics;
   recordLayerEntries: typeof recordLayerEntries;

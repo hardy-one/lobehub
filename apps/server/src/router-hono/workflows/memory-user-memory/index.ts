@@ -5,6 +5,10 @@ import { Hono } from 'hono';
 import { createWorkflowQstashClient } from '../qstashClient';
 import { consolidationHandler, consolidationWorkflowOptions } from './workflows/consolidation';
 import { hourlyWorkflowHandler, hourlyWorkflowOptions } from './workflows/hourly';
+import {
+  personalityUpdateHandler,
+  personalityUpdateWorkflowOptions,
+} from './workflows/personalityUpdate';
 import { personaUpdateHandler, personaUpdateWorkflowOptions } from './workflows/personaUpdate';
 import { processTopicHandler, processTopicWorkflowOptions } from './workflows/processTopic';
 import { processTopicsHandler, processTopicsWorkflowOptions } from './workflows/processTopics';
@@ -46,6 +50,16 @@ app.post(
       url: '/api/workflows/memory-user-memory/pipelines/persona/update-writing',
     }),
     { ...personaUpdateWorkflowOptions, qstashClient: createWorkflowQstashClient() },
+  ),
+);
+
+app.post(
+  '/pipelines/personality/update',
+  serve(
+    withOtelMetricsForUpstashWorkflows(personalityUpdateHandler, {
+      url: '/api/workflows/memory-user-memory/pipelines/personality/update',
+    }),
+    { ...personalityUpdateWorkflowOptions, qstashClient: createWorkflowQstashClient() },
   ),
 );
 

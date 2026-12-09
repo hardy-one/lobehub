@@ -233,6 +233,96 @@ describe('MemoryExtractionExecutor.resolveRuntimeKeyVaults', () => {
     });
   });
 
+  it('resolves the persona writer model for call C independently of the memory analysis model', () => {
+    const executor = createExecutor();
+    const memoryServiceConfig = (executor as any).resolveUserMemoryServiceConfig({
+      memoryAnalysisAgentConfig: { model: 'analysis-1', provider: 'provider-analysis' },
+    });
+
+    // A/B keep the analysis model.
+    expect(memoryServiceConfig.agents.layerExtractor).toMatchObject({
+      model: 'analysis-1',
+      provider: 'provider-analysis',
+    });
+    // C keeps its own default (env `MEMORY_USER_MEMORY_PERSONA_WRITER_*` -> mini model) until the
+    // user picks a profile writer model.
+    expect(memoryServiceConfig.agents.personaWriter).toMatchObject({
+      model: 'persona-1',
+      provider: 'provider-s',
+    });
+    expect(memoryServiceConfig.overrides.personaWriter).toEqual({ model: false, provider: false });
+  });
+
+  it('takes the persona writer model from the user setting without moving the analysis model', () => {
+    const executor = createExecutor();
+    const memoryServiceConfig = (executor as any).resolveUserMemoryServiceConfig({
+      memoryAnalysisAgentConfig: { model: 'analysis-1', provider: 'provider-analysis' },
+      userMemoryPersonaWriter: { model: 'writer-2', provider: 'provider-w' },
+    });
+
+    expect(memoryServiceConfig.agents.layerExtractor).toMatchObject({
+      model: 'analysis-1',
+      provider: 'provider-analysis',
+    });
+    expect(memoryServiceConfig.agents.personaWriter).toMatchObject({
+      model: 'writer-2',
+      provider: 'provider-w',
+    });
+    expect(memoryServiceConfig.overrides.personaWriter).toEqual({ model: true, provider: true });
+  });
+
+  it('keeps the persona writer fallback credentials when the provider is unchanged', () => {
+    const executor = createExecutor({
+      agentPersonaWriter: {
+        apiKey: 'writer-system-key',
+        baseURL: 'https://writer.example.com',
+        model: 'persona-1',
+        provider: 'provider-s',
+      },
+    });
+
+    const memoryServiceConfig = (executor as any).resolveUserMemoryServiceConfig({
+      userMemoryPersonaWriter: { model: 'persona-2', provider: 'provider-s' },
+    });
+
+    expect(memoryServiceConfig.agents.personaWriter).toMatchObject({
+      apiKey: 'writer-system-key',
+      baseURL: 'https://writer.example.com',
+      model: 'persona-2',
+      provider: 'provider-s',
+    });
+    // Same semantics as the other agents: naming a provider (even the same one) is an override.
+    expect(memoryServiceConfig.overrides.personaWriter).toEqual({ model: true, provider: true });
+  });
+
+  it('collects the key vault of the persona writer provider', async () => {
+    const executor = createExecutor();
+    const runtimeState = createRuntimeState(
+      [
+        { abilities: {}, enabled: true, id: 'gate-2', providerId: 'provider-b', type: 'chat' },
+        { abilities: {}, enabled: true, id: 'layer-1', providerId: 'provider-l', type: 'chat' },
+        {
+          abilities: {},
+          enabled: true,
+          id: 'embed-1',
+          providerId: 'provider-e',
+          type: 'embedding',
+        },
+        { abilities: {}, enabled: true, id: 'persona-1', providerId: 'provider-s', type: 'chat' },
+      ],
+      {
+        'provider-b': { apiKey: 'b-key' },
+        'provider-e': { apiKey: 'e-key' },
+        'provider-l': { apiKey: 'l-key' },
+        'provider-s': { apiKey: 's-key' },
+      },
+    );
+
+    const keyVaults = await resolveRuntimeKeyVaults(executor, runtimeState);
+
+    expect(keyVaults).toMatchObject({ 'provider-s': { apiKey: 's-key' } });
+  });
+
   it('uses ServiceModel provider before env preferred providers when provider is overridden', async () => {
     const executor = createExecutor({
       agentGateKeeper: {

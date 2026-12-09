@@ -52,6 +52,12 @@ export interface MemoryExtractionRuntimeOptions {
   embeddings?: ModelRuntime;
   gatekeeper: ModelRuntime;
   layerExtractor: ModelRuntime;
+  /**
+   * Runtime for the user's "memory profile writer" model (`userMemoryPersonaWriter`). Personality
+   * extraction uses it for the conclusion call; consumers that only run the layer extractor may
+   * leave it unset.
+   */
+  personaWriter?: ModelRuntime;
 }
 
 export interface MemoryExtractionServiceOptions {

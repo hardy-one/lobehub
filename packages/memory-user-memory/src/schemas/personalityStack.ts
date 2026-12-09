@@ -1,4 +1,9 @@
-import type { PersonalityDimensionJudgement, PersonalityDimensionKey } from '@lobechat/types';
+import type {
+  PersonalityDimensionJudgement,
+  PersonalityDimensionKey,
+  PersonalityDimensionV3Fields,
+  StoredPersonalityDimensionJudgement,
+} from '@lobechat/types';
 import {
   PERSONALITY_DIMENSION_KEYS,
   PERSONALITY_DIMENSION_POLES,
@@ -57,7 +62,7 @@ export type PersonalityDimensionPending = Record<string, { lean: string; rounds:
 /** The previous revision this round is resolved against; every field is optional. */
 export interface PersonalityDimensionPrevious {
   /** The previous revision's own judgements; they win over the letters implied by `type`. */
-  dimensions?: PersonalityDimensionJudgement[];
+  dimensions?: Array<PersonalityDimensionJudgement & PersonalityDimensionV3Fields>;
   pending?: PersonalityDimensionPending;
   /** The previous revision's four-letter type, possibly containing `X`. */
   type?: string;
@@ -77,8 +82,8 @@ export interface PersonalityDimensionSwitch {
 }
 
 export interface PersonalityDimensionResolution {
-  /** The four dimensions after this round, in `PERSONALITY_DIMENSION_KEYS` order. */
-  dimensions: PersonalityDimensionJudgement[];
+  /** The four dimensions after this round, in `PERSONALITY_DIMENSION_KEYS` order, with v3 strength fields. */
+  dimensions: StoredPersonalityDimensionJudgement[];
   /** `true` when at least `PERSONALITY_INSUFFICIENT_UNKNOWN_DIMENSIONS` dimensions stayed genuinely undetermined. */
   insufficientDimensions: boolean;
   /** Carried-over candidates waiting for one more round. */
@@ -154,6 +159,12 @@ const formatResolvedType = (dimensions: readonly PersonalityDimensionJudgement[]
  * `clarity` describes the stored letter, so a letter held against this round's evidence reports
  * `weak` while a letter this round supports reports its own clarity.
  *
+ * Strength accumulates on the resolved judgement: a `clear` that agrees with the stored letter
+ * carries `(previous clearRounds ?? 1) + 1` rounds (`stable` from 2, else `tentative`); any other
+ * `clear` outcome (first determination, filling `X`, or a committed switch) starts at
+ * `tentative` with 1 round; a held or carried letter is `weak` with 0; genuinely undetermined is
+ * `unknown` with 0. `lastChangedVersion` stays `null` here — the service owns revision numbering.
+ *
  * Fewer than `PERSONALITY_INSUFFICIENT_UNKNOWN_DIMENSIONS` decided dimensions is only flagged, not
  * thrown: whether such a revision is stored is the service's decision.
  */
@@ -166,7 +177,10 @@ export const resolveTypeFromDimensions = ({
 }): PersonalityDimensionResolution => {
   const stored = storedLetters(previous);
   const carriedPending = previous?.pending ?? {};
-  const resolved: PersonalityDimensionJudgement[] = [];
+  const previousByDimension = new Map(
+    (previous?.dimensions ?? []).map((judgement) => [judgement.dimension, judgement]),
+  );
+  const resolved: StoredPersonalityDimensionJudgement[] = [];
   const pending: PersonalityDimensionPending = {};
   const changes: {
     dimension: PersonalityDimensionKey;
@@ -188,12 +202,22 @@ export const resolveTypeFromDimensions = ({
 
     if (!decided) {
       if (storedIsLetter) {
-        resolved.push({ clarity: 'weak', dimension, lean: storedLetter as string });
+        resolved.push({
+          clarity: 'weak',
+          clearRounds: 0,
+          dimension,
+          lastChangedVersion: null,
+          lean: storedLetter as string,
+          strength: 'weak',
+        });
       } else {
         resolved.push({
           clarity: 'undetermined',
+          clearRounds: 0,
           dimension,
+          lastChangedVersion: null,
           lean: PERSONALITY_UNDETERMINED_LEAN,
+          strength: 'unknown',
         });
       }
       continue;
@@ -205,8 +229,11 @@ export const resolveTypeFromDimensions = ({
         // clear judgement below may fill it, and it must not be recorded as a switch here.
         resolved.push({
           clarity: 'undetermined',
+          clearRounds: 0,
           dimension,
+          lastChangedVersion: null,
           lean: PERSONALITY_UNDETERMINED_LEAN,
+          strength: 'unknown',
         });
         continue;
       }
@@ -220,14 +247,25 @@ export const resolveTypeFromDimensions = ({
       }
       resolved.push({
         clarity: 'weak',
+        clearRounds: 0,
         dimension,
+        lastChangedVersion: null,
         lean: storedIsLetter ? (storedLetter as string) : lean,
+        strength: 'weak',
       });
       continue;
     }
 
     if (storedIsLetter && lean === storedLetter) {
-      resolved.push({ clarity: 'clear', dimension, lean });
+      const clearRounds = (previousByDimension.get(dimension)?.clearRounds ?? 1) + 1;
+      resolved.push({
+        clarity: 'clear',
+        clearRounds,
+        dimension,
+        lastChangedVersion: null,
+        lean,
+        strength: clearRounds >= 2 ? 'stable' : 'tentative',
+      });
       continue;
     }
 
@@ -238,7 +276,14 @@ export const resolveTypeFromDimensions = ({
 
       if (rounds < PERSONALITY_DIMENSION_SWITCH_ROUNDS) {
         pending[dimension] = { lean, rounds };
-        resolved.push({ clarity: 'weak', dimension, lean: storedLetter as string });
+        resolved.push({
+          clarity: 'weak',
+          clearRounds: 0,
+          dimension,
+          lastChangedVersion: null,
+          lean: storedLetter as string,
+          strength: 'weak',
+        });
         continue;
       }
 
@@ -248,7 +293,14 @@ export const resolveTypeFromDimensions = ({
         reason: `${rounds} consecutive clear rounds report ${lean}.`,
         to: lean,
       });
-      resolved.push({ clarity: 'clear', dimension, lean });
+      resolved.push({
+        clarity: 'clear',
+        clearRounds: 1,
+        dimension,
+        lastChangedVersion: null,
+        lean,
+        strength: 'tentative',
+      });
       continue;
     }
 
@@ -260,7 +312,14 @@ export const resolveTypeFromDimensions = ({
         to: lean,
       });
     }
-    resolved.push({ clarity: 'clear', dimension, lean });
+    resolved.push({
+      clarity: 'clear',
+      clearRounds: 1,
+      dimension,
+      lastChangedVersion: null,
+      lean,
+      strength: 'tentative',
+    });
   }
 
   const type = formatResolvedType(resolved);

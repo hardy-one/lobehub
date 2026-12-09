@@ -46,8 +46,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISTJ');
       expect(judgementOf(result.dimensions, 'TF')).toEqual({
         clarity: 'weak',
+        clearRounds: 0,
         dimension: 'TF',
+        lastChangedVersion: null,
         lean: 'T',
+        strength: 'weak',
       });
       expect(result.typeSwitch).toBeNull();
       expect(result.pending).toEqual({});
@@ -67,8 +70,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISXJ');
       expect(judgementOf(result.dimensions, 'TF')).toEqual({
         clarity: 'undetermined',
+        clearRounds: 0,
         dimension: 'TF',
+        lastChangedVersion: null,
         lean: 'undetermined',
+        strength: 'unknown',
       });
     });
 
@@ -86,8 +92,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISXJ');
       expect(judgementOf(result.dimensions, 'TF')).toEqual({
         clarity: 'undetermined',
+        clearRounds: 0,
         dimension: 'TF',
+        lastChangedVersion: null,
         lean: 'undetermined',
+        strength: 'unknown',
       });
     });
 
@@ -105,8 +114,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISXJ');
       expect(judgementOf(result.dimensions, 'TF')).toEqual({
         clarity: 'undetermined',
+        clearRounds: 0,
         dimension: 'TF',
+        lastChangedVersion: null,
         lean: 'undetermined',
+        strength: 'unknown',
       });
       expect(result.typeSwitch).toBeNull();
     });
@@ -126,8 +138,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISFJ');
       expect(judgementOf(result.dimensions, 'TF')).toEqual({
         clarity: 'weak',
+        clearRounds: 0,
         dimension: 'TF',
+        lastChangedVersion: null,
         lean: 'F',
+        strength: 'weak',
       });
       expect(result.typeSwitch).toMatchObject({ dimension: 'TF', from: 'X', to: 'F' });
     });
@@ -163,8 +178,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('XSTJ');
       expect(judgementOf(result.dimensions, 'EI')).toEqual({
         clarity: 'undetermined',
+        clearRounds: 0,
         dimension: 'EI',
+        lastChangedVersion: null,
         lean: 'undetermined',
+        strength: 'unknown',
       });
     });
 
@@ -196,8 +214,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISTJ');
       expect(judgementOf(result.dimensions, 'EI')).toEqual({
         clarity: 'weak',
+        clearRounds: 0,
         dimension: 'EI',
+        lastChangedVersion: null,
         lean: 'I',
+        strength: 'weak',
       });
       expect(result.typeSwitch).toBeNull();
     });
@@ -216,8 +237,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('XSTJ');
       expect(judgementOf(result.dimensions, 'EI')).toEqual({
         clarity: 'undetermined',
+        clearRounds: 0,
         dimension: 'EI',
+        lastChangedVersion: null,
         lean: 'undetermined',
+        strength: 'unknown',
       });
       expect(result.typeSwitch).toBeNull();
     });
@@ -231,8 +255,11 @@ describe('resolveTypeFromDimensions', () => {
       expect(result.type).toBe('ISTJ');
       expect(judgementOf(result.dimensions, 'EI')).toEqual({
         clarity: 'clear',
+        clearRounds: 2,
         dimension: 'EI',
+        lastChangedVersion: null,
         lean: 'I',
+        strength: 'stable',
       });
       expect(result.pending).toEqual({});
       expect(result.typeSwitch).toBeNull();
@@ -413,6 +440,73 @@ describe('resolveTypeFromDimensions', () => {
 
       expect(result.type).toBe('ISTJ');
       expect(result.pending).toEqual({ EI: { lean: 'E', rounds: 1 } });
+    });
+  });
+
+  describe('strength accumulation', () => {
+    it('promotes a dimension to stable after two consecutive clear rounds in the same direction', () => {
+      const first = resolveTypeFromDimensions({ dimensions: four('ISTJ'), previous: null });
+      const second = resolveTypeFromDimensions({
+        dimensions: four('ISTJ'),
+        previous: { dimensions: first.dimensions, type: first.type },
+      });
+
+      expect(judgementOf(first.dimensions, 'EI')).toMatchObject({
+        clearRounds: 1,
+        strength: 'tentative',
+      });
+      expect(judgementOf(second.dimensions, 'EI')).toEqual({
+        clarity: 'clear',
+        clearRounds: 2,
+        dimension: 'EI',
+        lastChangedVersion: null,
+        lean: 'I',
+        strength: 'stable',
+      });
+    });
+
+    it('keeps a single clear round tentative', () => {
+      const result = resolveTypeFromDimensions({ dimensions: four('ISTJ'), previous: null });
+
+      expect(judgementOf(result.dimensions, 'EI')).toEqual({
+        clarity: 'clear',
+        clearRounds: 1,
+        dimension: 'EI',
+        lastChangedVersion: null,
+        lean: 'I',
+        strength: 'tentative',
+      });
+    });
+
+    it('records only pending on the first round of a switch and commits tentative on the second', () => {
+      const first = resolveTypeFromDimensions({
+        dimensions: four('ESTJ'),
+        previous: { type: 'ISTJ' },
+      });
+      const second = resolveTypeFromDimensions({
+        dimensions: four('ESTJ'),
+        previous: { dimensions: first.dimensions, pending: first.pending, type: first.type },
+      });
+
+      expect(first.type).toBe('ISTJ');
+      expect(first.pending).toEqual({ EI: { lean: 'E', rounds: 1 } });
+      expect(judgementOf(first.dimensions, 'EI')).toEqual({
+        clarity: 'weak',
+        clearRounds: 0,
+        dimension: 'EI',
+        lastChangedVersion: null,
+        lean: 'I',
+        strength: 'weak',
+      });
+      expect(second.type).toBe('ESTJ');
+      expect(judgementOf(second.dimensions, 'EI')).toEqual({
+        clarity: 'clear',
+        clearRounds: 1,
+        dimension: 'EI',
+        lastChangedVersion: null,
+        lean: 'E',
+        strength: 'tentative',
+      });
     });
   });
 });

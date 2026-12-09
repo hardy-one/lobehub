@@ -94,8 +94,19 @@ const MbtiView = ({ document, metadataState, onSelect }: MbtiViewProps) => {
                 <Text fontSize={12} type={'secondary'}>
                   {label} · {dimension.letter ?? 'X'}
                 </Text>
-                <Text fontSize={12} type={'secondary'}>
+                <Text
+                  fontSize={12}
+                  style={{ opacity: dimension.strength === 'weak' ? 0.7 : 1 }}
+                  type={'secondary'}
+                >
                   {t(CLARITY_KEYS[dimension.clarity])}
+                  {dimension.letter
+                    ? ` · ${t(`personality.strength.${dimension.strength}`)}${
+                        dimension.clearRounds > 1
+                          ? ` (${t('personality.strength.rounds', { rounds: dimension.clearRounds })})`
+                          : ''
+                      }`
+                    : ''}
                 </Text>
               </button>
             );

@@ -10,6 +10,7 @@ import {
   type PersonalityBigFiveDomainLevel,
   type PersonalityBigFiveFacet,
   type PersonalityDimensionClarity,
+  type PersonalityDimensionStrength,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
 } from '@lobechat/types';
@@ -32,10 +33,14 @@ export type MbtiPole = 'E' | 'F' | 'I' | 'J' | 'N' | 'P' | 'S' | 'T';
 export interface MbtiDimension {
   /** How strongly this round's material supported the stored letter. */
   clarity: PersonalityDimensionClarity;
+  /** Consecutive rounds that supported the stored pole in the same direction. */
+  clearRounds: number;
   /** Letter the stored type carries here; `undefined` when the dimension is undetermined. */
   letter?: MbtiPole;
   /** The two pole letters, in display order. */
   poles: [MbtiPole, MbtiPole];
+  /** Accumulated strength of the stored pole across rounds. */
+  strength: PersonalityDimensionStrength;
 }
 
 /** Display order of each dichotomy's two poles. */
@@ -80,10 +85,19 @@ export const getMbtiDimensions = (
     const judgement = judgements.get(key);
     const letter = isPole(key, judgement?.lean) ? judgement?.lean : undefined;
 
+    const fallbackStrength: PersonalityDimensionStrength =
+      judgement?.clarity === 'clear'
+        ? 'tentative'
+        : judgement?.clarity === 'weak'
+          ? 'weak'
+          : 'unknown';
+
     return {
       clarity: letter ? (judgement?.clarity ?? 'undetermined') : 'undetermined',
+      clearRounds: letter ? (judgement?.clearRounds ?? 0) : 0,
       letter,
       poles: DIMENSION_POLES[key],
+      strength: letter ? (judgement?.strength ?? fallbackStrength) : 'unknown',
     };
   };
 

@@ -181,6 +181,21 @@ describe('Personality v3 views', () => {
     expect(container.textContent).not.toMatch(/step\s*II/i);
   });
 
+  it('shows the accumulated strength and clear rounds on a dimension tile', () => {
+    const document = createFullDocument();
+    document.mbti.dimensions[0] = {
+      ...document.mbti.dimensions[0],
+      clarity: 'clear',
+      clearRounds: 2,
+      strength: 'stable',
+    };
+
+    const { container } = render(<MbtiView document={document} onSelect={vi.fn()} />);
+
+    expect(container.textContent).toContain('personality.strength.stable');
+    expect(container.textContent).toContain('personality.strength.rounds');
+  });
+
   it('renders a pending notice only when a dimension is waiting for confirmation', () => {
     const document = createFullDocument();
     const metadataState = {

@@ -36,10 +36,34 @@ describe('getMbtiDimensions', () => {
   it('reads the letter and clarity from the dimension judgement', () => {
     const dimensions = getMbtiDimensions(documentWith('INTJ'));
 
-    expect(dimensions.EI).toEqual({ clarity: 'clear', letter: 'I', poles: ['E', 'I'] });
-    expect(dimensions.SN).toEqual({ clarity: 'clear', letter: 'N', poles: ['N', 'S'] });
-    expect(dimensions.TF).toEqual({ clarity: 'clear', letter: 'T', poles: ['T', 'F'] });
-    expect(dimensions.JP).toEqual({ clarity: 'clear', letter: 'J', poles: ['J', 'P'] });
+    expect(dimensions.EI).toEqual({
+      clarity: 'clear',
+      clearRounds: 0,
+      letter: 'I',
+      poles: ['E', 'I'],
+      strength: 'tentative',
+    });
+    expect(dimensions.SN).toEqual({
+      clarity: 'clear',
+      clearRounds: 0,
+      letter: 'N',
+      poles: ['N', 'S'],
+      strength: 'tentative',
+    });
+    expect(dimensions.TF).toEqual({
+      clarity: 'clear',
+      clearRounds: 0,
+      letter: 'T',
+      poles: ['T', 'F'],
+      strength: 'tentative',
+    });
+    expect(dimensions.JP).toEqual({
+      clarity: 'clear',
+      clearRounds: 0,
+      letter: 'J',
+      poles: ['J', 'P'],
+      strength: 'tentative',
+    });
   });
 
   it('reports an undetermined dimension without a letter', () => {
@@ -53,8 +77,10 @@ describe('getMbtiDimensions', () => {
 
     expect(getMbtiDimensions(document).SN).toEqual({
       clarity: 'undetermined',
+      clearRounds: 0,
       letter: undefined,
       poles: ['N', 'S'],
+      strength: 'unknown',
     });
   });
 });
@@ -80,16 +106,20 @@ describe('legacy document without dimensions', () => {
     ]);
     expect(getMbtiDimensions(document).EI).toEqual({
       clarity: 'weak',
+      clearRounds: 0,
       letter: 'I',
       poles: ['E', 'I'],
+      strength: 'weak',
     });
   });
 
   it('keeps X undetermined instead of explaining a letter', () => {
     expect(getMbtiDimensions(legacy('IXTJ')).SN).toEqual({
       clarity: 'undetermined',
+      clearRounds: 0,
       letter: undefined,
       poles: ['N', 'S'],
+      strength: 'unknown',
     });
   });
 });

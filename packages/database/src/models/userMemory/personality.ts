@@ -1,5 +1,5 @@
 import { normalizePersonalityDocument } from '@lobechat/types';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { userPersonalityProfileHistories, userPersonalityProfiles } from '../../schemas';
 import type { LobeChatDatabase, Transaction } from '../../type';
@@ -72,6 +72,33 @@ export interface RollbackPersonalityResult {
   version: number;
 }
 
+/**
+ * Personality history retention policy — the single place to tune it.
+ * `pruneHistories()` deletes a version only when all of these hold: it is
+ * older than `HISTORY_RETENTION_DAYS`, it is not among the newest
+ * `HISTORY_MIN_KEEP` versions for the user, its `metadata.typeSwitch` is
+ * empty, and it is neither a rollback row nor a rollback target. Each run
+ * deletes at most `HISTORY_PRUNE_BATCH_LIMIT` rows for one user.
+ * The hourly workflow calls it only after a persisted round whose version
+ * is a multiple of `HISTORY_PRUNE_EVERY_N_VERSIONS`, so pruning does not
+ * scan every user every hour.
+ */
+export const HISTORY_RETENTION_DAYS = 7;
+export const HISTORY_MIN_KEEP = 20;
+export const HISTORY_PRUNE_BATCH_LIMIT = 100;
+export const HISTORY_PRUNE_EVERY_N_VERSIONS = 24;
+
+export interface PrunePersonalityHistoriesOptions {
+  batchLimit?: number;
+  minKeep?: number;
+  now?: Date;
+  retentionDays?: number;
+}
+
+export interface PrunePersonalityHistoriesResult {
+  deleted: number;
+}
+
 const DEFAULT_HISTORY_LIMIT = 20;
 const HISTORY_CURSOR_PREFIX = 'offset:';
 
@@ -89,6 +116,14 @@ const decodeHistoryCursor = (cursor: string): number => {
 
   return Number(offset);
 };
+
+const hasTypeSwitchAnchor = (metadata: UserPersonalityProfileHistoryRow['metadata']): boolean =>
+  !!metadata &&
+  typeof metadata === 'object' &&
+  !Array.isArray(metadata) &&
+  metadata.typeSwitch != null;
+
+const ROLLBACK_TARGET_VERSION_PATTERN = /^Rollback to version (\d+)$/;
 
 /**
  * Personal-scope reader/writer for the personality profile tables. The owner is
@@ -214,6 +249,88 @@ export class UserPersonalityModel {
         .delete(userPersonalityProfiles)
         .where(eq(userPersonalityProfiles.userId, this.userId));
     });
+  };
+
+  /**
+   * Delete this user's history rows that fall outside the retention policy
+   * (see `HISTORY_RETENTION_DAYS` / `HISTORY_MIN_KEEP` above): older than the
+   * retention window, beyond the newest `minKeep` versions, no
+   * `metadata.typeSwitch` anchor, and neither a rollback row nor the target
+   * version a rollback row points at. Scoped to this user, capped at
+   * `batchLimit` rows per run, and idempotent — rows already gone are simply
+   * never selected again. The profile row is never touched.
+   */
+  pruneHistories = async (
+    params: PrunePersonalityHistoriesOptions = {},
+  ): Promise<PrunePersonalityHistoriesResult> => {
+    const now = params.now ?? new Date();
+    const retentionDays = params.retentionDays ?? HISTORY_RETENTION_DAYS;
+    const minKeep = Math.max(0, Math.floor(params.minKeep ?? HISTORY_MIN_KEEP));
+    const batchLimit = Math.max(0, Math.floor(params.batchLimit ?? HISTORY_PRUNE_BATCH_LIMIT));
+    if (batchLimit === 0) return { deleted: 0 };
+
+    const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+
+    // Light projection on purpose: the full `document`/`diff` snapshots are
+    // the large columns and never needed to decide retention.
+    const rows = await this.db
+      .select({
+        createdAt: userPersonalityProfileHistories.createdAt,
+        editedBy: userPersonalityProfileHistories.editedBy,
+        id: userPersonalityProfileHistories.id,
+        metadata: userPersonalityProfileHistories.metadata,
+        nextVersion: userPersonalityProfileHistories.nextVersion,
+        reasoning: userPersonalityProfileHistories.reasoning,
+      })
+      .from(userPersonalityProfileHistories)
+      .where(eq(userPersonalityProfileHistories.userId, this.userId))
+      .orderBy(
+        desc(userPersonalityProfileHistories.createdAt),
+        desc(userPersonalityProfileHistories.id),
+      );
+
+    const rollbackTargetVersions = new Set<number>();
+    for (const row of rows) {
+      if (row.editedBy !== 'rollback') continue;
+      const target = row.reasoning?.match(ROLLBACK_TARGET_VERSION_PATTERN);
+      if (target) rollbackTargetVersions.add(Number(target[1]));
+    }
+
+    const candidateIds: string[] = [];
+    for (const [index, row] of rows.entries()) {
+      if (candidateIds.length >= batchLimit) break;
+
+      const isWithinMinKeep = index < minKeep;
+      const isOlderThanRetention = new Date(row.createdAt).getTime() < cutoff.getTime();
+      const isTypeSwitchAnchor = hasTypeSwitchAnchor(row.metadata);
+      const isRollbackRow = row.editedBy === 'rollback';
+      const isRollbackTarget =
+        row.nextVersion != null && rollbackTargetVersions.has(row.nextVersion);
+
+      if (
+        !isWithinMinKeep &&
+        isOlderThanRetention &&
+        !isTypeSwitchAnchor &&
+        !isRollbackRow &&
+        !isRollbackTarget
+      ) {
+        candidateIds.push(row.id);
+      }
+    }
+
+    if (candidateIds.length === 0) return { deleted: 0 };
+
+    const deletedRows = await this.db
+      .delete(userPersonalityProfileHistories)
+      .where(
+        and(
+          eq(userPersonalityProfileHistories.userId, this.userId),
+          inArray(userPersonalityProfileHistories.id, candidateIds),
+        ),
+      )
+      .returning({ id: userPersonalityProfileHistories.id });
+
+    return { deleted: deletedRows.length };
   };
 
   /**

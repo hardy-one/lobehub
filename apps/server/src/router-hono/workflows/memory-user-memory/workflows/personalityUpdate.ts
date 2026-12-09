@@ -1,6 +1,10 @@
 import { type WorkflowContext } from '@upstash/workflow';
 import { z } from 'zod';
 
+import {
+  HISTORY_PRUNE_EVERY_N_VERSIONS,
+  UserPersonalityModel,
+} from '@/database/models/userMemory/personality';
 import { getServerDB } from '@/database/server';
 import { collectPersonalityExtractionMaterial } from '@/server/services/memory/userMemory/personality/retrieval';
 import {
@@ -22,6 +26,24 @@ const workflowPayloadSchema = z.object({
   hourlyTaskId: z.string().uuid().optional(),
   userIds: z.array(z.string()).optional(),
 });
+
+type PersonalityExtractionStepResult =
+  | {
+      previousVersion: number | null;
+      sources: string[];
+      status: 'persisted';
+      version: number;
+    }
+  | { reason: string; status: 'skipped' };
+
+const prunePersonalityHistories = async (userId: string, version: number): Promise<number> => {
+  const isPruneWindow = version % HISTORY_PRUNE_EVERY_N_VERSIONS === 0;
+  if (!isPruneWindow) return 0;
+
+  const db = await getServerDB();
+  const result = await new UserPersonalityModel(db, userId).pruneHistories();
+  return result.deleted;
+};
 
 const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) => {
   const db = await getServerDB();
@@ -115,7 +137,20 @@ export const personalityUpdateHandler = async (context: WorkflowContext) => {
     });
     if (!guard.result) return guard.response;
 
-    await runStep(context, stepName, () => runPersonalityExtraction(userId, payload.hourlyTaskId));
+    const extractionResult = (await runStep(context, stepName, () =>
+      runPersonalityExtraction(userId, payload.hourlyTaskId),
+    )) as PersonalityExtractionStepResult;
+
+    // Retention pruning runs as its own durable step after a persisted round,
+    // and only on the fixed version window (HISTORY_PRUNE_EVERY_N_VERSIONS),
+    // so the hourly workflow does not scan every user every hour.
+    if (extractionResult.status === 'persisted') {
+      const pruneStepName = `memory:pipelines:personality:update:users:${userId}:prune-histories`;
+      await runStep(context, pruneStepName, () =>
+        prunePersonalityHistories(userId, extractionResult.version),
+      );
+    }
+
     processedUsers += 1;
   }
 

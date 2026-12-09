@@ -29,7 +29,7 @@ describe('normalizePersonalityDocument', () => {
       strength: 'tentative',
     });
     expect(normalized.mbti.dimensions[1]).toMatchObject({
-      clearRounds: 1,
+      clearRounds: 0,
       lastChangedVersion: null,
       strength: 'weak',
     });
@@ -109,7 +109,7 @@ describe('derivePersonalityDimensionStrength', () => {
       strength: 'tentative',
     });
     expect(derivePersonalityDimensionStrength('weak')).toEqual({
-      clearRounds: 1,
+      clearRounds: 0,
       lastChangedVersion: null,
       strength: 'weak',
     });

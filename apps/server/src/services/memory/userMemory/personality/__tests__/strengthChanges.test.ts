@@ -35,12 +35,23 @@ describe('diffDimensionStrength', () => {
       { dimension: 'SN', strength: 'weak' },
     ]);
 
-    const stamped = stampChangedVersions(next, 7, [
+    const stamped = stampChangedVersions(next, null, 7, [
       { dimension: 'EI', from: 'tentative', to: 'stable' },
     ]);
     const dimensions = stamped.mbti.dimensions as { lastChangedVersion?: number | null }[];
 
     expect(dimensions[0]?.lastChangedVersion).toBe(7);
     expect(dimensions[1]?.lastChangedVersion ?? null).toBe(null);
+  });
+
+  it('carries an unchanged dimension’s last change across rounds', () => {
+    const previous = document([{ dimension: 'EI', strength: 'stable' }]);
+    (previous.mbti.dimensions[0] as { lastChangedVersion?: number | null }).lastChangedVersion = 4;
+    const next = document([{ dimension: 'EI', strength: 'stable' }]);
+
+    const stamped = stampChangedVersions(next, previous, 9, []);
+    const dimensions = stamped.mbti.dimensions as { lastChangedVersion?: number | null }[];
+
+    expect(dimensions[0]?.lastChangedVersion).toBe(4);
   });
 });

@@ -254,7 +254,12 @@ export class UserPersonalityExtractionService {
     const previousVersion = previous?.version ?? null;
     const version = previousVersion === null ? 1 : previousVersion + 1;
     const strengthChanges = diffDimensionStrength(previous?.document ?? null, normalizedDocument);
-    const persistedDocument = stampChangedVersions(normalizedDocument, version, strengthChanges);
+    const persistedDocument = stampChangedVersions(
+      normalizedDocument,
+      previous?.document ?? null,
+      version,
+      strengthChanges,
+    );
     if (strengthChanges.length > 0) {
       console.info('[personality-extraction] strengthChanges', {
         changes: strengthChanges,

@@ -12,6 +12,7 @@ describe('lambdaRouter personality registration', () => {
     expect(record.personality).toBeDefined();
     expect(Object.keys(procedures)).toEqual(
       expect.arrayContaining([
+        'personality.delete',
         'personality.getHistoryDetail',
         'personality.getProfile',
         'personality.listHistory',
@@ -20,6 +21,7 @@ describe('lambdaRouter personality registration', () => {
     );
 
     expect(Object.keys((personalityRouter as any)._def.procedures).sort()).toEqual([
+      'delete',
       'getHistoryDetail',
       'getProfile',
       'listHistory',

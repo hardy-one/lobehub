@@ -44,6 +44,7 @@ export const usePersonality = () => {
 
   const rollbackMutation = lambdaQuery.personality.rollback.useMutation();
 
+  const deleteMutation = lambdaQuery.personality.delete.useMutation();
   /** Open the detail drawer for one revision; the query is keyed by that id. */
   const openHistory = useCallback((id: string) => setActiveHistoryId(id), []);
   const closeHistory = useCallback(() => setActiveHistoryId(null), []);
@@ -86,6 +87,18 @@ export const usePersonality = () => {
     },
     [rollbackMutation, utils],
   );
+  /**
+   * Clear the profile and its history, then close any open detail drawer and
+   * re-read both lists so the page settles into the empty state.
+   */
+  const deleteProfile = useCallback(async () => {
+    await deleteMutation.mutateAsync();
+    setActiveHistoryId(null);
+    await Promise.all([
+      utils.personality.getProfile.invalidate(),
+      utils.personality.listHistory.invalidate(),
+    ]);
+  }, [deleteMutation, utils]);
 
   const profile: PersonalityProfileView | null = profileQuery.data?.profile ?? null;
   const history: PersonalityHistoryItem[] = historyQuery.data?.items ?? [];
@@ -114,11 +127,13 @@ export const usePersonality = () => {
   return {
     activeHistoryId,
     closeHistory,
+    deleteProfile,
     detail,
     detailStatus,
     error: profileQuery.error,
     history,
     historyStatus,
+    isDeleting: deleteMutation.isPending,
     isRefreshing: profileQuery.isFetching || historyQuery.isFetching,
     isRollingBack: rollbackMutation.isPending,
     openHistory,

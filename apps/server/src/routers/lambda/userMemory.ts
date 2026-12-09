@@ -29,6 +29,7 @@ import {
   UserPersonaVersionNotFoundError,
   UserPersonaVersionSnapshotMissingError,
 } from '@/database/models/userMemory/persona';
+import { UserPersonalityModel } from '@/database/models/userMemory/personality';
 import { getQStashCallbackBaseUrl } from '@/envs/qstash';
 import { router } from '@/libs/trpc/lambda';
 import { serverDatabase } from '@/libs/trpc/lambda/middleware';
@@ -52,6 +53,7 @@ const userMemoryProcedure = wsCompatProcedure.use(serverDatabase).use(async (opt
       experienceModel: new UserMemoryExperienceModel(ctx.serverDB, ctx.userId),
       identityModel: new UserMemoryIdentityModel(ctx.serverDB, ctx.userId),
       personaModel: new UserPersonaModel(ctx.serverDB, ctx.userId),
+      personalityModel: new UserPersonalityModel(ctx.serverDB, ctx.userId),
       preferenceModel: new UserMemoryPreferenceModel(ctx.serverDB, ctx.userId),
       topicModel: new TopicModel(ctx.serverDB, ctx.userId, wsId),
       userMemoryModel: new UserMemoryModel(ctx.serverDB, ctx.userId),
@@ -133,6 +135,7 @@ export const userMemoryRouter = router({
   deleteAll: userMemoryWriteProcedure.mutation(async ({ ctx }) => {
     await ctx.userMemoryModel.deleteAll();
     await ctx.personaModel.deletePersona();
+    await ctx.personalityModel.delete();
 
     // Reset all topics' userMemoryExtractStatus so they can be re-extracted
     // after memories are purged. Without this, isTopicExtracted() skips them

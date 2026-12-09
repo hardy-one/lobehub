@@ -32,12 +32,14 @@ const PersonalityPage = () => {
   const {
     activeHistoryId,
     closeHistory,
+    deleteProfile,
     detail: historyDetail,
     detailStatus,
     error,
     history,
     historyStatus,
     isRefreshing,
+    isDeleting,
     isRollingBack,
     openHistory,
     profile,
@@ -107,7 +109,7 @@ const PersonalityPage = () => {
         {status === 'ready' && !profile && <PersonalityEmpty />}
         {status === 'ready' && profile && (
           <WideScreenContainer gap={24} paddingBlock={28} style={{ paddingBottom: 96 }}>
-            <ProfileHeader profile={profile} />
+            <ProfileHeader isDeleting={isDeleting} profile={profile} onDelete={deleteProfile} />
             <div className={stylex.props(styles.layout).className}>
               <div className={stylex.props(styles.main).className}>
                 <ViewTabs value={view} onChange={setView} />

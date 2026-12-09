@@ -28,6 +28,13 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@lobehub/ui', () => ({
+  Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
+    <button type={'button'} onClick={onClick}>
+      {children}
+    </button>
+  ),
+  confirmModal: vi.fn(),
+  toast: { error: vi.fn(), success: vi.fn() },
   ActionIcon: ({
     'aria-label': ariaLabel,
     onClick,
@@ -307,6 +314,7 @@ describe('Personality v3 views', () => {
           userId: 'u1',
           version: 1,
         }}
+        onDelete={async () => {}}
       />,
     );
 

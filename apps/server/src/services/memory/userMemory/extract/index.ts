@@ -68,6 +68,7 @@ import {
   getUsers,
   getUsersForHourlyExtraction,
   listConversationsForTopic,
+  listExistingConclusions,
   listRelevantUserMemories,
   listUserMemoryIdentities,
 } from './queries';
@@ -291,6 +292,7 @@ export class MemoryExtractionExecutor {
       getOnExtractHooksPath: (...args) => this.getOnExtractHooksPath(...args),
       getRuntime: (...args) => this.getRuntime(...args),
       listConversationsForTopic: (...args) => this.listConversationsForTopic(...args),
+      listExistingConclusions: (...args) => this.listExistingConclusions(...args),
       listRelevantUserMemories: (...args) => this.listRelevantUserMemories(...args),
       listUserMemoryIdentities: (...args) => this.listUserMemoryIdentities(...args),
       normalizeLayerError: (...args) => this.normalizeLayerError(...args),
@@ -484,6 +486,10 @@ export class MemoryExtractionExecutor {
     workspaceId?: string,
   ) {
     return listConversationsForTopic(this.context, userId, topicId, topicUpdatedAt, workspaceId);
+  }
+
+  async listExistingConclusions(userId: string, layer: LayersEnum, limit: number) {
+    return listExistingConclusions(this.context, userId, layer, limit);
   }
 
   async listRelevantUserMemories(

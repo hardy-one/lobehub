@@ -2,6 +2,7 @@ import type {
   UserMemoryActivityWithoutVectors,
   UserMemoryContextWithoutVectors,
   UserMemoryExperienceWithoutVectors,
+  UserMemoryIdentityWithoutVectors,
   UserMemoryPreferenceWithoutVectors,
 } from '@lobechat/types';
 import { and, cosineDistance, desc, eq, sql } from 'drizzle-orm';
@@ -10,6 +11,7 @@ import {
   userMemoriesActivities,
   userMemoriesContexts,
   userMemoriesExperiences,
+  userMemoriesIdentities,
   userMemoriesPreferences,
 } from '../../../schemas';
 import type { UserMemoryModelContext } from './context';
@@ -307,4 +309,43 @@ export const searchPreferences = async (
     query = query.orderBy(desc(userMemoriesPreferences.createdAt));
   }
   return query.limit(limit);
+};
+
+export const searchIdentities = async (
+  ctx: UserMemoryModelContext,
+  params: { embedding?: number[]; limit?: number },
+): Promise<(UserMemoryIdentityWithoutVectors & { similarity?: number })[]> => {
+  const { embedding, limit = 5 } = params;
+  if (limit <= 0) return [];
+
+  let query = ctx.db
+    .select({
+      accessedAt: userMemoriesIdentities.accessedAt,
+      capturedAt: userMemoriesIdentities.capturedAt,
+      createdAt: userMemoriesIdentities.createdAt,
+      description: userMemoriesIdentities.description,
+      entityId: userMemoriesIdentities.entityId,
+      episodicDate: userMemoriesIdentities.episodicDate,
+      id: userMemoriesIdentities.id,
+      metadata: userMemoriesIdentities.metadata,
+      relationship: userMemoriesIdentities.relationship,
+      role: userMemoriesIdentities.role,
+      tags: userMemoriesIdentities.tags,
+      type: userMemoriesIdentities.type,
+      updatedAt: userMemoriesIdentities.updatedAt,
+      userId: userMemoriesIdentities.userId,
+      userMemoryId: userMemoriesIdentities.userMemoryId,
+      ...(embedding && {
+        similarity: sql<number>`1 - (${cosineDistance(userMemoriesIdentities.descriptionVector, embedding)}) AS similarity`,
+      }),
+    })
+    .from(userMemoriesIdentities)
+    .$dynamic();
+
+  query = query.where(ctx.memoryWhere(userMemoriesIdentities));
+  query = query.orderBy(embedding ? desc(sql`similarity`) : desc(userMemoriesIdentities.createdAt));
+
+  return query.limit(limit) as Promise<
+    (UserMemoryIdentityWithoutVectors & { similarity?: number })[]
+  >;
 };

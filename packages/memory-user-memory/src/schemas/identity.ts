@@ -45,6 +45,10 @@ export const AddIdentityActionSchema = z
     memoryCategory: z.string().describe('Memory category'),
     memoryType: MemoryTypeSchema.describe('Memory type'),
     summary: z.string().describe('Concise overview of this specific memory'),
+    relation: z
+      .enum(['new', 'reinforce', 'supersede'])
+      .optional()
+      .describe('Relation to an existing conclusion: new (default), reinforce, or supersede'),
     tags: z.array(z.string()).describe('Model generated tags that summarize the identity facets'),
     title: z
       .string()

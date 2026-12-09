@@ -50,6 +50,7 @@ describe('PreferenceExtractor', () => {
 
     expect(extractor.getTemplateProps(templateOptions)).toEqual({
       availableCategories: templateOptions.availableCategories,
+      existingConclusionsDigest: expect.stringContaining('No existing conclusions for this layer'),
       language: templateOptions.language,
       retrievedContext:
         templateOptions.retrievedContexts?.join('\n\n') || 'No similar memories retrieved.',

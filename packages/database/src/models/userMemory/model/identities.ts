@@ -65,6 +65,7 @@ export const addIdentityEntry = async (
       memoryLayer: base.memoryLayer ?? 'identity',
       memoryType: base.memoryType ?? null,
       metadata: base.metadata ?? null,
+      state: base.state ?? null,
       status: base.status === undefined ? 'active' : base.status,
       summary: base.summary ?? null,
       summaryVector1024: base.summaryVector1024 ?? null,

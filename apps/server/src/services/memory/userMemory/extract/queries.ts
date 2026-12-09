@@ -143,6 +143,32 @@ export async function listRelevantUserMemories(
   };
 }
 
+export async function listExistingConclusions(
+  ctx: MemoryExtractionExecutorContext,
+  userId: string,
+  layer: LayersEnum,
+  limit: number,
+): Promise<Array<{ description: string; state: string | null; time: Date | null }>> {
+  const db = await ctx.db;
+  const model = new UserMemoryModel(db, userId);
+  const rows = await model.listMemories({ layer, order: 'desc', page: 1, pageSize: limit });
+
+  return rows.flatMap((row) => {
+    const description =
+      layer === LayersEnum.Identity
+        ? ((row as any).identity?.description as string | undefined)
+        : ((row as any).preference?.conclusionDirectives as string | undefined);
+    if (!description) return [];
+    return [
+      {
+        description,
+        state: (row.memory?.state as string | null) ?? null,
+        time: (row.memory?.updatedAt as Date | null) ?? null,
+      },
+    ];
+  });
+}
+
 export async function listUserMemoryIdentities(
   ctx: MemoryExtractionExecutorContext,
   job: MemoryExtractionJob,

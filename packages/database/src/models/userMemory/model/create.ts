@@ -185,6 +185,7 @@ export const createPreferenceMemory = async (
   return ctx.db.transaction(async (tx) => {
     const baseValues = ctx.buildBaseMemoryInsertValues(params, {
       metadata: params.preference.metadata ?? null,
+      state: params.state ?? null,
       tags: params.preference.tags ?? null,
     });
 

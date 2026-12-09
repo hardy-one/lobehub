@@ -1,11 +1,27 @@
-import { preferencePrompt } from '../prompts';
+import {
+  type ExistingConclusionDigestItem,
+  preferencePrompt,
+  renderExistingConclusionsDigest,
+} from '../prompts';
 import type { PreferenceMemory } from '../schemas';
 import { PreferenceMemorySchema } from '../schemas';
-import type { ExtractorTemplateProps } from '../types';
+import type { ExtractorOptions, ExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor } from './base';
 
-export class PreferenceExtractor extends BaseMemoryExtractor<PreferenceMemory> {
+export interface PreferenceExtractorTemplateProps extends ExtractorTemplateProps {
+  existingConclusions?: ExistingConclusionDigestItem[];
+}
+
+export interface PreferenceExtractorOptions extends ExtractorOptions {
+  existingConclusions?: ExistingConclusionDigestItem[];
+}
+
+export class PreferenceExtractor extends BaseMemoryExtractor<
+  PreferenceMemory,
+  PreferenceExtractorTemplateProps,
+  PreferenceExtractorOptions
+> {
   getPrompt(): string {
     return preferencePrompt;
   }
@@ -22,9 +38,10 @@ export class PreferenceExtractor extends BaseMemoryExtractor<PreferenceMemory> {
     return PreferenceMemorySchema;
   }
 
-  getTemplateProps(options: ExtractorTemplateProps) {
+  getTemplateProps(options: PreferenceExtractorOptions) {
     return {
       availableCategories: options.availableCategories,
+      existingConclusionsDigest: renderExistingConclusionsDigest(options.existingConclusions),
       language: options.language,
       retrievedContext: options.retrievedContexts?.join('\n\n') || 'No similar memories retrieved.',
       sessionDate: options.sessionDate,

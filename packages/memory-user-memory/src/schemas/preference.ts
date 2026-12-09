@@ -74,6 +74,10 @@ export const PreferenceMemoryItemSchema = z.object({
   summary: z.string().describe('Concise overview of this specific memory'),
   tags: z.array(z.string()).describe('Model generated tags that summarize the preference facets'),
   title: z.string().describe('Brief descriptive title'),
+  relation: z
+    .enum(['new', 'reinforce', 'supersede'])
+    .optional()
+    .describe('Relation to an existing conclusion: new (default), reinforce, or supersede'),
   withPreference: WithPreferenceSchema,
 });
 

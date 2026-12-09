@@ -12,6 +12,7 @@ import type {
   IdentityExtractor,
   PreferenceExtractor,
 } from './extractors';
+import type { ExistingConclusionDigestItem } from './prompts/layers/digest';
 
 export type MemoryExtractionAgent =
   | 'gatekeeper'
@@ -27,6 +28,8 @@ export interface ExtractorRunOptions<RO> extends ExtractorOptions {
   contextProvider: MemoryContextProvider<{ topK?: number }>;
   existingIdentitiesContext?: string;
   gatekeeperLanguage?: string;
+  identityConclusions?: ExistingConclusionDigestItem[];
+  preferenceConclusions?: ExistingConclusionDigestItem[];
   resultRecorder?: MemoryResultRecorder<RO>;
 }
 
@@ -63,6 +66,7 @@ export interface ExtractorTemplateProps {
   availableCategories?: string[];
   availableLabels?: string[];
   availableTags?: string[];
+  existingConclusions?: ExistingConclusionDigestItem[];
   language?: string;
   recentMessages?: string;
   retrievedContexts?: string[];

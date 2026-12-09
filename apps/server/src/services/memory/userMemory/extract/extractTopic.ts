@@ -32,6 +32,7 @@ import { buildWorkspaceWhere } from '@/database/utils/workspace';
 import { KeyVaultsGateKeeper } from '@/server/modules/KeyVaultsEncrypt';
 import { S3 } from '@/server/modules/S3';
 import { AsyncTaskStatus } from '@/types/asyncTask';
+import { LayersEnum } from '@/types/userMemory';
 
 import type { MemoryExtractionExecutorContext } from './context';
 import type { MemoryExtractionTaskErrorItem } from './errors';
@@ -42,6 +43,7 @@ import {
   MemoryExtractionAggregateError,
   serializeError,
 } from './errors';
+import { INCREMENTAL_GATE } from './incrementalGate';
 import { withoutRetiredLobeHubMemoryModels } from './runtime';
 import type { TopicExtractionJob } from './types';
 
@@ -376,6 +378,19 @@ export async function extractTopic(ctx: MemoryExtractionExecutorContext, job: To
           userId: job.userId,
         };
 
+        const [identityConclusions, preferenceConclusions] = await Promise.all([
+          ctx.listExistingConclusions(
+            job.userId,
+            LayersEnum.Identity,
+            INCREMENTAL_GATE.digestLimit,
+          ),
+          ctx.listExistingConclusions(
+            job.userId,
+            LayersEnum.Preference,
+            INCREMENTAL_GATE.digestLimit,
+          ),
+        ]);
+
         const service = new MemoryExtractionService({
           config: memoryServiceConfig.modelConfig,
           db,
@@ -408,6 +423,8 @@ export async function extractTopic(ctx: MemoryExtractionExecutorContext, job: To
           availableTags: taxonomyOptions.tags.map((item) => item.value),
           retrievedContexts: trimmedRetrievedContexts,
           retrievedIdentitiesContext: trimmedRetrievedIdentitiesContext,
+          identityConclusions,
+          preferenceConclusions,
 
           sessionDate: topic.updatedAt.toISOString(),
           // TODO: make topK configurable

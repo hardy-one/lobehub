@@ -37,6 +37,21 @@ export const updateUserMemory = async (
     .where(and(eq(userMemories.id, id), ctx.memoryWhere(userMemories)));
 };
 
+export const updateUserMemoryLifecycle = async (
+  ctx: UserMemoryModelContext,
+  id: string,
+  params: {
+    accessedCount?: number;
+    lastAccessedAt?: Date;
+    state?: 'hypothesis' | 'active' | 'superseded' | 'rejected';
+  },
+): Promise<void> => {
+  await ctx.db
+    .update(userMemories)
+    .set({ ...params, updatedAt: new Date() })
+    .where(and(eq(userMemories.id, id), ctx.memoryWhere(userMemories)));
+};
+
 export const updateUserMemoryVectors = async (
   ctx: UserMemoryModelContext,
   id: string,

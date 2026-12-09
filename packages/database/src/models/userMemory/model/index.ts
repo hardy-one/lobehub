@@ -6,6 +6,7 @@ import type {
   SearchMemoryParams,
   UserMemoryDetail,
   UserMemoryInsert,
+  UserMemoryState,
 } from '@lobechat/types';
 import { MemorySourceType } from '@lobechat/types';
 
@@ -48,6 +49,7 @@ import {
   searchActivities,
   searchContexts,
   searchExperiences,
+  searchIdentities,
   searchPreferences,
 } from './search';
 import { queryIdentityRoles, queryTags } from './tags';
@@ -80,6 +82,7 @@ import {
   updateIdentityVectors,
   updatePreferenceVectors,
   updateUserMemory,
+  updateUserMemoryLifecycle,
   updateUserMemoryVectors,
 } from './vectors';
 
@@ -245,6 +248,7 @@ export class UserMemoryModel {
         return model.ftsSearchCandidateSource;
       },
       memoryWhere: (table) => this.memoryWhere(table),
+      searchIdentities: (params) => this.searchIdentities(params),
       searchActivities: (params) => this.searchActivities(params),
       searchContexts: (params) => this.searchContexts(params),
       searchExperiences: (params) => this.searchExperiences(params),
@@ -285,6 +289,7 @@ export class UserMemoryModel {
     params: BaseCreateUserMemoryParams,
     options?: {
       metadata?: Record<string, unknown> | null;
+      state?: UserMemoryState | null;
       status?: string | null;
       tags?: string[] | null;
     },
@@ -301,6 +306,7 @@ export class UserMemoryModel {
       memoryLayer: params.memoryLayer,
       memoryType: params.memoryType ?? null,
       metadata: options?.metadata ?? null,
+      state: options?.state ?? null,
       status: options?.status ?? null,
       summary: params.summary ?? null,
       summaryVector1024: params.summaryEmbedding ?? null,
@@ -370,6 +376,15 @@ export class UserMemoryModel {
   update = (id: string, params: Partial<CreateUserMemoryParams>) =>
     updateUserMemory(this.context, id, params);
 
+  updateLifecycle = (
+    id: string,
+    params: {
+      accessedCount?: number;
+      lastAccessedAt?: Date;
+      state?: 'hypothesis' | 'active' | 'superseded' | 'rejected';
+    },
+  ) => updateUserMemoryLifecycle(this.context, id, params);
+
   updateUserMemoryVectors = (id: string, vectors: UpdateUserMemoryVectorsParams) =>
     updateUserMemoryVectors(this.context, id, vectors);
 
@@ -408,6 +423,8 @@ export class UserMemoryModel {
   delete = (id: string) => deleteMemory(this.context, id);
 
   deleteAll = () => deleteAllMemories(this.context);
+
+  searchIdentities = (params: SearchLayerParams) => searchIdentities(this.context, params);
 
   searchActivities = (params: SearchLayerParams) => searchActivities(this.context, params);
 

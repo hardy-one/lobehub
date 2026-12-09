@@ -15,8 +15,45 @@ import { LAYER_LABEL_MAP } from './constants';
 import type { MemoryExtractionExecutorContext } from './context';
 import type { MemoryExtractionTaskErrorItem } from './errors';
 import { makeTaskErrorItem } from './errors';
+import {
+  applyIncrementalGate,
+  type GateCandidate,
+  type GateNeighbor,
+  INCREMENTAL_GATE,
+  type IncrementalGateDeps,
+} from './incrementalGate';
 import type { PersistLayerResult } from './types';
 
+const buildIncrementalGateDeps = (
+  userMemoryModel: UserMemoryModel,
+  layer: LayersEnum,
+  job: MemoryExtractionJob,
+  findNeighbors: (candidate: GateCandidate) => Promise<GateNeighbor[]>,
+  insert: (candidate: GateCandidate, state: 'active' | 'hypothesis') => Promise<string>,
+): IncrementalGateDeps => ({
+  bumpAccess: async (id) => {
+    const current = await userMemoryModel.findById(id);
+    await userMemoryModel.updateLifecycle(id, {
+      accessedCount: (current?.accessedCount ?? 0) + 1,
+      lastAccessedAt: new Date(),
+    });
+  },
+  demote: async (id, state) => {
+    await userMemoryModel.updateLifecycle(id, { state });
+  },
+  findNeighbors,
+  insert,
+  log: (event, payload) =>
+    console.info(
+      JSON.stringify({
+        event: `memory.gate.${event}`,
+        layer,
+        sourceId: job.sourceId,
+        userId: job.userId,
+        ...payload,
+      }),
+    ),
+});
 const normalizeActivityAssociationList = (value: unknown) => {
   if (value === null || value === undefined || value === '') return value;
   const list = Array.isArray(value) ? value : typeof value === 'object' ? [value] : value;
@@ -317,7 +354,12 @@ export async function persistPreferenceMemories(
   const insertedIds: string[] = [];
   const userMemoryModel = new UserMemoryModel(db, job.userId);
 
-  for (const item of result?.memories ?? []) {
+  const prepared: Array<{
+    candidate: GateCandidate;
+    create: (state: 'active' | 'hypothesis') => Promise<string>;
+  }> = [];
+
+  for (const [index, item] of (result?.memories ?? []).entries()) {
     const [summaryVector, detailsVector, directiveVector] = await ctx.generateEmbeddings(
       runtime,
       model,
@@ -332,33 +374,74 @@ export async function persistPreferenceMemories(
       item.withPreference?.extractedLabels,
     );
 
-    const { memory } = await userMemoryModel.createPreferenceMemory({
-      capturedAt: job.sourceUpdatedAt,
-      details: item.details ?? '',
-      detailsEmbedding: detailsVector ?? undefined,
-      memoryCategory: item.memoryCategory ?? null,
-      memoryLayer: LayersEnum.Preference,
-      memoryType: (item.memoryType as TypesEnum) ?? TypesEnum.Preference,
-      preference: {
-        capturedAt: job.sourceUpdatedAt,
-        conclusionDirectives: item.withPreference?.conclusionDirectives ?? null,
-        conclusionDirectivesVector: directiveVector ?? null,
-        metadata: {
-          ...baseMetadata,
-          scopes: item.withPreference?.extractedScopes ?? undefined,
-        },
-        scorePriority: item.withPreference?.scorePriority ?? null,
-        suggestions: item.withPreference?.suggestions?.join('\n') ?? null,
-        tags: item.withPreference?.extractedLabels ?? null,
-        type: item.withPreference?.type ?? null,
+    prepared.push({
+      candidate: {
+        details: item.details,
+        embedding: directiveVector ?? summaryVector ?? undefined,
+        id: `preference-${index}`,
+        relation: item.relation,
+        summary: item.summary,
       },
-      summary: item.summary ?? '',
-      summaryEmbedding: summaryVector ?? undefined,
-      title: item.title ?? '',
+      create: async (state) => {
+        const { memory } = await userMemoryModel.createPreferenceMemory({
+          capturedAt: job.sourceUpdatedAt,
+          details: item.details ?? '',
+          detailsEmbedding: detailsVector ?? undefined,
+          memoryCategory: item.memoryCategory ?? null,
+          memoryLayer: LayersEnum.Preference,
+          memoryType: (item.memoryType as TypesEnum) ?? TypesEnum.Preference,
+          preference: {
+            capturedAt: job.sourceUpdatedAt,
+            conclusionDirectives: item.withPreference?.conclusionDirectives ?? null,
+            conclusionDirectivesVector: directiveVector ?? null,
+            metadata: {
+              ...baseMetadata,
+              scopes: item.withPreference?.extractedScopes ?? undefined,
+            },
+            scorePriority: item.withPreference?.scorePriority ?? null,
+            suggestions: item.withPreference?.suggestions?.join('\n') ?? null,
+            tags: item.withPreference?.extractedLabels ?? null,
+            type: item.withPreference?.type ?? null,
+          },
+          state,
+          summary: item.summary ?? '',
+          summaryEmbedding: summaryVector ?? undefined,
+          title: item.title ?? '',
+        });
+        return memory.id;
+      },
     });
-
-    insertedIds.push(memory.id);
   }
+
+  const embeddings = new Map(prepared.map(({ candidate }) => [candidate.id, candidate.embedding]));
+  const { ids } = await applyIncrementalGate(
+    prepared.map(({ candidate }) => candidate),
+    buildIncrementalGateDeps(
+      userMemoryModel,
+      LayersEnum.Preference,
+      job,
+      async (candidate) => {
+        const embedding = candidate.embedding ?? embeddings.get(candidate.id);
+        const rows = embedding
+          ? await userMemoryModel.searchPreferences({
+              embedding,
+              limit: INCREMENTAL_GATE.neighborLimit,
+            })
+          : [];
+        return rows.map((row) => ({
+          id: row.userMemoryId ?? row.id,
+          similarity: (row as any).similarity ?? 0,
+        }));
+      },
+      async (candidate, state) => {
+        const entry = prepared.find(({ candidate: c }) => c.id === candidate.id);
+        return entry ? entry.create(state) : '';
+      },
+    ),
+    { layer: LayersEnum.Preference, sourceId: job.sourceId, userId: job.userId },
+  );
+
+  insertedIds.push(...ids);
 
   return { errors: [], ids: insertedIds } satisfies PersistLayerResult;
 }
@@ -380,7 +463,12 @@ export async function persistIdentityMemories(
   const updateActions = result?.update ?? [];
   const removeActions = result?.remove ?? [];
 
-  for (const action of addActions) {
+  const prepared: Array<{
+    candidate: GateCandidate;
+    create: (state: 'active' | 'hypothesis') => Promise<string>;
+  }> = [];
+
+  for (const [index, action] of addActions.entries()) {
     const [summaryVector, detailsVector, descriptionVector] = await ctx.generateEmbeddings(
       runtime,
       model,
@@ -395,33 +483,73 @@ export async function persistIdentityMemories(
       action.withIdentity?.extractedLabels,
     );
 
-    const res = await userMemoryModel.addIdentityEntry({
-      base: {
-        capturedAt: job.sourceUpdatedAt,
+    prepared.push({
+      candidate: {
         details: action.details,
-        detailsVector1024: detailsVector ?? undefined,
-        memoryCategory: 'people',
-        memoryLayer: LayersEnum.Identity,
-        memoryType: TypesEnum.People,
-        metadata,
+        embedding: descriptionVector ?? summaryVector ?? undefined,
+        id: `identity-${index}`,
+        relation: action.relation,
         summary: action.summary,
-        summaryVector1024: summaryVector ?? undefined,
-        title: action.title,
       },
-      identity: {
-        capturedAt: job.sourceUpdatedAt,
-        description: action.withIdentity.description,
-        descriptionVector: descriptionVector ?? undefined,
-        metadata,
-        relationship: action.withIdentity.relationship ?? undefined,
-        role: action.withIdentity.role ?? undefined,
-        tags: action.withIdentity.extractedLabels ?? undefined,
-        type: action.withIdentity.type ?? undefined,
+      create: async (state) => {
+        const res = await userMemoryModel.addIdentityEntry({
+          base: {
+            capturedAt: job.sourceUpdatedAt,
+            details: action.details,
+            detailsVector1024: detailsVector ?? undefined,
+            memoryCategory: 'people',
+            memoryLayer: LayersEnum.Identity,
+            memoryType: TypesEnum.People,
+            metadata,
+            state,
+            summary: action.summary,
+            summaryVector1024: summaryVector ?? undefined,
+            title: action.title,
+          },
+          identity: {
+            capturedAt: job.sourceUpdatedAt,
+            description: action.withIdentity.description,
+            descriptionVector: descriptionVector ?? undefined,
+            metadata,
+            relationship: action.withIdentity.relationship ?? undefined,
+            role: action.withIdentity.role ?? undefined,
+            tags: action.withIdentity.extractedLabels ?? undefined,
+            type: action.withIdentity.type ?? undefined,
+          },
+        });
+        return res.userMemoryId;
       },
     });
-
-    insertedIds.push(res.userMemoryId);
   }
+
+  const { ids } = await applyIncrementalGate(
+    prepared.map(({ candidate }) => candidate),
+    buildIncrementalGateDeps(
+      userMemoryModel,
+      LayersEnum.Identity,
+      job,
+      async (candidate) => {
+        const rows = candidate.embedding
+          ? await userMemoryModel.searchIdentities({
+              embedding: candidate.embedding,
+              limit: INCREMENTAL_GATE.neighborLimit,
+            })
+          : [];
+        return rows.map((row) => ({
+          id: row.userMemoryId ?? row.id,
+          similarity: row.similarity ?? 0,
+          state: undefined,
+        }));
+      },
+      async (candidate, state) => {
+        const entry = prepared.find(({ candidate: c }) => c.id === candidate.id);
+        return entry ? entry.create(state) : '';
+      },
+    ),
+    { layer: LayersEnum.Identity, sourceId: job.sourceId, userId: job.userId },
+  );
+
+  insertedIds.push(...ids);
 
   for (const action of updateActions) {
     const { set } = action;

@@ -322,10 +322,14 @@ export class MemoryExtractionService<RO> {
     );
   }
 
-  private async runPreferenceLayer(job: MemoryExtractionJob, options: ExtractorOptions) {
+  private async runPreferenceLayer(
+    job: MemoryExtractionJob,
+    options: ExtractorOptions & { preferenceConclusions?: ExtractorOptions['existingConclusions'] },
+  ) {
     return this.runLayerExtractor(job, LayersEnum.Preference, () =>
       this.preferenceExtractor.structuredCall({
         ...options,
+        existingConclusions: options.preferenceConclusions,
         language: options.language ?? 'English',
       }),
     );
@@ -335,11 +339,13 @@ export class MemoryExtractionService<RO> {
     job: MemoryExtractionJob,
     options: ExtractorOptions & {
       existingIdentitiesContext?: string;
+      identityConclusions?: ExtractorOptions['existingConclusions'];
     },
   ) {
     return this.runLayerExtractor(job, LayersEnum.Identity, () =>
       this.identityExtractor.structuredCall({
         ...options,
+        existingConclusions: options.identityConclusions,
         language: options.language ?? 'English',
       }),
     );
@@ -364,6 +370,8 @@ export class MemoryExtractionService<RO> {
     layers: LayersEnum[],
     options: ExtractorOptions & {
       existingIdentitiesContext?: string;
+      identityConclusions?: ExtractorOptions['existingConclusions'];
+      preferenceConclusions?: ExtractorOptions['existingConclusions'];
     },
   ): Promise<MemoryExtractionLayerOutputs> {
     const outputs: Partial<MemoryExtractionLayerOutputs> = {};
@@ -435,6 +443,8 @@ export class MemoryExtractionService<RO> {
     layer: L,
     options: ExtractorOptions & {
       existingIdentitiesContext?: string;
+      identityConclusions?: ExtractorOptions['existingConclusions'];
+      preferenceConclusions?: ExtractorOptions['existingConclusions'];
     },
   ): Promise<MemoryExtractionLayerOutputType> {
     switch (layer) {

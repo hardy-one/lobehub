@@ -17,6 +17,7 @@ import type {
   UserMemoryItemSimple,
   UserMemoryPreference,
   UserMemoryPreferenceWithoutVectors,
+  UserMemoryState,
 } from '@lobechat/types';
 
 export interface BaseCreateUserMemoryParams {
@@ -92,6 +93,8 @@ export interface CreateUserMemoryPreferenceParams extends BaseCreateUserMemoryPa
     | 'lastEvidenceAt'
     | 'scope'
   >;
+  /** Lifecycle state written directly to user_memories.state (e.g. gate demotion). */
+  state?: UserMemoryState | null;
 }
 
 export type CreateUserMemoryParams =
@@ -169,6 +172,7 @@ export interface IdentityEntryBasePayload {
   memoryLayer?: string | null;
   memoryType?: string | null;
   metadata?: Record<string, unknown> | null;
+  state?: UserMemoryState | null;
   status?: string | null;
   summary?: string | null;
   summaryVector1024?: number[] | null;

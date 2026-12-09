@@ -25,6 +25,7 @@ import type {
 } from './persistLayers';
 import type {
   listConversationsForTopic,
+  listExistingConclusions,
   listRelevantUserMemories,
   listUserMemoryIdentities,
 } from './queries';
@@ -61,6 +62,7 @@ export interface MemoryExtractionExecutorContext {
   readonly layerPreferredModels: string[] | undefined;
   readonly layerPreferredProviders: string[] | undefined;
   listConversationsForTopic: OmitContext<typeof listConversationsForTopic>;
+  listExistingConclusions: OmitContext<typeof listExistingConclusions>;
   listRelevantUserMemories: OmitContext<typeof listRelevantUserMemories>;
   listUserMemoryIdentities: OmitContext<typeof listUserMemoryIdentities>;
   readonly modelConfig: MemoryExtractionModelConfig;

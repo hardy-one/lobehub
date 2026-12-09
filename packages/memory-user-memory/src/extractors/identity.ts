@@ -1,4 +1,8 @@
-import { identityPrompt } from '../prompts';
+import {
+  type ExistingConclusionDigestItem,
+  identityPrompt,
+  renderExistingConclusionsDigest,
+} from '../prompts';
 import type { IdentityActions } from '../schemas';
 import { IdentityActionsSchema } from '../schemas';
 import type { ExtractorOptions, ExtractorTemplateProps } from '../types';
@@ -6,10 +10,12 @@ import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor } from './base';
 
 export interface IdentityExtractorTemplateProps extends ExtractorTemplateProps {
+  existingConclusions?: ExistingConclusionDigestItem[];
   existingIdentitiesContext?: string;
 }
 
 export interface IdentityExtractorOptions extends ExtractorOptions {
+  existingConclusions?: ExistingConclusionDigestItem[];
   existingIdentitiesContext?: string;
 }
 
@@ -39,6 +45,7 @@ export class IdentityExtractor extends BaseMemoryExtractor<
   protected getTemplateProps(options: IdentityExtractorOptions) {
     return {
       availableCategories: options.availableCategories,
+      existingConclusionsDigest: renderExistingConclusionsDigest(options.existingConclusions),
       existingIdentitiesContext: options.existingIdentitiesContext,
       language: options.language,
       retrievedContext: options.retrievedContexts?.join('\n\n') || 'No similar memories retrieved.',

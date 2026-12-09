@@ -87,6 +87,7 @@ describe('IdentityExtractor', () => {
 
     expect((extractor as any).getTemplateProps(templateOptions)).toEqual({
       availableCategories: templateOptions.availableCategories,
+      existingConclusionsDigest: expect.stringContaining('No existing conclusions for this layer'),
       existingIdentitiesContext: templateOptions.existingIdentitiesContext,
       language: templateOptions.language,
       retrievedContext:

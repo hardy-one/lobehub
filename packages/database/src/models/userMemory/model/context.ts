@@ -3,8 +3,10 @@ import type {
   UserMemoryActivityWithoutVectors,
   UserMemoryContextWithoutVectors,
   UserMemoryExperienceWithoutVectors,
+  UserMemoryIdentityWithoutVectors,
   UserMemoryInsert,
   UserMemoryPreferenceWithoutVectors,
+  UserMemoryState,
   UserMemoryWithoutVectors,
 } from '@lobechat/types';
 
@@ -29,6 +31,7 @@ export interface UserMemoryModelContext {
     params: BaseCreateUserMemoryParams,
     options?: {
       metadata?: Record<string, unknown> | null;
+      state?: UserMemoryState | null;
       status?: string | null;
       tags?: string[] | null;
     },
@@ -46,6 +49,9 @@ export interface UserMemoryModelContext {
   searchActivities: (params: SearchLayerParams) => Promise<UserMemoryActivityWithoutVectors[]>;
   searchContexts: (params: SearchLayerParams) => Promise<UserMemoryContextWithoutVectors[]>;
   searchExperiences: (params: SearchLayerParams) => Promise<UserMemoryExperienceWithoutVectors[]>;
+  searchIdentities: (
+    params: SearchLayerParams,
+  ) => Promise<(UserMemoryIdentityWithoutVectors & { similarity?: number })[]>;
   searchPreferences: (params: SearchLayerParams) => Promise<UserMemoryPreferenceWithoutVectors[]>;
   readonly topicModel: TopicModel;
   updateAccessMetrics: (

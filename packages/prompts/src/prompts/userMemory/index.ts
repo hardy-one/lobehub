@@ -46,6 +46,11 @@ export interface UserMemoryData {
 export interface PromptUserMemoryOptions {
   /** User memories data */
   memories: UserMemoryData;
+  /**
+   * Pre-rendered personality profile block. It is a sub-section of `<user_memory>` that follows
+   * `<persona>`, so the whole profile travels in the same block as the memories it belongs to.
+   */
+  personality?: string | null;
 }
 
 /**
@@ -137,14 +142,17 @@ const formatPersonaItem = (item: UserMemoryPersonaItem): string => {
 /**
  * Format user memories as unified XML prompt
  *
- * The memories are organized into four categories:
+ * The memories are grouped into the categories below, rendered in this order:
+ * - persona: The user's narrative and tagline
+ * - personality: The persisted personality profile block, already rendered by the caller
  * - identities: User's identity information (who the user is)
  * - contexts: Background information about the user's situation
  * - experiences: Past interactions and learnings
  * - preferences: User's stated preferences and directives
  */
-export const promptUserMemory = ({ memories }: PromptUserMemoryOptions): string => {
+export const promptUserMemory = ({ memories, personality }: PromptUserMemoryOptions): string => {
   // Filter out empty/invalid items
+  const hasPersonality = !!personality?.trim();
   const hasPersona = isValidPersonaItem(memories.persona);
   const identities = (memories.identities || []).filter(isValidIdentityItem);
   const contexts = (memories.contexts || []).filter(isValidContextItem);
@@ -156,8 +164,15 @@ export const promptUserMemory = ({ memories }: PromptUserMemoryOptions): string 
   const hasExperiences = experiences.length > 0;
   const hasPreferences = preferences.length > 0;
 
-  // If no memories at all, return empty
-  if (!hasPersona && !hasIdentities && !hasContexts && !hasExperiences && !hasPreferences) {
+  // A profile with no memory rows still injects, so the personality block counts as content
+  if (
+    !hasPersonality &&
+    !hasPersona &&
+    !hasIdentities &&
+    !hasContexts &&
+    !hasExperiences &&
+    !hasPreferences
+  ) {
     return '';
   }
 
@@ -168,6 +183,11 @@ export const promptUserMemory = ({ memories }: PromptUserMemoryOptions): string 
   // Add persona section (highest-level user context)
   if (hasPersona) {
     contentParts.push(formatPersonaItem(memories.persona!));
+  }
+
+  // Add personality section: a sibling of the persona and the same block, not a separate segment
+  if (hasPersonality) {
+    contentParts.push(personality!);
   }
 
   // Add identities section (user's identity information)

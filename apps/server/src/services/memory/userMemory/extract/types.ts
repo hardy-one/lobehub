@@ -20,6 +20,8 @@ export type RuntimeBundle = {
   embeddings: ModelRuntime;
   gatekeeper: ModelRuntime;
   layerExtractor: ModelRuntime;
+  /** Runtime for `userMemoryPersonaWriter` (UI: memory profile writer), used by call C. */
+  personaWriter: ModelRuntime;
 };
 
 export interface MemoryExtractionModelConfig {
@@ -34,6 +36,7 @@ export interface ResolvedMemoryServiceConfig {
     embedding: MemoryAgentConfig;
     gatekeeper: MemoryAgentConfig;
     layerExtractor: MemoryAgentConfig;
+    personaWriter: MemoryAgentConfig;
   };
   embeddingContextLimit?: number;
   extractorContextLimit?: number;
@@ -48,6 +51,10 @@ export interface ResolvedMemoryServiceConfig {
       provider: boolean;
     };
     layerExtractor: {
+      model: boolean;
+      provider: boolean;
+    };
+    personaWriter: {
       model: boolean;
       provider: boolean;
     };

@@ -9,8 +9,10 @@ import { processTopicsHandler } from '../processTopics';
 
 const mocks = vi.hoisted(() => ({
   appendUserMemoryWorkflowRunIds: vi.fn(),
+  checkGuard: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
   triggerPersonaUpdate: vi.fn(),
+  triggerPersonalityUpdate: vi.fn(),
   triggerProcessTopic: vi.fn(),
 }));
 
@@ -40,6 +42,7 @@ vi.mock('@/server/services/memory/userMemory/extract', () => ({
   buildWorkflowPayloadInput: (payload: unknown) => payload,
   MemoryExtractionWorkflowService: {
     triggerPersonaUpdate: mocks.triggerPersonaUpdate,
+    triggerPersonalityUpdate: mocks.triggerPersonalityUpdate,
     triggerProcessTopic: mocks.triggerProcessTopic,
   },
   normalizeMemoryExtractionPayload: (payload: Record<string, unknown>) => ({
@@ -76,7 +79,7 @@ vi.mock('@/database/server', () => ({
 }));
 
 vi.mock('../runGuard', () => ({
-  checkGuard: vi.fn().mockResolvedValue({ result: true }),
+  checkGuard: mocks.checkGuard,
   ensureWorkflowStarted: vi.fn().mockResolvedValue({ started: true }),
 }));
 
@@ -85,12 +88,28 @@ const createContext = (requestPayload: Record<string, unknown>) => ({
   run: createStepRunner(),
 });
 
+const PERSONA_STEP_NAME = 'memory:user-memory:users:u1';
+const PERSONALITY_STEP_NAME = 'memory:user-memory:users:u1:personality';
+
+const blockedGuardResult = (scope: string) => ({
+  block: { matchedKey: 'guard:key', scope },
+  response: {
+    message: 'Memory workflow disabled by run guard',
+    processedTopics: 0,
+    processedUsers: 0,
+    skipped: true,
+  },
+  result: false as const,
+});
+
 describe('processTopicsHandler hourly task behavior', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.appendUserMemoryWorkflowRunIds.mockResolvedValue(undefined);
+    mocks.checkGuard.mockResolvedValue({ result: true });
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
     mocks.triggerPersonaUpdate.mockResolvedValue({ workflowRunId: 'persona-update-run' });
+    mocks.triggerPersonalityUpdate.mockResolvedValue({ workflowRunId: 'personality-update-run' });
     mocks.triggerProcessTopic.mockResolvedValue({ workflowRunId: 'process-topic-run' });
   });
 
@@ -164,6 +183,14 @@ describe('processTopicsHandler hourly task behavior', () => {
       '00000000-0000-4000-8000-000000000001',
       ['persona-update-run'],
     );
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledWith('u1', 'https://app.example.com', {
+      extraHeaders: {},
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+    });
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
   });
 
   it('fans out without the retired experience layer', async () => {
@@ -230,5 +257,232 @@ describe('processTopicsHandler hourly task behavior', () => {
     });
     expect(mocks.triggerProcessTopic).not.toHaveBeenCalled();
     expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps both sibling triggers independent when one enqueue fails', async () => {
+    mocks.triggerPersonaUpdate.mockRejectedValue(new Error('persona queue unavailable'));
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toMatchObject({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledWith('u1', 'https://app.example.com', {
+      extraHeaders: {},
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+    });
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
+    expect(mocks.appendUserMemoryWorkflowRunIds).not.toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['persona-update-run'],
+    );
+  });
+
+  it('still triggers personality and logs the failure when persona throws a normal error', async () => {
+    const personaError = new Error('persona queue unavailable');
+    mocks.triggerPersonaUpdate.mockRejectedValue(personaError);
+    const debugLog = captureProcessTopicsDebugLog();
+
+    try {
+      const context = createContext({
+        baseUrl: 'https://app.example.com',
+        hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+        sources: [MemorySourceType.ChatTopic],
+        topicIds: ['t1'],
+        userIds: ['u1'],
+      });
+
+      await expect(processTopicsHandler(context as never)).resolves.toMatchObject({
+        processedTopics: 1,
+        processedUsers: 1,
+      });
+
+      expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledTimes(1);
+      const logged = debugLogText(debugLog);
+      expect(logged).toContain('persona update trigger failed');
+      expect(logged).toContain(personaError.message);
+      expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+        '00000000-0000-4000-8000-000000000001',
+        ['personality-update-run'],
+      );
+    } finally {
+      restoreProcessTopicsDebugLog(debugLog);
+    }
+  });
+
+  it('still triggers persona when personality throws a normal error', async () => {
+    const personalityError = new Error('personality queue unavailable');
+    mocks.triggerPersonalityUpdate.mockRejectedValue(personalityError);
+    const debugLog = captureProcessTopicsDebugLog();
+
+    try {
+      const context = createContext({
+        baseUrl: 'https://app.example.com',
+        hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+        sources: [MemorySourceType.ChatTopic],
+        topicIds: ['t1'],
+        userIds: ['u1'],
+      });
+
+      await expect(processTopicsHandler(context as never)).resolves.toMatchObject({
+        processedTopics: 1,
+        processedUsers: 1,
+      });
+
+      expect(mocks.triggerPersonaUpdate).toHaveBeenCalledTimes(1);
+      const logged = debugLogText(debugLog);
+      expect(logged).toContain('personality update trigger failed');
+      expect(logged).toContain(personalityError.message);
+      expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+        '00000000-0000-4000-8000-000000000001',
+        ['persona-update-run'],
+      );
+    } finally {
+      restoreProcessTopicsDebugLog(debugLog);
+    }
+  });
+
+  it('rethrows a WorkflowAbort raised by the persona trigger', async () => {
+    const abort = new WorkflowAbort('persona-trigger-from-test');
+    mocks.triggerPersonaUpdate.mockRejectedValue(abort);
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).rejects.toBe(abort);
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a WorkflowAbort raised by the personality trigger', async () => {
+    const abort = new WorkflowAbort('personality-trigger-from-test');
+    mocks.triggerPersonalityUpdate.mockRejectedValue(abort);
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).rejects.toBe(abort);
+    expect(mocks.triggerPersonaUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('still triggers persona when the personality guard blocks only personality', async () => {
+    mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
+      options?.stepName === PERSONALITY_STEP_NAME
+        ? blockedGuardResult('personality')
+        : { result: true },
+    );
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toEqual({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonaUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['persona-update-run'],
+    );
+  });
+
+  it('still triggers personality and keeps the counts when the persona guard blocks only persona', async () => {
+    mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
+      options?.stepName === PERSONA_STEP_NAME ? blockedGuardResult('persona') : { result: true },
+    );
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toEqual({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.appendUserMemoryWorkflowRunIds).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000001',
+      ['personality-update-run'],
+    );
+  });
+
+  it('keeps the non-zero counts when both sibling guards block', async () => {
+    mocks.checkGuard.mockImplementation(async (_context, _workflowPath, options) =>
+      options?.stepName === PERSONA_STEP_NAME
+        ? blockedGuardResult('persona')
+        : options?.stepName === PERSONALITY_STEP_NAME
+          ? blockedGuardResult('personality')
+          : { result: true },
+    );
+
+    const context = createContext({
+      baseUrl: 'https://app.example.com',
+      hourlyTaskId: '00000000-0000-4000-8000-000000000001',
+      sources: [MemorySourceType.ChatTopic],
+      topicIds: ['t1'],
+      userIds: ['u1'],
+    });
+
+    await expect(processTopicsHandler(context as never)).resolves.toEqual({
+      processedTopics: 1,
+      processedUsers: 1,
+    });
+
+    expect(mocks.triggerPersonaUpdate).not.toHaveBeenCalled();
+    expect(mocks.triggerPersonalityUpdate).not.toHaveBeenCalled();
   });
 });
+
+const PROCESS_TOPICS_DEBUG_NAMESPACE = 'lobe-server:workflows:memory-user-memory:process-topics';
+
+let previousDebugNamespaces: string | undefined;
+
+const captureProcessTopicsDebugLog = () => {
+  previousDebugNamespaces = debug.disable();
+  const output = vi.spyOn(debug, 'log').mockImplementation(() => {});
+  debug.enable(PROCESS_TOPICS_DEBUG_NAMESPACE);
+  return output;
+};
+
+const restoreProcessTopicsDebugLog = (output: { mockRestore: () => void }) => {
+  debug.disable();
+  if (previousDebugNamespaces) debug.enable(previousDebugNamespaces);
+  output.mockRestore();
+};
+
+const debugLogText = (output: { mock: { calls: unknown[][] } }) =>
+  output.mock.calls.map((args) => args.map(String).join(' ')).join('\n');

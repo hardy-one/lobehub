@@ -13,6 +13,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
+import { diffDimensionStrength } from './strengthChanges';
 import {
   createRunPersonalityAnalysisGate,
   createUserMemorySettingsReader,
@@ -248,6 +249,13 @@ export class UserPersonalityExtractionService {
     }
 
     const persistedDocument = normalizePersonalityDocument(outcome.document);
+    const strengthChanges = diffDimensionStrength(previous?.document ?? null, persistedDocument);
+    if (strengthChanges.length > 0) {
+      console.info('[personality-extraction] strengthChanges', {
+        changes: strengthChanges,
+        userId,
+      });
+    }
     const { agentLayerExtractor } = parseMemoryExtractionConfig();
     const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;

@@ -397,9 +397,11 @@ describe('personality extraction v3', () => {
     ]);
     expect(Object.keys(previousMbti.dimensions[0] ?? {})).toEqual([
       'clarity',
+      'clearRounds',
       'dimension',
       'evidence',
       'lean',
+      'strength',
     ]);
     expect(buildPersonalityBigFivePrompt(previous)).toContain('PREVIOUS ROUND BIG FIVE');
     expect(buildPersonalityMbtiPrompt(previous)).toContain('PREVIOUS ROUND MBTI DIMENSIONS');

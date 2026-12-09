@@ -24,7 +24,7 @@ export const personalityPrompt = [
   '## Input material',
   '\n',
   'Retrieved memory items: top {{ topK }}. Use these items only as comparison material;',
-  'personality is a fresh full assessment, not an incremental memory update.',
+  'personality is a long-term archive: when a previous round is supplied, read it first and treat this round as its continuation rather than an isolated assessment.',
   '\n',
   '{{ retrievedContext }}',
   '\n',
@@ -213,9 +213,11 @@ export const toPreviousBigFiveProfile = (
 export const toPreviousMbtiProfile = (document: UserPersonalityDocument): PreviousMbtiProfile => ({
   dimensions: (document.mbti.dimensions ?? []).map((judgement) => ({
     clarity: judgement.clarity,
+    clearRounds: judgement.clearRounds ?? 0,
     dimension: judgement.dimension,
     evidence: toEvidenceWithoutIds(judgement.evidence),
     lean: judgement.lean,
+    strength: judgement.strength ?? 'unknown',
   })),
 });
 
@@ -236,6 +238,7 @@ export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | n
     previous
       ? `PREVIOUS ROUND MBTI DIMENSIONS (judgements and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
       : 'PREVIOUS ROUND MBTI DIMENSIONS: none. This is the first extraction, so every dimension needs a fresh judgement.',
+    'Read the previous lean, strength and clearRounds first. For each dimension, decide whether this round maintains, strengthens, weakens or reverses it, and name that relation in the rationale. A high-strength dimension needs stronger, newer evidence before you reverse it; a single reaction is not enough.',
     'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
   ].join('\n');
 

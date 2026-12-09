@@ -130,6 +130,12 @@ export const personalityRouter = router({
       throw error;
     }
   }),
+  /** Clear the caller's current profile and its whole revision history. */
+  delete: personalityProcedure.mutation(async ({ ctx }) => {
+    await ctx.personalityModel.delete();
+
+    return { success: true };
+  }),
 
   rollback: personalityProcedure.input(rollbackInput).mutation(async ({ ctx, input }) => {
     try {

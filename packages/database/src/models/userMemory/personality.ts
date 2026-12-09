@@ -197,6 +197,22 @@ export class UserPersonalityModel {
   };
 
   /**
+   * Purge the caller's personality profile and every revision in one transaction.
+   * Histories go first so the `profileId` foreign key never points at a missing
+   * profile; any failure rolls the whole purge back.
+   */
+  delete = async (): Promise<void> => {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(userPersonalityProfileHistories)
+        .where(eq(userPersonalityProfileHistories.userId, this.userId));
+      await tx
+        .delete(userPersonalityProfiles)
+        .where(eq(userPersonalityProfiles.userId, this.userId));
+    });
+  };
+
+  /**
    * Restore `toVersion`'s snapshot as a *new* version. The profile row and the
    * new history row are written in one transaction; no history row is deleted,
    * so the rollback itself stays auditable.

@@ -13,6 +13,7 @@ import { createContextInner } from '@/libs/trpc/lambda/context';
 import { personalityRouter } from './personality';
 
 const mocks = vi.hoisted(() => ({
+  delete: vi.fn(),
   getHistoryDetail: vi.fn(),
   getProfile: vi.fn(),
   getServerDB: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('@/database/models/userMemory/personality', async (importOriginal) => {
     ...actual,
     UserPersonalityModel: vi.fn().mockImplementation(function () {
       return {
+        delete: mocks.delete,
         getHistoryDetail: mocks.getHistoryDetail,
         getProfile: mocks.getProfile,
         listHistory: mocks.listHistory,
@@ -58,15 +60,17 @@ beforeEach(() => {
 });
 
 describe('personalityRouter', () => {
-  it('exposes exactly the four contracted procedures', () => {
+  it('exposes exactly the five contracted procedures', () => {
     const procedures = (personalityRouter as any)._def.procedures as Record<string, any>;
 
     expect(Object.keys(procedures).sort()).toEqual([
+      'delete',
       'getHistoryDetail',
       'getProfile',
       'listHistory',
       'rollback',
     ]);
+    expect(procedures.delete._def.type).toBe('mutation');
     expect(procedures.getHistoryDetail._def.type).toBe('query');
     expect(procedures.getProfile._def.type).toBe('query');
     expect(procedures.listHistory._def.type).toBe('query');
@@ -236,6 +240,19 @@ describe('personalityRouter', () => {
     });
   });
 
+  it('deletes the current profile and history through the shared model', async () => {
+    mocks.delete.mockResolvedValue(undefined);
+
+    await expect((await caller()).delete()).resolves.toEqual({ success: true });
+    expect(mocks.delete).toHaveBeenCalledOnce();
+  });
+
+  it('propagates a delete failure instead of reporting success', async () => {
+    mocks.delete.mockRejectedValue(new Error('delete failed'));
+
+    await expect((await caller()).delete()).rejects.toThrow('delete failed');
+  });
+
   it('returns the new version produced by a rollback', async () => {
     mocks.rollback.mockResolvedValue({ version: 4 });
 
@@ -264,10 +281,12 @@ describe('personalityRouter', () => {
       code: 'FORBIDDEN',
     });
     await expect(scoped.rollback({ toVersion: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(scoped.delete()).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(mocks.getProfile).not.toHaveBeenCalled();
     expect(mocks.listHistory).not.toHaveBeenCalled();
     expect(mocks.getHistoryDetail).not.toHaveBeenCalled();
+    expect(mocks.delete).not.toHaveBeenCalled();
     expect(mocks.rollback).not.toHaveBeenCalled();
   });
 });

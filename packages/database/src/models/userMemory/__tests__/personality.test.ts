@@ -267,4 +267,50 @@ describe('UserPersonalityModel', () => {
     await expect(model.getHistoryDetail(otherHistory.id)).resolves.toBeUndefined();
     await expect(model.rollback(5)).rejects.toBeInstanceOf(UserPersonalityVersionNotFoundError);
   });
+  it('deletes the current profile and every history row without touching other users', async () => {
+    const [otherProfile] = await serverDB
+      .insert(userPersonalityProfiles)
+      .values({ document: documentFixture('other v5'), userId: otherUserId, version: 5 })
+      .returning();
+    await seedHistory(otherProfile.id, 5, otherUserId);
+
+    const [ownProfile] = await serverDB
+      .insert(userPersonalityProfiles)
+      .values({ document: documentFixture('own v2'), userId, version: 2 })
+      .returning();
+    await seedHistory(ownProfile.id, 1, userId);
+    await seedHistory(ownProfile.id, 2, userId);
+
+    const model = new UserPersonalityModel(serverDB, userId);
+    await expect(model.delete()).resolves.toBeUndefined();
+
+    await expect(model.getProfile()).resolves.toBeUndefined();
+    await expect(model.listHistory({})).resolves.toEqual({ items: [] });
+
+    const other = new UserPersonalityModel(serverDB, otherUserId);
+    expect((await other.getProfile())?.version).toBe(5);
+    expect((await other.listHistory({})).items).toHaveLength(1);
+  });
+
+  it('runs both deletes in one transaction, histories first, and propagates failures', async () => {
+    const calls: string[] = [];
+    const fakeDb = {
+      transaction: async (fn: (tx: LobeChatDatabase) => Promise<void>) => {
+        await fn({
+          delete: (table: unknown) => ({
+            where: async () => {
+              const name = table === userPersonalityProfileHistories ? 'histories' : 'profiles';
+              calls.push(name);
+              if (name === 'profiles') throw new Error('simulated failure');
+            },
+          }),
+        } as LobeChatDatabase);
+      },
+    } as unknown as LobeChatDatabase;
+
+    await expect(new UserPersonalityModel(fakeDb, userId).delete()).rejects.toThrow(
+      'simulated failure',
+    );
+    expect(calls).toEqual(['histories', 'profiles']);
+  });
 });

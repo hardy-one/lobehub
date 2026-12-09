@@ -7,6 +7,13 @@
       "when": 1797240955542,
       "tag": "0000_fork_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797241166887,
+      "tag": "0001_personality_tables",
+      "breakpoints": true
     }
   ],
   "version": "7"

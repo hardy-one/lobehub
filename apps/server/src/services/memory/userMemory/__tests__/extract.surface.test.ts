@@ -72,10 +72,16 @@ describe('extract module surface', () => {
       'MemoryExtractionExecutor',
       'MemoryExtractionWorkflowService',
       'buildWorkflowPayloadInput',
+      'getAiProviderRuntimeState',
+      'getRuntime',
+      'listUserMemoryIdentities',
       'makeTaskErrorItem',
       'memoryExtractionPayloadSchema',
       'normalizeMemoryExtractionPayload',
+      'resolveMemoryExtractionRuntime',
       'resolveRuntimeAgentConfig',
+      'resolveRuntimeKeyVaults',
+      'withoutRetiredLobeHubMemoryModels',
     ]);
   });
 
@@ -87,6 +93,7 @@ describe('extract module surface', () => {
       'triggerHourly',
       'triggerHourlyTracked',
       'triggerPersonaUpdate',
+      'triggerPersonalityUpdate',
       'triggerProcessTopic',
       'triggerProcessTopics',
       'triggerProcessUserTopics',

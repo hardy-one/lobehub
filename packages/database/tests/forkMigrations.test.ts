@@ -51,9 +51,10 @@ describe('isolated fork database migrations', () => {
     const upstreamSnapshot = await latestSnapshot(upstream);
     const forkSnapshot = await latestSnapshot(fork);
 
-    // The fork chain owns its schema and nothing else yet: the tables arrive with
-    // the feature that needs them, so the chain starts with the schema alone.
-    expect(Object.keys(forkSnapshot.tables)).toEqual([]);
+    expect(Object.keys(forkSnapshot.tables).sort()).toEqual([
+      'hardy.user_personality_profile_histories',
+      'hardy.user_personality_profiles',
+    ]);
     expect(forkSnapshot.schemas).toEqual({ hardy: 'hardy' });
     expect(Object.keys(forkSnapshot.tables).some((key) => key in upstreamSnapshot.tables)).toBe(
       false,
@@ -67,6 +68,8 @@ describe('isolated fork database migrations', () => {
 
     expect(await hasTable(client, 'public.linear_sync_rules')).toBe(true);
     expect(await hasSchema(client, 'hardy')).toBe(true);
+    expect(await hasTable(client, 'hardy.user_personality_profiles')).toBe(true);
+    expect(await hasTable(client, 'public.user_personality_profiles')).toBe(false);
     expect(await hasTable(client, 'drizzle.__lobehub_fork_migrations')).toBe(true);
 
     const journal = await readJournal(fork);

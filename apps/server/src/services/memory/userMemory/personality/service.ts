@@ -13,7 +13,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
-import { diffDimensionStrength } from './strengthChanges';
+import { diffDimensionStrength, stampChangedVersions } from './strengthChanges';
 import {
   createRunPersonalityAnalysisGate,
   createUserMemorySettingsReader,
@@ -248,18 +248,19 @@ export class UserPersonalityExtractionService {
       return { reason: 'insufficient_dimensions', status: 'skipped' };
     }
 
-    const persistedDocument = normalizePersonalityDocument(outcome.document);
-    const strengthChanges = diffDimensionStrength(previous?.document ?? null, persistedDocument);
+    const normalizedDocument = normalizePersonalityDocument(outcome.document);
+    const { agentLayerExtractor } = parseMemoryExtractionConfig();
+    const dimensions = outcome.dimensions ?? [];
+    const previousVersion = previous?.version ?? null;
+    const version = previousVersion === null ? 1 : previousVersion + 1;
+    const strengthChanges = diffDimensionStrength(previous?.document ?? null, normalizedDocument);
+    const persistedDocument = stampChangedVersions(normalizedDocument, version, strengthChanges);
     if (strengthChanges.length > 0) {
       console.info('[personality-extraction] strengthChanges', {
         changes: strengthChanges,
         userId,
       });
     }
-    const { agentLayerExtractor } = parseMemoryExtractionConfig();
-    const dimensions = outcome.dimensions ?? [];
-    const previousVersion = previous?.version ?? null;
-    const version = previousVersion === null ? 1 : previousVersion + 1;
     const capturedAt = input.capturedAt ?? this.now();
     const metadata = {
       // `model` stays the scoring model so rows written before this split keep their meaning;

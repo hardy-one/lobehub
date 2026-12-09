@@ -128,7 +128,7 @@ export const derivePersonalityDimensionStrength = (
 ): Required<PersonalityDimensionV3Fields> => {
   if (clarity === 'clear')
     return { clearRounds: 1, lastChangedVersion: null, strength: 'tentative' };
-  if (clarity === 'weak') return { clearRounds: 1, lastChangedVersion: null, strength: 'weak' };
+  if (clarity === 'weak') return { clearRounds: 0, lastChangedVersion: null, strength: 'weak' };
   return { clearRounds: 0, lastChangedVersion: null, strength: 'unknown' };
 };
 

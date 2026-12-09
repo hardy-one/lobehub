@@ -634,9 +634,12 @@ const buildDocumentBase = (
 
       return {
         clarity: judgement.clarity,
+        clearRounds: judgement.clearRounds,
         dimension: judgement.dimension,
         evidence,
+        lastChangedVersion: judgement.lastChangedVersion ?? null,
         lean: judgement.lean,
+        strength: judgement.strength,
       };
     },
   );

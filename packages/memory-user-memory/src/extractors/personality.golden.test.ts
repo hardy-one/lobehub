@@ -361,6 +361,31 @@ describe('personality extraction v3', () => {
     expect(result.document.mbti.type).toBe('INTJ');
   });
 
+  it('keeps the accumulated strength in the stored document', async () => {
+    const previous = previousProfile();
+    previous.mbti.dimensions = previous.mbti.dimensions.map((item) =>
+      item.dimension === 'EI'
+        ? { ...item, clarity: 'clear', clearRounds: 2, lean: 'I', strength: 'stable' }
+        : item,
+    );
+
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    const ei = result.document.mbti.dimensions.find((item) => item.dimension === 'EI');
+
+    // Regression: the resolved dimensions used to be rebuilt without the v3 fields, so a stable
+    // judgement came back as a fresh tentative one and the accumulation never reached storage.
+    expect(ei?.strength).toBe('stable');
+    expect(ei?.clearRounds).toBe(3);
+  });
+
   it('feeds only previous scores and evidence, never ids or derived values', async () => {
     const previous = previousProfile();
     const { runtime, calls } = createRuntime({

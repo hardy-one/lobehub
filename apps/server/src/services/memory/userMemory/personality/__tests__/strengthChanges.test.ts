@@ -1,7 +1,7 @@
 import type { UserPersonalityDocument } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
-import { diffDimensionStrength } from '../strengthChanges';
+import { diffDimensionStrength, stampChangedVersions } from '../strengthChanges';
 
 const document = (dimensions: { dimension: string; strength: string }[]) =>
   ({ mbti: { dimensions, type: 'XXXX' } }) as unknown as UserPersonalityDocument;
@@ -27,5 +27,20 @@ describe('diffDimensionStrength', () => {
     expect(
       diffDimensionStrength(null, document([{ dimension: 'EI', strength: 'stable' }])),
     ).toEqual([]);
+  });
+
+  it('stamps the changing round on the dimensions that changed only', () => {
+    const next = document([
+      { dimension: 'EI', strength: 'stable' },
+      { dimension: 'SN', strength: 'weak' },
+    ]);
+
+    const stamped = stampChangedVersions(next, 7, [
+      { dimension: 'EI', from: 'tentative', to: 'stable' },
+    ]);
+    const dimensions = stamped.mbti.dimensions as { lastChangedVersion?: number | null }[];
+
+    expect(dimensions[0]?.lastChangedVersion).toBe(7);
+    expect(dimensions[1]?.lastChangedVersion ?? null).toBe(null);
   });
 });

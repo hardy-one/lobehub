@@ -26,3 +26,29 @@ export const diffDimensionStrength = (
     return from === undefined || from === to ? [] : [{ dimension: item.dimension, from, to }];
   });
 };
+
+/**
+ * Stamps every dimension whose strength changed with the revision that changed it. Unchanged
+ * dimensions keep the version they were last touched in, so the UI can say how stale a judgement is.
+ */
+export const stampChangedVersions = (
+  document: UserPersonalityDocument,
+  version: number,
+  changes: DimensionStrengthChange[],
+): UserPersonalityDocument => {
+  if (changes.length === 0) return document;
+
+  const changed = new Set(changes.map((change) => change.dimension));
+
+  return {
+    ...document,
+    mbti: {
+      ...document.mbti,
+      dimensions: (document.mbti.dimensions ?? []).map((dimension) =>
+        changed.has(dimension.dimension)
+          ? { ...dimension, lastChangedVersion: version }
+          : dimension,
+      ),
+    },
+  };
+};

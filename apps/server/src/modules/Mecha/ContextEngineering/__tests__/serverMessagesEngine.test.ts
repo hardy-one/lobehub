@@ -1,5 +1,5 @@
 import { MessagesEngine } from '@lobechat/context-engine';
-import { type UIChatMessage } from '@lobechat/types';
+import { type UIChatMessage, type UserPersonalityDocument } from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { serverMessagesEngine } from '../index';
@@ -1071,6 +1071,85 @@ describe('serverMessagesEngine', () => {
 
       expect(result).toBeDefined();
       expect(Array.isArray(result)).toBe(true);
+    });
+  });
+
+  /**
+   * The personality profile travels in the user-memory envelope, and the envelope's `enabled` is the
+   * run's memory gate. A share visitor without `allowReadMemory` runs as the creator, so a producer
+   * that hands over a profile while the gate says "no" must still inject nothing here.
+   */
+  describe('user-memory privacy gate', () => {
+    const document: UserPersonalityDocument = {
+      bigFive: {
+        domains: [],
+        facets: [
+          {
+            confidence: 0.8,
+            evidence: [
+              {
+                capturedAt: new Date('2026-11-20T10:00:00.000Z'),
+                messageIds: ['msg-1'],
+                quote: 'I plan first.',
+                rationale: 'User says I plan first.',
+                sourceIds: ['source-1'],
+                traitRef: 'mbti.dimensions.EI',
+                weight: 0.9,
+              },
+            ],
+            facet: 'C2',
+            score: 85,
+          },
+        ],
+      },
+      conclusion: 'A supported conclusion.',
+      mbti: {
+        dimensions: [
+          { clarity: 'clear', dimension: 'EI', evidence: [], lean: 'I' },
+          { clarity: 'clear', dimension: 'SN', evidence: [], lean: 'N' },
+          { clarity: 'clear', dimension: 'TF', evidence: [], lean: 'T' },
+          { clarity: 'clear', dimension: 'JP', evidence: [], lean: 'J' },
+        ],
+        type: 'INTJ',
+      },
+    };
+
+    const personality = {
+      enabled: true,
+      profile: {
+        capturedAt: new Date('2026-11-21T08:30:00.000Z'),
+        document,
+        userId: 'user-1',
+        version: 7,
+      },
+    };
+
+    const injectsPersonality = (messages: { content: unknown }[]): boolean =>
+      messages.some((message) => String(message.content).includes('<user_personality'));
+
+    it('injects the profile when the run may read memory', async () => {
+      const { messages } = await serverMessagesEngine({
+        enableTimeReminder: false,
+        messages: createBasicMessages(),
+        model: 'gpt-4',
+        provider: 'openai',
+        userMemory: { enabled: true, personality },
+      });
+
+      expect(injectsPersonality(messages)).toBe(true);
+    });
+
+    it('injects nothing when the run may not read memory, even with a profile at hand', async () => {
+      const { messages } = await serverMessagesEngine({
+        enableTimeReminder: false,
+        messages: createBasicMessages(),
+        model: 'gpt-4',
+        provider: 'openai',
+        userMemory: { enabled: false, personality },
+      });
+
+      expect(injectsPersonality(messages)).toBe(false);
+      expect(JSON.stringify(messages)).not.toContain('A supported conclusion.');
     });
   });
 });

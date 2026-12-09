@@ -2,7 +2,6 @@ import {
   index,
   integer,
   jsonb,
-  pgSchema,
   text,
   uniqueIndex,
   uuid,
@@ -10,14 +9,11 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { timestamps } from './_helpers';
+import { hardySchema } from './hardy';
 import { users } from './user';
 import { workspaces } from './workspace';
 
-/**
- * Fork-owned tables live in their own schema so a table or index name can never
- * collide with one upstream adds to `public`.
- */
-export const hardySchema = pgSchema('hardy');
+export { hardySchema };
 
 /**
  * One entry of a deployed revision's manifest: the object key inside the

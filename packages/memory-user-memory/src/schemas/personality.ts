@@ -19,6 +19,7 @@ import {
   PERSONALITY_DIMENSION_CLARITIES,
   PERSONALITY_DIMENSION_KEYS,
   PERSONALITY_DIMENSION_POLES,
+  PERSONALITY_DIMENSION_TRENDS,
   PERSONALITY_FACET_DOMAINS,
   PERSONALITY_UNDETERMINED_LEAN,
   PERSONALITY_UNKNOWN_MBTI_LETTER,
@@ -381,8 +382,17 @@ const DIMENSION_LEANS = [
 ] as const;
 
 /**
- * Call B (dimensions) — one judgement per dichotomy, each with the evidence behind it. The
- * four-letter type is assembled in code from these leans; the model never writes the type itself.
+ * Call B (dimensions) — one judgement per dichotomy, each with the evidence behind it and the trend
+ * it states against the previous revision. The four-letter type is assembled in code from these
+ * leans; the model never writes the type itself, and it never writes a strength either: `trend` is
+ * the only thing that may move `clearRounds` / `strength`, and the resolver applies it.
+ *
+ * The trend contract is enforced here so a round that breaks it fails as a whole and falls back to
+ * the previous revision, instead of being silently ignored field by field:
+ *
+ * - `undetermined` lean → `trend: same` (there is nothing to strengthen or weaken).
+ * - `stronger` / `weaker` / `new` → at least one quotation, because a change of strength has to be
+ *   argued from material. `same` is the one trend that may arrive with no evidence at all.
  */
 export const dimensionsStepSchema = z.object({
   dimensions: z
@@ -392,6 +402,7 @@ export const dimensionsStepSchema = z.object({
         dimension: z.enum(PERSONALITY_DIMENSION_KEYS),
         evidence: z.array(stepEvidenceSchema),
         lean: z.enum(DIMENSION_LEANS),
+        trend: z.enum(PERSONALITY_DIMENSION_TRENDS),
       }),
     )
     .min(4)
@@ -403,8 +414,30 @@ export const dimensionsStepSchema = z.object({
         ctx,
       );
       for (const item of dimensions) {
-        if (item.lean === PERSONALITY_UNDETERMINED_LEAN) continue;
-        if (PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) continue;
+        if (item.lean === PERSONALITY_UNDETERMINED_LEAN) {
+          if (item.clarity !== 'undetermined') {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Dimension ${item.dimension} reports no lean, so its clarity must be undetermined.`,
+            });
+          }
+          if (item.trend !== 'same') {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Dimension ${item.dimension} reports no lean, so its trend must be same; received ${item.trend}.`,
+            });
+          }
+          continue;
+        }
+        if (PERSONALITY_DIMENSION_POLES[item.dimension].includes(item.lean)) {
+          if (item.trend !== 'same' && item.evidence.length === 0) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Dimension ${item.dimension} states trend ${item.trend} without a quotation; only same may carry no evidence.`,
+            });
+          }
+          continue;
+        }
 
         ctx.addIssue({
           code: 'custom',

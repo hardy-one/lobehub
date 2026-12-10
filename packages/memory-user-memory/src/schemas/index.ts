@@ -5,5 +5,7 @@ export * from './experience';
 export * from './gatekeeper';
 export * from './identity';
 export * from './personality';
+export * from './personalityConfirmation';
+export * from './personalityRoundChange';
 export * from './personalityStack';
 export * from './preference';

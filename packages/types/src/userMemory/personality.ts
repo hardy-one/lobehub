@@ -88,6 +88,65 @@ export const PERSONALITY_DIMENSION_STRENGTHS = [
 ] as const satisfies readonly PersonalityDimensionStrength[];
 
 /**
+ * What this round says about a dimension relative to the previous revision's judgement.
+ *
+ * The accumulation fields (`clearRounds` / `strength`) are only ever changed by the trend the model
+ * states here, never by `clarity` alone: repeating the same observation every hour must not read as
+ * repeated confirmation.
+ *
+ * - `stronger`: new User material supports the dimension more than the previous revision did.
+ * - `same`: this round adds nothing either way; it is the default and needs no quotation.
+ * - `weaker`: new User material argues against the stored judgement.
+ * - `new`: the previous revision held no judgement for this dimension (first revision, or `X`).
+ */
+export type PersonalityDimensionTrend = 'new' | 'same' | 'stronger' | 'weaker';
+
+/** The four trends a Call B judgement may state. */
+export const PERSONALITY_DIMENSION_TRENDS = [
+  'stronger',
+  'same',
+  'weaker',
+  'new',
+] as const satisfies readonly PersonalityDimensionTrend[];
+
+/**
+ * Fingerprints of the quotations already counted towards one dimension's strength. `counted` is
+ * chronological and capped at the most recent
+ * {@link PERSONALITY_DIMENSION_CONFIRMATION_LIMIT} entries; a quotation whose fingerprint is
+ * already here can never count as a second confirmation. The entry's presence is itself the
+ * signal that this build counts the dimension: an empty `counted` list means nothing was spent
+ * yet, which the resolution must not confuse with a row written before this window existed.
+ */
+export interface PersonalityDimensionConfirmation {
+  counted: string[];
+}
+
+/** Per-dimension confirmation state, persisted as `profiles.metadata.confirmation`. */
+export type PersonalityConfirmation = Partial<
+  Record<PersonalityDimensionKey, PersonalityDimensionConfirmation>
+>;
+
+/**
+ * How many quotation fingerprints one dimension keeps. The window only has to outlive the material
+ * a round can still quote: a re-read of the same conversation always hits it, and dropping the
+ * oldest entries cannot resurrect an already-counted quotation inside one material window.
+ */
+export const PERSONALITY_DIMENSION_CONFIRMATION_LIMIT = 40;
+
+/**
+ * The material window a revision consumed, persisted as `profiles.metadata.material`. A round whose
+ * newest message is still `newestMessageId` has no new conversation to read and is skipped.
+ */
+export interface PersonalityMaterialWatermark {
+  /** Messages in the window that revision consumed. */
+  count: number;
+  /** ISO timestamp of the newest consumed message, or `null` when it could not be read. */
+  newestMessageAt: null | string;
+  /** Newest message id that revision consumed, or `null` when no message could be identified. */
+  newestMessageId: null | string;
+}
+
+/**
  * One round's judgement of one dichotomy. `lean` is one of the dimension's two poles or
  * `undetermined`; `clarity` says how strongly this round's material supports it.
  */

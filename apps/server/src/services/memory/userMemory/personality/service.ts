@@ -2,6 +2,13 @@ import {
   userPersonalityProfileHistories,
   userPersonalityProfiles,
 } from '@lobechat/database/schemas';
+import {
+  comparePersonalityRounds,
+  isSameMaterialWindow,
+  readPersonalityConfirmation,
+  readPersonalityMaterialWatermark,
+  toMaterialWatermark,
+} from '@lobechat/memory-user-memory';
 import { normalizePersonalityDocument, type UserPersonalityDocument } from '@lobechat/types';
 import { and, eq } from 'drizzle-orm';
 
@@ -13,6 +20,8 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
+import type { PersonalityExtractionInput } from './input';
+import { getLatestPersonalityMessage } from './retrieval';
 import { diffDimensionStrength, stampChangedVersions } from './strengthChanges';
 import {
   createRunPersonalityAnalysisGate,
@@ -20,7 +29,12 @@ import {
   type PersonalityAnalysisGate,
 } from './switch';
 
-const PROMPT_VERSION = 'personality-extraction';
+/**
+ * Contract version of the extraction prompt. Bumped when Call B gained `trend` and the accumulation
+ * rules started to depend on it: rows written by an older build are read as they are and never
+ * backfilled, so their `promptVersion` keeps naming the contract that produced them.
+ */
+const PROMPT_VERSION = 'personality-extraction.v2';
 
 /**
  * User-role messages a round must contain before it is worth a model call.
@@ -33,23 +47,27 @@ const PROMPT_VERSION = 'personality-extraction';
  */
 const MIN_USER_MESSAGES_FOR_EXTRACTION = 5;
 
-export type PersonalityExtractionInput = {
-  capturedAt?: Date;
-  language?: string;
-  messageIds: string[];
-  /** Rendered `<recent_messages>` block. Without it the extractor has no User utterance to quote. */
-  recentMessages?: string;
-  retrievedContexts?: string[];
-  retrievedIdentitiesContext?: string;
-  sessionDate?: string;
-  sourceIds: string[];
-  topK?: number;
-  /**
-   * User-role messages in this round's material, counted by the collector that read the rows.
-   * The threshold in `MIN_USER_MESSAGES_FOR_EXTRACTION` is applied to it.
-   */
-  userMessageCount: number;
-  username?: string;
+export type { PersonalityExtractionInput };
+
+/**
+ * The watermark one round records, built from the newest message the collector could see. The
+ * newest id is what the next round compares against, so a repeated run over an unchanged window
+ * returns `no_new_material` instead of paying for three model calls and a new revision.
+ */
+const resolveRoundWatermark = (
+  latest: Awaited<ReturnType<typeof getLatestPersonalityMessage>>,
+  input: PersonalityExtractionInput,
+) => {
+  const sessionDate = input.sessionDate ? new Date(input.sessionDate) : null;
+  const usableSessionDate =
+    sessionDate && !Number.isNaN(sessionDate.getTime()) ? sessionDate : undefined;
+
+  return toMaterialWatermark({
+    fallbackMessageId: input.messageIds.at(-1) ?? null,
+    messageCount: input.messageIds.length,
+    newestMessageAt: latest?.createdAt ?? usableSessionDate,
+    newestMessageId: latest?.id ?? null,
+  });
 };
 
 /**
@@ -72,8 +90,10 @@ export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
 export type PersonalityExtractionResult =
   | { reason: 'insufficient_dimensions'; status: 'skipped' }
   | { reason: 'insufficient_material'; status: 'skipped' }
-  | { reason: 'personality_disabled'; status: 'skipped' }
+  | { reason: 'no_change'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
+  | { reason: 'no_new_material'; status: 'skipped' }
+  | { reason: 'personality_disabled'; status: 'skipped' }
   | { reason: 'version_conflict'; status: 'skipped' }
   | {
       document: UserPersonalityDocument;
@@ -224,6 +244,21 @@ export class UserPersonalityExtractionService {
     // the write below; reading it once keeps those two consistent.
     const previous = await this.readPreviousProfile(userId);
 
+    // Material watermark: this round's newest message is the one the stored revision already
+    // consumed, so there is nothing new to read. The check runs before the runtime is resolved and
+    // before any model call, and it writes nothing — not the version, not `capturedAt`, not a
+    // history row. `latest` is reused below as the next revision's watermark.
+    const latest = await getLatestPersonalityMessage(this.db, userId);
+    if (
+      isSameMaterialWindow(
+        readPersonalityMaterialWatermark(previous?.metadata?.material),
+        latest?.id ?? null,
+      )
+    ) {
+      logSkip(userId, 'no_new_material');
+      return { reason: 'no_new_material', status: 'skipped' };
+    }
+
     const { conclusionModel, model, runtimes } = await this.resolveRuntime(userId);
     const extractor = new PersonalityExtractor({
       agent: 'layer-personality',
@@ -237,9 +272,17 @@ export class UserPersonalityExtractionService {
     });
     const outcome = await extractor.extract({
       material: input,
+      previousConfirmation: readPersonalityConfirmation(previous?.metadata?.confirmation),
       previousPending: readPendingDimensions(previous?.metadata ?? null),
       previousProfile: previous?.document ?? null,
     });
+
+    // The extractor reports every statement it had to override because it broke the trend
+    // contract. Nothing is thrown: the round continues with the corrected accumulation, and the
+    // override stays visible in the run log.
+    for (const warning of outcome.warnings) {
+      console.warn('[personality-extraction] trend override', { userId, warning });
+    }
 
     // A revision with one more `X` than the contract allows is not a profile: it is declined here,
     // before the version counter advances, so the stored type and `capturedAt` stay untouched.
@@ -252,6 +295,57 @@ export class UserPersonalityExtractionService {
     const { agentLayerExtractor } = parseMemoryExtractionConfig();
     const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;
+
+    // The material window this round consumed, recorded on the revision so the next run can tell
+    // an unchanged window from a new one.
+    const material = resolveRoundWatermark(latest, input);
+    const capturedAt = input.capturedAt ?? this.now();
+
+    // `no_change`: this round resolved exactly the previous revision — same lean, strength and
+    // clearRounds per dimension, same 30 facet scores, same quotation fingerprints. A new version
+    // number (and a history row, and a moved `capturedAt`) would claim an update that did not
+    // happen, so only the metadata moves: the material window it consumed, the quotation
+    // fingerprints it counted, and the candidates it still holds — a round that resolved to the
+    // same document still judged them, and a withdrawn candidate must not stay alive to become
+    // the first of the two rounds a letter switch needs.
+    const comparison =
+      previous && previous.document
+        ? comparePersonalityRounds(previous.document, normalizedDocument)
+        : null;
+    if (previous && comparison?.unchanged) {
+      const updated = await this.db
+        .update(userPersonalityProfiles)
+        .set({
+          metadata: {
+            ...previous.metadata,
+            confirmation: outcome.confirmation,
+            material,
+            // Overwrites whatever the previous revision held, so a candidate this round withdrew
+            // is forgotten instead of being handed to the next round as an already-waiting one.
+            pending: outcome.pending,
+          },
+        })
+        .where(
+          and(
+            eq(userPersonalityProfiles.id, previous.id),
+            eq(userPersonalityProfiles.version, previous.version),
+          ),
+        )
+        .returning({ id: userPersonalityProfiles.id });
+
+      if (updated.length === 0) {
+        logSkip(userId, 'version_conflict');
+        return { reason: 'version_conflict', status: 'skipped' };
+      }
+
+      console.info('[personality-extraction] skipped', {
+        reason: 'no_change',
+        userId,
+        version: previous.version,
+      });
+      return { reason: 'no_change', status: 'skipped' };
+    }
+
     const version = previousVersion === null ? 1 : previousVersion + 1;
     const strengthChanges = diffDimensionStrength(previous?.document ?? null, normalizedDocument);
     const persistedDocument = stampChangedVersions(
@@ -266,7 +360,6 @@ export class UserPersonalityExtractionService {
         userId,
       });
     }
-    const capturedAt = input.capturedAt ?? this.now();
     const metadata = {
       // `model` stays the scoring model so rows written before this split keep their meaning;
       // `conclusionModel` names the writer that produced `document.conclusion`. Rows already in the
@@ -279,11 +372,17 @@ export class UserPersonalityExtractionService {
       // The four judgements behind `document.mbti.type`, without their quotations: a reader can
       // filter a revision by dimension without parsing the document.
       dimensions,
+      // The material window this revision consumed. The next round compares its newest message
+      // against this id and skips itself when the conversation has not moved.
+      material,
       model,
       // Candidates a differing letter still needs one more clear round for, carried to the next
       // round through this key.
       pending: outcome.pending,
       promptVersion: PROMPT_VERSION,
+      // The quotation fingerprints counted per dimension. A quotation listed here can never be a
+      // second confirmation, which is what stops a re-read window from inflating the strength.
+      confirmation: outcome.confirmation,
       provider: agentLayerExtractor.provider,
       sources: describeSources(outcome.sources, previousVersion),
       // Rule 2 leaves a trace: the dimension whose letter moved, what it moved from and why.

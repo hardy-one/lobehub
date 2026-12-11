@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTestDB } from '@/database/core/getTestDB';
 import {
+  messages,
+  topics,
   userPersonalityProfileHistories,
   userPersonalityProfiles,
   users,
@@ -75,6 +77,17 @@ const document: UserPersonalityDocument = {
   },
 };
 
+/** The same document with one facet score moved, so a round counts as a real change. */
+const documentWithFacetScore = (score: number): UserPersonalityDocument => ({
+  ...document,
+  bigFive: {
+    ...document.bigFive,
+    facets: document.bigFive.facets.map((facet) =>
+      facet.facet === 'O1' ? { ...facet, score } : facet,
+    ),
+  },
+});
+
 /** Renders `count` User-role messages, the material shape `formatRecentMessages` produces. */
 const userMessages = (count: number): string =>
   `<recent_messages count="${count}">\n${Array.from(
@@ -96,6 +109,12 @@ const outcomeOf = (
   overrides: Partial<PersonalityExtractionOutcome> = {},
 ): PersonalityExtractionOutcome => ({
   carriedOver: { 'no-evidence': [], 'unattributed-evidence': [] },
+  confirmation: {
+    EI: { counted: ['m:msg-1'] },
+    JP: { counted: ['m:msg-1'] },
+    SN: { counted: ['m:msg-1'] },
+    TF: { counted: ['m:msg-1'] },
+  },
   dimensions: document.mbti.dimensions,
   document,
   insufficientDimensions: false,
@@ -104,6 +123,7 @@ const outcomeOf = (
   sources: { bigFive: 'fresh', mbti: 'fresh' },
   typeSwitch: null,
   unmeasured: { facets: [] },
+  warnings: [],
   ...overrides,
 });
 
@@ -297,7 +317,9 @@ describe('UserPersonalityExtractionService', () => {
       where: eq(userPersonalityProfiles.userId, userId),
     });
 
-    // Second round: the stored document must arrive as the extractor's previous revision.
+    // Second round: the stored document must arrive as the extractor's previous revision. The
+    // round has to produce a different document, because an identical one is `no_change`.
+    extractorHandler = async () => outcomeOf({ document: documentWithFacetScore(61) });
     await expect(service.extract(userId, material)).resolves.toMatchObject({
       status: 'persisted',
       version: 2,
@@ -326,7 +348,10 @@ describe('UserPersonalityExtractionService', () => {
 
     // Second round: Big Five is measured again, MBTI is carried over from revision 1.
     extractorHandler = async () =>
-      outcomeOf({ sources: { bigFive: 'fresh', mbti: 'carried-over' } });
+      outcomeOf({
+        document: documentWithFacetScore(62),
+        sources: { bigFive: 'fresh', mbti: 'carried-over' },
+      });
     const second = await service.extract(userId, input);
 
     expect(second).toMatchObject({
@@ -344,7 +369,9 @@ describe('UserPersonalityExtractionService', () => {
       orderBy: (table, { desc }) => [desc(table.nextVersion)],
     });
     expect(profile?.metadata).toMatchObject({
-      promptVersion: 'personality-extraction',
+      confirmation: { EI: { counted: ['m:msg-1'] } },
+      material: { count: 5, newestMessageId: 'msg-5' },
+      promptVersion: 'personality-extraction.v2',
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
     });
     expect(latestHistory?.metadata).toMatchObject({
@@ -771,6 +798,258 @@ describe('UserPersonalityExtractionService', () => {
     expect(profiles).toHaveLength(1);
     expect(profiles[0].version).toBe(1);
     expect(histories.map((item) => item.nextVersion)).toEqual([1]);
+  });
+
+  describe('material watermark', () => {
+    /** One User message on its own topic, the minimum a watermark round needs to see. */
+    const insertMessage = async (
+      db: Awaited<ReturnType<typeof getTestDB>>,
+      userId: string,
+      params: { content: string; createdAt: Date; id: string; topicId: string },
+    ) => {
+      await db
+        .insert(topics)
+        .values({ id: params.topicId, title: 'planning', userId })
+        .onConflictDoNothing();
+      await db.insert(messages).values({
+        content: params.content,
+        createdAt: params.createdAt,
+        id: params.id,
+        role: 'user',
+        topicId: params.topicId,
+        userId,
+      });
+    };
+
+    const configMock = () => {
+      vi.spyOn(configService, 'parseMemoryExtractionConfig').mockReturnValue({
+        agentLayerExtractor: { provider: 'test-provider' },
+        featureFlags: { enableBenchmarkLoCoMo: false },
+      } as any);
+    };
+
+    it('skips an unchanged material window without resolving a runtime or writing', async () => {
+      configMock();
+      const userId = 'watermark-unchanged-user';
+      const db = await setupUser(userId);
+      await insertMessage(db, userId, {
+        content: '我习惯先把边界写清楚再推进。',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'wm-msg-1',
+        topicId: 'wm-topic-1',
+      });
+
+      const firstRound = new UserPersonalityExtractionService(db, runtimeForTest);
+      await expect(firstRound.extract(userId, input)).resolves.toMatchObject({
+        status: 'persisted',
+        version: 1,
+      });
+
+      const runtime = vi.fn(runtimeForTest);
+      const secondRound = new UserPersonalityExtractionService(db, runtime);
+      const extractCallsBefore = extractCalls;
+
+      // The same conversation, collected again: nothing new was written since the last revision.
+      await expect(secondRound.extract(userId, input)).resolves.toEqual({
+        reason: 'no_new_material',
+        status: 'skipped',
+      });
+
+      expect(runtime).not.toHaveBeenCalled();
+      expect(extractCalls).toBe(extractCallsBefore);
+
+      const profiles = await db.query.userPersonalityProfiles.findMany({
+        where: eq(userPersonalityProfiles.userId, userId),
+      });
+      const histories = await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      });
+      expect(profiles).toHaveLength(1);
+      expect(profiles[0].version).toBe(1);
+      expect(histories).toHaveLength(1);
+    });
+
+    it('updates only metadata when new material resolves to the same document', async () => {
+      configMock();
+      const userId = 'watermark-no-change-user';
+      const db = await setupUser(userId);
+      await insertMessage(db, userId, {
+        content: '我习惯先把边界写清楚再推进。',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'nc-msg-1',
+        topicId: 'nc-topic-1',
+      });
+
+      const firstCapturedAt = new Date('2026-01-15T12:00:00.000Z');
+      const service = new UserPersonalityExtractionService(
+        db,
+        runtimeForTest,
+        () => firstCapturedAt,
+      );
+      await expect(service.extract(userId, input)).resolves.toMatchObject({
+        status: 'persisted',
+        version: 1,
+      });
+
+      const before = await db.query.userPersonalityProfiles.findFirst({
+        where: eq(userPersonalityProfiles.userId, userId),
+      });
+
+      // A newer message exists, so the watermark lets the round run; the measurement, however,
+      // resolves to exactly the stored document.
+      await insertMessage(db, userId, {
+        content: '这周我把发布拆成了三步。',
+        createdAt: new Date('2026-01-16T09:00:00.000Z'),
+        id: 'nc-msg-2',
+        topicId: 'nc-topic-1',
+      });
+
+      const secondRound = new UserPersonalityExtractionService(
+        db,
+        runtimeForTest,
+        () => new Date('2026-01-16T12:00:00.000Z'),
+      );
+      await expect(secondRound.extract(userId, input)).resolves.toEqual({
+        reason: 'no_change',
+        status: 'skipped',
+      });
+
+      const after = await db.query.userPersonalityProfiles.findFirst({
+        where: eq(userPersonalityProfiles.userId, userId),
+      });
+      const histories = await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      });
+
+      // The revision itself is untouched: version, document and capturedAt all still describe
+      // revision 1.
+      expect(after?.version).toBe(1);
+      expect(after?.capturedAt).toEqual(firstCapturedAt);
+      expect(after?.document).toEqual(before?.document);
+      expect(histories).toHaveLength(1);
+      // Only the metadata moved: the window it consumed and the fingerprints it counted.
+      expect(after?.metadata).toMatchObject({
+        confirmation: { EI: { counted: ['m:msg-1'] } },
+        material: { count: 5, newestMessageId: 'nc-msg-2' },
+        promptVersion: before?.metadata?.promptVersion,
+      });
+    });
+
+    it('withdraws a pending candidate when a new window resolves to the same document', async () => {
+      configMock();
+      const userId = 'no-change-pending-user';
+      const db = await setupUser(userId);
+      await insertMessage(db, userId, {
+        content: '我习惯先把边界写清楚再推进。',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'np-msg-1',
+        topicId: 'np-topic-1',
+      });
+
+      // Round 1: a differing letter is waiting for its second clear round, so the revision is
+      // stored with that candidate in `metadata.pending`.
+      extractorHandler = async () => outcomeOf({ pending: { EI: { lean: 'E', rounds: 1 } } });
+      const firstCapturedAt = new Date('2026-01-15T12:00:00.000Z');
+      const firstRound = new UserPersonalityExtractionService(
+        db,
+        runtimeForTest,
+        () => firstCapturedAt,
+      );
+      await expect(firstRound.extract(userId, input)).resolves.toMatchObject({
+        status: 'persisted',
+        version: 1,
+      });
+
+      // Round 2: the newer message lets the round run, the measurement resolves to exactly the
+      // stored document, and the model withdrew its candidate: the material no longer supports it.
+      await insertMessage(db, userId, {
+        content: '这周我把发布拆成了三步。',
+        createdAt: new Date('2026-01-16T09:00:00.000Z'),
+        id: 'np-msg-2',
+        topicId: 'np-topic-1',
+      });
+      extractorHandler = async () => outcomeOf({ pending: {} });
+      const secondRound = new UserPersonalityExtractionService(
+        db,
+        runtimeForTest,
+        () => new Date('2026-01-16T12:00:00.000Z'),
+      );
+      await expect(secondRound.extract(userId, input)).resolves.toEqual({
+        reason: 'no_change',
+        status: 'skipped',
+      });
+
+      const after = await db.query.userPersonalityProfiles.findFirst({
+        where: eq(userPersonalityProfiles.userId, userId),
+      });
+      const histories = await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      });
+
+      // Regression: `no_change` used to spread the previous metadata, so a withdrawn candidate
+      // survived and the next round counted it as an already-waiting round.
+      expect(after?.metadata?.pending).toEqual({});
+      // The revision itself still means what `no_change` promises: same version, same time, no
+      // history row.
+      expect(after?.version).toBe(1);
+      expect(after?.capturedAt).toEqual(firstCapturedAt);
+      expect(histories).toHaveLength(1);
+
+      // Round 3: a single round reporting the candidate letter again. It would reach the two-round
+      // switch threshold only if the withdrawn candidate were still handed back, so the extractor
+      // must receive no candidate at all.
+      await insertMessage(db, userId, {
+        content: '我喜欢先把方案讲清楚再动手。',
+        createdAt: new Date('2026-01-17T09:00:00.000Z'),
+        id: 'np-msg-3',
+        topicId: 'np-topic-1',
+      });
+      extractorHandler = async () => outcomeOf({ pending: { EI: { lean: 'E', rounds: 1 } } });
+      await new UserPersonalityExtractionService(db, runtimeForTest).extract(userId, input);
+
+      expect(extractorOptions?.previousPending).toEqual({});
+    });
+
+    it('writes a new revision when new material changes the document', async () => {
+      configMock();
+      const userId = 'watermark-changed-user';
+      const db = await setupUser(userId);
+      await insertMessage(db, userId, {
+        content: '我习惯先把边界写清楚再推进。',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'ch-msg-1',
+        topicId: 'ch-topic-1',
+      });
+
+      const service = new UserPersonalityExtractionService(db, runtimeForTest);
+      await service.extract(userId, input);
+
+      await insertMessage(db, userId, {
+        content: '我这次直接开工，边界边做边补。',
+        createdAt: new Date('2026-01-16T09:00:00.000Z'),
+        id: 'ch-msg-2',
+        topicId: 'ch-topic-1',
+      });
+      extractorHandler = async () => outcomeOf({ document: documentWithFacetScore(64) });
+
+      await expect(service.extract(userId, input)).resolves.toMatchObject({
+        status: 'persisted',
+        version: 2,
+      });
+
+      const profiles = await db.query.userPersonalityProfiles.findMany({
+        where: eq(userPersonalityProfiles.userId, userId),
+      });
+      const histories = await db.query.userPersonalityProfileHistories.findMany({
+        where: eq(userPersonalityProfileHistories.userId, userId),
+      });
+      expect(profiles).toHaveLength(1);
+      expect(profiles[0].version).toBe(2);
+      expect(profiles[0].metadata).toMatchObject({
+        material: { newestMessageId: 'ch-msg-2' },
+      });
+      expect(histories.map((item) => item.nextVersion).sort()).toEqual([1, 2]);
+    });
   });
 });
 

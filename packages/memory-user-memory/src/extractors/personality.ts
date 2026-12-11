@@ -2,8 +2,10 @@ import { renderPlaceholderTemplate } from '@lobechat/context-engine';
 import type { ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityBigFiveFacet,
+  PersonalityConfirmation,
   PersonalityDimensionClarity,
   PersonalityDimensionKey,
+  PersonalityDimensionTrend,
   PersonalityMbtiType,
   UserPersonalityDimensionJudgement,
   UserPersonalityDocument,
@@ -97,6 +99,12 @@ export interface PersonalityExtractionOutcome {
    * measurement could not support the facet. A wholly carried half is named by `sources` instead.
    */
   carriedOver: PersonalityFacetCarryOvers;
+  /**
+   * `metadata.confirmation` for the next round: the quotation fingerprints counted per dimension.
+   * The service persists it verbatim; a quotation that is already here can never count again. A
+   * dimension is always present, so an empty `counted` list marks it as tracked with nothing spent.
+   */
+  confirmation: PersonalityConfirmation;
   /** The four resolved judgements behind `document.mbti.type`, `X` dimensions included. */
   dimensions: Array<{
     clarity: PersonalityDimensionClarity;
@@ -117,6 +125,12 @@ export interface PersonalityExtractionOutcome {
    * value to inherit, so they were written at the unsupported floor (50).
    */
   unmeasured: PersonalityUnmeasuredFacets;
+  /**
+   * Statements the code had to override because they broke the trend contract (a repeated
+   * quotation reported as `stronger`, `new` over an existing judgement, a hint reported as a
+   * confirmation). Logged by the service; never thrown, never silently ignored.
+   */
+  warnings: string[];
 }
 
 /**
@@ -151,6 +165,13 @@ export interface PersonalityExtractionMaterial {
  */
 export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptions {
   material?: PersonalityExtractionMaterial;
+  /**
+   * `metadata.confirmation` of the previous revision: the quotation fingerprints already counted.
+   * A dimension with an entry here — even an empty window — is deduped against this alone; the
+   * previous document's own evidence is only a fallback for a dimension without one, because a
+   * `same` round keeps re-storing quotations it never spent.
+   */
+  previousConfirmation?: PersonalityConfirmation;
   /** `metadata.pending` of the previous revision, so a held letter keeps its round count. */
   previousPending?: PersonalityDimensionPending;
   previousProfile?: null | UserPersonalityDocument;
@@ -159,6 +180,11 @@ export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptio
 /** One named v3 extraction round: the material to read plus the previous persisted document. */
 export interface PersonalityExtractionRequest {
   material: PersonalityExtractionMaterial;
+  /**
+   * `metadata.confirmation` of `previousProfile`; a dimension is omitted only when the row predates
+   * the window, so an empty `counted` list still marks it as tracked.
+   */
+  previousConfirmation?: PersonalityConfirmation;
   /** `metadata.pending` of `previousProfile`; omitted when it carried no candidate. */
   previousPending?: PersonalityDimensionPending;
   previousProfile: null | UserPersonalityDocument;
@@ -171,12 +197,17 @@ interface MeasuredFacet {
   score: number;
 }
 
-/** One merged MBTI judgement: the lean and clarity plus the quotations that survive attribution. */
+/**
+ * One merged MBTI judgement: the lean and clarity, the trend the model stated against the previous
+ * revision, and the quotations that survive attribution. A carried-over judgement has no trend —
+ * nothing was stated this round, which the resolver reads as `same`.
+ */
 interface MeasuredDimension {
   clarity: PersonalityDimensionClarity;
   dimension: PersonalityDimensionKey;
   evidence: UserPersonalityEvidence[];
   lean: string;
+  trend?: PersonalityDimensionTrend;
 }
 
 type MeasurementOutcome<T> = { data: T; ok: true } | { ok: false; reason: string };
@@ -263,6 +294,11 @@ export const validateDimensionMeasurement = (
           `Dimension ${item.dimension} reports no lean, so its clarity must be undetermined.`,
         );
       }
+      if (item.trend !== 'same') {
+        throw new Error(
+          `Dimension ${item.dimension} reports no lean, so its trend must be same; received ${item.trend}.`,
+        );
+      }
       continue;
     }
 
@@ -273,9 +309,11 @@ export const validateDimensionMeasurement = (
         ].join(' or ')}, or ${PERSONALITY_UNDETERMINED_LEAN}.`,
       );
     }
-    if (item.evidence.length === 0) {
+    // `same` is the one trend that may arrive without a quotation: it states that nothing changed.
+    // Every other trend claims a change and therefore has to be argued from this round's material.
+    if (item.trend !== 'same' && item.evidence.length === 0) {
       throw new Error(
-        `Dimension ${item.dimension} is decided as ${item.lean} without a quotation; it must be ${PERSONALITY_UNDETERMINED_LEAN}.`,
+        `Dimension ${item.dimension} states trend ${item.trend} without a quotation; only same may carry no evidence.`,
       );
     }
   }
@@ -348,6 +386,7 @@ const freshDimensions = (step: DimensionsStep, sessionDate?: string): MeasuredDi
       sessionDate,
     ),
     lean: judgement.lean,
+    trend: judgement.trend,
   }));
 
 /** Carries the previous document's facets verbatim, evidence included. */
@@ -541,8 +580,12 @@ const attributeMeasurements = (
   allowedIds: PersonalityInputIds,
   previous: null | UserPersonalityDocument,
   previousPending: PersonalityDimensionPending,
+  previousConfirmation: PersonalityConfirmation,
 ): { dimensions: MeasuredDimension[]; facets: MeasuredFacet[] } => {
-  const probe = buildDocumentBase(facets, dimensions, previous, previousPending, true);
+  const probe = buildDocumentBase(facets, dimensions, previous, previousPending, {
+    confirmation: previousConfirmation,
+    keepProbeEvidence: true,
+  });
   const document = parseUserPersonalityDocument(
     normalizePersonalityDocument({
       ...probe.document,
@@ -596,18 +639,24 @@ const buildDocumentBase = (
   dimensions: MeasuredDimension[],
   previous: null | UserPersonalityDocument,
   previousPending: PersonalityDimensionPending,
-  keepProbeEvidence = false,
+  options: {
+    confirmation?: PersonalityConfirmation;
+    keepProbeEvidence?: boolean;
+  } = {},
 ): {
+  confirmation: PersonalityConfirmation;
   document: PersonalityDocumentBase;
   insufficientDimensions: boolean;
   pending: PersonalityDimensionPending;
   typeSwitch: null | PersonalityDimensionSwitch;
+  warnings: string[];
 } => {
   const derived = computeDerivedValues(facets);
   const resolution = resolveTypeFromDimensions({
     dimensions,
     previous: previous
       ? {
+          confirmation: options.confirmation ?? {},
           dimensions: previous.mbti.dimensions ?? [],
           pending: previousPending,
           type: previous.mbti.type,
@@ -628,7 +677,7 @@ const buildDocumentBase = (
       // round's quotations even for held letters, otherwise a four-dimension clear flip looks like
       // a round with no evidence at all and its pending candidates are discarded.
       const evidence =
-        reported && (keepProbeEvidence || reported.lean === judgement.lean)
+        reported && (options.keepProbeEvidence || reported.lean === judgement.lean)
           ? reported.evidence
           : [];
 
@@ -645,6 +694,7 @@ const buildDocumentBase = (
   );
 
   return {
+    confirmation: resolution.confirmation,
     document: {
       bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
       documentVersion: 3,
@@ -653,6 +703,7 @@ const buildDocumentBase = (
     insufficientDimensions: resolution.insufficientDimensions,
     pending: resolution.pending,
     typeSwitch: resolution.typeSwitch,
+    warnings: resolution.warnings,
   };
 };
 
@@ -933,7 +984,13 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   async structuredCall(
     options?: PersonalityV3ExtractorOptions,
   ): Promise<PersonalityExtractionOutcome> {
-    const { material, previousPending, previousProfile, ...flat } = options ?? {};
+    const {
+      material,
+      previousConfirmation = {},
+      previousPending,
+      previousProfile,
+      ...flat
+    } = options ?? {};
     const resolved: PersonalityExtractorOptions = { ...material, ...flat };
     const pending = previousPending ?? {};
     await this.ensurePromptTemplate();
@@ -1001,6 +1058,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       measurementAllowedIds(allowed, facets, dimensions),
       previous,
       pending,
+      previousConfirmation,
     );
     let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
 
@@ -1036,6 +1094,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         measurementAllowedIds(allowed, facets, dimensions),
         previous,
         pending,
+        previousConfirmation,
       );
       emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
       if (emptyPaths.length > 0) {
@@ -1054,11 +1113,15 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     );
 
     const {
+      confirmation: nextConfirmation,
       document: documentBase,
       insufficientDimensions,
       pending: nextPending,
       typeSwitch,
-    } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending);
+      warnings: trendWarnings,
+    } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending, {
+      confirmation: previousConfirmation,
+    });
     const conclusion = await this.conclude(documentBase, resolved);
     const document = parseUserPersonalityDocument(
       normalizePersonalityDocument({ ...documentBase, conclusion }),
@@ -1078,6 +1141,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     return {
       carriedOver,
+      confirmation: nextConfirmation,
       dimensions: document.mbti.dimensions.map(({ clarity, dimension, lean }) => ({
         clarity,
         dimension,
@@ -1090,6 +1154,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       sources,
       typeSwitch,
       unmeasured,
+      warnings: trendWarnings,
     };
   }
 }

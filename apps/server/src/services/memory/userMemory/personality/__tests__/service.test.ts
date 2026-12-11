@@ -117,6 +117,7 @@ const outcomeOf = (
   },
   dimensions: document.mbti.dimensions,
   document,
+  facetConfirmation: { O1: { counted: ['m:msg-1'] } },
   insufficientDimensions: false,
   pending: {},
   reasoning: document.conclusion,
@@ -370,8 +371,10 @@ describe('UserPersonalityExtractionService', () => {
     });
     expect(profile?.metadata).toMatchObject({
       confirmation: { EI: { counted: ['m:msg-1'] } },
+      // The facet window is stored apart from the dimension window, both verbatim.
+      facetConfirmation: { O1: { counted: ['m:msg-1'] } },
       material: { count: 5, newestMessageId: 'msg-5' },
-      promptVersion: 'personality-extraction.v2',
+      promptVersion: 'personality-extraction.v3',
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
     });
     expect(latestHistory?.metadata).toMatchObject({
@@ -930,6 +933,7 @@ describe('UserPersonalityExtractionService', () => {
       // Only the metadata moved: the window it consumed and the fingerprints it counted.
       expect(after?.metadata).toMatchObject({
         confirmation: { EI: { counted: ['m:msg-1'] } },
+        facetConfirmation: { O1: { counted: ['m:msg-1'] } },
         material: { count: 5, newestMessageId: 'nc-msg-2' },
         promptVersion: before?.metadata?.promptVersion,
       });

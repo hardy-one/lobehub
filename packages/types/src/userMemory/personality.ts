@@ -134,6 +134,53 @@ export type PersonalityConfirmation = Partial<
 export const PERSONALITY_DIMENSION_CONFIRMATION_LIMIT = 40;
 
 /**
+ * What this round states about one Big Five facet relative to the previous revision's score for
+ * that same facet. A facet score only moves on a stated trend supported by a quotation the facet
+ * has not already counted, so re-reading the same conversation cannot drift it.
+ *
+ * - `higher` / `lower`: new User material justifies a higher / lower item score. Requires at least
+ *   one quotation whose fingerprint is not already counted for the facet.
+ * - `same`: this round adds nothing; the previous score, confidence and evidence are repeated and
+ *   no quotation is spent. It is the default.
+ */
+export type PersonalityFacetTrend = 'higher' | 'lower' | 'same';
+
+/** The three trends a Call A facet measurement may state. */
+export const PERSONALITY_FACET_TRENDS = [
+  'higher',
+  'same',
+  'lower',
+] as const satisfies readonly PersonalityFacetTrend[];
+
+/**
+ * Fingerprints of the quotations already counted towards one facet's score. Same shape and same
+ * meaning as {@link PersonalityDimensionConfirmation}, but tracked per facet: the accumulated
+ * evidence behind a `higher` / `lower` score is a different question from a dimension's strength.
+ */
+export interface PersonalityFacetConfirmation {
+  counted: string[];
+}
+
+/**
+ * Per-facet confirmation state, persisted as `profiles.metadata.facetConfirmation`. It is kept
+ * apart from `metadata.confirmation` (the MBTI window) so the two resolutions dedupe against
+ * their own history only.
+ */
+export type PersonalityFacetConfirmationState = Partial<
+  Record<PersonalityBigFiveFacet, PersonalityFacetConfirmation>
+>;
+
+/**
+ * How many quotation fingerprints one facet keeps. Deliberately smaller than the dimension window:
+ * a facet score is an item reading supported by a handful of quotations, not a judgement built up
+ * over dozens of rounds. The trade-off is the same as the dimension window, only reached earlier —
+ * once the window is full the oldest entry is dropped, so a much later round quoting that exact
+ * original utterance again counts as one more new confirmation. Keeping it unbounded is not an
+ * option: this metadata is JSONB re-read and re-written on every round, 30 facets at a time.
+ */
+export const PERSONALITY_FACET_CONFIRMATION_LIMIT = 10;
+
+/**
  * The material window a revision consumed, persisted as `profiles.metadata.material`. A round whose
  * newest message is still `newestMessageId` has no new conversation to read and is skipped.
  */

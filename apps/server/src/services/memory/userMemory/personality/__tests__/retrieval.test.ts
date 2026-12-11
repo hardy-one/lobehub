@@ -3,13 +3,15 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getTestDB } from '@/database/core/getTestDB';
-import { messages, topics, users } from '@/database/schemas';
+import { messages, topics, userPersonalityProfiles, users } from '@/database/schemas';
 import type { LobeChatDatabase } from '@/database/type';
 
 import { countTokens, trimTextToTokenLimitAtSentenceBoundary } from '../../extract/embeddings';
 import {
   collectPersonalityExtractionMaterial,
   formatRecentMessages,
+  getLatestPersonalityMessage,
+  isPersonalityMaterialConsumed,
   listRecentUserMessages,
 } from '../retrieval';
 
@@ -381,5 +383,154 @@ describe('formatRecentMessages', () => {
     expect(rendered).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; "quoted"');
     expect(rendered).not.toContain('<script>');
     expect(rendered).toContain('count="1"');
+  });
+});
+
+describe('getLatestPersonalityMessage', () => {
+  it('returns null when the user has no conversation', async () => {
+    const userId = 'personality-latest-empty';
+    const db = await setupUser(userId);
+
+    await expect(getLatestPersonalityMessage(db, userId)).resolves.toBeNull();
+  });
+
+  it('reads one row: the newest user or assistant message, eval topics excluded', async () => {
+    const userId = 'personality-latest-row';
+    const db = await setupUser(userId);
+    await db.insert(topics).values([
+      { id: 'personality-latest-topic', title: 'planning', userId },
+      { id: 'personality-latest-eval', title: 'eval', trigger: 'eval', userId },
+    ]);
+    await insertMessages(db, [
+      {
+        content: 'older user turn',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'personality-latest-1',
+        role: 'user',
+        topicId: 'personality-latest-topic',
+        userId,
+      },
+      {
+        content: 'newest real turn',
+        createdAt: new Date('2026-01-15T08:00:05.000Z'),
+        id: 'personality-latest-2',
+        role: 'assistant',
+        topicId: 'personality-latest-topic',
+        userId,
+      },
+      {
+        content: 'eval turn that must never be the watermark',
+        createdAt: new Date('2026-01-15T09:00:00.000Z'),
+        id: 'personality-latest-eval-1',
+        role: 'user',
+        topicId: 'personality-latest-eval',
+        userId,
+      },
+    ]);
+
+    const latest = await getLatestPersonalityMessage(db, userId);
+
+    expect(latest).toMatchObject({
+      createdAt: new Date('2026-01-15T08:00:05.000Z'),
+      id: 'personality-latest-2',
+      role: 'assistant',
+      sourceId: 'personality-latest-topic',
+    });
+  });
+});
+
+describe('isPersonalityMaterialConsumed', () => {
+  /** Stores the metadata a previous revision would carry. */
+  const storeWatermark = async (
+    db: LobeChatDatabase,
+    userId: string,
+    material: Record<string, unknown> | undefined,
+  ) => {
+    await db.delete(userPersonalityProfiles).where(eq(userPersonalityProfiles.userId, userId));
+    await db.insert(userPersonalityProfiles).values({
+      document: {
+        bigFive: { domains: [], facets: [] },
+        conclusion: 'stored',
+        mbti: { dimensions: [], type: 'XXXX' },
+      },
+      metadata: material ? { material } : {},
+      userId,
+      version: 1,
+    });
+  };
+
+  it('lets a first revision run because it has no watermark', async () => {
+    const userId = 'personality-consumed-first';
+    const db = await setupUser(userId);
+
+    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
+  });
+
+  it('reports a window whose newest message is the stored one as consumed', async () => {
+    const userId = 'personality-consumed-same';
+    const db = await setupUser(userId);
+    const topicId = 'personality-consumed-topic';
+    await db.insert(topics).values({ id: topicId, title: 'planning', userId });
+    await insertMessages(db, [
+      {
+        content: 'one turn',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'personality-consumed-1',
+        role: 'user',
+        topicId,
+        userId,
+      },
+    ]);
+    await storeWatermark(db, userId, {
+      count: 1,
+      newestMessageAt: '2026-01-15T08:00:00.000Z',
+      newestMessageId: 'personality-consumed-1',
+    });
+
+    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(true);
+  });
+
+  it('lets a round run when a newer message arrived after the stored window', async () => {
+    const userId = 'personality-consumed-newer';
+    const db = await setupUser(userId);
+    const topicId = 'personality-consumed-newer-topic';
+    await db.insert(topics).values({ id: topicId, title: 'planning', userId });
+    await insertMessages(db, [
+      {
+        content: 'one turn',
+        createdAt: new Date('2026-01-15T08:00:00.000Z'),
+        id: 'personality-consumed-2',
+        role: 'user',
+        topicId,
+        userId,
+      },
+      {
+        content: 'a later turn',
+        createdAt: new Date('2026-01-16T08:00:00.000Z'),
+        id: 'personality-consumed-3',
+        role: 'user',
+        topicId,
+        userId,
+      },
+    ]);
+    await storeWatermark(db, userId, {
+      count: 1,
+      newestMessageAt: '2026-01-15T08:00:00.000Z',
+      newestMessageId: 'personality-consumed-2',
+    });
+
+    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
+  });
+
+  it('lets a round run when no message can be read at all', async () => {
+    const userId = 'personality-consumed-norows';
+    const db = await setupUser(userId);
+    await storeWatermark(db, userId, {
+      count: 1,
+      newestMessageAt: '2026-01-15T08:00:00.000Z',
+      newestMessageId: 'personality-consumed-missing',
+    });
+
+    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
   });
 });

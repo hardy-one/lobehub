@@ -1,5 +1,13 @@
-import { messages, topics, users, userSettings } from '@lobechat/database/schemas';
 import {
+  messages,
+  topics,
+  userPersonalityProfiles,
+  users,
+  userSettings,
+} from '@lobechat/database/schemas';
+import {
+  isSameMaterialWindow,
+  readPersonalityMaterialWatermark,
   RetrievalUserMemoryContextProvider,
   RetrievalUserMemoryIdentitiesProvider,
 } from '@lobechat/memory-user-memory';
@@ -18,7 +26,7 @@ import {
   trimConversationsToTokenLimit,
   trimTextToTokenLimit,
 } from '../extract/embeddings';
-import { buildPersonalityExtractorInput, type PersonalityExtractionInput } from './service';
+import { buildPersonalityExtractorInput, type PersonalityExtractionInput } from './input';
 
 /**
  * Newest messages considered per run.
@@ -108,6 +116,73 @@ export const listRecentUserMessages = async (
       sourceId: row.sourceId ?? undefined,
     }))
     .reverse();
+};
+
+/**
+ * The newest conversation message the user owns, as a watermark.
+ *
+ * This is the cheap half of the material check: one indexed row instead of the thousand-message
+ * window `listRecentUserMessages` renders and token-counts. A round whose newest message id equals
+ * the id stored in the profile's `metadata.material` has no new conversation to read, so it is
+ * skipped before material collection, runtime resolution or any model call.
+ */
+export const getLatestPersonalityMessage = async (
+  db: LobeChatDatabase,
+  userId: string,
+): Promise<null | PersonalitySourceMessage> => {
+  const [row] = await db
+    .select({
+      content: messages.content,
+      createdAt: messages.createdAt,
+      id: messages.id,
+      role: messages.role,
+      sourceId: messages.topicId,
+    })
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(
+      and(
+        buildWorkspaceWhere({ userId }, messages),
+        inArray(messages.role, EVIDENCE_ROLES),
+        notEvalTopic(),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(1);
+
+  if (!row) return null;
+
+  return {
+    content: typeof row.content === 'string' ? row.content : '',
+    createdAt: row.createdAt,
+    id: row.id,
+    role: (row.role ?? 'assistant') as LLMRoleType,
+    sourceId: row.sourceId ?? undefined,
+  };
+};
+
+/**
+ * Whether the current material window was already consumed by the stored revision.
+ *
+ * `false` means "run the round": a first revision has no watermark, a newer message exists, or no
+ * latest message could be read at all (in which case the service cannot prove the window is the
+ * same one and must not starve a profile of updates).
+ */
+export const isPersonalityMaterialConsumed = async (
+  db: LobeChatDatabase,
+  userId: string,
+): Promise<boolean> => {
+  const [profile] = await db
+    .select({ metadata: userPersonalityProfiles.metadata })
+    .from(userPersonalityProfiles)
+    .where(eq(userPersonalityProfiles.userId, userId))
+    .limit(1);
+
+  const watermark = readPersonalityMaterialWatermark(profile?.metadata?.material);
+  if (!watermark?.newestMessageId) return false;
+
+  const latest = await getLatestPersonalityMessage(db, userId);
+  return isSameMaterialWindow(watermark, latest?.id ?? null);
 };
 
 /**

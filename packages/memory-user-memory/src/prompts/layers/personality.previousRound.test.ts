@@ -25,12 +25,15 @@ describe('buildPersonalityMbtiPrompt previous round', () => {
 
     expect(prompt).toContain('"strength":"stable"');
     expect(prompt).toContain('"clearRounds":2');
-    expect(prompt).toContain('maintains, strengthens, weakens or reverses');
+    // The prompt asks for the explicit trend instead of a prose "maintains / strengthens" answer.
+    expect(prompt).toContain('`stronger` / `weaker` / `same` / `new`');
+    expect(prompt).toContain('can never be counted as a second confirmation');
   });
 
   it('names the first round explicitly when no previous document exists', () => {
     const prompt = buildPersonalityMbtiPrompt(null);
 
     expect(prompt).toContain('PREVIOUS ROUND MBTI DIMENSIONS: none');
+    expect(prompt).toContain('`new` means the previous round held no judgement');
   });
 });

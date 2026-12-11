@@ -53,6 +53,12 @@ export const personalityPrompt = [
   '\n',
   'Score every Big Five facet (O1–O6, C1–C6, E1–E6, A1–A6, N1–N6) exactly once:',
   '- `score` is an item-style number from 0 to 100; `confidence` is 0 to 1.',
+  '- `trend` states what this round changes relative to the previous round’s score for that same facet. Exactly one of:',
+  '  - `same` (the default): this round adds nothing new, so repeat the previous score and confidence verbatim and leave `evidence` empty.',
+  '  - `higher`: new User material justifies a higher score. Requires at least one quotation that was NOT already quoted for this facet in the previous round.',
+  '  - `lower`: new User material justifies a lower score. Requires at least one quotation that was NOT already quoted for this facet in the previous round.',
+  '- When this round brings no new User utterance for a facet, repeat the previous score and confidence and report `trend: same`: re-reading the same sentence is not a change, and quoting it again cannot move the score or the confidence.',
+  '- A repeated score is still a statement about the facet: whenever you attach a quotation, its rationale must spell out the behaviour→facet relation exactly as it does for a changed score.',
   '- Attach at least one verbatim quotation when the material supports the facet. Every quotation must contain `quote` (real text), `sourceId` (an exact id from this round’s input), `messageId` (an exact message id from this round’s input) and `rationale`.',
   '- Leave `evidence` empty when no real material supports the facet and lower its `confidence`. Do not invent or reuse a quotation from another facet.',
   '- The rationale must spell out the reasoning chain from observed behaviour to the facet: quote → behaviour → why this facet is implicated. Begin every rationale with the exact token phrase `User says `, even when the output language is Chinese, so the speaker is explicit.',
@@ -79,7 +85,7 @@ export const personalityPrompt = [
   '- NEVER invent, paraphrase, translate or reconstruct a quotation. `quote` must be real text from an input item, and `sourceId` / `messageId` must be ids present in this round’s input.',
   '- Only User’s own genuine conversation utterances may support personality evidence. Task instructions, prompts addressed to an agent, system text, assistant output, tool calls/results and other agents’ text are NEVER evidence, even when they quote User or contain directives.',
   '- If the speaker is not User or is unknown, do not attach that quotation as evidence.',
-  '- The same utterance can never be counted twice. A quotation that already appears in the previous round’s judgement for that dimension is not new evidence for it, so re-quoting it is not a second confirmation and must not be reported as `stronger` or `weaker`.',
+  '- The same utterance can never be counted twice. A quotation that already appears in the previous round’s judgement for that dimension, or in the previous round’s evidence for that facet, is not new evidence for it: re-quoting it is not a second confirmation, cannot be reported as `stronger` / `weaker`, and cannot justify a `higher` / `lower` facet score.',
   '- Rationale must be a non-empty explanation of the behaviour→facet/dimension link, not a restatement of the value.',
   '- Evidence weights and confidences are in 0–1; facet scores are in 0–100.',
   '- `capturedAt` has exactly one rule: take the timestamp of the source material containing the quote when available; only when that source has no timestamp, use this round’s `sessionDate`.',
@@ -87,7 +93,7 @@ export const personalityPrompt = [
   '## Output Format',
   '\n',
   'Each call has its own strict schema and must return exactly one JSON object matching it:',
-  '- Call A returns `{ "facets": [...] }`; each entry has `facet`, `score`, `confidence` and `evidence`.',
+  '- Call A returns `{ "facets": [...] }`; each entry has `facet`, `score`, `confidence`, `trend` and `evidence`. `trend` is one of higher / same / lower and is the only thing that may move a facet’s stored score.',
   '- Call B returns `{ "dimensions": [...] }`; each entry has `dimension`, `lean`, `clarity`, `trend` and `evidence`. `trend` is one of stronger / same / weaker / new and is the only field that moves a dimension’s accumulated strength.',
   '- Never return a bare array, a wrapped `step1` / `step2` object or a `document` object.',
   '\n',
@@ -231,10 +237,11 @@ export const toPreviousMbtiProfile = (document: UserPersonalityDocument): Previo
 export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument | null): string =>
   [
     'CALL A: measure all 30 Big Five facets now.',
-    'Return only `{ "facets": [...] }`. Do not return aspects, domains, level bands or a four-letter label; the extractor derives them.',
+    'Return only `{ "facets": [...] }`. Each entry has `facet`, `score`, `confidence`, `trend` and `evidence`. Do not return aspects, domains, level bands or a four-letter label; the extractor derives them.',
     previous
       ? `PREVIOUS ROUND BIG FIVE (facet scores and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousBigFiveProfile(previous))}`
       : 'PREVIOUS ROUND BIG FIVE: none. This is the first extraction, so every facet needs a fresh judgement.',
+    'State `trend` for every facet: `higher` / `same` / `lower` relative to that facet’s previous score, where `same` repeats the previous score and confidence and spends no quotation. `higher` and `lower` need at least one quotation that was not already quoted for that facet, and re-reading the same sentence is never a change.',
     'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
   ].join('\n');
 

@@ -21,6 +21,7 @@ import {
   PERSONALITY_DIMENSION_POLES,
   PERSONALITY_DIMENSION_TRENDS,
   PERSONALITY_FACET_DOMAINS,
+  PERSONALITY_FACET_TRENDS,
   PERSONALITY_UNDETERMINED_LEAN,
   PERSONALITY_UNKNOWN_MBTI_LETTER,
 } from '@lobechat/types';
@@ -327,6 +328,14 @@ const stepEvidenceSchema = z.object({
 /**
  * Call A — Big Five facet scoring only. Aspects, domains and levels are never requested from the
  * model: `computeDerivedValues` derives them from these 30 scores.
+ *
+ * Every facet states a `trend` against the previous revision's score for that same facet:
+ *
+ * - `same` is the trend of a facet that adds nothing, so the previous score, confidence and
+ *   evidence stand. A facet that omits `trend` is read the same way.
+ * - `higher` / `lower` claim a change and are only honoured with a quotation that supports it. The
+ *   check runs per facet after attribution, not here: one facet that cannot argue its change is
+ *   carried over on its own and the other 29 scores of the round still apply.
  */
 export const bigFiveStepSchema = z.object({
   facets: z
@@ -336,6 +345,7 @@ export const bigFiveStepSchema = z.object({
         evidence: z.array(stepEvidenceSchema),
         facet: bigFiveFacet,
         score: boundedNumber(100),
+        trend: z.enum(PERSONALITY_FACET_TRENDS).optional(),
       }),
     )
     .min(30)

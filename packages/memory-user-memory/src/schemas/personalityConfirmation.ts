@@ -1,11 +1,15 @@
 import type {
   PersonalityConfirmation,
   PersonalityDimensionConfirmation,
+  PersonalityFacetConfirmation,
+  PersonalityFacetConfirmationState,
   PersonalityMaterialWatermark,
 } from '@lobechat/types';
 import {
+  PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_DIMENSION_CONFIRMATION_LIMIT,
   PERSONALITY_DIMENSION_KEYS,
+  PERSONALITY_FACET_CONFIRMATION_LIMIT,
 } from '@lobechat/types';
 
 /**
@@ -75,27 +79,41 @@ export const personalityEvidenceFingerprints = (
     .filter((fingerprint): fingerprint is string => fingerprint !== null);
 
 /**
- * Appends the fingerprints that are not already counted and keeps the newest
- * {@link PERSONALITY_DIMENSION_CONFIRMATION_LIMIT} entries. `counted` is treated as chronological,
- * so trimming drops the oldest entries first.
+ * Appends the fingerprints that are not already counted and keeps the newest `limit` entries.
+ * `counted` is treated as chronological, so trimming drops the oldest entries first.
  *
- * Eviction is a known trade-off of keeping this window bounded: once the window is full, a dropped
+ * Eviction is a known trade-off of keeping these windows bounded: once a window is full, a dropped
  * fingerprint no longer matches the utterance it came from, so a much later round that quotes that
- * same original sentence again is counted as one more new confirmation. The window is deliberately
- * not unbounded — `metadata.confirmation` is JSONB re-read and re-written on every round — and at
- * 40 entries per dimension the repeat has to outlive that whole history to be inflated.
+ * same original sentence again is counted as one more new confirmation. The windows are
+ * deliberately not unbounded — `metadata.confirmation` and `metadata.facetConfirmation` are JSONB
+ * re-read and re-written on every round — so the repeat has to outlive the whole window to be
+ * inflated. Dimensions keep {@link PERSONALITY_DIMENSION_CONFIRMATION_LIMIT} entries, facets
+ * {@link PERSONALITY_FACET_CONFIRMATION_LIMIT}.
  */
-export const mergeCountedFingerprints = (
+const mergeCounted = (
   counted: readonly string[],
   fresh: readonly string[],
+  limit: number,
 ): string[] => {
   const merged = [...counted];
   for (const fingerprint of fresh) {
     if (!merged.includes(fingerprint)) merged.push(fingerprint);
   }
 
-  return merged.slice(-PERSONALITY_DIMENSION_CONFIRMATION_LIMIT);
+  return merged.slice(-limit);
 };
+
+/** Merges one dimension's counted quotation fingerprints, capped at the dimension window. */
+export const mergeCountedFingerprints = (
+  counted: readonly string[],
+  fresh: readonly string[],
+): string[] => mergeCounted(counted, fresh, PERSONALITY_DIMENSION_CONFIRMATION_LIMIT);
+
+/** Merges one facet's counted quotation fingerprints, capped at the facet window. */
+export const mergeFacetCountedFingerprints = (
+  counted: readonly string[],
+  fresh: readonly string[],
+): string[] => mergeCounted(counted, fresh, PERSONALITY_FACET_CONFIRMATION_LIMIT);
 
 const readCounted = (value: unknown): string[] => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
@@ -129,6 +147,37 @@ export const readPersonalityConfirmation = (value: unknown): PersonalityConfirma
     confirmation[dimension] = {
       counted: readCounted(entry).slice(-PERSONALITY_DIMENSION_CONFIRMATION_LIMIT),
     } satisfies PersonalityDimensionConfirmation;
+  }
+
+  return confirmation;
+};
+
+/**
+ * Reads `metadata.facetConfirmation` defensively, with the same rules as
+ * `readPersonalityConfirmation`: malformed entries are dropped and every list is capped to the
+ * facet window.
+ *
+ * An entry with an empty `counted` list is kept on purpose. Its presence means this build already
+ * tracks the facet, so the baseline is "nothing spent yet"; only a facet without an entry — a row
+ * written before this metadata existed — falls back to the previous document's own evidence. That
+ * per-facet fallback is what keeps a legacy row's re-quoted material from being counted again, and
+ * because it never runs for a tracked facet, an evicted fingerprint cannot return through it.
+ */
+export const readPersonalityFacetConfirmation = (
+  value: unknown,
+): PersonalityFacetConfirmationState => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const source = value as Record<string, unknown>;
+  const confirmation: PersonalityFacetConfirmationState = {};
+
+  for (const facet of PERSONALITY_BIG_FIVE_FACETS) {
+    const entry = source[facet];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    if (!Array.isArray((entry as { counted?: unknown }).counted)) continue;
+
+    confirmation[facet] = {
+      counted: readCounted(entry).slice(-PERSONALITY_FACET_CONFIRMATION_LIMIT),
+    } satisfies PersonalityFacetConfirmation;
   }
 
   return confirmation;

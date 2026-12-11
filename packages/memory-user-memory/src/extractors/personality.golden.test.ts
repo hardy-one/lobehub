@@ -1,14 +1,7 @@
 import type { ModelRuntime } from '@lobechat/model-runtime';
-import {
-  PERSONALITY_BIG_FIVE_FACETS,
-  type PersonalityBigFiveFacet,
-  type PersonalityDimensionKey,
-  type PersonalityDimensionTrend,
-  type UserPersonalityDocument,
-} from '@lobechat/types';
+import type { UserPersonalityDocument } from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
 
-import { personalityDocumentFixture } from '../../../types/src/userMemory/__tests__/personality.fixture';
 import {
   buildPersonalityBigFivePrompt,
   buildPersonalityConclusionPrompt,
@@ -19,7 +12,24 @@ import {
   toPreviousMbtiProfile,
 } from '../prompts/layers/personality';
 import { UserPersonalityDocumentSchema } from '../schemas/personality';
-import { PersonalityExtractor, type PersonalityV3ExtractorOptions } from './personality';
+import { PersonalityExtractor } from './personality';
+import {
+  allContent,
+  bigFiveOutput,
+  createRuntime,
+  dimensionsOutput,
+  ESFP_LEANS,
+  ESTJ_LEANS,
+  extractorFor,
+  material,
+  messageIds,
+  options,
+  previousMessageId,
+  previousProfile,
+  previousSourceId,
+  sourceIds,
+  userContent,
+} from './personality.testUtils';
 
 vi.mock('@lobechat/context-engine', () => ({
   renderPlaceholderTemplate: (template: string, values: Record<string, unknown>) =>
@@ -29,207 +39,6 @@ vi.mock('@lobechat/context-engine', () => ({
       return value === undefined || value === null ? '' : String(value);
     }),
 }));
-
-const capturedAt = '2026-12-06T09:00:00.000Z';
-const sourceIds = ['source_round_current'];
-const messageIds = ['msg_round_current'];
-const previousMessageId = 'msg_previous_round';
-const previousSourceId = 'source_previous_round';
-const material =
-  '<recent_messages id="msg_round_current">I plan each release in small steps and double-check every number before I ship.</recent_messages>';
-
-const options: PersonalityV3ExtractorOptions = {
-  language: 'English',
-  messageIds,
-  recentMessages: material,
-  retrievedContexts: [
-    '<user_memories><user_memories_activity>I keep a checklist.</user_memories_activity></user_memories>',
-  ],
-  retrievedIdentitiesContext: '<user_memories_identities />',
-  sourceIds,
-};
-
-/** One round's four judgements, assembled in code into `INTJ`. */
-const DIMENSION_LEANS: Record<PersonalityDimensionKey, string> = {
-  EI: 'I',
-  SN: 'N',
-  TF: 'T',
-  JP: 'J',
-};
-
-const ESTJ_LEANS: Record<PersonalityDimensionKey, string> = {
-  EI: 'E',
-  SN: 'S',
-  TF: 'T',
-  JP: 'J',
-};
-
-/** Every pole flips from the INTJ fixture to ESFP. */
-const ESFP_LEANS: Record<PersonalityDimensionKey, string> = {
-  EI: 'E',
-  SN: 'S',
-  TF: 'F',
-  JP: 'P',
-};
-
-const evidence = (trait: string) => ({
-  capturedAt,
-  messageId: messageIds[0],
-  quote: `User checked ${trait} before shipping.`,
-  rationale: `User says they checked ${trait} before shipping, which supports ${trait}.`,
-  sourceId: sourceIds[0],
-});
-
-const bigFiveOutput = (
-  args: {
-    evidence?: 'empty' | 'foreign' | 'valid';
-    rationale?: (facet: PersonalityBigFiveFacet) => string;
-    score?: (facet: PersonalityBigFiveFacet) => number;
-  } = {},
-) => ({
-  facets: PERSONALITY_BIG_FIVE_FACETS.map((facet) => {
-    const mode = args.evidence ?? 'valid';
-    const base = evidence(`facet ${facet}`);
-    const item = {
-      ...base,
-      rationale: args.rationale?.(facet) ?? base.rationale,
-    };
-
-    return {
-      confidence: 0.6,
-      evidence:
-        mode === 'empty'
-          ? []
-          : [mode === 'foreign' ? { ...item, messageId: 'msg_from_another_round' } : item],
-      facet,
-      score: args.score?.(facet) ?? 40 + Number(facet.slice(1)) * 3,
-    };
-  }),
-});
-
-const dimensionsOutput = (
-  args: {
-    evidence?: 'empty' | 'foreign' | 'valid';
-    leans?: Record<PersonalityDimensionKey, string>;
-    /** Message id every quotation cites, so two rounds can cite genuinely different material. */
-    messageId?: string;
-    trend?: PersonalityDimensionTrend;
-  } = {},
-) => ({
-  dimensions: (['EI', 'SN', 'TF', 'JP'] as const).map((dimension) => {
-    const mode = args.evidence ?? 'valid';
-    const item = evidence(`dimension ${dimension}`);
-    const lean = (args.leans ?? DIMENSION_LEANS)[dimension];
-
-    return {
-      clarity: 'clear',
-      dimension,
-      evidence:
-        mode === 'empty'
-          ? []
-          : [
-              mode === 'foreign'
-                ? { ...item, messageId: 'msg_from_another_round' }
-                : { ...item, messageId: args.messageId ?? item.messageId },
-            ],
-      lean,
-      trend: args.trend ?? 'new',
-    };
-  }),
-});
-
-const previousProfile = (): UserPersonalityDocument => {
-  const document = structuredClone(personalityDocumentFixture);
-  document.bigFive.facets = document.bigFive.facets.map((facet, index) => ({
-    ...facet,
-    evidence: [
-      {
-        ...facet.evidence[0],
-        messageIds: [previousMessageId],
-        quote: `previous quote for ${facet.facet}`,
-        rationale: `User says the previous quote for ${facet.facet} describes a stable habit.`,
-        sourceIds: [previousSourceId],
-      },
-    ],
-    score: 12 + index,
-  }));
-  document.mbti.dimensions = document.mbti.dimensions.map((judgement) => ({
-    ...judgement,
-    evidence: [
-      {
-        ...judgement.evidence[0],
-        messageIds: [previousMessageId],
-        quote: `previous quote for ${judgement.dimension}`,
-        rationale: `User says the previous quote for ${judgement.dimension} describes a stable pattern.`,
-        sourceIds: [previousSourceId],
-      },
-    ],
-  }));
-  return document;
-};
-
-interface RuntimePlan {
-  bigFive?: () => unknown;
-  conclusion?: Array<() => unknown>;
-  mbti?: () => unknown;
-}
-
-const createRuntime = (plan: RuntimePlan) => {
-  const calls: Array<{
-    messages: Array<{ content: string; role: string }>;
-    model?: string;
-    schema?: { name?: string; strict?: boolean };
-  }> = [];
-  let conclusionIndex = 0;
-  let inFlight = 0;
-  let maxInFlight = 0;
-
-  const generateObject = vi.fn(async (payload: (typeof calls)[number]) => {
-    calls.push(payload);
-    const name = payload.schema?.name;
-
-    if (name === 'personality_big_five' || name === 'personality_dimensions') {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      try {
-        const handler = name === 'personality_big_five' ? plan.bigFive : plan.mbti;
-        if (!handler) throw new Error(`No ${name} handler in this test.`);
-        return await handler();
-      } finally {
-        inFlight -= 1;
-      }
-    }
-
-    if (name === 'personality_conclusion') {
-      const handler = plan.conclusion?.[conclusionIndex++];
-      return handler ? handler() : { conclusion: 'User is deliberate and systems-oriented.' };
-    }
-
-    throw new Error(`Unexpected schema ${String(name)}.`);
-  });
-
-  return {
-    calls,
-    runtime: { generateObject } as unknown as ModelRuntime,
-    maxInFlight: () => maxInFlight,
-  };
-};
-
-const extractorFor = (runtime: ModelRuntime) =>
-  new PersonalityExtractor({
-    agent: 'layer-personality',
-    model: 'gpt-mock',
-    modelRuntime: runtime,
-  });
-
-const userContent = (call: { messages: Array<{ content: string; role: string }> }) =>
-  call.messages
-    .filter((message) => message.role === 'user')
-    .map((message) => message.content)
-    .join('\n');
-
-const allContent = (call: { messages: Array<{ content: string; role: string }> }) =>
-  call.messages.map((message) => message.content).join('\n');
 
 describe('personality extraction v3 prompt contract', () => {
   it('measures items only and keeps aggregate derivation out of the model contract', () => {
@@ -247,6 +56,13 @@ describe('personality extraction v3 prompt contract', () => {
       'Requires at least one quotation that was NOT already quoted',
     );
     expect(buildPersonalityMbtiPrompt(null)).toContain('`stronger` / `weaker` / `same` / `new`');
+    // Call A states a trend per facet too, with the same "re-reading is not a change" rule.
+    for (const trend of ['`higher`', '`lower`']) {
+      expect(personalityPrompt).toContain(trend);
+    }
+    expect(personalityPrompt).toContain('re-reading the same sentence is not a change');
+    expect(buildPersonalityBigFivePrompt(null)).toContain('`higher` / `same` / `lower`');
+    expect(buildPersonalityBigFivePrompt(null)).toContain('is never a change');
     expect(personalityPrompt).toContain('NEVER invent');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
     expect(personalityPrompt).toContain(
@@ -335,6 +151,8 @@ describe('personality extraction v3', () => {
       'personality_conclusion',
     ]);
     // The strict schema sent to the model requires a trend on every dimension.
+    // Every facet states a trend too, in Call A itself.
+    expect(JSON.stringify(calls[0].schema)).toContain('"trend"');
     expect(JSON.stringify(calls[1].schema)).toContain('"trend"');
     expect(maxInFlight()).toBe(2);
     expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
@@ -517,6 +335,45 @@ describe('personality extraction v3', () => {
       previous.mbti.dimensions.map((item) => item.lean),
     );
     expect(result.reasoning).toContain('MBTI measurement rejected');
+    expect(result.reasoning).toContain('trend');
+  });
+
+  it.each([
+    [
+      'a missing facet trend',
+      (item: Record<string, unknown>) => {
+        const { trend: _trend, ...withoutTrend } = item;
+        return withoutTrend;
+      },
+    ],
+    ['an unknown facet trend', (item: Record<string, unknown>) => ({ ...item, trend: 'up' })],
+    [
+      'a higher facet trend without a quotation',
+      (item: Record<string, unknown>) => ({ ...item, evidence: [], trend: 'higher' }),
+    ],
+  ])('rejects %s and carries the previous Big Five half over', async (_label, corrupt) => {
+    const previous = previousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => ({
+        facets: bigFiveOutput({ score: () => 90 }).facets.map((item) =>
+          corrupt(item as unknown as Record<string, unknown>),
+        ),
+      }),
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    // The whole Call A measurement is rejected instead of silently dropping the trend and adopting
+    // a score nothing argued for.
+    expect(result.sources).toEqual({ bigFive: 'carried-over', mbti: 'fresh' });
+    expect(result.document.bigFive.facets.map((item) => item.score)).toEqual(
+      previous.bigFive.facets.map((item) => item.score),
+    );
+    expect(result.reasoning).toContain('Big Five measurement rejected');
     expect(result.reasoning).toContain('trend');
   });
 
@@ -805,9 +662,11 @@ describe('personality stability rules', () => {
     const { runtime } = createRuntime({
       bigFive: () => {
         const output = bigFiveOutput();
-        // What a model returns when it has nothing to quote for this facet.
+        // What a model returns when it has nothing to quote for this facet: the only trend that
+        // may arrive without evidence.
         output.facets[0]!.evidence = [];
         output.facets[0]!.score = 50;
+        output.facets[0]!.trend = 'same';
         return output;
       },
       mbti: () => dimensionsOutput(),
@@ -838,6 +697,7 @@ describe('personality stability rules', () => {
         const output = bigFiveOutput();
         output.facets[0]!.evidence = [];
         output.facets[0]!.score = 91;
+        output.facets[0]!.trend = 'same';
         return output;
       },
       mbti: () => dimensionsOutput(),

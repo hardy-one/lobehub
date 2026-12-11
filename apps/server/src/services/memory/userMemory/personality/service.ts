@@ -6,6 +6,7 @@ import {
   comparePersonalityRounds,
   isSameMaterialWindow,
   readPersonalityConfirmation,
+  readPersonalityFacetConfirmation,
   readPersonalityMaterialWatermark,
   toMaterialWatermark,
 } from '@lobechat/memory-user-memory';
@@ -30,11 +31,12 @@ import {
 } from './switch';
 
 /**
- * Contract version of the extraction prompt. Bumped when Call B gained `trend` and the accumulation
- * rules started to depend on it: rows written by an older build are read as they are and never
- * backfilled, so their `promptVersion` keeps naming the contract that produced them.
+ * Contract version of the extraction prompt. Bumped when Call A gained per-facet `trend` and the
+ * facet score/confidence rules started to depend on counted quotation fingerprints (v2 was Call B's
+ * dimension trend). Rows written by an older build are read as they are and never backfilled, so
+ * their `promptVersion` keeps naming the contract that produced them.
  */
-const PROMPT_VERSION = 'personality-extraction.v2';
+const PROMPT_VERSION = 'personality-extraction.v3';
 
 /**
  * User-role messages a round must contain before it is worth a model call.
@@ -273,6 +275,9 @@ export class UserPersonalityExtractionService {
     const outcome = await extractor.extract({
       material: input,
       previousConfirmation: readPersonalityConfirmation(previous?.metadata?.confirmation),
+      previousFacetConfirmation: readPersonalityFacetConfirmation(
+        previous?.metadata?.facetConfirmation,
+      ),
       previousPending: readPendingDimensions(previous?.metadata ?? null),
       previousProfile: previous?.document ?? null,
     });
@@ -319,6 +324,7 @@ export class UserPersonalityExtractionService {
           metadata: {
             ...previous.metadata,
             confirmation: outcome.confirmation,
+            facetConfirmation: outcome.facetConfirmation,
             material,
             // Overwrites whatever the previous revision held, so a candidate this round withdrew
             // is forgotten instead of being handed to the next round as an already-waiting one.
@@ -383,6 +389,10 @@ export class UserPersonalityExtractionService {
       // The quotation fingerprints counted per dimension. A quotation listed here can never be a
       // second confirmation, which is what stops a re-read window from inflating the strength.
       confirmation: outcome.confirmation,
+      // The quotation fingerprints counted per Big Five facet, kept apart from `confirmation`: an
+      // utterance that has already moved a facet score cannot move it a second time, which is what
+      // stops a re-read window from drifting the facet (and the derived domain) upwards.
+      facetConfirmation: outcome.facetConfirmation,
       provider: agentLayerExtractor.provider,
       sources: describeSources(outcome.sources, previousVersion),
       // Rule 2 leaves a trace: the dimension whose letter moved, what it moved from and why.

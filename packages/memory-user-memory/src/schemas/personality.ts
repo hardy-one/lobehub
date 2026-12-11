@@ -21,6 +21,7 @@ import {
   PERSONALITY_DIMENSION_POLES,
   PERSONALITY_DIMENSION_TRENDS,
   PERSONALITY_FACET_DOMAINS,
+  PERSONALITY_FACET_TRENDS,
   PERSONALITY_UNDETERMINED_LEAN,
   PERSONALITY_UNKNOWN_MBTI_LETTER,
 } from '@lobechat/types';
@@ -327,6 +328,15 @@ const stepEvidenceSchema = z.object({
 /**
  * Call A — Big Five facet scoring only. Aspects, domains and levels are never requested from the
  * model: `computeDerivedValues` derives them from these 30 scores.
+ *
+ * Every facet states a `trend` against the previous revision's score for that same facet, and the
+ * contract is enforced here so a round that breaks it fails as a whole and falls back to the
+ * previous revision instead of being silently re-scored from stale material:
+ *
+ * - `same` (the default) is the only trend that may arrive without a quotation: it says the round
+ *   adds nothing, so the previous score, confidence and evidence stand.
+ * - `higher` / `lower` claim a change, so they need at least one quotation. Whether that quotation
+ *   is genuinely new is decided against the stored fingerprints after attribution, not here.
  */
 export const bigFiveStepSchema = z.object({
   facets: z
@@ -336,6 +346,7 @@ export const bigFiveStepSchema = z.object({
         evidence: z.array(stepEvidenceSchema),
         facet: bigFiveFacet,
         score: boundedNumber(100),
+        trend: z.enum(PERSONALITY_FACET_TRENDS),
       }),
     )
     .min(30)
@@ -346,6 +357,15 @@ export const bigFiveStepSchema = z.object({
         facets.map((item) => item.facet),
         ctx,
       );
+      for (const item of facets) {
+        if (item.trend === 'same') continue;
+        if (item.evidence.length > 0) continue;
+
+        ctx.addIssue({
+          code: 'custom',
+          message: `Facet ${item.facet} states trend ${item.trend} without a quotation; only same may carry no evidence.`,
+        });
+      }
     }),
 });
 

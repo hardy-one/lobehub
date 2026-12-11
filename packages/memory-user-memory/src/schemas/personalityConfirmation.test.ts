@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   isSameMaterialWindow,
   mergeCountedFingerprints,
+  mergeFacetCountedFingerprints,
   normalizePersonalityQuote,
   personalityEvidenceFingerprint,
   personalityEvidenceFingerprints,
   readPersonalityConfirmation,
+  readPersonalityFacetConfirmation,
   readPersonalityMaterialWatermark,
   toMaterialWatermark,
 } from './personalityConfirmation';
@@ -106,6 +108,54 @@ describe('readPersonalityConfirmation', () => {
     expect(readPersonalityConfirmation(null)).toEqual({});
     expect(readPersonalityConfirmation(['EI'])).toEqual({});
     expect(readPersonalityConfirmation('EI')).toEqual({});
+  });
+});
+
+describe('mergeFacetCountedFingerprints', () => {
+  it('keeps the newest ten fingerprints per facet', () => {
+    const counted = Array.from({ length: 10 }, (_, index) => `m:${index}`);
+    const merged = mergeFacetCountedFingerprints(counted, ['m:10', 'm:11']);
+
+    expect(merged).toHaveLength(10);
+    expect(merged[0]).toBe('m:2');
+    expect(merged.at(-1)).toBe('m:11');
+  });
+});
+
+describe('readPersonalityFacetConfirmation', () => {
+  it('reads the stored shape and drops unknown facets', () => {
+    expect(
+      readPersonalityFacetConfirmation({
+        C1: { counted: ['m:a'] },
+        O1: { counted: ['m:b'] },
+        X9: { counted: ['m:c'] },
+      }),
+    ).toEqual({ C1: { counted: ['m:a'] }, O1: { counted: ['m:b'] } });
+  });
+
+  it('drops malformed entries but keeps a tracked facet with an empty window', () => {
+    expect(
+      readPersonalityFacetConfirmation({
+        C1: 'not-an-object',
+        N1: { counted: ['m:a', 42, ''] },
+        O1: { counted: [] },
+        O2: { counted: 'nope' },
+      }),
+    ).toEqual({ N1: { counted: ['m:a'] }, O1: { counted: [] } });
+  });
+
+  it('caps a stored window to the facet limit', () => {
+    const counted = Array.from({ length: 15 }, (_, index) => `m:${index}`);
+    const read = readPersonalityFacetConfirmation({ O1: { counted } });
+
+    expect(read.O1?.counted).toHaveLength(10);
+    expect(read.O1?.counted[0]).toBe('m:5');
+  });
+
+  it('returns an empty map for anything that is not an object', () => {
+    expect(readPersonalityFacetConfirmation(null)).toEqual({});
+    expect(readPersonalityFacetConfirmation(['O1'])).toEqual({});
+    expect(readPersonalityFacetConfirmation('O1')).toEqual({});
   });
 });
 

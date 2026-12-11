@@ -6,7 +6,10 @@ import {
   UserPersonalityModel,
 } from '@/database/models/userMemory/personality';
 import { getServerDB } from '@/database/server';
-import { collectPersonalityExtractionMaterial } from '@/server/services/memory/userMemory/personality/retrieval';
+import {
+  collectPersonalityExtractionMaterial,
+  isPersonalityMaterialConsumed,
+} from '@/server/services/memory/userMemory/personality/retrieval';
 import {
   resolvePersonalityExtractionRuntime,
   UserPersonalityExtractionService,
@@ -59,6 +62,14 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
 
   if (await isHourlyMemoryExtractionCancelled(hourlyTaskId)) {
     return { reason: 'hourly_cancelled', status: 'skipped' as const };
+  }
+
+  // Material watermark, checked before anything reads the conversation: the newest message is
+  // still the one the stored revision consumed, so there is no new material. Reading the window
+  // here would cost a thousand-message select plus a token count every hour for nothing, and the
+  // round would end in `no_change` (or worse, in a new revision for the same conversation) anyway.
+  if (await isPersonalityMaterialConsumed(db, userId)) {
+    return { reason: 'no_new_material', status: 'skipped' as const };
   }
 
   // Real material, not an empty template: message ids, the rendered conversation, existing
@@ -140,6 +151,16 @@ export const personalityUpdateHandler = async (context: WorkflowContext) => {
     const extractionResult = (await runStep(context, stepName, () =>
       runPersonalityExtraction(userId, payload.hourlyTaskId),
     )) as PersonalityExtractionStepResult;
+
+    // A round that produced no revision says so in the log: `no_new_material` means the window was
+    // already consumed, `no_change` means new material resolved to the same document. Neither
+    // reaches the retention step below, because no version was written.
+    if (extractionResult.status === 'skipped') {
+      console.info('[personality-update] no revision written', {
+        reason: extractionResult.reason,
+        userId,
+      });
+    }
 
     // Retention pruning runs as its own durable step after a persisted round,
     // and only on the fixed version window (HISTORY_PRUNE_EVERY_N_VERSIONS),

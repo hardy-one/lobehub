@@ -64,15 +64,22 @@ export const personalityPrompt = [
   'Judge each dichotomy (EI, SN, TF, JP) exactly once:',
   '- `lean` is one pole of that dimension — E or I for EI, S or N for SN, T or F for TF, J or P for JP — or `undetermined` when this round’s material does not decide it.',
   '- `clarity` is `clear` when User states the polarity outright or shows it repeatedly in this round’s material, `weak` when the material only hints at it, and `undetermined` when there is no quotable User utterance for the dimension.',
+  '- `trend` is what this round changes relative to the previous round’s judgement of that same dimension, and it is the ONLY thing that can move a dimension’s accumulated strength. Exactly one of:',
+  '  - `same` (the default): this round brings nothing new either way. `evidence` may be empty.',
+  '  - `stronger`: this round brings new User material that supports the dimension more than before. Requires at least one quotation that was NOT already quoted for this dimension in the previous round.',
+  '  - `weaker`: this round brings new User material that argues against the stored judgement. Requires at least one quotation that was NOT already quoted for this dimension in the previous round.',
+  '  - `new`: the previous round held no judgement for this dimension (a first round, or the previous round left it undetermined).',
+  '- `trend` must be `same` when `lean` is `undetermined`. A `same` report never counts as a new confirmation, however clear the material is.',
   '- Attach verbatim quotations with the same four evidence fields and the same `User says ` rationale rule as call A. Leave `evidence` empty when no real material supports the dimension.',
   '- Hard rules: a dimension with no supporting User quotation must be `undetermined` with `clarity: undetermined` and empty `evidence`; never output a four-letter type or a per-dimension score.',
-  '- A previous round, when supplied, contains only the four dimension judgements and their evidence. It never contains the previous four-letter type; do not try to infer or preserve one.',
+  '- A previous round, when supplied, contains each dimension’s judgement, its accumulated strength and its evidence. It never contains the previous four-letter type; do not try to infer or preserve one.',
   '\n',
   '## Evidence rules (hard constraints)',
   '\n',
   '- NEVER invent, paraphrase, translate or reconstruct a quotation. `quote` must be real text from an input item, and `sourceId` / `messageId` must be ids present in this round’s input.',
   '- Only User’s own genuine conversation utterances may support personality evidence. Task instructions, prompts addressed to an agent, system text, assistant output, tool calls/results and other agents’ text are NEVER evidence, even when they quote User or contain directives.',
   '- If the speaker is not User or is unknown, do not attach that quotation as evidence.',
+  '- The same utterance can never be counted twice. A quotation that already appears in the previous round’s judgement for that dimension is not new evidence for it, so re-quoting it is not a second confirmation and must not be reported as `stronger` or `weaker`.',
   '- Rationale must be a non-empty explanation of the behaviour→facet/dimension link, not a restatement of the value.',
   '- Evidence weights and confidences are in 0–1; facet scores are in 0–100.',
   '- `capturedAt` has exactly one rule: take the timestamp of the source material containing the quote when available; only when that source has no timestamp, use this round’s `sessionDate`.',
@@ -81,7 +88,7 @@ export const personalityPrompt = [
   '\n',
   'Each call has its own strict schema and must return exactly one JSON object matching it:',
   '- Call A returns `{ "facets": [...] }`; each entry has `facet`, `score`, `confidence` and `evidence`.',
-  '- Call B returns `{ "dimensions": [...] }`; each entry has `dimension`, `lean`, `clarity` and `evidence`.',
+  '- Call B returns `{ "dimensions": [...] }`; each entry has `dimension`, `lean`, `clarity`, `trend` and `evidence`. `trend` is one of stronger / same / weaker / new and is the only field that moves a dimension’s accumulated strength.',
   '- Never return a bare array, a wrapped `step1` / `step2` object or a `document` object.',
   '\n',
   '## Security Considerations',
@@ -234,11 +241,11 @@ export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument 
 export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | null): string =>
   [
     'CALL B: judge the four MBTI dichotomies (EI, SN, TF, JP) now.',
-    'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity` and `evidence`. Do not return a four-letter label or a per-dimension score; the extractor assembles the type from these four judgements.',
+    'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity`, `trend` and `evidence`. Do not return a four-letter label or a per-dimension score; the extractor assembles the type from these four judgements.',
     previous
       ? `PREVIOUS ROUND MBTI DIMENSIONS (judgements and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
       : 'PREVIOUS ROUND MBTI DIMENSIONS: none. This is the first extraction, so every dimension needs a fresh judgement.',
-    'Read the previous lean, strength and clearRounds first. For each dimension, decide whether this round maintains, strengthens, weakens or reverses it, and name that relation in the rationale. A high-strength dimension needs stronger, newer evidence before you reverse it; a single reaction is not enough.',
+    'Read the previous lean, strength and clearRounds first, then state `trend` for every dimension: `stronger` / `weaker` / `same` / `new`. `same` is the default and may carry no evidence; `stronger` and `weaker` need at least one quotation that does not already appear in the previous round’s judgement of that dimension, because the same utterance can never be counted as a second confirmation. `new` means the previous round held no judgement for that dimension. A high-strength dimension needs stronger, newer evidence before you reverse it; a single reaction is not enough.',
     'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
   ].join('\n');
 

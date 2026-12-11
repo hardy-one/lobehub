@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getUserSettings: vi.fn(),
   getServerDB: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
+  isPersonalityMaterialConsumed: vi.fn(),
 }));
 
 vi.mock('@/database/server', () => ({
@@ -38,6 +39,7 @@ vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
 
 vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
   collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
+  isPersonalityMaterialConsumed: mocks.isPersonalityMaterialConsumed,
 }));
 
 vi.mock('@/server/services/memory/userMemory/personality/service', () => ({
@@ -68,10 +70,12 @@ describe('personalityUpdateHandler', () => {
     mocks.getUserSettings.mockReset();
     mocks.getServerDB.mockReset();
     mocks.isHourlyMemoryExtractionCancellationRequested.mockReset();
+    mocks.isPersonalityMaterialConsumed.mockReset();
     mocks.ensureWorkflowStarted.mockResolvedValue({ started: true });
     mocks.getUserSettings.mockResolvedValue({ memory: {} });
     mocks.getServerDB.mockResolvedValue({});
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
+    mocks.isPersonalityMaterialConsumed.mockResolvedValue(false);
   });
 
   it('starts the workflow before checking the run guard or parsing payload', async () => {
@@ -225,6 +229,56 @@ describe('personalityUpdateHandler', () => {
 
     expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
+  });
+
+  it('skips an unchanged material window before collecting it', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.isPersonalityMaterialConsumed.mockResolvedValue(true);
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.isPersonalityMaterialConsumed).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.extractPersonality).not.toHaveBeenCalled();
+  });
+
+  it('passes a no_change round through without pruning histories', async () => {
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue({
+      messageIds: ['message-1'],
+      recentMessages: '<recent_messages count="1"></recent_messages>',
+      sourceIds: ['topic-1'],
+      userMessageCount: 5,
+    });
+    mocks.extractPersonality.mockResolvedValue({ reason: 'no_change', status: 'skipped' });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.extractPersonality).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(
+      '[personality-update] no revision written',
+      expect.objectContaining({ reason: 'no_change', userId: 'user-1' }),
+    );
+    info.mockRestore();
   });
 
   it('reads settings once for a user repeated in the payload', async () => {

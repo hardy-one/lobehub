@@ -3,6 +3,7 @@ import {
   PERSONALITY_BIG_FIVE_FACETS,
   type PersonalityBigFiveFacet,
   type PersonalityDimensionKey,
+  type PersonalityDimensionTrend,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 import { describe, expect, it, vi } from 'vitest';
@@ -110,6 +111,9 @@ const dimensionsOutput = (
   args: {
     evidence?: 'empty' | 'foreign' | 'valid';
     leans?: Record<PersonalityDimensionKey, string>;
+    /** Message id every quotation cites, so two rounds can cite genuinely different material. */
+    messageId?: string;
+    trend?: PersonalityDimensionTrend;
   } = {},
 ) => ({
   dimensions: (['EI', 'SN', 'TF', 'JP'] as const).map((dimension) => {
@@ -123,8 +127,13 @@ const dimensionsOutput = (
       evidence:
         mode === 'empty'
           ? []
-          : [mode === 'foreign' ? { ...item, messageId: 'msg_from_another_round' } : item],
+          : [
+              mode === 'foreign'
+                ? { ...item, messageId: 'msg_from_another_round' }
+                : { ...item, messageId: args.messageId ?? item.messageId },
+            ],
       lean,
+      trend: args.trend ?? 'new',
     };
   }),
 });
@@ -227,6 +236,17 @@ describe('personality extraction v3 prompt contract', () => {
     expect(personalityPrompt).toContain('Call A — Big Five facet measurement');
     expect(personalityPrompt).toContain('Call B — MBTI dimension judgement');
     expect(personalityPrompt).toContain('Never output any of those aggregate values');
+    // Call B states a trend per dimension, and the prompt names all four values plus the rule that
+    // one utterance may never confirm a dimension twice.
+    for (const trend of ['`same`', '`stronger`', '`weaker`', '`new`']) {
+      expect(personalityPrompt).toContain(trend);
+    }
+    expect(personalityPrompt).toContain('`trend` must be `same` when `lean` is `undetermined`');
+    expect(personalityPrompt).toContain('The same utterance can never be counted twice');
+    expect(personalityPrompt).toContain(
+      'Requires at least one quotation that was NOT already quoted',
+    );
+    expect(buildPersonalityMbtiPrompt(null)).toContain('`stronger` / `weaker` / `same` / `new`');
     expect(personalityPrompt).toContain('NEVER invent');
     expect(personalityPrompt).toContain('Only User’s own genuine conversation utterances');
     expect(personalityPrompt).toContain(
@@ -255,6 +275,17 @@ describe('personality extraction v3 prompt contract', () => {
         mbti: { dimensions: [], type: 'INTJ' },
       }),
     ).toContain('Write three to five sentences (at most 300 words)');
+    // Call C never gained a trend: it writes prose from the merged measurement.
+    expect(personalityConclusionPrompt).not.toContain('trend');
+    expect(
+      buildPersonalityConclusionPrompt({
+        bigFive: { aspects: [], domains: [], facets: [] },
+        mbti: {
+          dimensions: [{ clarity: 'clear', dimension: 'EI', evidence: [], lean: 'I' }],
+          type: 'IXXX',
+        },
+      }),
+    ).not.toContain('trend');
     expect(personalityConclusionPrompt).not.toContain('{{ recentMessages }}');
     expect(personalityConclusionPrompt).not.toContain('{{ retrievedContext }}');
   });
@@ -303,6 +334,8 @@ describe('personality extraction v3', () => {
       'personality_dimensions',
       'personality_conclusion',
     ]);
+    // The strict schema sent to the model requires a trend on every dimension.
+    expect(JSON.stringify(calls[1].schema)).toContain('"trend"');
     expect(maxInFlight()).toBe(2);
     expect(UserPersonalityDocumentSchema.safeParse(result.document).success).toBe(true);
     expect(result.document.mbti.type).toBe('INTJ');
@@ -441,6 +474,50 @@ describe('personality extraction v3', () => {
 
     await expect(extractor.structuredCall(options)).rejects.toThrow(/aborted/i);
     expect(calls.some((call) => call.schema?.name === 'personality_conclusion')).toBe(false);
+  });
+
+  it.each([
+    [
+      'a missing trend',
+      (item: Record<string, unknown>) => {
+        const { trend: _trend, ...withoutTrend } = item;
+        return withoutTrend;
+      },
+    ],
+    ['an unknown trend', (item: Record<string, unknown>) => ({ ...item, trend: 'meh' })],
+    [
+      'stronger without a quotation',
+      (item: Record<string, unknown>) => ({
+        ...item,
+        evidence: [],
+        trend: 'stronger',
+      }),
+    ],
+  ])('rejects %s and carries the previous MBTI half over', async (_label, corrupt) => {
+    const previous = previousProfile();
+    const { runtime } = createRuntime({
+      bigFive: () => bigFiveOutput({ score: () => 70 }),
+      mbti: () => ({
+        dimensions: dimensionsOutput({ trend: 'stronger' }).dimensions.map((item) =>
+          corrupt(item as unknown as Record<string, unknown>),
+        ),
+      }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({
+      ...options,
+      previousProfile: previous,
+    });
+
+    // The whole Call B measurement is rejected, so the previous judgements are carried over
+    // instead of the round silently dropping the trend field.
+    expect(result.sources).toEqual({ bigFive: 'fresh', mbti: 'carried-over' });
+    expect(result.document.mbti.type).toBe(previous.mbti.type);
+    expect(result.document.mbti.dimensions.map((item) => item.lean)).toEqual(
+      previous.mbti.dimensions.map((item) => item.lean),
+    );
+    expect(result.reasoning).toContain('MBTI measurement rejected');
+    expect(result.reasoning).toContain('trend');
   });
 
   it('carries over only the failed Big Five path and keeps the fresh MBTI result', async () => {
@@ -778,10 +855,14 @@ describe('personality stability rules', () => {
 
   it('holds a differing letter for one clear round and switches on the second', async () => {
     const previous = previousProfile(); // INTJ
-    const estj = dimensionsOutput({ leans: ESTJ_LEANS });
+    let mbtiRound = 0;
     const { runtime, calls } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => estj,
+      mbti: () =>
+        dimensionsOutput({
+          leans: ESTJ_LEANS,
+          messageId: mbtiRound++ === 0 ? 'msg_round_current' : 'msg_round_next',
+        }),
     });
     const extractor = extractorFor(runtime);
 
@@ -793,10 +874,15 @@ describe('personality stability rules', () => {
     expect(held.pending).toEqual({ EI: { lean: 'E', rounds: 1 }, SN: { lean: 'S', rounds: 1 } });
     expect(held.typeSwitch).toBeNull();
 
+    // The second round has to bring its own new quotation: repeating the first round's quote is
+    // not a second confirmation and cannot complete the pending candidate.
+    const secondRoundMaterial = ['msg_round_current', 'msg_round_next'];
     const switched = await extractor.structuredCall({
       ...options,
-      previousProfile: held.document,
+      messageIds: secondRoundMaterial,
+      previousConfirmation: held.confirmation,
       previousPending: held.pending,
+      previousProfile: held.document,
     });
     expect(switched.document.mbti.type).toBe('ESTJ');
     expect(switched.typeSwitch).toMatchObject({
@@ -811,10 +897,14 @@ describe('personality stability rules', () => {
 
   it('advances a four-dimension INTJ → ESFP flip through pending across two rounds', async () => {
     const previous = previousProfile(); // INTJ
-    const esfp = dimensionsOutput({ leans: ESFP_LEANS });
+    let mbtiRound = 0;
     const { runtime } = createRuntime({
       bigFive: () => bigFiveOutput(),
-      mbti: () => esfp,
+      mbti: () =>
+        dimensionsOutput({
+          leans: ESFP_LEANS,
+          messageId: mbtiRound++ === 0 ? 'msg_round_current' : 'msg_round_next',
+        }),
     });
     const extractor = extractorFor(runtime);
 
@@ -832,8 +922,10 @@ describe('personality stability rules', () => {
 
     const switched = await extractor.structuredCall({
       ...options,
-      previousProfile: held.document,
+      messageIds: ['msg_round_current', 'msg_round_next'],
+      previousConfirmation: held.confirmation,
       previousPending: held.pending,
+      previousProfile: held.document,
     });
 
     expect(switched.document.mbti.type).toBe('ESFP');
@@ -852,7 +944,13 @@ describe('personality stability rules', () => {
         dimensions: dimensionsOutput().dimensions.map((item, index) =>
           index === 0
             ? item
-            : { ...item, clarity: 'undetermined', evidence: [], lean: 'undetermined' },
+            : {
+                ...item,
+                clarity: 'undetermined',
+                evidence: [],
+                lean: 'undetermined',
+                trend: 'same',
+              },
         ),
       }),
     });
@@ -875,6 +973,7 @@ describe('personality stability rules', () => {
           clarity: 'undetermined',
           evidence: [],
           lean: 'undetermined',
+          trend: 'same',
         })),
       }),
     });

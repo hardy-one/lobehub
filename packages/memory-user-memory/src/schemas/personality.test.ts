@@ -176,7 +176,8 @@ const dimensionStep = (
   lean: string,
   clarity = 'clear',
   evidence = stepEvidence,
-) => ({ clarity, dimension, evidence, lean });
+  trend = lean === 'undetermined' ? 'same' : 'stronger',
+) => ({ clarity, dimension, evidence, lean, trend });
 
 describe('dimensionsStepSchema', () => {
   const allFour = [
@@ -192,11 +193,80 @@ describe('dimensionsStepSchema', () => {
 
   it('accepts an undetermined lean for a dimension', () => {
     const dimensions = [
-      dimensionStep('EI', 'undetermined'),
+      dimensionStep('EI', 'undetermined', 'undetermined', []),
       dimensionStep('SN', 'S'),
       dimensionStep('TF', 'T'),
       dimensionStep('JP', 'J'),
     ];
+
+    expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(true);
+  });
+
+  it('accepts the four trends a dimension may state', () => {
+    for (const trend of ['stronger', 'same', 'weaker', 'new'] as const) {
+      expect(
+        dimensionsStepSchema.safeParse({
+          dimensions: [
+            dimensionStep('EI', 'I', 'clear', trend === 'same' ? [] : stepEvidence, trend),
+            dimensionStep('SN', 'S'),
+            dimensionStep('TF', 'T'),
+            dimensionStep('JP', 'J'),
+          ],
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects a judgement without a trend', () => {
+    const dimensions = [
+      { clarity: 'clear', dimension: 'EI', evidence: stepEvidence, lean: 'I' },
+      ...allFour.slice(1),
+    ];
+    const result = dimensionsStepSchema.safeParse({ dimensions });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an unknown trend', () => {
+    const dimensions = [
+      dimensionStep('EI', 'I', 'clear', stepEvidence, 'strong' as never),
+      ...allFour.slice(1),
+    ];
+
+    expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(false);
+  });
+
+  it.each(['stronger', 'weaker', 'new'] as const)(
+    'rejects a %s trend without a quotation',
+    (trend) => {
+      const dimensions = [dimensionStep('EI', 'I', 'clear', [], trend), ...allFour.slice(1)];
+      const result = dimensionsStepSchema.safeParse({ dimensions });
+
+      expect(result.success).toBe(false);
+      expect(
+        result.error?.issues.some((issue) => issue.message.includes('without a quotation')),
+      ).toBe(true);
+    },
+  );
+
+  it.each(['stronger', 'weaker', 'new'] as const)(
+    'rejects an undetermined dimension that states %s',
+    (trend) => {
+      const dimensions = [
+        dimensionStep('EI', 'undetermined', 'undetermined', [], trend),
+        ...allFour.slice(1),
+      ];
+      const result = dimensionsStepSchema.safeParse({ dimensions });
+
+      expect(result.success).toBe(false);
+      expect(
+        result.error?.issues.some((issue) => issue.message.includes('trend must be same')),
+      ).toBe(true);
+    },
+  );
+
+  it('accepts a same trend with no quotation', () => {
+    const dimensions = [dimensionStep('EI', 'I', 'weak', [], 'same'), ...allFour.slice(1)];
 
     expect(dimensionsStepSchema.safeParse({ dimensions }).success).toBe(true);
   });

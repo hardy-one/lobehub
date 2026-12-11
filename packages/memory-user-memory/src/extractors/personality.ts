@@ -1,11 +1,11 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
 import type { ModelRuntime } from '@lobechat/model-runtime';
 import type {
-  PersonalityBigFiveFacet,
   PersonalityConfirmation,
   PersonalityDimensionClarity,
   PersonalityDimensionKey,
   PersonalityDimensionTrend,
+  PersonalityFacetConfirmationState,
   PersonalityMbtiType,
   UserPersonalityDimensionJudgement,
   UserPersonalityDocument,
@@ -48,6 +48,24 @@ import {
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
+import {
+  carryOverUnattributedFacets,
+  carryOverUnsupportedFacets,
+  describeCarriedOver,
+  hasEvidenceContent,
+  type MeasuredFacet,
+  type PersonalityFacetCarryOvers,
+  type PersonalityUnmeasuredFacets,
+  resolveFacetTrends,
+} from './personalityFacets';
+
+// The facet carry-over types belong to the facet module but are part of this module's contract:
+// `PersonalityExtractionOutcome` is built from them. Re-exported so callers keep one import path.
+export type {
+  PersonalityFacetCarryOvers,
+  PersonalityItemNames,
+  PersonalityUnmeasuredFacets,
+} from './personalityFacets';
 
 const bigFiveGenerateObjectSchema = buildGenerateObjectSchema(bigFiveStepSchema, {
   name: 'personality_big_five',
@@ -71,28 +89,6 @@ export interface PersonalityExtractionSources {
   mbti: PersonalityExtractionSource;
 }
 
-/** Facet ids, used to name the items rule 1 touched in `metadata`. */
-export interface PersonalityItemNames {
-  facets: PersonalityBigFiveFacet[];
-}
-
-/**
- * Facet-level carry-overs, keyed by the reason they happened. Both reasons share the same
- * metadata field so a reader never has to reconcile two independent lists of inherited facets.
- */
-export interface PersonalityFacetCarryOvers {
-  'no-evidence': PersonalityBigFiveFacet[];
-  'unattributed-evidence': PersonalityBigFiveFacet[];
-}
-
-/**
- * Facets whose score comes from neither this round nor the previous revision: both lacked
- * usable evidence, so the score sits at the unsupported midpoint.
- */
-export interface PersonalityUnmeasuredFacets {
-  facets: PersonalityBigFiveFacet[];
-}
-
 export interface PersonalityExtractionOutcome {
   /**
    * Per-item carry-overs inside an otherwise freshly measured half, keyed by why this round's
@@ -112,6 +108,13 @@ export interface PersonalityExtractionOutcome {
     lean: string;
   }>;
   document: UserPersonalityDocument;
+  /**
+   * `metadata.facetConfirmation` for the next round: the quotation fingerprints counted per Big
+   * Five facet. It is the facet counterpart of `confirmation`, kept separate so the two
+   * resolutions dedupe against their own history only. Every facet is present, so an empty
+   * `counted` list marks it as tracked with nothing spent.
+   */
+  facetConfirmation: PersonalityFacetConfirmationState;
   /** `true` when at least three dimensions stayed `X`; the service must not persist such a round. */
   insufficientDimensions: boolean;
   /** Candidates a differing letter still needs a second clear round for, keyed by dimension. */
@@ -126,9 +129,10 @@ export interface PersonalityExtractionOutcome {
    */
   unmeasured: PersonalityUnmeasuredFacets;
   /**
-   * Statements the code had to override because they broke the trend contract (a repeated
-   * quotation reported as `stronger`, `new` over an existing judgement, a hint reported as a
-   * confirmation). Logged by the service; never thrown, never silently ignored.
+   * Statements the code had to override because they broke the trend contract: a repeated
+   * quotation reported as `stronger` or as a facet `higher` / `lower`, `new` over an existing
+   * judgement, or a hint reported as a confirmation. Logged by the service; never thrown, never
+   * silently ignored.
    */
   warnings: string[];
 }
@@ -172,6 +176,13 @@ export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptio
    * `same` round keeps re-storing quotations it never spent.
    */
   previousConfirmation?: PersonalityConfirmation;
+  /**
+   * `metadata.facetConfirmation` of the previous revision: the quotation fingerprints already
+   * counted per Big Five facet. A facet with an entry here — even an empty window — is deduped
+   * against this alone; the previous document's own evidence is only a fallback for a facet
+   * without one, so an evicted fingerprint cannot return through the document.
+   */
+  previousFacetConfirmation?: PersonalityFacetConfirmationState;
   /** `metadata.pending` of the previous revision, so a held letter keeps its round count. */
   previousPending?: PersonalityDimensionPending;
   previousProfile?: null | UserPersonalityDocument;
@@ -185,16 +196,11 @@ export interface PersonalityExtractionRequest {
    * the window, so an empty `counted` list still marks it as tracked.
    */
   previousConfirmation?: PersonalityConfirmation;
+  /** `metadata.facetConfirmation` of `previousProfile`; a missing facet predates the facet window. */
+  previousFacetConfirmation?: PersonalityFacetConfirmationState;
   /** `metadata.pending` of `previousProfile`; omitted when it carried no candidate. */
   previousPending?: PersonalityDimensionPending;
   previousProfile: null | UserPersonalityDocument;
-}
-
-interface MeasuredFacet {
-  confidence: number;
-  evidence: UserPersonalityEvidence[];
-  facet: PersonalityBigFiveFacet;
-  score: number;
 }
 
 /**
@@ -374,6 +380,7 @@ const freshFacets = (step: BigFiveStep, sessionDate?: string): MeasuredFacet[] =
     evidence: toDocumentEvidence(facet.evidence, `bigFive.facets.${facet.facet}`, sessionDate),
     facet: facet.facet,
     score: facet.score,
+    trend: facet.trend,
   }));
 
 const freshDimensions = (step: DimensionsStep, sessionDate?: string): MeasuredDimension[] =>
@@ -438,107 +445,6 @@ const carriedDimensions = (document: UserPersonalityDocument): MeasuredDimension
 };
 
 /**
- * Score given to a facet whose measurement carries no evidence and for which the previous revision
- * has no facet to inherit from. 50 is the scale midpoint: it claims neither a high nor a low
- * tendency, which is all an unsupported facet can honestly say.
- */
-const UNSUPPORTED_FACET_SCORE = 50;
-
-/**
- * Whether an item still carries usable evidence. The stored evidence shape requires a non-empty
- * quote, but an item can reach this layer with entries whose text was emptied, and counting array
- * length alone would let such an item pass as supported. Emptiness here means "no quotation left",
- * not "no array entries".
- */
-const hasEvidenceContent = (evidence: readonly UserPersonalityEvidence[]): boolean =>
-  evidence.some((item) => item.quote.trim().length > 0);
-
-/**
- * Rule 1 for Big Five: a facet the model scored without evidence was not measured this round, so
- * its previous score (with the evidence that supported it, and the confidence attached to it) is
- * carried over instead of the score the model guessed. A facet with no previous revision to
- * inherit from is floored at `UNSUPPORTED_FACET_SCORE`.
- *
- * Runs on a freshly measured half, before attribution. Attribution can also strip every quotation
- * from a facet that measured some; that case is carried over after attribution by
- * `carryOverUnattributedFacets`.
- */
-const carryOverUnsupportedFacets = (
-  fresh: MeasuredFacet[],
-  previous: null | UserPersonalityDocument,
-): {
-  carried: PersonalityBigFiveFacet[];
-  facets: MeasuredFacet[];
-  floored: PersonalityBigFiveFacet[];
-} => {
-  const byFacet = new Map(
-    (previous?.bigFive.facets ?? []).map((facet) => [facet.facet, facet] as const),
-  );
-  const carried: PersonalityBigFiveFacet[] = [];
-  const floored: PersonalityBigFiveFacet[] = [];
-
-  const facets = fresh.map((item): MeasuredFacet => {
-    if (hasEvidenceContent(item.evidence)) return item;
-
-    const prior = byFacet.get(item.facet);
-    if (!prior) {
-      floored.push(item.facet);
-      return { ...item, score: UNSUPPORTED_FACET_SCORE };
-    }
-
-    carried.push(item.facet);
-    return {
-      confidence: prior.confidence,
-      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
-      facet: item.facet,
-      score: prior.score,
-    };
-  });
-
-  return { carried, facets, floored };
-};
-
-/**
- * Applies rule 1 again after attribution: when a facet's quotations were all rejected as not
- * belonging to the user, the score is as unsupported as one the model wrote with no evidence.
- * The previous revision's score and evidence (or the midpoint when there is no previous revision)
- * replace it, and the affected facet is recorded under the `unattributed-evidence` metadata key.
- */
-const carryOverUnattributedFacets = (
-  attributed: MeasuredFacet[],
-  previous: null | UserPersonalityDocument,
-  carriedOver: PersonalityFacetCarryOvers,
-  unmeasured: PersonalityUnmeasuredFacets,
-): MeasuredFacet[] => {
-  const byFacet = new Map(
-    (previous?.bigFive.facets ?? []).map((facet) => [facet.facet, facet] as const),
-  );
-
-  return attributed.map((item): MeasuredFacet => {
-    if (hasEvidenceContent(item.evidence)) return item;
-
-    const prior = byFacet.get(item.facet);
-    if (!prior) {
-      if (!unmeasured.facets.includes(item.facet)) {
-        carriedOver['unattributed-evidence'].push(item.facet);
-      }
-      return { ...item, score: UNSUPPORTED_FACET_SCORE };
-    }
-
-    if (!carriedOver['no-evidence'].includes(item.facet)) {
-      carriedOver['unattributed-evidence'].push(item.facet);
-    }
-
-    return {
-      confidence: prior.confidence,
-      evidence: prior.evidence.map((evidenceItem) => ({ ...evidenceItem })),
-      facet: item.facet,
-      score: prior.score,
-    };
-  });
-};
-
-/**
  * Evidence ids the merged measurement may legally cite: this round's ids plus the ids carried
  * verbatim from the previous revision. A carried-over path was validated against its own round
  * when it was written, so its citations stay valid without entering the current round's input.
@@ -595,12 +501,18 @@ const attributeMeasurements = (
   );
 
   return {
-    facets: document.bigFive.facets.map(({ confidence, evidence, facet, score }) => ({
-      confidence,
-      evidence,
-      facet,
-      score,
-    })),
+    // The probe filters the quotations and lowers the confidence of an item nothing supports, but
+    // it does not know about trends: the facet resolution must run on THIS round's stated trend, so
+    // each facet keeps its measured score and trend and takes only the filtered evidence back.
+    facets: facets.map((item) => {
+      const parsed = document.bigFive.facets.find((facet) => facet.facet === item.facet);
+
+      return {
+        ...item,
+        confidence: parsed?.confidence ?? item.confidence,
+        evidence: parsed?.evidence ?? [],
+      };
+    }),
     // The probe resolves the type so the document can be parsed, but its judgements carry stored
     // letters. The resolution must run on THIS round's reported leans, so return the originals with
     // only their quotations replaced by the attribution-filtered ones. A dimension that lost all
@@ -705,37 +617,6 @@ const buildDocumentBase = (
     typeSwitch: resolution.typeSwitch,
     warnings: resolution.warnings,
   };
-};
-
-/**
- * Names the items rule 1 touched, for the stored round's reasoning: the ones inherited from the
- * previous revision and the ones nothing measured, which sat at the unsupported floor.
- */
-const describeCarriedOver = (
-  carriedOver: PersonalityFacetCarryOvers,
-  unmeasured: PersonalityUnmeasuredFacets,
-): string => {
-  const describe = ({ facets }: PersonalityItemNames): string | null =>
-    facets.length > 0 ? `Big Five facets ${facets.join(', ')}` : null;
-
-  const noEvidence = describe({ facets: carriedOver['no-evidence'] });
-  const unattributed = describe({ facets: carriedOver['unattributed-evidence'] });
-  const floored = describe(unmeasured);
-  const sentences = [
-    noEvidence
-      ? `Carried over from the previous revision because this round scored them without evidence: ${noEvidence}.`
-      : null,
-    unattributed
-      ? `Carried over from the previous revision because attribution removed all their evidence: ${unattributed}.`
-      : null,
-    floored
-      ? `Neither this round nor the previous revision measured ${floored}, so they stay at the unsupported facet floor (50).`
-      : null,
-  ].filter(Boolean);
-
-  return sentences.length > 0
-    ? sentences.join(' ')
-    : 'Every scored item carries evidence from this round.';
 };
 
 const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclusionInput => ({
@@ -987,6 +868,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     const {
       material,
       previousConfirmation = {},
+      previousFacetConfirmation = {},
       previousPending,
       previousProfile,
       ...flat
@@ -1112,13 +994,18 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       unmeasured,
     );
 
+    // The facet trend contract runs after attribution and after rule 1: a quotation removed as not
+    // belonging to User cannot justify a score change, and a facet nothing supported never moves.
+    const facetTrends = resolveFacetTrends(attributed.facets, previous, previousFacetConfirmation);
+    attributed.facets = facetTrends.facets;
+
     const {
       confirmation: nextConfirmation,
       document: documentBase,
       insufficientDimensions,
       pending: nextPending,
       typeSwitch,
-      warnings: trendWarnings,
+      warnings: dimensionWarnings,
     } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending, {
       confirmation: previousConfirmation,
     });
@@ -1148,13 +1035,14 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         lean,
       })),
       document,
+      facetConfirmation: facetTrends.facetConfirmation,
       insufficientDimensions,
       pending: nextPending,
       reasoning,
       sources,
       typeSwitch,
       unmeasured,
-      warnings: trendWarnings,
+      warnings: [...facetTrends.warnings, ...dimensionWarnings],
     };
   }
 }

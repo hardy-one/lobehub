@@ -6,6 +6,14 @@
  */
 export type PersonalityExtractionInput = {
   capturedAt?: Date;
+  /**
+   * ISO timestamp at which this round finished reading messages. It is stamped after the reads,
+   * never before them, so a message the reads already returned is at or before it.
+   *
+   * Stored as the cursor's `lastRunAt`: a message that arrives afterwards is unprocessed next time
+   * even when its `createdAt` falls before the cursor, so the round cannot swallow it.
+   */
+  collectedAt?: string;
   language?: string;
   messageIds: string[];
   /** Rendered `<recent_messages>` block. Without it the extractor has no User utterance to quote. */
@@ -25,6 +33,7 @@ export type PersonalityExtractionInput = {
 
 export const buildPersonalityExtractorInput = (params: {
   capturedAt?: Date;
+  collectedAt?: string;
   language?: string;
   messageIds: string[];
   recentMessages?: string;
@@ -39,6 +48,7 @@ export const buildPersonalityExtractorInput = (params: {
   username?: string;
 }): PersonalityExtractionInput => ({
   capturedAt: params.capturedAt,
+  collectedAt: params.collectedAt,
   language: params.language,
   messageIds: params.messageIds,
   recentMessages: params.recentMessages,
@@ -50,3 +60,17 @@ export const buildPersonalityExtractorInput = (params: {
   userMessageCount: params.userMessageCount,
   username: params.username,
 });
+
+/**
+ * Unprocessed User messages a round must contain before it is worth a model call.
+ *
+ * The threshold counts *new* material now that material is read from a cursor, so it is much lower
+ * than the five the old whole-window read required: three fresh User utterances are enough for one
+ * trait to show up more than once, and a round that never accumulates a third would otherwise keep
+ * the profile frozen. Below it the round is skipped before any model call or write and the cursor
+ * stays put, so the next round adds its messages to these instead of losing them.
+ *
+ * Both readers share it: `service` applies it to a round's material, and `retrieval` keeps scanning
+ * forward until it can be met, so a sparse conversation is never pinned to one batch.
+ */
+export const MIN_USER_MESSAGES_FOR_EXTRACTION = 3;

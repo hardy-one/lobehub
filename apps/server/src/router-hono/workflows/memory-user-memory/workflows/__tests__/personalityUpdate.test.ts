@@ -10,8 +10,9 @@ const mocks = vi.hoisted(() => ({
   extractPersonality: vi.fn(),
   getUserSettings: vi.fn(),
   getServerDB: vi.fn(),
+  hasUnprocessedPersonalityMessages: vi.fn(),
   isHourlyMemoryExtractionCancellationRequested: vi.fn(),
-  isPersonalityMaterialConsumed: vi.fn(),
+  resolvePersonalityExtractionRuntime: vi.fn(),
 }));
 
 vi.mock('@/database/server', () => ({
@@ -39,11 +40,11 @@ vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
 
 vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
   collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
-  isPersonalityMaterialConsumed: mocks.isPersonalityMaterialConsumed,
+  hasUnprocessedPersonalityMessages: mocks.hasUnprocessedPersonalityMessages,
 }));
 
 vi.mock('@/server/services/memory/userMemory/personality/service', () => ({
-  resolvePersonalityExtractionRuntime: vi.fn(),
+  resolvePersonalityExtractionRuntime: mocks.resolvePersonalityExtractionRuntime,
   UserPersonalityExtractionService: vi.fn(function () {
     return { extract: mocks.extractPersonality };
   }),
@@ -70,12 +71,13 @@ describe('personalityUpdateHandler', () => {
     mocks.getUserSettings.mockReset();
     mocks.getServerDB.mockReset();
     mocks.isHourlyMemoryExtractionCancellationRequested.mockReset();
-    mocks.isPersonalityMaterialConsumed.mockReset();
+    mocks.hasUnprocessedPersonalityMessages.mockReset();
+    mocks.resolvePersonalityExtractionRuntime.mockReset();
     mocks.ensureWorkflowStarted.mockResolvedValue({ started: true });
     mocks.getUserSettings.mockResolvedValue({ memory: {} });
     mocks.getServerDB.mockResolvedValue({});
     mocks.isHourlyMemoryExtractionCancellationRequested.mockResolvedValue(false);
-    mocks.isPersonalityMaterialConsumed.mockResolvedValue(false);
+    mocks.hasUnprocessedPersonalityMessages.mockResolvedValue(true);
   });
 
   it('starts the workflow before checking the run guard or parsing payload', async () => {
@@ -231,9 +233,9 @@ describe('personalityUpdateHandler', () => {
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
-  it('skips an unchanged material window before collecting it', async () => {
+  it('skips a user with no unprocessed message before collecting any material', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.isPersonalityMaterialConsumed.mockResolvedValue(true);
+    mocks.hasUnprocessedPersonalityMessages.mockResolvedValue(false);
 
     const context = {
       requestPayload: { userIds: ['user-1'] },
@@ -246,8 +248,10 @@ describe('personalityUpdateHandler', () => {
       processedUsers: 1,
     });
 
-    expect(mocks.isPersonalityMaterialConsumed).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.hasUnprocessedPersonalityMessages).toHaveBeenCalledWith({}, 'user-1');
+    // Nothing is read and no runtime is resolved: the round is skipped on one existence query.
     expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.resolvePersonalityExtractionRuntime).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 

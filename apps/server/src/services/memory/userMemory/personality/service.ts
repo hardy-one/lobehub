@@ -4,10 +4,8 @@ import {
 } from '@lobechat/database/schemas';
 import {
   comparePersonalityRounds,
-  isSameMaterialWindow,
   readPersonalityConfirmation,
   readPersonalityFacetConfirmation,
-  readPersonalityMaterialWatermark,
   toMaterialWatermark,
 } from '@lobechat/memory-user-memory';
 import { normalizePersonalityDocument, type UserPersonalityDocument } from '@lobechat/types';
@@ -21,8 +19,7 @@ import type { MemoryExtractionRuntimeOptions } from '@/memory-user-memory/servic
 import { parseMemoryExtractionConfig } from '@/server/globalConfig/parseMemoryExtractionConfig';
 import { resolveMemoryExtractionRuntime } from '@/server/services/memory/userMemory/extract';
 
-import type { PersonalityExtractionInput } from './input';
-import { getLatestPersonalityMessage } from './retrieval';
+import { MIN_USER_MESSAGES_FOR_EXTRACTION, type PersonalityExtractionInput } from './input';
 import { diffDimensionStrength, stampChangedVersions } from './strengthChanges';
 import {
   createRunPersonalityAnalysisGate,
@@ -38,39 +35,25 @@ import {
  */
 const PROMPT_VERSION = 'personality-extraction.v3';
 
-/**
- * User-role messages a round must contain before it is worth a model call.
- *
- * A personality profile summarises repeated behaviour, so it needs a minimum behavioural sample:
- * five User utterances is the floor at which one trait can be seen more than once, and it is a
- * floor rather than a target (retrieval reads a much larger, token-bounded window). Below it the
- * round is skipped before any model call or write, so a thinner observation cannot replace an
- * existing revision or advance its `capturedAt`.
- */
-const MIN_USER_MESSAGES_FOR_EXTRACTION = 5;
+/** The material floor a round is judged by; the collector keeps reading until it can be met. */
 
 export type { PersonalityExtractionInput };
 
 /**
- * The watermark one round records, built from the newest message the collector could see. The
- * newest id is what the next round compares against, so a repeated run over an unchanged window
- * returns `no_new_material` instead of paying for three model calls and a new revision.
+ * The cursor one round records: the newest message it actually included, when it finished reading,
+ * and how many messages it read.
+ *
+ * Both facts come from the material, never from a fresh read of the newest row. A message written
+ * while this round was analysing is therefore still unprocessed afterwards even when its
+ * `createdAt` sorts behind the cursor, which `lastRunAt` covers.
  */
-const resolveRoundWatermark = (
-  latest: Awaited<ReturnType<typeof getLatestPersonalityMessage>>,
-  input: PersonalityExtractionInput,
-) => {
-  const sessionDate = input.sessionDate ? new Date(input.sessionDate) : null;
-  const usableSessionDate =
-    sessionDate && !Number.isNaN(sessionDate.getTime()) ? sessionDate : undefined;
-
-  return toMaterialWatermark({
-    fallbackMessageId: input.messageIds.at(-1) ?? null,
-    messageCount: input.messageIds.length,
-    newestMessageAt: latest?.createdAt ?? usableSessionDate,
-    newestMessageId: latest?.id ?? null,
+const resolveRoundCursor = (input: PersonalityExtractionInput, roundStartedAt: Date) =>
+  toMaterialWatermark({
+    count: input.messageIds.length,
+    cursorAt: input.sessionDate ?? null,
+    cursorId: input.messageIds.at(-1) ?? null,
+    lastRunAt: input.collectedAt ?? roundStartedAt,
   });
-};
 
 /**
  * Where one half of a round's document came from. The extractor reports this per half, because a
@@ -94,7 +77,6 @@ export type PersonalityExtractionResult =
   | { reason: 'insufficient_material'; status: 'skipped' }
   | { reason: 'no_change'; status: 'skipped' }
   | { reason: 'no_material'; status: 'skipped' }
-  | { reason: 'no_new_material'; status: 'skipped' }
   | { reason: 'personality_disabled'; status: 'skipped' }
   | { reason: 'version_conflict'; status: 'skipped' }
   | {
@@ -215,6 +197,10 @@ export class UserPersonalityExtractionService {
     userId: string,
     input: PersonalityExtractionInput,
   ): Promise<PersonalityExtractionResult> {
+    // When this round started. It is the fallback `lastRunAt` for a caller that collected material
+    // without stamping it, and the fallback `capturedAt` for the revision.
+    const roundStartedAt = this.now();
+
     // No message ids and no rendered conversation means the round has nothing to assess. This is a
     // material check, not an evidence check: an empty round must not reach a model at all.
     if (input.messageIds.length === 0 && !input.recentMessages?.trim()) {
@@ -233,6 +219,8 @@ export class UserPersonalityExtractionService {
 
     // Rule 3: a round below the minimum behavioural sample is skipped before any profile read,
     // model call or write, so a thin observation cannot advance `capturedAt` or add a revision.
+    // The cursor moves only on a persisted or `no_change` round, so these messages are simply
+    // handed to the next round instead of being consumed.
     if (input.userMessageCount < MIN_USER_MESSAGES_FOR_EXTRACTION) {
       console.info('[personality-extraction] skipped', {
         reason: 'insufficient_material',
@@ -245,21 +233,6 @@ export class UserPersonalityExtractionService {
     // The previous revision is both the extractor's fallback input and the optimistic baseline of
     // the write below; reading it once keeps those two consistent.
     const previous = await this.readPreviousProfile(userId);
-
-    // Material watermark: this round's newest message is the one the stored revision already
-    // consumed, so there is nothing new to read. The check runs before the runtime is resolved and
-    // before any model call, and it writes nothing — not the version, not `capturedAt`, not a
-    // history row. `latest` is reused below as the next revision's watermark.
-    const latest = await getLatestPersonalityMessage(this.db, userId);
-    if (
-      isSameMaterialWindow(
-        readPersonalityMaterialWatermark(previous?.metadata?.material),
-        latest?.id ?? null,
-      )
-    ) {
-      logSkip(userId, 'no_new_material');
-      return { reason: 'no_new_material', status: 'skipped' };
-    }
 
     const { conclusionModel, model, runtimes } = await this.resolveRuntime(userId);
     const extractor = new PersonalityExtractor({
@@ -301,10 +274,18 @@ export class UserPersonalityExtractionService {
     const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;
 
-    // The material window this round consumed, recorded on the revision so the next run can tell
-    // an unchanged window from a new one.
-    const material = resolveRoundWatermark(latest, input);
-    const capturedAt = input.capturedAt ?? this.now();
+    // The cursor this round consumed. Persisted and `no_change` rounds both move it to the newest
+    // message they actually read, so a consumed message is never sent to the model again.
+    //
+    // DECISION: a round whose extractor carried a half over — one call failed and the previous
+    // revision filled that half — still advances the cursor. The document is therefore partly
+    // stale for one revision, but holding the cursor would re-read this exact batch every round:
+    // those messages have already been paid for, and a half that keeps failing would freeze the
+    // profile forever instead of degrading it once. Only rounds that wrote nothing (below the
+    // floor, below the dimension floor, switched off, or losing the version race) leave the
+    // cursor exactly where it was, so their messages are handed to the next round.
+    const material = resolveRoundCursor(input, roundStartedAt);
+    const capturedAt = input.capturedAt ?? roundStartedAt;
 
     // `no_change`: this round resolved exactly the previous revision — same lean, strength and
     // clearRounds per dimension, same 30 facet scores, same quotation fingerprints. A new version

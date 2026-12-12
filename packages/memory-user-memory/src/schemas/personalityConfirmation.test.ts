@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  isSameMaterialWindow,
+  isMaterialCoveredByCursor,
   mergeCountedFingerprints,
   mergeFacetCountedFingerprints,
   normalizePersonalityQuote,
@@ -159,50 +159,75 @@ describe('readPersonalityFacetConfirmation', () => {
   });
 });
 
-describe('material watermark', () => {
-  const stored = {
-    count: 5,
-    newestMessageAt: '2026-01-15T08:00:00.000Z',
-    newestMessageId: 'msg-5',
+describe('material cursor', () => {
+  const cursor = {
+    cursorAt: '2026-01-15T08:00:00.000Z',
+    cursorId: 'msg-5',
+    lastRunAt: '2026-01-15T08:10:00.000Z',
   };
 
-  it('reads a stored watermark and rejects unusable ones', () => {
-    expect(readPersonalityMaterialWatermark(stored)).toEqual(stored);
+  it('reads a stored cursor and rejects rows without one', () => {
+    expect(readPersonalityMaterialWatermark({ ...cursor, count: 5 })).toEqual({
+      ...cursor,
+      count: 5,
+    });
     expect(readPersonalityMaterialWatermark({ count: 5 })).toBeNull();
     expect(readPersonalityMaterialWatermark(null)).toBeNull();
     expect(readPersonalityMaterialWatermark('msg-5')).toBeNull();
+    // A cursor with an unparseable timestamp is not a cursor: reading it as one would skip rows.
+    expect(readPersonalityMaterialWatermark({ count: 5, cursorAt: 'not-a-date' })).toBeNull();
   });
 
-  it('treats a repeated newest message as the same window', () => {
-    expect(isSameMaterialWindow(stored, 'msg-5')).toBe(true);
-    expect(isSameMaterialWindow(stored, 'msg-6')).toBe(false);
-    expect(isSameMaterialWindow(stored, null)).toBe(false);
-    expect(isSameMaterialWindow(null, 'msg-5')).toBe(false);
-    expect(isSameMaterialWindow({ ...stored, newestMessageId: null }, 'msg-5')).toBe(false);
+  it('reads a legacy window watermark as the cursor it implies', () => {
+    // Rows written before the cursor existed only name their newest message. That message and
+    // everything before it was consumed, so it is a cursor rather than a reason to replay history.
+    expect(
+      readPersonalityMaterialWatermark({
+        count: 5,
+        newestMessageAt: cursor.cursorAt,
+        newestMessageId: cursor.cursorId,
+      }),
+    ).toEqual({ ...cursor, count: 5, lastRunAt: null });
   });
 
-  it('builds the watermark from the newest message it could see, with a collector fallback', () => {
+  it('reports material the cursor already covers as consumed', () => {
+    const newest = { at: cursor.cursorAt, id: cursor.cursorId };
+
+    expect(isMaterialCoveredByCursor(cursor, newest)).toBe(true);
+    expect(isMaterialCoveredByCursor(cursor, { at: '2026-01-14T08:00:00.000Z', id: 'msg-1' })).toBe(
+      true,
+    );
+    expect(isMaterialCoveredByCursor(cursor, { at: '2026-01-16T08:00:00.000Z', id: 'msg-9' })).toBe(
+      false,
+    );
+    // Nothing to compare against runs the round instead of claiming the material is consumed.
+    expect(isMaterialCoveredByCursor(null, newest)).toBe(false);
+    expect(isMaterialCoveredByCursor(cursor, { at: null, id: cursor.cursorId })).toBe(false);
+    expect(isMaterialCoveredByCursor({ ...cursor, cursorId: null }, newest)).toBe(false);
+    // Two different messages in the same instant cannot be ordered here, so the round runs: a
+    // redundant round only costs tokens, a wrong `true` drops a message.
+    expect(isMaterialCoveredByCursor(cursor, { at: cursor.cursorAt, id: 'msg-6' })).toBe(false);
+  });
+
+  it('builds the cursor from the newest message the round included', () => {
     expect(
       toMaterialWatermark({
-        fallbackMessageId: 'msg-from-input',
-        messageCount: 12,
-        newestMessageAt: new Date('2026-01-15T09:00:00.000Z'),
-        newestMessageId: 'msg-latest',
+        count: 12,
+        cursorAt: new Date('2026-01-15T09:00:00.000Z'),
+        cursorId: 'msg-latest',
+        lastRunAt: new Date('2026-01-15T09:00:01.000Z'),
       }),
     ).toEqual({
       count: 12,
-      newestMessageAt: '2026-01-15T09:00:00.000Z',
-      newestMessageId: 'msg-latest',
+      cursorAt: '2026-01-15T09:00:00.000Z',
+      cursorId: 'msg-latest',
+      lastRunAt: '2026-01-15T09:00:01.000Z',
     });
 
-    // No message row could be read: the collector's own newest id is the best available proof.
+    // A round that could not read a timestamp still records the id it reached, so the next round
+    // continues after it instead of starting over.
     expect(
-      toMaterialWatermark({
-        fallbackMessageId: 'msg-from-input',
-        messageCount: 3,
-        newestMessageAt: null,
-        newestMessageId: null,
-      }),
-    ).toEqual({ count: 3, newestMessageAt: null, newestMessageId: 'msg-from-input' });
+      toMaterialWatermark({ count: 3, cursorAt: null, cursorId: 'msg-3', lastRunAt: null }),
+    ).toEqual({ count: 3, cursorAt: null, cursorId: 'msg-3', lastRunAt: null });
   });
 });

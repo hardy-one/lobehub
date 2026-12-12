@@ -6,14 +6,17 @@ import {
   userSettings,
 } from '@lobechat/database/schemas';
 import {
-  isSameMaterialWindow,
   readPersonalityMaterialWatermark,
   RetrievalUserMemoryContextProvider,
   RetrievalUserMemoryIdentitiesProvider,
 } from '@lobechat/memory-user-memory';
 import type { LLMRoleType } from '@lobechat/model-runtime';
-import type { IdentityMemoryDetail } from '@lobechat/types';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import type {
+  IdentityMemoryDetail,
+  PersonalityMaterialCursor,
+  PersonalityMaterialWatermark,
+} from '@lobechat/types';
+import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { UserMemoryModel } from '@/database/models/userMemory';
 import type { LobeChatDatabase } from '@/database/type';
@@ -23,18 +26,23 @@ import { LayersEnum } from '@/types/userMemory';
 
 import {
   countTokens,
-  trimConversationsToTokenLimit,
   trimTextToTokenLimit,
+  trimTextToTokenLimitAtSentenceBoundary,
 } from '../extract/embeddings';
-import { buildPersonalityExtractorInput, type PersonalityExtractionInput } from './input';
+import {
+  buildPersonalityExtractorInput,
+  MIN_USER_MESSAGES_FOR_EXTRACTION,
+  type PersonalityExtractionInput,
+} from './input';
 
 /**
- * Newest messages considered per run.
+ * Messages one round reads at most.
  *
- * 1000 is the material ceiling, not the real bound: the 200K token budget below decides how much
- * of that window reaches the prompt.
+ * This is a read bound, not the material ceiling: the 200K token budget below decides how much of
+ * the window reaches the prompt. Reading forward from the cursor means a backlog is caught up in
+ * `limit`-sized rounds from the oldest unprocessed message, so nothing is skipped by growing.
  */
-const MESSAGE_LIMIT = 1000;
+const UNPROCESSED_MESSAGE_LIMIT = 200;
 /**
  * Token budget for one round's personality material, independent of the five-layer extractor.
  *
@@ -44,6 +52,17 @@ const MESSAGE_LIMIT = 1000;
  * limit, which production left unset, so personality material actually had no bound.
  */
 const MATERIAL_TOKEN_LIMIT = 200_000;
+/**
+ * Messages one scan may accumulate while it looks for enough User material.
+ *
+ * The batch bound alone is not enough. A conversation that is mostly assistant turns puts very few
+ * User utterances in the first 200 rows, and a round that stopped there would report
+ * `insufficient_material` without advancing the cursor — then read the same 200 rows again next
+ * hour, forever. The scan therefore keeps reading forward, five batches at most, until the floor is
+ * met, the token budget is spent, or the history runs out. Every iteration moves the boundary, so a
+ * sparse conversation converges instead of pinning the round to one window.
+ */
+const MATERIAL_SCAN_MESSAGE_LIMIT = 1000;
 /**
  * Existing memories used as comparison material, per non-identity layer (20 in total).
  *
@@ -72,117 +91,188 @@ const escapeXmlText = (text: string) =>
 
 const escapeXmlAttribute = (text: string) => escapeXmlText(text).replaceAll('"', '&quot;');
 
-/**
- * Recent conversation of one user across all topics.
- *
- * The five-layer extractor reads messages per topic; personality is a whole-account assessment,
- * so it reads the newest messages across topics instead. Eval dialogue stays out for the same
- * reason as the per-topic path: synthetic evaluation turns must never become the user's material.
- */
-export const listRecentUserMessages = async (
-  db: LobeChatDatabase,
-  userId: string,
-  limit = MESSAGE_LIMIT,
-): Promise<PersonalitySourceMessage[]> => {
-  const rows = await db
-    .select({
-      content: messages.content,
-      createdAt: messages.createdAt,
-      id: messages.id,
-      role: messages.role,
-      sourceId: messages.topicId,
-    })
-    .from(messages)
-    .innerJoin(topics, eq(messages.topicId, topics.id))
-    .where(
-      and(
-        buildWorkspaceWhere({ userId }, messages),
-        inArray(messages.role, EVIDENCE_ROLES),
-        notEvalTopic(),
-      ),
-    )
-    .orderBy(desc(messages.createdAt))
-    .limit(limit);
+/** An empty or whitespace-only body carries nothing to assess and is not material. */
+const hasMessageContent = sql`length(btrim(coalesce(${messages.content}, ''))) > 0`;
 
-  return rows
-    .filter((row): row is typeof row & { content: string } =>
-      Boolean(typeof row.content === 'string' && row.content.trim().length > 0),
-    )
-    .map((row) => ({
-      content: row.content,
-      createdAt: row.createdAt,
-      id: row.id,
-      role: (row.role ?? 'assistant') as LLMRoleType,
-      sourceId: row.sourceId ?? undefined,
-    }))
-    .reverse();
+/**
+ * The scope every personality message read shares.
+ *
+ * Eval dialogue stays out for the same reason as the five-layer per-topic path: synthetic
+ * evaluation turns must never become the user's material.
+ */
+const personalityMessageScope = (userId: string) =>
+  and(
+    buildWorkspaceWhere({ userId }, messages),
+    inArray(messages.role, EVIDENCE_ROLES),
+    notEvalTopic(),
+    hasMessageContent,
+  );
+
+const toDate = (value: null | string): Date | null => {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
 /**
- * The newest conversation message the user owns, as a watermark.
+ * "Not processed yet", expressed against the stored cursor.
  *
- * This is the cheap half of the material check: one indexed row instead of the thousand-message
- * window `listRecentUserMessages` renders and token-counts. A round whose newest message id equals
- * the id stored in the profile's `metadata.material` has no new conversation to read, so it is
- * skipped before material collection, runtime resolution or any model call.
+ * `(createdAt, id) > (cursorAt, cursorId)` is the contiguous forward read: the pair keeps two
+ * messages written in the same instant ordered the same way the read orders them, so a boundary
+ * sharing a timestamp cannot be skipped or repeated.
+ *
+ * `createdAt > lastRunAt` adds the rows a writer stamped behind the cursor. A round stamps
+ * `lastRunAt` after its own reads, so a row it actually included can never come back through this
+ * branch; what the branch still covers is a row written later but carrying an older timestamp — a
+ * backfill importing old conversation, or a writer whose clock lags. Without the branch such a row
+ * sits behind the cursor for good, because the cursor only ever moves forward.
+ *
+ * `undefined` means "no cursor": the first round has no lower bound, so it reads from the oldest
+ * material — see `listUnprocessedUserMessages` for why it does not start from the newest batch.
  */
-export const getLatestPersonalityMessage = async (
-  db: LobeChatDatabase,
-  userId: string,
-): Promise<null | PersonalitySourceMessage> => {
-  const [row] = await db
-    .select({
-      content: messages.content,
-      createdAt: messages.createdAt,
-      id: messages.id,
-      role: messages.role,
-      sourceId: messages.topicId,
-    })
-    .from(messages)
-    .innerJoin(topics, eq(messages.topicId, topics.id))
-    .where(
-      and(
-        buildWorkspaceWhere({ userId }, messages),
-        inArray(messages.role, EVIDENCE_ROLES),
-        notEvalTopic(),
-      ),
-    )
-    .orderBy(desc(messages.createdAt))
-    .limit(1);
+const unprocessedMessagesWhere = (cursor: null | PersonalityMaterialCursor): SQL | undefined => {
+  const cursorAt = toDate(cursor?.cursorAt ?? null);
+  const lastRunAt = toDate(cursor?.lastRunAt ?? null);
+  if (!cursorAt && !lastRunAt) return undefined;
 
-  if (!row) return null;
+  const afterCursor = cursorAt
+    ? cursor?.cursorId
+      ? or(
+          gt(messages.createdAt, cursorAt),
+          and(eq(messages.createdAt, cursorAt), gt(messages.id, cursor.cursorId)),
+        )
+      : gt(messages.createdAt, cursorAt)
+    : undefined;
+  const arrivedAfterRoundStart = lastRunAt ? gt(messages.createdAt, lastRunAt) : undefined;
 
-  return {
-    content: typeof row.content === 'string' ? row.content : '',
+  if (afterCursor && arrivedAfterRoundStart) return or(afterCursor, arrivedAfterRoundStart);
+
+  return afterCursor ?? arrivedAfterRoundStart;
+};
+
+const readMessageColumns = {
+  content: messages.content,
+  createdAt: messages.createdAt,
+  id: messages.id,
+  role: messages.role,
+  sourceId: messages.topicId,
+};
+
+const toSourceMessages = (
+  rows: {
+    content: null | string;
+    createdAt: Date;
+    id: string;
+    role: null | string;
+    sourceId: null | string;
+  }[],
+): PersonalitySourceMessage[] =>
+  rows.map((row) => ({
+    content: row.content ?? '',
     createdAt: row.createdAt,
     id: row.id,
     role: (row.role ?? 'assistant') as LLMRoleType,
     sourceId: row.sourceId ?? undefined,
-  };
+  }));
+
+/**
+ * Conversation of one user that no round has consumed yet, oldest first.
+ *
+ * Personality is a whole-account assessment, so the read spans topics instead of one conversation.
+ * Reading forward from the cursor is what makes a backlog converge: the oldest unprocessed
+ * messages go first, and every later round continues from where this one stopped.
+ *
+ * A first round has no lower bound, so it starts at the oldest material as well. The alternative —
+ * starting from the newest batch — would put everything older behind a cursor that only ever moves
+ * forward, and those messages could never be read at all. Starting at the oldest batch means the
+ * profile is built forward instead: an account whose whole history fits in one round (the usual
+ * case) still reads everything, and a larger archive is caught up batch by batch rather than
+ * silently dropped.
+ */
+export const listUnprocessedUserMessages = async (
+  db: LobeChatDatabase,
+  userId: string,
+  cursor: null | PersonalityMaterialCursor,
+  limit = UNPROCESSED_MESSAGE_LIMIT,
+): Promise<PersonalitySourceMessage[]> => {
+  const rows = await db
+    .select(readMessageColumns)
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(and(personalityMessageScope(userId), unprocessedMessagesWhere(cursor)))
+    .orderBy(asc(messages.createdAt), asc(messages.id))
+    .limit(limit);
+
+  return toSourceMessages(rows);
 };
 
 /**
- * Whether the current material window was already consumed by the stored revision.
+ * Repairs a cursor that names a message without its timestamp.
  *
- * `false` means "run the round": a first revision has no watermark, a newer message exists, or no
- * latest message could be read at all (in which case the service cannot prove the window is the
- * same one and must not starve a profile of updates).
+ * `metadata.material` written before the cursor shape could carry `cursorId` — or the legacy
+ * `newestMessageId` — with no time next to it. An id alone cannot bound the read, and dropping the
+ * bound would replay the whole history into the prompt, so the message's own `createdAt` is looked
+ * up once. If that message is gone the cursor is returned as it stands and the replay is logged
+ * instead of happening silently.
  */
-export const isPersonalityMaterialConsumed = async (
+const resolveMaterialCursorAt = async <T extends PersonalityMaterialCursor>(
+  db: LobeChatDatabase,
+  cursor: null | T,
+): Promise<null | T> => {
+  if (!cursor?.cursorId || cursor.cursorAt) return cursor;
+
+  const [row] = await db
+    .select({ createdAt: messages.createdAt })
+    .from(messages)
+    .where(eq(messages.id, cursor.cursorId))
+    .limit(1);
+
+  if (!row) {
+    console.warn('[personality-extraction] material cursor names an unknown message', {
+      cursorId: cursor.cursorId,
+    });
+    return cursor;
+  }
+
+  return { ...cursor, cursorAt: row.createdAt.toISOString() };
+};
+
+/** The cursor a profile already consumed, read from `metadata.material`. */
+const readStoredMaterialCursor = async (
   db: LobeChatDatabase,
   userId: string,
-): Promise<boolean> => {
+): Promise<null | PersonalityMaterialWatermark> => {
   const [profile] = await db
     .select({ metadata: userPersonalityProfiles.metadata })
     .from(userPersonalityProfiles)
     .where(eq(userPersonalityProfiles.userId, userId))
     .limit(1);
 
-  const watermark = readPersonalityMaterialWatermark(profile?.metadata?.material);
-  if (!watermark?.newestMessageId) return false;
+  return resolveMaterialCursorAt(db, readPersonalityMaterialWatermark(profile?.metadata?.material));
+};
 
-  const latest = await getLatestPersonalityMessage(db, userId);
-  return isSameMaterialWindow(watermark, latest?.id ?? null);
+/**
+ * Whether the user has any message the stored cursor has not consumed.
+ *
+ * This is the cheap gate in front of a round: one `limit 1` read of an owned, role-filtered row
+ * instead of the material query, its token counts and a model call. `true` for a profile with no
+ * cursor (nothing has been read yet) and for a cursor whose conversation moved on; only a cursor
+ * that already covers every message reports `false`.
+ */
+export const hasUnprocessedPersonalityMessages = async (
+  db: LobeChatDatabase,
+  userId: string,
+): Promise<boolean> => {
+  const cursor = await readStoredMaterialCursor(db, userId);
+
+  const [row] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(and(personalityMessageScope(userId), unprocessedMessagesWhere(cursor)))
+    .limit(1);
+
+  return Boolean(row);
 };
 
 /**
@@ -190,11 +280,11 @@ export const isPersonalityMaterialConsumed = async (
  * carries the message id (evidence `messageId`) and its topic id (evidence `sourceId`), because
  * the parser rejects evidence quoting ids that were not part of this round.
  */
+const renderMessageItem = (row: PersonalitySourceMessage): string =>
+  `<message id="${escapeXmlAttribute(row.id)}" role="${escapeXmlAttribute(row.role)}" created_at="${row.createdAt.toISOString()}"${row.sourceId ? ` source_id="${escapeXmlAttribute(row.sourceId)}"` : ''}>${escapeXmlText(row.content)}</message>`;
+
 export const formatRecentMessages = (rows: PersonalitySourceMessage[]): string => {
-  const items = rows.map(
-    (row) =>
-      `<message id="${escapeXmlAttribute(row.id)}" role="${escapeXmlAttribute(row.role)}" created_at="${row.createdAt.toISOString()}"${row.sourceId ? ` source_id="${escapeXmlAttribute(row.sourceId)}"` : ''}>${escapeXmlText(row.content)}</message>`,
-  );
+  const items = rows.map((row) => renderMessageItem(row));
 
   return `<recent_messages count="${rows.length}">\n${items.join('\n')}\n</recent_messages>`;
 };
@@ -262,58 +352,163 @@ const buildRetrievedIdentitiesContext = async (
   return (await provider.buildContext(userId, `personality:${userId}`)).context;
 };
 
-const countMessageContentTokens = async (messages: PersonalitySourceMessage[]) => {
-  const counts = await Promise.all(messages.map((message) => countTokens(message.content)));
+/**
+ * One message plus what its rendered `<message …>` element costs in the round's budget.
+ *
+ * Priced once, while reading: the budget and the prompt then agree on what a row costs, instead of
+ * measuring bodies here and wrappers somewhere else.
+ */
+type PricedMessage = {
+  cost: number;
+  message: PersonalitySourceMessage;
+};
 
-  return counts.reduce((total, count) => total + count, 0);
+const priceMessages = async (rows: PersonalitySourceMessage[]): Promise<PricedMessage[]> =>
+  Promise.all(
+    rows.map(async (message) => ({
+      cost: await countTokens(renderMessageItem(message)),
+      message,
+    })),
+  );
+
+const countMaterialTokens = (rows: PersonalitySourceMessage[]) =>
+  countTokens(formatRecentMessages(rows));
+
+/** Where the next page of one scan starts: past the last row it already read. */
+const pageCursor = (rows: PersonalitySourceMessage[]): PersonalityMaterialCursor | null => {
+  const last = rows.at(-1);
+  if (!last) return null;
+
+  // No run stamp on a page boundary. `lastRunAt` belongs to the round, and reusing the stored one
+  // would hand the same late rows back on every page.
+  return { cursorAt: last.createdAt.toISOString(), cursorId: last.id, lastRunAt: null };
+};
+
+const countUserMessages = (rows: PersonalitySourceMessage[]) =>
+  rows.filter((row) => row.role === 'user').length;
+
+/** The block's own envelope: the opening and closing tags, with their line breaks. */
+const materialEnvelope = (count: number) =>
+  `<recent_messages count="${count}">\n</recent_messages>`;
+
+/**
+ * Takes the head of the scanned material that fits one round's budget.
+ *
+ * Head, not tail: the cursor names the last message a round included and only ever moves forward,
+ * so a budget that dropped the *oldest* rows of a batch would leave them behind the cursor for
+ * good. Dropping the newest end instead means the next round starts exactly where this one stopped.
+ *
+ * A message larger than the whole budget cannot be read whole. That single row keeps its newest end
+ * (cut at a sentence boundary) so the round can still quote it, and the cursor moves past it
+ * deliberately: holding the cursor would re-read the same oversized row every round, and never
+ * progress.
+ */
+const takeMaterialHead = async (
+  scanned: PricedMessage[],
+  tokenLimit: number,
+): Promise<PersonalitySourceMessage[]> => {
+  const kept: PersonalitySourceMessage[] = [];
+  let remaining = tokenLimit - (await countTokens(materialEnvelope(scanned.length)));
+
+  for (const entry of scanned) {
+    if (entry.cost > remaining) break;
+    kept.push(entry.message);
+    remaining -= entry.cost;
+  }
+
+  // Per-element costs are not exactly additive once the rows are joined, so the rendered block has
+  // the last word. The estimate is a few tokens optimistic at most, so this drops the straddling row
+  // and nothing else.
+  while (kept.length > 0 && (await countMaterialTokens(kept)) > tokenLimit) kept.pop();
+
+  const first = scanned[0];
+  if (kept.length === 0 && first) {
+    const envelope = await countTokens(materialEnvelope(scanned.length));
+    const wrapper = await countTokens(renderMessageItem({ ...first.message, content: '' }));
+    const contentLimit = Math.max(1, tokenLimit - envelope - wrapper);
+
+    // One message larger than the whole budget: truncate its content instead of dropping the row, so
+    // the cursor can still move past material no budget can hold. `trimTextToTokenLimit` does the
+    // truncation; it rebuilds punctuation-separated segments joined by spaces, so when that rewrite
+    // would stop the kept text being a verbatim slice of the message, the cut moves to a sentence
+    // boundary and the quote stays exactly what the user wrote.
+    const plain = await trimTextToTokenLimit(first.message.content, contentLimit);
+    const verbatim = Boolean(plain.trim()) && first.message.content.includes(plain);
+    const trimmed = verbatim
+      ? plain
+      : await trimTextToTokenLimitAtSentenceBoundary(first.message.content, contentLimit);
+
+    // The trimmer never returns nothing for a non-empty body; keeping the row either way is
+    // what lets the cursor move past a message no budget can hold.
+    kept.push({ ...first.message, content: trimmed || first.message.content });
+  }
+
+  return kept;
 };
 
 /**
- * Keeps the newest material that fits one round's budget.
+ * Reads forward from the cursor and returns the head of what it read, trimmed to the budget.
  *
- * The shared trimmer budgets message bodies only, but the prompt also carries the `<message …>`
- * wrappers. Fold that overhead into the same budget with one second pass: it keeps a suffix of the
- * first result, so every wrapper counted in the overhead is either unchanged or gone.
+ * An empty result means the conversation is consumed. Otherwise the scan stops at whichever comes
+ * first: the User floor, a short page (the history ran out), the message cap, or the token budget
+ * (nothing further fits, so more queries would only cost reads). Each iteration moves the boundary
+ * forward, which is what keeps a conversation with sparse User messages from pinning every round to
+ * the same window.
  */
-const trimPersonalityMaterial = async (messages: PersonalitySourceMessage[]) => {
-  const trimOptions = { sentenceBoundary: true } as const;
-  const ctx = { countTokens, trimTextToTokenLimit };
+const scanMaterialHead = async (
+  db: LobeChatDatabase,
+  userId: string,
+  cursor: null | PersonalityMaterialCursor,
+  tokenLimit: number,
+): Promise<PersonalitySourceMessage[]> => {
+  const scanned: PricedMessage[] = [];
+  let boundary = cursor;
+  let head: PersonalitySourceMessage[] = [];
+  let spent = 0;
 
-  let trimmed = await trimConversationsToTokenLimit(
-    ctx,
-    messages,
-    MATERIAL_TOKEN_LIMIT,
-    trimOptions,
-  );
+  while (true) {
+    const batch = await listUnprocessedUserMessages(
+      db,
+      userId,
+      boundary,
+      UNPROCESSED_MESSAGE_LIMIT,
+    );
+    if (batch.length === 0) break;
 
-  const renderedTokens = await countTokens(formatRecentMessages(trimmed));
-  if (renderedTokens > MATERIAL_TOKEN_LIMIT) {
-    const wrapperTokens = renderedTokens - (await countMessageContentTokens(trimmed));
-    if (wrapperTokens > 0) {
-      trimmed = await trimConversationsToTokenLimit(
-        ctx,
-        trimmed,
-        Math.max(1, MATERIAL_TOKEN_LIMIT - wrapperTokens),
-        trimOptions,
-      );
-    }
+    const priced = await priceMessages(batch);
+    scanned.push(...priced);
+    for (const entry of priced) spent += entry.cost;
+
+    // The floor is measured on the head the budget can actually carry, never on rows it would drop
+    // again: a page that overshot the budget must not be able to end the scan short of the floor.
+    head = await takeMaterialHead(scanned, tokenLimit);
+    if (countUserMessages(head) >= MIN_USER_MESSAGES_FOR_EXTRACTION) return head;
+    if (batch.length < UNPROCESSED_MESSAGE_LIMIT) return head;
+    if (scanned.length >= MATERIAL_SCAN_MESSAGE_LIMIT) return head;
+    if (spent >= tokenLimit) return head;
+
+    boundary = pageCursor(batch);
+    if (!boundary) return head;
   }
 
-  return trimmed;
+  return head;
 };
 
 const readUserProfile = async (db: LobeChatDatabase, userId: string) => {
   // Read straight from the account row: a display name and a response language do not justify
-  // decrypting the user's key vaults outside the runtime resolution.
+  // decrypting the user's key vaults outside the runtime resolution. The personality row comes
+  // along for its material cursor only, so a round starts from what the last one consumed.
   const [row] = await db
     .select({
       firstName: users.firstName,
       fullName: users.fullName,
       lastName: users.lastName,
+      profileMetadata: userPersonalityProfiles.metadata,
       settingsGeneral: userSettings.general,
     })
     .from(users)
     .leftJoin(userSettings, eq(users.id, userSettings.id))
+    .leftJoin(userPersonalityProfiles, eq(userPersonalityProfiles.userId, users.id))
     .where(eq(users.id, userId))
     .limit(1);
 
@@ -321,32 +516,56 @@ const readUserProfile = async (db: LobeChatDatabase, userId: string) => {
   const username =
     row?.fullName || `${row?.firstName ?? ''} ${row?.lastName ?? ''}`.trim() || 'User';
 
-  return { language: general?.responseLanguage, username };
+  return {
+    cursor: await resolveMaterialCursorAt(
+      db,
+      readPersonalityMaterialWatermark(row?.profileMetadata?.material),
+    ),
+    language: general?.responseLanguage,
+    username,
+  };
+};
+
+/** Wall-clock and budget seams of the collector. Both have production defaults. */
+export type ExtractionMaterialOptions = {
+  /** Token budget of one round's material; tests read the head and scan rules with a small one. */
+  materialTokenLimit?: number;
+  /** Clock seam for the instant stored as the cursor's `lastRunAt`. */
+  now?: () => Date;
 };
 
 /**
- * Collects the real material one personality round needs, or `null` when the user has no recent
- * conversation to assess.
+ * Collects the real material one personality round needs, or `null` when every message has already
+ * been consumed.
  *
  * `null` is the "skip" signal: the caller must not resolve a model runtime or spend an LLM call on
- * a round with no User utterances, because every personality claim has to be quoted from them.
- * Memory retrieval failures degrade to "no comparison material" instead of failing the round —
- * the messages are the evidence, the memories are only a reference.
+ * a round with nothing new to read. Memory retrieval failures degrade to "no comparison material"
+ * instead of failing the round — the messages are the evidence, the memories are only a reference.
  */
 export const collectPersonalityExtractionMaterial = async (
   db: LobeChatDatabase,
   userId: string,
+  options: ExtractionMaterialOptions = {},
 ): Promise<PersonalityExtractionInput | null> => {
-  const [profile, recentMessages] = await Promise.all([
-    readUserProfile(db, userId),
-    listRecentUserMessages(db, userId),
-  ]);
+  // The cursor is read first: the message query only returns what no round has read yet.
+  const profile = await readUserProfile(db, userId);
+  const tokenLimit = options.materialTokenLimit ?? MATERIAL_TOKEN_LIMIT;
 
-  if (recentMessages.length === 0) return null;
-
-  const trimmed = await trimPersonalityMaterial(recentMessages);
-
+  // Read, price, trim in one pass: the scan stops as soon as the budget-carrying head satisfies the
+  // floor, and what it returns is exactly the material the cursor below will be moved past.
+  const trimmed = await scanMaterialHead(db, userId, profile.cursor, tokenLimit);
   if (trimmed.length === 0) return null;
+  // The newest message this round actually included. The next round's cursor starts right after it,
+  // which is why the budget keeps the head: the rows it dropped are still unprocessed.
+  const newest = trimmed.at(-1);
+
+  if (!newest) return null;
+
+  // When this round starts collecting is stamped *after* its reads, never before them. A message
+  // the queries returned is therefore at or before `lastRunAt`, so the next round's late branch
+  // cannot deliver it a second time. A message written while the queries were running that their
+  // snapshot did not see has `createdAt` past the cursor, and `(createdAt, id)` reads it next round.
+  const collectedAt = (options.now ?? (() => new Date()))();
 
   let retrievedContexts: string[] = [];
   let retrievedIdentitiesContext: string | undefined;
@@ -367,12 +586,14 @@ export const collectPersonalityExtractionMaterial = async (
   );
 
   return buildPersonalityExtractorInput({
+    collectedAt: collectedAt.toISOString(),
     language: profile.language,
     messageIds: trimmed.map((message) => message.id),
     recentMessages: formatRecentMessages(trimmed),
     retrievedContexts,
     retrievedIdentitiesContext,
-    sessionDate: trimmed.at(-1)?.createdAt.toISOString(),
+    // The newest message this round actually included: the next round's cursor starts here.
+    sessionDate: newest.createdAt.toISOString(),
     sourceIds,
     topK: TOP_K,
     // Counted from the trimmed rows rather than from the rendered block: the service applies the

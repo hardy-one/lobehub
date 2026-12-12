@@ -3,6 +3,7 @@ import type {
   PersonalityDimensionConfirmation,
   PersonalityFacetConfirmation,
   PersonalityFacetConfirmationState,
+  PersonalityMaterialCursor,
   PersonalityMaterialWatermark,
 } from '@lobechat/types';
 import {
@@ -183,54 +184,85 @@ export const readPersonalityFacetConfirmation = (
   return confirmation;
 };
 
+/** One non-empty string field of a JSONB record, or `null`. */
+const readString = (value: unknown): null | string =>
+  typeof value === 'string' && value.length > 0 ? value : null;
+
+const readIsoString = (value: unknown): null | string => {
+  const text = readString(value);
+  if (!text) return null;
+
+  return Number.isNaN(Date.parse(text)) ? null : text;
+};
+
 /**
- * Reads `metadata.material` defensively. `null` means the revision predates the material watermark,
- * which is exactly the signal that the next round has to run.
+ * Reads `metadata.material` defensively as the message cursor it is now.
+ *
+ * `null` means the profile has no usable cursor, which is the first-round signal: the collector
+ * then takes the newest material instead of a range. A row written by an older build only carries
+ * `newestMessageId`/`newestMessageAt`; that message and everything before it is already processed,
+ * so the legacy pair is read as the cursor rather than replaying the whole history.
  */
 export const readPersonalityMaterialWatermark = (
   value: unknown,
-): PersonalityMaterialWatermark | null => {
+): null | PersonalityMaterialWatermark => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const source = value as Record<string, unknown>;
-  const newestMessageId =
-    typeof source.newestMessageId === 'string' && source.newestMessageId.length > 0
-      ? source.newestMessageId
-      : null;
-  const newestMessageAt =
-    typeof source.newestMessageAt === 'string' && source.newestMessageAt.length > 0
-      ? source.newestMessageAt
-      : null;
+
+  const cursorId = readString(source.cursorId) ?? readString(source.newestMessageId);
+  const cursorAt = readIsoString(source.cursorAt) ?? readIsoString(source.newestMessageAt);
+  if (!cursorId && !cursorAt) return null;
+
   const count =
     typeof source.count === 'number' && Number.isFinite(source.count) && source.count >= 0
       ? source.count
       : 0;
 
-  if (!newestMessageId && !newestMessageAt) return null;
-
-  return { count, newestMessageAt, newestMessageId };
+  return { count, cursorAt, cursorId, lastRunAt: readIsoString(source.lastRunAt) };
 };
 
 /**
- * Whether this round's newest message is the one the previous revision already consumed. Only an
- * identified, unchanged newest message proves the window is the same one; anything else (a first
- * revision, a newer message, or no message that can be read at all) lets the round run.
+ * Whether the message a round collected is already behind the stored cursor.
+ *
+ * `true` means the material holds nothing this profile has not consumed, so the round has nothing
+ * to do. The comparison is deliberately conservative: an unreadable cursor, a missing message
+ * timestamp, or two different messages at the same instant all report `false`, because running a
+ * redundant round only costs tokens while a wrong `true` would drop a message for good.
  */
-export const isSameMaterialWindow = (
-  watermark: null | PersonalityMaterialWatermark,
-  latestMessageId: null | string,
-): boolean =>
-  Boolean(watermark?.newestMessageId) &&
-  Boolean(latestMessageId) &&
-  watermark?.newestMessageId === latestMessageId;
+export const isMaterialCoveredByCursor = (
+  cursor: null | PersonalityMaterialCursor,
+  newest: { at: null | string; id: null | string },
+): boolean => {
+  const cursorTime = cursor?.cursorAt ? Date.parse(cursor.cursorAt) : Number.NaN;
+  const newestTime = newest.at ? Date.parse(newest.at) : Number.NaN;
+  if (Number.isNaN(cursorTime) || Number.isNaN(newestTime)) return false;
+  if (newestTime < cursorTime) return true;
+  if (newestTime > cursorTime) return false;
 
-/** Builds the watermark one round stores, from the newest message it could see. */
+  return Boolean(cursor?.cursorId) && Boolean(newest.id) && cursor?.cursorId === newest.id;
+};
+
+const toIsoString = (value: Date | null | undefined | string): null | string => {
+  if (!value) return null;
+  if (typeof value === 'string') return readIsoString(value);
+
+  return Number.isNaN(value.getTime()) ? null : value.toISOString();
+};
+
+/**
+ * Builds the cursor one round stores: the newest message it actually included, when it finished
+ * reading, and how many messages it read. All three come from the material, never from a fresh read
+ * of the newest row — a message written while this round was analysing must stay unprocessed instead
+ * of being swallowed by the cursor the round is about to write.
+ */
 export const toMaterialWatermark = (params: {
-  fallbackMessageId?: null | string;
-  messageCount: number;
-  newestMessageAt: Date | null | undefined;
-  newestMessageId: null | string | undefined;
+  count: number;
+  cursorAt: Date | null | undefined | string;
+  cursorId: null | string | undefined;
+  lastRunAt: Date | null | undefined | string;
 }): PersonalityMaterialWatermark => ({
-  count: params.messageCount,
-  newestMessageAt: params.newestMessageAt ? params.newestMessageAt.toISOString() : null,
-  newestMessageId: params.newestMessageId ?? params.fallbackMessageId ?? null,
+  count: params.count,
+  cursorAt: toIsoString(params.cursorAt),
+  cursorId: params.cursorId ?? null,
+  lastRunAt: toIsoString(params.lastRunAt),
 });

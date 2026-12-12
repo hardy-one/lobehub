@@ -181,16 +181,44 @@ export type PersonalityFacetConfirmationState = Partial<
 export const PERSONALITY_FACET_CONFIRMATION_LIMIT = 10;
 
 /**
- * The material window a revision consumed, persisted as `profiles.metadata.material`. A round whose
- * newest message is still `newestMessageId` has no new conversation to read and is skipped.
+ * How far into the conversation the personality material has been read, persisted as
+ * `profiles.metadata.material`.
+ *
+ * It is a message-level cursor, not a window watermark: the next round reads only the messages
+ * after it, so a message that has already been shown to the model is never shown again.
+ *
+ * - `cursorAt`/`cursorId` name the newest message the last round actually included. Everything at
+ *   or before that point counts as processed, compared as the `(createdAt, id)` pair so two
+ *   messages written in the same instant still order deterministically.
+ * - `lastRunAt` is stamped after that round finished reading, never before it. It exists to catch a
+ *   message that arrived late with an earlier `createdAt` (an import, a backfill, a writer with a
+ *   skewed clock): such a row is behind the cursor but after the round that missed it, so
+ *   `createdAt > lastRunAt` has to count as unprocessed as well. Because it is stamped after the
+ *   read, a message that round actually included can never come back through this branch.
  */
-export interface PersonalityMaterialWatermark {
-  /** Messages in the window that revision consumed. */
+export interface PersonalityMaterialCursor {
+  /** ISO `createdAt` of the newest message the last round included. */
+  cursorAt: null | string;
+  /** Id of the newest message the last round included. */
+  cursorId: null | string;
+  /** ISO timestamp at which the last round finished reading its material. */
+  lastRunAt: null | string;
+}
+
+/**
+ * One stored cursor plus how much material the round that wrote it actually consumed.
+ *
+ * `newestMessageId`/`newestMessageAt` are the pre-cursor shape. They are read-only compatibility:
+ * a row written by an older build names the newest message of its window, which is exactly a
+ * cursor for that message and everything before it. They are never written again.
+ */
+export interface PersonalityMaterialWatermark extends PersonalityMaterialCursor {
+  /** Messages the last round actually rendered. */
   count: number;
-  /** ISO timestamp of the newest consumed message, or `null` when it could not be read. */
-  newestMessageAt: null | string;
-  /** Newest message id that revision consumed, or `null` when no message could be identified. */
-  newestMessageId: null | string;
+  /** @deprecated Legacy window watermark; read as a cursor, never written. */
+  newestMessageAt?: null | string;
+  /** @deprecated Legacy window watermark; read as a cursor, never written. */
+  newestMessageId?: null | string;
 }
 
 /**

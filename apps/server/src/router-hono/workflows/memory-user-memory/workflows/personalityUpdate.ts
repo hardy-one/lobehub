@@ -8,7 +8,7 @@ import {
 import { getServerDB } from '@/database/server';
 import {
   collectPersonalityExtractionMaterial,
-  isPersonalityMaterialConsumed,
+  hasUnprocessedPersonalityMessages,
 } from '@/server/services/memory/userMemory/personality/retrieval';
 import {
   resolvePersonalityExtractionRuntime,
@@ -64,11 +64,11 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
     return { reason: 'hourly_cancelled', status: 'skipped' as const };
   }
 
-  // Material watermark, checked before anything reads the conversation: the newest message is
-  // still the one the stored revision consumed, so there is no new material. Reading the window
-  // here would cost a thousand-message select plus a token count every hour for nothing, and the
-  // round would end in `no_change` (or worse, in a new revision for the same conversation) anyway.
-  if (await isPersonalityMaterialConsumed(db, userId)) {
+  // Material cursor, checked before anything reads the conversation: every message the stored
+  // cursor covers has already been read by a previous round, so there is nothing new. This is one
+  // `limit 1` existence read — asking for the material itself would cost the message query, its
+  // token counts and a model call every hour for material that has not moved.
+  if (!(await hasUnprocessedPersonalityMessages(db, userId))) {
     return { reason: 'no_new_material', status: 'skipped' as const };
   }
 
@@ -152,9 +152,9 @@ export const personalityUpdateHandler = async (context: WorkflowContext) => {
       runPersonalityExtraction(userId, payload.hourlyTaskId),
     )) as PersonalityExtractionStepResult;
 
-    // A round that produced no revision says so in the log: `no_new_material` means the window was
-    // already consumed, `no_change` means new material resolved to the same document. Neither
-    // reaches the retention step below, because no version was written.
+    // A round that produced no revision says so in the log: `no_new_material` means the stored
+    // cursor already covers the conversation, `no_change` means new material resolved to the same
+    // document. Neither reaches the retention step below, because no version was written.
     if (extractionResult.status === 'skipped') {
       console.info('[personality-update] no revision written', {
         reason: extractionResult.reason,

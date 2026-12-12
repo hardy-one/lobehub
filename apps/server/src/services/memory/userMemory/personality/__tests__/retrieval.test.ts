@@ -10,9 +10,8 @@ import { countTokens, trimTextToTokenLimitAtSentenceBoundary } from '../../extra
 import {
   collectPersonalityExtractionMaterial,
   formatRecentMessages,
-  getLatestPersonalityMessage,
-  isPersonalityMaterialConsumed,
-  listRecentUserMessages,
+  hasUnprocessedPersonalityMessages,
+  listUnprocessedUserMessages,
 } from '../retrieval';
 
 const configService = await import('@/server/globalConfig/parseMemoryExtractionConfig');
@@ -52,6 +51,23 @@ const sumTokenCounts = async (texts: string[]) => {
 
   return counts.reduce((total, count) => total + count, 0);
 };
+
+/**
+ * A `db` that counts its `select` calls, so a test can see where a round's clock read sits relative
+ * to its message queries. Only `select` is interposed; every other property is the real connection.
+ */
+const traceSelects = (db: LobeChatDatabase, onSelect: () => void): LobeChatDatabase =>
+  new Proxy(db, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (property !== 'select' || typeof value !== 'function') return value;
+
+      return (...args: unknown[]) => {
+        onSelect();
+        return (value as (...rest: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
 
 describe('collectPersonalityExtractionMaterial', () => {
   it('returns null when the user has no conversation to quote', async () => {
@@ -128,16 +144,16 @@ describe('collectPersonalityExtractionMaterial', () => {
       },
     ]);
 
-    await expect(listRecentUserMessages(db, userId)).resolves.toEqual([]);
+    await expect(listUnprocessedUserMessages(db, userId, null)).resolves.toEqual([]);
   });
 
-  it('keeps only the newest 1000 candidate messages', async () => {
+  it('reads the oldest batch when there is no cursor, so a backlog stays reachable', async () => {
     const userId = 'personality-retrieval-cap';
     const db = await setupUser(userId);
     const topicId = 'personality-retrieval-cap-topic';
     await db.insert(topics).values({ id: topicId, title: 'long history', userId });
 
-    const rows: MessageRow[] = Array.from({ length: 1001 }, (_, index) => ({
+    const rows: MessageRow[] = Array.from({ length: 201 }, (_, index) => ({
       content: `candidate message ${index}`,
       createdAt: new Date(Date.UTC(2026, 0, 1) + index * 1000),
       id: `personality-cap-${String(index).padStart(4, '0')}`,
@@ -147,15 +163,27 @@ describe('collectPersonalityExtractionMaterial', () => {
     }));
     await insertMessages(db, rows);
 
-    const material = await collectPersonalityExtractionMaterial(db, userId);
+    const first = await collectPersonalityExtractionMaterial(db, userId);
 
-    expect(material?.messageIds).toHaveLength(1000);
-    expect(material?.messageIds).not.toContain(rows[0].id);
-    expect(material?.messageIds).toEqual(rows.slice(1).map((row) => row.id));
-    expect(material?.messageIds.at(-1)).toBe(rows[1000].id);
+    // A first round has no lower bound and reads the earliest 200 rows. Starting from the newest
+    // batch instead would strand everything older behind a cursor that only moves forward.
+    expect(first?.messageIds).toHaveLength(200);
+    expect(first?.messageIds).toEqual(rows.slice(0, 200).map((row) => row.id));
+    expect(first?.messageIds).not.toContain(rows[200].id);
+
+    await storeMaterial(db, userId, {
+      count: first!.messageIds.length,
+      cursorAt: first!.sessionDate,
+      cursorId: first!.messageIds.at(-1),
+      lastRunAt: first!.collectedAt,
+    });
+
+    // The one row the batch stopped short of is the next round's material: nothing is lost.
+    const second = await collectPersonalityExtractionMaterial(db, userId);
+    expect(second?.messageIds).toEqual([rows[200].id]);
   });
 
-  it('drops the oldest material when the rendered block exceeds 200K tokens', async () => {
+  it('keeps the head of the material when the rendered block exceeds 200K tokens', async () => {
     const userId = 'personality-retrieval-budget';
     const db = await setupUser(userId);
     const topicId = 'personality-retrieval-budget-topic';
@@ -183,29 +211,226 @@ describe('collectPersonalityExtractionMaterial', () => {
     const renderedTokens = await countTokens(material!.recentMessages!);
     expect(renderedTokens).toBeLessThanOrEqual(200_000);
 
-    // The kept window is the newest contiguous suffix: nothing old survives, nothing new is lost.
+    // The batch read is the oldest 200 rows, and the budget keeps its head: the rows it drops are
+    // the newest ones, so they stay in front of the cursor this round stores and the next round
+    // reads them instead of them being stranded behind it.
+    const batch = rows.slice(0, 200);
     expect(material!.messageIds.length).toBeGreaterThan(0);
-    expect(material!.messageIds.length).toBeLessThan(rows.length);
+    expect(material!.messageIds.length).toBeLessThan(batch.length);
     expect(material!.messageIds).toEqual(
-      rows.slice(-material!.messageIds.length).map((row) => row.id),
+      batch.slice(0, material!.messageIds.length).map((row) => row.id),
     );
-    expect(material!.messageIds).not.toContain(rows[0].id);
-    expect(material!.messageIds).toContain(rows.at(-1)!.id);
+    expect(material!.messageIds).toContain(batch[0].id);
+    expect(material!.messageIds).not.toContain(batch.at(-1)!.id);
+    expect(material!.sessionDate).toBe(
+      batch[material!.messageIds.length - 1].createdAt.toISOString(),
+    );
 
+    // Each kept message is rendered whole: the row that straddles the budget is left for the next
+    // round rather than sent as a fragment.
     const parsed = parseRenderedMessages(material!.recentMessages!);
-    expect(parsed.at(-1)!.content).toBe(rows.at(-1)!.content);
-
-    // The oldest kept message is the one the budget cut, and its kept tail starts at a sentence end.
-    const first = parsed[0];
-    const firstOriginal = rows
-      .map((row) => row.content)
-      .find((content) => content.trimEnd().endsWith(first.content));
-    expect(firstOriginal).toBeTruthy();
-    const cut = firstOriginal!.trimEnd().length - first.content.length;
-    if (cut > 0) {
-      expect(firstOriginal!.slice(0, cut).trimEnd().endsWith('.')).toBe(true);
-      expect(first.content.startsWith('Message ')).toBe(true);
+    expect(parsed.map((item) => item.id)).toEqual(material!.messageIds);
+    for (const item of parsed) {
+      expect(item.content).toBe(rows.find((row) => row.id === item.id)!.content);
     }
+  });
+
+  it('stops at the last message that fits, so the rows a budget drops stay unread', async () => {
+    const userId = 'personality-retrieval-head';
+    const db = await setupUser(userId);
+    const topicId = 'personality-retrieval-head-topic';
+    await db.insert(topics).values({ id: topicId, title: 'head', userId });
+
+    const rows: MessageRow[] = Array.from({ length: 5 }, (_, index) => ({
+      content: `第 ${index + 1} 条：我习惯先把边界写清楚再推进，这条用于把一轮的预算占满。`,
+      createdAt: new Date(Date.UTC(2026, 0, 1) + index * 1000),
+      id: `personality-head-${index + 1}`,
+      role: 'user',
+      topicId,
+      userId,
+    }));
+    await insertMessages(db, rows);
+
+    // A budget that carries exactly the first three messages, wrappers included.
+    const materialTokenLimit = await countTokens(
+      formatRecentMessages(
+        rows.slice(0, 3).map((row) => ({
+          content: row.content,
+          createdAt: row.createdAt,
+          id: row.id,
+          role: 'user' as const,
+          sourceId: topicId,
+        })),
+      ),
+    );
+
+    const first = await collectPersonalityExtractionMaterial(db, userId, { materialTokenLimit });
+    expect(first?.messageIds).toEqual(rows.slice(0, 3).map((row) => row.id));
+    expect(first?.sessionDate).toBe(rows[2].createdAt.toISOString());
+
+    await storeMaterial(db, userId, {
+      count: first!.messageIds.length,
+      cursorAt: first!.sessionDate,
+      cursorId: first!.messageIds.at(-1),
+      lastRunAt: first!.collectedAt,
+    });
+
+    // The cursor stopped at the third message, so the fourth and fifth are the next round's
+    // material — and the three it consumed are not sent a second time.
+    const second = await collectPersonalityExtractionMaterial(db, userId, { materialTokenLimit });
+    expect(second?.messageIds).toEqual(rows.slice(3).map((row) => row.id));
+    for (const row of rows.slice(0, 3)) {
+      expect(second!.recentMessages).not.toContain(row.id);
+    }
+  });
+
+  it('reads past a full batch that carries too few User messages', async () => {
+    const userId = 'personality-retrieval-sparse';
+    const db = await setupUser(userId);
+    const topicId = 'personality-retrieval-sparse-topic';
+    await db.insert(topics).values({ id: topicId, title: 'sparse', userId });
+
+    // The first batch of 200 rows holds two User utterances, the second one holds five. A round that
+    // stopped at the first batch would report insufficient material on the same window forever.
+    const userIndexes = new Set([3, 150, 205, 260, 300, 350, 399]);
+    const rows: MessageRow[] = Array.from({ length: 400 }, (_, index) => ({
+      content: `row ${index} of a mostly assistant conversation`,
+      createdAt: new Date(Date.UTC(2026, 0, 1) + index * 1000),
+      id: `personality-sparse-${String(index).padStart(3, '0')}`,
+      role: userIndexes.has(index) ? 'user' : 'assistant',
+      topicId,
+      userId,
+    }));
+    await insertMessages(db, rows);
+
+    const material = await collectPersonalityExtractionMaterial(db, userId);
+
+    // Both batches are material for this round, so the floor is met and the round can run.
+    expect(material?.messageIds).toEqual(rows.map((row) => row.id));
+    expect(material?.userMessageCount).toBe(7);
+  });
+
+  it('returns what the history holds when no batch reaches the User floor', async () => {
+    const userId = 'personality-retrieval-sparse-exhausted';
+    const db = await setupUser(userId);
+    const topicId = 'personality-retrieval-sparse-exhausted-topic';
+    await db.insert(topics).values({ id: topicId, title: 'sparse exhausted', userId });
+
+    // A full batch with two User utterances and nothing after it: the scan reaches the end of the
+    // history and stops there instead of reading the same 200 rows again.
+    const rows: MessageRow[] = Array.from({ length: 200 }, (_, index) => ({
+      content: `row ${index} of a mostly assistant conversation`,
+      createdAt: new Date(Date.UTC(2026, 0, 1) + index * 1000),
+      id: `personality-sparse-end-${String(index).padStart(3, '0')}`,
+      role: index === 3 || index === 150 ? 'user' : 'assistant',
+      topicId,
+      userId,
+    }));
+    await insertMessages(db, rows);
+
+    const first = await collectPersonalityExtractionMaterial(db, userId);
+    expect(first?.userMessageCount).toBe(2);
+    expect(first?.messageIds).toEqual(rows.map((row) => row.id));
+
+    // The floor was not met, so nothing was consumed: the third utterance completes the sample and
+    // the round then reads the whole history, old rows included.
+    await insertMessages(db, [
+      {
+        content: '再来一条，把样本补齐。',
+        createdAt: new Date(Date.UTC(2026, 0, 1) + 200 * 1000),
+        id: 'personality-sparse-end-extra',
+        role: 'user',
+        topicId,
+        userId,
+      },
+    ]);
+
+    const second = await collectPersonalityExtractionMaterial(db, userId);
+    expect(second?.userMessageCount).toBe(3);
+    expect(second?.messageIds).toHaveLength(201);
+    expect(second?.messageIds.at(-1)).toBe('personality-sparse-end-extra');
+  });
+
+  it('stamps the read instant after its queries, so a message cannot run in two rounds', async () => {
+    const userId = 'personality-retrieval-race';
+    const db = await setupUser(userId);
+    const topicId = 'personality-retrieval-race-topic';
+    await db.insert(topics).values({ id: topicId, title: 'race', userId });
+
+    const stampedAt = new Date('2026-01-15T09:00:10.000Z');
+    // The clock records how many message queries had already run when it was read. A round that
+    // stamped before its reads would record zero; the fix is that it records at least one.
+    const selects: number[] = [];
+    let selectCount = 0;
+    const now = () => {
+      selects.push(selectCount);
+      return stampedAt;
+    };
+
+    await insertMessages(db, [
+      {
+        content: '第一条：先写边界。',
+        createdAt: new Date('2026-01-15T08:59:59.000Z'),
+        id: 'race-1',
+        role: 'user',
+        topicId,
+        userId,
+      },
+      {
+        content: '第二条：再推进。',
+        createdAt: new Date('2026-01-15T09:00:00.000Z'),
+        id: 'race-2',
+        role: 'assistant',
+        topicId,
+        userId,
+      },
+      {
+        content: '第三条写在这轮读取的过程中，快照已经看到了它。',
+        createdAt: new Date('2026-01-15T09:00:05.000Z'),
+        id: 'race-late',
+        role: 'user',
+        topicId,
+        userId,
+      },
+    ]);
+
+    const first = await collectPersonalityExtractionMaterial(
+      traceSelects(db, () => {
+        selectCount += 1;
+      }),
+      userId,
+      { now },
+    );
+    expect(first?.messageIds).toEqual(['race-1', 'race-2', 'race-late']);
+    // The clock is read once, after the message queries: that is what keeps the messages this round
+    // included from being handed to it again through the late branch.
+    expect(selects).toHaveLength(1);
+    expect(selects[0]).toBeGreaterThan(0);
+    expect(first?.collectedAt).toBe(stampedAt.toISOString());
+
+    await storeMaterial(db, userId, {
+      count: first!.messageIds.length,
+      cursorAt: first!.sessionDate,
+      cursorId: first!.messageIds.at(-1),
+      lastRunAt: first!.collectedAt,
+    });
+
+    // A message written while that round was collecting that its snapshot missed: newer than the
+    // cursor but older than the stamp, so only the `(createdAt, id)` branch can reach it — and the
+    // messages the round did include must not come back through the late branch.
+    await insertMessages(db, [
+      {
+        content: '第四条：写在上一轮查询期间，快照没有看到它。',
+        createdAt: new Date('2026-01-15T09:00:06.000Z'),
+        id: 'race-missed',
+        role: 'user',
+        topicId,
+        userId,
+      },
+    ]);
+
+    const second = await collectPersonalityExtractionMaterial(db, userId, { now: () => stampedAt });
+    expect(second?.messageIds).toEqual(['race-missed']);
   });
 
   it('truncates an oversized Chinese message after a sentence terminator', async () => {
@@ -386,151 +611,366 @@ describe('formatRecentMessages', () => {
   });
 });
 
-describe('getLatestPersonalityMessage', () => {
-  it('returns null when the user has no conversation', async () => {
-    const userId = 'personality-latest-empty';
-    const db = await setupUser(userId);
+/** Stores the cursor a previous round would have left in `metadata.material`. */
+const storeMaterial = async (
+  db: LobeChatDatabase,
+  userId: string,
+  material: Record<string, unknown>,
+) => {
+  await db.delete(userPersonalityProfiles).where(eq(userPersonalityProfiles.userId, userId));
+  await db.insert(userPersonalityProfiles).values({
+    document: {
+      bigFive: { domains: [], facets: [] },
+      conclusion: 'stored',
+      mbti: { dimensions: [], type: 'XXXX' },
+    },
+    metadata: { material },
+    userId,
+    version: 1,
+  });
+};
 
-    await expect(getLatestPersonalityMessage(db, userId)).resolves.toBeNull();
+/** `count` messages one second apart, alternating roles, on their own topic. */
+const insertSequence = async (
+  db: LobeChatDatabase,
+  userId: string,
+  params: { count: number; idPrefix: string; startAt: Date; topicId: string },
+) => {
+  await db
+    .insert(topics)
+    .values({ id: params.topicId, title: 'sequence', userId })
+    .onConflictDoNothing();
+
+  const rows: MessageRow[] = Array.from({ length: params.count }, (_, index) => ({
+    content: `message ${params.idPrefix} ${index}`,
+    createdAt: new Date(params.startAt.getTime() + index * 1000),
+    id: `${params.idPrefix}-${String(index).padStart(4, '0')}`,
+    role: index % 2 === 0 ? 'user' : 'assistant',
+    topicId: params.topicId,
+    userId,
+  }));
+  await insertMessages(db, rows);
+
+  return rows;
+};
+
+describe('listUnprocessedUserMessages', () => {
+  it('reads only the messages after the stored cursor', async () => {
+    const userId = 'personality-cursor-incremental';
+    const db = await setupUser(userId);
+    const rows = await insertSequence(db, userId, {
+      count: 5,
+      idPrefix: 'inc',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-cursor-incremental-topic',
+    });
+
+    const first = await collectPersonalityExtractionMaterial(db, userId);
+    expect(first?.messageIds).toEqual(rows.map((row) => row.id));
+
+    // What the persisted round leaves behind: the newest message it actually included.
+    await storeMaterial(db, userId, {
+      count: first!.messageIds.length,
+      cursorAt: first!.sessionDate,
+      cursorId: first!.messageIds.at(-1),
+      lastRunAt: first!.collectedAt,
+    });
+
+    await db.insert(messages).values({
+      content: '这周我把边界先写清楚，再开工。',
+      createdAt: new Date('2026-01-15T09:00:00.000Z'),
+      id: 'inc-new',
+      role: 'user',
+      topicId: 'personality-cursor-incremental-topic',
+      userId,
+    });
+
+    const second = await collectPersonalityExtractionMaterial(db, userId);
+
+    // The consumed messages are not sent to the model a second time: the round is exactly the one
+    // message that arrived after the cursor.
+    expect(second?.messageIds).toEqual(['inc-new']);
+    expect(second?.userMessageCount).toBe(1);
+    expect(second?.sessionDate).toBe('2026-01-15T09:00:00.000Z');
+    expect(parseRenderedMessages(second!.recentMessages!).map((item) => item.id)).toEqual([
+      'inc-new',
+    ]);
+    for (const row of rows) {
+      expect(second!.recentMessages).not.toContain(row.id);
+    }
   });
 
-  it('reads one row: the newest user or assistant message, eval topics excluded', async () => {
-    const userId = 'personality-latest-row';
+  it('reads a legacy window watermark as a cursor instead of replaying history', async () => {
+    const userId = 'personality-cursor-legacy';
     const db = await setupUser(userId);
-    await db.insert(topics).values([
-      { id: 'personality-latest-topic', title: 'planning', userId },
-      { id: 'personality-latest-eval', title: 'eval', trigger: 'eval', userId },
-    ]);
+    const rows = await insertSequence(db, userId, {
+      count: 6,
+      idPrefix: 'leg',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-cursor-legacy-topic',
+    });
+
+    // A row written before the cursor existed: it names the newest message of its own window.
+    await storeMaterial(db, userId, {
+      count: 5,
+      newestMessageAt: rows[4].createdAt.toISOString(),
+      newestMessageId: rows[4].id,
+    });
+
+    const material = await collectPersonalityExtractionMaterial(db, userId);
+
+    expect(material?.messageIds).toEqual([rows[5].id]);
+  });
+
+  it('recovers a cursor that has an id but no timestamp instead of replaying history', async () => {
+    const userId = 'personality-cursor-legacy-id-only';
+    const db = await setupUser(userId);
+    const rows = await insertSequence(db, userId, {
+      count: 6,
+      idPrefix: 'legid',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-cursor-legacy-id-only-topic',
+    });
+
+    // A row written by a build that stored the id without its timestamp: an id alone cannot bound
+    // the read, so the message's own `createdAt` has to be looked up.
+    await storeMaterial(db, userId, { count: 3, cursorId: rows[2].id });
+
+    const material = await collectPersonalityExtractionMaterial(db, userId);
+
+    expect(material?.messageIds).toEqual(rows.slice(3).map((row) => row.id));
+  });
+
+  it('logs a cursor whose message is gone instead of replaying silently', async () => {
+    const userId = 'personality-cursor-legacy-missing';
+    const db = await setupUser(userId);
+    const rows = await insertSequence(db, userId, {
+      count: 3,
+      idPrefix: 'legmiss',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-cursor-legacy-missing-topic',
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await storeMaterial(db, userId, { count: 3, cursorId: 'legmiss-deleted' });
+
+    const material = await collectPersonalityExtractionMaterial(db, userId);
+
+    // Nothing can bound the read any more, so the history is read again — visibly, not silently.
+    expect(material?.messageIds).toEqual(rows.map((row) => row.id));
+    expect(warn).toHaveBeenCalledWith(
+      '[personality-extraction] material cursor names an unknown message',
+      { cursorId: 'legmiss-deleted' },
+    );
+    warn.mockRestore();
+  });
+
+  it('catches up a backlog oldest-first without dropping or repeating a message', async () => {
+    const userId = 'personality-cursor-backlog';
+    const db = await setupUser(userId);
+    const rows = await insertSequence(db, userId, {
+      count: 251,
+      idPrefix: 'blg',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-cursor-backlog-topic',
+    });
+
+    // The first row was consumed by an earlier round; 250 messages are waiting behind it.
+    await storeMaterial(db, userId, {
+      count: 1,
+      cursorAt: rows[0].createdAt.toISOString(),
+      cursorId: rows[0].id,
+      // The round that wrote it started collecting just after the message it consumed.
+      lastRunAt: new Date('2026-01-15T08:00:00.500Z').toISOString(),
+    });
+
+    const first = await collectPersonalityExtractionMaterial(db, userId);
+    expect(first?.messageIds).toEqual(rows.slice(1, 201).map((row) => row.id));
+
+    await storeMaterial(db, userId, {
+      count: first!.messageIds.length,
+      cursorAt: first!.sessionDate,
+      cursorId: first!.messageIds.at(-1),
+      lastRunAt: first!.collectedAt,
+    });
+
+    const second = await collectPersonalityExtractionMaterial(db, userId);
+    expect(second?.messageIds).toEqual(rows.slice(201).map((row) => row.id));
+
+    // No message is lost and none is read twice.
+    const seen = [...first!.messageIds, ...second!.messageIds];
+    expect(new Set(seen).size).toBe(250);
+    expect(seen).toEqual(rows.slice(1).map((row) => row.id));
+
+    await storeMaterial(db, userId, {
+      count: second!.messageIds.length,
+      cursorAt: second!.sessionDate,
+      cursorId: second!.messageIds.at(-1),
+      lastRunAt: second!.collectedAt,
+    });
+    await expect(collectPersonalityExtractionMaterial(db, userId)).resolves.toBeNull();
+  });
+
+  it('picks up a message written during the round that sorts behind the cursor', async () => {
+    const userId = 'personality-cursor-late';
+    const db = await setupUser(userId);
+    const topicId = 'personality-cursor-late-topic';
+    await db.insert(topics).values({ id: topicId, title: 'late', userId });
     await insertMessages(db, [
       {
-        content: 'older user turn',
-        createdAt: new Date('2026-01-15T08:00:00.000Z'),
-        id: 'personality-latest-1',
+        content: 'read by the round that started at 09:00:00.000',
+        createdAt: new Date('2026-01-15T09:00:00.100Z'),
+        id: 'late-included',
         role: 'user',
-        topicId: 'personality-latest-topic',
+        topicId,
         userId,
       },
       {
-        content: 'newest real turn',
-        createdAt: new Date('2026-01-15T08:00:05.000Z'),
-        id: 'personality-latest-2',
-        role: 'assistant',
-        topicId: 'personality-latest-topic',
+        content: 'the late arrival the cursor would have swallowed',
+        createdAt: new Date('2026-01-15T09:00:00.150Z'),
+        id: 'late-arrival',
+        role: 'user',
+        topicId,
         userId,
       },
       {
-        content: 'eval turn that must never be the watermark',
-        createdAt: new Date('2026-01-15T09:00:00.000Z'),
-        id: 'personality-latest-eval-1',
+        content: 'the newest message that round included',
+        createdAt: new Date('2026-01-15T09:00:00.200Z'),
+        id: 'late-cursor',
         role: 'user',
-        topicId: 'personality-latest-eval',
+        topicId,
+        userId,
+      },
+      {
+        content: 'a plainly newer turn',
+        createdAt: new Date('2026-01-15T09:00:05.000Z'),
+        id: 'late-newer',
+        role: 'user',
+        topicId,
         userId,
       },
     ]);
 
-    const latest = await getLatestPersonalityMessage(db, userId);
-
-    expect(latest).toMatchObject({
-      createdAt: new Date('2026-01-15T08:00:05.000Z'),
-      id: 'personality-latest-2',
-      role: 'assistant',
-      sourceId: 'personality-latest-topic',
+    // The round started collecting at 09:00:00.000 and its newest included message is
+    // 09:00:00.200, so `late-arrival` sorts behind the cursor while still being material that
+    // round could not have been expected to include: `createdAt > lastRunAt` has to read it.
+    //
+    // A cursor whose stamp sits *before* the messages it names — what a build that stamped the
+    // round's start, or a writer whose clock lags, leaves behind — therefore re-reads them
+    // (`late-included`, `late-cursor`). A round stamps `lastRunAt` after its own queries, so this
+    // window is never created by the current build; it costs a bounded overlap and never a lost row.
+    // Nothing stays unprocessed afterwards: once the cursor moves past them, both are gone.
+    await storeMaterial(db, userId, {
+      count: 3,
+      cursorAt: '2026-01-15T09:00:00.200Z',
+      cursorId: 'late-cursor',
+      lastRunAt: '2026-01-15T09:00:00.000Z',
     });
+
+    const material = await collectPersonalityExtractionMaterial(db, userId);
+    expect(material?.messageIds).toEqual([
+      'late-included',
+      'late-arrival',
+      'late-cursor',
+      'late-newer',
+    ]);
+
+    // The next round stores the cursor it reached; the late message is not sent again.
+    await storeMaterial(db, userId, {
+      count: 4,
+      cursorAt: '2026-01-15T09:00:05.000Z',
+      cursorId: 'late-newer',
+      lastRunAt: '2026-01-15T09:00:05.100Z',
+    });
+    await expect(collectPersonalityExtractionMaterial(db, userId)).resolves.toBeNull();
   });
 });
 
-describe('isPersonalityMaterialConsumed', () => {
-  /** Stores the metadata a previous revision would carry. */
-  const storeWatermark = async (
-    db: LobeChatDatabase,
-    userId: string,
-    material: Record<string, unknown> | undefined,
-  ) => {
-    await db.delete(userPersonalityProfiles).where(eq(userPersonalityProfiles.userId, userId));
-    await db.insert(userPersonalityProfiles).values({
-      document: {
-        bigFive: { domains: [], facets: [] },
-        conclusion: 'stored',
-        mbti: { dimensions: [], type: 'XXXX' },
-      },
-      metadata: material ? { material } : {},
-      userId,
-      version: 1,
-    });
-  };
-
-  it('lets a first revision run because it has no watermark', async () => {
-    const userId = 'personality-consumed-first';
+describe('hasUnprocessedPersonalityMessages', () => {
+  it('reports a profile that has never read anything as having new material', async () => {
+    const userId = 'personality-unprocessed-first';
     const db = await setupUser(userId);
+    await insertSequence(db, userId, {
+      count: 1,
+      idPrefix: 'up-first',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-unprocessed-first-topic',
+    });
 
-    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(true);
   });
 
-  it('reports a window whose newest message is the stored one as consumed', async () => {
-    const userId = 'personality-consumed-same';
+  it('reports nothing to read when the cursor covers the conversation', async () => {
+    const userId = 'personality-unprocessed-consumed';
     const db = await setupUser(userId);
-    const topicId = 'personality-consumed-topic';
-    await db.insert(topics).values({ id: topicId, title: 'planning', userId });
+    const rows = await insertSequence(db, userId, {
+      count: 3,
+      idPrefix: 'up-done',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-unprocessed-consumed-topic',
+    });
+    await storeMaterial(db, userId, {
+      count: 3,
+      cursorAt: rows[2].createdAt.toISOString(),
+      cursorId: rows[2].id,
+      lastRunAt: new Date('2026-01-15T08:00:10.000Z').toISOString(),
+    });
+
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
+  });
+
+  it('reports a newer message as unprocessed', async () => {
+    const userId = 'personality-unprocessed-newer';
+    const db = await setupUser(userId);
+    const rows = await insertSequence(db, userId, {
+      count: 4,
+      idPrefix: 'up-newer',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId: 'personality-unprocessed-newer-topic',
+    });
+    await storeMaterial(db, userId, {
+      count: 3,
+      cursorAt: rows[2].createdAt.toISOString(),
+      cursorId: rows[2].id,
+      lastRunAt: new Date('2026-01-15T08:00:10.000Z').toISOString(),
+    });
+
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(true);
+  });
+
+  it('ignores eval dialogue, empty rows and other users', async () => {
+    const userId = 'personality-unprocessed-scope';
+    const db = await setupUser(userId);
+    const topicId = 'personality-unprocessed-scope-topic';
+    await storeMaterial(db, userId, {
+      count: 1,
+      cursorAt: '2026-01-15T08:00:00.000Z',
+      cursorId: 'scoped-1',
+      lastRunAt: '2026-01-15T08:00:00.000Z',
+    });
+    await db.insert(topics).values([
+      { id: topicId, title: 'scoped', userId },
+      { id: `${topicId}-eval`, title: 'eval', trigger: 'eval', userId },
+    ]);
     await insertMessages(db, [
       {
-        content: 'one turn',
-        createdAt: new Date('2026-01-15T08:00:00.000Z'),
-        id: 'personality-consumed-1',
+        content: 'eval turn',
+        createdAt: new Date('2026-01-15T09:00:00.000Z'),
+        id: 'scoped-eval',
+        role: 'user',
+        topicId: `${topicId}-eval`,
+        userId,
+      },
+      {
+        content: '   ',
+        createdAt: new Date('2026-01-15T09:00:01.000Z'),
+        id: 'scoped-empty',
         role: 'user',
         topicId,
         userId,
       },
     ]);
-    await storeWatermark(db, userId, {
-      count: 1,
-      newestMessageAt: '2026-01-15T08:00:00.000Z',
-      newestMessageId: 'personality-consumed-1',
-    });
 
-    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(true);
-  });
-
-  it('lets a round run when a newer message arrived after the stored window', async () => {
-    const userId = 'personality-consumed-newer';
-    const db = await setupUser(userId);
-    const topicId = 'personality-consumed-newer-topic';
-    await db.insert(topics).values({ id: topicId, title: 'planning', userId });
-    await insertMessages(db, [
-      {
-        content: 'one turn',
-        createdAt: new Date('2026-01-15T08:00:00.000Z'),
-        id: 'personality-consumed-2',
-        role: 'user',
-        topicId,
-        userId,
-      },
-      {
-        content: 'a later turn',
-        createdAt: new Date('2026-01-16T08:00:00.000Z'),
-        id: 'personality-consumed-3',
-        role: 'user',
-        topicId,
-        userId,
-      },
-    ]);
-    await storeWatermark(db, userId, {
-      count: 1,
-      newestMessageAt: '2026-01-15T08:00:00.000Z',
-      newestMessageId: 'personality-consumed-2',
-    });
-
-    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
-  });
-
-  it('lets a round run when no message can be read at all', async () => {
-    const userId = 'personality-consumed-norows';
-    const db = await setupUser(userId);
-    await storeWatermark(db, userId, {
-      count: 1,
-      newestMessageAt: '2026-01-15T08:00:00.000Z',
-      newestMessageId: 'personality-consumed-missing',
-    });
-
-    await expect(isPersonalityMaterialConsumed(db, userId)).resolves.toBe(false);
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
   });
 });

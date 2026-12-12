@@ -24,6 +24,14 @@ const hasSchema = async (client: PGlite, name: string) =>
     )
   ).rows[0].exists;
 
+const hasIndex = async (client: PGlite, name: string) =>
+  (
+    await client.query<{ exists: boolean }>(
+      'select exists(select 1 from pg_indexes where schemaname = $1 and indexname = $2) as exists',
+      ['public', name],
+    )
+  ).rows[0].exists;
+
 const readJournal = async (folder: string) =>
   JSON.parse(await readFile(path.join(folder, 'meta/_journal.json'), 'utf8'));
 
@@ -70,6 +78,7 @@ describe('isolated fork database migrations', () => {
     expect(await hasSchema(client, 'hardy')).toBe(true);
     expect(await hasTable(client, 'hardy.user_personality_profiles')).toBe(true);
     expect(await hasTable(client, 'public.user_personality_profiles')).toBe(false);
+    expect(await hasIndex(client, 'messages_user_id_created_at_id_idx')).toBe(true);
     expect(await hasTable(client, 'drizzle.__lobehub_fork_migrations')).toBe(true);
 
     const journal = await readJournal(fork);

@@ -234,17 +234,37 @@ const renderIndicator = (indicator: (typeof PERSONALITY_INDICATORS)[number]): st
  */
 export const buildPersonalityIndicatorPrompt = (params: {
   material: string;
+  /**
+   * When set, this is a targeted retry: only these indicator ids are listed and requested, so a
+   * window missing a few judgements does not pay for a second full pass over the set.
+   */
+  missingIndicatorIds?: readonly string[];
   windowId: string;
-}): string =>
-  [
-    `CALL A: judge all ${PERSONALITY_INDICATORS.length} behavioural indicators against window ${params.windowId} now.`,
+}): string => {
+  const requested = params.missingIndicatorIds
+    ? PERSONALITY_INDICATORS.filter((indicator) =>
+        params.missingIndicatorIds?.includes(indicator.id),
+      )
+    : PERSONALITY_INDICATORS;
+  const retry = Boolean(params.missingIndicatorIds);
+  const head = retry
+    ? [
+        `CALL A RETRY: the previous answer for window ${params.windowId} omitted ${requested.length} indicator(s): ${requested.map((indicator) => indicator.id).join(', ')}.`,
+        `Judge only the ${requested.length} indicator(s) listed below against that same window, using the same four-value vocabulary.`,
+      ]
+    : [
+        `CALL A: judge all ${PERSONALITY_INDICATORS.length} behavioural indicators against window ${params.windowId} now.`,
+      ];
+
+  return [
+    ...head,
     `Indicator set version: ${PERSONALITY_INDICATOR_SET.version}`,
-    'Return only `{ "judgements": [...] }`, one entry per indicator listed below, in the same order.',
+    `Return only \`{ "judgements": [...] }\`, one entry per indicator listed below${retry ? ` (${requested.length} entries, no others)` : ', in the same order'}.`,
     'Do not return a score, a band, a trend, an aspect, a domain or a four-letter label; code derives all of those.',
     '',
     '## Indicator set',
     '',
-    PERSONALITY_INDICATORS.map((indicator) => renderIndicator(indicator)).join('\n\n'),
+    requested.map((indicator) => renderIndicator(indicator)).join('\n\n'),
     '',
     '## Window material',
     '',
@@ -252,6 +272,7 @@ export const buildPersonalityIndicatorPrompt = (params: {
     '',
     'Every quotation you return must cite a messageId from the window above; a quotation from another window or from an indicator example is demoted to `pending`.',
   ].join('\n');
+};
 
 export const buildPersonalityMbtiPrompt = (
   previous: UserPersonalityDocument | null,

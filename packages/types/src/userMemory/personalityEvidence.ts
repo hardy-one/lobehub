@@ -34,6 +34,11 @@ export const PERSONALITY_LEDGER_VERSION = 1;
 export const PERSONALITY_LEDGER_WINDOW_LIMIT = 12;
 
 /**
+ * How many rejected-window records the ledger keeps. Same reasoning as the window bound: the
+ * records exist for audit, not as a growing log.
+ */
+export const PERSONALITY_LEDGER_FAILURE_LIMIT = 12;
+/**
  * The four judgement values. There is no fifth and no numeric form of them:
  *
  * - `hit`: the opportunity held and the marker appeared, with a quotation that machine-checked
@@ -128,6 +133,37 @@ export interface PersonalityLedgerWindow {
   windowId: string;
 }
 
+/** Why one window's answer could not become a ledger window. */
+export type PersonalityLedgerWindowFailureKind =
+  /** The answer did not name every indicator of the set exactly once. */
+  | 'indicator-coverage'
+  /** The call failed, or its answer did not parse against the judgement schema. */
+  | 'judgement-rejected';
+
+/**
+ * One window this round could not use.
+ *
+ * It is deliberately not a `PersonalityLedgerWindow`: a rejected window has no entries, so it can
+ * never enter a hit-rate denominator and is never mistaken for a window whose opportunities did
+ * not hold (`n/a`). The record exists so the rejection stays auditable in the persisted ledger
+ * instead of disappearing with the run that hit it.
+ */
+export interface PersonalityLedgerWindowFailure {
+  /** Model answers spent on this window before it was given up. */
+  attempts: number;
+  /** When the window was given up, ISO 8601. */
+  collectedAt: string;
+  /** Indicator ids the answer named more than once. */
+  duplicateIndicators: string[];
+  kind: PersonalityLedgerWindowFailureKind;
+  /** Indicator ids the answer never named; empty when the whole answer was unusable. */
+  missingIndicators: string[];
+  /** Human-readable reason, kept verbatim in the run log and the history row. */
+  reason: string;
+  /** Indicator ids the answer named that the set does not contain. */
+  unknownIndicators: string[];
+  windowId: string;
+}
 /** Counts of one indicator after its window was folded away. */
 export interface PersonalityLedgerRollupEntry {
   firstSeenAt: string;
@@ -169,6 +205,12 @@ export interface PersonalityFrozenFacet {
  * those are derived on demand so that a stored value can never become the next round's input.
  */
 export interface PersonalityEvidenceLedger {
+  /**
+   * Windows whose judgement was rejected, oldest first. A failed window has no entries, so it can
+   * neither enter nor shrink a hit-rate denominator; the record keeps the rejection auditable, and
+   * a later successful judgement of the same window drops it. Derivation never reads this list.
+   */
+  failures?: PersonalityLedgerWindowFailure[];
   frozen?: Partial<Record<PersonalityBigFiveFacet, PersonalityFrozenFacet>>;
   indicatorSetVersion: string;
   /**

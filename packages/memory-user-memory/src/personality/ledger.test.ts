@@ -2,6 +2,7 @@ import type {
   PersonalityEvidenceLedger,
   PersonalityIndicatorCode,
   PersonalityIndicatorJudgement,
+  PersonalityLedgerWindowFailure,
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
@@ -9,9 +10,12 @@ import { PERSONALITY_INDICATOR_IDS } from './indicators';
 import type { PersonalityIndicatorJudgementDraft } from './ledger';
 import {
   appendLedgerWindow,
+  appendLedgerWindowFailures,
   buildIndicatorJudgement,
   buildLedgerWindow,
+  checkIndicatorCoverage,
   emptyPersonalityEvidenceLedger,
+  isIndicatorCoverageComplete,
   isLedgerVersionCompatible,
   normalizePersonalityQuoteText,
   PERSONALITY_QUOTE_STORAGE_LIMIT,
@@ -402,5 +406,116 @@ describe('ledger storage', () => {
       }),
     ).toBe(false);
     expect(isLedgerVersionCompatible(null)).toBe(false);
+  });
+});
+
+describe('rejected windows', () => {
+  const failure = (
+    windowId: string,
+    overrides: Partial<PersonalityLedgerWindowFailure> = {},
+  ): PersonalityLedgerWindowFailure => ({
+    attempts: 1,
+    collectedAt,
+    duplicateIndicators: [],
+    kind: 'indicator-coverage',
+    missingIndicators: ['N3-c'],
+    reason: `Window ${windowId} did not cover the indicator set exactly once; missing: [N3-c].`,
+    unknownIndicators: [],
+    windowId,
+    ...overrides,
+  });
+
+  it('reports which indicators an answer missed, repeated or invented', () => {
+    expect(checkIndicatorCoverage(fullDrafts())).toEqual({
+      duplicates: [],
+      missing: [],
+      unknown: [],
+    });
+    expect(
+      checkIndicatorCoverage(fullDrafts().filter((item) => item.indicatorId !== 'N3-c')),
+    ).toEqual({ duplicates: [], missing: ['N3-c'], unknown: [] });
+    expect(
+      checkIndicatorCoverage([
+        ...fullDrafts(),
+        { code: 'n/a', indicatorId: 'C4-a', rationale: 'twice' },
+      ]),
+    ).toEqual({ duplicates: ['C4-a'], missing: [], unknown: [] });
+    expect(
+      checkIndicatorCoverage([
+        ...fullDrafts().filter((item) => item.indicatorId !== 'C4-a'),
+        { code: 'n/a', indicatorId: 'C4-z', rationale: 'unknown' },
+      ]),
+    ).toEqual({ duplicates: [], missing: ['C4-a'], unknown: ['C4-z'] });
+
+    expect(isIndicatorCoverageComplete({ duplicates: [], missing: [], unknown: [] })).toBe(true);
+    expect(isIndicatorCoverageComplete({ duplicates: ['C4-a'], missing: [], unknown: [] })).toBe(
+      false,
+    );
+    expect(isIndicatorCoverageComplete({ duplicates: [], missing: ['N3-c'], unknown: [] })).toBe(
+      false,
+    );
+  });
+
+  it('keeps a rejected window out of the windows and drops its record once it lands', () => {
+    const rejected = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [failure('w-2')]);
+
+    expect(rejected.windows).toHaveLength(0);
+    expect(rejected.failures?.map((item) => item.windowId)).toEqual(['w-2']);
+
+    const landed = appendLedgerWindow(
+      rejected,
+      buildLedgerWindow({
+        collectedAt: '2026-12-07T09:00:00.000Z',
+        drafts: fullDrafts(),
+        window: windowOf({ windowId: 'w-2' }),
+      }),
+    );
+
+    expect(landed.failures).toBeUndefined();
+    expect(landed.windows).toHaveLength(1);
+  });
+
+  it('bounds the rejection records the same way as the windows', () => {
+    const ledger = appendLedgerWindowFailures(
+      emptyPersonalityEvidenceLedger(),
+      Array.from({ length: 5 }, (_, index) =>
+        failure(`w-${index}`, { collectedAt: `2026-12-06T09:0${index}:00.000Z` }),
+      ),
+      { failureLimit: 2 },
+    );
+
+    expect(ledger.failures?.map((item) => item.windowId)).toEqual(['w-3', 'w-4']);
+  });
+
+  it('reads rejection records back and drops malformed ones', () => {
+    const ledger = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [
+      failure('w-2', {
+        attempts: 2,
+        duplicateIndicators: ['C4-a'],
+        kind: 'judgement-rejected',
+        missingIndicators: [],
+        unknownIndicators: ['C4-z'],
+      }),
+    ]);
+    const stored = {
+      ...ledger,
+      failures: [...(ledger.failures ?? []), { windowId: 'w-3' }, 'nope'],
+    };
+
+    const read = readPersonalityEvidenceLedger(stored);
+
+    expect(read?.failures).toEqual([
+      {
+        attempts: 2,
+        collectedAt,
+        duplicateIndicators: ['C4-a'],
+        kind: 'judgement-rejected',
+        missingIndicators: [],
+        reason: failure('w-2').reason,
+        unknownIndicators: ['C4-z'],
+        windowId: 'w-2',
+      },
+    ]);
+    expect(read?.windows).toHaveLength(0);
   });
 });

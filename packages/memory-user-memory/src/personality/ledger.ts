@@ -7,10 +7,12 @@ import type {
   PersonalityIndicatorPolarity,
   PersonalityLedgerRollupEntry,
   PersonalityLedgerWindow,
+  PersonalityLedgerWindowFailure,
   PersonalityQuoteCheck,
 } from '@lobechat/types';
 import {
   PERSONALITY_INDICATOR_SET_VERSION,
+  PERSONALITY_LEDGER_FAILURE_LIMIT,
   PERSONALITY_LEDGER_VERSION,
   PERSONALITY_LEDGER_WINDOW_LIMIT,
 } from '@lobechat/types';
@@ -183,6 +185,39 @@ export const buildIndicatorJudgement = (params: {
   };
 };
 
+/** Which indicator ids one window answer failed to cover exactly once. */
+export interface IndicatorCoverageCheck {
+  duplicates: string[];
+  missing: string[];
+  unknown: string[];
+}
+
+/**
+ * Checks that an answer names every indicator of the set exactly once. Kept separate from
+ * `buildLedgerWindow` so a caller can tell which ids are missing (to ask for them again) before it
+ * decides whether the window is usable at all.
+ */
+export const checkIndicatorCoverage = (
+  drafts: readonly PersonalityIndicatorJudgementDraft[],
+): IndicatorCoverageCheck => {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+
+  for (const draft of drafts) {
+    if (seen.has(draft.indicatorId)) duplicates.push(draft.indicatorId);
+    seen.add(draft.indicatorId);
+  }
+
+  return {
+    duplicates,
+    missing: PERSONALITY_INDICATOR_IDS.filter((id) => !seen.has(id)),
+    unknown: [...seen].filter((id) => !PERSONALITY_INDICATOR_BY_ID.has(id)),
+  };
+};
+
+export const isIndicatorCoverageComplete = (check: IndicatorCoverageCheck): boolean =>
+  check.duplicates.length === 0 && check.missing.length === 0 && check.unknown.length === 0;
+
 /**
  * Turns one window's drafts into a ledger window.
  *
@@ -199,22 +234,13 @@ export const buildLedgerWindow = (params: {
   roundMessages?: readonly PersonalityMaterialMessage[];
   window: PersonalityWindow;
 }): PersonalityLedgerWindow => {
-  const seen = new Set<string>();
-  const duplicates: string[] = [];
-
-  for (const draft of params.drafts) {
-    if (seen.has(draft.indicatorId)) duplicates.push(draft.indicatorId);
-    seen.add(draft.indicatorId);
-  }
-
-  const unknown = [...seen].filter((id) => !PERSONALITY_INDICATOR_BY_ID.has(id));
-  const missing = PERSONALITY_INDICATOR_IDS.filter((id) => !seen.has(id));
-  if (unknown.length > 0 || missing.length > 0 || duplicates.length > 0) {
+  const coverage = checkIndicatorCoverage(params.drafts);
+  if (!isIndicatorCoverageComplete(coverage)) {
     throw new RangeError(
       `Personality window judgements must cover each of the ${PERSONALITY_INDICATOR_IDS.length} ` +
-        `indicators exactly once; duplicate: [${duplicates.join(', ')}], unknown: [${unknown.join(
-          ', ',
-        )}], missing: [${missing.join(', ')}].`,
+        `indicators exactly once; duplicate: [${coverage.duplicates.join(', ')}], unknown: [${[
+          ...coverage.unknown,
+        ].join(', ')}], missing: [${coverage.missing.join(', ')}].`,
     );
   }
 
@@ -319,12 +345,42 @@ export const appendLedgerWindow = (
     for (const entry of item.entries) addToRollup(rollup, entry);
   }
 
+  // A window judged successfully is no longer a rejected one: its own failure record has to go,
+  // otherwise the audit would keep claiming a window the ledger now holds judgements for.
+  const { failures: previousFailures, ...rest } = ledger;
+  const failures = previousFailures?.filter((item) => item.windowId !== window.windowId);
   return {
-    ...ledger,
+    ...rest,
+    ...(failures && failures.length > 0 ? { failures } : {}),
     indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
     rollup,
     windows,
   };
+};
+
+/**
+ * Records the windows whose judgement was rejected this round.
+ *
+ * A failure record is audit metadata only: it holds no judgement, so it can never enter a facet's
+ * counts or a hit-rate denominator, and it can never be mistaken for a window whose opportunities
+ * did not hold (`n/a`). A record for a window already listed is replaced; a window that is judged
+ * successfully later loses its record in `appendLedgerWindow`.
+ */
+export const appendLedgerWindowFailures = (
+  ledger: PersonalityEvidenceLedger,
+  failures: readonly PersonalityLedgerWindowFailure[],
+  options: { failureLimit?: number } = {},
+): PersonalityEvidenceLedger => {
+  if (failures.length === 0) return ledger;
+
+  const limit = options.failureLimit ?? PERSONALITY_LEDGER_FAILURE_LIMIT;
+  const replaced = new Set(failures.map((item) => item.windowId));
+  const merged = [
+    ...(ledger.failures ?? []).filter((item) => !replaced.has(item.windowId)),
+    ...failures,
+  ].sort((a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt));
+
+  return { ...ledger, failures: merged.slice(-limit) };
 };
 
 /** Whether the round may extend the stored ledger under its current reading contract. */
@@ -398,6 +454,33 @@ const readEntry = (value: unknown, windowId: string): null | PersonalityIndicato
   };
 };
 
+const readIndicatorIds = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
+const readWindowFailure = (value: unknown): null | PersonalityLedgerWindowFailure => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const windowId = readString(source.windowId);
+  const collectedAt = readString(source.collectedAt);
+  const reason = readString(source.reason);
+  if (!windowId || !collectedAt || !reason) return null;
+
+  return {
+    attempts:
+      typeof source.attempts === 'number' &&
+      Number.isFinite(source.attempts) &&
+      source.attempts >= 1
+        ? Math.floor(source.attempts)
+        : 1,
+    collectedAt,
+    duplicateIndicators: readIndicatorIds(source.duplicateIndicators),
+    kind: source.kind === 'judgement-rejected' ? 'judgement-rejected' : 'indicator-coverage',
+    missingIndicators: readIndicatorIds(source.missingIndicators),
+    reason,
+    unknownIndicators: readIndicatorIds(source.unknownIndicators),
+    windowId,
+  };
+};
 /**
  * Reads `metadata.evidenceLedger` defensively: it is a JSONB column, so a row written by another
  * build, or hand-edited, must not break a round or a page. Unknown indicator ids, malformed entries
@@ -498,8 +581,14 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
       };
     }
   }
+  const failures = Array.isArray(source.failures)
+    ? source.failures
+        .map((item) => readWindowFailure(item))
+        .filter((item): item is PersonalityLedgerWindowFailure => item !== null)
+    : [];
 
   return {
+    ...(failures.length > 0 ? { failures } : {}),
     ...(Object.keys(frozen).length > 0 ? { frozen } : {}),
     indicatorSetVersion:
       readString(source.indicatorSetVersion) ?? PERSONALITY_INDICATOR_SET_VERSION,

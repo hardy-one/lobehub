@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { deriveFacetObservation } from '../personality/derive';
 import { PERSONALITY_INDICATOR_IDS } from '../personality/indicators';
 import type { PersonalityMaterialMessage } from '../personality/windows';
 import {
@@ -8,6 +9,7 @@ import {
   personalityPrompt,
 } from '../prompts/layers/personality';
 import { UserPersonalityDocumentSchema } from '../schemas/personality';
+import { PERSONALITY_INDICATOR_WINDOW_RECOVERY } from './personality';
 import {
   allContent,
   capturedAt,
@@ -467,5 +469,363 @@ describe('MBTI path (unchanged)', () => {
     expect(sourceIds[0] as string).toBeTruthy();
     expect(DIMENSION_LEANS.EI).toBe('I');
     expect(windowMessage.role).toBe('user');
+  });
+});
+
+describe('window-level failure isolation', () => {
+  const twoWindowRound = () => {
+    const messages = makeMessages(30);
+
+    return {
+      material: {
+        ...roundMaterial,
+        messageIds: messages.map((message) => message.id),
+        messages,
+        sourceIds: ['source_multi', ...sourceIds],
+      },
+      messages,
+    };
+  };
+
+  const indicatorCalls = (calls: Array<{ schema?: { name?: string } }>) =>
+    calls.filter((call) => call.schema?.name === 'personality_indicators');
+
+  it('exposes the recovery defaults: enabled, one targeted retry', () => {
+    expect(PERSONALITY_INDICATOR_WINDOW_RECOVERY).toEqual({ enabled: true, retries: 1 });
+  });
+
+  it('rejects only the window that omitted an indicator and keeps the round fresh', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    const { runtime, calls } = createRuntime({
+      indicators: () => {
+        call += 1;
+        return call === 2 ? indicatorsOutput({ omit: ['N3-c'] }) : indicatorsOutput();
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime, {
+      indicatorWindowRecovery: { enabled: false },
+    }).structuredCall({ material });
+
+    // One answer per window and no retry beyond them: the switch really disables the recovery.
+    expect(indicatorCalls(calls)).toHaveLength(2);
+    expect(result.sources).toEqual({ bigFive: 'fresh', mbti: 'fresh' });
+    expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
+
+    const failure = result.indicatorWindows.failed[0];
+    expect(failure).toMatchObject({
+      attempts: 1,
+      duplicateIndicators: [],
+      kind: 'indicator-coverage',
+      missingIndicators: ['N3-c'],
+      unknownIndicators: [],
+    });
+    expect(failure?.windowId).toBeTruthy();
+    expect(failure?.reason).toContain('missing: [N3-c]');
+
+    // The landed window is in the ledger; the rejected one exists only as a failure record.
+    expect(result.ledger.windows).toHaveLength(1);
+    expect(result.ledger.windows[0]?.windowId).not.toBe(failure?.windowId);
+    expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
+    expect(result.ledger.failures).toEqual([failure]);
+    expect(
+      result.ledger.windows
+        .flatMap((window) => window.entries)
+        .some((entry) => entry.windowId === failure?.windowId),
+    ).toBe(false);
+    expect(result.reasoning).toContain('1/2 judged, 1 rejected');
+  });
+
+  it('rejects a window that repeated an indicator without spending a retry', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    let repeatedCount = 0;
+    const { runtime, calls } = createRuntime({
+      indicators: () => {
+        call += 1;
+        if (call !== 2) return indicatorsOutput();
+        const output = indicatorsOutput();
+        const repeated = output.judgements.find((item) => item.indicatorId === 'N3-c');
+        output.judgements.push({ ...(repeated as (typeof output.judgements)[number]) });
+        repeatedCount = output.judgements.length;
+        return output;
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({ material });
+
+    expect(repeatedCount).toBe(PERSONALITY_INDICATOR_IDS.length + 1);
+    // A duplicate cannot be repaired by asking for missing ids, so no retry is spent on it.
+    expect(indicatorCalls(calls)).toHaveLength(2);
+    expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
+    expect(result.indicatorWindows.failed[0]).toMatchObject({
+      attempts: 1,
+      duplicateIndicators: ['N3-c'],
+      kind: 'indicator-coverage',
+      missingIndicators: [],
+    });
+    expect(result.indicatorWindows.failed[0]?.reason).toContain('duplicate: [N3-c]');
+    expect(result.ledger.windows).toHaveLength(1);
+    expect(result.ledger.failures).toHaveLength(1);
+  });
+
+  it('records the window only after the targeted retry also misses', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    const { runtime, calls } = createRuntime({
+      indicators: () => {
+        call += 1;
+        return call === 1 ? indicatorsOutput() : indicatorsOutput({ omit: ['N3-c'] });
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({ material });
+
+    const retried = indicatorCalls(calls);
+    expect(retried).toHaveLength(3);
+    expect(userContent(retried[2] as (typeof retried)[number])).toContain('CALL A RETRY');
+    expect(userContent(retried[2] as (typeof retried)[number])).toContain('### N3-c ');
+    expect(userContent(retried[2] as (typeof retried)[number])).not.toContain('### C4-a ');
+
+    expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
+    expect(result.indicatorWindows.failed[0]).toMatchObject({
+      attempts: 2,
+      kind: 'indicator-coverage',
+      missingIndicators: ['N3-c'],
+    });
+    expect(result.indicatorWindows.failed[0]?.reason).toContain('after 2 attempt(s)');
+  });
+
+  it('lands the window when the targeted retry answers the missing indicator', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    const { runtime, calls } = createRuntime({
+      indicators: () => {
+        call += 1;
+        if (call === 2) return indicatorsOutput({ omit: ['N3-c'] });
+        if (call === 3) {
+          const full = indicatorsOutput();
+          return {
+            judgements: full.judgements.filter((item) => item.indicatorId === 'N3-c'),
+          };
+        }
+        return indicatorsOutput();
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({ material });
+
+    const retried = indicatorCalls(calls);
+    expect(retried).toHaveLength(3);
+    expect(userContent(retried[2] as (typeof retried)[number])).toContain('CALL A RETRY');
+    expect(userContent(retried[2] as (typeof retried)[number])).toContain('### N3-c ');
+    expect(userContent(retried[2] as (typeof retried)[number])).not.toContain('### C4-a ');
+
+    expect(result.indicatorWindows).toEqual({
+      failed: [],
+      status: 'complete',
+      succeeded: 2,
+      total: 2,
+    });
+    expect(result.ledger.windows).toHaveLength(2);
+    expect(result.ledger.failures).toBeUndefined();
+    expect(
+      result.ledger.windows.every(
+        (window) => window.entries.length === PERSONALITY_INDICATOR_IDS.length,
+      ),
+    ).toBe(true);
+    expect(
+      result.ledger.windows[1]?.entries.find((entry) => entry.indicatorId === 'N3-c'),
+    ).toMatchObject({ code: 'n/a' });
+  });
+
+  it('records a window whose call failed outright and still judges the other one', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    const { runtime } = createRuntime({
+      indicators: () => {
+        call += 1;
+        if (call === 2) throw new Error('upstream 500 while judging the window');
+        return indicatorsOutput();
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime).structuredCall({ material });
+
+    expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
+    expect(result.indicatorWindows.failed[0]).toMatchObject({
+      attempts: 1,
+      kind: 'judgement-rejected',
+    });
+    expect(result.indicatorWindows.failed[0]?.reason).toContain('upstream 500');
+    expect(result.ledger.windows).toHaveLength(1);
+  });
+
+  it('keeps a rejected window out of the denominator and apart from an all-n/a ledger', async () => {
+    const { material, messages } = twoWindowRound();
+    const first = messages[0] as PersonalityMaterialMessage;
+    const hit = indicatorsOutput({
+      code: (id) => (id === 'C4-a' ? 'hit' : 'n/a'),
+      // A hit has to quote the message it cites; the window text is this fixture's own material.
+      quote: (id) => (id === 'C4-a' ? { messageId: first.id, quote: first.content } : undefined),
+    });
+    let failedCall = 0;
+    const failed = await extractorFor(
+      createRuntime({
+        indicators: () => {
+          failedCall += 1;
+          return failedCall === 1 ? hit : indicatorsOutput({ omit: ['N3-c'] });
+        },
+        mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+      }).runtime,
+      { indicatorWindowRecovery: { enabled: false } },
+    ).structuredCall({ material });
+
+    const control = await extractorFor(
+      createRuntime({
+        indicators: () => hit,
+        mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+      }).runtime,
+    ).structuredCall({
+      // The same messages the first window of the failed round judged.
+      material: {
+        ...material,
+        messageIds: messages.slice(0, 25).map((message) => message.id),
+        messages: messages.slice(0, 25),
+      },
+    });
+
+    const allNA = await extractorFor(
+      createRuntime({
+        indicators: () => indicatorsOutput(),
+        mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+      }).runtime,
+    ).structuredCall({ material });
+
+    const failedObs = deriveFacetObservation(failed.ledger, 'C4');
+    const controlObs = deriveFacetObservation(control.ledger, 'C4');
+    const allNAObs = deriveFacetObservation(allNA.ledger, 'C4');
+
+    expect(failed.indicatorWindows.status).toBe('partial');
+    expect(allNA.indicatorWindows).toEqual({
+      failed: [],
+      status: 'complete',
+      succeeded: 2,
+      total: 2,
+    });
+    // A rejected window contributes no decision and no `n/a`; the denominator is the landed window.
+    expect(failedObs.hit).toBe(1);
+    expect(failedObs.n).toBe(controlObs.n);
+    expect(failedObs.hit).toBe(controlObs.hit);
+    expect(failedObs.miss).toBe(controlObs.miss);
+    expect(failedObs.nA).toBe(controlObs.nA);
+    // An all-`n/a` round has twice the `n/a` count for the same facet and no rejection record, so
+    // "this window failed" never reads as "the opportunity did not hold".
+    expect(allNAObs.n).toBe(0);
+    expect(allNAObs.nA).toBeGreaterThan(failedObs.nA);
+    expect(allNA.ledger.failures).toBeUndefined();
+    expect(failed.ledger.failures).toHaveLength(1);
+  });
+
+  it('keeps 9 of 10 windows when only one of them is short', async () => {
+    const messages: PersonalityMaterialMessage[] = Array.from({ length: 200 }, (_, index) => ({
+      content: `Message ${index} records the release checklist and the decision it settled.`,
+      createdAt: new Date(Date.UTC(2026, 11, 6, 8, 0, index)),
+      // One source per message keeps every window at exactly the nominal size.
+      id: `msg_${String(index).padStart(4, '0')}_x`,
+      role: 'user',
+      sourceId: `source_ten_${index}`,
+    }));
+    const material = {
+      ...roundMaterial,
+      messageIds: [...messageIds, ...messages.map((message) => message.id)],
+      messages,
+      sourceIds: [...sourceIds, ...messages.map((message) => message.sourceId as string)],
+    };
+    let call = 0;
+    const { runtime } = createRuntime({
+      indicators: () => {
+        call += 1;
+        // The fourth window answers 99 of 100; the other nine answer the whole set.
+        return call === 4 ? indicatorsOutput({ omit: ['N3-c'] }) : indicatorsOutput();
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime, {
+      indicatorWindowRecovery: { enabled: false },
+    }).structuredCall({ material });
+
+    expect(result.indicatorWindows.status).toBe('partial');
+    expect(result.indicatorWindows.succeeded).toBe(9);
+    expect(result.indicatorWindows.total).toBe(10);
+    expect(result.indicatorWindows.failed).toHaveLength(1);
+    expect(result.indicatorWindows.failed[0]).toMatchObject({
+      kind: 'indicator-coverage',
+      missingIndicators: ['N3-c'],
+    });
+    expect(result.indicatorWindows.failed[0]?.reason).toContain('missing: [N3-c]');
+    expect(result.ledger.windows).toHaveLength(9);
+    expect(result.ledger.failures).toHaveLength(1);
+    expect(result.indicatorWindows.failed[0]?.windowId).not.toBe(
+      result.ledger.windows[0]?.windowId,
+    );
+    expect(result.reasoning).toContain('9/10 judged, 1 rejected');
+  });
+  it('carries the previous ledger over when every window failed, keeping the rejection visible', async () => {
+    const { material, messages } = twoWindowRound();
+    const first = messages[0] as PersonalityMaterialMessage;
+    const hit = indicatorsOutput({
+      code: (id) => (id === 'C4-a' ? 'hit' : 'n/a'),
+      quote: (id) => (id === 'C4-a' ? { messageId: first.id, quote: first.content } : undefined),
+    });
+    const settled = await extractorFor(
+      createRuntime({
+        indicators: () => hit,
+        mbti: () => dimensionsOutput({ messageId: first.id }),
+      }).runtime,
+    ).structuredCall({ material });
+
+    const allFailed = await extractorFor(
+      createRuntime({
+        indicators: () => indicatorsOutput({ omit: ['N3-c'] }),
+        mbti: () => dimensionsOutput({ messageId: first.id }),
+      }).runtime,
+      { indicatorWindowRecovery: { enabled: false } },
+    ).structuredCall({
+      material,
+      previousLedger: settled.ledger,
+      previousProfile: settled.document,
+    });
+
+    // Nothing landed, so the half carries over instead of being written as an empty measurement.
+    expect(allFailed.sources.bigFive).toBe('carried-over');
+    expect(allFailed.indicatorWindows).toMatchObject({ status: 'failed', succeeded: 0, total: 2 });
+    expect(allFailed.indicatorWindows.failed).toHaveLength(2);
+    expect(allFailed.ledger.windows).toEqual(settled.ledger.windows);
+    expect(allFailed.ledger.failures).toHaveLength(2);
+    expect(allFailed.reasoning).toContain('0/2 judged, 2 rejected');
+
+    // The facet keeps its previous reading; a failed window is not an `n/a` judgement.
+    const settledObs = deriveFacetObservation(settled.ledger, 'C4');
+    const carriedObs = deriveFacetObservation(allFailed.ledger, 'C4');
+    expect(carriedObs.hit).toBe(settledObs.hit);
+    expect(carriedObs.nA).toBe(settledObs.nA);
+    expect(carriedObs.n).toBe(settledObs.n);
+
+    const allNA = await extractorFor(
+      createRuntime({
+        indicators: () => indicatorsOutput(),
+        mbti: () => dimensionsOutput({ messageId: first.id }),
+      }).runtime,
+    ).structuredCall({ material });
+    expect(deriveFacetObservation(allNA.ledger, 'C4').nA).toBeGreaterThan(carriedObs.nA);
+    expect(allNA.ledger.failures).toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import type {
   PersonalityDimensionTrend,
   PersonalityEvidenceLedger,
   PersonalityFacetTier,
+  PersonalityLedgerWindowFailure,
   PersonalityMbtiType,
   UserPersonalityDimensionJudgement,
   UserPersonalityDocument,
@@ -25,10 +26,22 @@ import {
 import { deriveFacetObservations } from '../personality/derive';
 import {
   appendLedgerWindow,
+  appendLedgerWindowFailures,
   buildLedgerWindow,
+  checkIndicatorCoverage,
   emptyPersonalityEvidenceLedger,
+  isIndicatorCoverageComplete,
   isLedgerVersionCompatible,
 } from '../personality/ledger';
+import {
+  buildWindowFailure,
+  describeCoverage,
+  type IndicatorDraft,
+  type IndicatorMeasurementOutcome,
+  mergeMissingIndicatorDrafts,
+  type PersonalityIndicatorRoundSummary,
+  type WindowJudgementResult,
+} from '../personality/windowJudgement';
 import {
   buildPersonalityWindows,
   formatPersonalityWindowMaterial,
@@ -68,6 +81,8 @@ import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } f
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
 
+export type { PersonalityIndicatorRoundSummary } from '../personality/windowJudgement';
+
 const indicatorGenerateObjectSchema = buildGenerateObjectSchema(indicatorJudgementStepSchema, {
   description: `Call A four-value indicator judgements (${PERSONALITY_INDICATOR_SET_VERSION})`,
   name: 'personality_indicators',
@@ -94,6 +109,19 @@ export interface PersonalityExtractionSources {
 /** How many quotations one facet hands to call C; the conclusion reads patterns, not evidence lists. */
 const CONCLUSION_QUOTES_PER_FACET = 3;
 
+/**
+ * How a window whose answer did not cover the indicator set is retried.
+ *
+ * The retry is targeted: it asks only for the indicators still missing, so a window that answered 99
+ * of 100 does not pay for a second full pass. `retries: 0` (or `enabled: false`) turns it off. The
+ * override is `PersonalityExtractorConfig.indicatorWindowRecovery`; the defaults are the values the
+ * LOBE-569 measurement prescribed.
+ */
+export const PERSONALITY_INDICATOR_WINDOW_RECOVERY = {
+  enabled: true,
+  retries: 1,
+} as const;
+
 export interface PersonalityExtractionOutcome {
   /**
    * `metadata.confirmation` for the next round: the quotation fingerprints counted per dimension.
@@ -108,6 +136,11 @@ export interface PersonalityExtractionOutcome {
     lean: string;
   }>;
   document: UserPersonalityDocument;
+  /**
+   * How this round's window judgements ended: successful windows, rejected windows and their
+   * reasons. A rejected window is never in `ledger.windows` and never an `n/a` judgement.
+   */
+  indicatorWindows: PersonalityIndicatorRoundSummary;
   /** `true` when at least three dimensions stayed `X`; the service must not persist such a round. */
   insufficientDimensions: boolean;
   /**
@@ -139,6 +172,11 @@ export interface PersonalityExtractorConfig extends BaseMemoryExtractorConfig {
   conclusionModel?: string;
   /** Runtime that serves the conclusion call. Falls back to `modelRuntime`. */
   conclusionModelRuntime?: ModelRuntime;
+  /**
+   * Overrides `PERSONALITY_INDICATOR_WINDOW_RECOVERY`: whether a window that omitted indicators is
+   * asked again for just those ids, and how many times. Defaults to enabled with one retry.
+   */
+  indicatorWindowRecovery?: { enabled?: boolean; retries?: number };
 }
 
 /** The material fields a round reads. */
@@ -213,11 +251,6 @@ interface MeasuredDimension {
 type MeasurementOutcome<T> = { data: T; ok: true } | { ok: false; reason: string };
 
 type PersonalityDocumentBase = Omit<UserPersonalityDocument, 'conclusion'>;
-
-interface JudgedWindow {
-  drafts: ReturnType<typeof toIndicatorJudgementDrafts>;
-  window: PersonalityWindow;
-}
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -605,12 +638,24 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   private readonly conclusionRuntime: ModelRuntime;
   /** Calls A and B: the measurement model and runtime the round was constructed with. */
   private readonly measurementTarget: { model: string; runtime: ModelRuntime };
+  /** Targeted retries for a window whose answer omitted indicators; see the exported default. */
+  private readonly windowRecovery: { enabled: boolean; retries: number };
 
   constructor(config: PersonalityExtractorConfig) {
     super(config);
     this.measurementTarget = { model: config.model, runtime: config.modelRuntime };
     this.conclusionModel = config.conclusionModel || config.model;
     this.conclusionRuntime = config.conclusionModelRuntime ?? config.modelRuntime;
+    this.windowRecovery = {
+      enabled:
+        config.indicatorWindowRecovery?.enabled ?? PERSONALITY_INDICATOR_WINDOW_RECOVERY.enabled,
+      retries: Math.max(
+        0,
+        Math.floor(
+          config.indicatorWindowRecovery?.retries ?? PERSONALITY_INDICATOR_WINDOW_RECOVERY.retries,
+        ),
+      ),
+    };
   }
 
   protected getPrompt(): string {
@@ -695,15 +740,20 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     ];
   }
 
-  /** Judges every indicator of one window. Throws when the window's answer cannot be used. */
+  /**
+   * Judges every indicator of one window (or only the missing ones on a targeted retry). Throws
+   * when the call fails or the answer does not parse; the caller turns that into a failure record.
+   */
   private async judgeWindow(
     window: PersonalityWindow,
     options: PersonalityExtractorOptions,
-  ): Promise<JudgedWindow> {
+    missingIndicatorIds?: readonly string[],
+  ): Promise<IndicatorDraft[]> {
     const messages = this.measurementMessages(
       options,
       buildPersonalityIndicatorPrompt({
         material: formatPersonalityWindowMaterial(window.messages),
+        ...(missingIndicatorIds ? { missingIndicatorIds } : {}),
         windowId: window.windowId,
       }),
     );
@@ -720,51 +770,181 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       this.model,
     );
 
-    return { drafts: toIndicatorJudgementDrafts(parsed), window };
+    return toIndicatorJudgementDrafts(parsed);
+  }
+
+  /**
+   * Judges one window and retries only the indicators a first answer omitted.
+   *
+   * Failure is contained here on purpose: a malformed answer becomes a
+   * `PersonalityLedgerWindowFailure` with the ids that proved it, never an exception out of the
+   * loop, so one broken window cannot discard the other windows' judgements. A duplicate or unknown
+   * id is not retried — a retry asks only for missing ids, which cannot repair a set that named an
+   * indicator twice.
+   */
+  private async judgeWindowWithRecovery(params: {
+    collectedAt: string;
+    options: PersonalityExtractorOptions;
+    window: PersonalityWindow;
+  }): Promise<WindowJudgementResult> {
+    const { collectedAt, options, window } = params;
+    let attempts = 0;
+    let drafts: IndicatorDraft[];
+
+    try {
+      attempts += 1;
+      drafts = await this.judgeWindow(window, options);
+    } catch (error) {
+      return {
+        failure: buildWindowFailure({
+          attempts,
+          collectedAt,
+          kind: 'judgement-rejected',
+          reason: errorMessage(error),
+          windowId: window.windowId,
+        }),
+      };
+    }
+
+    let coverage = checkIndicatorCoverage(drafts);
+    for (
+      let retries = 0;
+      this.windowRecovery.enabled &&
+      retries < this.windowRecovery.retries &&
+      coverage.missing.length > 0 &&
+      coverage.duplicates.length === 0 &&
+      coverage.unknown.length === 0;
+      retries += 1
+    ) {
+      const requested = coverage.missing;
+      try {
+        attempts += 1;
+        const topUp = await this.judgeWindow(window, options, requested);
+        drafts = mergeMissingIndicatorDrafts(drafts, topUp);
+      } catch (error) {
+        return {
+          failure: buildWindowFailure({
+            attempts,
+            collectedAt,
+            coverage,
+            kind: 'judgement-rejected',
+            reason: `targeted retry for [${requested.join(', ')}] failed: ${errorMessage(error)}`,
+            windowId: window.windowId,
+          }),
+        };
+      }
+      coverage = checkIndicatorCoverage(drafts);
+    }
+
+    if (!isIndicatorCoverageComplete(coverage)) {
+      return {
+        failure: buildWindowFailure({
+          attempts,
+          collectedAt,
+          coverage,
+          kind: 'indicator-coverage',
+          reason: describeCoverage(window.windowId, coverage, attempts),
+          windowId: window.windowId,
+        }),
+      };
+    }
+
+    return { drafts, window };
   }
 
   private async measureIndicators(params: {
     material: PersonalityExtractionMaterial;
     options: PersonalityExtractorOptions;
     previousLedger: null | undefined | PersonalityEvidenceLedger;
-  }): Promise<MeasurementOutcome<PersonalityEvidenceLedger>> {
+  }): Promise<IndicatorMeasurementOutcome> {
     const messages = params.material.messages ?? [];
+    const collectedAt = (params.material.capturedAt ?? new Date()).toISOString();
+    const base = isLedgerVersionCompatible(params.previousLedger)
+      ? (params.previousLedger as PersonalityEvidenceLedger)
+      : emptyPersonalityEvidenceLedger();
+    const rejected = (reason: string): IndicatorMeasurementOutcome => ({
+      data: {
+        ledger: base,
+        summary: { failed: [], status: 'failed', succeeded: 0, total: 0 },
+      },
+      ok: false,
+      reason,
+    });
+
     if (messages.length === 0) {
+      return rejected('material carries no structured messages, so no quotation can be verified');
+    }
+
+    let windows: PersonalityWindow[];
+    try {
+      windows = buildPersonalityWindows(messages);
+    } catch (error) {
+      return rejected(errorMessage(error));
+    }
+
+    let ledger = base;
+    const failed: PersonalityLedgerWindowFailure[] = [];
+    let succeeded = 0;
+
+    // Each window is isolated: a rejected judgement, or a ledger build that still fails after the
+    // coverage check, records that one window and leaves every other window's ledger intact.
+    for (const window of windows) {
+      const judged = await this.judgeWindowWithRecovery({
+        collectedAt,
+        options: params.options,
+        window,
+      });
+
+      if ('failure' in judged) {
+        failed.push(judged.failure);
+        continue;
+      }
+
+      try {
+        const ledgerWindow = buildLedgerWindow({
+          coderId: this.model,
+          collectedAt,
+          drafts: judged.drafts,
+          previous: ledger,
+          roundMessages: messages,
+          window,
+        });
+        ledger = appendLedgerWindow(ledger, ledgerWindow);
+        succeeded += 1;
+      } catch (error) {
+        failed.push(
+          buildWindowFailure({
+            attempts: 1,
+            collectedAt,
+            kind: 'judgement-rejected',
+            reason: errorMessage(error),
+            windowId: window.windowId,
+          }),
+        );
+      }
+    }
+
+    const summary: PersonalityIndicatorRoundSummary = {
+      failed,
+      status: failed.length === 0 ? 'complete' : succeeded > 0 ? 'partial' : 'failed',
+      succeeded,
+      total: windows.length,
+    };
+    // Rejection records are audit metadata only: they live beside the windows, never inside them,
+    // so they can neither enter a denominator nor read as an `n/a` judgement.
+    const measuredLedger = appendLedgerWindowFailures(ledger, failed);
+
+    if (succeeded === 0) {
       return {
+        data: { ledger: measuredLedger, summary },
         ok: false,
-        reason: 'material carries no structured messages, so no quotation can be verified',
+        reason: `${summary.failed.length} of ${summary.total} window(s) produced no usable judgement: ${failed
+          .map((item) => `${item.windowId} (${item.reason})`)
+          .join('; ')}`,
       };
     }
 
-    try {
-      const windows = buildPersonalityWindows(messages);
-      const judged: JudgedWindow[] = [];
-      for (const window of windows) {
-        judged.push(await this.judgeWindow(window, params.options));
-      }
-
-      const collectedAt = (params.material.capturedAt ?? new Date()).toISOString();
-      const base = isLedgerVersionCompatible(params.previousLedger)
-        ? (params.previousLedger as PersonalityEvidenceLedger)
-        : emptyPersonalityEvidenceLedger();
-
-      let ledger = base;
-      for (const item of judged) {
-        const window = buildLedgerWindow({
-          coderId: this.model,
-          collectedAt,
-          drafts: item.drafts,
-          previous: ledger,
-          roundMessages: messages,
-          window: item.window,
-        });
-        ledger = appendLedgerWindow(ledger, window);
-      }
-
-      return { data: ledger, ok: true };
-    } catch (error) {
-      return { ok: false, reason: errorMessage(error) };
-    }
+    return { data: { ledger: measuredLedger, summary }, ok: true };
   }
 
   private async measureDimensions(
@@ -876,6 +1056,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       this.measureDimensions(resolved, resolvedMaterial, previous, allowed),
     ]);
 
+    const indicatorWindows = bigFive.data.summary;
     const failureNotes = [
       bigFive.ok ? null : `Big Five indication rejected: ${bigFive.reason}`,
       mbti.ok ? null : `MBTI measurement rejected: ${mbti.reason}`,
@@ -894,12 +1075,14 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     let ledger: PersonalityEvidenceLedger;
     if (bigFive.ok) {
-      ledger = bigFive.data;
+      ledger = bigFive.data.ledger;
     } else {
       if (!previousLedger || !previous) {
         throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
       }
-      ledger = previousLedger;
+      // The half carries over, but this round's rejection records still land in the ledger: they are
+      // the audit of why it did not grow, and they are not judgements, so they change no reading.
+      ledger = appendLedgerWindowFailures(previousLedger, indicatorWindows.failed);
     }
 
     let dimensions: MeasuredDimension[];
@@ -961,8 +1144,15 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     );
 
     const observed = deriveFacetObservations(ledger).filter((item) => item.n > 0);
+    const indicatorLine =
+      indicatorWindows.failed.length === 0
+        ? `Indicator windows: ${indicatorWindows.succeeded}/${indicatorWindows.total} judged; no window was rejected.`
+        : `Indicator windows: ${indicatorWindows.succeeded}/${indicatorWindows.total} judged, ${indicatorWindows.failed.length} rejected and kept out of the ledger (unmeasured, not n/a): ${indicatorWindows.failed
+            .map((item) => `${item.windowId} — ${item.reason}`)
+            .join(' | ')}.`;
     const reasoning = [
       `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,
+      indicatorLine,
       `Recorded ${ledger.windows.length} evidence window(s) against ${PERSONALITY_INDICATOR_SET_VERSION}; the ledger holds judgements only, every reading is derived.`,
       `${observed.length} of 30 facets carry at least one effective decision; the rest are "no data", not a midpoint.`,
       typeSwitch?.reason ??
@@ -971,7 +1161,6 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
           : `No previous revision exists, so ${document.mbti.type} is assembled from this round's four dimension judgements alone.`),
       ...failureNotes,
     ].join(' ');
-
     return {
       confirmation: nextConfirmation,
       dimensions: document.mbti.dimensions.map(({ clarity, dimension, lean }) => ({
@@ -987,6 +1176,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       sources,
       typeSwitch,
       warnings: dimensionWarnings,
+      indicatorWindows,
     };
   }
 }

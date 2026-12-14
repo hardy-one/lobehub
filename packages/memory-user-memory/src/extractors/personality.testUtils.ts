@@ -16,6 +16,7 @@ import {
 import {
   type PersonalityExtractionMaterial,
   PersonalityExtractor,
+  type PersonalityExtractorConfig,
   type PersonalityV3ExtractorOptions,
 } from './personality';
 
@@ -229,11 +230,15 @@ export const createRuntime = (plan: RuntimePlan) => {
   };
 };
 
-export const extractorFor = (runtime: ModelRuntime) =>
+export const extractorFor = (
+  runtime: ModelRuntime,
+  config: Partial<Pick<PersonalityExtractorConfig, 'indicatorWindowRecovery'>> = {},
+) =>
   new PersonalityExtractor({
     agent: 'layer-personality',
     model: 'gpt-mock',
     modelRuntime: runtime,
+    ...config,
   });
 
 export const userContent = (call: { messages: Array<{ content: string; role: string }> }) =>

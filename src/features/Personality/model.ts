@@ -7,10 +7,11 @@ import {
   PERSONALITY_FACET_DOMAINS,
   type PersonalityBigFiveAspect,
   type PersonalityBigFiveDomain,
-  type PersonalityBigFiveDomainLevel,
   type PersonalityBigFiveFacet,
   type PersonalityDimensionClarity,
   type PersonalityDimensionStrength,
+  type PersonalityFacetObservation,
+  type PersonalityFacetTier,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
 } from '@lobechat/types';
@@ -113,14 +114,13 @@ export const getPendingDimensions = (state?: PersonalityMetadataState): MbtiDime
     Object.hasOwn(state?.pending ?? {}, key),
   );
 
-export const getDomainFacets = (
-  document: UserPersonalityDocument,
-  domain: PersonalityBigFiveDomain,
-): PersonalityBigFiveFacet[] =>
+export const getFacetsOfDomain = (domain: PersonalityBigFiveDomain): PersonalityBigFiveFacet[] =>
   BIG_FIVE_FACET_ORDER.filter((facet) => PERSONALITY_FACET_DOMAINS[facet] === domain);
 
-/** 0–100 Big Five score as a 0–100 bar. */
-export const scoreToPercent = (score: number) => Math.max(0, Math.min(100, score));
+export const getDomainFacets = (
+  _document: UserPersonalityDocument,
+  domain: PersonalityBigFiveDomain,
+): PersonalityBigFiveFacet[] => getFacetsOfDomain(domain);
 
 /**
  * Description copy is stored in both interface languages next to the data it describes. Only
@@ -130,18 +130,46 @@ export const scoreToPercent = (score: number) => Math.max(0, Math.min(100, score
 export const pickLocalizedText = (text: LocalizedText, language?: string): string =>
   language === 'zh-CN' ? text['zh-CN'] : text.en;
 
+/** One facet's derived reading, or `undefined` when the row has no observation for it. */
+export const getFacetObservation = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
+  facet: PersonalityBigFiveFacet,
+): PersonalityFacetObservation | undefined => observations?.find((item) => item.facet === facet);
+
+/** Whether the row carries at least one decided opportunity; false means the page is empty. */
+export const hasObservedFacet = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
+): boolean => Boolean(observations?.some((item) => item.n > 0));
+
 /**
- * Band for one Big Five domain, read from the extraction layer's own `level`.
- * The page never derives it from `score`: a second banding rule here would drift
- * from the written one, and a reader could not tell which rule produced the tag.
- * Documents captured before the field existed carry no `level`, so the caller
- * gets `undefined` and shows the score on its own instead of inventing a band.
+ * Whether one domain may state a conclusion (§9.4): at least four of its six facets carry a usable
+ * observation, at least two are finalised, and a finalised facet is not contradicted by a "few"
+ * one. It returns a verdict, never a count — the page has no numbers to print.
  */
-export const getDomainLevel = (
-  document: UserPersonalityDocument,
+export const canConcludeDomain = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
   domain: PersonalityBigFiveDomain,
-): PersonalityBigFiveDomainLevel | undefined =>
-  document.bigFive.domains.find((item) => item.domain === domain)?.level;
+): boolean => {
+  const facets = getFacetsOfDomain(domain).map((facet) => getFacetObservation(observations, facet));
+  const covered = facets.filter(
+    (item): item is PersonalityFacetObservation => item !== undefined && item.n > 0,
+  );
+
+  const strong = covered.filter((item) => item.tier === 'strong').length;
+  const few = covered.filter((item) => item.tier === 'few').length;
+
+  return covered.length >= 4 && strong >= 2 && !(strong > 0 && few > 0);
+};
+
+/** Tiers of one domain's facets in canonical order; used to render the per-facet words. */
+export const getDomainTiers = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
+  domain: PersonalityBigFiveDomain,
+): Array<{ facet: PersonalityBigFiveFacet; tier: PersonalityFacetTier }> =>
+  getFacetsOfDomain(domain).map((facet) => ({
+    facet,
+    tier: getFacetObservation(observations, facet)?.tier ?? 'none',
+  }));
 
 export type TraitSelection =
   | { id: PersonalityBigFiveFacet; kind: 'facet' }

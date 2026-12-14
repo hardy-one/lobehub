@@ -91,6 +91,52 @@ describe('personalityRouter', () => {
     });
   });
 
+  it('derives the Big Five observations from the profile evidence ledger', async () => {
+    const metadata = {
+      ...profileFixture.metadata,
+      evidenceLedger: {
+        indicatorSetVersion: 'bigfive-1',
+        rollup: {
+          'A1-a': {
+            firstSeenAt: '2026-12-01T00:00:00.000Z',
+            hit: 3,
+            lastSeenAt: '2026-12-02T00:00:00.000Z',
+            miss: 1,
+            nA: 0,
+            pending: 0,
+          },
+        },
+        version: 1,
+        windows: [],
+      },
+    };
+    mocks.getProfile.mockResolvedValue({ ...profileFixture, metadata });
+
+    const result = await (await caller()).getProfile();
+
+    expect(result.profile?.observations).toHaveLength(30);
+    expect(result.profile?.observations?.find((item) => item.facet === 'A1')).toEqual({
+      answeredIndicators: 1,
+      coverage: 'half',
+      facet: 'A1',
+      hit: 3,
+      miss: 1,
+      n: 4,
+      nA: 0,
+      pending: 0,
+      tier: 'moderate',
+      totalIndicators: 3,
+    });
+  });
+
+  it('leaves observations absent for a row written before the ledger existed', async () => {
+    mocks.getProfile.mockResolvedValue(profileFixture);
+
+    const result = await (await caller()).getProfile();
+
+    expect(result.profile).not.toHaveProperty('observations');
+  });
+
   it('exposes pending and typeSwitch from profile metadata without changing the source', async () => {
     const pending = { TF: { lean: 'F', rounds: 1 } };
     const typeSwitch = {

@@ -122,7 +122,7 @@ const PersonalityPage = () => {
                     />
                   </>
                 ) : (
-                  <BigFiveView document={profile.document} onSelect={setSelection} />
+                  <BigFiveView observations={profile.observations} onSelect={setSelection} />
                 )}
               </div>
               <HistoryTimeline
@@ -140,6 +140,7 @@ const PersonalityPage = () => {
 
       <EvidenceDrawer
         document={document}
+        observations={profile?.observations}
         selection={selection}
         onClose={() => setSelection(null)}
       />

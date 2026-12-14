@@ -1,9 +1,9 @@
 import {
-  BIG_FIVE_DOMAIN_DESCRIPTIONS,
   MBTI_TYPE_DESCRIPTIONS,
   PERSONALITY_BIG_FIVE_ASPECTS,
-  PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
+  type PersonalityBigFiveFacet,
+  type PersonalityFacetObservation,
   type UserPersonalityDocument,
 } from '@lobechat/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import BigFiveView from './components/BigFiveView';
 import EvidenceDrawer from './components/EvidenceDrawer';
+import HistoryDetailDrawer from './components/HistoryDetailDrawer';
 import HistoryTimeline from './components/HistoryTimeline';
 import MbtiView from './components/MbtiView';
 import ProfileHeader from './components/ProfileHeader';
@@ -61,7 +62,12 @@ vi.mock('@lobehub/ui', () => ({
         {children}
       </div>
     ) : null,
-  Empty: ({ title }: { title?: ReactNode }) => <div>{title}</div>,
+  Empty: ({ description, title }: { description?: ReactNode; title?: ReactNode }) => (
+    <div>
+      <div>{title}</div>
+      <div>{description}</div>
+    </div>
+  ),
   Icon: () => null,
   Tag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -133,39 +139,124 @@ afterEach(() => {
   cleanup();
   i18nMock.language = 'en-US';
 });
+const observation = (
+  facet: PersonalityBigFiveFacet,
+  overrides: Partial<PersonalityFacetObservation> = {},
+): PersonalityFacetObservation => ({
+  answeredIndicators: 0,
+  coverage: 'none',
+  facet,
+  hit: 0,
+  miss: 0,
+  n: 0,
+  nA: 0,
+  pending: 0,
+  tier: 'none',
+  totalIndicators: 4,
+  ...overrides,
+});
+
+const createObservations = (
+  overrides: Partial<Record<PersonalityBigFiveFacet, Partial<PersonalityFacetObservation>>> = {},
+): PersonalityFacetObservation[] =>
+  PERSONALITY_BIG_FIVE_FACETS.map((facet) => observation(facet, overrides[facet]));
 
 describe('Personality v3 views', () => {
-  it('renders Big Five domains with level, shared English descriptions, and all 30 facets grouped by domain', () => {
-    const document = createFullDocument();
+  it('renders level words and textual coverage without a score, bar or level tag', () => {
+    const onSelect = vi.fn();
+    const observations = createObservations({
+      C1: { answeredIndicators: 2, coverage: 'half', hit: 4, n: 4, tier: 'moderate' },
+      C2: { answeredIndicators: 1, coverage: 'few', hit: 1, miss: 6, n: 7, tier: 'few' },
+      C4: { answeredIndicators: 4, coverage: 'most', hit: 70, n: 70, tier: 'strong' },
+    });
+
+    const { container } = render(<BigFiveView observations={observations} onSelect={onSelect} />);
+
+    expect(screen.getByText('personality.bigFive.mbtiNote')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.level.strong')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.level.moderate')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.level.few')).toBeTruthy();
+    expect(screen.getAllByText('personality.bigFive.level.none').length).toBeGreaterThan(0);
+    expect(screen.getByText('personality.bigFive.coverage.most')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.coverage.half')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.coverage.few')).toBeTruthy();
+    expect(screen.getAllByText('personality.bigFive.coverage.none').length).toBeGreaterThan(0);
+
+    for (const facet of PERSONALITY_BIG_FIVE_FACETS) {
+      const list = globalThis.document.getElementById(`personality-domain-${facet[0]}-facets`);
+      expect(list?.textContent).toContain(facet);
+    }
+
+    expect(container.querySelector('[role="meter"]')).toBeNull();
+    expect(container.textContent).not.toContain(' / 100');
+    expect(container.textContent).not.toContain('82');
+    expect(container.textContent).not.toContain('personality.level.');
+
+    fireEvent.click(screen.getByText('personality.facet.bigFive.O1'));
+    expect(onSelect).toHaveBeenCalledWith({ id: 'O1', kind: 'facet' });
+  });
+
+  it('shows the no-data state instead of the retired readings when a row has no ledger', () => {
     const onSelect = vi.fn();
 
-    render(<BigFiveView document={document} onSelect={onSelect} />);
+    const { container } = render(<BigFiveView onSelect={onSelect} />);
 
-    for (const domainScore of document.bigFive.domains) {
-      expect(screen.getByText(String(domainScore.score))).toBeTruthy();
-      expect(
-        screen.getByText(BIG_FIVE_DOMAIN_DESCRIPTIONS[domainScore.domain][domainScore.level].en),
-      ).toBeTruthy();
-    }
+    expect(screen.getByText('personality.bigFive.noData.title')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.noData.description')).toBeTruthy();
+    expect(container.textContent).not.toContain('personality.bigFive.level.');
+    expect(container.textContent).not.toContain('personality.facet.bigFive.');
+    expect(container.textContent).not.toContain(' / 100');
+    expect(container.textContent).not.toContain('82');
+    expect(container.querySelector('[role="meter"]')).toBeNull();
+  });
 
-    for (const [index, facet] of PERSONALITY_BIG_FIVE_FACETS.entries()) {
-      expect(screen.getByText(facet)).toBeTruthy();
-      expect(screen.getByText(String(10 + index))).toBeTruthy();
-    }
+  it('explains an uncovered facet and still reports the covered ones on a partial row', () => {
+    const onSelect = vi.fn();
+    const observations = createObservations({
+      E1: { answeredIndicators: 1, coverage: 'few', hit: 2, n: 2, tier: 'moderate' },
+      O3: { answeredIndicators: 2, coverage: 'half', hit: 1, miss: 5, n: 6, tier: 'few' },
+    });
 
-    for (const domain of PERSONALITY_BIG_FIVE_DOMAINS) {
-      const list = globalThis.document.getElementById(`personality-domain-${domain}-facets`);
-      expect(list).toBeTruthy();
-      for (let i = 1; i <= 6; i++) {
-        expect(list?.textContent).toContain(`${domain}${i}`);
-      }
-    }
+    const { container } = render(<BigFiveView observations={observations} onSelect={onSelect} />);
 
-    expect(PERSONALITY_BIG_FIVE_DOMAINS).toHaveLength(5);
-    expect(PERSONALITY_BIG_FIVE_FACETS).toHaveLength(30);
+    expect(screen.getByText('personality.bigFive.level.moderate')).toBeTruthy();
+    expect(screen.getByText('personality.bigFive.level.few')).toBeTruthy();
+    expect(screen.getAllByText('personality.bigFive.level.noneHint').length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain('personality.bigFive.noData.title');
 
-    fireEvent.click(screen.getByText('O1'));
-    expect(onSelect).toHaveBeenCalledWith({ id: 'O1', kind: 'facet' });
+    // A domain with fewer than four covered facets must say it cannot conclude yet.
+    expect(container.textContent).toContain('personality.bigFive.domain.insufficient');
+  });
+
+  it('puts the judgement counts in the evidence drawer, not in the main view', () => {
+    const document = createFullDocument();
+    const observations = createObservations({
+      C4: {
+        answeredIndicators: 4,
+        coverage: 'most',
+        hit: 25,
+        miss: 2,
+        n: 27,
+        tier: 'strong',
+      },
+    });
+
+    const { container } = render(
+      <EvidenceDrawer
+        document={document}
+        observations={observations}
+        selection={{ id: 'C4', kind: 'facet' }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain('personality.evidence.decisions:{"count":27}');
+    expect(container.textContent).toContain(
+      'personality.evidence.coverage:{"answered":4,"total":4}',
+    );
+    expect(container.textContent).toContain('personality.evidence.hitMiss:{"hit":25,"miss":2}');
+    expect(container.textContent).not.toContain(' / 100');
+    expect(container.querySelector('[role="meter"]')).toBeNull();
   });
 
   it('renders the MBTI type and four dimension tiles without a function stack', () => {
@@ -258,7 +349,7 @@ describe('Personality v3 views', () => {
     expect(container.textContent).toContain('personality.clarity.weak');
   });
 
-  it('renders the Chinese copy when the interface language is zh-CN', () => {
+  it('renders the Chinese MBTI copy when the interface language is zh-CN', () => {
     i18nMock.language = 'zh-CN';
     const document = createFullDocument();
     const onSelect = vi.fn();
@@ -268,16 +359,6 @@ describe('Personality v3 views', () => {
     expect(screen.getByText(MBTI_TYPE_DESCRIPTIONS.INTJ['zh-CN'])).toBeTruthy();
 
     expect(mbti.container.textContent).not.toContain(MBTI_TYPE_DESCRIPTIONS.INTJ.en);
-
-    cleanup();
-
-    const bigFive = render(<BigFiveView document={document} onSelect={onSelect} />);
-
-    for (const domainScore of document.bigFive.domains) {
-      expect(bigFive.container.textContent, domainScore.domain).toContain(
-        BIG_FIVE_DOMAIN_DESCRIPTIONS[domainScore.domain][domainScore.level]['zh-CN'],
-      );
-    }
   });
 
   it('falls back to the English copy for an interface language without a translation', () => {
@@ -313,6 +394,76 @@ describe('Personality v3 views', () => {
     );
 
     expect(screen.getByText('Synthesizes disparate bugs into one root pattern')).toBeTruthy();
+  });
+
+  it('replaces a legacy revision body with the old-scoring note and no readings', () => {
+    const document = createFullDocument();
+
+    const { container } = render(
+      <HistoryDetailDrawer
+        currentVersion={2}
+        isRollingBack={false}
+        open={true}
+        status={'ready'}
+        detail={{
+          createdAt: new Date('2026-12-01T10:00:00Z'),
+          diff: null,
+          document,
+          editedBy: 'agent',
+          id: 'h1',
+          memoryIds: [],
+          metadata: { model: 'legacy-model' },
+          metadataState: { pending: {}, typeSwitch: null },
+          nextVersion: 1,
+          previousVersion: 0,
+          reasoning: null,
+          sourceIds: [],
+        }}
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+        onRollback={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain('personality.history.legacyReading');
+    expect(container.textContent).not.toContain('personality.history.ledgerReading');
+    expect(container.textContent).not.toContain('personality.domain.');
+    expect(container.textContent).not.toContain('82');
+  });
+
+  it('keeps the MBTI block and the ledger note for a ledger revision', () => {
+    const document = createFullDocument();
+
+    const { container } = render(
+      <HistoryDetailDrawer
+        currentVersion={2}
+        isRollingBack={false}
+        open={true}
+        status={'ready'}
+        detail={{
+          createdAt: new Date('2026-12-01T10:00:00Z'),
+          diff: null,
+          document,
+          editedBy: 'agent',
+          id: 'h2',
+          memoryIds: [],
+          metadata: { evidenceLedger: { rollup: {}, version: 1, windows: [] } },
+          metadataState: { pending: {}, typeSwitch: null },
+          nextVersion: 1,
+          previousVersion: 0,
+          reasoning: null,
+          sourceIds: [],
+        }}
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+        onRollback={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain('INTJ');
+    expect(container.textContent).toContain('personality.history.ledgerReading');
+    expect(container.textContent).not.toContain('personality.history.legacyReading');
+    expect(container.textContent).not.toContain('82');
   });
 
   it('heads the conclusion without repeating the version tag in the profile header', () => {

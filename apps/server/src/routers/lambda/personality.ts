@@ -1,3 +1,8 @@
+import {
+  deriveFacetObservations,
+  readPersonalityEvidenceLedger,
+} from '@lobechat/memory-user-memory';
+import type { PersonalityFacetObservation } from '@lobechat/types';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
@@ -97,6 +102,20 @@ export const readPersonalityMetadataView = (metadata: Metadata): PersonalityMeta
   return { pending, typeSwitch };
 };
 
+/**
+ * Big Five readings derived from the row's evidence ledger. A row written before the ledger existed
+ * has no observations at all — not zeroed ones — so the page can tell "nothing observed yet" from
+ * the retired 0–100 readings it must never render again.
+ */
+export const readPersonalityObservations = (
+  metadata: Metadata,
+): PersonalityFacetObservation[] | undefined => {
+  const ledger = readPersonalityEvidenceLedger(metadata?.evidenceLedger);
+  if (!ledger) return undefined;
+
+  return deriveFacetObservations(ledger);
+};
+
 export const personalityRouter = router({
   getHistoryDetail: personalityProcedure.input(historyDetailInput).query(async ({ ctx, input }) => {
     const item = await ctx.personalityModel.getHistoryDetail(input.id);
@@ -112,10 +131,15 @@ export const personalityRouter = router({
 
   getProfile: personalityProcedure.query(async ({ ctx }) => {
     const profile = await ctx.personalityModel.getProfile();
+    const observations = profile ? readPersonalityObservations(profile.metadata) : undefined;
 
     return {
       profile: profile
-        ? { ...profile, metadataState: readPersonalityMetadataView(profile.metadata) }
+        ? {
+            ...profile,
+            metadataState: readPersonalityMetadataView(profile.metadata),
+            ...(observations ? { observations } : {}),
+          }
         : null,
     };
   }),

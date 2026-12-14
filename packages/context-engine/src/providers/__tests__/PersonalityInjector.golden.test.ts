@@ -5,8 +5,9 @@ import { renderPersonalityInjection } from '../PersonalityInjector';
 
 /**
  * Copy now ships in both interface languages. Injection must keep rendering the English source,
- * so this fixture locks the whole block byte for byte: the expected text below was captured from
- * the renderer before the Chinese copy was added, and no character of it may change.
+ * so this fixture locks the whole block byte for byte. The stored row here is a legacy one: it
+ * still carries facet and domain scores, and the block must not render any of them — a profile
+ * without an evidence ledger renders its MBTI block and its conclusion only.
  */
 const FACETS: PersonalityBigFiveFacet[] = [
   'O1',
@@ -99,54 +100,41 @@ This is a historical personality snapshot captured at the time and version above
   7. Fe — Judges by group atmosphere and others' expectations. Manages relationships actively, tends to preserve surface harmony. Sensitive to conflict and disapproval; may suppress own needs to hold alignment.
   8. Ni — Judges by long-term trajectory and underlying intent. Compresses information into a single sense of direction. Sensitive to scattered input and frequent interruption.
 
-## Big Five
-- Openness (O): 67/100 — high — Prefers new information, abstract concept and cross-domain association; low tolerance for routine and repetition; weighs multiple possibilities.
-- Conscientiousness (C): 83/100 — medium — Keeps a basic plan, absorbs temporary adjustment; requires progress without rigidity.
-- Extraversion (E): 47/100 — low — Waits to be approached, restrained in expression; sustained social contact drains and requires solitude to recover.
-- Agreeableness (A): 76/100 — high — Accommodates and concedes, avoids open conflict; sensitive to others' emotional state, adjusts position readily.
-- Neuroticism (N): 70/100 — medium — Fluctuation within common range; reacts to evident pressure, recovers quickly.
-
-## Big Five facets
-O (Openness)
-  Imagination: 40
-  Artistic interests: 41
-  Emotionality: 42
-  Adventurousness: 43
-  Intellect: 44
-  Liberalism: 45
-C (Conscientiousness)
-  Self-efficacy: 46
-  Orderliness: 47
-  Dutifulness: 48
-  Achievement striving: 49
-  Self-discipline: 50
-  Cautiousness: 51
-E (Extraversion)
-  Friendliness: 52
-  Gregariousness: 53
-  Assertiveness: 54
-  Activity level: 55
-  Excitement-seeking: 56
-  Cheerfulness: 57
-A (Agreeableness)
-  Trust: 58
-  Morality: 59
-  Altruism: 60
-  Cooperation: 61
-  Modesty: 62
-  Sympathy: 63
-N (Neuroticism)
-  Anxiety: 64
-  Anger: 65
-  Depression: 66
-  Self-consciousness: 67
-  Immoderation: 68
-  Vulnerability: 69
-
 ## Conclusion
 A calm, methodical operator.
 
 </user_personality>`;
+
+/**
+ * A ledger-based row: no facet scores at all, one derived observation per facet. The block is the
+ * new contract — a band and a coverage word per facet, never a number.
+ */
+const OBSERVATIONS = [
+  {
+    answeredIndicators: 3,
+    coverage: 'most' as const,
+    facet: 'C4' as const,
+    hit: 8,
+    miss: 2,
+    n: 10,
+    nA: 4,
+    pending: 1,
+    tier: 'moderate' as const,
+    totalIndicators: 4,
+  },
+  {
+    answeredIndicators: 0,
+    coverage: 'none' as const,
+    facet: 'E5' as const,
+    hit: 0,
+    miss: 0,
+    n: 0,
+    nA: 12,
+    pending: 0,
+    tier: 'none' as const,
+    totalIndicators: 3,
+  },
+];
 
 const CJK = /[\u4E00-\u9FFF]/;
 
@@ -159,6 +147,32 @@ describe('PersonalityInjector copy language', () => {
     });
 
     expect(rendered?.content).toBe(EXPECTED);
+  });
+
+  it('renders a ledger row as a band and a coverage word per facet', () => {
+    const rendered = renderPersonalityInjection({
+      capturedAt: new Date('2026-11-21T08:30:00.000Z'),
+      document: {
+        bigFive: { aspects: [], domains: [], facets: [] },
+        conclusion: 'A calm, methodical operator.',
+        mbti: document.mbti,
+      },
+      indicatorSetVersion: 'bigfive-1',
+      observations: OBSERVATIONS,
+      version: 4,
+    });
+
+    expect(rendered?.content).toContain('## Big Five');
+    expect(rendered?.content).toContain(
+      '- Achievement striving (C4): some evidence — most standards recorded',
+    );
+    expect(rendered?.content).toContain(
+      '- Excitement-seeking (E5): no data (no opportunity observed yet) — no standard recorded',
+    );
+    // No score, percentage or count survives into the injected block.
+    expect(rendered?.content).not.toContain('/100');
+    expect(rendered?.content).not.toMatch(/\d+%/);
+    expect(rendered?.content).not.toContain('judgement');
   });
 
   it('never renders the Chinese copy into the prompt', () => {

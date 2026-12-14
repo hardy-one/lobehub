@@ -3,13 +3,18 @@ import {
   userPersonalityProfiles,
 } from '@lobechat/database/schemas';
 import {
+  applyFacetFreezes,
   comparePersonalityRounds,
   readPersonalityConfirmation,
-  readPersonalityFacetConfirmation,
+  readPersonalityEvidenceLedger,
   readPersonalityMaterialWatermark,
   toMaterialWatermark,
 } from '@lobechat/memory-user-memory';
-import { normalizePersonalityDocument, type UserPersonalityDocument } from '@lobechat/types';
+import {
+  normalizePersonalityDocument,
+  PERSONALITY_INDICATOR_SET_VERSION,
+  type UserPersonalityDocument,
+} from '@lobechat/types';
 import { and, eq } from 'drizzle-orm';
 
 import type { LobeChatDatabase } from '@/database/type';
@@ -29,12 +34,12 @@ import {
 } from './switch';
 
 /**
- * Contract version of the extraction prompt. Bumped when Call A gained per-facet `trend` and the
- * facet score/confidence rules started to depend on counted quotation fingerprints (v2 was Call B's
- * dimension trend). Rows written by an older build are read as they are and never backfilled, so
- * their `promptVersion` keeps naming the contract that produced them.
+ * Contract version of the extraction prompt. v4 replaces Call A's thirty facet scores with one
+ * four-value judgement per behavioural indicator, recorded in `metadata.evidenceLedger`; v3 added
+ * the per-facet trend, v2 Call B's dimension trend. Rows written by an older build are read as they
+ * are and never backfilled, so their `promptVersion` keeps naming the contract that produced them.
  */
-const PROMPT_VERSION = 'personality-extraction.v3';
+const PROMPT_VERSION = 'personality-extraction.v4';
 
 /** The material floor a round is judged by; the collector keeps reading until it can be met. */
 
@@ -246,12 +251,11 @@ export class UserPersonalityExtractionService {
       model,
       modelRuntime: runtimes.layerExtractor,
     });
+    const previousLedger = readPersonalityEvidenceLedger(previous?.metadata?.evidenceLedger);
     const outcome = await extractor.extract({
       material: input,
       previousConfirmation: readPersonalityConfirmation(previous?.metadata?.confirmation),
-      previousFacetConfirmation: readPersonalityFacetConfirmation(
-        previous?.metadata?.facetConfirmation,
-      ),
+      previousLedger,
       previousPending: readPendingDimensions(previous?.metadata ?? null),
       previousProfile: previous?.document ?? null,
     });
@@ -277,6 +281,16 @@ export class UserPersonalityExtractionService {
 
     const capturedAt = input.capturedAt ?? roundStartedAt;
 
+    // Freezing is a write-side decision: it needs the revision the round is about to become, and
+    // the previous freeze is the independent second reading condition 4 compares against. The
+    // ledger itself still holds judgements and counts only — a freeze records the interval it froze
+    // at, never a score.
+    const ledger = applyFacetFreezes(outcome.ledger, {
+      atVersion: previousVersion === null ? 1 : previousVersion + 1,
+      collectedAt: capturedAt.toISOString(),
+      previousIntervalFor: (facet) => previousLedger?.frozen?.[facet]?.interval,
+    });
+
     // `no_change`: this round resolved exactly the previous revision — same lean, strength and
     // clearRounds per dimension, same 30 facet scores, same quotation fingerprints. A new version
     // number (and a history row, and a moved `capturedAt`) would claim an update that did not
@@ -288,7 +302,15 @@ export class UserPersonalityExtractionService {
       previous && previous.document
         ? comparePersonalityRounds(previous.document, normalizedDocument)
         : null;
-    const unchanged = Boolean(comparison?.unchanged);
+    // `no_change` needs both halves to be unchanged: the document resolved to the previous one AND
+    // the round recorded no new evidence window. New judgements are a change even when they leave
+    // the MBTI letters alone, because the derived Big Five reading moved.
+    // Writing an empty ledger over a row that never had one records nothing new, so it is not a
+    // change; a new window, or counts folded into the rollup, are.
+    const evidenceGrew =
+      ledger.windows.length !== (previousLedger?.windows.length ?? 0) ||
+      JSON.stringify(ledger.rollup) !== JSON.stringify(previousLedger?.rollup ?? {});
+    const unchanged = Boolean(comparison?.unchanged) && !evidenceGrew;
 
     // The cursor this round consumed, and whether it may move.
     //
@@ -311,14 +333,15 @@ export class UserPersonalityExtractionService {
         ? resolveRoundCursor(input, roundStartedAt)
         : readPersonalityMaterialWatermark(previous?.metadata?.material);
 
-    if (previous && comparison?.unchanged) {
+    if (previous && comparison?.unchanged && unchanged) {
       const updated = await this.db
         .update(userPersonalityProfiles)
         .set({
           metadata: {
             ...previous.metadata,
             confirmation: outcome.confirmation,
-            facetConfirmation: outcome.facetConfirmation,
+            evidenceLedger: ledger,
+            indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
             material,
             // Overwrites whatever the previous revision held, so a candidate this round withdrew
             // is forgotten instead of being handed to the next round as an already-waiting one.
@@ -365,10 +388,6 @@ export class UserPersonalityExtractionService {
       // `conclusionModel` names the writer that produced `document.conclusion`. Rows already in the
       // table are never backfilled.
       conclusionModel,
-      // Rule 1 leaves a trace: which items were inherited from the previous revision instead of
-      // being measured this round. A wholly carried half is named by `sources` and not repeated
-      // here.
-      carriedOver: outcome.carriedOver,
       // The four judgements behind `document.mbti.type`, without their quotations: a reader can
       // filter a revision by dimension without parsing the document.
       dimensions,
@@ -383,10 +402,13 @@ export class UserPersonalityExtractionService {
       // The quotation fingerprints counted per dimension. A quotation listed here can never be a
       // second confirmation, which is what stops a re-read window from inflating the strength.
       confirmation: outcome.confirmation,
-      // The quotation fingerprints counted per Big Five facet, kept apart from `confirmation`: an
-      // utterance that has already moved a facet score cannot move it a second time, which is what
-      // stops a re-read window from drifting the facet (and the derived domain) upwards.
-      facetConfirmation: outcome.facetConfirmation,
+      // The behavioural-evidence ledger: one four-value judgement per indicator per window, plus
+      // folded counts for older windows. This is the only Big Five state; bands, coverage and every
+      // other reading are derived from it on read, never stored. `metadata.facetConfirmation` is no
+      // longer written (the indicator/message pair is the dedupe key now) and a row that carries one
+      // keeps it as an unread historical snapshot.
+      evidenceLedger: ledger,
+      indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
       provider: agentLayerExtractor.provider,
       sources: describeSources(outcome.sources, previousVersion),
       // Rule 2 leaves a trace: the dimension whose letter moved, what it moved from and why.
@@ -396,8 +418,6 @@ export class UserPersonalityExtractionService {
       xDimensions: dimensions
         .filter((dimension) => dimension.lean === 'undetermined')
         .map((dimension) => dimension.dimension),
-      // The other half of rule 1: items no revision measured, written at the unsupported floor.
-      unmeasured: outcome.unmeasured,
     };
 
     const writeRevision = () =>

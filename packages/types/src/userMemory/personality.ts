@@ -463,6 +463,11 @@ export const PERSONALITY_ASPECT_FACETS: Record<
   'O-OpennessToExperience': ['O3', 'O4', 'O6'],
 };
 
+/**
+ * One domain of a pre-ledger revision. Kept for reading old rows: a revision written under the
+ * behavioural-evidence ledger stores no facet, domain or aspect reading at all, so `score`/`level`
+ * never have a new value and are never rendered as a reading.
+ */
 export interface UserPersonalityBigFiveDomainScore {
   confidence: number;
   domain: PersonalityBigFiveDomain;
@@ -471,6 +476,11 @@ export interface UserPersonalityBigFiveDomainScore {
   score: number;
 }
 
+/**
+ * One scored facet of a pre-ledger revision. Read-only legacy shape: a new revision carries an
+ * empty facet list and its judgements live in `metadata.evidenceLedger`, where a facet's band is
+ * derived on read instead of stored.
+ */
 export interface UserPersonalityBigFiveFacetScore {
   confidence: number;
   evidence: UserPersonalityEvidence[];
@@ -485,6 +495,12 @@ export interface UserPersonalityBigFiveAspectScore {
   score: number;
 }
 
+/**
+ * The Big Five block of a persisted document. A pre-ledger revision fills all three lists; a
+ * ledger-based revision leaves them empty, because every reading is derived from the evidence
+ * ledger and a stored score would become the next round's input again. Readers must treat an
+ * empty list as "no stored reading", never as zero.
+ */
 export interface UserPersonalityBigFive {
   aspects?: UserPersonalityBigFiveAspectScore[];
   domains: UserPersonalityBigFiveDomainScore[];

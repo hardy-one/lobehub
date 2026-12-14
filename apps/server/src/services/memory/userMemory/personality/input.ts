@@ -1,8 +1,11 @@
+import type { PersonalityMaterialMessage } from '@lobechat/memory-user-memory';
+
 /**
  * One round's material, in the shape the extraction service and the extractor both read.
  *
- * This module is dependency-free on purpose: `retrieval` builds it from the database, `service`
- * consumes it, and neither has to import the other to name it.
+ * This module keeps its runtime dependencies empty on purpose: `retrieval` builds it from the
+ * database, `service` consumes it, and neither has to import the other to name it. The one import
+ * is the message shape the ledger verifies quotations against, and it is type-only.
  */
 export type PersonalityExtractionInput = {
   capturedAt?: Date;
@@ -16,6 +19,12 @@ export type PersonalityExtractionInput = {
   collectedAt?: string;
   language?: string;
   messageIds: string[];
+  /**
+   * Structured messages of this round, in order. The extractor cuts them into judgement windows and
+   * checks every `hit` quotation against the message it cites; the rendered `recentMessages` block
+   * alone cannot prove where a quotation came from.
+   */
+  messages?: PersonalityMaterialMessage[];
   /** Rendered `<recent_messages>` block. Without it the extractor has no User utterance to quote. */
   recentMessages?: string;
   retrievedContexts?: string[];
@@ -36,6 +45,12 @@ export const buildPersonalityExtractorInput = (params: {
   collectedAt?: string;
   language?: string;
   messageIds: string[];
+  /**
+   * Structured messages of this round, in order. The extractor cuts them into judgement windows and
+   * checks every `hit` quotation against the message it cites; the rendered `recentMessages` block
+   * alone cannot prove where a quotation came from.
+   */
+  messages?: PersonalityMaterialMessage[];
   recentMessages?: string;
   retrievedContexts?: string[];
   retrievedIdentitiesContext?: string;
@@ -51,6 +66,7 @@ export const buildPersonalityExtractorInput = (params: {
   collectedAt: params.collectedAt,
   language: params.language,
   messageIds: params.messageIds,
+  messages: params.messages,
   recentMessages: params.recentMessages,
   retrievedContexts: params.retrievedContexts,
   retrievedIdentitiesContext: params.retrievedIdentitiesContext,

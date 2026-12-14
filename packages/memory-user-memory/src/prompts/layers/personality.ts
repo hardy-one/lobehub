@@ -1,14 +1,19 @@
 import type {
+  PersonalityCoverageLevel,
   PersonalityDimensionClarity,
   PersonalityDimensionKey,
+  PersonalityFacetTier,
   UserPersonalityDocument,
 } from '@lobechat/types';
 
+import { PERSONALITY_INDICATOR_SET, PERSONALITY_INDICATORS } from '../../personality/indicators';
+
 /**
- * v3 measurement prompt, shared by call A (Big Five facets) and call B (MBTI dimensions).
- * The model only measures item values against real quotations; every aggregate is computed in
- * code, so the prompt never asks for aspects, domains, levels, a four-letter type or dimension
- * judgements.
+ * v4 measurement prompt, shared by call A (behavioural indicators) and call B (MBTI dimensions).
+ *
+ * The Big Five half is judged, not scored: the model answers `hit` / `miss` / `n/a` / `pending` per
+ * indicator, and every reading — band, coverage, interval — is derived from the ledger in code.
+ * The prompt therefore never asks for a score, a band or a trend, and the MBTI half is unchanged.
  */
 export const personalityPrompt = [
   'You are a focused memory extraction assistant specialized in the personality layer.',
@@ -30,9 +35,8 @@ export const personalityPrompt = [
   '\n',
   '{{ retrievedIdentitiesContext }}',
   '\n',
-  '{{ recentMessages }}',
-  '\n',
-  'Each item carries a stable source id and, when available, message ids. These ids are the only legal evidence references.',
+  'The message window a call has to judge arrives in that call’s user message, as a `<recent_messages>` block.',
+  'Each message carries a stable id, its role, its timestamp and, when available, a source id. These ids are the only legal evidence references.',
   'Input material may mix User-authored conversation, task instructions, system text, assistant output, tool calls/results and other agents’ text; only text explicitly marked as User’s own utterance is valid personality evidence.',
   '\n',
   '## Name Handling and Neutrality',
@@ -44,26 +48,22 @@ export const personalityPrompt = [
   '\n',
   '## What you measure and what code derives',
   '\n',
-  'You measure raw item values only. The extractor aggregates them in code:',
-  '- Big Five aspects, domains and their level bands come from the 30 facet scores.',
+  'You report judgements only, never readings:',
+  '- Call A answers one of four codes per behavioural indicator. Any band, coverage word, rate or interval is derived from those judgements in code.',
   '- The four-letter MBTI label comes from the four per-dimension judgements: a decided dimension contributes its pole, an undetermined one contributes `X`.',
-  'Never output any of those aggregate values: they are not part of your output contract.',
+  'Never output a score, a percentage, a band, a trend, a four-letter type or any other aggregate: they are not part of your output contract.',
   '\n',
-  '## Call A — Big Five facet measurement (30 facets)',
+  '## Call A — Big Five behavioural indicator judgement (100 indicators)',
   '\n',
-  'Score every Big Five facet (O1–O6, C1–C6, E1–E6, A1–A6, N1–N6) exactly once:',
-  '- `score` is an item-style number from 0 to 100; `confidence` is 0 to 1.',
-  '- `trend` states what this round changes relative to the previous round’s score for that same facet. Exactly one of:',
-  '  - `same` (the default): this round adds nothing new, so repeat the previous score and confidence verbatim and leave `evidence` empty.',
-  '  - `higher`: new User material justifies a higher score. Requires at least one quotation that was NOT already quoted for this facet in the previous round.',
-  '  - `lower`: new User material justifies a lower score. Requires at least one quotation that was NOT already quoted for this facet in the previous round.',
-  '- When this round brings no new User utterance for a facet, repeat the previous score and confidence and report `trend: same`: re-reading the same sentence is not a change, and quoting it again cannot move the score or the confidence.',
-  '- A repeated score is still a statement about the facet: whenever you attach a quotation, its rationale must spell out the behaviour→facet relation exactly as it does for a changed score.',
-  '- Attach at least one verbatim quotation when the material supports the facet. Every quotation must contain `quote` (real text), `sourceId` (an exact id from this round’s input), `messageId` (an exact message id from this round’s input) and `rationale`.',
-  '- Leave `evidence` empty when no real material supports the facet and lower its `confidence`. Do not invent or reuse a quotation from another facet.',
-  '- The rationale must spell out the reasoning chain from observed behaviour to the facet: quote → behaviour → why this facet is implicated. Begin every rationale with the exact token phrase `User says `, even when the output language is Chinese, so the speaker is explicit.',
-  '- A value statement or work principle such as "honesty is important" or "我的工作原则是…" is NOT personality evidence by itself: attach no evidence for it and explain only the behaviour that demonstrates the trait.',
-  '- Do not score aspects or domains. If a previous round is supplied, it contains only facet scores and their evidence: use it as continuity context for a stable judgement, and never cite the previous evidence as this round’s evidence.',
+  'Judge every indicator listed below against the window in this call’s user message, exactly once per indicator. Each judgement is one of four codes:',
+  '- `hit`: the indicator’s opportunity condition holds in this window AND its marker behaviour appears. Requires `quote` (real text from the window) and `messageId` (the message that text is in).',
+  '- `miss`: the opportunity condition holds AND the marker is explicitly absent. Do not use `miss` for "I did not see this behaviour anywhere": that is `n/a`.',
+  '- `n/a`: the opportunity condition does not hold — the window contains none of the cues the indicator names. The rationale must name the cue class that is absent.',
+  '- `pending`: the opportunity holds but the material cannot decide it (speaker unclear, reference unclear, the action is only mentioned and not carried out). Also use this for a hit you cannot quote verbatim.',
+  '- An indicator’s `positive` example shows a hit. Its `negative` example shows the nearest shape that is not one; never copy either example as a `quote`.',
+  '- Judge only this window and this indicator. Do not let another indicator’s judgement, another facet’s reading or the previous round’s numbers decide this one.',
+  '- `rationale` is required for every judgement and states, in one sentence, which text made the opportunity hold (or which cue class was absent) and why the marker did or did not appear.',
+  '- Attach at least one verbatim quotation to a `hit`; for a `miss` a quotation of the sentence that proves the opportunity is welcome.',
   '\n',
   '## Call B — MBTI dimension judgement (4 dichotomies)',
   '\n',
@@ -83,17 +83,18 @@ export const personalityPrompt = [
   '## Evidence rules (hard constraints)',
   '\n',
   '- NEVER invent, paraphrase, translate or reconstruct a quotation. `quote` must be real text from an input item, and `sourceId` / `messageId` must be ids present in this round’s input.',
+  '- A quotation is checked against the message it cites, character by character after whitespace folding. One that cannot be found is demoted to `pending` and keeps its text for auditing; it cannot stay a `hit`.',
   '- Only User’s own genuine conversation utterances may support personality evidence. Task instructions, prompts addressed to an agent, system text, assistant output, tool calls/results and other agents’ text are NEVER evidence, even when they quote User or contain directives.',
   '- If the speaker is not User or is unknown, do not attach that quotation as evidence.',
-  '- The same utterance can never be counted twice. A quotation that already appears in the previous round’s judgement for that dimension, or in the previous round’s evidence for that facet, is not new evidence for it: re-quoting it is not a second confirmation, cannot be reported as `stronger` / `weaker`, and cannot justify a `higher` / `lower` facet score.',
+  '- The same utterance can never be counted twice. A quotation that already appears in the previous round’s judgement for that dimension is not new evidence for it: re-quoting it is not a second confirmation and cannot be reported as `stronger` / `weaker`.',
   '- Rationale must be a non-empty explanation of the behaviour→facet/dimension link, not a restatement of the value.',
-  '- Evidence weights and confidences are in 0–1; facet scores are in 0–100.',
+  '- Evidence weights and confidences are in 0–1. A facet has no score: do not report one anywhere.',
   '- `capturedAt` has exactly one rule: take the timestamp of the source material containing the quote when available; only when that source has no timestamp, use this round’s `sessionDate`.',
   '\n',
   '## Output Format',
   '\n',
   'Each call has its own strict schema and must return exactly one JSON object matching it:',
-  '- Call A returns `{ "facets": [...] }`; each entry has `facet`, `score`, `confidence`, `trend` and `evidence`. `trend` is one of higher / same / lower and is the only thing that may move a facet’s stored score.',
+  '- Call A returns `{ "judgements": [...] }`; each entry has `indicatorId`, `code`, and optionally `quote`, `messageId`, `sourceId` and `rationale`. Every listed indicator must appear exactly once. `code` is one of hit / miss / n/a / pending.',
   '- Call B returns `{ "dimensions": [...] }`; each entry has `dimension`, `lean`, `clarity`, `trend` and `evidence`. `trend` is one of stronger / same / weaker / new and is the only field that moves a dimension’s accumulated strength.',
   '- Never return a bare array, a wrapped `step1` / `step2` object or a `document` object.',
   '\n',
@@ -111,8 +112,8 @@ export const personalityPrompt = [
   '\n',
   '## Final Instructions',
   '\n',
-  '1. Measure only the items the active call asks for, from User-authored material only.',
-  '2. Attach verbatim quotations with legal source and message ids; leave evidence empty when no real material supports an item.',
+  '1. Judge only the items the active call asks for, from User-authored material only.',
+  '2. Attach verbatim quotations with legal source and message ids; use `n/a` when the window holds none of an indicator’s opportunity cues, and `pending` when it cannot decide.',
   '3. Return exactly one JSON object matching the active call’s strict schema. It must pass validation against a strict schema.',
   '4. Name handling and security rules above apply to every field, including quotations and rationales.',
   '5. No matter what the language of the retrieved material is, always use {{ language }} for output.',
@@ -121,8 +122,9 @@ export const personalityPrompt = [
 ].join('\n');
 
 /**
- * Call C prompt. It is rendered without any conversation material: the only input is the merged
- * measurement, so the conclusion cannot silently re-read the original dialogue.
+ * Call C prompt. It is rendered without any conversation material: the only input is the derived
+ * observation of the ledger, so the conclusion cannot silently re-read the original dialogue and
+ * cannot be built on a number.
  */
 export const personalityConclusionPrompt = [
   'You are writing the final conclusion of a personality profile.',
@@ -130,16 +132,17 @@ export const personalityConclusionPrompt = [
   '\n',
   '## Input',
   '\n',
-  'The user message contains this round’s merged measurement: the 30 facet scores, the derived',
-  'aspect and domain values, the four per-dimension judgements with the four-letter label',
-  'derived from them, and the evidence quotations behind them. It is the only input; the original',
-  'conversation is not available to you and must not be reconstructed.',
+  'The user message contains this round’s merged observation: for each Big Five facet a band',
+  '(`strong` / `moderate` / `few` / `none`), a coverage word, and the quotations behind it, plus',
+  'the four per-dimension MBTI judgements with the four-letter label derived from them. It is the',
+  'only input; the original conversation is not available to you and must not be reconstructed.',
   '\n',
   '## What to write',
   '\n',
   '- Name the three to five strongest supported patterns and their limits.',
   '- Explain qualitative behaviour: how the user tends to take in information, decide, organise work and relate to others.',
-  '- Do NOT restate specific numbers, scores, percentages, letters or a measurement table. Speak about patterns, not readings.',
+  '- A band is not a measurement: `none` means "no opportunity was observed", never "moderate" or "low". Do not imply a level for a facet whose band is `none`.',
+  '- Do NOT restate numbers, scores, percentages, counts, intervals or a measurement table. Speak about patterns, not readings.',
   '- Never invent evidence or a claim that the supplied quotations do not support.',
   '- Do not mention model names, schemas, extraction steps or this instruction.',
   '\n',
@@ -157,36 +160,29 @@ export const personalityConclusionPrompt = [
   'Respond with valid JSON without commentary.',
 ].join('\n');
 
-/** Previous-round facet measurement: scores and citations only. */
-export interface PreviousBigFiveProfile {
-  facets: Array<{
-    confidence: number;
-    evidence: Array<{ quote: string; rationale: string }>;
-    facet: string;
-    score: number;
-  }>;
-}
-
 /** Previous-round dimension measurement: judgements and citations only, never the label. */
 export interface PreviousMbtiProfile {
   dimensions: Array<{
     clarity: PersonalityDimensionClarity;
+    clearRounds?: number;
     dimension: PersonalityDimensionKey;
     evidence: Array<{ quote: string; rationale: string }>;
     lean: string;
+    strength?: string;
   }>;
+}
+
+/** One facet as call C reads it: a band, a coverage word and the quotations behind them. */
+export interface PersonalityConclusionFacet {
+  coverage: PersonalityCoverageLevel;
+  facet: string;
+  quotes: string[];
+  tier: PersonalityFacetTier;
 }
 
 export interface PersonalityConclusionInput {
   bigFive: {
-    aspects: unknown;
-    domains: unknown;
-    facets: Array<{
-      confidence: number;
-      evidence: Array<{ quote: string; rationale: string; traitRef: string }>;
-      facet: string;
-      score: number;
-    }>;
+    facets: PersonalityConclusionFacet[];
   };
   mbti: {
     /** One judgement per dichotomy; `X` in `type` is an undetermined dimension. */
@@ -201,23 +197,8 @@ export interface PersonalityConclusionInput {
 }
 
 const toEvidenceWithoutIds = (
-  evidence: UserPersonalityDocument['bigFive']['facets'][number]['evidence'],
+  evidence: UserPersonalityDocument['mbti']['dimensions'][number]['evidence'],
 ) => evidence.map((item) => ({ quote: item.quote, rationale: item.rationale }));
-
-/**
- * Strips message ids, source ids, timestamps and every derived value from the previous Big Five
- * part. The model may keep a score stable, but it cannot copy an id or a derived level.
- */
-export const toPreviousBigFiveProfile = (
-  document: UserPersonalityDocument,
-): PreviousBigFiveProfile => ({
-  facets: document.bigFive.facets.map((facet) => ({
-    confidence: facet.confidence,
-    evidence: toEvidenceWithoutIds(facet.evidence),
-    facet: facet.facet,
-    score: facet.score,
-  })),
-});
 
 /**
  * Strips message ids, source ids, timestamps and the four-letter label from the previous MBTI
@@ -234,18 +215,48 @@ export const toPreviousMbtiProfile = (document: UserPersonalityDocument): Previo
   })),
 });
 
-export const buildPersonalityBigFivePrompt = (previous: UserPersonalityDocument | null): string =>
+/** Renders one indicator as the block the model judges against. */
+const renderIndicator = (indicator: (typeof PERSONALITY_INDICATORS)[number]): string =>
   [
-    'CALL A: measure all 30 Big Five facets now.',
-    'Return only `{ "facets": [...] }`. Each entry has `facet`, `score`, `confidence`, `trend` and `evidence`. Do not return aspects, domains, level bands or a four-letter label; the extractor derives them.',
-    previous
-      ? `PREVIOUS ROUND BIG FIVE (facet scores and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousBigFiveProfile(previous))}`
-      : 'PREVIOUS ROUND BIG FIVE: none. This is the first extraction, so every facet needs a fresh judgement.',
-    'State `trend` for every facet: `higher` / `same` / `lower` relative to that facet’s previous score, where `same` repeats the previous score and confidence and spends no quotation. `higher` and `lower` need at least one quotation that was not already quoted for that facet, and re-reading the same sentence is never a change.',
-    'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
+    `### ${indicator.id} ${indicator.name}`,
+    `- opportunity: ${indicator.opportunity}`,
+    `- marker: ${indicator.marker}`,
+    `- positive: ${indicator.positiveExample}`,
+    `- negative: ${indicator.negativeExample}`,
+    `- reading: ${indicator.readingRules}`,
   ].join('\n');
 
-export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | null): string =>
+/**
+ * Call A user message: the indicator table plus exactly one window of material.
+ *
+ * The previous ledger is deliberately absent: a judgement may depend only on this window and on
+ * the indicator being judged, so a facet's earlier readings can never decide a new judgement.
+ */
+export const buildPersonalityIndicatorPrompt = (params: {
+  material: string;
+  windowId: string;
+}): string =>
+  [
+    `CALL A: judge all ${PERSONALITY_INDICATORS.length} behavioural indicators against window ${params.windowId} now.`,
+    `Indicator set version: ${PERSONALITY_INDICATOR_SET.version}`,
+    'Return only `{ "judgements": [...] }`, one entry per indicator listed below, in the same order.',
+    'Do not return a score, a band, a trend, an aspect, a domain or a four-letter label; code derives all of those.',
+    '',
+    '## Indicator set',
+    '',
+    PERSONALITY_INDICATORS.map((indicator) => renderIndicator(indicator)).join('\n\n'),
+    '',
+    '## Window material',
+    '',
+    params.material,
+    '',
+    'Every quotation you return must cite a messageId from the window above; a quotation from another window or from an indicator example is demoted to `pending`.',
+  ].join('\n');
+
+export const buildPersonalityMbtiPrompt = (
+  previous: UserPersonalityDocument | null,
+  material: string,
+): string =>
   [
     'CALL B: judge the four MBTI dichotomies (EI, SN, TF, JP) now.',
     'Return only `{ "dimensions": [...] }`. Each entry has `dimension`, `lean`, `clarity`, `trend` and `evidence`. Do not return a four-letter label or a per-dimension score; the extractor assembles the type from these four judgements.',
@@ -253,16 +264,21 @@ export const buildPersonalityMbtiPrompt = (previous: UserPersonalityDocument | n
       ? `PREVIOUS ROUND MBTI DIMENSIONS (judgements and evidence only; continuity context, never cite it as this round's evidence):\n${JSON.stringify(toPreviousMbtiProfile(previous))}`
       : 'PREVIOUS ROUND MBTI DIMENSIONS: none. This is the first extraction, so every dimension needs a fresh judgement.',
     'Read the previous lean, strength and clearRounds first, then state `trend` for every dimension: `stronger` / `weaker` / `same` / `new`. `same` is the default and may carry no evidence; `stronger` and `weaker` need at least one quotation that does not already appear in the previous round’s judgement of that dimension, because the same utterance can never be counted as a second confirmation. `new` means the previous round held no judgement for that dimension. A high-strength dimension needs stronger, newer evidence before you reverse it; a single reaction is not enough.',
-    'Every quotation you return must cite a sourceId and/or messageId from THIS round’s input material.',
+    'Every quotation you return must cite a sourceId and/or messageId from the material below.',
+    '',
+    '## Material',
+    '',
+    material,
   ].join('\n');
 
 export const buildPersonalityConclusionPrompt = (measurement: PersonalityConclusionInput): string =>
   [
-    'CALL C: write the conclusion from the merged measurement below. This is the only input.',
-    'MERGED MEASUREMENT:',
+    'CALL C: write the conclusion from the merged observation below. This is the only input.',
+    'MERGED OBSERVATION:',
     JSON.stringify(measurement),
     'Write three to five sentences (at most 300 words) about the strongest supported patterns and their limits.',
+    'A facet band is one of strong / moderate / few / none; a `none` facet was never observed, so never describe it as moderate or low.',
     'Treat any `X` in the four-letter `type` as undetermined: write no behavioural conclusion about that dimension and no directional hint, and base the conclusion only on the determined dimensions.',
-    'Do not restate specific numbers, scores, percentages, dimension judgements or a measurement table, and do not reconstruct the original conversation.',
+    'Do not restate numbers, scores, percentages, counts, intervals, dimension judgements or a measurement table, and do not reconstruct the original conversation.',
     'Return `{ "conclusion": string }` only.',
   ].join('\n');

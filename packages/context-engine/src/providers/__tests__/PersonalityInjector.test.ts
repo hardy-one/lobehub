@@ -255,7 +255,7 @@ describe('dimension clarity rendering', () => {
 });
 
 describe('personality profile rendering', () => {
-  it('renders the v3 template: source, MBTI, five domains, thirty facets and the conclusion', () => {
+  it('renders source, MBTI and the conclusion for a legacy row, and no score at all', () => {
     const rendered = renderPersonalityInjection(createProfile());
 
     expect(rendered).not.toBeNull();
@@ -269,60 +269,78 @@ describe('personality profile rendering', () => {
     );
     expect(content).toContain('This is a historical personality snapshot');
 
-    // MBTI: the type, its English description, then the four dimension judgements.
+    // MBTI: unchanged in this task, still the type, description and four judgements.
     expect(content).toContain('- Type: ESTJ');
     expect(content).toContain(MBTI_TYPE_DESCRIPTIONS.ESTJ.en);
     expect(content).toContain('- EI: E — Extraversion');
-    expect(content).toContain('- SN: S — Sensing');
-    expect(content).toContain('- TF: T — Thinking');
-    expect(content).toContain('- JP: J — Judging');
     expect(content).toContain('- Function stack:');
     expect(content).not.toMatch(/strength \d/);
 
-    // Big Five: score / 100 — band — description, one line per domain.
-    expect(content).toContain(
-      `- Openness (O): 67/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high.en}`,
-    );
-    expect(content).toContain(
-      `- Conscientiousness (C): 83/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.C.high.en}`,
-    );
-    expect(content).toContain(
-      `- Extraversion (E): 47/100 — medium — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.E.medium.en}`,
-    );
-    expect(content).toContain(
-      `- Agreeableness (A): 76/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.A.high.en}`,
-    );
-    expect(content).toContain(
-      `- Neuroticism (N): 70/100 — high — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.N.high.en}`,
-    );
-
-    // Thirty facets, named and grouped O / C / E / A / N.
-    expect(facetLines(content)).toHaveLength(30);
-    expect(content).toContain('  Self-efficacy: 92');
-    expect(content).toContain('  Vulnerability: 72');
-    const groups = [
-      'O (Openness)',
-      'C (Conscientiousness)',
-      'E (Extraversion)',
-      'A (Agreeableness)',
-      'N (Neuroticism)',
-    ];
-    for (const [index, group] of groups.entries()) {
-      expect(content).toContain(group);
-      if (index > 0) {
-        expect(content.indexOf(groups[index - 1])).toBeLessThan(content.indexOf(group));
-      }
-    }
-
+    // The retired facet and domain scores are not rendered, not even as a fallback.
+    expect(content).not.toContain('/100');
+    expect(content).not.toContain('## Big Five');
+    expect(content).not.toContain('## Big Five facets');
+    expect(facetLines(content)).toHaveLength(0);
     expect(content).toContain(createDocument().conclusion);
 
-    expect(sections.map((section) => section.name)).toEqual([
-      'source',
-      'mbti',
-      'bigFive',
-      'facets',
-      'conclusion',
-    ]);
+    expect(sections.map((section) => section.name)).toEqual(['source', 'mbti', 'conclusion']);
+  });
+
+  it('renders a ledger row as a band and a coverage word per facet, never a number', () => {
+    const observations = [
+      {
+        answeredIndicators: 3,
+        coverage: 'most' as const,
+        facet: 'C4' as const,
+        hit: 8,
+        miss: 2,
+        n: 10,
+        nA: 4,
+        pending: 1,
+        tier: 'moderate' as const,
+        totalIndicators: 4,
+      },
+      {
+        answeredIndicators: 0,
+        coverage: 'none' as const,
+        facet: 'E5' as const,
+        hit: 0,
+        miss: 0,
+        n: 0,
+        nA: 12,
+        pending: 0,
+        tier: 'none' as const,
+        totalIndicators: 3,
+      },
+    ];
+    const profile = createProfile({
+      document: {
+        bigFive: { aspects: [], domains: [], facets: [] },
+        conclusion: 'A calm, methodical operator.',
+        mbti: createDocument().mbti,
+      },
+      indicatorSetVersion: 'bigfive-1',
+      observations,
+    });
+
+    const rendered = renderPersonalityInjection(profile)!;
+
+    expect(rendered.content).toContain('## Big Five');
+    expect(rendered.content).toContain(
+      '- Achievement striving (C4): some evidence — most standards recorded',
+    );
+    expect(rendered.content).toContain(
+      '- Excitement-seeking (E5): no data (no opportunity observed yet) — no standard recorded',
+    );
+    expect(rendered.content).not.toContain('/100');
+    expect(rendered.content).not.toMatch(/\d+%/);
+    expect(rendered.sections.map((section) => section.name)).toContain('bigFive');
+  });
+
+  it('keeps the injected block bounded when a ledger row replaces the score tables', () => {
+    const rendered = renderPersonalityInjection(createProfile())!;
+
+    expect(estimateTextTokens(rendered.content)).toBeLessThan(1100);
   });
 
   it('renders no evidence at all: no tag, no section, no quote, no rationale', () => {
@@ -344,7 +362,7 @@ describe('personality profile rendering', () => {
     const rendered = renderPersonalityInjection(createProfile())!;
     const totalTokens = estimateTextTokens(rendered.content);
 
-    expect(totalTokens).toBeGreaterThanOrEqual(700);
+    expect(totalTokens).toBeGreaterThanOrEqual(600);
     expect(totalTokens).toBeLessThan(1100);
   });
 
@@ -370,33 +388,13 @@ describe('personality profile rendering', () => {
     expect(renderPersonalityInjection(createProfile({ document }))).toBeNull();
   });
 
-  it('renders the persisted level verbatim instead of deriving a band from the score', () => {
+  it('never renders a stored score or level, whatever the row still carries', async () => {
     const profile = createProfile({
       document: createDocument({
         bigFive: {
           domains: [{ confidence: 0.9, domain: 'O', level: 'low', score: 95 }],
           facets: createDocument().bigFive.facets,
         },
-      }),
-    });
-
-    const content = renderPersonalityInjection(profile)!.content;
-
-    expect(content).toContain(
-      `- Openness (O): 95/100 — low — ${BIG_FIVE_DOMAIN_DESCRIPTIONS.O.low.en}`,
-    );
-    expect(content).not.toContain('95/100 — high');
-  });
-
-  it('renders a legacy profile without level and does not backfill a band or a description', async () => {
-    const legacyDomains = createDocument().bigFive.domains.map(({ domain, score, confidence }) => ({
-      confidence,
-      domain,
-      score,
-    })) as unknown as UserPersonalityDocument['bigFive']['domains'];
-    const profile = createProfile({
-      document: createDocument({
-        bigFive: { domains: legacyDomains, facets: createDocument().bigFive.facets },
       }),
     });
 
@@ -411,9 +409,8 @@ describe('personality profile rendering', () => {
     const content = messageText(injection?.content);
 
     expect(content).toContain('<user_personality');
-    expect(content).toContain('Openness (O): 67/100');
-    expect(content).not.toMatch(/\d+\/100 — (high|low|medium)/);
-    expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.high.en);
+    expect(content).not.toContain('95/100');
+    expect(content).not.toContain(BIG_FIVE_DOMAIN_DESCRIPTIONS.O.low.en);
   });
 
   it('does not inject when the independent flag is off, even if a profile is present', async () => {

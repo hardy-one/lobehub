@@ -36,7 +36,11 @@ export { A2UI_TOOL_ID, InlineVisualsProvider } from './InlineVisualsProvider';
 export { KnowledgeInjector } from './KnowledgeInjector';
 export { LocalSystemToolSnapshotInjector } from './LocalSystemToolSnapshotInjector';
 export { ModelInfoProvider } from './ModelInfoProvider';
-export { hasPersonalityEvidence, renderPersonalityInjection } from './PersonalityInjector';
+export {
+  hasLedgerEvidence,
+  hasPersonalityEvidence,
+  renderPersonalityInjection,
+} from './PersonalityInjector';
 export { PlanInjector } from './PlanInjector';
 export { ProjectContextInjector } from './ProjectContextInjector';
 export { ProjectInstructionsInjector } from './ProjectInstructionsInjector';

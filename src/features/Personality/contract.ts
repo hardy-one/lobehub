@@ -1,4 +1,8 @@
-import type { UserPersonalityDocument, UserPersonalityProfileDiff } from '@lobechat/types';
+import type {
+  PersonalityFacetObservation,
+  UserPersonalityDocument,
+  UserPersonalityProfileDiff,
+} from '@lobechat/types';
 
 /**
  * Wire shapes of the `personality.*` TRPC procedures (LOBE-430).
@@ -19,6 +23,12 @@ export interface PersonalityProfileView {
   document: UserPersonalityDocument;
   metadata: Record<string, unknown> | null;
   metadataState: PersonalityMetadataState;
+  /**
+   * Big Five readings derived on the server from `metadata.evidenceLedger`. Absent on a row written
+   * before the ledger existed: that absence is what the page turns into the "no data yet" state, and
+   * it is never filled in from the retired 0–100 scores still stored in the document.
+   */
+  observations?: PersonalityFacetObservation[];
   state: string | null;
   updatedAt: Date;
   userId: string | null;

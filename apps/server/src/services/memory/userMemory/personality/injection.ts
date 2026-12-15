@@ -1,5 +1,9 @@
 import type { UserPersonalityInjectionSnapshot } from '@lobechat/context-engine';
-import { hasPersonalityEvidence } from '@lobechat/context-engine';
+import { hasLedgerEvidence, hasPersonalityEvidence } from '@lobechat/context-engine';
+import {
+  deriveFacetObservations,
+  readPersonalityEvidenceLedger,
+} from '@lobechat/memory-user-memory';
 
 import {
   type PersonalityProfileView,
@@ -36,9 +40,13 @@ export interface LoadPersonalityInjectionOptions {
 
 /**
  * Resolves the snapshot a run may inject, or `undefined` when the run may not read the user's
- * memory, the user switched personality analysis off, the profile is absent, or none of its thirty
- * facets carries evidence. Evidence lives only on the facet that quotes it, so the facet set is the
- * only content gate.
+ * memory, the user switched personality analysis off, the profile is absent, or the profile holds
+ * neither facet evidence nor a usable evidence ledger.
+ *
+ * A ledger-based row carries no facet evidence at all: its Big Five half is derived here, from the
+ * judgements, into the four bands and the coverage word the injector renders. A row written before
+ * the ledger existed falls back to its stored conclusion and MBTI block and renders no Big Five
+ * readings — never the retired 0–100 scores.
  *
  * The memory gate runs first and reads nothing at all, so a run that may not read memory neither
  * constructs the model nor touches the profile. The user's opt-out switch runs next, before the
@@ -56,11 +64,19 @@ export const loadPersonalityInjectionSnapshot = async (
 
   const reader = options.reader ?? new UserPersonalityModel(db, userId);
   const profile = await reader.getProfile();
-  if (!profile || !hasPersonalityEvidence(profile.document)) return undefined;
+  if (!profile) return undefined;
+
+  const ledger = readPersonalityEvidenceLedger(profile.metadata?.evidenceLedger);
+  const observations = ledger ? deriveFacetObservations(ledger) : undefined;
+  if (!hasPersonalityEvidence(profile.document) && !hasLedgerEvidence(observations)) {
+    return undefined;
+  }
 
   return {
     capturedAt: profile.capturedAt,
     document: profile.document,
+    ...(ledger ? { indicatorSetVersion: ledger.indicatorSetVersion } : {}),
+    ...(observations ? { observations } : {}),
     userId: profile.userId ?? userId,
     version: profile.version,
   };

@@ -1,7 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { PersonalityBigFiveFacet, UserPersonalityDocument } from '@lobechat/types';
+import type {
+  PersonalityBigFiveFacet,
+  PersonalityFacetObservation,
+  UserPersonalityDocument,
+} from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
 import { MessagesEngine } from '../../engine/messages/MessagesEngine';
@@ -321,5 +325,73 @@ describe('personality profile inside the user memory block', () => {
         JSON.stringify((await replay(withProfile)).messages, null, 2),
       );
     });
+  });
+});
+
+describe('personality injection gate', () => {
+  const ledgerObservation: PersonalityFacetObservation = {
+    answeredIndicators: 3,
+    coverage: 'half',
+    facet: 'C4',
+    hit: 5,
+    miss: 2,
+    n: 7,
+    nA: 1,
+    pending: 0,
+    tier: 'moderate',
+    totalIndicators: 4,
+  };
+
+  const ledgerDocument: UserPersonalityDocument = {
+    bigFive: { aspects: [], domains: [], facets: [] },
+    conclusion: 'A methodical operator who records decisions before acting.',
+    mbti: document.mbti,
+  };
+
+  const ledgerProfile = {
+    capturedAt: new Date('2026-11-21T08:30:00.000Z'),
+    document: ledgerDocument,
+    observations: [ledgerObservation],
+    version: 4,
+  };
+
+  const emptyDocument: UserPersonalityDocument = {
+    ...document,
+    bigFive: {
+      ...document.bigFive,
+      facets: document.bigFive.facets.map((facet) => ({ ...facet, evidence: [] })),
+    },
+  };
+
+  it('injects a ledger-based profile whose facets carry no document evidence', async () => {
+    const content = await inject({ personality: { enabled: true, profile: ledgerProfile } });
+
+    expect(content).toContain('<user_personality ');
+    expect(content).toContain('## Big Five');
+    expect(content).toContain('## MBTI');
+    expect(content).toContain('C4');
+  });
+
+  it('still injects a legacy profile that carries document evidence', async () => {
+    const content = await inject({ personality: { enabled: true, profile } });
+
+    expect(content).toContain('<user_personality ');
+    expect(content).toContain('## MBTI');
+  });
+
+  it('injects nothing when neither document evidence nor ledger evidence exists', async () => {
+    const noDocumentEvidence = {
+      ...profile,
+      document: emptyDocument,
+    };
+
+    expect(await inject({ personality: { enabled: true, profile: noDocumentEvidence } })).toBe('');
+
+    const zeroLedger = {
+      ...ledgerProfile,
+      document: emptyDocument,
+      observations: [{ ...ledgerObservation, hit: 0, n: 0, miss: 0, nA: 0, tier: 'none' as const }],
+    };
+    expect(await inject({ personality: { enabled: true, profile: zeroLedger } })).toBe('');
   });
 });

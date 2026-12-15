@@ -303,14 +303,9 @@ const buildRetrievedMemoryContexts = async (
   userId: string,
 ): Promise<string[]> => {
   const memoryModel = new UserMemoryModel(db, userId);
-  const [activities, contexts, experiences, preferences] = await Promise.all([
+  const [activities, contexts, preferences] = await Promise.all([
     memoryModel.listMemories({ layer: LayersEnum.Activity, order: 'desc', pageSize: MEMORY_LIMIT }),
     memoryModel.listMemories({ layer: LayersEnum.Context, order: 'desc', pageSize: MEMORY_LIMIT }),
-    memoryModel.listMemories({
-      layer: LayersEnum.Experience,
-      order: 'desc',
-      pageSize: MEMORY_LIMIT,
-    }),
     memoryModel.listMemories({
       layer: LayersEnum.Preference,
       order: 'desc',
@@ -318,7 +313,7 @@ const buildRetrievedMemoryContexts = async (
     }),
   ]);
 
-  if (!activities.length && !contexts.length && !experiences.length && !preferences.length) {
+  if (!activities.length && !contexts.length && !preferences.length) {
     return [];
   }
 
@@ -326,7 +321,6 @@ const buildRetrievedMemoryContexts = async (
     retrievedMemories: {
       activities: activities.map((item) => item.activity),
       contexts: contexts.map((item) => item.context),
-      experiences: experiences.map((item) => item.experience),
       preferences: preferences.map((item) => item.preference),
     },
   });
@@ -589,6 +583,15 @@ export const collectPersonalityExtractionMaterial = async (
     collectedAt: collectedAt.toISOString(),
     language: profile.language,
     messageIds: trimmed.map((message) => message.id),
+    // The same rows, structured: the extractor cuts them into windows and verifies every quotation
+    // against the message it cites, which the rendered block cannot prove.
+    messages: trimmed.map((message) => ({
+      content: message.content,
+      createdAt: message.createdAt,
+      id: message.id,
+      role: message.role === 'user' ? 'user' : 'assistant',
+      ...(message.sourceId ? { sourceId: message.sourceId } : {}),
+    })),
     recentMessages: formatRecentMessages(trimmed),
     retrievedContexts,
     retrievedIdentitiesContext,

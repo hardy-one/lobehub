@@ -86,9 +86,9 @@ const indexFacets = (
 };
 
 /**
- * Derives aspects, domains and their level bands from the model's 30 facet scores. Scores are
- * rounded averages, so a domain is the mean of its six facets and an aspect the mean of its three;
- * confidences stay unrounded averages on the same groups.
+ * Legacy read-side aggregation: derives aspects, domains and their level bands from the 30 stored
+ * facet scores of a pre-ledger revision. New revisions store no score, so this runs only for old
+ * rows and for the tests that still validate them.
  *
  * The MBTI type is not derived here: it comes from the four per-dimension judgements through
  * `resolveTypeFromDimensions`, which is the only source of a letter.
@@ -326,8 +326,12 @@ const stepEvidenceSchema = z.object({
 });
 
 /**
- * Call A — Big Five facet scoring only. Aspects, domains and levels are never requested from the
- * model: `computeDerivedValues` derives them from these 30 scores.
+ * Legacy Call A — the retired Big Five facet-scoring contract. It is kept because rows written
+ * before the behavioural-evidence ledger still carry these 30 scores and have to be validated and
+ * read; the extractor no longer asks the model for it. New revisions write no facet score.
+ *
+ * Aspects, domains and levels were never requested from the model: `computeDerivedValues` derives
+ * them from these 30 scores.
  *
  * Every facet states a `trend` against the previous revision's score for that same facet:
  *
@@ -487,8 +491,10 @@ const documentSchema = z.object({
           score: boundedNumber(100),
         }),
       )
-      .min(10)
+      .min(0)
       .superRefine((aspects, ctx) => {
+        // An empty block is a ledger-based revision: it stores judgements, not facet readings.
+        if (aspects.length === 0) return;
         exactKeySet(
           PERSONALITY_BIG_FIVE_ASPECTS,
           'aspects.aspect',
@@ -505,8 +511,10 @@ const documentSchema = z.object({
           score: boundedNumber(100),
         }),
       )
-      .min(5)
+      .min(0)
       .superRefine((domains, ctx) => {
+        // An empty block is a ledger-based revision: it stores judgements, not domain readings.
+        if (domains.length === 0) return;
         exactKeySet(
           PERSONALITY_BIG_FIVE_DOMAINS,
           'bigFive.domains.domain',
@@ -532,8 +540,10 @@ const documentSchema = z.object({
           score: boundedNumber(100),
         }),
       )
-      .min(30)
+      .min(0)
       .superRefine((facets, ctx) => {
+        // An empty block is a ledger-based revision: it stores judgements, not facet readings.
+        if (facets.length === 0) return;
         exactKeySet(
           PERSONALITY_BIG_FIVE_FACETS,
           'bigFive.facets.facet',

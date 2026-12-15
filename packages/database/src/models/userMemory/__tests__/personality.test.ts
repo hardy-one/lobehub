@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { UserPersonalityDocument } from '@lobechat/types';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDB } from '../../../core/getTestDB';
@@ -39,7 +39,12 @@ const seedHistory = async (
   profileId: string,
   version: number,
   owner: string,
-  options: { createdAt?: Date; editedBy?: string; sourceIds?: string[] } = {},
+  options: {
+    createdAt?: Date;
+    editedBy?: string;
+    metadata?: Record<string, unknown>;
+    sourceIds?: string[];
+  } = {},
 ) => {
   const [row] = await serverDB
     .insert(userPersonalityProfileHistories)
@@ -47,6 +52,7 @@ const seedHistory = async (
       createdAt: options.createdAt,
       document: documentFixture(`v${version}`),
       editedBy: options.editedBy ?? 'agent',
+      ...(options.metadata ? { metadata: options.metadata } : {}),
       nextVersion: version,
       previousVersion: version - 1,
       profileId,
@@ -240,6 +246,72 @@ describe('UserPersonalityModel', () => {
       .from(userPersonalityProfileHistories)
       .where(inArray(userPersonalityProfileHistories.userId, [userId]));
     expect(histories).toHaveLength(1);
+  });
+
+  it('restores the target version metadata along with its document on rollback', async () => {
+    const targetMetadata = {
+      evidenceLedger: {
+        indicatorSetVersion: 'bigfive-1',
+        rollup: {},
+        version: 1,
+        windows: [],
+      },
+      material: {
+        count: 3,
+        cursorAt: '2026-01-15T08:00:00.000Z',
+        cursorId: 'msg-3',
+        lastRunAt: '2026-01-15T09:00:00.000Z',
+      },
+      promptVersion: 'personality-extraction.v4',
+    };
+    const currentMetadata = {
+      evidenceLedger: {
+        indicatorSetVersion: 'bigfive-1',
+        rollup: {},
+        version: 1,
+        windows: [{ windowId: 'w-later' }],
+      },
+      material: {
+        count: 6,
+        cursorAt: '2026-01-16T08:00:00.000Z',
+        cursorId: 'msg-6',
+        lastRunAt: '2026-01-16T09:00:00.000Z',
+      },
+      promptVersion: 'personality-extraction.v4',
+    };
+
+    const [profile] = await serverDB
+      .insert(userPersonalityProfiles)
+      .values({
+        document: documentFixture('v2'),
+        metadata: currentMetadata,
+        userId,
+        version: 2,
+      })
+      .returning();
+    await seedHistory(profile.id, 1, userId, {
+      createdAt: new Date(Date.UTC(2026, 0, 2, 0, 1)),
+      metadata: targetMetadata,
+    });
+    await seedHistory(profile.id, 2, userId, {
+      createdAt: new Date(Date.UTC(2026, 0, 2, 0, 2)),
+      metadata: currentMetadata,
+    });
+
+    const model = new UserPersonalityModel(serverDB, userId);
+    await expect(model.rollback(1)).resolves.toEqual({ version: 3 });
+
+    const current = await model.getProfile();
+    expect(current?.document.conclusion).toBe('v1');
+    expect(current?.metadata).toEqual(targetMetadata);
+
+    const rollbackRow = await serverDB.query.userPersonalityProfileHistories.findFirst({
+      where: and(
+        eq(userPersonalityProfileHistories.userId, userId),
+        eq(userPersonalityProfileHistories.editedBy, 'rollback'),
+      ),
+    });
+    expect(rollbackRow?.metadata).toEqual(targetMetadata);
   });
 
   it('never reads or rolls back another user’s profile', async () => {

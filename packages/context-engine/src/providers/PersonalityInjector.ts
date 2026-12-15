@@ -1,6 +1,5 @@
 import { estimateTextTokens } from '@lobechat/token-estimator';
 import {
-  BIG_FIVE_DOMAIN_DESCRIPTIONS,
   BIG_FIVE_FACET_LABELS,
   COGNITIVE_FUNCTION_DESCRIPTIONS,
   dimensionsFromLegacyType,
@@ -13,8 +12,8 @@ import {
   PERSONALITY_UNDETERMINED_LEAN,
   PERSONALITY_UNKNOWN_MBTI_LETTER,
   type PersonalityBigFiveDomain,
-  type PersonalityBigFiveDomainLevel,
   type PersonalityCognitiveFunction,
+  type PersonalityFacetObservation,
   type PersonalityMbtiTypeName,
   type UserPersonalityDimensionJudgement,
   type UserPersonalityDocument,
@@ -23,14 +22,6 @@ import {
  * Rendering of the persisted personality profile. The block is a section of `<user_memory>`, which
  * `UserMemoryInjector` composes through `promptUserMemory`; this module owns the text only.
  */
-const BIG_FIVE_DOMAIN_LABELS = {
-  A: 'Agreeableness',
-  C: 'Conscientiousness',
-  E: 'Extraversion',
-  N: 'Neuroticism',
-  O: 'Openness',
-} as const;
-
 /** Rendering order of the five domains, matching the injected facet groups. */
 const BIG_FIVE_DOMAIN_ORDER: readonly PersonalityBigFiveDomain[] = ['O', 'C', 'E', 'A', 'N'];
 
@@ -99,6 +90,18 @@ interface PersonalityFunctionPositionView {
 export interface UserPersonalityInjectionSnapshot {
   capturedAt: Date | number | string;
   document: UserPersonalityDocument;
+  /**
+   * Version of the behavioural indicator set the Big Five observation below was derived from. It is
+   * an identifier, not a reading: a profile written against another version has no comparable Big
+   * Five block at all.
+   */
+  indicatorSetVersion?: string;
+  /**
+   * Derived Big Five observation, one entry per facet. A row written before the evidence ledger
+   * existed has none — that profile keeps its conclusion and MBTI block and renders no Big Five
+   * readings, rather than falling back to the retired 0–100 scores.
+   */
+  observations?: PersonalityFacetObservation[];
   userId?: string;
   version: number;
 }
@@ -135,18 +138,6 @@ const readTypeDescription = (type: UserPersonalityDocument['mbti']['type']): str
   Object.hasOwn(MBTI_TYPE_DESCRIPTIONS, type)
     ? MBTI_TYPE_DESCRIPTIONS[type as PersonalityMbtiTypeName].en
     : undefined;
-
-/**
- * #86 derives the band during extraction and persists it on the domain. Older documents have no
- * `level`; the injection layer must not backfill it from `score`, so a missing level simply renders
- * the score without a band and without a description.
- */
-const readDomainLevel = (item: {
-  level?: PersonalityBigFiveDomainLevel;
-}): PersonalityBigFiveDomainLevel | undefined => {
-  const { level } = item;
-  return level === 'high' || level === 'low' || level === 'medium' ? level : undefined;
-};
 
 const renderSourceSection = (profile: UserPersonalityInjectionSnapshot): string =>
   [
@@ -233,46 +224,52 @@ const renderMbtiSection = (rawDocument: UserPersonalityDocument): string => {
   return lines.join('\n');
 };
 
-/** One line per domain: score / 100 — band — description. */
-const renderBigFiveSection = (document: UserPersonalityDocument): string => {
-  const domains = new Map(document.bigFive.domains.map((item) => [item.domain, item]));
-  const lines = BIG_FIVE_DOMAIN_ORDER.map((domain) => {
-    const label = BIG_FIVE_DOMAIN_LABELS[domain];
-    const item = domains.get(domain);
-
-    if (item === undefined) return `- ${label} (${domain}): not available`;
-
-    const level = readDomainLevel(item);
-
-    if (level === undefined) return `- ${label} (${domain}): ${item.score}/100`;
-
-    return `- ${label} (${domain}): ${item.score}/100 — ${level} — ${BIG_FIVE_DOMAIN_DESCRIPTIONS[domain][level].en}`;
-  });
-
-  return ['## Big Five', ...lines].join('\n');
+/**
+ * How a band reads in the injected block. A band is a word, never a number, and `none` says
+ * explicitly that no opportunity was observed rather than that the trait is weak.
+ */
+const FACET_TIER_LABELS: Record<PersonalityFacetObservation['tier'], string> = {
+  few: 'rarely observed when there was an opportunity',
+  moderate: 'some evidence',
+  none: 'no data (no opportunity observed yet)',
+  strong: 'clearly present',
 };
 
-/** Thirty facet scores, grouped O / C / E / A / N and named, so a facet reads without a legend. */
-const renderFacetSection = (document: UserPersonalityDocument): string => {
-  const scores = new Map(document.bigFive.facets.map((item) => [item.facet, item.score]));
-  const lines: string[] = ['## Big Five facets'];
+/** How much of a facet's indicator set has ever been answered, as words. */
+const COVERAGE_LABELS: Record<PersonalityFacetObservation['coverage'], string> = {
+  few: 'few standards recorded',
+  half: 'about half of the standards recorded',
+  most: 'most standards recorded',
+  none: 'no standard recorded',
+};
+
+/**
+ * One line per facet with a reading. A facet without data is named too: "no data" is a first-class
+ * state, and hiding it is what used to make an unobserved facet read as an average one. No score,
+ * percentage, interval or count is rendered — those are internal to the ledger.
+ */
+const renderBigFiveSection = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
+): string => {
+  if (!observations || observations.length === 0) return '';
+  const byFacet = new Map(observations.map((item) => [item.facet, item]));
+  const lines: string[] = ['## Big Five'];
+  let rendered = 0;
 
   for (const domain of BIG_FIVE_DOMAIN_ORDER) {
-    const domainLines = PERSONALITY_BIG_FIVE_FACETS.filter(
-      (facet) => PERSONALITY_FACET_DOMAINS[facet] === domain,
-    ).flatMap((facet) => {
-      const score = scores.get(facet);
+    for (const facet of PERSONALITY_BIG_FIVE_FACETS) {
+      if (PERSONALITY_FACET_DOMAINS[facet] !== domain) continue;
+      const observation = byFacet.get(facet);
+      if (!observation) continue;
 
-      return score === undefined ? [] : [`  ${BIG_FIVE_FACET_LABELS[facet]}: ${score}`];
-    });
-
-    if (domainLines.length === 0) continue;
-
-    lines.push(`${domain} (${BIG_FIVE_DOMAIN_LABELS[domain]})`, ...domainLines);
+      rendered += 1;
+      lines.push(
+        `- ${BIG_FIVE_FACET_LABELS[facet]} (${facet}): ${FACET_TIER_LABELS[observation.tier]} — ${COVERAGE_LABELS[observation.coverage]}`,
+      );
+    }
   }
 
-  // A document with no facet scores renders nothing rather than a bare header.
-  return lines.length === 1 ? '' : lines.join('\n');
+  return rendered === 0 ? '' : lines.join('\n');
 };
 
 const renderConclusionSection = (document: UserPersonalityDocument): string =>
@@ -281,9 +278,18 @@ const renderConclusionSection = (document: UserPersonalityDocument): string =>
 /**
  * A profile without facet evidence is not a personality observation, so nothing is injected.
  * Evidence now lives only on the facet that quotes it; the document has no evidence array.
+ *
+ * A row written under the evidence ledger carries no facet evidence at all, so this check alone
+ * would drop it. `hasLedgerEvidence` covers that case, and `renderPersonalityInjection` accepts a
+ * profile when either holds.
  */
 export const hasPersonalityEvidence = (document: UserPersonalityDocument): boolean =>
   document.bigFive.facets.some((facet) => facet.evidence.length > 0);
+
+/** `true` when the derived observation holds at least one effective decision for any facet. */
+export const hasLedgerEvidence = (
+  observations: readonly PersonalityFacetObservation[] | undefined,
+): boolean => Boolean(observations?.some((observation) => observation.n > 0));
 
 interface RenderedSection {
   content: string;
@@ -296,8 +302,7 @@ const buildSections = (profile: UserPersonalityInjectionSnapshot): RenderedSecti
   const sections: RenderedSection[] = [
     { content: renderSourceSection(profile), name: 'source' },
     { content: renderMbtiSection(document), name: 'mbti' },
-    { content: renderBigFiveSection(document), name: 'bigFive' },
-    { content: renderFacetSection(document), name: 'facets' },
+    { content: renderBigFiveSection(profile.observations), name: 'bigFive' },
     { content: renderConclusionSection(document), name: 'conclusion' },
   ];
 
@@ -313,7 +318,9 @@ const buildSections = (profile: UserPersonalityInjectionSnapshot): RenderedSecti
 export const renderPersonalityInjection = (
   profile: UserPersonalityInjectionSnapshot,
 ): PersonalityInjectionRenderResult | null => {
-  if (!hasPersonalityEvidence(profile.document)) return null;
+  if (!hasPersonalityEvidence(profile.document) && !hasLedgerEvidence(profile.observations)) {
+    return null;
+  }
 
   const rendered = buildSections(profile);
   // The opening tag in the source section wraps the whole block, so the close must be emitted even

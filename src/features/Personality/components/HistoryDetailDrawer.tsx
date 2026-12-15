@@ -6,13 +6,8 @@ import { Undo2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { PersonalityHistoryDetail } from '../contract';
-import { CLARITY_KEYS, DIMENSION_KEYS, DIMENSION_POLE_KEYS, DOMAIN_KEYS } from '../i18nKeys';
-import {
-  BIG_FIVE_DOMAIN_ORDER,
-  getDimensionJudgements,
-  getMbtiDimensions,
-  getPendingDimensions,
-} from '../model';
+import { CLARITY_KEYS, DIMENSION_KEYS, DIMENSION_POLE_KEYS } from '../i18nKeys';
+import { getDimensionJudgements, getMbtiDimensions, getPendingDimensions } from '../model';
 import { styles } from '../style';
 import { formatDateTime } from '../useTraitDescriptor';
 
@@ -51,6 +46,8 @@ const HistoryDetailDrawer = ({
   const canRollback = Boolean(detail) && version !== currentVersion;
   const pending = detail ? getPendingDimensions(detail.metadataState) : [];
   const dimensions = detail ? getMbtiDimensions(detail.document) : null;
+  /** A revision written by the ledger chain carries one; earlier revisions have no readings left. */
+  const hasLedger = detail ? Object.hasOwn(detail.metadata ?? {}, 'evidenceLedger') : false;
 
   return (
     <Drawer
@@ -151,57 +148,42 @@ const HistoryDetailDrawer = ({
               className={stylex.props(styles.panelBox).className}
               style={{ marginBlockStart: 8 }}
             >
-              <div style={{ alignItems: 'baseline', display: 'flex', gap: 10 }}>
-                <Text strong style={{ fontSize: 22 }}>
-                  {detail.document.mbti.type}
-                </Text>
-                <Text fontSize={12} type={'secondary'}>
-                  {getDimensionJudgements(detail.document)
-                    .map((item) => (item.lean === 'undetermined' ? 'X' : item.lean))
-                    .join(' · ')}
-                </Text>
-              </div>
-              {pending.length > 0 && (
-                <Text fontSize={12} style={{ lineHeight: 1.6 }} type={'secondary'}>
-                  {t('personality.pending.notice', {
-                    dimensions: pending.map((key) => t(DIMENSION_POLE_KEYS[key])).join(' / '),
-                  })}
+              {hasLedger ? (
+                <>
+                  <div style={{ alignItems: 'baseline', display: 'flex', gap: 10 }}>
+                    <Text strong style={{ fontSize: 22 }}>
+                      {detail.document.mbti.type}
+                    </Text>
+                    <Text fontSize={12} type={'secondary'}>
+                      {getDimensionJudgements(detail.document)
+                        .map((item) => (item.lean === 'undetermined' ? 'X' : item.lean))
+                        .join(' · ')}
+                    </Text>
+                  </div>
+                  {pending.length > 0 && (
+                    <Text fontSize={12} style={{ lineHeight: 1.6 }} type={'secondary'}>
+                      {t('personality.pending.notice', {
+                        dimensions: pending.map((key) => t(DIMENSION_POLE_KEYS[key])).join(' / '),
+                      })}
+                    </Text>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {dimensions &&
+                      (Object.keys(dimensions) as Array<keyof typeof dimensions>).map((key) => (
+                        <Text fontSize={12} key={key} type={'secondary'}>
+                          {t(DIMENSION_KEYS[key])}: {t(CLARITY_KEYS[dimensions[key].clarity])}
+                        </Text>
+                      ))}
+                  </div>
+                  <Text fontSize={13} style={{ lineHeight: 1.6 }} type={'secondary'}>
+                    {t('personality.history.ledgerReading')}
+                  </Text>
+                </>
+              ) : (
+                <Text fontSize={13} style={{ lineHeight: 1.6 }} type={'secondary'}>
+                  {t('personality.history.legacyReading')}
                 </Text>
               )}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {dimensions &&
-                  (Object.keys(dimensions) as Array<keyof typeof dimensions>).map((key) => (
-                    <Text fontSize={12} key={key} type={'secondary'}>
-                      {t(DIMENSION_KEYS[key])}: {t(CLARITY_KEYS[dimensions[key].clarity])}
-                    </Text>
-                  ))}
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gap: 6,
-                  gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-                }}
-              >
-                {BIG_FIVE_DOMAIN_ORDER.map((domain) => {
-                  const score =
-                    detail.document.bigFive.domains.find((item) => item.domain === domain)?.score ??
-                    0;
-                  return (
-                    <div key={domain}>
-                      <Text fontSize={12} type={'secondary'}>
-                        {t(DOMAIN_KEYS[domain])}
-                      </Text>
-                      <Text strong style={{ display: 'block', fontVariantNumeric: 'tabular-nums' }}>
-                        {Math.round(score)}
-                      </Text>
-                    </div>
-                  );
-                })}
-              </div>
-              <Text fontSize={13} style={{ lineHeight: 1.6 }} type={'secondary'}>
-                {detail.document.conclusion}
-              </Text>
             </div>
           </div>
         </div>

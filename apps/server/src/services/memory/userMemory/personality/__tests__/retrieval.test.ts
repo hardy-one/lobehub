@@ -563,6 +563,12 @@ describe('collectPersonalityExtractionMaterial', () => {
       new Set(material!.sourceIds),
     );
     expect(material!.sourceIds).toEqual([topicA, topicB]);
+    // The same rows reach the extractor structured, so it can cut windows and verify a quotation
+    // against the message it cites; the rendered block alone cannot prove where a quote came from.
+    expect(material!.messages?.map((message) => message.id)).toEqual(material!.messageIds);
+    expect(material!.messages?.map((message) => message.content)).toEqual(
+      parsed.map((message) => message.content),
+    );
     expect(material!.recentMessages).toContain(`count="${parsed.length}"`);
     for (const id of material!.messageIds) {
       expect(material!.recentMessages).toContain(`id="${id}"`);

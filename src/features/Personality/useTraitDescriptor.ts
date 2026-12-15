@@ -1,6 +1,6 @@
 'use client';
 
-import type { UserPersonalityDocument } from '@lobechat/types';
+import type { PersonalityFacetObservation } from '@lobechat/types';
 import dayjs from 'dayjs';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,14 +8,21 @@ import { useTranslation } from 'react-i18next';
 import {
   ASPECT_KEYS,
   BIG_FIVE_FACET_KEYS,
+  COVERAGE_KEYS,
   DIMENSION_KEYS,
   DOMAIN_KEYS,
   POLE_KEYS,
+  TIER_KEYS,
 } from './i18nKeys';
-import type { MbtiPole, TraitSelection } from './model';
+import {
+  canConcludeDomain,
+  getFacetObservation,
+  type MbtiPole,
+  type TraitSelection,
+} from './model';
 
 export interface TraitDescriptor {
-  /** Secondary line: score, strength or the pole pair. */
+  /** Secondary line: level word and coverage, or the pole pair. Never a score. */
   detail: string;
   title: string;
 }
@@ -23,39 +30,42 @@ export interface TraitDescriptor {
 export const formatDateTime = (value: Date | number | string, format = 'YYYY-MM-DD HH:mm') =>
   dayjs(value).format(format);
 
-export const formatScore = (score: number) => `${Math.round(score)} / 100`;
-
 /**
  * Human label for a trait the user clicked. The heading is the noun the page
- * already shows next to the number, so the drawer reads as a drill-down of that
- * row rather than a new object.
+ * already shows next to the level word, so the drawer reads as a drill-down of
+ * that row rather than a new object. Big Five entries never describe a score:
+ * the detail line repeats the same four-level word and coverage band.
  */
-export const useTraitDescriptor = (document: UserPersonalityDocument | null) => {
+export const useTraitDescriptor = (observations?: readonly PersonalityFacetObservation[]) => {
   const { t } = useTranslation('memory');
 
   return useCallback(
     (selection: TraitSelection): TraitDescriptor => {
       switch (selection.kind) {
         case 'facet': {
-          const assessment = document?.bigFive.facets.find((item) => item.facet === selection.id);
+          const observation = getFacetObservation(observations, selection.id);
+          const reading = observation
+            ? t(TIER_KEYS[observation.tier]) + ' · ' + t(COVERAGE_KEYS[observation.coverage])
+            : t(TIER_KEYS.none);
+
           return {
-            detail: `${selection.id} · ${formatScore(assessment?.score ?? 0)}`,
+            detail: `${selection.id} · ${reading}`,
             title: t(BIG_FIVE_FACET_KEYS[selection.id]),
           };
         }
         case 'domain': {
-          const assessment = document?.bigFive.domains.find((item) => item.domain === selection.id);
           return {
-            detail: formatScore(assessment?.score ?? 0),
+            detail: t(
+              canConcludeDomain(observations, selection.id)
+                ? 'personality.bigFive.domain.observed'
+                : 'personality.bigFive.domain.insufficient',
+            ),
             title: t(DOMAIN_KEYS[selection.id]),
           };
         }
         case 'aspect': {
-          const assessment = document?.bigFive.aspects?.find(
-            (item) => item.aspect === selection.id,
-          );
           return {
-            detail: `${selection.id} · ${formatScore(assessment?.score ?? 0)}`,
+            detail: selection.id,
             title: t(ASPECT_KEYS[selection.id]),
           };
         }
@@ -75,6 +85,6 @@ export const useTraitDescriptor = (document: UserPersonalityDocument | null) => 
         }
       }
     },
-    [document, t],
+    [observations, t],
   );
 };

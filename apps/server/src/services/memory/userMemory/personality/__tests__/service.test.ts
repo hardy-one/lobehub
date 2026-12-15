@@ -18,8 +18,8 @@ import { describeStoredSource, UserPersonalityExtractionService } from '../servi
 import { isPersonalityAnalysisEnabled } from '../switch';
 import {
   document,
-  documentWithFacetScore,
   input,
+  ledgerWithWindow,
   outcomeOf,
   userMessages,
 } from './fixtures/personalityRound';
@@ -221,8 +221,8 @@ describe('UserPersonalityExtractionService', () => {
     });
 
     // Second round: the stored document must arrive as the extractor's previous revision. The
-    // round has to produce a different document, because an identical one is `no_change`.
-    extractorHandler = async () => outcomeOf({ document: documentWithFacetScore(61) });
+    // round has to record new evidence, because an identical resolution is `no_change`.
+    extractorHandler = async () => outcomeOf({ ledger: ledgerWithWindow() });
     await expect(service.extract(userId, material)).resolves.toMatchObject({
       status: 'persisted',
       version: 2,
@@ -252,7 +252,7 @@ describe('UserPersonalityExtractionService', () => {
     // Second round: Big Five is measured again, MBTI is carried over from revision 1.
     extractorHandler = async () =>
       outcomeOf({
-        document: documentWithFacetScore(62),
+        ledger: ledgerWithWindow(),
         sources: { bigFive: 'fresh', mbti: 'carried-over' },
       });
     const second = await service.extract(userId, input);
@@ -273,15 +273,22 @@ describe('UserPersonalityExtractionService', () => {
     });
     expect(profile?.metadata).toMatchObject({
       confirmation: { EI: { counted: ['m:msg-1'] } },
-      // The facet window is stored apart from the dimension window, both verbatim.
-      facetConfirmation: { O1: { counted: ['m:msg-1'] } },
+      // The behavioural-evidence ledger replaces the per-facet fingerprint window; it is stored
+      // verbatim and is the only Big Five state.
+      evidenceLedger: expect.objectContaining({
+        indicatorSetVersion: 'bigfive-1',
+        windows: expect.arrayContaining([
+          expect.objectContaining({ entries: expect.any(Array), messageIds: ['msg-1'] }),
+        ]),
+      }),
+      indicatorSetVersion: 'bigfive-1',
       material: {
         count: 5,
         cursorAt: '2026-01-15T08:00:00.000Z',
         cursorId: 'msg-5',
         lastRunAt: expect.any(String),
       },
-      promptVersion: 'personality-extraction.v3',
+      promptVersion: 'personality-extraction.v4',
       sources: { bigFive: 'fresh', mbti: 'carried-over:1' },
     });
     expect(latestHistory?.metadata).toMatchObject({
@@ -307,9 +314,8 @@ describe('UserPersonalityExtractionService', () => {
 
     extractorHandler = async () =>
       outcomeOf({
-        carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
+        ledger: ledgerWithWindow(),
         typeSwitch,
-        unmeasured: { facets: ['O2'] },
       });
 
     await expect(service.extract(userId, input)).resolves.toMatchObject({ status: 'persisted' });
@@ -321,16 +327,14 @@ describe('UserPersonalityExtractionService', () => {
       where: eq(userPersonalityProfileHistories.userId, userId),
     });
 
-    // Rule 1 and rule 2 both leave their decision readable after the round has finished.
+    // Rule 2 leaves its decision readable, and the ledger is the record of what was judged.
     expect(profile?.metadata).toMatchObject({
-      carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
+      evidenceLedger: expect.objectContaining({ indicatorSetVersion: 'bigfive-1' }),
       typeSwitch,
-      unmeasured: { facets: ['O2'] },
     });
     expect(history?.metadata).toMatchObject({
-      carriedOver: { 'no-evidence': ['O1'], 'unattributed-evidence': [] },
+      evidenceLedger: expect.objectContaining({ indicatorSetVersion: 'bigfive-1' }),
       typeSwitch,
-      unmeasured: { facets: ['O2'] },
     });
   });
 

@@ -3,6 +3,7 @@ import {
   PERSONALITY_BIG_FIVE_DOMAINS,
   PERSONALITY_BIG_FIVE_FACETS,
   type PersonalityBigFiveFacet,
+  type PersonalityFacetObservation,
   type PersonalityMbtiType,
   type UserPersonalityDocument,
   type UserPersonalityEvidence,
@@ -11,11 +12,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ASPECT_FACETS,
+  canConcludeDomain,
   getDimensionJudgements,
   getDomainFacets,
-  getDomainLevel,
+  getDomainTiers,
+  getFacetObservation,
+  getFacetsOfDomain,
   getMbtiDimensions,
   getTraitEvidence,
+  hasObservedFacet,
 } from './model';
 
 /** One round's four dimension judgements, in canonical order. */
@@ -124,56 +129,93 @@ describe('legacy document without dimensions', () => {
   });
 });
 
-type DomainEntry = UserPersonalityDocument['bigFive']['domains'][number];
-
-const documentWithDomain = (domain: DomainEntry): UserPersonalityDocument => ({
-  bigFive: { domains: [domain], facets: [] },
-  conclusion: '',
-  mbti: { dimensions: DIMENSIONS, type: 'INTJ' },
+const observation = (
+  facet: PersonalityBigFiveFacet,
+  tier: PersonalityFacetObservation['tier'],
+  overrides: Partial<PersonalityFacetObservation> = {},
+): PersonalityFacetObservation => ({
+  answeredIndicators: tier === 'none' ? 0 : 3,
+  coverage: tier === 'none' ? 'none' : 'most',
+  facet,
+  hit: tier === 'none' ? 0 : 5,
+  miss: 0,
+  n: tier === 'none' ? 0 : 5,
+  nA: 0,
+  pending: 0,
+  tier,
+  totalIndicators: 4,
+  ...overrides,
 });
 
-describe('getDomainLevel', () => {
-  /**
-   * The stored band is authoritative: this domain scores 92, which any local
-   * 65/40 rule would call `high`, yet the extraction layer wrote `low`.
-   */
-  it('returns the level the document carries, not one derived from the score', () => {
-    const document = documentWithDomain({ confidence: 0.5, domain: 'C', level: 'low', score: 92 });
+describe('Big Five observations', () => {
+  it('reads one facet observation by facet id', () => {
+    const observations = [observation('C4', 'strong'), observation('E5', 'none')];
 
-    expect(getDomainLevel(document, 'C')).toBe('low');
+    expect(getFacetObservation(observations, 'C4')?.tier).toBe('strong');
+    expect(getFacetObservation(observations, 'E5')?.tier).toBe('none');
+    expect(getFacetObservation(observations, 'O1')).toBeUndefined();
   });
 
-  it('passes the contract middle band through unchanged', () => {
-    const document = documentWithDomain({
-      confidence: 0.5,
-      domain: 'E',
-      level: 'medium',
-      score: 47,
-    });
-
-    expect(getDomainLevel(document, 'E')).toBe('medium');
+  it('treats only a decided opportunity as data', () => {
+    expect(hasObservedFacet(undefined)).toBe(false);
+    expect(hasObservedFacet([])).toBe(false);
+    expect(hasObservedFacet([observation('C4', 'none')])).toBe(false);
+    // `n/a` alone is not a decided opportunity: the facet still reads as no data.
+    expect(hasObservedFacet([observation('C4', 'none', { n: 0, nA: 12 })])).toBe(false);
+    expect(hasObservedFacet([observation('C4', 'moderate')])).toBe(true);
   });
 
-  it('reports no level for a document written before the field existed', () => {
-    // A stored row from before `level` was added: the property is simply absent.
-    const legacyDomain = {
-      confidence: 0.5,
-      domain: 'C',
-      score: 92,
-    } as unknown as DomainEntry;
+  it('lets a domain conclude when four facets are covered and two are finalised', () => {
+    const observations = [
+      observation('E1', 'strong'),
+      observation('E2', 'strong'),
+      observation('E3', 'moderate'),
+      observation('E4', 'moderate'),
+      observation('E5', 'none'),
+      observation('E6', 'none'),
+    ];
 
-    expect(getDomainLevel(documentWithDomain(legacyDomain), 'C')).toBeUndefined();
+    expect(canConcludeDomain(observations, 'E')).toBe(true);
   });
 
-  it('reports no level for a domain the document does not carry', () => {
-    const document = documentWithDomain({
-      confidence: 0.5,
-      domain: 'C',
-      level: 'high',
-      score: 83,
-    });
+  it('withholds a domain conclusion when a finalised facet is contradicted', () => {
+    const observations = [
+      observation('E1', 'strong'),
+      observation('E2', 'strong'),
+      observation('E3', 'few'),
+      observation('E4', 'moderate'),
+      observation('E5', 'none'),
+      observation('E6', 'none'),
+    ];
 
-    expect(getDomainLevel(document, 'O')).toBeUndefined();
+    expect(canConcludeDomain(observations, 'E')).toBe(false);
+  });
+
+  it('withholds a domain conclusion below four covered facets', () => {
+    const observations = [
+      observation('E1', 'strong'),
+      observation('E2', 'strong'),
+      observation('E3', 'moderate'),
+      observation('E4', 'none'),
+      observation('E5', 'none'),
+      observation('E6', 'none'),
+    ];
+
+    expect(canConcludeDomain(observations, 'E')).toBe(false);
+  });
+
+  it('returns every facet of one domain in canonical order with its tier', () => {
+    const observations = [observation('E3', 'moderate'), observation('E1', 'strong')];
+
+    expect(getFacetsOfDomain('E')).toEqual(['E1', 'E2', 'E3', 'E4', 'E5', 'E6']);
+    expect(getDomainTiers(observations, 'E')).toEqual([
+      { facet: 'E1', tier: 'strong' },
+      { facet: 'E2', tier: 'none' },
+      { facet: 'E3', tier: 'moderate' },
+      { facet: 'E4', tier: 'none' },
+      { facet: 'E5', tier: 'none' },
+      { facet: 'E6', tier: 'none' },
+    ]);
   });
 });
 

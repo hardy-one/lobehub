@@ -2,10 +2,13 @@ import { renderPlaceholderTemplate } from '@lobechat/context-engine';
 import type { ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityConfirmation,
+  PersonalityCoverageLevel,
   PersonalityDimensionClarity,
   PersonalityDimensionKey,
   PersonalityDimensionTrend,
-  PersonalityFacetConfirmationState,
+  PersonalityEvidenceLedger,
+  PersonalityFacetTier,
+  PersonalityLedgerWindowFailure,
   PersonalityMbtiType,
   UserPersonalityDimensionJudgement,
   UserPersonalityDocument,
@@ -15,22 +18,46 @@ import {
   normalizePersonalityDocument,
   PERSONALITY_DIMENSION_KEYS,
   PERSONALITY_DIMENSION_POLES,
+  PERSONALITY_INDICATOR_SET_VERSION,
   PERSONALITY_UNDETERMINED_LEAN,
   RequestTrigger,
 } from '@lobechat/types';
 
+import { deriveFacetObservations } from '../personality/derive';
 import {
-  buildPersonalityBigFivePrompt,
+  appendLedgerWindow,
+  buildLedgerWindow,
+  checkIndicatorCoverage,
+  emptyPersonalityEvidenceLedger,
+  isIndicatorCoverageComplete,
+  isLedgerVersionCompatible,
+  recordWindowFailure,
+} from '../personality/ledger';
+import {
+  buildWindowFailure,
+  describeCoverage,
+  type IndicatorDraft,
+  type IndicatorMeasurementOutcome,
+  mergeMissingIndicatorDrafts,
+  type PersonalityIndicatorRoundSummary,
+  type WindowJudgementResult,
+} from '../personality/windowJudgement';
+import {
+  buildPersonalityWindows,
+  formatPersonalityWindowMaterial,
+  type PersonalityMaterialMessage,
+  type PersonalityWindow,
+} from '../personality/windows';
+import {
   buildPersonalityConclusionPrompt,
+  buildPersonalityIndicatorPrompt,
   buildPersonalityMbtiPrompt,
+  type PersonalityConclusionFacet,
   type PersonalityConclusionInput,
   personalityConclusionPrompt,
   personalityPrompt,
 } from '../prompts/layers/personality';
 import {
-  type BigFiveStep,
-  bigFiveStepSchema,
-  computeDerivedValues,
   type ConclusionStep,
   conclusionStepSchema,
   type DimensionsStep,
@@ -40,6 +67,11 @@ import {
   type PersonalityInputIds,
 } from '../schemas/personality';
 import {
+  type IndicatorJudgementStep,
+  indicatorJudgementStepSchema,
+  toIndicatorJudgementDrafts,
+} from '../schemas/personalityIndicators';
+import {
   dimensionsFromLegacyType,
   type PersonalityDimensionPending,
   type PersonalityDimensionSwitch,
@@ -48,27 +80,12 @@ import {
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
-import {
-  carryOverUnattributedFacets,
-  carryOverUnsupportedFacets,
-  describeCarriedOver,
-  hasEvidenceContent,
-  type MeasuredFacet,
-  type PersonalityFacetCarryOvers,
-  type PersonalityUnmeasuredFacets,
-  resolveFacetTrends,
-} from './personalityFacets';
 
-// The facet carry-over types belong to the facet module but are part of this module's contract:
-// `PersonalityExtractionOutcome` is built from them. Re-exported so callers keep one import path.
-export type {
-  PersonalityFacetCarryOvers,
-  PersonalityItemNames,
-  PersonalityUnmeasuredFacets,
-} from './personalityFacets';
+export type { PersonalityIndicatorRoundSummary } from '../personality/windowJudgement';
 
-const bigFiveGenerateObjectSchema = buildGenerateObjectSchema(bigFiveStepSchema, {
-  name: 'personality_big_five',
+const indicatorGenerateObjectSchema = buildGenerateObjectSchema(indicatorJudgementStepSchema, {
+  description: `Call A four-value indicator judgements (${PERSONALITY_INDICATOR_SET_VERSION})`,
+  name: 'personality_indicators',
   strict: true,
 });
 const dimensionsGenerateObjectSchema = buildGenerateObjectSchema(dimensionsStepSchema, {
@@ -80,7 +97,7 @@ const conclusionGenerateObjectSchema = buildGenerateObjectSchema(conclusionStepS
   strict: true,
 });
 
-type MeasurementEvidence = BigFiveStep['facets'][number]['evidence'][number];
+type MeasurementEvidence = DimensionsStep['dimensions'][number]['evidence'][number];
 
 export type PersonalityExtractionSource = 'carried-over' | 'fresh';
 
@@ -89,12 +106,23 @@ export interface PersonalityExtractionSources {
   mbti: PersonalityExtractionSource;
 }
 
+/** How many quotations one facet hands to call C; the conclusion reads patterns, not evidence lists. */
+const CONCLUSION_QUOTES_PER_FACET = 3;
+
+/**
+ * How a window whose answer did not cover the indicator set is retried.
+ *
+ * The retry is targeted: it asks only for the indicators still missing, so a window that answered 99
+ * of 100 does not pay for a second full pass. `retries: 0` (or `enabled: false`) turns it off. The
+ * override is `PersonalityExtractorConfig.indicatorWindowRecovery`; the defaults are the values the
+ * LOBE-569 measurement prescribed.
+ */
+export const PERSONALITY_INDICATOR_WINDOW_RECOVERY = {
+  enabled: true,
+  retries: 1,
+} as const;
+
 export interface PersonalityExtractionOutcome {
-  /**
-   * Per-item carry-overs inside an otherwise freshly measured half, keyed by why this round's
-   * measurement could not support the facet. A wholly carried half is named by `sources` instead.
-   */
-  carriedOver: PersonalityFacetCarryOvers;
   /**
    * `metadata.confirmation` for the next round: the quotation fingerprints counted per dimension.
    * The service persists it verbatim; a quotation that is already here can never count again. A
@@ -109,14 +137,17 @@ export interface PersonalityExtractionOutcome {
   }>;
   document: UserPersonalityDocument;
   /**
-   * `metadata.facetConfirmation` for the next round: the quotation fingerprints counted per Big
-   * Five facet. It is the facet counterpart of `confirmation`, kept separate so the two
-   * resolutions dedupe against their own history only. Every facet is present, so an empty
-   * `counted` list marks it as tracked with nothing spent.
+   * How this round's window judgements ended: successful windows, rejected windows and their
+   * reasons. A rejected window is never in `ledger.windows` and never an `n/a` judgement.
    */
-  facetConfirmation: PersonalityFacetConfirmationState;
+  indicatorWindows: PersonalityIndicatorRoundSummary;
   /** `true` when at least three dimensions stayed `X`; the service must not persist such a round. */
   insufficientDimensions: boolean;
+  /**
+   * This round's evidence ledger: the previous one plus the windows judged now. It holds
+   * judgements and counts only — every reading is derived from it, and nothing derived is stored.
+   */
+  ledger: PersonalityEvidenceLedger;
   /** Candidates a differing letter still needs a second clear round for, keyed by dimension. */
   pending: PersonalityDimensionPending;
   reasoning: string;
@@ -124,21 +155,15 @@ export interface PersonalityExtractionOutcome {
   /** The dimension whose letter moved this round; `null` when no letter moved. */
   typeSwitch: null | PersonalityDimensionSwitch;
   /**
-   * Items nothing measured: this round had no evidence for them and the previous revision had no
-   * value to inherit, so they were written at the unsupported floor (50).
-   */
-  unmeasured: PersonalityUnmeasuredFacets;
-  /**
-   * Statements the code had to override because they broke the trend contract: a repeated
-   * quotation reported as `stronger` or as a facet `higher` / `lower`, `new` over an existing
-   * judgement, or a hint reported as a confirmation. Logged by the service; never thrown, never
-   * silently ignored.
+   * Statements the code had to override because they broke the MBTI trend contract: a repeated
+   * quotation reported as `stronger`, or `new` over an existing judgement. Logged by the service;
+   * never thrown, never silently ignored.
    */
   warnings: string[];
 }
 
 /**
- * Extractor config for one v3 round. Calls A (Big Five) and B (MBTI dimensions) share
+ * Extractor config for one round. Calls A (indicator judgement) and B (MBTI dimensions) share
  * `model` / `modelRuntime`; call C (conclusion) may run on its own writer model, defaulting to the
  * measurement pair when no separate runtime is supplied.
  */
@@ -147,12 +172,20 @@ export interface PersonalityExtractorConfig extends BaseMemoryExtractorConfig {
   conclusionModel?: string;
   /** Runtime that serves the conclusion call. Falls back to `modelRuntime`. */
   conclusionModelRuntime?: ModelRuntime;
+  /**
+   * Overrides `PERSONALITY_INDICATOR_WINDOW_RECOVERY`: whether a window that omitted indicators is
+   * asked again for just those ids, and how many times. Defaults to enabled with one retry.
+   */
+  indicatorWindowRecovery?: { enabled?: boolean; retries?: number };
 }
 
-/** The material fields a v3 extraction round reads. */
+/** The material fields a round reads. */
 export interface PersonalityExtractionMaterial {
+  capturedAt?: Date;
   language?: string;
   messageIds?: string[];
+  /** Structured messages of this round; they are cut into windows and used to verify quotations. */
+  messages?: PersonalityMaterialMessage[];
   recentMessages?: string;
   retrievedContexts?: string[];
   retrievedIdentitiesContext?: string;
@@ -163,9 +196,9 @@ export interface PersonalityExtractionMaterial {
 }
 
 /**
- * Extraction options for the v3 path: either the flat extractor options or one `material` object,
- * plus the previous persisted document (or `null`). The service owns the previous revision number
- * and expands `carried-over` into `carried-over:<n>` when it records `metadata.sources`.
+ * Extraction options: either the flat extractor options or one `material` object, plus the previous
+ * persisted document and ledger. The service owns the previous revision number and expands
+ * `carried-over` into `carried-over:<n>` when it records `metadata.sources`.
  */
 export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptions {
   material?: PersonalityExtractionMaterial;
@@ -177,18 +210,17 @@ export interface PersonalityV3ExtractorOptions extends PersonalityExtractorOptio
    */
   previousConfirmation?: PersonalityConfirmation;
   /**
-   * `metadata.facetConfirmation` of the previous revision: the quotation fingerprints already
-   * counted per Big Five facet. A facet with an entry here — even an empty window — is deduped
-   * against this alone; the previous document's own evidence is only a fallback for a facet
-   * without one, so an evicted fingerprint cannot return through the document.
+   * `metadata.evidenceLedger` of the previous revision. It is the only Big Five state: judgements
+   * are appended to it, and every reading is derived from it on demand. A ledger written against
+   * another indicator-set version is not extended — the versions are not comparable.
    */
-  previousFacetConfirmation?: PersonalityFacetConfirmationState;
+  previousLedger?: null | PersonalityEvidenceLedger;
   /** `metadata.pending` of the previous revision, so a held letter keeps its round count. */
   previousPending?: PersonalityDimensionPending;
   previousProfile?: null | UserPersonalityDocument;
 }
 
-/** One named v3 extraction round: the material to read plus the previous persisted document. */
+/** One named extraction round: the material to read plus the previous persisted revision. */
 export interface PersonalityExtractionRequest {
   material: PersonalityExtractionMaterial;
   /**
@@ -196,8 +228,8 @@ export interface PersonalityExtractionRequest {
    * the window, so an empty `counted` list still marks it as tracked.
    */
   previousConfirmation?: PersonalityConfirmation;
-  /** `metadata.facetConfirmation` of `previousProfile`; a missing facet predates the facet window. */
-  previousFacetConfirmation?: PersonalityFacetConfirmationState;
+  /** `metadata.evidenceLedger` of `previousProfile`; `null` on a row that never wrote one. */
+  previousLedger?: null | PersonalityEvidenceLedger;
   /** `metadata.pending` of `previousProfile`; omitted when it carried no candidate. */
   previousPending?: PersonalityDimensionPending;
   previousProfile: null | UserPersonalityDocument;
@@ -222,12 +254,6 @@ type PersonalityDocumentBase = Omit<UserPersonalityDocument, 'conclusion'>;
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-const assertRange = (value: number, min: number, max: number, label: string): void => {
-  if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${label} must be a finite number in [${min}, ${max}], received ${value}.`);
-  }
-};
 
 const assertMeasurementEvidence = (
   items: readonly MeasurementEvidence[],
@@ -254,25 +280,6 @@ const assertMeasurementEvidence = (
       );
     }
   });
-};
-
-/** Rejects a Big Five measurement before merge; the whole A path becomes null on failure. */
-export const validateBigFiveMeasurement = (
-  step: BigFiveStep,
-  allowed: PersonalityInputIds,
-): BigFiveStep => {
-  const evidence = step.facets.flatMap((facet) => facet.evidence);
-  if (evidence.length === 0) {
-    throw new Error('Big Five measurement returned no evidence.');
-  }
-
-  assertMeasurementEvidence(evidence, allowed, 'Big Five');
-  for (const facet of step.facets) {
-    assertRange(facet.score, 0, 100, `Big Five facet ${facet.facet} score`);
-    assertRange(facet.confidence, 0, 1, `Big Five facet ${facet.facet} confidence`);
-  }
-
-  return step;
 };
 
 /**
@@ -374,15 +381,6 @@ const toDocumentEvidence = (
     weight: 1,
   }));
 
-const freshFacets = (step: BigFiveStep, sessionDate?: string): MeasuredFacet[] =>
-  step.facets.map((facet) => ({
-    confidence: facet.confidence,
-    evidence: toDocumentEvidence(facet.evidence, `bigFive.facets.${facet.facet}`, sessionDate),
-    facet: facet.facet,
-    score: facet.score,
-    trend: facet.trend,
-  }));
-
 const freshDimensions = (step: DimensionsStep, sessionDate?: string): MeasuredDimension[] =>
   step.dimensions.map((judgement) => ({
     clarity: judgement.clarity,
@@ -394,15 +392,6 @@ const freshDimensions = (step: DimensionsStep, sessionDate?: string): MeasuredDi
     ),
     lean: judgement.lean,
     trend: judgement.trend,
-  }));
-
-/** Carries the previous document's facets verbatim, evidence included. */
-const carriedFacets = (document: UserPersonalityDocument): MeasuredFacet[] =>
-  document.bigFive.facets.map((facet) => ({
-    confidence: facet.confidence,
-    evidence: facet.evidence.map((item) => ({ ...item })),
-    facet: facet.facet,
-    score: facet.score,
   }));
 
 /**
@@ -449,18 +438,14 @@ const carriedDimensions = (document: UserPersonalityDocument): MeasuredDimension
  * verbatim from the previous revision. A carried-over path was validated against its own round
  * when it was written, so its citations stay valid without entering the current round's input.
  */
-const measurementAllowedIds = (
+const dimensionAllowedIds = (
   allowed: PersonalityInputIds,
-  facets: MeasuredFacet[],
   dimensions: MeasuredDimension[],
 ): PersonalityInputIds => {
   const messageIds = new Set(allowed.messageIds);
   const sourceIds = new Set(allowed.sourceIds);
 
-  for (const item of [
-    ...facets.flatMap((facet) => facet.evidence),
-    ...dimensions.flatMap((judgement) => judgement.evidence),
-  ]) {
+  for (const item of dimensions.flatMap((judgement) => judgement.evidence)) {
     for (const id of item.messageIds) messageIds.add(id);
     for (const id of item.sourceIds) sourceIds.add(id);
   }
@@ -471,91 +456,41 @@ const measurementAllowedIds = (
 /** Placeholder required by the document schema while the attribution filter runs before call C. */
 const ATTRIBUTION_PROBE_CONCLUSION = 'Pending conclusion.';
 
+/** One facet's derived observation, flattened into what call C may read. */
+const conclusionFacets = (ledger: PersonalityEvidenceLedger): PersonalityConclusionFacet[] => {
+  const quotesByFacet = new Map<string, string[]>();
+  for (const window of ledger.windows) {
+    for (const entry of window.entries) {
+      if (entry.code !== 'hit' || !entry.quote) continue;
+      const quotes = quotesByFacet.get(entry.facet) ?? [];
+      if (quotes.length < CONCLUSION_QUOTES_PER_FACET) quotes.push(entry.quote);
+      quotesByFacet.set(entry.facet, quotes);
+    }
+  }
+
+  return deriveFacetObservations(ledger).map((observation) => ({
+    coverage: observation.coverage as PersonalityCoverageLevel,
+    facet: observation.facet,
+    quotes: quotesByFacet.get(observation.facet) ?? [],
+    tier: observation.tier as PersonalityFacetTier,
+  }));
+};
+
 /**
- * Applies the same user-attribution filter the stored contract enforces and returns the
- * measurements that survived it. A placeholder conclusion lets the filter run before call C, so a
- * path with no attributed evidence is detected before the conclusion request is spent.
+ * Builds the document half of a round: the MBTI judgements plus an empty Big Five block.
  *
- * The probe resolves the type exactly as the final document will: the stored contract requires the
- * four letters to be the ones the dimension judgements report, so the previous revision and its
- * pending candidates have to be supplied here too.
+ * The Big Five block is empty on purpose. Its readings now live in the evidence ledger and are
+ * derived on every read, so writing `facets` / `domains` / `aspects` again would recreate the
+ * stored-score state machine this contract removes. Old documents still carry those fields and are
+ * read as they are.
  */
-const attributeMeasurements = (
-  facets: MeasuredFacet[],
-  dimensions: MeasuredDimension[],
-  allowedIds: PersonalityInputIds,
-  previous: null | UserPersonalityDocument,
-  previousPending: PersonalityDimensionPending,
-  previousConfirmation: PersonalityConfirmation,
-): { dimensions: MeasuredDimension[]; facets: MeasuredFacet[] } => {
-  const probe = buildDocumentBase(facets, dimensions, previous, previousPending, {
-    confirmation: previousConfirmation,
-    keepProbeEvidence: true,
-  });
-  const document = parseUserPersonalityDocument(
-    normalizePersonalityDocument({
-      ...probe.document,
-      conclusion: ATTRIBUTION_PROBE_CONCLUSION,
-    }),
-    allowedIds,
-  );
-
-  return {
-    // The probe filters the quotations and lowers the confidence of an item nothing supports, but
-    // it does not know about trends: the facet resolution must run on THIS round's stated trend, so
-    // each facet keeps its measured score and trend and takes only the filtered evidence back.
-    facets: facets.map((item) => {
-      const parsed = document.bigFive.facets.find((facet) => facet.facet === item.facet);
-
-      return {
-        ...item,
-        confidence: parsed?.confidence ?? item.confidence,
-        evidence: parsed?.evidence ?? [],
-      };
-    }),
-    // The probe resolves the type so the document can be parsed, but its judgements carry stored
-    // letters. The resolution must run on THIS round's reported leans, so return the originals with
-    // only their quotations replaced by the attribution-filtered ones. A dimension that lost all
-    // its quotations is no longer a clear determination, matching the stored-document contract.
-    dimensions: dimensions.map((judgement) => {
-      const evidence =
-        document.mbti.dimensions.find((item) => item.dimension === judgement.dimension)?.evidence ??
-        [];
-      return {
-        ...judgement,
-        clarity: evidence.length === 0 ? ('undetermined' as const) : judgement.clarity,
-        evidence,
-      };
-    }),
-  };
-};
-
-/** Names of the measurement paths that carry no user-attributed evidence after filtering. */
-const emptyEvidencePaths = (
-  facets: MeasuredFacet[],
-  dimensions: MeasuredDimension[],
-): Array<'bigFive' | 'mbti'> => {
-  const empty: Array<'bigFive' | 'mbti'> = [];
-  if (!facets.some((facet) => hasEvidenceContent(facet.evidence))) empty.push('bigFive');
-  if (!dimensions.some((judgement) => hasEvidenceContent(judgement.evidence))) empty.push('mbti');
-  return empty;
-};
-
-/**
- * Aggregates the merged measurements in code. Aspect, domain and level are never read from a model
- * response, and the four-letter type is the one `resolveTypeFromDimensions` assembles from this
- * round's judgements; nothing is derived from an eight-function score.
- */
-const buildDocumentBase = (
-  facets: MeasuredFacet[],
-  dimensions: MeasuredDimension[],
-  previous: null | UserPersonalityDocument,
-  previousPending: PersonalityDimensionPending,
-  options: {
-    confirmation?: PersonalityConfirmation;
-    keepProbeEvidence?: boolean;
-  } = {},
-): {
+const buildDocumentBase = (params: {
+  confirmation?: PersonalityConfirmation;
+  dimensions: MeasuredDimension[];
+  keepProbeEvidence?: boolean;
+  previous: null | UserPersonalityDocument;
+  previousPending: PersonalityDimensionPending;
+}): {
   confirmation: PersonalityConfirmation;
   document: PersonalityDocumentBase;
   insufficientDimensions: boolean;
@@ -563,15 +498,14 @@ const buildDocumentBase = (
   typeSwitch: null | PersonalityDimensionSwitch;
   warnings: string[];
 } => {
-  const derived = computeDerivedValues(facets);
   const resolution = resolveTypeFromDimensions({
-    dimensions,
-    previous: previous
+    dimensions: params.dimensions,
+    previous: params.previous
       ? {
-          confirmation: options.confirmation ?? {},
-          dimensions: previous.mbti.dimensions ?? [],
-          pending: previousPending,
-          type: previous.mbti.type,
+          confirmation: params.confirmation ?? {},
+          dimensions: params.previous.mbti.dimensions ?? [],
+          pending: params.previousPending,
+          type: params.previous.mbti.type,
         }
       : null,
   });
@@ -580,7 +514,9 @@ const buildDocumentBase = (
     throw new Error(`Resolved MBTI type ${resolution.type} is not a storable four-letter type.`);
   }
 
-  const byDimension = new Map(dimensions.map((judgement) => [judgement.dimension, judgement]));
+  const byDimension = new Map(
+    params.dimensions.map((judgement) => [judgement.dimension, judgement]),
+  );
   const resolvedDimensions: UserPersonalityDimensionJudgement[] = resolution.dimensions.map(
     (judgement) => {
       const reported = byDimension.get(judgement.dimension);
@@ -589,7 +525,7 @@ const buildDocumentBase = (
       // round's quotations even for held letters, otherwise a four-dimension clear flip looks like
       // a round with no evidence at all and its pending candidates are discarded.
       const evidence =
-        reported && (options.keepProbeEvidence || reported.lean === judgement.lean)
+        reported && (params.keepProbeEvidence || reported.lean === judgement.lean)
           ? reported.evidence
           : [];
 
@@ -608,7 +544,7 @@ const buildDocumentBase = (
   return {
     confirmation: resolution.confirmation,
     document: {
-      bigFive: { aspects: derived.aspects, domains: derived.domains, facets },
+      bigFive: { aspects: [], domains: [], facets: [] },
       documentVersion: 3,
       mbti: { dimensions: resolvedDimensions, type: resolution.type as PersonalityMbtiType },
     },
@@ -619,23 +555,14 @@ const buildDocumentBase = (
   };
 };
 
-const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclusionInput => ({
-  bigFive: {
-    aspects: document.bigFive.aspects,
-    domains: document.bigFive.domains,
-    facets: document.bigFive.facets.map((facet) => ({
-      confidence: facet.confidence,
-      evidence: facet.evidence.map(({ quote, rationale, traitRef }) => ({
-        quote,
-        rationale,
-        traitRef,
-      })),
-      facet: facet.facet,
-      score: facet.score,
-    })),
-  },
+const toConclusionInput = (params: {
+  dimensions: UserPersonalityDimensionJudgement[];
+  ledger: PersonalityEvidenceLedger;
+  type: string;
+}): PersonalityConclusionInput => ({
+  bigFive: { facets: conclusionFacets(params.ledger) },
   mbti: {
-    dimensions: document.mbti.dimensions.map((judgement) => ({
+    dimensions: params.dimensions.map((judgement) => ({
       clarity: judgement.clarity,
       dimension: judgement.dimension,
       evidence: judgement.evidence.map(({ quote, rationale, traitRef }) => ({
@@ -645,19 +572,62 @@ const toConclusionInput = (document: PersonalityDocumentBase): PersonalityConclu
       })),
       lean: judgement.lean,
     })),
-    type: document.mbti.type,
+    type: params.type,
   },
 });
 
 /**
- * v3 personality extraction.
+ * Applies the same user-attribution filter the stored contract enforces to the MBTI judgements and
+ * returns the ones that survived it. A placeholder conclusion lets the filter run before call C, so
+ * a dimension half with no attributed evidence is detected before the conclusion request is spent.
+ */
+const attributeDimensions = (params: {
+  allowedIds: PersonalityInputIds;
+  dimensions: MeasuredDimension[];
+  previous: null | UserPersonalityDocument;
+  previousConfirmation: PersonalityConfirmation;
+  previousPending: PersonalityDimensionPending;
+}): MeasuredDimension[] => {
+  const probe = buildDocumentBase({
+    confirmation: params.previousConfirmation,
+    dimensions: params.dimensions,
+    keepProbeEvidence: true,
+    previous: params.previous,
+    previousPending: params.previousPending,
+  });
+  const document = parseUserPersonalityDocument(
+    normalizePersonalityDocument({
+      ...probe.document,
+      conclusion: ATTRIBUTION_PROBE_CONCLUSION,
+    }),
+    params.allowedIds,
+  );
+
+  // The probe resolves the type so the document can be parsed, but its judgements carry stored
+  // letters. The resolution must run on THIS round's reported leans, so return the originals with
+  // only their quotations replaced by the attribution-filtered ones. A dimension that lost all
+  // its quotations is no longer a clear determination, matching the stored-document contract.
+  return params.dimensions.map((judgement) => {
+    const evidence =
+      document.mbti.dimensions.find((item) => item.dimension === judgement.dimension)?.evidence ??
+      [];
+
+    return {
+      ...judgement,
+      clarity: evidence.length === 0 ? ('undetermined' as const) : judgement.clarity,
+      evidence,
+    };
+  });
+};
+
+/**
+ * v4 personality extraction.
  *
- * Call A measures the 30 Big Five facets and call B judges the four MBTI dichotomies; they run in
- * parallel. Each path is validated on arrival and only adopted when it passes; a failed path falls
- * back to the previous document, while two failed paths abort the round. After the merge,
- * `computeDerivedValues` supplies the Big Five aggregates, `resolveTypeFromDimensions` assembles
- * the type from the four judgements, and call C writes the conclusion from that merged structure
- * alone, never from the original conversation.
+ * Call A judges the fixed behavioural indicator set per message window and appends the judgements to
+ * an evidence ledger; call B judges the four MBTI dichotomies. Each path is validated on arrival and
+ * only adopted when it passes, so a failed half falls back to the previous revision while the other
+ * half still lands. Call C writes the conclusion from the derived observation alone — never from the
+ * conversation and never from a number.
  */
 export class PersonalityExtractor extends BaseMemoryExtractor<
   PersonalityExtractionOutcome,
@@ -668,12 +638,24 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   private readonly conclusionRuntime: ModelRuntime;
   /** Calls A and B: the measurement model and runtime the round was constructed with. */
   private readonly measurementTarget: { model: string; runtime: ModelRuntime };
+  /** Targeted retries for a window whose answer omitted indicators; see the exported default. */
+  private readonly windowRecovery: { enabled: boolean; retries: number };
 
   constructor(config: PersonalityExtractorConfig) {
     super(config);
     this.measurementTarget = { model: config.model, runtime: config.modelRuntime };
     this.conclusionModel = config.conclusionModel || config.model;
     this.conclusionRuntime = config.conclusionModelRuntime ?? config.modelRuntime;
+    this.windowRecovery = {
+      enabled:
+        config.indicatorWindowRecovery?.enabled ?? PERSONALITY_INDICATOR_WINDOW_RECOVERY.enabled,
+      retries: Math.max(
+        0,
+        Math.floor(
+          config.indicatorWindowRecovery?.retries ?? PERSONALITY_INDICATOR_WINDOW_RECOVERY.retries,
+        ),
+      ),
+    };
   }
 
   protected getPrompt(): string {
@@ -709,7 +691,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   buildUserPrompt(_options: PersonalityExtractorOptions): string {
     return this.buildTaskPrompt(
       'personality',
-      'Return empty evidence arrays when no real material supports an item.',
+      'Return one judgement per behavioural indicator; never return a score.',
     );
   }
 
@@ -740,7 +722,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   }
 
   private measurementMessages(
-    options: PersonalityV3ExtractorOptions,
+    options: PersonalityExtractorOptions,
     userPrompt: string,
   ): Array<{ content: string; role: 'system' | 'user' }> {
     const systemPrompt = renderPlaceholderTemplate(
@@ -758,34 +740,218 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     ];
   }
 
-  private async measureBigFive(
+  /**
+   * Judges every indicator of one window (or only the missing ones on a targeted retry). Throws
+   * when the call fails or the answer does not parse; the caller turns that into a failure record.
+   */
+  private async judgeWindow(
+    window: PersonalityWindow,
     options: PersonalityExtractorOptions,
-    previous: null | UserPersonalityDocument,
-    allowed: PersonalityInputIds,
-  ): Promise<MeasurementOutcome<BigFiveStep>> {
-    try {
-      const messages = this.measurementMessages(options, buildPersonalityBigFivePrompt(previous));
-      const raw = await this.callModel(
-        messages,
-        options,
-        bigFiveGenerateObjectSchema,
-        this.measurementTarget,
-      );
-      const parsed = parseModelOutput(bigFiveStepSchema, raw, this.agent, this.model);
+    missingIndicatorIds?: readonly string[],
+  ): Promise<IndicatorDraft[]> {
+    const messages = this.measurementMessages(
+      options,
+      buildPersonalityIndicatorPrompt({
+        material: formatPersonalityWindowMaterial(window.messages),
+        ...(missingIndicatorIds ? { missingIndicatorIds } : {}),
+        windowId: window.windowId,
+      }),
+    );
+    const raw = await this.callModel(
+      messages,
+      options,
+      indicatorGenerateObjectSchema,
+      this.measurementTarget,
+    );
+    const parsed: IndicatorJudgementStep = parseModelOutput(
+      indicatorJudgementStepSchema,
+      raw,
+      this.agent,
+      this.model,
+    );
 
-      return { data: validateBigFiveMeasurement(parsed, allowed), ok: true };
+    return toIndicatorJudgementDrafts(parsed);
+  }
+
+  /**
+   * Judges one window and retries only the indicators a first answer omitted.
+   *
+   * Failure is contained here on purpose: a malformed answer becomes a
+   * `PersonalityLedgerWindowFailure` with the ids that proved it, never an exception out of the
+   * loop, so one broken window cannot discard the other windows' judgements. A duplicate or unknown
+   * id is not retried — a retry asks only for missing ids, which cannot repair a set that named an
+   * indicator twice.
+   */
+  private async judgeWindowWithRecovery(params: {
+    collectedAt: string;
+    options: PersonalityExtractorOptions;
+    window: PersonalityWindow;
+  }): Promise<WindowJudgementResult> {
+    const { collectedAt, options, window } = params;
+    let attempts = 0;
+    let drafts: IndicatorDraft[];
+
+    try {
+      attempts += 1;
+      drafts = await this.judgeWindow(window, options);
     } catch (error) {
-      return { ok: false, reason: errorMessage(error) };
+      return {
+        failure: buildWindowFailure({
+          collectedAt,
+          reason: errorMessage(error),
+          windowId: window.windowId,
+        }),
+      };
     }
+
+    let coverage = checkIndicatorCoverage(drafts);
+    for (
+      let retries = 0;
+      this.windowRecovery.enabled &&
+      retries < this.windowRecovery.retries &&
+      coverage.missing.length > 0 &&
+      coverage.duplicates.length === 0 &&
+      coverage.unknown.length === 0;
+      retries += 1
+    ) {
+      const requested = coverage.missing;
+      try {
+        attempts += 1;
+        const topUp = await this.judgeWindow(window, options, requested);
+        drafts = mergeMissingIndicatorDrafts(drafts, topUp);
+      } catch (error) {
+        return {
+          failure: buildWindowFailure({
+            collectedAt,
+            coverage,
+            reason: `targeted retry for [${requested.join(', ')}] failed: ${errorMessage(error)}`,
+            windowId: window.windowId,
+          }),
+        };
+      }
+      coverage = checkIndicatorCoverage(drafts);
+    }
+
+    if (!isIndicatorCoverageComplete(coverage)) {
+      return {
+        failure: buildWindowFailure({
+          collectedAt,
+          coverage,
+          reason: describeCoverage(window.windowId, coverage, attempts),
+          windowId: window.windowId,
+        }),
+      };
+    }
+
+    return { drafts, window };
+  }
+
+  private async measureIndicators(params: {
+    material: PersonalityExtractionMaterial;
+    options: PersonalityExtractorOptions;
+    previousLedger: null | undefined | PersonalityEvidenceLedger;
+  }): Promise<IndicatorMeasurementOutcome> {
+    const messages = params.material.messages ?? [];
+    const collectedAt = (params.material.capturedAt ?? new Date()).toISOString();
+    const base = isLedgerVersionCompatible(params.previousLedger)
+      ? (params.previousLedger as PersonalityEvidenceLedger)
+      : emptyPersonalityEvidenceLedger();
+    const rejected = (reason: string): IndicatorMeasurementOutcome => ({
+      data: {
+        ledger: base,
+        summary: { failed: [], status: 'failed', succeeded: 0, total: 0 },
+      },
+      ok: false,
+      reason,
+    });
+
+    if (messages.length === 0) {
+      return rejected('material carries no structured messages, so no quotation can be verified');
+    }
+
+    let windows: PersonalityWindow[];
+    try {
+      windows = buildPersonalityWindows(messages);
+    } catch (error) {
+      return rejected(errorMessage(error));
+    }
+
+    let ledger = base;
+    const failed: PersonalityLedgerWindowFailure[] = [];
+    let succeeded = 0;
+
+    // Each window is isolated: a rejected judgement, or a ledger build that still fails after the
+    // coverage check, records that one window and leaves every other window's ledger intact.
+    for (const window of windows) {
+      const judged = await this.judgeWindowWithRecovery({
+        collectedAt,
+        options: params.options,
+        window,
+      });
+
+      if ('failure' in judged) {
+        failed.push(judged.failure);
+        continue;
+      }
+
+      try {
+        const ledgerWindow = buildLedgerWindow({
+          coderId: this.model,
+          collectedAt,
+          drafts: judged.drafts,
+          roundMessages: messages,
+          window,
+        });
+        ledger = appendLedgerWindow(ledger, ledgerWindow);
+        succeeded += 1;
+      } catch (error) {
+        failed.push(
+          buildWindowFailure({
+            collectedAt,
+            reason: errorMessage(error),
+            windowId: window.windowId,
+          }),
+        );
+      }
+    }
+
+    // Rejection records are audit metadata only: a failed window is discarded, never entering the
+    // windows list or a denominator, and only the latest failure stays as `lastWindowFailure`.
+    const lastFailure = failed.at(-1);
+    const measuredLedger = lastFailure ? recordWindowFailure(ledger, lastFailure) : ledger;
+    const summary: PersonalityIndicatorRoundSummary = {
+      failed,
+      status: failed.length === 0 ? 'complete' : succeeded > 0 ? 'partial' : 'failed',
+      succeeded,
+      total: windows.length,
+    };
+    if (succeeded === 0) {
+      return {
+        data: { ledger: measuredLedger, summary },
+        ok: false,
+        reason: `${summary.failed.length} of ${summary.total} window(s) produced no usable judgement: ${failed
+          .map((item) => `${item.windowId} (${item.reason})`)
+          .join('; ')}`,
+      };
+    }
+
+    return { data: { ledger: measuredLedger, summary }, ok: true };
   }
 
   private async measureDimensions(
     options: PersonalityExtractorOptions,
+    material: PersonalityExtractionMaterial,
     previous: null | UserPersonalityDocument,
     allowed: PersonalityInputIds,
   ): Promise<MeasurementOutcome<DimensionsStep>> {
     try {
-      const messages = this.measurementMessages(options, buildPersonalityMbtiPrompt(previous));
+      const messages = this.measurementMessages(
+        options,
+        buildPersonalityMbtiPrompt(
+          previous,
+          material.recentMessages ?? options.recentMessages ?? '',
+        ),
+      );
       const raw = await this.callModel(
         messages,
         options,
@@ -801,11 +967,11 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   }
 
   private conclusionMessages(
-    document: PersonalityDocumentBase,
+    input: PersonalityConclusionInput,
     options: PersonalityExtractorOptions,
   ): Array<{ content: string; role: 'system' | 'user' }> {
-    // Deliberately excludes additionalMessages and every material field: call C reads the merged
-    // measurement only.
+    // Deliberately excludes additionalMessages and every material field: call C reads the derived
+    // observation only.
     const systemPrompt = renderPlaceholderTemplate(
       personalityConclusionPrompt,
       this.getTemplateProps(options),
@@ -813,21 +979,20 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     return [
       { content: systemPrompt, role: 'system' as const },
-      {
-        content: buildPersonalityConclusionPrompt(toConclusionInput(document)),
-        role: 'user' as const,
-      },
+      { content: buildPersonalityConclusionPrompt(input), role: 'user' as const },
     ];
   }
 
-  private async requestConclusion(
-    messages: Array<{ content: string; role: 'system' | 'user' }>,
+  private async conclude(
+    input: PersonalityConclusionInput,
     options: PersonalityExtractorOptions,
   ): Promise<string> {
-    const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema, {
-      model: this.conclusionModel,
-      runtime: this.conclusionRuntime,
-    });
+    const raw = await this.callModel(
+      this.conclusionMessages(input, options),
+      options,
+      conclusionGenerateObjectSchema,
+      { model: this.conclusionModel, runtime: this.conclusionRuntime },
+    );
     const parsed: ConclusionStep = parseModelOutput(
       conclusionStepSchema,
       raw,
@@ -841,26 +1006,18 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     return conclusion;
   }
 
-  private async conclude(
-    document: PersonalityDocumentBase,
-    options: PersonalityExtractorOptions,
-  ): Promise<string> {
-    const messages = this.conclusionMessages(document, options);
-    return this.requestConclusion(messages, options);
-  }
-
   /**
-   * Strongly typed entry for one v3 extraction round. Callers pass the material and the previous
-   * document explicitly instead of binding or narrowing the generic base extractor API.
+   * Strongly typed entry for one extraction round. Callers pass the material, the previous document
+   * and the previous ledger explicitly instead of binding or narrowing the generic API.
    */
   async extract(options: PersonalityExtractionRequest): Promise<PersonalityExtractionOutcome> {
     return this.structuredCall(options);
   }
 
   /**
-   * Runs A and B in parallel, falls back per path, derives every aggregate, then asks call C for
-   * the conclusion. Both measurement paths failing aborts the round; a half document is never
-   * returned.
+   * Runs the indicator judgement and the MBTI judgement in parallel, falls back per half, derives
+   * the observations, then asks call C for the conclusion. Both halves failing aborts the round; a
+   * half document is never returned.
    */
   async structuredCall(
     options?: PersonalityV3ExtractorOptions,
@@ -868,28 +1025,31 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     const {
       material,
       previousConfirmation = {},
-      previousFacetConfirmation = {},
+      previousLedger,
       previousPending,
       previousProfile,
       ...flat
     } = options ?? {};
     const resolved: PersonalityExtractorOptions = { ...material, ...flat };
+    const resolvedMaterial: PersonalityExtractionMaterial =
+      material ?? (flat as PersonalityExtractionMaterial);
     const pending = previousPending ?? {};
+    const previous = previousProfile ?? null;
     await this.ensurePromptTemplate();
 
     const allowed: PersonalityInputIds = {
       messageIds: resolved.messageIds ?? [],
       sourceIds: resolved.sourceIds ?? [],
     };
-    const previous = previousProfile ?? null;
 
     const [bigFive, mbti] = await Promise.all([
-      this.measureBigFive(resolved, previous, allowed),
-      this.measureDimensions(resolved, previous, allowed),
+      this.measureIndicators({ material: resolvedMaterial, options: resolved, previousLedger }),
+      this.measureDimensions(resolved, resolvedMaterial, previous, allowed),
     ]);
 
+    const indicatorWindows = bigFive.data.summary;
     const failureNotes = [
-      bigFive.ok ? null : `Big Five measurement rejected: ${bigFive.reason}`,
+      bigFive.ok ? null : `Big Five indication rejected: ${bigFive.reason}`,
       mbti.ok ? null : `MBTI measurement rejected: ${mbti.reason}`,
     ].filter(Boolean);
 
@@ -899,115 +1059,54 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
     }
 
-    const carriedOver: PersonalityFacetCarryOvers = {
-      'no-evidence': [],
-      'unattributed-evidence': [],
-    };
-    const unmeasured: PersonalityUnmeasuredFacets = { facets: [] };
-
-    let facets: MeasuredFacet[] | null;
-    const trendWarnings: string[] = [];
-    if (bigFive.ok) {
-      const fresh = freshFacets(bigFive.data, resolved.sessionDate);
-      // A facet that states a change it cannot argue is carried over on its own: the round keeps the
-      // other facets instead of losing the whole half to one unsupported trend.
-      for (const facet of fresh) {
-        const trend = facet.trend ?? 'same';
-        if (trend === 'same' || hasEvidenceContent(facet.evidence)) continue;
-
-        trendWarnings.push(
-          `${facet.facet}: trend ${trend} arrived without a quotation, so this facet kept its stored ` +
-            'score and evidence; the rest of the round was applied.',
-        );
-      }
-      const measured = carryOverUnsupportedFacets(fresh, previous);
-      facets = measured.facets;
-      carriedOver['no-evidence'] = measured.carried;
-      if (!previous) unmeasured.facets = measured.floored;
-    } else {
-      facets = previous ? carriedFacets(previous) : null;
-    }
-
-    let dimensions: MeasuredDimension[] | null;
-    if (mbti.ok) {
-      dimensions = freshDimensions(mbti.data, resolved.sessionDate);
-    } else {
-      dimensions = previous ? carriedDimensions(previous) : null;
-    }
-
-    if (!facets || !dimensions) {
-      throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
-    }
-
     const sources: PersonalityExtractionSources = {
       bigFive: bigFive.ok ? 'fresh' : 'carried-over',
       mbti: mbti.ok ? 'fresh' : 'carried-over',
     };
 
-    let attributed = attributeMeasurements(
-      facets,
-      dimensions,
-      measurementAllowedIds(allowed, facets, dimensions),
-      previous,
-      pending,
-      previousConfirmation,
-    );
-    let emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
-
-    if (emptyPaths.length > 0) {
-      let recovered = false;
-      for (const path of emptyPaths) {
-        if (path === 'bigFive' && sources.bigFive === 'fresh' && previous) {
-          facets = carriedFacets(previous);
-          sources.bigFive = 'carried-over';
-          // The whole half now comes from the previous revision; `sources` already says so.
-          carriedOver['no-evidence'] = [];
-          carriedOver['unattributed-evidence'] = [];
-          unmeasured.facets = [];
-          recovered = true;
-        }
-        if (path === 'mbti' && sources.mbti === 'fresh' && previous) {
-          // A dimension half with no attributed quotation carries the previous judgements instead.
-          dimensions = carriedDimensions(previous);
-          sources.mbti = 'carried-over';
-          recovered = true;
-        }
+    let ledger: PersonalityEvidenceLedger;
+    if (bigFive.ok) {
+      ledger = bigFive.data.ledger;
+    } else {
+      if (!previousLedger || !previous) {
+        throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
       }
+      // The half carries over; the latest rejected window is still audited as `lastWindowFailure`,
+      // and it changes no reading.
+      const lastFailure = indicatorWindows.failed.at(-1);
+      ledger = lastFailure ? recordWindowFailure(previousLedger, lastFailure) : previousLedger;
+    }
 
-      if (!recovered) {
-        throw new Error(
-          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')}.`,
-        );
-      }
+    let dimensions: MeasuredDimension[];
+    if (mbti.ok) {
+      dimensions = freshDimensions(mbti.data, resolved.sessionDate);
+    } else {
+      if (!previous) throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
+      dimensions = carriedDimensions(previous);
+    }
 
-      attributed = attributeMeasurements(
-        facets,
+    if (sources.mbti === 'fresh') {
+      const attributed = attributeDimensions({
+        allowedIds: dimensionAllowedIds(allowed, dimensions),
         dimensions,
-        measurementAllowedIds(allowed, facets, dimensions),
         previous,
-        pending,
         previousConfirmation,
-      );
-      emptyPaths = emptyEvidencePaths(attributed.facets, attributed.dimensions);
-      if (emptyPaths.length > 0) {
+        previousPending: pending,
+      });
+      const hasEvidence = attributed.some((judgement) => judgement.evidence.length > 0);
+
+      if (hasEvidence) {
+        dimensions = attributed;
+      } else if (previous) {
+        // A dimension half with no attributed quotation carries the previous judgements instead.
+        dimensions = carriedDimensions(previous);
+        sources.mbti = 'carried-over';
+      } else {
         throw new Error(
-          `Personality extraction aborted: no user-attributed evidence for ${emptyPaths.join(' and ')} ` +
-            'even after falling back to the previous revision.',
+          'Personality extraction aborted: no user-attributed evidence for the MBTI dimensions.',
         );
       }
     }
-
-    attributed.facets = carryOverUnattributedFacets(
-      attributed.facets,
-      previous,
-      carriedOver,
-      unmeasured,
-    );
-
-    // The facet trend contract runs after attribution and after rule 1: a quotation removed as not
-    // belonging to User cannot justify a score change, and a facet nothing supported never moves.
-    const facetTrends = resolveFacetTrends(attributed.facets, previous, previousFacetConfirmation);
-    attributed.facets = facetTrends.facets;
 
     const {
       confirmation: nextConfirmation,
@@ -1016,28 +1115,45 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       pending: nextPending,
       typeSwitch,
       warnings: dimensionWarnings,
-    } = buildDocumentBase(attributed.facets, attributed.dimensions, previous, pending, {
+    } = buildDocumentBase({
       confirmation: previousConfirmation,
+      dimensions,
+      previous,
+      previousPending: pending,
     });
-    const conclusion = await this.conclude(documentBase, resolved);
+
+    const conclusion = await this.conclude(
+      toConclusionInput({
+        dimensions: documentBase.mbti.dimensions,
+        ledger,
+        type: documentBase.mbti.type,
+      }),
+      resolved,
+    );
     const document = parseUserPersonalityDocument(
       normalizePersonalityDocument({ ...documentBase, conclusion }),
-      measurementAllowedIds(allowed, attributed.facets, attributed.dimensions),
+      dimensionAllowedIds(allowed, dimensions),
     );
 
+    const observed = deriveFacetObservations(ledger).filter((item) => item.n > 0);
+    const indicatorLine =
+      indicatorWindows.failed.length === 0
+        ? `Indicator windows: ${indicatorWindows.succeeded}/${indicatorWindows.total} judged; no window was rejected.`
+        : `Indicator windows: ${indicatorWindows.succeeded}/${indicatorWindows.total} judged, ${indicatorWindows.failed.length} rejected and kept out of the ledger (unmeasured, not n/a): ${indicatorWindows.failed
+            .map((item) => `${item.windowId} — ${item.reason}`)
+            .join(' | ')}.`;
     const reasoning = [
       `Big Five ${sources.bigFive}; MBTI ${sources.mbti}.`,
-      describeCarriedOver(carriedOver, unmeasured),
+      indicatorLine,
+      `Recorded ${ledger.windows.length} evidence window(s) against ${PERSONALITY_INDICATOR_SET_VERSION}; the ledger holds judgements only, every reading is derived.`,
+      `${observed.length} of 30 facets carry at least one effective decision; the rest are "no data", not a midpoint.`,
       typeSwitch?.reason ??
         (previous
           ? `Kept ${document.mbti.type}: no dimension letter moved this round.`
           : `No previous revision exists, so ${document.mbti.type} is assembled from this round's four dimension judgements alone.`),
-      `Assembled ${document.mbti.type} from the four dimension judgements; derived aspects, domains and level bands from the 30 facet scores.`,
       ...failureNotes,
     ].join(' ');
-
     return {
-      carriedOver,
       confirmation: nextConfirmation,
       dimensions: document.mbti.dimensions.map(({ clarity, dimension, lean }) => ({
         clarity,
@@ -1045,14 +1161,14 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
         lean,
       })),
       document,
-      facetConfirmation: facetTrends.facetConfirmation,
       insufficientDimensions,
+      ledger,
       pending: nextPending,
       reasoning,
       sources,
       typeSwitch,
-      unmeasured,
-      warnings: [...trendWarnings, ...facetTrends.warnings, ...dimensionWarnings],
+      warnings: dimensionWarnings,
+      indicatorWindows,
     };
   }
 }

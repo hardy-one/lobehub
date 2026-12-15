@@ -1,10 +1,11 @@
 import type {
   PersonalityBigFiveAspect,
   PersonalityBigFiveDomain,
-  PersonalityBigFiveDomainLevel,
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
+  PersonalityCoverageLevel,
   PersonalityDimensionClarity,
+  PersonalityFacetTier,
 } from '@lobechat/types';
 
 import type { MbtiDimensionKey } from './model';
@@ -111,16 +112,21 @@ export const POLE_KEYS = {
   T: 'personality.pole.T',
 } as const;
 
-/**
- * Keyed by the contract's domain level. The shipped locale keys still spell the
- * middle band `mid`; renaming them would drop every generated locale back to
- * English until the daily translation run, so the two names meet here.
- */
-export const LEVEL_KEYS = {
-  high: 'personality.level.high',
-  low: 'personality.level.low',
-  medium: 'personality.level.mid',
-} as const satisfies Record<PersonalityBigFiveDomainLevel, string>;
+/** The four level words a facet row can show; there is no numeric band behind them. */
+export const TIER_KEYS = {
+  few: 'personality.bigFive.level.few',
+  moderate: 'personality.bigFive.level.moderate',
+  none: 'personality.bigFive.level.none',
+  strong: 'personality.bigFive.level.strong',
+} as const satisfies Record<PersonalityFacetTier, string>;
+
+/** Textual coverage band; the concrete counts live in the evidence drawer only. */
+export const COVERAGE_KEYS = {
+  few: 'personality.bigFive.coverage.few',
+  half: 'personality.bigFive.coverage.half',
+  most: 'personality.bigFive.coverage.most',
+  none: 'personality.bigFive.coverage.none',
+} as const satisfies Record<PersonalityCoverageLevel, string>;
 
 export const STATE_KEYS = {
   persistent: 'personality.state.persistent',

@@ -1,4 +1,5 @@
-import type { UserPersonalityDocument } from '@lobechat/types';
+import { emptyPersonalityEvidenceLedger } from '@lobechat/memory-user-memory';
+import type { PersonalityEvidenceLedger, UserPersonalityDocument } from '@lobechat/types';
 
 import type { PersonalityExtractionOutcome } from '../../service';
 
@@ -93,7 +94,6 @@ export const input = {
 export const outcomeOf = (
   overrides: Partial<PersonalityExtractionOutcome> = {},
 ): PersonalityExtractionOutcome => ({
-  carriedOver: { 'no-evidence': [], 'unattributed-evidence': [] },
   confirmation: {
     EI: { counted: ['m:msg-1'] },
     JP: { counted: ['m:msg-1'] },
@@ -102,13 +102,40 @@ export const outcomeOf = (
   },
   dimensions: document.mbti.dimensions,
   document,
-  facetConfirmation: { O1: { counted: ['m:msg-1'] } },
+  indicatorWindows: { failed: [], status: 'complete', succeeded: 1, total: 1 },
   insufficientDimensions: false,
+  ledger: emptyPersonalityEvidenceLedger(),
   pending: {},
   reasoning: document.conclusion,
   sources: { bigFive: 'fresh', mbti: 'fresh' },
   typeSwitch: null,
-  unmeasured: { facets: [] },
   warnings: [],
   ...overrides,
+});
+
+/** One ledger window, so a round can be shown to add evidence without changing the document. */
+export const ledgerWithWindow = (
+  collectedAt = '2026-01-15T08:00:00.000Z',
+): PersonalityEvidenceLedger => ({
+  ...emptyPersonalityEvidenceLedger(),
+  windows: [
+    {
+      collectedAt,
+      entries: [
+        {
+          code: 'n/a',
+          collectedAt,
+          facet: 'O1',
+          indicatorId: 'O1-a',
+          indicatorSetVersion: 'bigfive-1',
+          polarity: null,
+        },
+      ],
+      firstMessageId: 'msg-1',
+      indicatorSetVersion: 'bigfive-1',
+      lastMessageId: 'msg-1',
+      messageIds: ['msg-1'],
+      sourceIds: ['topic-1'],
+    },
+  ],
 });

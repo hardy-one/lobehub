@@ -3,6 +3,7 @@
 import type {
   PersonalityBigFiveFacet,
   PersonalityCognitiveFunction,
+  PersonalityFacetObservation,
   UserPersonalityDocument,
 } from '@lobechat/types';
 import { Drawer, Empty, Icon, Tag, Text } from '@lobehub/ui';
@@ -10,22 +11,82 @@ import * as stylex from '@stylexjs/stylex';
 import { MessageSquareQuoteIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { BIG_FIVE_FACET_KEYS, FUNCTION_LABEL_KEYS } from '../i18nKeys';
-import { getTraitEvidence, type TraitSelection } from '../model';
+import { BIG_FIVE_FACET_KEYS, COVERAGE_KEYS, FUNCTION_LABEL_KEYS, TIER_KEYS } from '../i18nKeys';
+import {
+  ASPECT_FACETS,
+  getFacetObservation,
+  getFacetsOfDomain,
+  getTraitEvidence,
+  type TraitSelection,
+} from '../model';
 import { styles } from '../style';
 import { formatDateTime, useTraitDescriptor } from '../useTraitDescriptor';
 
 interface EvidenceDrawerProps {
   document: UserPersonalityDocument | null;
+  observations?: PersonalityFacetObservation[];
   onClose: () => void;
   selection: TraitSelection | null;
 }
 
-const EvidenceDrawer = ({ document, onClose, selection }: EvidenceDrawerProps) => {
+/**
+ * The expanded detail behind a Big Five row. Counts live here and only here: the main view keeps
+ * to the level word and the textual coverage band (§9.6). Hit rates, intervals and midpoints are
+ * absent by design — they are internal readings, not something the page can honestly print.
+ */
+const ObservationCounts = ({ observations }: { observations: PersonalityFacetObservation[] }) => {
   const { t } = useTranslation('memory');
-  const describe = useTraitDescriptor(document);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {observations.map((observation) => (
+        <div className={stylex.props(styles.panelBox).className} key={observation.facet}>
+          <Text strong>
+            {t(BIG_FIVE_FACET_KEYS[observation.facet])} · {t(TIER_KEYS[observation.tier])}
+          </Text>
+          <Text fontSize={12} type={'secondary'}>
+            {t('personality.evidence.decisions', { count: observation.n })}
+            {' · '}
+            {t('personality.evidence.coverage', {
+              answered: observation.answeredIndicators,
+              total: observation.totalIndicators,
+            })}
+          </Text>
+          {observation.n > 0 && (
+            <Text fontSize={12} type={'secondary'}>
+              {t('personality.evidence.hitMiss', {
+                hit: observation.hit,
+                miss: observation.miss,
+              })}
+            </Text>
+          )}
+          <Text fontSize={12} type={'secondary'}>
+            {t(COVERAGE_KEYS[observation.coverage])}
+          </Text>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const EvidenceDrawer = ({ document, observations, onClose, selection }: EvidenceDrawerProps) => {
+  const { t } = useTranslation('memory');
+  const describe = useTraitDescriptor(observations);
   const descriptor = selection ? describe(selection) : null;
   const evidence = selection && document ? getTraitEvidence(document, selection) : null;
+
+  const selectedFacets: PersonalityBigFiveFacet[] = selection
+    ? selection.kind === 'facet'
+      ? [selection.id]
+      : selection.kind === 'domain'
+        ? getFacetsOfDomain(selection.id)
+        : selection.kind === 'aspect'
+          ? [...ASPECT_FACETS[selection.id]]
+          : []
+    : [];
+  const selectedObservations = selectedFacets
+    .map((facet) => getFacetObservation(observations, facet))
+    .filter((item): item is PersonalityFacetObservation => item !== undefined);
 
   /** Summary traits list the facet / function ids they aggregate, never raw ids in the UI. */
   const traitLabel = (id: string) => {
@@ -57,6 +118,10 @@ const EvidenceDrawer = ({ document, onClose, selection }: EvidenceDrawerProps) =
             )}
           </div>
 
+          {selectedObservations.length > 0 && (
+            <ObservationCounts observations={selectedObservations} />
+          )}
+
           {evidence && evidence.aggregatedFrom.length > 0 && (
             <Text fontSize={12} type={'secondary'}>
               {t('personality.evidence.aggregated', {
@@ -65,7 +130,7 @@ const EvidenceDrawer = ({ document, onClose, selection }: EvidenceDrawerProps) =
             </Text>
           )}
 
-          {evidence && evidence.items.length === 0 && (
+          {evidence && evidence.items.length === 0 && selectedObservations.length === 0 && (
             <Empty
               icon={<Icon icon={MessageSquareQuoteIcon} />}
               title={t('personality.evidence.empty')}

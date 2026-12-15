@@ -65,10 +65,12 @@ describe('memory layer prompt output contracts', () => {
    */
   it('matches the personality three-call contract', () => {
     expect({
-      hasBigFiveCall: personalityPrompt.includes('Call A — Big Five facet measurement'),
+      hasBigFiveCall: personalityPrompt.includes(
+        'Call A — Big Five behavioural indicator judgement',
+      ),
       hasMbtiCall: personalityPrompt.includes('Call B — MBTI dimension judgement'),
       forbidsDerivedOutput: personalityPrompt.includes(
-        'Never output any of those aggregate values',
+        'Never output a score, a percentage, a band, a trend',
       ),
       requestsBareArray: /Return (?:an|a JSON) \*{0,2}array/i.test(personalityPrompt),
       hasNameHandling: personalityPrompt.includes('## Name Handling and Neutrality'),
@@ -95,7 +97,7 @@ describe('memory layer prompt output contracts', () => {
    */
   it('keeps the personality conclusion prompt off the raw conversation', () => {
     expect({
-      forbidsNumbers: personalityConclusionPrompt.includes('Do NOT restate specific numbers'),
+      forbidsNumbers: personalityConclusionPrompt.includes('Do NOT restate numbers'),
       hasTokenCeiling: personalityConclusionPrompt.includes('200 tokens'),
       leaksRecentMessages: personalityConclusionPrompt.includes('{{ recentMessages }}'),
       leaksRetrievedContext: personalityConclusionPrompt.includes('{{ retrievedContext }}'),
@@ -110,8 +112,8 @@ describe('memory layer prompt output contracts', () => {
 
     expect(
       buildPersonalityConclusionPrompt({
-        bigFive: { aspects: [], domains: [], facets: [] },
-        mbti: { cognitiveFunctions: [], type: 'INTJ' },
+        bigFive: { facets: [] },
+        mbti: { dimensions: [], type: 'INTJ' },
       }),
     ).toContain('Write three to five sentences (at most 300 words)');
   });

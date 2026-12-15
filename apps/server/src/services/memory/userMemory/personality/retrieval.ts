@@ -368,6 +368,63 @@ export const formatRecentMessages = (rows: PersonalitySourceMessage[]): string =
 };
 
 /**
+ * Joins the selected material sources of one round into the single material the extractor reads.
+ *
+ * `older` is a reverse-history batch (chronological oldest first) and `newer` the forward material
+ * collected after the cursor; both are already bounded by their own collector. Only one source
+ * returns it untouched, so cursor metadata added by the collector survives. Both sources become one
+ * conversation in chronological order, letting one extraction judge, account and persist them
+ * together.
+ */
+export const mergePersonalityExtractionMaterial = (
+  older: null | PersonalityExtractionInput,
+  newer: null | PersonalityExtractionInput,
+): PersonalityExtractionInput | null => {
+  const selected = [older, newer].filter((item): item is PersonalityExtractionInput =>
+    Boolean(item),
+  );
+  if (selected.length === 0) return null;
+  if (selected.length === 1) return selected[0];
+
+  const sourceIds = Array.from(new Set(selected.flatMap((item) => item.sourceIds)));
+  const allStructured = selected.every(
+    (item) => (item.messages?.length ?? 0) === item.messageIds.length,
+  );
+  const messages = selected.flatMap((item) => item.messages ?? []);
+  const recentMessages = allStructured
+    ? formatRecentMessages(
+        messages.map((message) => ({
+          content: message.content,
+          createdAt: message.createdAt,
+          id: message.id,
+          role: message.role,
+          ...(message.sourceId ? { sourceId: message.sourceId } : {}),
+        })),
+      )
+    : selected
+        .map((item) => item.recentMessages?.trim())
+        .filter((text): text is string => Boolean(text))
+        .join('\n') || undefined;
+
+  return {
+    capturedAt: newer?.capturedAt ?? older?.capturedAt,
+    collectedAt: newer?.collectedAt ?? older?.collectedAt,
+    language: newer?.language ?? older?.language,
+    messageIds: selected.flatMap((item) => item.messageIds),
+    ...(messages.length > 0 ? { messages } : {}),
+    recentMessages,
+    retrievedContexts: newer?.retrievedContexts ?? older?.retrievedContexts,
+    retrievedIdentitiesContext:
+      newer?.retrievedIdentitiesContext ?? older?.retrievedIdentitiesContext,
+    sessionDate: newer?.sessionDate ?? older?.sessionDate,
+    sourceIds,
+    topK: newer?.topK ?? older?.topK,
+    userMessageCount: selected.reduce((total, item) => total + item.userMessageCount, 0),
+    username: newer?.username ?? older?.username,
+  };
+};
+
+/**
  * Existing memories become the extractor's comparison material.
  *
  * NOTICE: this deliberately reads the newest entries per layer instead of reusing the five-layer
@@ -727,11 +784,20 @@ export const collectPersonalityBackfillMaterial = async (
 
   if (rowsDesc.length === 0) return null;
 
-  const hasOlder = rowsDesc.length > UNPROCESSED_MESSAGE_LIMIT;
+  const tokenLimit = options.materialTokenLimit ?? MATERIAL_TOKEN_LIMIT;
+  const hasOlderBatch = rowsDesc.length > UNPROCESSED_MESSAGE_LIMIT;
   const page = rowsDesc.slice(0, UNPROCESSED_MESSAGE_LIMIT);
-  // Windows judge in chronological order, so flip the newest-first page back.
-  const rows = toSourceMessages(page.reverse());
-  const oldest = rows[0];
+  // The batch has the same token budget as a forward round. Price it newest-first and keep the
+  // head nearest the cursor: rows a budget drops are older than the cursor this round stores and
+  // stay unprocessed for the next reverse round, and an oversized newest message is truncated
+  // instead of dropped so the cursor can still advance past it.
+  const priced = await priceMessages(toSourceMessages(page));
+  const keptNewestFirst = await takeMaterialHead(priced, tokenLimit);
+  if (keptNewestFirst.length === 0) return null;
+  const hasOlder = hasOlderBatch || keptNewestFirst.length < page.length;
+  const oldest = keptNewestFirst.at(-1)!;
+  // Windows judge in chronological order, so flip the newest-first kept rows back.
+  const rows = [...keptNewestFirst].reverse();
   const newest = rows.at(-1)!;
 
   const collectedAt = (options.now ?? (() => new Date()))();

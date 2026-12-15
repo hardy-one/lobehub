@@ -214,8 +214,10 @@ describe('personalityUpdateHandler', () => {
     mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
     mocks.collectPersonalityBackfillMaterial.mockResolvedValue(backfill);
     mocks.extractPersonality.mockResolvedValue({
-      reason: 'backfill_progress',
-      status: 'skipped',
+      previousVersion: 3,
+      sources: ['topic-1'],
+      status: 'persisted',
+      version: 4,
     });
 
     const context = {

@@ -18,6 +18,7 @@ import {
 } from '@/database/schemas';
 import type { LobeChatDatabase } from '@/database/type';
 
+import { countTokens } from '../../extract/embeddings';
 import {
   collectPersonalityBackfillMaterial,
   collectPersonalityExtractionMaterial,
@@ -54,18 +55,8 @@ const runtimeForTest = async (): Promise<{
 let extractorHandler: (
   options?: Record<string, unknown>,
 ) => Promise<PersonalityExtractionOutcome> = async () => outcomeOf();
-let indicatorCalls = 0;
-let lastIndicatorMaterial: Record<string, unknown> | undefined;
-type IndicatorOutcome = {
-  data: {
-    ledger: PersonalityEvidenceLedger;
-    summary: { failed: unknown[]; status: string; succeeded: number; total: number };
-  };
-  ok: boolean;
-  reason?: string;
-};
-
-let indicatorHandler: (options: Record<string, unknown>) => Promise<IndicatorOutcome>;
+let extractCalls = 0;
+let lastExtractorOptions: Record<string, unknown> | undefined;
 
 const appendWindow = (
   previousLedger: null | undefined | PersonalityEvidenceLedger,
@@ -89,14 +80,10 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
   return {
     ...original,
     PersonalityExtractor: class {
-      async extract(options?: Record<string, unknown>) {
+      async extract(options: Record<string, unknown>) {
+        extractCalls += 1;
+        lastExtractorOptions = options;
         return extractorHandler(options);
-      }
-
-      async extractIndicators(options: Record<string, unknown>) {
-        indicatorCalls += 1;
-        lastIndicatorMaterial = options.material as Record<string, unknown>;
-        return indicatorHandler(options);
       }
     },
   };
@@ -105,20 +92,14 @@ vi.mock('@/memory-user-memory/extractors/personality', async (importOriginal) =>
 describe('reverse-history personality backfill', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    indicatorCalls = 0;
-    lastIndicatorMaterial = undefined;
-    extractorHandler = async () => outcomeOf();
-    indicatorHandler = async (options) => {
-      const material = options.material as Record<string, unknown>;
-      const previousLedger = options.previousLedger as null | undefined | PersonalityEvidenceLedger;
+    extractCalls = 0;
+    lastExtractorOptions = undefined;
+    extractorHandler = async (options) => {
+      const material = options?.material as Record<string, unknown>;
+      const previousLedger = options?.previousLedger as
+        null | undefined | PersonalityEvidenceLedger;
 
-      return {
-        data: {
-          ledger: appendWindow(previousLedger, material),
-          summary: { failed: [], status: 'complete', succeeded: 1, total: 1 },
-        },
-        ok: true,
-      };
+      return outcomeOf({ ledger: appendWindow(previousLedger, material) });
     };
   });
 
@@ -293,7 +274,7 @@ describe('reverse-history personality backfill', () => {
     await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
   });
 
-  it('gives an old profile historical evidence on its first backfill round without a new revision', async () => {
+  it('persists a full revision from a backfill-only round with historical evidence in the conclusion', async () => {
     configMock();
     const userId = 'backfill-old-profile-user';
     const db = await setupUser(userId);
@@ -309,31 +290,55 @@ describe('reverse-history personality backfill', () => {
       cursorId: newest.id,
     });
 
+    const historicalConclusion = '结论基于历史会话中的证据重新生成。';
+    extractorHandler = async (options) => {
+      const material = options?.material as Record<string, unknown>;
+      const previousLedger = options?.previousLedger as
+        null | undefined | PersonalityEvidenceLedger;
+
+      return outcomeOf({
+        document: { ...document, conclusion: historicalConclusion },
+        ledger: appendWindow(previousLedger, material),
+      });
+    };
+
     const round = await collectPersonalityBackfillMaterial(db, userId);
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
-    await expect(service.extract(userId, null, round)).resolves.toEqual({
-      reason: 'backfill_progress',
-      status: 'skipped',
+    await expect(service.extract(userId, null, round)).resolves.toMatchObject({
+      previousVersion: 3,
+      status: 'persisted',
+      version: 4,
     });
 
-    expect(indicatorCalls).toBe(1);
-    expect(lastIndicatorMaterial?.messageIds).toEqual(rows.slice(0, 4).map((row) => row.id));
+    expect(extractCalls).toBe(1);
+    expect((lastExtractorOptions?.material as { messageIds: string[] }).messageIds).toEqual(
+      rows.slice(0, 4).map((row) => row.id),
+    );
+    // The full round receives the old revision as its baseline, not a metadata-only special case.
+    expect(lastExtractorOptions?.previousProfile).toMatchObject({
+      conclusion: document.conclusion,
+      mbti: { type: document.mbti.type },
+    });
 
     const profile = await readProfile(db, userId);
-    // The v4 evidence is now in the ledger, while the revision, document and forward cursor stay
-    // untouched: historical evidence does not fabricate a new revision.
     expect(
       (profile?.metadata?.evidenceLedger as PersonalityEvidenceLedger | undefined)?.windows,
     ).toHaveLength(1);
     expect(profile?.metadata?.backfillCursor).toEqual(round?.cursor);
-    expect(profile?.metadata?.material).toMatchObject({ cursorId: newest.id });
-    expect(profile?.version).toBe(3);
-    expect(profile?.document?.conclusion).toBe(document.conclusion);
+    // The forward cursor is untouched by a reverse-only round.
+    expect(profile?.metadata?.material).toEqual({
+      count: 1,
+      cursorAt: newest.createdAt.toISOString(),
+      cursorId: newest.id,
+      lastRunAt: newest.createdAt.toISOString(),
+    });
+    expect(profile?.version).toBe(4);
+    expect(profile?.document?.conclusion).toBe(historicalConclusion);
     expect(
       await db.query.userPersonalityProfileHistories.findMany({
         where: eq(userPersonalityProfileHistories.userId, userId),
       }),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   });
 
   it('keeps forward and reverse cursors independent across rounds', async () => {
@@ -380,12 +385,19 @@ describe('reverse-history personality backfill', () => {
       exhausted: false,
     });
 
-    // A later backfill round walks the older history while the forward cursor stays on the newest
-    // message.
+    // A later backfill round walks the older history and persists its own revision while the
+    // forward cursor stays on the newest message.
+    extractorHandler = async (options) => {
+      const material = options?.material as Record<string, unknown>;
+      const previousLedger = options?.previousLedger as
+        null | undefined | PersonalityEvidenceLedger;
+      return outcomeOf({ ledger: appendWindow(previousLedger, material) });
+    };
     const round = await collectPersonalityBackfillMaterial(db, userId);
-    await expect(service.extract(userId, null, round)).resolves.toEqual({
-      reason: 'backfill_progress',
-      status: 'skipped',
+    await expect(service.extract(userId, null, round)).resolves.toMatchObject({
+      previousVersion: 4,
+      status: 'persisted',
+      version: 5,
     });
 
     const afterBackfill = await readProfile(db, userId);
@@ -403,7 +415,7 @@ describe('reverse-history personality backfill', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it('appends the reverse batch to the same ledger as a forward round', async () => {
+  it('judges a combined forward and reverse round as one material and advances both cursors', async () => {
     configMock();
     const userId = 'backfill-combined-user';
     const db = await setupUser(userId);
@@ -426,10 +438,6 @@ describe('reverse-history personality backfill', () => {
       topicId: 'backfill-combined-topic',
     });
 
-    // The forward judge records one window too.
-    extractorHandler = async () =>
-      outcomeOf({ ledger: ledgerWithWindow('2026-01-16T08:00:00.000Z') });
-
     const forward = await collectPersonalityExtractionMaterial(db, userId);
     const round = await collectPersonalityBackfillMaterial(db, userId);
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
@@ -438,12 +446,71 @@ describe('reverse-history personality backfill', () => {
       version: 4,
     });
 
+    // One extraction judges the chronological union of the older batch and the forward material.
+    expect(extractCalls).toBe(1);
+    const combinedMaterial = lastExtractorOptions?.material as { messageIds: string[] };
+    expect(combinedMaterial.messageIds).toEqual([
+      ...rows.slice(0, 4).map((row) => row.id),
+      ...newRows.map((row) => row.id),
+    ]);
+
     const profile = await readProfile(db, userId);
     const ledger = profile?.metadata?.evidenceLedger as PersonalityEvidenceLedger;
-    expect(ledger.windows).toHaveLength(2);
+    expect(ledger.windows).toHaveLength(1);
+    expect(ledger.windows[0].messageIds).toEqual(combinedMaterial.messageIds);
     expect(profile?.metadata?.material).toMatchObject({
       cursorId: newRows.at(-1)!.id,
     });
     expect(profile?.metadata?.backfillCursor).toEqual(round?.cursor);
+  });
+
+  it('trims a reverse batch with the same token budget and truncates an oversized newest historical message', async () => {
+    const userId = 'backfill-token-budget-user';
+    const db = await setupUser(userId);
+    const topicId = 'backfill-token-budget-topic';
+    await insertConversation(db, userId, {
+      count: 4,
+      idPrefix: 'bt',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    const hugeId = 'bt-huge';
+    const hugeContent = '很长的历史消息。'.repeat(2000);
+    await insertMessage(db, userId, {
+      content: hugeContent,
+      createdAt: new Date('2026-01-15T08:00:04.000Z'),
+      id: hugeId,
+      role: 'user',
+      topicId,
+    });
+    await insertConversation(db, userId, {
+      count: 1,
+      idPrefix: 'bt-newest',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+    const newestRows = await db.query.messages.findMany({
+      where: eq(messages.id, 'bt-newest-000'),
+    });
+    const newest = newestRows[0]!;
+    await storeOldProfile(db, userId, {
+      cursorAt: newest.createdAt.toISOString(),
+      cursorId: newest.id,
+    });
+
+    const materialTokenLimit = 64;
+    const round = await collectPersonalityBackfillMaterial(db, userId, { materialTokenLimit });
+    expect(round).not.toBeNull();
+    // The newest historical row is the oversized message; it is kept truncated as the head and the
+    // older rows behind it stay unread.
+    expect(round!.input.messageIds).toEqual([hugeId]);
+    expect(round!.input.messages?.[0].content.length).toBeLessThan(hugeContent.length);
+    expect(round!.input.messages?.[0].content.length).toBeGreaterThan(0);
+    expect(await countTokens(round!.input.recentMessages!)).toBeLessThanOrEqual(materialTokenLimit);
+    expect(round!.cursor).toEqual({
+      cursorAt: new Date('2026-01-15T08:00:04.000Z').toISOString(),
+      cursorId: hugeId,
+      exhausted: false,
+    });
   });
 });

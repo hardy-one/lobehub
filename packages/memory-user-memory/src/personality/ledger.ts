@@ -13,6 +13,7 @@ import type {
 import {
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_INDICATOR_SET_VERSION,
+  PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
   PERSONALITY_LEDGER_VERSION,
   PERSONALITY_LEDGER_WINDOW_LIMIT,
 } from '@lobechat/types';
@@ -345,7 +346,7 @@ const addWindowToRollup = (
  * record's timestamp is carried on the new entry as `supersedes`.
  *
  * A window already folded into `rollup` is identified by its id in `rolledWindowIds`, which is
- * bounded by the window limit in FIFO order. Re-judging it (for example a manual replay) is
+ * bounded by `PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT` in FIFO order, which covers one full batch. Re-judging it (for example a manual replay) is
  * discarded defensively and recorded as `lastWindowFailure`, so the rolled-up counts are never
  * doubled regardless of the new timestamp.
  */
@@ -381,7 +382,7 @@ export const appendLedgerWindow = (
   for (const item of dropped) addWindowToRollup(rollup, item);
 
   const nextRolledWindowIds = [...rolledWindowIds, ...dropped.map((item) => item.windowId)].slice(
-    -limit,
+    -PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
   );
 
   return {
@@ -628,7 +629,7 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
   }
   const lastWindowFailure = readWindowFailure(source.lastWindowFailure);
   const rolledWindowIds = [...new Set(readIndicatorIds(source.rolledWindowIds))].slice(
-    -PERSONALITY_LEDGER_WINDOW_LIMIT,
+    -PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
   );
 
   return {

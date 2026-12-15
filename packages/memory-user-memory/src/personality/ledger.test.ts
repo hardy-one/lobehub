@@ -4,6 +4,10 @@ import type {
   PersonalityIndicatorJudgement,
   PersonalityLedgerWindowFailure,
 } from '@lobechat/types';
+import {
+  PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
+  PERSONALITY_LEDGER_WINDOW_LIMIT,
+} from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
 import { deriveFacetObservation } from './derive';
@@ -458,17 +462,20 @@ describe('ledger storage', () => {
     const buildLedger = (count: number) => {
       let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
       for (let index = 0; index < count; index += 1) {
-        const at = `2026-12-${String(index + 1).padStart(2, '0')}T09:00:00.000Z`;
+        const at = new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString();
         ledger = appendLedgerWindow(ledger, ledgerWindowAt(at), { windowLimit: 2 });
       }
       return ledger;
     };
 
-    const short = buildLedger(4);
-    const long = buildLedger(9);
+    const short = buildLedger(60);
+    const long = buildLedger(80);
 
     expect(short.windows).toHaveLength(2);
     expect(long.windows).toHaveLength(2);
+    expect(short.rolledWindowIds).toHaveLength(PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT);
+    expect(long.rolledWindowIds).toHaveLength(PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT);
+
     expect(Object.keys(short.rollup)).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(Object.keys(long.rollup)).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(JSON.stringify(short)).not.toContain('rolledWindows');
@@ -484,7 +491,7 @@ describe('ledger storage', () => {
     });
     expect(legacy?.rolledWindowIds).toEqual([]);
 
-    const manyIds = Array.from({ length: 20 }, (_, index) => `w-${index}`);
+    const manyIds = Array.from({ length: 60 }, (_, index) => `w-${index}`);
     const read = readPersonalityEvidenceLedger({
       indicatorSetVersion: 'bigfive-1',
       rolledWindowIds: ['w-a', 'w-a', 42, ...manyIds],
@@ -492,8 +499,36 @@ describe('ledger storage', () => {
       version: 1,
       windows: [],
     });
-    expect(read?.rolledWindowIds.length).toBeLessThanOrEqual(12);
+    expect(read?.rolledWindowIds.length).toBe(PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT);
     expect(new Set(read?.rolledWindowIds).size).toBe(read?.rolledWindowIds.length);
+  });
+
+  it('keeps every folded id for a 30-window batch and discards their replay', () => {
+    const total = 30;
+    const atOf = (index: number) => new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString();
+    const windows = Array.from({ length: total }, (_, index) => ledgerWindowAt(atOf(index)));
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    for (const item of windows) ledger = appendLedgerWindow(ledger, item);
+
+    const folded = total - PERSONALITY_LEDGER_WINDOW_LIMIT;
+    expect(ledger.windows).toHaveLength(PERSONALITY_LEDGER_WINDOW_LIMIT);
+    expect(ledger.rolledWindowIds).toHaveLength(folded);
+    expect(ledger.rolledWindowIds.length).toBeLessThanOrEqual(
+      PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
+    );
+    expect(new Set(ledger.rolledWindowIds)).toEqual(
+      new Set(windows.slice(0, folded).map((item) => item.windowId)),
+    );
+
+    const rollupBefore = structuredClone(ledger.rollup);
+    const observationBefore = deriveFacetObservation(ledger, 'C4');
+    let replayed = ledger;
+    for (const item of windows) replayed = appendLedgerWindow(replayed, item);
+
+    expect(replayed.rollup).toEqual(rollupBefore);
+    expect(replayed.rollup['C4-a']).toMatchObject({ hit: folded });
+    expect(replayed.windows).toEqual(ledger.windows);
+    expect(deriveFacetObservation(replayed, 'C4')).toEqual(observationBefore);
   });
 
   it('reads a stored ledger defensively', () => {

@@ -36,6 +36,17 @@ export const PERSONALITY_LEDGER_VERSION = 1;
 export const PERSONALITY_LEDGER_WINDOW_LIMIT = 12;
 
 /**
+ * How many folded window ids `rolledWindowIds` keeps.
+ *
+ * One round scans at most 1000 messages (`MATERIAL_SCAN_MESSAGE_LIMIT`, five 200-message batches)
+ * and splits them into windows of at least `PERSONALITY_WINDOW_SIZE` (20) messages, so a single
+ * batch holds at most 50 windows. At most 12 keep full entries; the rest fold into `rollup`. Keeping
+ * 50 ids covers every window folded while processing one batch, so replaying that batch cannot
+ * re-add any folded window and double its rolled-up counts.
+ */
+export const PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT = 50;
+
+/**
  * The four judgement values. There is no fifth and no numeric form of them:
  *
  * - `hit`: the opportunity held and the marker appeared, with a quotation that machine-checked
@@ -229,7 +240,7 @@ export interface PersonalityEvidenceLedger {
    */
   legacyConsumedMessages?: string[];
   /**
-   * Ids of windows already folded into `rollup`, bounded by the window limit in FIFO order.
+   * Ids of windows already folded into `rollup`, bounded by `PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT` in FIFO order.
    * Re-judging one of these windows is discarded so rolled-up counts are never doubled.
    */
   rolledWindowIds: string[];

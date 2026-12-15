@@ -622,6 +622,7 @@ const storeMaterial = async (
   db: LobeChatDatabase,
   userId: string,
   material: Record<string, unknown>,
+  backfillCursor?: Record<string, unknown>,
 ) => {
   await db.delete(userPersonalityProfiles).where(eq(userPersonalityProfiles.userId, userId));
   await db.insert(userPersonalityProfiles).values({
@@ -630,7 +631,7 @@ const storeMaterial = async (
       conclusion: 'stored',
       mbti: { dimensions: [], type: 'XXXX' },
     },
-    metadata: { material },
+    metadata: backfillCursor ? { backfillCursor, material } : { material },
     userId,
     version: 1,
   });
@@ -915,12 +916,17 @@ describe('hasUnprocessedPersonalityMessages', () => {
       startAt: new Date('2026-01-15T08:00:00.000Z'),
       topicId: 'personality-unprocessed-consumed-topic',
     });
-    await storeMaterial(db, userId, {
-      count: 3,
-      cursorAt: rows[2].createdAt.toISOString(),
-      cursorId: rows[2].id,
-      lastRunAt: new Date('2026-01-15T08:00:10.000Z').toISOString(),
-    });
+    await storeMaterial(
+      db,
+      userId,
+      {
+        count: 3,
+        cursorAt: rows[2].createdAt.toISOString(),
+        cursorId: rows[2].id,
+        lastRunAt: new Date('2026-01-15T08:00:10.000Z').toISOString(),
+      },
+      { cursorAt: rows[0].createdAt.toISOString(), cursorId: rows[0].id, exhausted: true },
+    );
 
     await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
   });

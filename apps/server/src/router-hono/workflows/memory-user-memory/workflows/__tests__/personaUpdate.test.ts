@@ -5,6 +5,7 @@ import { createStepRunner } from '@/server/workflows/testing/stepContext';
 const mocks = vi.hoisted(() => ({
   buildUserPersonaJobInput: vi.fn(),
   checkGuard: vi.fn(),
+  collectPersonalityBackfillMaterial: vi.fn(),
   collectPersonalityExtractionMaterial: vi.fn(),
   composeWriting: vi.fn(),
   ensureWorkflowStarted: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
 }));
 
 vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
+  collectPersonalityBackfillMaterial: mocks.collectPersonalityBackfillMaterial,
   collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
 }));
 
@@ -56,7 +58,9 @@ describe('personaUpdateHandler', () => {
   beforeEach(() => {
     mocks.buildUserPersonaJobInput.mockReset();
     mocks.checkGuard.mockReset();
+    mocks.collectPersonalityBackfillMaterial.mockReset();
     mocks.collectPersonalityExtractionMaterial.mockReset();
+    mocks.collectPersonalityBackfillMaterial.mockResolvedValue(null);
     mocks.composeWriting.mockReset();
     mocks.ensureWorkflowStarted.mockReset();
     mocks.extractPersonality.mockReset();

@@ -6,6 +6,7 @@ import {
   userSettings,
 } from '@lobechat/database/schemas';
 import {
+  readPersonalityBackfillCursor,
   readPersonalityMaterialWatermark,
   RetrievalUserMemoryContextProvider,
   RetrievalUserMemoryIdentitiesProvider,
@@ -13,10 +14,11 @@ import {
 import type { LLMRoleType } from '@lobechat/model-runtime';
 import type {
   IdentityMemoryDetail,
+  PersonalityBackfillCursor,
   PersonalityMaterialCursor,
   PersonalityMaterialWatermark,
 } from '@lobechat/types';
-import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
 
 import { UserMemoryModel } from '@/database/models/userMemory';
 import type { LobeChatDatabase } from '@/database/type';
@@ -32,6 +34,7 @@ import {
 import {
   buildPersonalityExtractorInput,
   MIN_USER_MESSAGES_FOR_EXTRACTION,
+  type PersonalityBackfillRound,
   type PersonalityExtractionInput,
 } from './input';
 
@@ -238,41 +241,116 @@ const resolveMaterialCursorAt = async <T extends PersonalityMaterialCursor>(
 };
 
 /** The cursor a profile already consumed, read from `metadata.material`. */
-const readStoredMaterialCursor = async (
+const seedBackfillCursor = (
+  stored: null | PersonalityBackfillCursor,
+  forward: null | PersonalityMaterialCursor,
+): PersonalityBackfillCursor => {
+  if (stored) return stored;
+  // A profile without a forward cursor has never read any history: the forward scan starts at
+  // the oldest message, so there is nothing older for the reverse pass to re-judge.
+  if (!forward?.cursorAt && !forward?.cursorId) {
+    return { cursorAt: null, cursorId: null, exhausted: true };
+  }
+
+  return {
+    cursorAt: forward.cursorAt ?? null,
+    cursorId: forward.cursorId ?? null,
+    exhausted: false,
+  };
+};
+
+const resolveBackfillCursorAt = async (
+  db: LobeChatDatabase,
+  cursor: PersonalityBackfillCursor,
+): Promise<PersonalityBackfillCursor> => {
+  if (cursor.exhausted || !cursor.cursorId || cursor.cursorAt) return cursor;
+
+  const [row] = await db
+    .select({ createdAt: messages.createdAt })
+    .from(messages)
+    .where(eq(messages.id, cursor.cursorId))
+    .limit(1);
+
+  if (!row) {
+    console.warn('[personality-extraction] backfill cursor names an unknown message', {
+      cursorId: cursor.cursorId,
+    });
+    return { ...cursor, exhausted: true };
+  }
+
+  return { ...cursor, cursorAt: row.createdAt.toISOString() };
+};
+
+/** Strictly older than the reverse cursor's `(createdAt, id)` boundary. */
+const backfillMessagesWhere = (cursor: PersonalityBackfillCursor): SQL | undefined => {
+  const cursorAt = toDate(cursor.cursorAt);
+  if (!cursorAt) return undefined;
+  if (cursor.cursorId) {
+    return sql`(${messages.createdAt}, ${messages.id}) < (${cursorAt}, ${cursor.cursorId})`;
+  }
+
+  return lt(messages.createdAt, cursorAt);
+};
+
+const readStoredCursors = async (
   db: LobeChatDatabase,
   userId: string,
-): Promise<null | PersonalityMaterialWatermark> => {
+): Promise<{
+  backfill: PersonalityBackfillCursor;
+  material: null | PersonalityMaterialWatermark;
+}> => {
   const [profile] = await db
     .select({ metadata: userPersonalityProfiles.metadata })
     .from(userPersonalityProfiles)
     .where(eq(userPersonalityProfiles.userId, userId))
     .limit(1);
 
-  return resolveMaterialCursorAt(db, readPersonalityMaterialWatermark(profile?.metadata?.material));
+  const material = await resolveMaterialCursorAt(
+    db,
+    readPersonalityMaterialWatermark(profile?.metadata?.material),
+  );
+  const backfill = await resolveBackfillCursorAt(
+    db,
+    seedBackfillCursor(readPersonalityBackfillCursor(profile?.metadata?.backfillCursor), material),
+  );
+
+  return { backfill, material };
 };
 
 /**
- * Whether the user has any message the stored cursor has not consumed.
+ * Whether the user has any message the stored cursors have not consumed.
  *
- * This is the cheap gate in front of a round: one `limit 1` read of an owned, role-filtered row
- * instead of the material query, its token counts and a model call. `true` for a profile with no
- * cursor (nothing has been read yet) and for a cursor whose conversation moved on; only a cursor
- * that already covers every message reports `false`.
+ * Forward material is checked first; when the forward cursor already covers every message, a
+ * pending reverse-history backfill still counts as work. This is the cheap gate in front of a
+ * round: one `limit 1` read per cursor instead of the material query and a model call.
  */
 export const hasUnprocessedPersonalityMessages = async (
   db: LobeChatDatabase,
   userId: string,
 ): Promise<boolean> => {
-  const cursor = await readStoredMaterialCursor(db, userId);
+  const { backfill, material } = await readStoredCursors(db, userId);
 
   const [row] = await db
     .select({ id: messages.id })
     .from(messages)
     .innerJoin(topics, eq(messages.topicId, topics.id))
-    .where(and(personalityMessageScope(userId), unprocessedMessagesWhere(cursor)))
+    .where(and(personalityMessageScope(userId), unprocessedMessagesWhere(material)))
     .limit(1);
 
-  return Boolean(row);
+  if (row) return true;
+  if (backfill.exhausted) return false;
+
+  const before = backfillMessagesWhere(backfill);
+  if (!before) return false;
+
+  const [older] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(and(personalityMessageScope(userId), before))
+    .limit(1);
+
+  return Boolean(older);
 };
 
 /**
@@ -510,11 +588,21 @@ const readUserProfile = async (db: LobeChatDatabase, userId: string) => {
   const username =
     row?.fullName || `${row?.firstName ?? ''} ${row?.lastName ?? ''}`.trim() || 'User';
 
-  return {
-    cursor: await resolveMaterialCursorAt(
-      db,
-      readPersonalityMaterialWatermark(row?.profileMetadata?.material),
+  const materialCursor = await resolveMaterialCursorAt(
+    db,
+    readPersonalityMaterialWatermark(row?.profileMetadata?.material),
+  );
+  const backfillCursor = await resolveBackfillCursorAt(
+    db,
+    seedBackfillCursor(
+      readPersonalityBackfillCursor(row?.profileMetadata?.backfillCursor),
+      materialCursor,
     ),
+  );
+
+  return {
+    backfillCursor,
+    cursor: materialCursor,
     language: general?.responseLanguage,
     username,
   };
@@ -604,4 +692,79 @@ export const collectPersonalityExtractionMaterial = async (
     userMessageCount: trimmed.filter((message) => message.role === 'user').length,
     username: profile.username,
   });
+};
+
+/**
+ * Collects one bounded reverse-history batch, older than `metadata.backfillCursor`, or `null`
+ * when the backfill is exhausted / has nothing older to read.
+ *
+ * The cursor is seeded from the forward `metadata.material` position on first use: the moment the
+ * v4 ledger is introduced, history older than what the forward pass already consumed becomes the
+ * backfill range. A profile without a forward cursor has no older history (the forward scan starts
+ * at the oldest message), so its backfill cursor is seeded exhausted.
+ */
+export const collectPersonalityBackfillMaterial = async (
+  db: LobeChatDatabase,
+  userId: string,
+  options: ExtractionMaterialOptions = {},
+): Promise<PersonalityBackfillRound | null> => {
+  const profile = await readUserProfile(db, userId);
+  const cursor = profile.backfillCursor;
+  if (cursor.exhausted) return null;
+
+  const before = backfillMessagesWhere(cursor);
+  if (!before) return null;
+
+  // Read newest-first from just before the cursor. One extra row tells us whether the history is
+  // exhausted without paying an extra empty round.
+  const rowsDesc = await db
+    .select(readMessageColumns)
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(and(personalityMessageScope(userId), before))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(UNPROCESSED_MESSAGE_LIMIT + 1);
+
+  if (rowsDesc.length === 0) return null;
+
+  const hasOlder = rowsDesc.length > UNPROCESSED_MESSAGE_LIMIT;
+  const page = rowsDesc.slice(0, UNPROCESSED_MESSAGE_LIMIT);
+  // Windows judge in chronological order, so flip the newest-first page back.
+  const rows = toSourceMessages(page.reverse());
+  const oldest = rows[0];
+  const newest = rows.at(-1)!;
+
+  const collectedAt = (options.now ?? (() => new Date()))();
+  const sourceIds = Array.from(
+    new Set(rows.map((message) => message.sourceId).filter((id): id is string => Boolean(id))),
+  );
+
+  return {
+    cursor: {
+      cursorAt: oldest.createdAt.toISOString(),
+      cursorId: oldest.id,
+      exhausted: !hasOlder,
+    },
+    input: buildPersonalityExtractorInput({
+      capturedAt: collectedAt,
+      collectedAt: collectedAt.toISOString(),
+      language: profile.language,
+      messageIds: rows.map((message) => message.id),
+      messages: rows.map((message) => ({
+        content: message.content,
+        createdAt: message.createdAt,
+        id: message.id,
+        role: message.role === 'user' ? 'user' : 'assistant',
+        ...(message.sourceId ? { sourceId: message.sourceId } : {}),
+      })),
+      recentMessages: formatRecentMessages(rows),
+      sourceIds,
+      topK: TOP_K,
+      // The backfill is bounded by its message batch, not by the forward floor: a historical batch
+      // with only assistant rows still advances (and yields no quotable hits) instead of looping.
+      userMessageCount: rows.filter((message) => message.role === 'user').length,
+      sessionDate: newest.createdAt.toISOString(),
+      username: profile.username,
+    }),
+  };
 };

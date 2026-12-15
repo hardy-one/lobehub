@@ -7,6 +7,7 @@ import {
 } from '@/database/models/userMemory/personality';
 import { getServerDB } from '@/database/server';
 import {
+  collectPersonalityBackfillMaterial,
   collectPersonalityExtractionMaterial,
   hasUnprocessedPersonalityMessages,
 } from '@/server/services/memory/userMemory/personality/retrieval';
@@ -75,8 +76,14 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
   // Real material, not an empty template: message ids, the rendered conversation, existing
   // memories and the user's profile. `null` means the user has no recent conversation, so the
   // extractor could not quote a single User utterance — skip without resolving a runtime.
-  const input = await collectPersonalityExtractionMaterial(db, userId);
-  if (!input) {
+  // Forward material (new messages after `metadata.material`) and one bounded reverse-history
+  // batch (older than `metadata.backfillCursor`) are collected independently: an old profile with
+  // no new messages still backfills, and a backfill-only round judges history into the ledger.
+  const [input, backfill] = await Promise.all([
+    collectPersonalityExtractionMaterial(db, userId),
+    collectPersonalityBackfillMaterial(db, userId),
+  ]);
+  if (!input && !backfill) {
     return { reason: 'no_material', status: 'skipped' as const };
   }
 
@@ -88,7 +95,7 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
   );
   // No time-based throttle here any more: repeated rounds are bounded by the webhook schedule, and
   // a round that loses the write race reports `version_conflict` instead of overwriting the winner.
-  const result = await service.extract(userId, input);
+  const result = await service.extract(userId, input, backfill);
 
   return result.status === 'persisted'
     ? {

@@ -4,6 +4,7 @@ import { createStepRunner } from '@/server/workflows/testing/stepContext';
 
 const mocks = vi.hoisted(() => ({
   checkGuard: vi.fn(),
+  collectPersonalityBackfillMaterial: vi.fn(),
   collectPersonalityExtractionMaterial: vi.fn(),
   composeWriting: vi.fn(),
   ensureWorkflowStarted: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
 }));
 
 vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
+  collectPersonalityBackfillMaterial: mocks.collectPersonalityBackfillMaterial,
   collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
   hasUnprocessedPersonalityMessages: mocks.hasUnprocessedPersonalityMessages,
 }));
@@ -64,7 +66,9 @@ const { personalityUpdateHandler } = await import('../personalityUpdate');
 describe('personalityUpdateHandler', () => {
   beforeEach(() => {
     mocks.checkGuard.mockReset();
+    mocks.collectPersonalityBackfillMaterial.mockReset();
     mocks.collectPersonalityExtractionMaterial.mockReset();
+    mocks.collectPersonalityBackfillMaterial.mockResolvedValue(null);
     mocks.composeWriting.mockReset();
     mocks.ensureWorkflowStarted.mockReset();
     mocks.extractPersonality.mockReset();
@@ -188,8 +192,44 @@ describe('personalityUpdateHandler', () => {
       processedUsers: 1,
     });
 
-    expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', material);
+    expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', material, null);
     expect(mocks.composeWriting).not.toHaveBeenCalled();
+  });
+
+  it('hands a backfill-only round to the extraction service when forward material is empty', async () => {
+    const backfill = {
+      cursor: {
+        cursorAt: '2026-01-15T08:00:00.000Z',
+        cursorId: 'message-old',
+        exhausted: true,
+      },
+      input: {
+        messageIds: ['message-old'],
+        recentMessages: '<recent_messages count="1"></recent_messages>',
+        sourceIds: ['topic-1'],
+        userMessageCount: 1,
+      },
+    };
+    mocks.checkGuard.mockResolvedValue({ result: true });
+    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
+    mocks.collectPersonalityBackfillMaterial.mockResolvedValue(backfill);
+    mocks.extractPersonality.mockResolvedValue({
+      reason: 'backfill_progress',
+      status: 'skipped',
+    });
+
+    const context = {
+      requestPayload: { userIds: ['user-1'] },
+      run: createStepRunner(),
+      workflowRunId: 'wfr_personality',
+    };
+
+    await expect(personalityUpdateHandler(context as never)).resolves.toEqual({
+      message: 'User personality processed via workflow.',
+      processedUsers: 1,
+    });
+
+    expect(mocks.extractPersonality).toHaveBeenCalledWith('user-1', null, backfill);
   });
 
   it('reads the switch before collecting material and skips an opted-out user', async () => {

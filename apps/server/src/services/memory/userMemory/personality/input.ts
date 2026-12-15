@@ -1,4 +1,5 @@
 import type { PersonalityMaterialMessage } from '@lobechat/memory-user-memory';
+import type { PersonalityBackfillCursor } from '@lobechat/types';
 
 /**
  * One round's material, in the shape the extraction service and the extractor both read.
@@ -39,6 +40,16 @@ export type PersonalityExtractionInput = {
   userMessageCount: number;
   username?: string;
 };
+
+/**
+ * One reverse-history backfill batch: the older messages collected for this round plus the cursor
+ * the ledger's next backfill round continues from. `cursor.exhausted` is true once this batch
+ * reached the beginning of the conversation.
+ */
+export interface PersonalityBackfillRound {
+  cursor: PersonalityBackfillCursor;
+  input: PersonalityExtractionInput;
+}
 
 export const buildPersonalityExtractorInput = (params: {
   capturedAt?: Date;

@@ -1,4 +1,5 @@
 import type {
+  PersonalityBackfillCursor,
   PersonalityConfirmation,
   PersonalityDimensionConfirmation,
   PersonalityFacetConfirmation,
@@ -219,6 +220,22 @@ export const readPersonalityMaterialWatermark = (
       : 0;
 
   return { count, cursorAt, cursorId, lastRunAt: readIsoString(source.lastRunAt) };
+};
+
+/**
+ * Reads `metadata.backfillCursor` defensively. `null` means this profile has never recorded a
+ * reverse cursor (an old row or a first v4 round); the caller seeds it from the forward cursor
+ * position, or marks it exhausted when the account has no forward cursor yet.
+ */
+export const readPersonalityBackfillCursor = (value: unknown): null | PersonalityBackfillCursor => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const exhausted = source.exhausted === true;
+  const cursorId = readString(source.cursorId) ?? readString(source.id);
+  const cursorAt = readIsoString(source.cursorAt) ?? readIsoString(source.at);
+  if (!exhausted && !cursorId && !cursorAt) return null;
+
+  return { cursorAt, cursorId, exhausted };
 };
 
 /**

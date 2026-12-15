@@ -7,6 +7,7 @@ import {
   normalizePersonalityQuote,
   personalityEvidenceFingerprint,
   personalityEvidenceFingerprints,
+  readPersonalityBackfillCursor,
   readPersonalityConfirmation,
   readPersonalityFacetConfirmation,
   readPersonalityMaterialWatermark,
@@ -229,5 +230,31 @@ describe('material cursor', () => {
     expect(
       toMaterialWatermark({ count: 3, cursorAt: null, cursorId: 'msg-3', lastRunAt: null }),
     ).toEqual({ count: 3, cursorAt: null, cursorId: 'msg-3', lastRunAt: null });
+  });
+});
+
+describe('backfill cursor', () => {
+  it('reads a stored reverse cursor and rejects rows without one', () => {
+    expect(
+      readPersonalityBackfillCursor({
+        cursorAt: '2026-01-15T08:00:00.000Z',
+        cursorId: 'msg-1',
+        exhausted: false,
+      }),
+    ).toEqual({
+      cursorAt: '2026-01-15T08:00:00.000Z',
+      cursorId: 'msg-1',
+      exhausted: false,
+    });
+
+    // Exhausted is terminal even without a cursor position.
+    expect(readPersonalityBackfillCursor({ exhausted: true })).toEqual({
+      cursorAt: null,
+      cursorId: null,
+      exhausted: true,
+    });
+    expect(readPersonalityBackfillCursor(null)).toBeNull();
+    expect(readPersonalityBackfillCursor('msg-1')).toBeNull();
+    expect(readPersonalityBackfillCursor({})).toBeNull();
   });
 });

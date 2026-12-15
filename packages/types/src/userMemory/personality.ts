@@ -222,6 +222,22 @@ export interface PersonalityMaterialWatermark extends PersonalityMaterialCursor 
 }
 
 /**
+ * Reverse cursor for re-judging history with the v4 behavioural indicators, persisted as
+ * `profiles.metadata.backfillCursor`.
+ *
+ * It is independent of `metadata.material`: `material` keeps advancing forward over new messages
+ * while `backfillCursor` walks backwards through messages older than the moment the v4 ledger was
+ * first introduced. `cursorAt`/`cursorId` name the oldest message already backfilled; the next
+ * backfill batch reads strictly older than that `(createdAt, id)` pair. `exhausted` marks that the
+ * beginning of the conversation has been reached, after which only forward rounds run.
+ */
+export interface PersonalityBackfillCursor {
+  cursorAt: null | string;
+  cursorId: null | string;
+  exhausted: boolean;
+}
+
+/**
  * One round's judgement of one dichotomy. `lean` is one of the dimension's two poles or
  * `undetermined`; `clarity` says how strongly this round's material supports it.
  */

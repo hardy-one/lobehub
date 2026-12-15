@@ -384,6 +384,76 @@ describe('ledger storage', () => {
     expect((afterOnce as unknown as Record<string, unknown>).rolledWindows).toBeUndefined();
   });
 
+  it('discards a re-judgement of a folded window even with a newer timestamp', () => {
+    const at = ['2026-12-06T09:00:00.000Z', '2026-12-07T09:00:00.000Z', '2026-12-08T09:00:00.000Z'];
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    for (const collected of at) {
+      ledger = appendLedgerWindow(ledger, ledgerWindowAt(collected), { windowLimit: 2 });
+    }
+    const foldedId = ledgerWindowAt(at[0]!).windowId;
+    expect(ledger.rolledWindowIds).toContain(foldedId);
+    const rollupBefore = ledger.rollup['C4-a'];
+
+    const newerAt = '2026-12-09T09:00:00.000Z';
+    const rejudged: PersonalityLedgerWindow = {
+      ...ledgerWindowAt(newerAt),
+      entries: ledgerWindowAt(newerAt).entries.map((entry) => ({
+        ...entry,
+        code: 'miss',
+        polarity: 'counter',
+        windowId: foldedId,
+      })),
+      windowId: foldedId,
+    };
+    const afterOnce = appendLedgerWindow(ledger, rejudged, { windowLimit: 2 });
+    const afterTwice = appendLedgerWindow(afterOnce, rejudged, { windowLimit: 2 });
+
+    expect(afterOnce.rollup['C4-a']).toEqual(rollupBefore);
+    expect(afterTwice.rollup['C4-a']).toEqual(rollupBefore);
+    expect(afterOnce.windows).toEqual(ledger.windows);
+    expect(afterOnce.lastWindowFailure).toMatchObject({
+      collectedAt: newerAt,
+      reason: expect.stringContaining('folded'),
+      windowId: foldedId,
+    });
+  });
+
+  it('appends a window older than retained ones when its id was not folded', () => {
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    ledger = appendLedgerWindow(ledger, ledgerWindowAt('2026-12-08T09:00:00.000Z'));
+    ledger = appendLedgerWindow(ledger, ledgerWindowAt('2026-12-09T09:00:00.000Z'));
+    ledger = appendLedgerWindow(ledger, ledgerWindowAt('2026-12-06T09:00:00.000Z'));
+
+    expect(ledger.lastWindowFailure).toBeUndefined();
+    expect(ledger.windows.map((item) => item.windowId)).toEqual([
+      ledgerWindowAt('2026-12-06T09:00:00.000Z').windowId,
+      ledgerWindowAt('2026-12-08T09:00:00.000Z').windowId,
+      ledgerWindowAt('2026-12-09T09:00:00.000Z').windowId,
+    ]);
+    expect(ledger.rollup).toEqual({});
+  });
+
+  it('bounds folded window ids to the window limit in FIFO order', () => {
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    for (const at of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']) {
+      ledger = appendLedgerWindow(ledger, ledgerWindowAt(at), { windowLimit: 2 });
+    }
+
+    expect(ledger.rolledWindowIds).toEqual(['w-2026-12-06', 'w-2026-12-07']);
+    expect(ledger.rolledWindowIds.length).toBeLessThanOrEqual(2);
+  });
+
+  it('folds the oldest window id when the limit is reached', () => {
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    for (const at of ['2026-12-06', '2026-12-07', '2026-12-08']) {
+      ledger = appendLedgerWindow(ledger, ledgerWindowAt(at), { windowLimit: 2 });
+    }
+
+    expect(ledger.rolledWindowIds).toEqual(['w-2026-12-06']);
+    expect(ledger.rolledWindowIds.length).toBeLessThanOrEqual(2);
+    expect(ledger.rollup['C4-a']).toMatchObject({ hit: 1 });
+  });
+
   it('keeps the ledger size independent of how many windows history folded', () => {
     const buildLedger = (count: number) => {
       let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
@@ -403,6 +473,27 @@ describe('ledger storage', () => {
     expect(Object.keys(long.rollup)).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(JSON.stringify(short)).not.toContain('rolledWindows');
     expect(JSON.stringify(short).length).toBe(JSON.stringify(long).length);
+  });
+
+  it('normalizes a stored ledger without rolledWindowIds to an empty list and caps ids', () => {
+    const legacy = readPersonalityEvidenceLedger({
+      indicatorSetVersion: 'bigfive-1',
+      rollup: {},
+      version: 1,
+      windows: [],
+    });
+    expect(legacy?.rolledWindowIds).toEqual([]);
+
+    const manyIds = Array.from({ length: 20 }, (_, index) => `w-${index}`);
+    const read = readPersonalityEvidenceLedger({
+      indicatorSetVersion: 'bigfive-1',
+      rolledWindowIds: ['w-a', 'w-a', 42, ...manyIds],
+      rollup: {},
+      version: 1,
+      windows: [],
+    });
+    expect(read?.rolledWindowIds.length).toBeLessThanOrEqual(12);
+    expect(new Set(read?.rolledWindowIds).size).toBe(read?.rolledWindowIds.length);
   });
 
   it('reads a stored ledger defensively', () => {

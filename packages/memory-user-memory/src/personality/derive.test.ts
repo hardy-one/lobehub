@@ -57,6 +57,7 @@ const ledgerWindow = (
 
 const ledgerOf = (windows: PersonalityLedgerWindow[]): PersonalityEvidenceLedger => ({
   indicatorSetVersion: 'bigfive-1',
+  rolledWindowIds: [],
   rollup: {},
   version: 1,
   windows,

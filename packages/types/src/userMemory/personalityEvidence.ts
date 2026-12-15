@@ -228,6 +228,11 @@ export interface PersonalityEvidenceLedger {
    * indicator, no code and no window, so converting them would be inventing evidence.
    */
   legacyConsumedMessages?: string[];
+  /**
+   * Ids of windows already folded into `rollup`, bounded by the window limit in FIFO order.
+   * Re-judging one of these windows is discarded so rolled-up counts are never doubled.
+   */
+  rolledWindowIds: string[];
   rollup: Record<string, PersonalityLedgerRollupEntry>;
   version: number;
   windows: PersonalityLedgerWindow[];

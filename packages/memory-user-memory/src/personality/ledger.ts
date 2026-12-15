@@ -289,6 +289,7 @@ export const buildLedgerWindow = (params: {
 /** An empty ledger for the first round of a profile. */
 export const emptyPersonalityEvidenceLedger = (): PersonalityEvidenceLedger => ({
   indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
+  rolledWindowIds: [],
   rollup: {},
   version: PERSONALITY_LEDGER_VERSION,
   windows: [],
@@ -343,9 +344,10 @@ const addWindowToRollup = (
  * retained window (a review pass) keeps one record per `(indicatorId, windowId)`; the replaced
  * record's timestamp is carried on the new entry as `supersedes`.
  *
- * A window already folded into `rollup` has no retained record to replace. Re-judging it (for
- * example a manual replay) is discarded defensively and recorded as `lastWindowFailure`, so the
- * rolled-up counts are never doubled.
+ * A window already folded into `rollup` is identified by its id in `rolledWindowIds`, which is
+ * bounded by the window limit in FIFO order. Re-judging it (for example a manual replay) is
+ * discarded defensively and recorded as `lastWindowFailure`, so the rolled-up counts are never
+ * doubled regardless of the new timestamp.
  */
 export const appendLedgerWindow = (
   ledger: PersonalityEvidenceLedger,
@@ -354,25 +356,19 @@ export const appendLedgerWindow = (
 ): PersonalityEvidenceLedger => {
   const limit = options.windowLimit ?? PERSONALITY_LEDGER_WINDOW_LIMIT;
   const isRetained = ledger.windows.some((item) => item.windowId === window.windowId);
+  const rolledWindowIds = ledger.rolledWindowIds ?? [];
 
-  if (!isRetained && ledger.windows.length > 0) {
-    const earliestRetainedAt = ledger.windows.reduce(
-      (earliest, item) =>
-        Date.parse(item.collectedAt) < Date.parse(earliest) ? item.collectedAt : earliest,
-      ledger.windows[0]!.collectedAt,
-    );
-    if (Date.parse(window.collectedAt) < Date.parse(earliestRetainedAt)) {
-      return {
-        ...ledger,
-        lastWindowFailure: {
-          collectedAt: window.collectedAt,
-          duplicateIndicators: [],
-          missingIndicators: [],
-          reason: `Window ${window.windowId} was already folded into rollup; re-judgement discarded to avoid double counting.`,
-          windowId: window.windowId,
-        },
-      };
-    }
+  if (!isRetained && rolledWindowIds.includes(window.windowId)) {
+    return {
+      ...ledger,
+      lastWindowFailure: {
+        collectedAt: window.collectedAt,
+        duplicateIndicators: [],
+        missingIndicators: [],
+        reason: `Window ${window.windowId} was already folded into rollup; re-judgement discarded to avoid double counting.`,
+        windowId: window.windowId,
+      },
+    };
   }
 
   const rollup = cloneRollup(ledger.rollup);
@@ -384,9 +380,14 @@ export const appendLedgerWindow = (
   const dropped = merged.slice(0, Math.max(0, merged.length - limit));
   for (const item of dropped) addWindowToRollup(rollup, item);
 
+  const nextRolledWindowIds = [...rolledWindowIds, ...dropped.map((item) => item.windowId)].slice(
+    -limit,
+  );
+
   return {
     ...ledger,
     indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
+    rolledWindowIds: nextRolledWindowIds,
     rollup,
     windows,
   };
@@ -626,6 +627,9 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
     }
   }
   const lastWindowFailure = readWindowFailure(source.lastWindowFailure);
+  const rolledWindowIds = [...new Set(readIndicatorIds(source.rolledWindowIds))].slice(
+    -PERSONALITY_LEDGER_WINDOW_LIMIT,
+  );
 
   return {
     ...(lastWindowFailure ? { lastWindowFailure } : {}),
@@ -640,6 +644,7 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
           ),
         }
       : {}),
+    rolledWindowIds,
     rollup,
     version: PERSONALITY_LEDGER_VERSION,
     windows,

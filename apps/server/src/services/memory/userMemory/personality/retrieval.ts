@@ -371,10 +371,10 @@ export const formatRecentMessages = (rows: PersonalitySourceMessage[]): string =
  * Joins the selected material sources of one round into the single material the extractor reads.
  *
  * `older` is a reverse-history batch (chronological oldest first) and `newer` the forward material
- * collected after the cursor; both are already bounded by their own collector. Only one source
- * returns it untouched, so cursor metadata added by the collector survives. Both sources become one
- * conversation in chronological order, letting one extraction judge, account and persist them
- * together.
+ * collected after the cursor; both come from a selection already trimmed once against the round's
+ * shared token budget. Only one source returns it untouched, so cursor metadata added by the
+ * collector survives. Both sources become one conversation in chronological order, letting one
+ * extraction judge, account and persist them together.
  */
 export const mergePersonalityExtractionMaterial = (
   older: null | PersonalityExtractionInput,
@@ -492,6 +492,11 @@ type PricedMessage = {
   message: PersonalitySourceMessage;
 };
 
+/** Which collector selected a message; trimming keeps each source's cursor-contiguous prefix. */
+type MaterialSource = 'backfill' | 'forward';
+
+type MaterialEntry = PricedMessage & { source: MaterialSource };
+
 const priceMessages = async (rows: PersonalitySourceMessage[]): Promise<PricedMessage[]> =>
   Promise.all(
     rows.map(async (message) => ({
@@ -521,34 +526,42 @@ const materialEnvelope = (count: number) =>
   `<recent_messages count="${count}">\n</recent_messages>`;
 
 /**
- * Takes the head of the scanned material that fits one round's budget.
+ * Takes the head of an ordered material list that fits one round's budget.
  *
  * Head, not tail: the cursor names the last message a round included and only ever moves forward,
  * so a budget that dropped the *oldest* rows of a batch would leave them behind the cursor for
  * good. Dropping the newest end instead means the next round starts exactly where this one stopped.
+ * The same prefix rule applies to the reverse batch, whose list is newest-first, so the reverse
+ * cursor can only cross rows that were actually included.
+ *
+ * `renderKeptTokens` lets a combined round measure the chronological block it will really render
+ * rather than the order it priced the entries in. The default measures the kept rows in that order,
+ * which is the single-source behaviour.
  *
  * A message larger than the whole budget cannot be read whole. That single row keeps its newest end
  * (cut at a sentence boundary) so the round can still quote it, and the cursor moves past it
  * deliberately: holding the cursor would re-read the same oversized row every round, and never
  * progress.
  */
-const takeMaterialHead = async (
-  scanned: PricedMessage[],
+const takeMaterialHead = async <T extends PricedMessage>(
+  scanned: T[],
   tokenLimit: number,
-): Promise<PersonalitySourceMessage[]> => {
-  const kept: PersonalitySourceMessage[] = [];
+  renderKeptTokens: (kept: T[]) => Promise<number> = async (kept) =>
+    countMaterialTokens(kept.map((entry) => entry.message)),
+): Promise<T[]> => {
+  const kept: T[] = [];
   let remaining = tokenLimit - (await countTokens(materialEnvelope(scanned.length)));
 
   for (const entry of scanned) {
     if (entry.cost > remaining) break;
-    kept.push(entry.message);
+    kept.push(entry);
     remaining -= entry.cost;
   }
 
   // Per-element costs are not exactly additive once the rows are joined, so the rendered block has
   // the last word. The estimate is a few tokens optimistic at most, so this drops the straddling row
-  // and nothing else.
-  while (kept.length > 0 && (await countMaterialTokens(kept)) > tokenLimit) kept.pop();
+  // and nothing else. Popping the tail preserves each source's contiguous prefix.
+  while (kept.length > 0 && (await renderKeptTokens(kept)) > tokenLimit) kept.pop();
 
   const first = scanned[0];
   if (kept.length === 0 && first) {
@@ -569,31 +582,30 @@ const takeMaterialHead = async (
 
     // The trimmer never returns nothing for a non-empty body; keeping the row either way is
     // what lets the cursor move past a message no budget can hold.
-    kept.push({ ...first.message, content: trimmed || first.message.content });
+    kept.push({
+      ...first,
+      message: { ...first.message, content: trimmed || first.message.content },
+    });
   }
 
   return kept;
 };
 
 /**
- * Reads forward from the cursor and returns the head of what it read, trimmed to the budget.
+ * Selects the forward candidates one round can read, without spending the token budget yet.
  *
- * An empty result means the conversation is consumed. Otherwise the scan stops at whichever comes
- * first: the User floor, a short page (the history ran out), the message cap, or the token budget
- * (nothing further fits, so more queries would only cost reads). Each iteration moves the boundary
- * forward, which is what keeps a conversation with sparse User messages from pinning every round to
- * the same window.
+ * Reading stops at the same bounds as before: the User floor, a short page (history ran out), the
+ * per-batch read cap or the total scan cap. Each iteration moves the boundary past the rows already
+ * read, so a sparse conversation converges instead of pinning the round to one window. The token
+ * trim happens later, once both sources have been selected and merged.
  */
-const scanMaterialHead = async (
+const selectForwardCandidates = async (
   db: LobeChatDatabase,
   userId: string,
   cursor: null | PersonalityMaterialCursor,
-  tokenLimit: number,
-): Promise<PersonalitySourceMessage[]> => {
+): Promise<PricedMessage[]> => {
   const scanned: PricedMessage[] = [];
   let boundary = cursor;
-  let head: PersonalitySourceMessage[] = [];
-  let spent = 0;
 
   while (true) {
     const batch = await listUnprocessedUserMessages(
@@ -606,21 +618,177 @@ const scanMaterialHead = async (
 
     const priced = await priceMessages(batch);
     scanned.push(...priced);
-    for (const entry of priced) spent += entry.cost;
 
-    // The floor is measured on the head the budget can actually carry, never on rows it would drop
-    // again: a page that overshot the budget must not be able to end the scan short of the floor.
-    head = await takeMaterialHead(scanned, tokenLimit);
-    if (countUserMessages(head) >= MIN_USER_MESSAGES_FOR_EXTRACTION) return head;
-    if (batch.length < UNPROCESSED_MESSAGE_LIMIT) return head;
-    if (scanned.length >= MATERIAL_SCAN_MESSAGE_LIMIT) return head;
-    if (spent >= tokenLimit) return head;
+    if (
+      countUserMessages(scanned.map((entry) => entry.message)) >= MIN_USER_MESSAGES_FOR_EXTRACTION
+    )
+      break;
+    if (batch.length < UNPROCESSED_MESSAGE_LIMIT) break;
+    if (scanned.length >= MATERIAL_SCAN_MESSAGE_LIMIT) break;
 
     boundary = pageCursor(batch);
-    if (!boundary) return head;
+    if (!boundary) break;
   }
 
-  return head;
+  return scanned;
+};
+
+type BackfillSelection = {
+  /** Newest-first: the prefix a reverse cursor may advance across. */
+  candidates: PricedMessage[];
+  hasOlderBatch: boolean;
+  pageSize: number;
+};
+
+/**
+ * Selects one reverse-history page strictly older than the reverse cursor, newest-first, without
+ * trimming it to the token budget. One extra row tells us whether the history is exhausted without
+ * paying an extra empty round.
+ */
+const selectBackfillCandidates = async (
+  db: LobeChatDatabase,
+  userId: string,
+  cursor: PersonalityBackfillCursor,
+): Promise<BackfillSelection | null> => {
+  if (cursor.exhausted) return null;
+
+  const before = backfillMessagesWhere(cursor);
+  if (!before) return null;
+
+  const rowsDesc = await db
+    .select(readMessageColumns)
+    .from(messages)
+    .innerJoin(topics, eq(messages.topicId, topics.id))
+    .where(and(personalityMessageScope(userId), before))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(UNPROCESSED_MESSAGE_LIMIT + 1);
+
+  if (rowsDesc.length === 0) return null;
+
+  const hasOlderBatch = rowsDesc.length > UNPROCESSED_MESSAGE_LIMIT;
+  const page = rowsDesc.slice(0, UNPROCESSED_MESSAGE_LIMIT);
+  const candidates = await priceMessages(toSourceMessages(page));
+
+  return { candidates, hasOlderBatch, pageSize: page.length };
+};
+
+/** Renders a combined round's kept entries in the chronological order the extractor reads. */
+const renderMergedKeptTokens = async (kept: MaterialEntry[]) => {
+  const ordered = [
+    ...kept
+      .filter((entry) => entry.source === 'backfill')
+      .reverse()
+      .map((entry) => entry.message),
+    ...kept.filter((entry) => entry.source === 'forward').map((entry) => entry.message),
+  ];
+  return countMaterialTokens(ordered);
+};
+
+const buildForwardInput = async (params: {
+  collectedAt: Date;
+  db: LobeChatDatabase;
+  profile: Awaited<ReturnType<typeof readUserProfile>>;
+  rows: PersonalitySourceMessage[];
+  userId: string;
+}): Promise<PersonalityExtractionInput | null> => {
+  const { collectedAt, db, profile, rows, userId } = params;
+  if (rows.length === 0) return null;
+
+  // The newest message this round actually included. The next round's cursor starts right after it,
+  // which is why the budget keeps the head: the rows it dropped are still unprocessed.
+  const newest = rows.at(-1)!;
+
+  let retrievedContexts: string[] = [];
+  let retrievedIdentitiesContext: string | undefined;
+  try {
+    [retrievedContexts, retrievedIdentitiesContext] = await Promise.all([
+      buildRetrievedMemoryContexts(db, userId),
+      buildRetrievedIdentitiesContext(db, userId),
+    ]);
+  } catch (error) {
+    console.warn('[personality-extraction] memory retrieval failed, continuing without it', {
+      error,
+      userId,
+    });
+  }
+
+  const sourceIds = Array.from(
+    new Set(rows.map((message) => message.sourceId).filter((id): id is string => Boolean(id))),
+  );
+
+  return buildPersonalityExtractorInput({
+    collectedAt: collectedAt.toISOString(),
+    language: profile.language,
+    messageIds: rows.map((message) => message.id),
+    // The same rows, structured: the extractor cuts them into windows and verifies every quotation
+    // against the message it cites, which the rendered block cannot prove.
+    messages: rows.map((message) => ({
+      content: message.content,
+      createdAt: message.createdAt,
+      id: message.id,
+      role: message.role === 'user' ? 'user' : 'assistant',
+      ...(message.sourceId ? { sourceId: message.sourceId } : {}),
+    })),
+    recentMessages: formatRecentMessages(rows),
+    retrievedContexts,
+    retrievedIdentitiesContext,
+    sessionDate: newest.createdAt.toISOString(),
+    sourceIds,
+    topK: TOP_K,
+    // Counted from the trimmed rows rather than from the rendered block: the service applies the
+    // minimum-material threshold, and only this layer still knows each row's role.
+    userMessageCount: countUserMessages(rows),
+    username: profile.username,
+  });
+};
+
+const buildBackfillRound = (params: {
+  collectedAt: Date;
+  keptNewestFirst: PersonalitySourceMessage[];
+  profile: Awaited<ReturnType<typeof readUserProfile>>;
+  selection: BackfillSelection;
+}): PersonalityBackfillRound | null => {
+  const { collectedAt, keptNewestFirst, profile, selection } = params;
+  if (keptNewestFirst.length === 0) return null;
+
+  const hasOlder = selection.hasOlderBatch || keptNewestFirst.length < selection.pageSize;
+  const oldest = keptNewestFirst.at(-1)!;
+  // Windows judge in chronological order, so flip the newest-first kept rows back.
+  const rows = [...keptNewestFirst].reverse();
+  const newest = rows.at(-1)!;
+
+  const sourceIds = Array.from(
+    new Set(rows.map((message) => message.sourceId).filter((id): id is string => Boolean(id))),
+  );
+
+  return {
+    cursor: {
+      cursorAt: oldest.createdAt.toISOString(),
+      cursorId: oldest.id,
+      exhausted: !hasOlder,
+    },
+    input: buildPersonalityExtractorInput({
+      capturedAt: collectedAt,
+      collectedAt: collectedAt.toISOString(),
+      language: profile.language,
+      messageIds: rows.map((message) => message.id),
+      messages: rows.map((message) => ({
+        content: message.content,
+        createdAt: message.createdAt,
+        id: message.id,
+        role: message.role === 'user' ? 'user' : 'assistant',
+        ...(message.sourceId ? { sourceId: message.sourceId } : {}),
+      })),
+      recentMessages: formatRecentMessages(rows),
+      sourceIds,
+      topK: TOP_K,
+      // The backfill is bounded by its message batch, not by the forward floor: a historical batch
+      // with only assistant rows still advances (and yields no quotable hits) instead of looping.
+      userMessageCount: countUserMessages(rows),
+      sessionDate: newest.createdAt.toISOString(),
+      username: profile.username,
+    }),
+  };
 };
 
 const readUserProfile = async (db: LobeChatDatabase, userId: string) => {
@@ -690,15 +858,12 @@ export const collectPersonalityExtractionMaterial = async (
   const profile = await readUserProfile(db, userId);
   const tokenLimit = options.materialTokenLimit ?? MATERIAL_TOKEN_LIMIT;
 
-  // Read, price, trim in one pass: the scan stops as soon as the budget-carrying head satisfies the
-  // floor, and what it returns is exactly the material the cursor below will be moved past.
-  const trimmed = await scanMaterialHead(db, userId, profile.cursor, tokenLimit);
-  if (trimmed.length === 0) return null;
-  // The newest message this round actually included. The next round's cursor starts right after it,
-  // which is why the budget keeps the head: the rows it dropped are still unprocessed.
-  const newest = trimmed.at(-1);
-
-  if (!newest) return null;
+  // Selection reads the candidates; trimming spends this round's budget once and keeps the head.
+  const candidates = await selectForwardCandidates(db, userId, profile.cursor);
+  if (candidates.length === 0) return null;
+  const trimmed = await takeMaterialHead(candidates, tokenLimit);
+  const rows = trimmed.map((entry) => entry.message);
+  if (rows.length === 0) return null;
 
   // When this round starts collecting is stamped *after* its reads, never before them. A message
   // the queries returned is therefore at or before `lastRunAt`, so the next round's late branch
@@ -706,49 +871,7 @@ export const collectPersonalityExtractionMaterial = async (
   // snapshot did not see has `createdAt` past the cursor, and `(createdAt, id)` reads it next round.
   const collectedAt = (options.now ?? (() => new Date()))();
 
-  let retrievedContexts: string[] = [];
-  let retrievedIdentitiesContext: string | undefined;
-  try {
-    [retrievedContexts, retrievedIdentitiesContext] = await Promise.all([
-      buildRetrievedMemoryContexts(db, userId),
-      buildRetrievedIdentitiesContext(db, userId),
-    ]);
-  } catch (error) {
-    console.warn('[personality-extraction] memory retrieval failed, continuing without it', {
-      error,
-      userId,
-    });
-  }
-
-  const sourceIds = Array.from(
-    new Set(trimmed.map((message) => message.sourceId).filter((id): id is string => Boolean(id))),
-  );
-
-  return buildPersonalityExtractorInput({
-    collectedAt: collectedAt.toISOString(),
-    language: profile.language,
-    messageIds: trimmed.map((message) => message.id),
-    // The same rows, structured: the extractor cuts them into windows and verifies every quotation
-    // against the message it cites, which the rendered block cannot prove.
-    messages: trimmed.map((message) => ({
-      content: message.content,
-      createdAt: message.createdAt,
-      id: message.id,
-      role: message.role === 'user' ? 'user' : 'assistant',
-      ...(message.sourceId ? { sourceId: message.sourceId } : {}),
-    })),
-    recentMessages: formatRecentMessages(trimmed),
-    retrievedContexts,
-    retrievedIdentitiesContext,
-    // The newest message this round actually included: the next round's cursor starts here.
-    sessionDate: newest.createdAt.toISOString(),
-    sourceIds,
-    topK: TOP_K,
-    // Counted from the trimmed rows rather than from the rendered block: the service applies the
-    // minimum-material threshold, and only this layer still knows each row's role.
-    userMessageCount: trimmed.filter((message) => message.role === 'user').length,
-    username: profile.username,
-  });
+  return buildForwardInput({ collectedAt, db, profile, rows, userId });
 };
 
 /**
@@ -766,71 +889,102 @@ export const collectPersonalityBackfillMaterial = async (
   options: ExtractionMaterialOptions = {},
 ): Promise<PersonalityBackfillRound | null> => {
   const profile = await readUserProfile(db, userId);
-  const cursor = profile.backfillCursor;
-  if (cursor.exhausted) return null;
-
-  const before = backfillMessagesWhere(cursor);
-  if (!before) return null;
-
-  // Read newest-first from just before the cursor. One extra row tells us whether the history is
-  // exhausted without paying an extra empty round.
-  const rowsDesc = await db
-    .select(readMessageColumns)
-    .from(messages)
-    .innerJoin(topics, eq(messages.topicId, topics.id))
-    .where(and(personalityMessageScope(userId), before))
-    .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(UNPROCESSED_MESSAGE_LIMIT + 1);
-
-  if (rowsDesc.length === 0) return null;
+  const selection = await selectBackfillCandidates(db, userId, profile.backfillCursor);
+  if (!selection) return null;
 
   const tokenLimit = options.materialTokenLimit ?? MATERIAL_TOKEN_LIMIT;
-  const hasOlderBatch = rowsDesc.length > UNPROCESSED_MESSAGE_LIMIT;
-  const page = rowsDesc.slice(0, UNPROCESSED_MESSAGE_LIMIT);
-  // The batch has the same token budget as a forward round. Price it newest-first and keep the
-  // head nearest the cursor: rows a budget drops are older than the cursor this round stores and
-  // stay unprocessed for the next reverse round, and an oversized newest message is truncated
-  // instead of dropped so the cursor can still advance past it.
-  const priced = await priceMessages(toSourceMessages(page));
-  const keptNewestFirst = await takeMaterialHead(priced, tokenLimit);
+  // The reverse candidate list is newest-first; keeping its head keeps the rows nearest the cursor
+  // and leaves older dropped rows for the next reverse round.
+  const kept = await takeMaterialHead(selection.candidates, tokenLimit);
+  const keptNewestFirst = kept.map((entry) => entry.message);
   if (keptNewestFirst.length === 0) return null;
-  const hasOlder = hasOlderBatch || keptNewestFirst.length < page.length;
-  const oldest = keptNewestFirst.at(-1)!;
-  // Windows judge in chronological order, so flip the newest-first kept rows back.
-  const rows = [...keptNewestFirst].reverse();
-  const newest = rows.at(-1)!;
 
   const collectedAt = (options.now ?? (() => new Date()))();
-  const sourceIds = Array.from(
-    new Set(rows.map((message) => message.sourceId).filter((id): id is string => Boolean(id))),
-  );
+  return buildBackfillRound({ collectedAt, keptNewestFirst, profile, selection });
+};
 
-  return {
-    cursor: {
-      cursorAt: oldest.createdAt.toISOString(),
-      cursorId: oldest.id,
-      exhausted: !hasOlder,
-    },
-    input: buildPersonalityExtractorInput({
-      capturedAt: collectedAt,
-      collectedAt: collectedAt.toISOString(),
-      language: profile.language,
-      messageIds: rows.map((message) => message.id),
-      messages: rows.map((message) => ({
-        content: message.content,
-        createdAt: message.createdAt,
-        id: message.id,
-        role: message.role === 'user' ? 'user' : 'assistant',
-        ...(message.sourceId ? { sourceId: message.sourceId } : {}),
-      })),
-      recentMessages: formatRecentMessages(rows),
-      sourceIds,
-      topK: TOP_K,
-      // The backfill is bounded by its message batch, not by the forward floor: a historical batch
-      // with only assistant rows still advances (and yields no quotable hits) instead of looping.
-      userMessageCount: rows.filter((message) => message.role === 'user').length,
-      sessionDate: newest.createdAt.toISOString(),
-      username: profile.username,
-    }),
-  };
+export type PersonalityRoundMaterial = {
+  backfill: PersonalityBackfillRound | null;
+  forward: PersonalityExtractionInput | null;
+};
+
+/**
+ * Collects both material sources for one round and trims their union against a single token budget.
+ *
+ * Selection stays split by cursor: forward reads from the forward cursor, reverse from the reverse
+ * cursor. The two candidate batches are then priced and trimmed once, so a combined round cannot
+ * spend `MATERIAL_TOKEN_LIMIT` twice. Trim order puts the forward head first, then the reverse head
+ * (newest historical rows first), preserving each cursor's contiguous-prefix guarantee: rows the
+ * budget drops are the tail of one source and their cursor stays before them for the next round.
+ *
+ * If the kept forward head is below the User floor while a reverse batch is available, the forward
+ * source is left unread and the reverse batch takes the whole budget, matching the service rule
+ * that a thin forward batch falls through to history backfill instead of pinning the round.
+ */
+export const collectPersonalityRoundMaterial = async (
+  db: LobeChatDatabase,
+  userId: string,
+  options: ExtractionMaterialOptions = {},
+): Promise<PersonalityRoundMaterial> => {
+  const profile = await readUserProfile(db, userId);
+  const tokenLimit = options.materialTokenLimit ?? MATERIAL_TOKEN_LIMIT;
+  const [forwardCandidates, backfillSelection] = await Promise.all([
+    selectForwardCandidates(db, userId, profile.cursor),
+    selectBackfillCandidates(db, userId, profile.backfillCursor),
+  ]);
+
+  if (forwardCandidates.length === 0 && !backfillSelection) {
+    return { backfill: null, forward: null };
+  }
+
+  const collectedAt = (options.now ?? (() => new Date()))();
+  const entries: MaterialEntry[] = [
+    ...forwardCandidates.map((entry) => ({ ...entry, source: 'forward' as const })),
+    ...(backfillSelection?.candidates ?? []).map((entry) => ({
+      ...entry,
+      source: 'backfill' as const,
+    })),
+  ];
+
+  const kept = await takeMaterialHead(entries, tokenLimit, renderMergedKeptTokens);
+  let forwardRows = kept
+    .filter((entry) => entry.source === 'forward')
+    .map((entry) => entry.message);
+  let backfillRows = kept
+    .filter((entry) => entry.source === 'backfill')
+    .map((entry) => entry.message);
+
+  if (
+    forwardRows.length > 0 &&
+    countUserMessages(forwardRows) < MIN_USER_MESSAGES_FOR_EXTRACTION &&
+    backfillSelection
+  ) {
+    // A thin forward batch will be discarded by the service, so its budget share must not starve
+    // the reverse history. Trim the reverse selection alone with the full round budget.
+    const reverseEntries: MaterialEntry[] = backfillSelection.candidates.map((entry) => ({
+      ...entry,
+      source: 'backfill' as const,
+    }));
+    const reverseKept = await takeMaterialHead(reverseEntries, tokenLimit, renderMergedKeptTokens);
+    forwardRows = [];
+    backfillRows = reverseKept.map((entry) => entry.message);
+  }
+
+  const forward = await buildForwardInput({
+    collectedAt,
+    db,
+    profile,
+    rows: forwardRows,
+    userId,
+  });
+  const backfill = backfillSelection
+    ? buildBackfillRound({
+        collectedAt,
+        keptNewestFirst: backfillRows,
+        profile,
+        selection: backfillSelection,
+      })
+    : null;
+
+  return { backfill, forward };
 };

@@ -22,6 +22,8 @@ import { countTokens } from '../../extract/embeddings';
 import {
   collectPersonalityBackfillMaterial,
   collectPersonalityExtractionMaterial,
+  collectPersonalityRoundMaterial,
+  formatRecentMessages,
   hasUnprocessedPersonalityMessages,
 } from '../retrieval';
 import type { PersonalityExtractionOutcome } from '../service';
@@ -438,8 +440,7 @@ describe('reverse-history personality backfill', () => {
       topicId: 'backfill-combined-topic',
     });
 
-    const forward = await collectPersonalityExtractionMaterial(db, userId);
-    const round = await collectPersonalityBackfillMaterial(db, userId);
+    const { backfill: round, forward } = await collectPersonalityRoundMaterial(db, userId);
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
     await expect(service.extract(userId, forward, round)).resolves.toMatchObject({
       status: 'persisted',
@@ -512,5 +513,254 @@ describe('reverse-history personality backfill', () => {
       cursorId: hugeId,
       exhausted: false,
     });
+  });
+
+  const renderedTokens = async (
+    rows: { content: string; createdAt: Date; id: string; role: string; topicId: string }[],
+  ) =>
+    countTokens(
+      formatRecentMessages(
+        rows.map((row) => ({
+          content: row.content,
+          createdAt: row.createdAt,
+          id: row.id,
+          role: row.role as 'assistant' | 'user',
+          sourceId: row.topicId,
+        })),
+      ),
+    );
+
+  it('trims a combined forward and reverse round against one shared token budget', async () => {
+    const userId = 'backfill-shared-budget-user';
+    const db = await setupUser(userId);
+    const topicId = 'backfill-shared-budget-topic';
+    const rows = await insertConversation(db, userId, {
+      count: 5,
+      idPrefix: 'sb-old',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    await storeOldProfile(db, userId, {
+      cursorAt: rows[4].createdAt.toISOString(),
+      cursorId: rows[4].id,
+    });
+    const newRows = await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'sb-new',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+
+    // The combined block of the newest two historical rows plus all new forward rows fits, while a
+    // per-source budget would have allowed four older rows + three new rows and doubled the total.
+    const expected = [rows[2], rows[3], ...newRows];
+    const displayed = await renderedTokens(expected);
+    const oneMessageCost = await countTokens(
+      formatRecentMessages([
+        {
+          content: rows[0].content,
+          createdAt: rows[0].createdAt,
+          id: rows[0].id,
+          role: 'user',
+          sourceId: topicId,
+        },
+      ]),
+    );
+    const materialTokenLimit = displayed + Math.max(4, Math.floor(oneMessageCost / 4));
+
+    const { backfill, forward } = await collectPersonalityRoundMaterial(db, userId, {
+      materialTokenLimit,
+    });
+    expect(forward?.messageIds).toEqual(newRows.map((row) => row.id));
+    expect(backfill?.input.messageIds).toEqual([rows[2].id, rows[3].id]);
+    expect(backfill?.cursor).toEqual({
+      cursorAt: rows[2].createdAt.toISOString(),
+      cursorId: rows[2].id,
+      exhausted: false,
+    });
+
+    const mergedRendered = formatRecentMessages(
+      expected.map((row) => ({
+        content: row.content,
+        createdAt: row.createdAt,
+        id: row.id,
+        role: 'user' as const,
+        sourceId: topicId,
+      })),
+    );
+    expect(await countTokens(mergedRendered)).toBeLessThanOrEqual(materialTokenLimit);
+  });
+
+  it('leaves the reverse batch and cursor untouched when forward material spends the whole budget', async () => {
+    const userId = 'backfill-forward-wins-budget-user';
+    const db = await setupUser(userId);
+    const topicId = 'backfill-forward-wins-budget-topic';
+    const rows = await insertConversation(db, userId, {
+      count: 5,
+      idPrefix: 'fw-old',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    await storeOldProfile(db, userId, {
+      cursorAt: rows[4].createdAt.toISOString(),
+      cursorId: rows[4].id,
+    });
+    const newRows = await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'fw-new',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+
+    const forwardTokens = await renderedTokens(newRows);
+    const oneMessageCost = await countTokens(
+      formatRecentMessages([
+        {
+          content: rows[0].content,
+          createdAt: rows[0].createdAt,
+          id: rows[0].id,
+          role: 'user',
+          sourceId: topicId,
+        },
+      ]),
+    );
+    const materialTokenLimit = forwardTokens + Math.max(2, Math.floor(oneMessageCost / 4));
+
+    const first = await collectPersonalityRoundMaterial(db, userId, { materialTokenLimit });
+    expect(first.forward?.messageIds).toEqual(newRows.map((row) => row.id));
+    expect(first.backfill).toBeNull();
+
+    // Persist the forward round: the reverse cursor was seeded at the pre-round forward position and
+    // did not move, because this round included no historical row.
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await expect(service.extract(userId, first.forward, first.backfill)).resolves.toMatchObject({
+      status: 'persisted',
+    });
+    const profile = await readProfile(db, userId);
+    expect(profile?.metadata?.backfillCursor).toEqual({
+      cursorAt: rows[4].createdAt.toISOString(),
+      cursorId: rows[4].id,
+      exhausted: false,
+    });
+
+    // The next round has no forward material left and can read the untouched reverse batch.
+    const next = await collectPersonalityRoundMaterial(db, userId);
+    expect(next.forward).toBeNull();
+    expect(next.backfill?.input.messageIds).toEqual(rows.slice(0, 4).map((row) => row.id));
+  });
+
+  it('keeps the forward cursor before a dropped forward tail in a combined round', async () => {
+    configMock();
+    const userId = 'backfill-forward-tail-user';
+    const db = await setupUser(userId);
+    const topicId = 'backfill-forward-tail-topic';
+    const rows = await insertConversation(db, userId, {
+      count: 5,
+      idPrefix: 'ft-old',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    await storeOldProfile(db, userId, {
+      cursorAt: rows[4].createdAt.toISOString(),
+      cursorId: rows[4].id,
+    });
+    const newRows = await insertConversation(db, userId, {
+      count: 6,
+      idPrefix: 'ft-new',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+
+    const kept = newRows.slice(0, 3);
+    const keptTokens = await renderedTokens(kept);
+    const oneMessageCost = await countTokens(
+      formatRecentMessages([
+        {
+          content: newRows[0].content,
+          createdAt: newRows[0].createdAt,
+          id: newRows[0].id,
+          role: 'user',
+          sourceId: topicId,
+        },
+      ]),
+    );
+    const materialTokenLimit = keptTokens + Math.max(2, Math.floor(oneMessageCost / 4));
+
+    const first = await collectPersonalityRoundMaterial(db, userId, { materialTokenLimit });
+    expect(first.forward?.messageIds).toEqual(kept.map((row) => row.id));
+    expect(first.backfill).toBeNull();
+
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await expect(service.extract(userId, first.forward, first.backfill)).resolves.toMatchObject({
+      status: 'persisted',
+    });
+    expect((await readProfile(db, userId))?.metadata?.material).toMatchObject({
+      cursorId: kept.at(-1)!.id,
+    });
+
+    // The dropped tail stayed ahead of the forward cursor: the next round reads it instead of losing it.
+    const next = await collectPersonalityRoundMaterial(db, userId);
+    expect(next.forward?.messageIds).toEqual(newRows.slice(3).map((row) => row.id));
+  });
+
+  it('keeps the reverse cursor before a dropped reverse tail in a combined round', async () => {
+    configMock();
+    const userId = 'backfill-reverse-tail-user';
+    const db = await setupUser(userId);
+    const topicId = 'backfill-reverse-tail-topic';
+    const rows = await insertConversation(db, userId, {
+      count: 5,
+      idPrefix: 'rt-old',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    await storeOldProfile(db, userId, {
+      cursorAt: rows[4].createdAt.toISOString(),
+      cursorId: rows[4].id,
+    });
+    const newRows = await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'rt-new',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+
+    // Newest two historical rows (rows 3, 2) plus all forward rows fit; older rows 1, 0 are the tail.
+    const expected = [rows[2], rows[3], ...newRows];
+    const expectedTokens = await renderedTokens(expected);
+    const oneMessageCost = await countTokens(
+      formatRecentMessages([
+        {
+          content: rows[0].content,
+          createdAt: rows[0].createdAt,
+          id: rows[0].id,
+          role: 'user',
+          sourceId: topicId,
+        },
+      ]),
+    );
+    const materialTokenLimit = expectedTokens + Math.max(4, Math.floor(oneMessageCost / 4));
+
+    const first = await collectPersonalityRoundMaterial(db, userId, { materialTokenLimit });
+    expect(first.forward?.messageIds).toEqual(newRows.map((row) => row.id));
+    expect(first.backfill?.input.messageIds).toEqual([rows[2].id, rows[3].id]);
+    expect(first.backfill?.cursor).toEqual({
+      cursorAt: rows[2].createdAt.toISOString(),
+      cursorId: rows[2].id,
+      exhausted: false,
+    });
+
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await expect(service.extract(userId, first.forward, first.backfill)).resolves.toMatchObject({
+      status: 'persisted',
+    });
+    const profile = await readProfile(db, userId);
+    expect(profile?.metadata?.backfillCursor).toEqual(first.backfill?.cursor);
+
+    // The dropped older tail is still unprocessed for the reverse cursor.
+    const next = await collectPersonalityRoundMaterial(db, userId);
+    expect(next.forward).toBeNull();
+    expect(next.backfill?.input.messageIds).toEqual([rows[0].id, rows[1].id]);
+    expect(next.backfill?.cursor?.exhausted).toBe(true);
   });
 });

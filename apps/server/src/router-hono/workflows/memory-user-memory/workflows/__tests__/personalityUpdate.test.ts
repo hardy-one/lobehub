@@ -4,8 +4,7 @@ import { createStepRunner } from '@/server/workflows/testing/stepContext';
 
 const mocks = vi.hoisted(() => ({
   checkGuard: vi.fn(),
-  collectPersonalityBackfillMaterial: vi.fn(),
-  collectPersonalityExtractionMaterial: vi.fn(),
+  collectPersonalityRoundMaterial: vi.fn(),
   composeWriting: vi.fn(),
   ensureWorkflowStarted: vi.fn(),
   extractPersonality: vi.fn(),
@@ -40,8 +39,7 @@ vi.mock('@/server/services/memory/userMemory/persona/service', () => ({
 }));
 
 vi.mock('@/server/services/memory/userMemory/personality/retrieval', () => ({
-  collectPersonalityBackfillMaterial: mocks.collectPersonalityBackfillMaterial,
-  collectPersonalityExtractionMaterial: mocks.collectPersonalityExtractionMaterial,
+  collectPersonalityRoundMaterial: mocks.collectPersonalityRoundMaterial,
   hasUnprocessedPersonalityMessages: mocks.hasUnprocessedPersonalityMessages,
 }));
 
@@ -66,9 +64,8 @@ const { personalityUpdateHandler } = await import('../personalityUpdate');
 describe('personalityUpdateHandler', () => {
   beforeEach(() => {
     mocks.checkGuard.mockReset();
-    mocks.collectPersonalityBackfillMaterial.mockReset();
-    mocks.collectPersonalityExtractionMaterial.mockReset();
-    mocks.collectPersonalityBackfillMaterial.mockResolvedValue(null);
+    mocks.collectPersonalityRoundMaterial.mockReset();
+    mocks.collectPersonalityRoundMaterial.mockResolvedValue({ backfill: null, forward: null });
     mocks.composeWriting.mockReset();
     mocks.ensureWorkflowStarted.mockReset();
     mocks.extractPersonality.mockReset();
@@ -144,12 +141,11 @@ describe('personalityUpdateHandler', () => {
     expect(mocks.isHourlyMemoryExtractionCancellationRequested).toHaveBeenCalledWith(
       '00000000-0000-4000-8000-000000000001',
     );
-    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.collectPersonalityRoundMaterial).not.toHaveBeenCalled();
   });
 
   it('skips personality extraction without spending a model call when there is no material', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
 
     const context = {
       requestPayload: { userIds: ['user-1'] },
@@ -162,7 +158,7 @@ describe('personalityUpdateHandler', () => {
       processedUsers: 1,
     });
 
-    expect(mocks.collectPersonalityExtractionMaterial).toHaveBeenCalledWith({}, 'user-1');
+    expect(mocks.collectPersonalityRoundMaterial).toHaveBeenCalledWith({}, 'user-1');
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
@@ -174,7 +170,7 @@ describe('personalityUpdateHandler', () => {
       sourceIds: ['topic-1'],
     };
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(material);
+    mocks.collectPersonalityRoundMaterial.mockResolvedValue({ backfill: null, forward: material });
     mocks.extractPersonality.mockResolvedValue({
       previousVersion: null,
       status: 'persisted',
@@ -211,8 +207,7 @@ describe('personalityUpdateHandler', () => {
       },
     };
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
-    mocks.collectPersonalityBackfillMaterial.mockResolvedValue(backfill);
+    mocks.collectPersonalityRoundMaterial.mockResolvedValue({ backfill, forward: null });
     mocks.extractPersonality.mockResolvedValue({
       previousVersion: 3,
       sources: ['topic-1'],
@@ -250,7 +245,7 @@ describe('personalityUpdateHandler', () => {
     });
 
     expect(mocks.getUserSettings).toHaveBeenCalledWith('user-1');
-    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.collectPersonalityRoundMaterial).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
@@ -271,7 +266,7 @@ describe('personalityUpdateHandler', () => {
       processedUsers: 1,
     });
 
-    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.collectPersonalityRoundMaterial).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
@@ -292,18 +287,21 @@ describe('personalityUpdateHandler', () => {
 
     expect(mocks.hasUnprocessedPersonalityMessages).toHaveBeenCalledWith({}, 'user-1');
     // Nothing is read and no runtime is resolved: the round is skipped on one existence query.
-    expect(mocks.collectPersonalityExtractionMaterial).not.toHaveBeenCalled();
+    expect(mocks.collectPersonalityRoundMaterial).not.toHaveBeenCalled();
     expect(mocks.resolvePersonalityExtractionRuntime).not.toHaveBeenCalled();
     expect(mocks.extractPersonality).not.toHaveBeenCalled();
   });
 
   it('passes a no_change round through without pruning histories', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue({
-      messageIds: ['message-1'],
-      recentMessages: '<recent_messages count="1"></recent_messages>',
-      sourceIds: ['topic-1'],
-      userMessageCount: 5,
+    mocks.collectPersonalityRoundMaterial.mockResolvedValue({
+      backfill: null,
+      forward: {
+        messageIds: ['message-1'],
+        recentMessages: '<recent_messages count="1"></recent_messages>',
+        sourceIds: ['topic-1'],
+        userMessageCount: 5,
+      },
     });
     mocks.extractPersonality.mockResolvedValue({ reason: 'no_change', status: 'skipped' });
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -329,7 +327,6 @@ describe('personalityUpdateHandler', () => {
 
   it('reads settings once for a user repeated in the payload', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
 
     const context = {
       requestPayload: { userIds: ['user-1', 'user-1'] },
@@ -348,7 +345,6 @@ describe('personalityUpdateHandler', () => {
 
   it('reads settings once for each different user in the same run', async () => {
     mocks.checkGuard.mockResolvedValue({ result: true });
-    mocks.collectPersonalityExtractionMaterial.mockResolvedValue(null);
 
     const context = {
       requestPayload: { userIds: ['user-1', 'user-2'] },

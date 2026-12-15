@@ -7,8 +7,7 @@ import {
 } from '@/database/models/userMemory/personality';
 import { getServerDB } from '@/database/server';
 import {
-  collectPersonalityBackfillMaterial,
-  collectPersonalityExtractionMaterial,
+  collectPersonalityRoundMaterial,
   hasUnprocessedPersonalityMessages,
 } from '@/server/services/memory/userMemory/personality/retrieval';
 import {
@@ -77,12 +76,10 @@ const runPersonalityExtraction = async (userId: string, hourlyTaskId?: string) =
   // memories and the user's profile. `null` means the user has no recent conversation, so the
   // extractor could not quote a single User utterance — skip without resolving a runtime.
   // Forward material (new messages after `metadata.material`) and one bounded reverse-history
-  // batch (older than `metadata.backfillCursor`) are collected independently: an old profile with
-  // no new messages still backfills, and a backfill-only round judges history into the ledger.
-  const [input, backfill] = await Promise.all([
-    collectPersonalityExtractionMaterial(db, userId),
-    collectPersonalityBackfillMaterial(db, userId),
-  ]);
+  // batch (older than `metadata.backfillCursor`) are selected independently, then trimmed once
+  // against a single round budget: an old profile with no new messages still backfills, and a
+  // backfill-only round judges history into the ledger, while a combined round stays bounded.
+  const { backfill, forward: input } = await collectPersonalityRoundMaterial(db, userId);
   if (!input && !backfill) {
     return { reason: 'no_material', status: 'skipped' as const };
   }

@@ -303,14 +303,9 @@ const buildRetrievedMemoryContexts = async (
   userId: string,
 ): Promise<string[]> => {
   const memoryModel = new UserMemoryModel(db, userId);
-  const [activities, contexts, experiences, preferences] = await Promise.all([
+  const [activities, contexts, preferences] = await Promise.all([
     memoryModel.listMemories({ layer: LayersEnum.Activity, order: 'desc', pageSize: MEMORY_LIMIT }),
     memoryModel.listMemories({ layer: LayersEnum.Context, order: 'desc', pageSize: MEMORY_LIMIT }),
-    memoryModel.listMemories({
-      layer: LayersEnum.Experience,
-      order: 'desc',
-      pageSize: MEMORY_LIMIT,
-    }),
     memoryModel.listMemories({
       layer: LayersEnum.Preference,
       order: 'desc',
@@ -318,7 +313,7 @@ const buildRetrievedMemoryContexts = async (
     }),
   ]);
 
-  if (!activities.length && !contexts.length && !experiences.length && !preferences.length) {
+  if (!activities.length && !contexts.length && !preferences.length) {
     return [];
   }
 
@@ -326,7 +321,6 @@ const buildRetrievedMemoryContexts = async (
     retrievedMemories: {
       activities: activities.map((item) => item.activity),
       contexts: contexts.map((item) => item.context),
-      experiences: experiences.map((item) => item.experience),
       preferences: preferences.map((item) => item.preference),
     },
   });

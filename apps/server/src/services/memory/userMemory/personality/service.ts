@@ -282,13 +282,12 @@ export class UserPersonalityExtractionService {
     const capturedAt = input.capturedAt ?? roundStartedAt;
 
     // Freezing is a write-side decision: it needs the revision the round is about to become, and
-    // the previous freeze is the independent second reading condition 4 compares against. The
-    // ledger itself still holds judgements and counts only — a freeze records the interval it froze
-    // at, never a score.
+    // compares this round's derived interval against the one the previous round persisted in
+    // `facetIntervals`. The ledger still holds judgements and counts, plus that interval baseline —
+    // a freeze records the interval it froze at, never a score.
     const ledger = applyFacetFreezes(outcome.ledger, {
       atVersion: previousVersion === null ? 1 : previousVersion + 1,
       collectedAt: capturedAt.toISOString(),
-      previousIntervalFor: (facet) => previousLedger?.frozen?.[facet]?.interval,
     });
 
     // `no_change`: this round resolved exactly the previous revision — same lean, strength and
@@ -324,12 +323,17 @@ export class UserPersonalityExtractionService {
     // kept failing would re-read the same batch on every tick forever. Advancing lets the profile
     // degrade once instead of freezing.
     //
+    // A rejected indicator window is different: its text was never judged, so advancing past it
+    // would drop that evidence for good. The cursor therefore never crosses a failed window; the
+    // next round reads the same batch again and judges the window that failed.
+    //
     // Every other round writes nothing at all (below the floor, below the dimension floor, switched
     // off, losing the version race), so its cursor stays wherever the last write left it.
     const measuredBothHalves =
       outcome.sources.bigFive === 'fresh' && outcome.sources.mbti === 'fresh';
+    const hasFailedWindows = outcome.indicatorWindows.failed.length > 0;
     const material =
-      measuredBothHalves || unchanged
+      !hasFailedWindows && (measuredBothHalves || unchanged)
         ? resolveRoundCursor(input, roundStartedAt)
         : readPersonalityMaterialWatermark(previous?.metadata?.material);
 

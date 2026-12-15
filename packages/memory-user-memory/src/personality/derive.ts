@@ -14,10 +14,11 @@ import { PERSONALITY_INDICATOR_IDS_BY_FACET } from './indicators';
 /**
  * Derivation of every Big Five reading from the evidence ledger.
  *
- * This module is the only place a number comes from, and it never writes one back: `hit`, `miss`,
- * the posterior interval and the dispersion are computed on demand from judgements and counts, so a
- * stored value can never become the next round's input (the failure mode of the replaced
- * score-plus-trend state machine).
+ * This module is the only place a number comes from: `hit`, `miss`, the posterior interval and the
+ * dispersion are computed on demand from judgements and counts, so a stored value never becomes the
+ * next round's score input (the failure mode of the replaced score-plus-trend state machine).
+ * `applyFacetFreezes` records only the previous-round interval baseline the stability check compares
+ * against; it is never fed back as a score.
  *
  * Two boundaries are fixed here rather than in a caller:
  *
@@ -423,10 +424,10 @@ export const intervalOverlapRatio = (first: [number, number], second: [number, n
 /**
  * Applies §7.1 to one facet.
  *
- * `previousInterval` is the interval of an independent second pass over the same material. Without
- * it, condition 4 cannot be satisfied: the design keeps a review run precisely so "did the reading
- * change" is measured rather than assumed, and defaulting it to `true` would freeze facets on one
- * measurement.
+ * `previousInterval` is the interval derived from the previous persisted round (`facetIntervals` in
+ * the ledger), not the frozen reading: a frozen facet skips this check entirely, and an unfrozen one
+ * has no freeze record. Without a previous round, condition 4 cannot be satisfied — one measurement
+ * is not enough to call a facet stable.
  */
 export const evaluateFacetConvergence = (
   ledger: null | undefined | PersonalityEvidenceLedger,
@@ -471,7 +472,7 @@ export const evaluateFacetConvergence = (
  *
  * The record keeps the reading a facet was frozen at — interval, effective count, coverage — so the
  * freeze is auditable and a re-open has something to compare against. Nothing here writes into the
- * document or into a score.
+ * document or into a score; `facetIntervals` holds only the next round's stability baseline.
  */
 export const applyFacetFreezes = (
   ledger: PersonalityEvidenceLedger,
@@ -483,11 +484,24 @@ export const applyFacetFreezes = (
   },
 ): PersonalityEvidenceLedger => {
   const frozen: PersonalityEvidenceLedger['frozen'] = { ...ledger.frozen };
+  const facetIntervals: NonNullable<PersonalityEvidenceLedger['facetIntervals']> = {
+    ...ledger.facetIntervals,
+  };
   const margin = params.reopenMargin ?? 0.15;
 
   for (const facet of PERSONALITY_BIG_FIVE_FACETS) {
     const reading = deriveFacetReading(ledger, facet);
     const current = frozen[facet];
+    const previousInterval =
+      params.previousIntervalFor?.(facet) ?? ledger.facetIntervals?.[facet]?.interval;
+
+    // Record this round's derived interval so the next round can compare against it. The baseline is
+    // read above, from the ledger this round started with, never from the value written here.
+    facetIntervals[facet] = {
+      atVersion: params.atVersion,
+      interval: reading.interval,
+      n: reading.observation.n,
+    };
 
     if (current && !current.revisedAt) {
       // Re-open when the new interval's lower bound left the frozen midpoint by more than the margin.
@@ -505,7 +519,7 @@ export const applyFacetFreezes = (
     }
 
     const convergence = evaluateFacetConvergence(ledger, facet, {
-      previousInterval: params.previousIntervalFor?.(facet),
+      previousInterval,
     });
     if (!convergence.converged) continue;
 
@@ -520,5 +534,5 @@ export const applyFacetFreezes = (
     } satisfies PersonalityFrozenFacet;
   }
 
-  return { ...ledger, frozen };
+  return { ...ledger, facetIntervals, frozen };
 };

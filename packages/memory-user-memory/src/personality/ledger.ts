@@ -11,6 +11,7 @@ import type {
   PersonalityQuoteCheck,
 } from '@lobechat/types';
 import {
+  PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_INDICATOR_SET_VERSION,
   PERSONALITY_LEDGER_FAILURE_LIMIT,
   PERSONALITY_LEDGER_VERSION,
@@ -581,6 +582,24 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
       };
     }
   }
+  const facetIntervals: NonNullable<PersonalityEvidenceLedger['facetIntervals']> = {};
+  if (
+    source.facetIntervals &&
+    typeof source.facetIntervals === 'object' &&
+    !Array.isArray(source.facetIntervals)
+  ) {
+    for (const [facet, raw] of Object.entries(source.facetIntervals as Record<string, unknown>)) {
+      if (!PERSONALITY_BIG_FIVE_FACETS.includes(facet as PersonalityBigFiveFacet)) continue;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const entry = raw as Record<string, unknown>;
+      if (!isInterval(entry.interval) || entry.interval[0] > entry.interval[1]) continue;
+      facetIntervals[facet as PersonalityBigFiveFacet] = {
+        atVersion: typeof entry.atVersion === 'number' ? entry.atVersion : 0,
+        interval: entry.interval,
+        n: typeof entry.n === 'number' ? entry.n : 0,
+      };
+    }
+  }
   const failures = Array.isArray(source.failures)
     ? source.failures
         .map((item) => readWindowFailure(item))
@@ -589,6 +608,7 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
 
   return {
     ...(failures.length > 0 ? { failures } : {}),
+    ...(Object.keys(facetIntervals).length > 0 ? { facetIntervals } : {}),
     ...(Object.keys(frozen).length > 0 ? { frozen } : {}),
     indicatorSetVersion:
       readString(source.indicatorSetVersion) ?? PERSONALITY_INDICATOR_SET_VERSION,

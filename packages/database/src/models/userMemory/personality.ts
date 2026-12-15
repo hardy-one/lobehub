@@ -375,10 +375,14 @@ export class UserPersonalityModel {
 
     const nextVersion = profile.version + 1;
 
+    // Restore the snapshot's metadata alongside its document: the evidence ledger, material cursor
+    // and pending state belong to the version being restored, and keeping the current ones would
+    // leave the document and the ledger describing different evidence.
     await tx
       .update(userPersonalityProfiles)
       .set({
         document: target.document,
+        metadata: target.metadata,
         updatedAt: new Date(),
         version: nextVersion,
       })

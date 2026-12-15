@@ -6,6 +6,7 @@ import { BaseFirstUserContentProvider } from '../base/BaseFirstUserContentProvid
 import { type Message, type PipelineContext, type ProcessorOptions } from '../types';
 import {
   formatCapturedAt,
+  hasLedgerEvidence,
   hasPersonalityEvidence,
   renderPersonalityInjection,
   type UserPersonalityConfig,
@@ -63,7 +64,8 @@ export class UserMemoryInjector extends BaseFirstUserContentProvider {
 
   /**
    * Render the profile once so the same gate decides both what is injected and what is logged.
-   * Nothing is rendered when the personality switch is off or when no facet carries evidence.
+   * Nothing is rendered when the personality switch is off or when neither the legacy document nor
+   * the derived evidence ledger holds evidence.
    *
    * The switch is opt-out: `undefined` means on, only an explicit `false` turns it off.
    * `MessagesEngine` gates the same envelope before it builds this provider, so both entries read
@@ -73,7 +75,12 @@ export class UserMemoryInjector extends BaseFirstUserContentProvider {
     if (!config || config.enabled === false) return null;
 
     const { profile } = config;
-    if (!profile || !hasPersonalityEvidence(profile.document)) return null;
+    if (
+      !profile ||
+      (!hasPersonalityEvidence(profile.document) && !hasLedgerEvidence(profile.observations))
+    ) {
+      return null;
+    }
 
     const rendered = renderPersonalityInjection(profile);
     if (!rendered) return null;

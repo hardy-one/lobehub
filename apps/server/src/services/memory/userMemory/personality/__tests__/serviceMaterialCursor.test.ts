@@ -736,4 +736,61 @@ describe('personality material cursor', () => {
     // The losing round's messages are still unprocessed, so the next round can pick them up.
     await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(true);
   });
+  it('does not advance the cursor past a failed indicator window', async () => {
+    configMock();
+    const userId = 'cursor-failed-window-user';
+    const db = await setupUser(userId);
+    const topicId = 'cursor-failed-window-topic';
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'fw',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await service.extract(userId, (await collectPersonalityExtractionMaterial(db, userId))!);
+    const firstWatermark = await readStoredMaterial(db, userId);
+
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'fw-next',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+    const failedWindow = {
+      attempts: 1,
+      collectedAt: '2026-01-16T08:00:00.000Z',
+      duplicateIndicators: [],
+      kind: 'indicator-coverage' as const,
+      missingIndicators: ['C4-a'],
+      reason: 'window answered only 99 of 100 indicators',
+      unknownIndicators: [],
+      windowId: 'w-failed',
+    };
+    extractorHandler = async () =>
+      outcomeOf({
+        document: documentWithFacetScore(64),
+        indicatorWindows: {
+          failed: [failedWindow],
+          status: 'partial',
+          succeeded: 1,
+          total: 2,
+        },
+      });
+
+    const material = (await collectPersonalityExtractionMaterial(db, userId))!;
+    expect(material.messageIds).toEqual(['fw-next-000', 'fw-next-001', 'fw-next-002']);
+    await expect(service.extract(userId, material)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 2,
+    });
+
+    // The cursor stays before the batch containing the failed window, so its text is read again.
+    expect(await readStoredMaterial(db, userId)).toEqual(firstWatermark);
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(true);
+    await expect(collectPersonalityExtractionMaterial(db, userId)).resolves.toMatchObject({
+      messageIds: ['fw-next-000', 'fw-next-001', 'fw-next-002'],
+      recentMessages: expect.stringContaining('第 1 条：我习惯先把边界写清楚再推进。'),
+    });
+  });
 });

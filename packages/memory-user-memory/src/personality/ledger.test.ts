@@ -518,4 +518,20 @@ describe('rejected windows', () => {
     ]);
     expect(read?.windows).toHaveLength(0);
   });
+  it('reads persisted per-facet previous intervals back and drops malformed ones', () => {
+    const stored = {
+      ...emptyPersonalityEvidenceLedger(),
+      facetIntervals: {
+        C4: { atVersion: 2, interval: [0.4, 0.7], n: 24 },
+        N1: { atVersion: 1, interval: [0.8, 0.2] },
+        ZZ: { atVersion: 1, interval: [0.4, 0.7], n: 4 },
+      },
+    };
+
+    const read = readPersonalityEvidenceLedger(stored);
+
+    expect(read?.facetIntervals).toEqual({
+      C4: { atVersion: 2, interval: [0.4, 0.7], n: 24 },
+    });
+  });
 });

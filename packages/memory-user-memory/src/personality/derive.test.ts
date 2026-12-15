@@ -390,4 +390,82 @@ describe('freezing', () => {
     });
     expect(frozen.frozen?.C4?.interval[0]).toBeLessThan(frozen.frozen?.C4?.interval[1] as number);
   });
+  it('freezes on the second stable round using the interval persisted by the previous round', () => {
+    const stableWindow = (index: number) =>
+      ledgerWindow(`w-${index}`, [
+        ...fill('C4', 'hit', 22, index * 2),
+        ...fill('C4', 'miss', 2, index * 2 + 1),
+      ]);
+
+    const roundOne = applyFacetFreezes(ledgerOf([stableWindow(0), stableWindow(1)]), {
+      atVersion: 1,
+      collectedAt,
+    });
+    expect(roundOne.frozen?.C4).toBeUndefined();
+    expect(roundOne.facetIntervals?.C4).toMatchObject({ atVersion: 1, n: 48 });
+
+    const roundTwo = applyFacetFreezes(
+      {
+        ...ledgerOf([stableWindow(0), stableWindow(1), stableWindow(2)]),
+        facetIntervals: roundOne.facetIntervals,
+      },
+      { atVersion: 2, collectedAt },
+    );
+
+    expect(roundTwo.frozen?.C4).toMatchObject({ atVersion: 2, n: 72 });
+    expect(roundTwo.facetIntervals?.C4).toMatchObject({ atVersion: 2, n: 72 });
+    expect(deriveFacetObservation(roundTwo, 'C4').tier).toBe('strong');
+  });
+
+  it('does not freeze a facet with only one round of data', () => {
+    const ledger = ledgerOf([
+      ledgerWindow('w-0', [...fill('C4', 'hit', 22), ...fill('C4', 'miss', 2, 1)]),
+      ledgerWindow('w-1', [...fill('C4', 'hit', 22, 2), ...fill('C4', 'miss', 2, 3)]),
+      ledgerWindow('w-2', [...fill('C4', 'hit', 22, 4), ...fill('C4', 'miss', 2, 5)]),
+    ]);
+
+    const frozen = applyFacetFreezes(ledger, { atVersion: 1, collectedAt });
+
+    expect(frozen.frozen?.C4).toBeUndefined();
+    expect(frozen.facetIntervals?.C4).toMatchObject({ atVersion: 1, n: 72 });
+  });
+
+  it('does not freeze when the two rounds’ intervals do not overlap', () => {
+    const missWindow = (index: number) =>
+      ledgerWindow(`w-m${index}`, [
+        ...fill('C4', 'miss', 22, index * 2),
+        ...fill('C4', 'miss', 2, index * 2 + 1),
+      ]);
+    const hitWindow = (index: number) =>
+      ledgerWindow(`w-h${index}`, [
+        ...fill('C4', 'hit', 22, 10 + index * 2),
+        ...fill('C4', 'miss', 2, 11 + index * 2),
+      ]);
+
+    const roundOne = applyFacetFreezes(ledgerOf([missWindow(0), missWindow(1), missWindow(2)]), {
+      atVersion: 1,
+      collectedAt,
+    });
+    expect(roundOne.frozen?.C4).toBeUndefined();
+    expect(roundOne.facetIntervals?.C4).toBeDefined();
+
+    const drifted = {
+      ...ledgerOf([
+        missWindow(0),
+        missWindow(1),
+        missWindow(2),
+        hitWindow(0),
+        hitWindow(1),
+        hitWindow(2),
+      ]),
+      facetIntervals: roundOne.facetIntervals,
+    };
+    const roundTwo = applyFacetFreezes(drifted, { atVersion: 2, collectedAt });
+
+    expect(roundTwo.frozen?.C4).toBeUndefined();
+    const convergence = evaluateFacetConvergence(drifted, 'C4', {
+      previousInterval: roundOne.facetIntervals?.C4?.interval,
+    });
+    expect(convergence.checks.stability).toBe(false);
+  });
 });

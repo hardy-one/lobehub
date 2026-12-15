@@ -102,6 +102,7 @@ export const outcomeOf = (
   },
   dimensions: document.mbti.dimensions,
   document,
+  indicatorWindows: { failed: [], status: 'complete', succeeded: 1, total: 1 },
   insufficientDimensions: false,
   ledger: emptyPersonalityEvidenceLedger(),
   pending: {},

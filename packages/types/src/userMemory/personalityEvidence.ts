@@ -199,12 +199,30 @@ export interface PersonalityFrozenFacet {
 }
 
 /**
+ * A facet's derived reading from the previous persisted round. Stored only to compare against the
+ * current round's interval when deciding whether the facet has stabilised; it is never a score input.
+ */
+export interface PersonalityFacetIntervalRecord {
+  /** Revision whose round derived this interval. */
+  atVersion: number;
+  /** `[low, high]` of the posterior interval derived at that round. */
+  interval: [number, number];
+  /** Effective decisions (`hit + miss`) at that round. */
+  n: number;
+}
+/**
  * The evidence ledger, persisted as `metadata.evidenceLedger`.
  *
- * It holds judgements and counts only. No hit rate, interval or midpoint is ever written back:
- * those are derived on demand so that a stored value can never become the next round's input.
+ * It holds judgements, counts and the previous round's interval baseline (`facetIntervals`, used
+ * only to check whether a facet has stabilised). No hit rate or score is ever written back: readings
+ * are derived on demand from judgements and counts.
  */
 export interface PersonalityEvidenceLedger {
+  /**
+   * Per-facet derived interval from the last round, the baseline `stability` compares this round
+   * against. Written by `applyFacetFreezes`; never read as a score.
+   */
+  facetIntervals?: Partial<Record<PersonalityBigFiveFacet, PersonalityFacetIntervalRecord>>;
   /**
    * Windows whose judgement was rejected, oldest first. A failed window has no entries, so it can
    * neither enter nor shrink a hit-rate denominator; the record keeps the rejection auditable, and

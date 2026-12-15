@@ -7,7 +7,6 @@ import {
   comparePersonalityRounds,
   readPersonalityConfirmation,
   readPersonalityEvidenceLedger,
-  readPersonalityMaterialWatermark,
   toMaterialWatermark,
 } from '@lobechat/memory-user-memory';
 import {
@@ -311,29 +310,14 @@ export class UserPersonalityExtractionService {
       JSON.stringify(ledger.rollup) !== JSON.stringify(previousLedger?.rollup ?? {});
     const unchanged = Boolean(comparison?.unchanged) && !evidenceGrew;
 
-    // The cursor this round consumed, and whether it may move.
+    // The cursor this round consumed. Moving it is tied to a successful write, not to which half
+    // was measured: the round persisted the ledger and document it produced, so re-reading the
+    // same batch would only re-judge evidence the ledger already counts. A rejected window is
+    // discarded and never holds the cursor.
     //
-    // A carried-over half never judged these messages: the extractor filled that half with the
-    // previous revision, so advancing past them would drop this batch's evidence for that half for
-    // good. The window therefore stays open and the next round reads the same messages again, this
-    // time with a chance to measure both halves.
-    //
-    // `no_change` is the exception. Holding the cursor there buys nothing measurable — the failed
-    // half cannot change a document that resolved to the previous revision — while a half that
-    // kept failing would re-read the same batch on every tick forever. Advancing lets the profile
-    // degrade once instead of freezing.
-    //
-    // A rejected indicator window is simply discarded: it adds nothing to the ledger, so the cursor
-    // advances normally and the next round never reads that window again.
-    //
-    // Every other round writes nothing at all (below the floor, below the dimension floor, switched
-    // off, losing the version race), so its cursor stays wherever the last write left it.
-    const measuredBothHalves =
-      outcome.sources.bigFive === 'fresh' && outcome.sources.mbti === 'fresh';
-    const material =
-      measuredBothHalves || unchanged
-        ? resolveRoundCursor(input, roundStartedAt)
-        : readPersonalityMaterialWatermark(previous?.metadata?.material);
+    // A round that writes nothing (below the floor, below the dimension floor, switched off,
+    // losing the version race) keeps its cursor wherever the last write left it.
+    const material = resolveRoundCursor(input, roundStartedAt);
 
     if (previous && comparison?.unchanged && unchanged) {
       const updated = await this.db

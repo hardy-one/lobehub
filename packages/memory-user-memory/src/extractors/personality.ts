@@ -899,7 +899,6 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
           coderId: this.model,
           collectedAt,
           drafts: judged.drafts,
-          previous: ledger,
           roundMessages: messages,
           window,
         });

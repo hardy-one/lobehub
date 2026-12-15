@@ -129,7 +129,6 @@ export const ledgerWithWindow = (
           indicatorId: 'O1-a',
           indicatorSetVersion: 'bigfive-1',
           polarity: null,
-          windowId: 'w-1',
         },
       ],
       firstMessageId: 'msg-1',
@@ -137,7 +136,6 @@ export const ledgerWithWindow = (
       lastMessageId: 'msg-1',
       messageIds: ['msg-1'],
       sourceIds: ['topic-1'],
-      windowId: 'w-1',
     },
   ],
 });

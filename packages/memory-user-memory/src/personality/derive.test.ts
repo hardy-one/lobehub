@@ -29,7 +29,7 @@ const entry = (
   indicatorId: string,
   code: PersonalityIndicatorCode,
   messageId: string | undefined,
-  index: number,
+  _index: number,
 ): PersonalityIndicatorJudgement => ({
   code,
   collectedAt,
@@ -38,11 +38,10 @@ const entry = (
   indicatorSetVersion: 'bigfive-1',
   ...(messageId ? { messageId } : {}),
   polarity: code === 'hit' ? 'marker' : code === 'miss' ? 'counter' : null,
-  windowId: `w-${index}`,
 });
 
 const ledgerWindow = (
-  windowId: string,
+  _windowId: string,
   entries: PersonalityIndicatorJudgement[],
 ): PersonalityLedgerWindow => ({
   collectedAt,
@@ -52,12 +51,10 @@ const ledgerWindow = (
   lastMessageId: 'msg_1',
   messageIds: ['msg_1'],
   sourceIds: ['topic_1'],
-  windowId,
 });
 
 const ledgerOf = (windows: PersonalityLedgerWindow[]): PersonalityEvidenceLedger => ({
   indicatorSetVersion: 'bigfive-1',
-  rolledWindowIds: [],
   rollup: {},
   version: 1,
   windows,
@@ -155,9 +152,7 @@ describe('facet observation', () => {
 
   it('counts one utterance once per indicator', () => {
     const duplicate = entry('C4-a', 'hit', 'msg_same', 0);
-    const ledger = ledgerOf([
-      ledgerWindow('w-0', [duplicate, { ...duplicate, code: 'hit', windowId: 'w-1' }]),
-    ]);
+    const ledger = ledgerOf([ledgerWindow('w-0', [duplicate, { ...duplicate, code: 'hit' }])]);
 
     const observation = deriveFacetObservation(ledger, 'C4');
     expect(observation.hit).toBe(1);

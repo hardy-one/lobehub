@@ -34,18 +34,6 @@ export const PERSONALITY_LEDGER_VERSION = 1;
  * JSONB column read and rewritten on every round small.
  */
 export const PERSONALITY_LEDGER_WINDOW_LIMIT = 12;
-
-/**
- * How many folded window ids `rolledWindowIds` keeps.
- *
- * One round scans at most 1000 messages (`MATERIAL_SCAN_MESSAGE_LIMIT`, five 200-message batches)
- * and splits them into windows of at least `PERSONALITY_WINDOW_SIZE` (20) messages, so a single
- * batch holds at most 50 windows. At most 12 keep full entries; the rest fold into `rollup`. Keeping
- * 50 ids covers every window folded while processing one batch, so replaying that batch cannot
- * re-add any folded window and double its rolled-up counts.
- */
-export const PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT = 50;
-
 /**
  * The four judgement values. There is no fifth and no numeric form of them:
  *
@@ -86,7 +74,7 @@ export type PersonalityDowngradeReason =
 
 /** One recorded judgement. The ledger's smallest unit. */
 export interface PersonalityIndicatorJudgement {
-  /** The judged `(indicatorId, windowId)` pair decides this record's identity. */
+  /** The four-value code is the record's payload; a judgement has no separate identity key. */
   code: PersonalityIndicatorCode;
   /** Model or human coder that made the judgement; auditing only. */
   coderId?: string;
@@ -111,12 +99,8 @@ export interface PersonalityIndicatorJudgement {
   rationale?: string;
   /** Source (topic) id of the quotation. Required for `hit`. */
   sourceId?: string;
-  /** `collectedAt` of the record this one replaces, when the same unit was judged again. */
-  supersedes?: string;
   /** The quotation was longer than the storage cap and was cut. */
   truncated?: boolean;
-  /** Window this judgement belongs to. */
-  windowId: string;
 }
 
 /** One message window and the judgements it produced. */
@@ -131,14 +115,10 @@ export interface PersonalityLedgerWindow {
   lastMessageId: string | null;
   /** Message ids the window was built from; a citation outside them is not this window's evidence. */
   messageIds: string[];
-  /** A frozen facet was not re-judged in this window. A provenance marker, not a fifth code. */
-  notRejudged?: boolean;
   /** The window held fewer messages than the nominal size. */
   partial?: boolean;
   /** Source (topic) ids the window's messages came from. */
   sourceIds: string[];
-  /** `w-<YYYYMMDDHHmm>-<last message id, 8 chars>`; deterministic, so it can be recomputed. */
-  windowId: string;
 }
 
 /**
@@ -239,11 +219,6 @@ export interface PersonalityEvidenceLedger {
    * indicator, no code and no window, so converting them would be inventing evidence.
    */
   legacyConsumedMessages?: string[];
-  /**
-   * Ids of windows already folded into `rollup`, bounded by `PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT` in FIFO order.
-   * Re-judging one of these windows is discarded so rolled-up counts are never doubled.
-   */
-  rolledWindowIds: string[];
   rollup: Record<string, PersonalityLedgerRollupEntry>;
   version: number;
   windows: PersonalityLedgerWindow[];

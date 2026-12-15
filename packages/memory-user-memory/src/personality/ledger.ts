@@ -13,7 +13,6 @@ import type {
 import {
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_INDICATOR_SET_VERSION,
-  PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
   PERSONALITY_LEDGER_VERSION,
   PERSONALITY_LEDGER_WINDOW_LIMIT,
 } from '@lobechat/types';
@@ -141,9 +140,7 @@ export const buildIndicatorJudgement = (params: {
   collectedAt: string;
   draft: PersonalityIndicatorJudgementDraft;
   roundMessages?: readonly PersonalityMaterialMessage[];
-  supersedes?: string;
   windowMessages: readonly PersonalityMaterialMessage[];
-  windowId: string;
 }): PersonalityIndicatorJudgement => {
   const facet = facetOfIndicator(params.draft.indicatorId);
   if (!facet) {
@@ -181,8 +178,6 @@ export const buildIndicatorJudgement = (params: {
     ...(cited?.sourceId || params.draft.sourceId
       ? { sourceId: cited?.sourceId ?? params.draft.sourceId }
       : {}),
-    ...(params.supersedes ? { supersedes: params.supersedes } : {}),
-    windowId: params.windowId,
   };
 };
 
@@ -231,7 +226,6 @@ export const buildLedgerWindow = (params: {
   coderId?: string;
   collectedAt: string;
   drafts: readonly PersonalityIndicatorJudgementDraft[];
-  previous?: PersonalityEvidenceLedger | null;
   roundMessages?: readonly PersonalityMaterialMessage[];
   window: PersonalityWindow;
 }): PersonalityLedgerWindow => {
@@ -245,13 +239,6 @@ export const buildLedgerWindow = (params: {
     );
   }
 
-  const previousEntries = new Map(
-    (
-      params.previous?.windows.find((item) => item.windowId === params.window.windowId)?.entries ??
-      []
-    ).map((entry) => [entry.indicatorId, entry] as const),
-  );
-
   const byId = new Map(params.drafts.map((draft) => [draft.indicatorId, draft] as const));
   const entries = PERSONALITY_INDICATOR_IDS.map((indicatorId) => {
     const draft = byId.get(indicatorId) as PersonalityIndicatorJudgementDraft;
@@ -261,8 +248,6 @@ export const buildLedgerWindow = (params: {
       collectedAt: params.collectedAt,
       draft,
       roundMessages: params.roundMessages,
-      supersedes: previousEntries.get(indicatorId)?.collectedAt,
-      windowId: params.window.windowId,
       windowMessages: params.window.messages,
     });
   });
@@ -283,14 +268,12 @@ export const buildLedgerWindow = (params: {
           .filter((id): id is string => Boolean(id)),
       ),
     ],
-    windowId: params.window.windowId,
   };
 };
 
 /** An empty ledger for the first round of a profile. */
 export const emptyPersonalityEvidenceLedger = (): PersonalityEvidenceLedger => ({
   indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
-  rolledWindowIds: [],
   rollup: {},
   version: PERSONALITY_LEDGER_VERSION,
   windows: [],
@@ -341,14 +324,9 @@ const addWindowToRollup = (
  * field that grows with history: `windows` is capped at `windowLimit`, and `rollup` has at most one
  * entry per indicator (30 entries, four counts each).
  *
- * A window id that already exists is replaced rather than duplicated, so re-judging the same
- * retained window (a review pass) keeps one record per `(indicatorId, windowId)`; the replaced
- * record's timestamp is carried on the new entry as `supersedes`.
- *
- * A window already folded into `rollup` is identified by its id in `rolledWindowIds`, which is
- * bounded by `PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT` in FIFO order, which covers one full batch. Re-judging it (for example a manual replay) is
- * discarded defensively and recorded as `lastWindowFailure`, so the rolled-up counts are never
- * doubled regardless of the new timestamp.
+ * There is no window identity and no replay check. A re-read batch adds another window, which is
+ * accepted: a duplicated judgement moves a count by one, and the cursor — not this function — is
+ * what stops the same batch from being judged every round.
  */
 export const appendLedgerWindow = (
   ledger: PersonalityEvidenceLedger,
@@ -356,39 +334,17 @@ export const appendLedgerWindow = (
   options: { windowLimit?: number } = {},
 ): PersonalityEvidenceLedger => {
   const limit = options.windowLimit ?? PERSONALITY_LEDGER_WINDOW_LIMIT;
-  const isRetained = ledger.windows.some((item) => item.windowId === window.windowId);
-  const rolledWindowIds = ledger.rolledWindowIds ?? [];
-
-  if (!isRetained && rolledWindowIds.includes(window.windowId)) {
-    return {
-      ...ledger,
-      lastWindowFailure: {
-        collectedAt: window.collectedAt,
-        duplicateIndicators: [],
-        missingIndicators: [],
-        reason: `Window ${window.windowId} was already folded into rollup; re-judgement discarded to avoid double counting.`,
-        windowId: window.windowId,
-      },
-    };
-  }
-
   const rollup = cloneRollup(ledger.rollup);
-  const merged = [
-    ...ledger.windows.filter((item) => item.windowId !== window.windowId),
-    window,
-  ].sort((a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt));
+  const merged = [...ledger.windows, window].sort(
+    (a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt),
+  );
   const windows = merged.slice(-limit);
   const dropped = merged.slice(0, Math.max(0, merged.length - limit));
   for (const item of dropped) addWindowToRollup(rollup, item);
 
-  const nextRolledWindowIds = [...rolledWindowIds, ...dropped.map((item) => item.windowId)].slice(
-    -PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
-  );
-
   return {
     ...ledger,
     indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
-    rolledWindowIds: nextRolledWindowIds,
     rollup,
     windows,
   };
@@ -437,7 +393,7 @@ const isInterval = (value: unknown): value is [number, number] =>
   value.length === 2 &&
   value.every((item) => typeof item === 'number' && item >= 0 && item <= 1);
 
-const readEntry = (value: unknown, windowId: string): null | PersonalityIndicatorJudgement => {
+const readEntry = (value: unknown): null | PersonalityIndicatorJudgement => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const source = value as Record<string, unknown>;
   const indicatorId = readString(source.indicatorId);
@@ -472,11 +428,7 @@ const readEntry = (value: unknown, windowId: string): null | PersonalityIndicato
       : {}),
     ...(readString(source.rationale) ? { rationale: readString(source.rationale) as string } : {}),
     ...(sourceId ? { sourceId } : {}),
-    ...(readString(source.supersedes)
-      ? { supersedes: readString(source.supersedes) as string }
-      : {}),
     ...(source.truncated === true ? { truncated: true } : {}),
-    windowId,
   };
 };
 
@@ -515,12 +467,11 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
   for (const rawWindow of source.windows) {
     if (!rawWindow || typeof rawWindow !== 'object' || Array.isArray(rawWindow)) continue;
     const item = rawWindow as Record<string, unknown>;
-    const windowId = readString(item.windowId);
     const collectedAt = readString(item.collectedAt);
-    if (!windowId || !collectedAt || !Array.isArray(item.entries)) continue;
+    if (!collectedAt || !Array.isArray(item.entries)) continue;
 
     const entries = item.entries
-      .map((entry) => readEntry(entry, windowId))
+      .map((entry) => readEntry(entry))
       .filter((entry): entry is PersonalityIndicatorJudgement => entry !== null);
     if (entries.length === 0) continue;
 
@@ -535,12 +486,10 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
       messageIds: Array.isArray(item.messageIds)
         ? item.messageIds.filter((id): id is string => typeof id === 'string')
         : [],
-      ...(item.notRejudged === true ? { notRejudged: true } : {}),
       ...(item.partial === true ? { partial: true } : {}),
       sourceIds: Array.isArray(item.sourceIds)
         ? item.sourceIds.filter((id): id is string => typeof id === 'string')
         : [],
-      windowId,
     });
   }
 
@@ -628,10 +577,6 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
     }
   }
   const lastWindowFailure = readWindowFailure(source.lastWindowFailure);
-  const rolledWindowIds = [...new Set(readIndicatorIds(source.rolledWindowIds))].slice(
-    -PERSONALITY_LEDGER_ROLLED_WINDOW_LIMIT,
-  );
-
   return {
     ...(lastWindowFailure ? { lastWindowFailure } : {}),
     ...(Object.keys(facetIntervals).length > 0 ? { facetIntervals } : {}),
@@ -645,7 +590,6 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
           ),
         }
       : {}),
-    rolledWindowIds,
     rollup,
     version: PERSONALITY_LEDGER_VERSION,
     windows,

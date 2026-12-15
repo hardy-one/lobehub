@@ -277,7 +277,9 @@ describe('UserPersonalityExtractionService', () => {
       // verbatim and is the only Big Five state.
       evidenceLedger: expect.objectContaining({
         indicatorSetVersion: 'bigfive-1',
-        windows: expect.arrayContaining([expect.objectContaining({ windowId: 'w-1' })]),
+        windows: expect.arrayContaining([
+          expect.objectContaining({ entries: expect.any(Array), messageIds: ['msg-1'] }),
+        ]),
       }),
       indicatorSetVersion: 'bigfive-1',
       material: {

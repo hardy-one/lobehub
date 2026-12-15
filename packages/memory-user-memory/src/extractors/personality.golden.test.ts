@@ -231,34 +231,6 @@ describe('indicator judgement → evidence ledger', () => {
     expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(result.ledger.windows[0]?.partial).toBeUndefined();
     expect(result.ledger.windows[1]?.partial).toBe(true);
-    expect(result.ledger.windows[0]?.windowId).not.toBe(result.ledger.windows[1]?.windowId);
-  });
-
-  it('replaces the record of a re-judged window and keeps the earlier judgement as supersedes', async () => {
-    const { runtime } = createRuntime({
-      indicators: () => indicatorsOutput(),
-      mbti: () => dimensionsOutput(),
-    });
-    const extractor = extractorFor(runtime);
-    const first = await extractor.structuredCall(options);
-
-    const { runtime: secondRuntime } = createRuntime({
-      indicators: () => indicatorsOutput({ code: (id) => (id === 'C4-a' ? 'hit' : 'n/a') }),
-      mbti: () => dimensionsOutput(),
-    });
-    const second = await extractorFor(secondRuntime).structuredCall({
-      ...options,
-      previousLedger: first.ledger,
-      previousProfile: first.document,
-    });
-
-    // One record per (indicatorId, windowId): the window was replaced, not duplicated.
-    expect(second.ledger.windows).toHaveLength(1);
-    const entry = second.ledger.windows[0]?.entries.find((item) => item.indicatorId === 'C4-a');
-    expect(entry?.code).toBe('hit');
-    expect(entry?.supersedes).toBe(
-      first.ledger.windows[0]?.entries.find((item) => item.indicatorId === 'C4-a')?.collectedAt,
-    );
   });
 
   it('aborts when the indicator half is incomplete on a first round', async () => {
@@ -524,14 +496,8 @@ describe('window-level failure isolation', () => {
 
     // The landed window is in the ledger; the rejected one exists only as a failure record.
     expect(result.ledger.windows).toHaveLength(1);
-    expect(result.ledger.windows[0]?.windowId).not.toBe(failure?.windowId);
     expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(result.ledger.lastWindowFailure).toEqual(failure);
-    expect(
-      result.ledger.windows
-        .flatMap((window) => window.entries)
-        .some((entry) => entry.windowId === failure?.windowId),
-    ).toBe(false);
     expect(result.reasoning).toContain('1/2 judged, 1 rejected');
   });
 
@@ -765,9 +731,6 @@ describe('window-level failure isolation', () => {
     expect(result.indicatorWindows.failed[0]?.reason).toContain('missing: [N3-c]');
     expect(result.ledger.windows).toHaveLength(9);
     expect(result.ledger.lastWindowFailure).toBeDefined();
-    expect(result.indicatorWindows.failed[0]?.windowId).not.toBe(
-      result.ledger.windows[0]?.windowId,
-    );
     expect(result.reasoning).toContain('9/10 judged, 1 rejected');
   });
   it('carries the previous ledger over when every window failed, keeping the rejection visible', async () => {

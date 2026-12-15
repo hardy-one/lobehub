@@ -24,7 +24,12 @@ import {
 } from '../retrieval';
 import type { PersonalityExtractionOutcome } from '../service';
 import { UserPersonalityExtractionService } from '../service';
-import { document, documentWithFacetScore, outcomeOf } from './fixtures/personalityRound';
+import {
+  document,
+  documentWithFacetScore,
+  ledgerWithWindow,
+  outcomeOf,
+} from './fixtures/personalityRound';
 
 const configService = await import('@/server/globalConfig/parseMemoryExtractionConfig');
 
@@ -601,7 +606,7 @@ describe('personality material cursor', () => {
     });
   });
 
-  it('holds the cursor on a carried-over half so the batch is read again', async () => {
+  it('advances the cursor when a half was carried over but the round persisted', async () => {
     configMock();
     const userId = 'cursor-carried-over-user';
     const db = await setupUser(userId);
@@ -614,11 +619,9 @@ describe('personality material cursor', () => {
     });
     const service = new UserPersonalityExtractionService(db, runtimeForTest);
     await service.extract(userId, (await collectPersonalityExtractionMaterial(db, userId))!);
-    const firstWatermark = await readStoredMaterial(db, userId);
-
     // Call A failed this round, so Big Five was filled with the previous revision while MBTI was
-    // measured again, and the document moved. The carried half never judged these messages, so the
-    // cursor stays where the last complete round left it and the next round reads them again.
+    // measured again, and the document moved. A persisted round advances the cursor regardless of
+    // which half was fresh: re-reading the batch would only re-judge evidence already counted.
     extractorHandler = async () =>
       outcomeOf({
         document: documentWithFacetScore(64),
@@ -638,12 +641,12 @@ describe('personality material cursor', () => {
       version: 2,
     });
 
-    expect(await readStoredMaterial(db, userId)).toEqual(firstWatermark);
+    expect(await readStoredMaterial(db, userId)).toMatchObject({ cursorId: 'co-next-002' });
     expect((await readProfile(db, userId))?.metadata?.sources).toMatchObject({
       bigFive: 'carried-over:1',
       mbti: 'fresh',
     });
-    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(true);
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
   });
 
   it('advances the cursor past a carried-over half that resolves to no change', async () => {
@@ -878,5 +881,38 @@ describe('personality material cursor', () => {
       windowId: 'w-failed-2',
     });
     expect((secondLedger as unknown as Record<string, unknown>).failures).toBeUndefined();
+  });
+
+  it('does not judge the same batch again when no new material arrived', async () => {
+    configMock();
+    const userId = 'cursor-same-batch-user';
+    const db = await setupUser(userId);
+    const topicId = 'cursor-same-batch-topic';
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'sb',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+
+    let extractCalls = 0;
+    extractorHandler = async () => {
+      extractCalls += 1;
+      return outcomeOf({ ledger: ledgerWithWindow() });
+    };
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await expect(
+      service.extract(userId, (await collectPersonalityExtractionMaterial(db, userId))!),
+    ).resolves.toMatchObject({ status: 'persisted', version: 1 });
+
+    const firstLedger = (await readProfile(db, userId))?.metadata?.evidenceLedger;
+    expect(firstLedger?.windows).toHaveLength(1);
+    expect(extractCalls).toBe(1);
+
+    // The round consumed the batch, so there is no material to judge a second time.
+    await expect(collectPersonalityExtractionMaterial(db, userId)).resolves.toBeNull();
+    await expect(hasUnprocessedPersonalityMessages(db, userId)).resolves.toBe(false);
+    expect((await readProfile(db, userId))?.metadata?.evidenceLedger).toEqual(firstLedger);
+    expect(extractCalls).toBe(1);
   });
 });

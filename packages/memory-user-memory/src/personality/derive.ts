@@ -183,12 +183,16 @@ interface CountedJudgements {
   miss: number;
   nA: number;
   pending: number;
-  /** `indicatorId` → `messageId` (or window id when the record cites no message). */
+  /** `indicatorId` → `messageId`, or the caller's per-record fallback when none is cited. */
   seen: Set<string>;
 }
 
-const addJudgement = (counted: CountedJudgements, entry: PersonalityIndicatorJudgement): void => {
-  const key = `${entry.indicatorId}:${entry.messageId ?? entry.windowId}`;
+const addJudgement = (
+  counted: CountedJudgements,
+  entry: PersonalityIndicatorJudgement,
+  fallbackKey: string,
+): void => {
+  const key = `${entry.indicatorId}:${entry.messageId ?? fallbackKey}`;
   if (counted.seen.has(key)) return;
   counted.seen.add(key);
 
@@ -217,11 +221,11 @@ const collectFacetCounts = (
   };
   const answered = new Set<string>();
 
-  for (const window of ledger.windows) {
-    for (const entry of window.entries) {
+  for (const [windowIndex, window] of ledger.windows.entries()) {
+    for (const [entryIndex, entry] of window.entries.entries()) {
       if (!ids.has(entry.indicatorId)) continue;
       const before = counted.seen.size;
-      addJudgement(counted, entry);
+      addJudgement(counted, entry, `window-${windowIndex}-entry-${entryIndex}`);
       if (counted.seen.size === before) continue;
       if (entry.code === 'hit' || entry.code === 'miss') answered.add(entry.indicatorId);
     }
@@ -355,10 +359,12 @@ export const estimateFacetConsistency = (
   const ids = new Set(PERSONALITY_INDICATOR_IDS_BY_FACET[facet] ?? []);
   const groups: Array<{ hit: number; n: number }> = [];
 
-  for (const window of ledger.windows) {
+  for (const [windowIndex, window] of ledger.windows.entries()) {
     const counted: CountedJudgements = { hit: 0, miss: 0, nA: 0, pending: 0, seen: new Set() };
-    for (const entry of window.entries) {
-      if (ids.has(entry.indicatorId)) addJudgement(counted, entry);
+    for (const [entryIndex, entry] of window.entries.entries()) {
+      if (ids.has(entry.indicatorId)) {
+        addJudgement(counted, entry, `window-${windowIndex}-entry-${entryIndex}`);
+      }
     }
     if (counted.hit + counted.miss > 0)
       groups.push({ hit: counted.hit, n: counted.hit + counted.miss });

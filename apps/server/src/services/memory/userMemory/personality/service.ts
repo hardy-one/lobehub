@@ -32,6 +32,7 @@ import {
   type PersonalityBackfillRound,
   type PersonalityExtractionInput,
 } from './input';
+import { mergePersonalityExtractionMaterial } from './retrieval';
 import { diffDimensionStrength, stampChangedVersions } from './strengthChanges';
 import {
   createRunPersonalityAnalysisGate,
@@ -103,7 +104,6 @@ export type { PersonalityExtractionOutcome };
 export type PersonalityStoredSources = Record<'bigFive' | 'mbti', string>;
 
 export type PersonalityExtractionResult =
-  | { reason: 'backfill_progress'; status: 'skipped' }
   | { reason: 'insufficient_dimensions'; status: 'skipped' }
   | { reason: 'insufficient_material'; status: 'skipped' }
   | { reason: 'no_change'; status: 'skipped' }
@@ -288,6 +288,22 @@ export class UserPersonalityExtractionService {
     // the write below; reading it once keeps those two consistent.
     const previous = await this.readPreviousProfile(userId);
 
+    // A reverse batch only exists for a profile whose forward cursor already consumed history, so
+    // a backfill-only round still needs that profile as its base revision.
+    if (!forward && (!backfillRound || !previous)) {
+      logSkip(userId, 'no_material');
+      return { reason: 'no_material', status: 'skipped' };
+    }
+
+    // Both sources only select which messages this round analyses: the historical batch is older,
+    // the forward material newer. From here on there is one extraction path — judgement, ledger,
+    // document, conclusion and revision — shared by forward, reverse and combined rounds.
+    const roundMaterial = mergePersonalityExtractionMaterial(backfillRound?.input ?? null, forward);
+    if (!roundMaterial) {
+      logSkip(userId, 'no_material');
+      return { reason: 'no_material', status: 'skipped' };
+    }
+
     const { conclusionModel, model, runtimes } = await this.resolveRuntime(userId);
     const extractor = new PersonalityExtractor({
       agent: 'layer-personality',
@@ -301,68 +317,8 @@ export class UserPersonalityExtractionService {
     });
     const previousLedger = readPersonalityEvidenceLedger(previous?.metadata?.evidenceLedger);
     const previousBackfillCursor = resolveStoredBackfillCursor(previous?.metadata ?? null);
-
-    // A round with no forward material is a historical backfill-only round: judge only the
-    // indicator half into the ledger, leave the MBTI document and revision untouched, and write
-    // metadata only. No new history revision is created for historical evidence.
-    if (!forward) {
-      if (!previous || !backfillRound) {
-        logSkip(userId, 'no_material');
-        return { reason: 'no_material', status: 'skipped' };
-      }
-
-      const measured = await extractor.extractIndicators({
-        material: backfillRound.input,
-        previousLedger,
-      });
-      if (!measured.ok) {
-        console.warn('[personality-extraction] backfill indicator judgement failed', {
-          reason: measured.reason,
-          userId,
-        });
-      }
-
-      const capturedAt = backfillRound.input.capturedAt ?? roundStartedAt;
-      // A rejected window is discarded into `lastWindowFailure` and never holds the cursor, the
-      // same exit as a forward round: a permanently unjudgeable historical batch cannot pin the
-      // reverse cursor forever.
-      const ledger = applyFacetFreezes(measured.data.ledger, {
-        // The profile row keeps its revision number on a metadata-only write.
-        atVersion: previous.version,
-        collectedAt: capturedAt.toISOString(),
-      });
-      const updated = await this.db
-        .update(userPersonalityProfiles)
-        .set({
-          metadata: {
-            ...previous.metadata,
-            backfillCursor: backfillRound.cursor,
-            evidenceLedger: ledger,
-            indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
-          },
-        })
-        .where(
-          and(
-            eq(userPersonalityProfiles.id, previous.id),
-            eq(userPersonalityProfiles.version, previous.version),
-          ),
-        )
-        .returning({ id: userPersonalityProfiles.id });
-
-      if (updated.length === 0) {
-        logSkip(userId, 'version_conflict');
-        return { reason: 'version_conflict', status: 'skipped' };
-      }
-
-      console.info('[personality-extraction] backfill progress', {
-        backfillExhausted: backfillRound.cursor.exhausted,
-        userId,
-        windows: measured.data.summary.succeeded,
-      });
-      return { reason: 'backfill_progress', status: 'skipped' };
-    }
     const outcome = await extractor.extract({
-      material: forward,
+      material: roundMaterial,
       previousConfirmation: readPersonalityConfirmation(previous?.metadata?.confirmation),
       previousLedger,
       previousPending: readPendingDimensions(previous?.metadata ?? null),
@@ -388,34 +344,17 @@ export class UserPersonalityExtractionService {
     const dimensions = outcome.dimensions ?? [];
     const previousVersion = previous?.version ?? null;
 
-    const capturedAt = forward.capturedAt ?? roundStartedAt;
-
-    // The same round also consumes one bounded historical batch when backfill has not finished.
-    // Its indicator windows append to the same ledger; a failed batch stays for the next round.
-    let nextBackfillCursor = previousBackfillCursor;
-    let mergedLedger = outcome.ledger;
-    if (backfillRound) {
-      const measured = await extractor.extractIndicators({
-        material: backfillRound.input,
-        previousLedger: mergedLedger,
-      });
-      // Even a failed batch advances the reverse cursor: the failure is recorded on the ledger and
-      // the discarded window must not pin the backfill to the same batch forever.
-      mergedLedger = measured.data.ledger;
-      nextBackfillCursor = backfillRound.cursor;
-      if (!measured.ok) {
-        console.warn('[personality-extraction] backfill indicator judgement failed', {
-          reason: measured.reason,
-          userId,
-        });
-      }
-    }
+    const capturedAt = forward?.capturedAt ?? backfillRound?.input.capturedAt ?? roundStartedAt;
+    // A consumed reverse batch advances the reverse cursor; otherwise it keeps the stored/seeded
+    // one. Even a failed window advances it, recorded on the ledger, so the discarded window cannot
+    // pin the backfill to the same batch forever.
+    const nextBackfillCursor = backfillRound ? backfillRound.cursor : previousBackfillCursor;
 
     // Freezing is a write-side decision: it needs the revision the round is about to become, and
     // compares this round's derived interval against the one the previous round persisted in
     // `facetIntervals`. The ledger still holds judgements and counts, plus that interval baseline —
     // a freeze records the interval it froze at, never a score.
-    const ledger = applyFacetFreezes(mergedLedger, {
+    const ledger = applyFacetFreezes(outcome.ledger, {
       atVersion: previousVersion === null ? 1 : previousVersion + 1,
       collectedAt: capturedAt.toISOString(),
     });
@@ -441,14 +380,19 @@ export class UserPersonalityExtractionService {
       JSON.stringify(ledger.rollup) !== JSON.stringify(previousLedger?.rollup ?? {});
     const unchanged = Boolean(comparison?.unchanged) && !evidenceGrew;
 
-    // The cursor this round consumed. Moving it is tied to a successful write, not to which half
-    // was measured: the round persisted the ledger and document it produced, so re-reading the
-    // same batch would only re-judge evidence the ledger already counts. A rejected window is
-    // discarded and never holds the cursor.
+    // The forward cursor advances only when forward material was part of this round: a
+    // reverse-only round persists a revision but leaves the forward position untouched. Moving a
+    // cursor is tied to a successful write, not to which source was measured — the round persisted
+    // the ledger and document it produced, so re-reading the same batch would only re-judge
+    // evidence the ledger already counts. A rejected window is discarded and never holds the
+    // cursor.
     //
     // A round that writes nothing (below the floor, below the dimension floor, switched off,
     // losing the version race) keeps its cursor wherever the last write left it.
-    const material = resolveRoundCursor(forward, roundStartedAt);
+    const nextMaterial = forward ? resolveRoundCursor(forward, roundStartedAt) : null;
+    const storedMaterial =
+      nextMaterial ??
+      (previous?.metadata?.material !== undefined ? previous.metadata.material : undefined);
 
     if (previous && comparison?.unchanged && unchanged) {
       const updated = await this.db
@@ -460,7 +404,7 @@ export class UserPersonalityExtractionService {
             confirmation: outcome.confirmation,
             evidenceLedger: ledger,
             indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
-            material,
+            ...(storedMaterial !== undefined ? { material: storedMaterial } : {}),
             // Overwrites whatever the previous revision held, so a candidate this round withdrew
             // is forgotten instead of being handed to the next round as an already-waiting one.
             pending: outcome.pending,
@@ -513,8 +457,9 @@ export class UserPersonalityExtractionService {
       // filter a revision by dimension without parsing the document.
       dimensions,
       // The material window this revision consumed. The next round compares its newest message
-      // against this id and skips itself when the conversation has not moved.
-      material,
+      // against this id and skips itself when the conversation has not moved. A reverse-only round
+      // carries the previous forward cursor over unchanged.
+      ...(storedMaterial !== undefined ? { material: storedMaterial } : {}),
       model,
       // Candidates a differing letter still needs one more clear round for, carried to the next
       // round through this key.
@@ -585,7 +530,7 @@ export class UserPersonalityExtractionService {
           previousVersion,
           profileId,
           reasoning: outcome.reasoning ?? persistedDocument.conclusion,
-          sourceIds: forward.sourceIds,
+          sourceIds: roundMaterial.sourceIds,
           userId,
         });
 

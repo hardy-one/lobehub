@@ -1015,25 +1015,6 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   }
 
   /**
-   * Judges only the behavioural indicator half of one material batch, extending the supplied
-   * ledger. Used by the reverse-history backfill: history is re-judged into the v4 ledger without
-   * touching the MBTI document or the conclusion, which keep their forward-round contract.
-   */
-  async extractIndicators(options: {
-    material: PersonalityExtractionMaterial;
-    previousLedger?: null | PersonalityEvidenceLedger;
-  }): Promise<IndicatorMeasurementOutcome> {
-    await this.ensurePromptTemplate();
-    const resolved: PersonalityExtractorOptions = { ...options.material };
-
-    return this.measureIndicators({
-      material: options.material,
-      options: resolved,
-      previousLedger: options.previousLedger,
-    });
-  }
-
-  /**
    * Runs the indicator judgement and the MBTI judgement in parallel, falls back per half, derives
    * the observations, then asks call C for the conclusion. Both halves failing aborts the round; a
    * half document is never returned.

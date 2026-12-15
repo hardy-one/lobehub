@@ -26,12 +26,12 @@ import {
 import { deriveFacetObservations } from '../personality/derive';
 import {
   appendLedgerWindow,
-  appendLedgerWindowFailures,
   buildLedgerWindow,
   checkIndicatorCoverage,
   emptyPersonalityEvidenceLedger,
   isIndicatorCoverageComplete,
   isLedgerVersionCompatible,
+  recordWindowFailure,
 } from '../personality/ledger';
 import {
   buildWindowFailure,
@@ -797,9 +797,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     } catch (error) {
       return {
         failure: buildWindowFailure({
-          attempts,
           collectedAt,
-          kind: 'judgement-rejected',
           reason: errorMessage(error),
           windowId: window.windowId,
         }),
@@ -824,10 +822,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       } catch (error) {
         return {
           failure: buildWindowFailure({
-            attempts,
             collectedAt,
             coverage,
-            kind: 'judgement-rejected',
             reason: `targeted retry for [${requested.join(', ')}] failed: ${errorMessage(error)}`,
             windowId: window.windowId,
           }),
@@ -839,10 +835,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     if (!isIndicatorCoverageComplete(coverage)) {
       return {
         failure: buildWindowFailure({
-          attempts,
           collectedAt,
           coverage,
-          kind: 'indicator-coverage',
           reason: describeCoverage(window.windowId, coverage, attempts),
           windowId: window.windowId,
         }),
@@ -914,9 +908,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       } catch (error) {
         failed.push(
           buildWindowFailure({
-            attempts: 1,
             collectedAt,
-            kind: 'judgement-rejected',
             reason: errorMessage(error),
             windowId: window.windowId,
           }),
@@ -924,21 +916,16 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       }
     }
 
-    // Rejection records are audit metadata only: they live beside the windows, never inside them,
-    // so they can neither enter a denominator nor read as an `n/a` judgement.
-    const measuredLedger = appendLedgerWindowFailures(ledger, failed);
-    // The summary reports the merged audit record (consecutive failures, first failure, abandoned),
-    // so the service's cursor decision sees the same state the persisted ledger carries.
-    const mergedFailuresById = new Map(
-      (measuredLedger.failures ?? []).map((item) => [item.windowId, item] as const),
-    );
+    // Rejection records are audit metadata only: a failed window is discarded, never entering the
+    // windows list or a denominator, and only the latest failure stays as `lastWindowFailure`.
+    const lastFailure = failed.at(-1);
+    const measuredLedger = lastFailure ? recordWindowFailure(ledger, lastFailure) : ledger;
     const summary: PersonalityIndicatorRoundSummary = {
-      failed: failed.map((item) => mergedFailuresById.get(item.windowId) ?? item),
+      failed,
       status: failed.length === 0 ? 'complete' : succeeded > 0 ? 'partial' : 'failed',
       succeeded,
       total: windows.length,
     };
-
     if (succeeded === 0) {
       return {
         data: { ledger: measuredLedger, summary },
@@ -1085,9 +1072,10 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       if (!previousLedger || !previous) {
         throw new Error(`Personality extraction aborted: ${failureNotes.join('; ')}`);
       }
-      // The half carries over, but this round's rejection records still land in the ledger: they are
-      // the audit of why it did not grow, and they are not judgements, so they change no reading.
-      ledger = appendLedgerWindowFailures(previousLedger, indicatorWindows.failed);
+      // The half carries over; the latest rejected window is still audited as `lastWindowFailure`,
+      // and it changes no reading.
+      const lastFailure = indicatorWindows.failed.at(-1);
+      ledger = lastFailure ? recordWindowFailure(previousLedger, lastFailure) : previousLedger;
     }
 
     let dimensions: MeasuredDimension[];

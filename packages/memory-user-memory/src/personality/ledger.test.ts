@@ -11,7 +11,6 @@ import { PERSONALITY_INDICATOR_IDS } from './indicators';
 import type { PersonalityIndicatorJudgementDraft } from './ledger';
 import {
   appendLedgerWindow,
-  appendLedgerWindowFailures,
   buildIndicatorJudgement,
   buildLedgerWindow,
   checkIndicatorCoverage,
@@ -22,6 +21,7 @@ import {
   PERSONALITY_QUOTE_STORAGE_LIMIT,
   polarityForCode,
   readPersonalityEvidenceLedger,
+  recordWindowFailure,
   verifyIndicatorQuotation,
 } from './ledger';
 import type { PersonalityWindow } from './windows';
@@ -350,7 +350,7 @@ describe('ledger storage', () => {
     expect(twice.windows).toHaveLength(1);
   });
 
-  it('re-judging a folded window replaces its rollup contribution without double counting', () => {
+  it('discards a re-judgement of a folded window without double counting', () => {
     const at = ['2026-12-06T09:00:00.000Z', '2026-12-07T09:00:00.000Z', '2026-12-08T09:00:00.000Z'];
     let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
     for (const collected of at) {
@@ -371,18 +371,38 @@ describe('ledger storage', () => {
     const afterOnce = appendLedgerWindow(ledger, rejudged, { windowLimit: 2 });
     const afterTwice = appendLedgerWindow(afterOnce, rejudged, { windowLimit: 2 });
 
-    // The folded window's old hit was subtracted before its miss landed, and stays single-counted.
-    expect(ledger.rollup['C4-a']).toMatchObject({ hit: 1, miss: 0 });
-    expect(afterOnce.rollup['C4-a']).toMatchObject({ hit: 0, miss: 1 });
-    expect(afterTwice.rollup['C4-a']).toMatchObject({ hit: 0, miss: 1 });
-    expect(deriveFacetObservation(afterOnce, 'C4')).toMatchObject({
-      hit: before.hit - 4,
-      miss: before.miss + 4,
-      n: before.n,
+    // The folded window is dropped: its rolled-up counts and retained windows do not move.
+    expect(afterOnce.rollup['C4-a']).toEqual(ledger.rollup['C4-a']);
+    expect(afterTwice.rollup['C4-a']).toEqual(ledger.rollup['C4-a']);
+    expect(afterOnce.windows).toEqual(ledger.windows);
+    expect(afterOnce.lastWindowFailure).toMatchObject({
+      reason: expect.stringContaining('folded'),
+      windowId: ledgerWindowAt(at[0]!).windowId,
     });
-    expect(deriveFacetObservation(afterTwice, 'C4')).toEqual(
-      deriveFacetObservation(afterOnce, 'C4'),
-    );
+    expect(deriveFacetObservation(afterOnce, 'C4')).toEqual(before);
+    expect(deriveFacetObservation(afterTwice, 'C4')).toEqual(before);
+    expect((afterOnce as unknown as Record<string, unknown>).rolledWindows).toBeUndefined();
+  });
+
+  it('keeps the ledger size independent of how many windows history folded', () => {
+    const buildLedger = (count: number) => {
+      let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+      for (let index = 0; index < count; index += 1) {
+        const at = `2026-12-${String(index + 1).padStart(2, '0')}T09:00:00.000Z`;
+        ledger = appendLedgerWindow(ledger, ledgerWindowAt(at), { windowLimit: 2 });
+      }
+      return ledger;
+    };
+
+    const short = buildLedger(4);
+    const long = buildLedger(9);
+
+    expect(short.windows).toHaveLength(2);
+    expect(long.windows).toHaveLength(2);
+    expect(Object.keys(short.rollup)).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
+    expect(Object.keys(long.rollup)).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
+    expect(JSON.stringify(short)).not.toContain('rolledWindows');
+    expect(JSON.stringify(short).length).toBe(JSON.stringify(long).length);
   });
 
   it('reads a stored ledger defensively', () => {
@@ -450,13 +470,10 @@ describe('rejected windows', () => {
     windowId: string,
     overrides: Partial<PersonalityLedgerWindowFailure> = {},
   ): PersonalityLedgerWindowFailure => ({
-    attempts: 1,
     collectedAt,
     duplicateIndicators: [],
-    kind: 'indicator-coverage',
     missingIndicators: ['N3-c'],
     reason: `Window ${windowId} did not cover the indicator set exactly once; missing: [N3-c].`,
-    unknownIndicators: [],
     windowId,
     ...overrides,
   });
@@ -492,112 +509,67 @@ describe('rejected windows', () => {
     );
   });
 
-  it('keeps a rejected window out of the windows and drops its record once it lands', () => {
-    const rejected = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [failure('w-2')]);
-
-    expect(rejected.windows).toHaveLength(0);
-    expect(rejected.failures?.map((item) => item.windowId)).toEqual(['w-2']);
-
-    const landed = appendLedgerWindow(
-      rejected,
-      buildLedgerWindow({
-        collectedAt: '2026-12-07T09:00:00.000Z',
-        drafts: fullDrafts(),
-        window: windowOf({ windowId: 'w-2' }),
-      }),
-    );
-
-    expect(landed.failures).toBeUndefined();
-    expect(landed.windows).toHaveLength(1);
-  });
-
-  it('counts consecutive failures, abandons at the limit and keeps the audit record', () => {
-    const at = (day: number) => failure('w-2', { collectedAt: `2026-12-0${day}T09:00:00.000Z` });
-
-    const first = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [at(1)]);
-    expect(first.failures?.[0]).toMatchObject({
-      consecutiveFailures: 1,
-      firstFailedAt: '2026-12-01T09:00:00.000Z',
-    });
-    expect(first.failures?.[0]?.abandoned).toBeUndefined();
-
-    const second = appendLedgerWindowFailures(first, [at(2)]);
-    expect(second.failures?.[0]).toMatchObject({
-      consecutiveFailures: 2,
-      firstFailedAt: '2026-12-01T09:00:00.000Z',
-    });
-    expect(second.failures?.[0]?.abandoned).toBeUndefined();
-
-    const third = appendLedgerWindowFailures(second, [at(3)]);
-    expect(third.failures?.[0]).toMatchObject({
-      abandoned: true,
-      consecutiveFailures: 3,
-      firstFailedAt: '2026-12-01T09:00:00.000Z',
-    });
-    expect(third.failures?.[0]?.abandonedReason).toContain('3 consecutive failed round');
-    expect(third.failures?.[0]?.missingIndicators).toEqual(['N3-c']);
-
-    // The abandoned record stays put when a later window lands.
-    const landed = appendLedgerWindow(
-      third,
-      buildLedgerWindow({
-        collectedAt: '2026-12-04T09:00:00.000Z',
-        drafts: fullDrafts(),
-        window: windowOf({ windowId: 'w-3' }),
-      }),
-    );
-    expect(landed.windows.map((item) => item.windowId)).toEqual(['w-3']);
-    expect(landed.failures?.[0]).toMatchObject({
-      abandoned: true,
-      consecutiveFailures: 3,
-      windowId: 'w-2',
-    });
-  });
-
-  it('bounds the rejection records the same way as the windows', () => {
-    const ledger = appendLedgerWindowFailures(
+  it('records a single lastWindowFailure that is overwritten by a newer failure', () => {
+    const first = recordWindowFailure(
       emptyPersonalityEvidenceLedger(),
-      Array.from({ length: 5 }, (_, index) =>
-        failure(`w-${index}`, { collectedAt: `2026-12-06T09:0${index}:00.000Z` }),
-      ),
-      { failureLimit: 2 },
+      failure('w-1', { duplicateIndicators: ['C4-a'], missingIndicators: [] }),
     );
+    expect(first.windows).toHaveLength(0);
+    expect(first.lastWindowFailure).toMatchObject({
+      duplicateIndicators: ['C4-a'],
+      missingIndicators: [],
+      windowId: 'w-1',
+    });
 
-    expect(ledger.failures?.map((item) => item.windowId)).toEqual(['w-3', 'w-4']);
+    const second = recordWindowFailure(
+      first,
+      failure('w-2', { collectedAt: '2026-12-07T09:00:00.000Z' }),
+    );
+    expect(second.lastWindowFailure).toEqual(
+      failure('w-2', { collectedAt: '2026-12-07T09:00:00.000Z' }),
+    );
+    expect((second as unknown as Record<string, unknown>).failures).toBeUndefined();
   });
 
-  it('reads rejection records back and drops malformed ones', () => {
-    const ledger = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [
-      failure('w-2', {
-        attempts: 2,
-        duplicateIndicators: ['C4-a'],
-        kind: 'judgement-rejected',
-        missingIndicators: [],
-        unknownIndicators: ['C4-z'],
-      }),
-    ]);
+  it('reads the single failure audit back and ignores unknown legacy fields', () => {
     const stored = {
-      ...ledger,
-      failures: [...(ledger.failures ?? []), { windowId: 'w-3' }, 'nope'],
+      failures: [{ windowId: 'w-legacy' }, 'nope'],
+      lastWindowFailure: failure('w-2'),
+      rolledWindows: { 'w-old': { collectedAt, entries: [] } },
+      windows: [],
     };
 
     const read = readPersonalityEvidenceLedger(stored);
 
-    expect(read?.failures).toEqual([
-      {
-        attempts: 2,
-        collectedAt,
-        consecutiveFailures: 1,
-        duplicateIndicators: ['C4-a'],
-        firstFailedAt: collectedAt,
-        kind: 'judgement-rejected',
-        missingIndicators: [],
-        reason: failure('w-2').reason,
-        unknownIndicators: ['C4-z'],
-        windowId: 'w-2',
-      },
-    ]);
+    expect(read?.lastWindowFailure).toEqual(failure('w-2'));
     expect(read?.windows).toHaveLength(0);
+    expect((read as unknown as Record<string, unknown>).failures).toBeUndefined();
+    expect((read as unknown as Record<string, unknown>).rolledWindows).toBeUndefined();
+  });
+
+  it('ignores legacy failures and rolledWindows without affecting derivation', () => {
+    const stored = {
+      failures: [{ consecutiveFailures: 3, windowId: 'w-legacy' }],
+      indicatorSetVersion: 'bigfive-1',
+      rolledWindows: {
+        'w-old': { collectedAt, entries: [{ code: 'hit', indicatorId: 'C4-a' }] },
+      },
+      rollup: {},
+      version: 1,
+      windows: [],
+    };
+
+    const read = readPersonalityEvidenceLedger(stored);
+
+    expect(read?.windows).toEqual([]);
+    expect(read?.rollup).toEqual({});
+    expect(read?.lastWindowFailure).toBeUndefined();
+    expect(deriveFacetObservation(read, 'C4')).toMatchObject({
+      hit: 0,
+      miss: 0,
+      n: 0,
+      tier: 'none',
+    });
   });
   it('reads persisted per-facet previous intervals back and drops malformed ones', () => {
     const stored = {

@@ -5,7 +5,6 @@ import type {
   PersonalityIndicatorCode,
   PersonalityIndicatorJudgement,
   PersonalityIndicatorPolarity,
-  PersonalityLedgerRolledWindow,
   PersonalityLedgerRollupEntry,
   PersonalityLedgerWindow,
   PersonalityLedgerWindowFailure,
@@ -14,8 +13,6 @@ import type {
 import {
   PERSONALITY_BIG_FIVE_FACETS,
   PERSONALITY_INDICATOR_SET_VERSION,
-  PERSONALITY_LEDGER_FAILURE_ABANDON_LIMIT,
-  PERSONALITY_LEDGER_FAILURE_LIMIT,
   PERSONALITY_LEDGER_VERSION,
   PERSONALITY_LEDGER_WINDOW_LIMIT,
 } from '@lobechat/types';
@@ -304,19 +301,6 @@ const cloneRollup = (
     Object.entries(rollup).map(([indicatorId, entry]) => [indicatorId, { ...entry }]),
   );
 
-const cloneRolledWindows = (
-  rolledWindows: Record<string, PersonalityLedgerRolledWindow> | undefined,
-): Record<string, PersonalityLedgerRolledWindow> =>
-  Object.fromEntries(
-    Object.entries(rolledWindows ?? {}).map(([windowId, contribution]) => [
-      windowId,
-      {
-        collectedAt: contribution.collectedAt,
-        entries: contribution.entries.map((entry) => ({ ...entry })),
-      },
-    ]),
-  );
-
 const countField = (code: PersonalityIndicatorCode): 'hit' | 'miss' | 'nA' | 'pending' =>
   code === 'hit' ? 'hit' : code === 'miss' ? 'miss' : code === 'n/a' ? 'nA' : 'pending';
 
@@ -326,78 +310,10 @@ const isEarlier = (candidate: string, reference: string): boolean =>
 const isLater = (candidate: string, reference: string): boolean =>
   Date.parse(candidate) > Date.parse(reference);
 
-const recomputeRollupTimes = (
-  rollup: Record<string, PersonalityLedgerRollupEntry>,
-  rolledWindows: Record<string, PersonalityLedgerRolledWindow>,
-  indicatorId: string,
-): void => {
-  let firstSeenAt: string | undefined;
-  let lastSeenAt: string | undefined;
-
-  for (const contribution of Object.values(rolledWindows)) {
-    if (!contribution.entries.some((entry) => entry.indicatorId === indicatorId)) continue;
-    if (firstSeenAt === undefined || isEarlier(contribution.collectedAt, firstSeenAt)) {
-      firstSeenAt = contribution.collectedAt;
-    }
-    if (lastSeenAt === undefined || isLater(contribution.collectedAt, lastSeenAt)) {
-      lastSeenAt = contribution.collectedAt;
-    }
-  }
-
-  const current = rollup[indicatorId];
-  if (!current) return;
-  if (firstSeenAt !== undefined) current.firstSeenAt = firstSeenAt;
-  if (lastSeenAt !== undefined) current.lastSeenAt = lastSeenAt;
-};
-
-const subtractContribution = (
-  rollup: Record<string, PersonalityLedgerRollupEntry>,
-  rolledWindows: Record<string, PersonalityLedgerRolledWindow>,
-  contribution: PersonalityLedgerRolledWindow,
-): void => {
-  const touched = new Set<string>();
-
-  for (const { code, indicatorId } of contribution.entries) {
-    const current = rollup[indicatorId];
-    if (!current) continue;
-    const field = countField(code);
-    current[field] = Math.max(0, current[field] - 1);
-    touched.add(indicatorId);
-  }
-
-  for (const indicatorId of touched) {
-    const current = rollup[indicatorId];
-    if (!current) continue;
-    if (current.hit + current.miss + current.nA + current.pending <= 0) {
-      delete rollup[indicatorId];
-      continue;
-    }
-    // Only the timestamp the removed window owned needs another source; leave legacy timestamps alone.
-    if (
-      current.firstSeenAt === contribution.collectedAt ||
-      current.lastSeenAt === contribution.collectedAt
-    ) {
-      recomputeRollupTimes(rollup, rolledWindows, indicatorId);
-    }
-  }
-};
-
 const addWindowToRollup = (
   rollup: Record<string, PersonalityLedgerRollupEntry>,
-  rolledWindows: Record<string, PersonalityLedgerRolledWindow>,
   window: PersonalityLedgerWindow,
 ): void => {
-  const existing = rolledWindows[window.windowId];
-  if (existing) {
-    delete rolledWindows[window.windowId];
-    subtractContribution(rollup, rolledWindows, existing);
-  }
-
-  rolledWindows[window.windowId] = {
-    collectedAt: window.collectedAt,
-    entries: window.entries.map((entry) => ({ code: entry.code, indicatorId: entry.indicatorId })),
-  };
-
   for (const entry of window.entries) {
     const current = rollup[entry.indicatorId] ?? {
       firstSeenAt: entry.collectedAt,
@@ -414,19 +330,22 @@ const addWindowToRollup = (
     rollup[entry.indicatorId] = current;
   }
 };
-
 /**
  * Appends one window and keeps the ledger bounded.
  *
  * The newest `windowLimit` windows keep their per-indicator entries, quotations included. Anything
  * older is folded into `rollup`: four counts and two timestamps per indicator, which is enough to
- * recompute every reading while dropping the window grain and the quotations. `rolledWindows`
- * keeps one compact contribution per folded window so re-judging a folded window can subtract its
- * old counts before adding the new ones instead of counting the same window twice.
+ * recompute every reading while dropping the window grain and the quotations. The ledger has no
+ * field that grows with history: `windows` is capped at `windowLimit`, and `rollup` has at most one
+ * entry per indicator (30 entries, four counts each).
  *
- * A window id that already exists is replaced rather than duplicated, so re-judging the same window
- * (a review pass) keeps one record per `(indicatorId, windowId)`; the replaced record's timestamp is
- * carried on the new entry as `supersedes`.
+ * A window id that already exists is replaced rather than duplicated, so re-judging the same
+ * retained window (a review pass) keeps one record per `(indicatorId, windowId)`; the replaced
+ * record's timestamp is carried on the new entry as `supersedes`.
+ *
+ * A window already folded into `rollup` has no retained record to replace. Re-judging it (for
+ * example a manual replay) is discarded defensively and recorded as `lastWindowFailure`, so the
+ * rolled-up counts are never doubled.
  */
 export const appendLedgerWindow = (
   ledger: PersonalityEvidenceLedger,
@@ -434,90 +353,60 @@ export const appendLedgerWindow = (
   options: { windowLimit?: number } = {},
 ): PersonalityEvidenceLedger => {
   const limit = options.windowLimit ?? PERSONALITY_LEDGER_WINDOW_LIMIT;
-  const rollup = cloneRollup(ledger.rollup);
-  const rolledWindows = cloneRolledWindows(ledger.rolledWindows);
+  const isRetained = ledger.windows.some((item) => item.windowId === window.windowId);
 
-  // If this window was already folded, remove its old contribution before deciding where the new
-  // judgement belongs; otherwise the rollup would keep the old counts and double-count the window.
-  const folded = rolledWindows[window.windowId];
-  if (folded) {
-    delete rolledWindows[window.windowId];
-    subtractContribution(rollup, rolledWindows, folded);
+  if (!isRetained && ledger.windows.length > 0) {
+    const earliestRetainedAt = ledger.windows.reduce(
+      (earliest, item) =>
+        Date.parse(item.collectedAt) < Date.parse(earliest) ? item.collectedAt : earliest,
+      ledger.windows[0]!.collectedAt,
+    );
+    if (Date.parse(window.collectedAt) < Date.parse(earliestRetainedAt)) {
+      return {
+        ...ledger,
+        lastWindowFailure: {
+          collectedAt: window.collectedAt,
+          duplicateIndicators: [],
+          missingIndicators: [],
+          reason: `Window ${window.windowId} was already folded into rollup; re-judgement discarded to avoid double counting.`,
+          windowId: window.windowId,
+        },
+      };
+    }
   }
 
+  const rollup = cloneRollup(ledger.rollup);
   const merged = [
     ...ledger.windows.filter((item) => item.windowId !== window.windowId),
     window,
   ].sort((a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt));
   const windows = merged.slice(-limit);
   const dropped = merged.slice(0, Math.max(0, merged.length - limit));
-  for (const item of dropped) addWindowToRollup(rollup, rolledWindows, item);
+  for (const item of dropped) addWindowToRollup(rollup, item);
 
-  // A window judged successfully is no longer a rejected one: its own failure record has to go,
-  // otherwise the audit would keep claiming a window the ledger now holds judgements for.
-  const { failures: previousFailures, ...rest } = ledger;
-  const failures = previousFailures?.filter((item) => item.windowId !== window.windowId);
   return {
-    ...rest,
-    ...(failures && failures.length > 0 ? { failures } : {}),
+    ...ledger,
     indicatorSetVersion: PERSONALITY_INDICATOR_SET_VERSION,
-    ...(Object.keys(rolledWindows).length > 0 ? { rolledWindows } : {}),
     rollup,
     windows,
   };
 };
 
 /**
- * Records the windows whose judgement was rejected this round.
+ * Records one rejected window as the ledger's single audit entry.
  *
- * A failure record is audit metadata only: it holds no judgement, so it can never enter a facet's
- * counts or a hit-rate denominator, and it can never be mistaken for a window whose opportunities
- * did not hold (`n/a`). A record for a window already listed is replaced; a window that is judged
- * successfully later loses its record in `appendLedgerWindow`.
+ * A failed window has no entries, so it can never enter a facet's counts or a hit-rate denominator
+ * and can never be mistaken for a window whose opportunities did not hold (`n/a`). A newer failure
+ * overwrites the previous one; the record never accumulates. The cursor is not affected: the window
+ * is simply discarded.
  */
-export const appendLedgerWindowFailures = (
+export const recordWindowFailure = (
   ledger: PersonalityEvidenceLedger,
-  failures: readonly PersonalityLedgerWindowFailure[],
-  options: { abandonmentLimit?: number; failureLimit?: number } = {},
-): PersonalityEvidenceLedger => {
-  if (failures.length === 0) return ledger;
-
-  const limit = options.failureLimit ?? PERSONALITY_LEDGER_FAILURE_LIMIT;
-  const abandonmentLimit = options.abandonmentLimit ?? PERSONALITY_LEDGER_FAILURE_ABANDON_LIMIT;
-  const existingById = new Map((ledger.failures ?? []).map((item) => [item.windowId, item]));
-  const replaced = new Set(failures.map((item) => item.windowId));
-  const mergedFailures = failures.map((failure) => {
-    const existing = existingById.get(failure.windowId);
-    const existingCount = existing?.consecutiveFailures ?? 0;
-    // A caller may pass a record already merged against this ledger (the extractor's summary and
-    // the persisted record are the same audit item); max() keeps the update idempotent.
-    const consecutiveFailures =
-      failure.consecutiveFailures === undefined
-        ? existingCount + 1
-        : Math.max(failure.consecutiveFailures, existingCount);
-    const firstFailedAt = failure.firstFailedAt ?? existing?.firstFailedAt ?? failure.collectedAt;
-    const abandoned = failure.abandoned === true || consecutiveFailures >= abandonmentLimit;
-    const abandonedReason = abandoned
-      ? (failure.abandonedReason ??
-        existing?.abandonedReason ??
-        `Window ${failure.windowId} abandoned after ${consecutiveFailures} consecutive failed round(s) (limit ${abandonmentLimit}); last reason: ${failure.reason}`)
-      : undefined;
-
-    return {
-      ...failure,
-      ...(abandoned ? { abandoned: true, abandonedReason } : {}),
-      consecutiveFailures,
-      firstFailedAt,
-    } satisfies PersonalityLedgerWindowFailure;
-  });
-  const merged = [
-    ...(ledger.failures ?? []).filter((item) => !replaced.has(item.windowId)),
-    ...mergedFailures,
-  ].sort((a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt));
-
-  return { ...ledger, failures: merged.slice(-limit) };
-};
-
+  failure: PersonalityLedgerWindowFailure,
+): PersonalityEvidenceLedger => ({
+  ...ledger,
+  lastWindowFailure: failure,
+});
 /** Whether the round may extend the stored ledger under its current reading contract. */
 export const isLedgerVersionCompatible = (
   ledger: null | undefined | PersonalityEvidenceLedger,
@@ -600,32 +489,11 @@ const readWindowFailure = (value: unknown): null | PersonalityLedgerWindowFailur
   const reason = readString(source.reason);
   if (!windowId || !collectedAt || !reason) return null;
 
-  const consecutiveFailures =
-    typeof source.consecutiveFailures === 'number' &&
-    Number.isFinite(source.consecutiveFailures) &&
-    source.consecutiveFailures >= 1
-      ? Math.floor(source.consecutiveFailures)
-      : 1;
-
   return {
-    ...(source.abandoned === true ? { abandoned: true } : {}),
-    ...(readString(source.abandonedReason)
-      ? { abandonedReason: readString(source.abandonedReason) as string }
-      : {}),
-    attempts:
-      typeof source.attempts === 'number' &&
-      Number.isFinite(source.attempts) &&
-      source.attempts >= 1
-        ? Math.floor(source.attempts)
-        : 1,
     collectedAt,
-    consecutiveFailures,
     duplicateIndicators: readIndicatorIds(source.duplicateIndicators),
-    firstFailedAt: readString(source.firstFailedAt) ?? collectedAt,
-    kind: source.kind === 'judgement-rejected' ? 'judgement-rejected' : 'indicator-coverage',
     missingIndicators: readIndicatorIds(source.missingIndicators),
     reason,
-    unknownIndicators: readIndicatorIds(source.unknownIndicators),
     windowId,
   };
 };
@@ -695,30 +563,6 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
     }
   }
 
-  const rolledWindows: Record<string, PersonalityLedgerRolledWindow> = {};
-  if (
-    source.rolledWindows &&
-    typeof source.rolledWindows === 'object' &&
-    !Array.isArray(source.rolledWindows)
-  ) {
-    for (const [windowId, raw] of Object.entries(source.rolledWindows as Record<string, unknown>)) {
-      if (!windowId || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-      const contribution = raw as Record<string, unknown>;
-      const collectedAt = readString(contribution.collectedAt);
-      if (!collectedAt || !Array.isArray(contribution.entries)) continue;
-      const entries: PersonalityLedgerRolledWindow['entries'] = [];
-      for (const rawEntry of contribution.entries) {
-        if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
-        const entry = rawEntry as Record<string, unknown>;
-        const indicatorId = readString(entry.indicatorId);
-        if (!indicatorId || !PERSONALITY_INDICATOR_BY_ID.has(indicatorId)) continue;
-        if (!isCode(entry.code)) continue;
-        entries.push({ code: entry.code, indicatorId });
-      }
-      if (entries.length > 0) rolledWindows[windowId] = { collectedAt, entries };
-    }
-  }
-
   const frozen: PersonalityEvidenceLedger['frozen'] = {};
   if (source.frozen && typeof source.frozen === 'object' && !Array.isArray(source.frozen)) {
     for (const [facet, raw] of Object.entries(source.frozen as Record<string, unknown>)) {
@@ -781,17 +625,12 @@ export const readPersonalityEvidenceLedger = (value: unknown): null | Personalit
       };
     }
   }
-  const failures = Array.isArray(source.failures)
-    ? source.failures
-        .map((item) => readWindowFailure(item))
-        .filter((item): item is PersonalityLedgerWindowFailure => item !== null)
-    : [];
+  const lastWindowFailure = readWindowFailure(source.lastWindowFailure);
 
   return {
-    ...(failures.length > 0 ? { failures } : {}),
+    ...(lastWindowFailure ? { lastWindowFailure } : {}),
     ...(Object.keys(facetIntervals).length > 0 ? { facetIntervals } : {}),
     ...(Object.keys(frozen).length > 0 ? { frozen } : {}),
-    ...(Object.keys(rolledWindows).length > 0 ? { rolledWindows } : {}),
     indicatorSetVersion:
       readString(source.indicatorSetVersion) ?? PERSONALITY_INDICATOR_SET_VERSION,
     ...(Array.isArray(source.legacyConsumedMessages)

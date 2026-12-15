@@ -27,23 +27,17 @@ export type WindowJudgementResult = JudgedWindow | { failure: PersonalityLedgerW
 
 /** Builds the audit record a rejected window leaves behind. */
 export const buildWindowFailure = (params: {
-  attempts: number;
   collectedAt: string;
   coverage?: IndicatorCoverageCheck;
-  kind: PersonalityLedgerWindowFailure['kind'];
   reason: string;
   windowId: string;
 }): PersonalityLedgerWindowFailure => ({
-  attempts: params.attempts,
   collectedAt: params.collectedAt,
   duplicateIndicators: params.coverage?.duplicates ?? [],
-  kind: params.kind,
   missingIndicators: params.coverage?.missing ?? [],
   reason: params.reason,
-  unknownIndicators: params.coverage?.unknown ?? [],
   windowId: params.windowId,
 });
-
 /**
  * Fills the indicators a first answer omitted with the retry's judgements. An indicator the first
  * answer already judged keeps that judgement: the retry was asked only for the missing ids.
@@ -91,7 +85,7 @@ export interface PersonalityIndicatorRoundSummary {
 
 /** What the indicator half produced, successful windows and rejections alike. */
 export interface PersonalityIndicatorMeasurement {
-  /** The previous ledger plus the windows that landed, plus this round's rejection records. */
+  /** The previous ledger plus the windows that landed and the single latest rejection audit. */
   ledger: PersonalityEvidenceLedger;
   summary: PersonalityIndicatorRoundSummary;
 }

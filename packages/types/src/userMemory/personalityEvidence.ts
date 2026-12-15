@@ -28,23 +28,13 @@ export const PERSONALITY_LEDGER_VERSION = 1;
 
 /**
  * How many windows keep their per-indicator entries. Older windows are folded into `rollup`, which
- * keeps the four counts per indicator: enough to recompute any reading, not enough to reopen a
- * quotation. The bound is what keeps the JSONB column read and rewritten on every round small.
+ * keeps only four counts per indicator (hit / miss / n/a / pending) plus first/last timestamps.
+ * The ledger is bounded: `windows` never exceeds this limit, `rollup` holds at most one entry per
+ * indicator (100 total across 30 facets, four counts each), and no field grows with history. That is what keeps the
+ * JSONB column read and rewritten on every round small.
  */
 export const PERSONALITY_LEDGER_WINDOW_LIMIT = 12;
 
-/**
- * How many rejected-window records the ledger keeps. Same reasoning as the window bound: the
- * records exist for audit, not as a growing log.
- */
-export const PERSONALITY_LEDGER_FAILURE_LIMIT = 12;
-
-/**
- * How many consecutive rounds one window may fail before it is abandoned. Without this bound a
- * window the model keeps missing an indicator for would hold the material cursor forever; once
- * abandoned it stops blocking the cursor while its audit record is kept.
- */
-export const PERSONALITY_LEDGER_FAILURE_ABANDON_LIMIT = 3;
 /**
  * The four judgement values. There is no fifth and no numeric form of them:
  *
@@ -140,43 +130,22 @@ export interface PersonalityLedgerWindow {
   windowId: string;
 }
 
-/** Why one window's answer could not become a ledger window. */
-export type PersonalityLedgerWindowFailureKind =
-  /** The answer did not name every indicator of the set exactly once. */
-  | 'indicator-coverage'
-  /** The call failed, or its answer did not parse against the judgement schema. */
-  | 'judgement-rejected';
-
 /**
- * One window this round could not use.
+ * One window this round could not use, kept as the single `lastWindowFailure` audit record.
  *
  * It is deliberately not a `PersonalityLedgerWindow`: a rejected window has no entries, so it can
  * never enter a hit-rate denominator and is never mistaken for a window whose opportunities did
- * not hold (`n/a`). The record exists so the rejection stays auditable in the persisted ledger
- * instead of disappearing with the run that hit it.
+ * not hold (`n/a`). A newer failure overwrites the previous one; the record never grows into a log.
  */
 export interface PersonalityLedgerWindowFailure {
-  /** Set once the window was abandoned; it no longer blocks the material cursor. */
-  abandoned?: boolean;
-  /** Why the window was abandoned; kept for audit alongside the original reason. */
-  abandonedReason?: string;
-  /** Model answers spent on this window before it was given up. */
-  attempts: number;
-  /** When the window was given up, ISO 8601. */
+  /** When the window was rejected, ISO 8601. */
   collectedAt: string;
-  /** How many consecutive rounds this window has failed, starting at 1. */
-  consecutiveFailures?: number;
   /** Indicator ids the answer named more than once. */
   duplicateIndicators: string[];
-  /** When this window first failed, ISO 8601; unchanged by later failures. */
-  firstFailedAt?: string;
-  kind: PersonalityLedgerWindowFailureKind;
   /** Indicator ids the answer never named; empty when the whole answer was unusable. */
   missingIndicators: string[];
   /** Human-readable reason, kept verbatim in the run log and the history row. */
   reason: string;
-  /** Indicator ids the answer named that the set does not contain. */
-  unknownIndicators: string[];
   windowId: string;
 }
 /** Counts of one indicator after its window was folded away. */
@@ -188,14 +157,6 @@ export interface PersonalityLedgerRollupEntry {
   nA: number;
   pending: number;
 }
-
-/** One folded window's per-indicator contribution, kept so a re-judgement can subtract it. */
-export interface PersonalityLedgerRolledWindow {
-  collectedAt: string;
-  /** One record per judgement the window contributed to `rollup`. */
-  entries: Array<{ code: PersonalityIndicatorCode; indicatorId: string }>;
-}
-
 /**
  * A facet that met every convergence condition. It records the reading it froze at — interval,
  * effective count and coverage — because that is the evidence that the freeze was earned. A frozen
@@ -253,26 +214,20 @@ export interface PersonalityEvidenceLedger {
    * against. Written by `applyFacetFreezes`; never read as a score.
    */
   facetIntervals?: Partial<Record<PersonalityBigFiveFacet, PersonalityFacetIntervalRecord>>;
-  /**
-   * Windows whose judgement was rejected, oldest first. A failed window has no entries, so it can
-   * neither enter nor shrink a hit-rate denominator; the record keeps the rejection auditable, and
-   * a later successful judgement of the same window drops it. Derivation never reads this list.
-   */
-  failures?: PersonalityLedgerWindowFailure[];
   frozen?: Partial<Record<PersonalityBigFiveFacet, PersonalityFrozenFacet>>;
   indicatorSetVersion: string;
+  /**
+   * Audit record of the most recent rejected window. A failure discards that window (it never
+   * enters the ledger or a denominator) and a newer failure overwrites this single record. It holds
+   * no judgement and derivation never reads it.
+   */
+  lastWindowFailure?: PersonalityLedgerWindowFailure;
   /**
    * Quotation fingerprints inherited from a row's legacy `metadata.facetConfirmation`, read as
    * already-consumed messages. Fingerprints are not turned into judgements: they carry no
    * indicator, no code and no window, so converting them would be inventing evidence.
    */
   legacyConsumedMessages?: string[];
-  /**
-   * Per-window contributions already folded into `rollup`, keyed by windowId. Re-judging a folded
-   * window subtracts its old contribution before the new judgement lands, so one
-   * `(windowId, indicatorId)` pair is counted once no matter how often it is re-judged.
-   */
-  rolledWindows?: Record<string, PersonalityLedgerRolledWindow>;
   rollup: Record<string, PersonalityLedgerRollupEntry>;
   version: number;
   windows: PersonalityLedgerWindow[];

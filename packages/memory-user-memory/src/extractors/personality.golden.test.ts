@@ -516,11 +516,8 @@ describe('window-level failure isolation', () => {
 
     const failure = result.indicatorWindows.failed[0];
     expect(failure).toMatchObject({
-      attempts: 1,
       duplicateIndicators: [],
-      kind: 'indicator-coverage',
       missingIndicators: ['N3-c'],
-      unknownIndicators: [],
     });
     expect(failure?.windowId).toBeTruthy();
     expect(failure?.reason).toContain('missing: [N3-c]');
@@ -529,7 +526,7 @@ describe('window-level failure isolation', () => {
     expect(result.ledger.windows).toHaveLength(1);
     expect(result.ledger.windows[0]?.windowId).not.toBe(failure?.windowId);
     expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
-    expect(result.ledger.failures).toEqual([failure]);
+    expect(result.ledger.lastWindowFailure).toEqual(failure);
     expect(
       result.ledger.windows
         .flatMap((window) => window.entries)
@@ -562,14 +559,12 @@ describe('window-level failure isolation', () => {
     expect(indicatorCalls(calls)).toHaveLength(2);
     expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
     expect(result.indicatorWindows.failed[0]).toMatchObject({
-      attempts: 1,
       duplicateIndicators: ['N3-c'],
-      kind: 'indicator-coverage',
       missingIndicators: [],
     });
     expect(result.indicatorWindows.failed[0]?.reason).toContain('duplicate: [N3-c]');
     expect(result.ledger.windows).toHaveLength(1);
-    expect(result.ledger.failures).toHaveLength(1);
+    expect(result.ledger.lastWindowFailure).toMatchObject({ windowId: expect.any(String) });
   });
 
   it('records the window only after the targeted retry also misses', async () => {
@@ -593,8 +588,6 @@ describe('window-level failure isolation', () => {
 
     expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
     expect(result.indicatorWindows.failed[0]).toMatchObject({
-      attempts: 2,
-      kind: 'indicator-coverage',
       missingIndicators: ['N3-c'],
     });
     expect(result.indicatorWindows.failed[0]?.reason).toContain('after 2 attempt(s)');
@@ -633,7 +626,7 @@ describe('window-level failure isolation', () => {
       total: 2,
     });
     expect(result.ledger.windows).toHaveLength(2);
-    expect(result.ledger.failures).toBeUndefined();
+    expect(result.ledger.lastWindowFailure).toBeUndefined();
     expect(
       result.ledger.windows.every(
         (window) => window.entries.length === PERSONALITY_INDICATOR_IDS.length,
@@ -660,8 +653,8 @@ describe('window-level failure isolation', () => {
 
     expect(result.indicatorWindows).toMatchObject({ status: 'partial', succeeded: 1, total: 2 });
     expect(result.indicatorWindows.failed[0]).toMatchObject({
-      attempts: 1,
-      kind: 'judgement-rejected',
+      duplicateIndicators: [],
+      missingIndicators: [],
     });
     expect(result.indicatorWindows.failed[0]?.reason).toContain('upstream 500');
     expect(result.ledger.windows).toHaveLength(1);
@@ -729,8 +722,8 @@ describe('window-level failure isolation', () => {
     // "this window failed" never reads as "the opportunity did not hold".
     expect(allNAObs.n).toBe(0);
     expect(allNAObs.nA).toBeGreaterThan(failedObs.nA);
-    expect(allNA.ledger.failures).toBeUndefined();
-    expect(failed.ledger.failures).toHaveLength(1);
+    expect(allNA.ledger.lastWindowFailure).toBeUndefined();
+    expect(failed.ledger.lastWindowFailure).toBeDefined();
   });
 
   it('keeps 9 of 10 windows when only one of them is short', async () => {
@@ -767,12 +760,11 @@ describe('window-level failure isolation', () => {
     expect(result.indicatorWindows.total).toBe(10);
     expect(result.indicatorWindows.failed).toHaveLength(1);
     expect(result.indicatorWindows.failed[0]).toMatchObject({
-      kind: 'indicator-coverage',
       missingIndicators: ['N3-c'],
     });
     expect(result.indicatorWindows.failed[0]?.reason).toContain('missing: [N3-c]');
     expect(result.ledger.windows).toHaveLength(9);
-    expect(result.ledger.failures).toHaveLength(1);
+    expect(result.ledger.lastWindowFailure).toBeDefined();
     expect(result.indicatorWindows.failed[0]?.windowId).not.toBe(
       result.ledger.windows[0]?.windowId,
     );
@@ -809,7 +801,7 @@ describe('window-level failure isolation', () => {
     expect(allFailed.indicatorWindows).toMatchObject({ status: 'failed', succeeded: 0, total: 2 });
     expect(allFailed.indicatorWindows.failed).toHaveLength(2);
     expect(allFailed.ledger.windows).toEqual(settled.ledger.windows);
-    expect(allFailed.ledger.failures).toHaveLength(2);
+    expect(allFailed.ledger.lastWindowFailure).toEqual(allFailed.indicatorWindows.failed[1]);
     expect(allFailed.reasoning).toContain('0/2 judged, 2 rejected');
 
     // The facet keeps its previous reading; a failed window is not an `n/a` judgement.
@@ -826,6 +818,6 @@ describe('window-level failure isolation', () => {
       }).runtime,
     ).structuredCall({ material });
     expect(deriveFacetObservation(allNA.ledger, 'C4').nA).toBeGreaterThan(carriedObs.nA);
-    expect(allNA.ledger.failures).toBeUndefined();
+    expect(allNA.ledger.lastWindowFailure).toBeUndefined();
   });
 });

@@ -219,7 +219,6 @@ describe('facet observation', () => {
     const frozen = applyFacetFreezes(ledger, {
       atVersion: 1,
       collectedAt,
-      previousIntervalFor: () => [0.2, 0.8],
     });
     // Freezing also needs the dispersion check, which one window cannot estimate.
     expect(frozen.frozen?.C4).toBeUndefined();
@@ -312,7 +311,7 @@ describe('convergence', () => {
 
   it('reports every condition separately', () => {
     const result = evaluateFacetConvergence(convergedLedger(), 'C4', {
-      previousInterval: [0.3, 0.7],
+      previous: { atVersion: 1, hit: 12, interval: [0.3, 0.7], miss: 12, n: 24 },
     });
 
     expect(result.checks.coverage).toBe(true);
@@ -335,7 +334,9 @@ describe('convergence', () => {
 
   it('rejects a facet that lacks coverage or effective count', () => {
     const thin = ledgerOf([ledgerWindow('w-0', [...fill('C4', 'hit', 2)])]);
-    const result = evaluateFacetConvergence(thin, 'C4', { previousInterval: [0.2, 0.8] });
+    const result = evaluateFacetConvergence(thin, 'C4', {
+      previous: { atVersion: 1, hit: 12, interval: [0.2, 0.8], miss: 12, n: 24 },
+    });
 
     expect(result.checks.coverage).toBe(false);
     expect(result.checks.effectiveCount).toBe(false);
@@ -353,7 +354,9 @@ describe('convergence', () => {
       ledgerWindow('w-2', [...fill('C4', 'pending', 6, 4)]),
     ]);
 
-    const result = evaluateFacetConvergence(ledger, 'C4', { previousInterval: [0.3, 0.7] });
+    const result = evaluateFacetConvergence(ledger, 'C4', {
+      previous: { atVersion: 1, hit: 12, interval: [0.3, 0.7], miss: 12, n: 24 },
+    });
     expect(result.checks.pendingRate).toBe(false);
     expect(result.converged).toBe(false);
   });
@@ -376,10 +379,15 @@ describe('freezing', () => {
     const noSecondReading = applyFacetFreezes(ledger, { atVersion: 1, collectedAt });
     expect(noSecondReading.frozen?.C4).toBeUndefined();
 
-    const frozen = applyFacetFreezes(ledger, {
+    const withBaseline: PersonalityEvidenceLedger = {
+      ...ledger,
+      facetIntervals: {
+        C4: { atVersion: 0, hit: 12, interval: [0.3, 0.7], miss: 12, n: 24 },
+      },
+    };
+    const frozen = applyFacetFreezes(withBaseline, {
       atVersion: 1,
       collectedAt,
-      previousIntervalFor: (facet) => (facet === 'C4' ? [0.3, 0.7] : undefined),
     });
 
     expect(frozen.frozen?.C4).toMatchObject({
@@ -464,8 +472,54 @@ describe('freezing', () => {
 
     expect(roundTwo.frozen?.C4).toBeUndefined();
     const convergence = evaluateFacetConvergence(drifted, 'C4', {
-      previousInterval: roundOne.facetIntervals?.C4?.interval,
+      previous: roundOne.facetIntervals?.C4,
     });
     expect(convergence.checks.stability).toBe(false);
+  });
+
+  it('never freezes a facet on carried-over rounds with no new evidence', () => {
+    const stableWindow = (index: number) =>
+      ledgerWindow(`w-${index}`, [
+        ...fill('C4', 'hit', 22, index * 2),
+        ...fill('C4', 'miss', 2, index * 2 + 1),
+      ]);
+    let ledger = applyFacetFreezes(ledgerOf([stableWindow(0), stableWindow(1)]), {
+      atVersion: 1,
+      collectedAt,
+    });
+    expect(ledger.frozen?.C4).toBeUndefined();
+
+    // Carried-over rounds re-run the same freeze pass on the same ledger; the basis never changes.
+    for (let version = 2; version <= 6; version += 1) {
+      ledger = applyFacetFreezes(ledger, { atVersion: version, collectedAt });
+      expect(ledger.frozen?.C4).toBeUndefined();
+    }
+  });
+
+  it('freezes on the next round only after a new window changes the evidence counts', () => {
+    const stableWindow = (index: number) =>
+      ledgerWindow(`w-${index}`, [
+        ...fill('C4', 'hit', 22, index * 2),
+        ...fill('C4', 'miss', 2, index * 2 + 1),
+      ]);
+    let ledger = applyFacetFreezes(ledgerOf([stableWindow(0), stableWindow(1)]), {
+      atVersion: 1,
+      collectedAt,
+    });
+    for (let version = 2; version <= 4; version += 1) {
+      ledger = applyFacetFreezes(ledger, { atVersion: version, collectedAt });
+    }
+    expect(ledger.frozen?.C4).toBeUndefined();
+
+    const withNewWindow: PersonalityEvidenceLedger = {
+      ...ledger,
+      windows: [...ledger.windows, stableWindow(2)],
+    };
+    const roundAfterNewWindow = applyFacetFreezes(withNewWindow, {
+      atVersion: 5,
+      collectedAt,
+    });
+
+    expect(roundAfterNewWindow.frozen?.C4).toMatchObject({ atVersion: 5, n: 72 });
   });
 });

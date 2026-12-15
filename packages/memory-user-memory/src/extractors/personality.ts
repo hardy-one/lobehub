@@ -924,15 +924,20 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       }
     }
 
+    // Rejection records are audit metadata only: they live beside the windows, never inside them,
+    // so they can neither enter a denominator nor read as an `n/a` judgement.
+    const measuredLedger = appendLedgerWindowFailures(ledger, failed);
+    // The summary reports the merged audit record (consecutive failures, first failure, abandoned),
+    // so the service's cursor decision sees the same state the persisted ledger carries.
+    const mergedFailuresById = new Map(
+      (measuredLedger.failures ?? []).map((item) => [item.windowId, item] as const),
+    );
     const summary: PersonalityIndicatorRoundSummary = {
-      failed,
+      failed: failed.map((item) => mergedFailuresById.get(item.windowId) ?? item),
       status: failed.length === 0 ? 'complete' : succeeded > 0 ? 'partial' : 'failed',
       succeeded,
       total: windows.length,
     };
-    // Rejection records are audit metadata only: they live beside the windows, never inside them,
-    // so they can neither enter a denominator nor read as an `n/a` judgement.
-    const measuredLedger = appendLedgerWindowFailures(ledger, failed);
 
     if (succeeded === 0) {
       return {

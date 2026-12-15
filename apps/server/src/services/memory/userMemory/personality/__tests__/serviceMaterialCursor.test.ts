@@ -1,6 +1,12 @@
 // @vitest-environment node
 import type * as MemoryUserMemoryModule from '@lobechat/memory-user-memory';
-import { type MemoryExtractionRuntimeOptions } from '@lobechat/memory-user-memory';
+import {
+  appendLedgerWindow,
+  appendLedgerWindowFailures,
+  emptyPersonalityEvidenceLedger,
+  type MemoryExtractionRuntimeOptions,
+} from '@lobechat/memory-user-memory';
+import type { PersonalityEvidenceLedger } from '@lobechat/types';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -792,5 +798,150 @@ describe('personality material cursor', () => {
       messageIds: ['fw-next-000', 'fw-next-001', 'fw-next-002'],
       recentMessages: expect.stringContaining('第 1 条：我习惯先把边界写清楚再推进。'),
     });
+  });
+
+  it('holds the cursor until a repeatedly failing window is abandoned, then advances and lands new windows', async () => {
+    configMock();
+    const userId = 'cursor-abandoned-window-user';
+    const db = await setupUser(userId);
+    const topicId = 'cursor-abandoned-window-topic';
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'ab-base',
+      startAt: new Date('2026-01-15T08:00:00.000Z'),
+      topicId,
+    });
+    const service = new UserPersonalityExtractionService(db, runtimeForTest);
+    await service.extract(userId, (await collectPersonalityExtractionMaterial(db, userId))!);
+    const firstWatermark = await readStoredMaterial(db, userId);
+
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'ab-next',
+      startAt: new Date('2026-01-16T08:00:00.000Z'),
+      topicId,
+    });
+    let failedRounds = 0;
+    extractorHandler = async (options) => {
+      const previousLedger = (options as { previousLedger?: null | PersonalityEvidenceLedger })
+        ?.previousLedger;
+      failedRounds += 1;
+      const failure = {
+        attempts: 1,
+        collectedAt: `2026-01-16T08:0${failedRounds}:00.000Z`,
+        duplicateIndicators: [],
+        kind: 'indicator-coverage' as const,
+        missingIndicators: ['C4-a'],
+        reason: `window answered only 99 of 100 indicators (round ${failedRounds})`,
+        unknownIndicators: [],
+        windowId: 'w-failed',
+      };
+      const ledger = appendLedgerWindowFailures(
+        previousLedger ?? emptyPersonalityEvidenceLedger(),
+        [failure],
+      );
+      const merged = ledger.failures?.find((item) => item.windowId === 'w-failed');
+      return outcomeOf({
+        document: documentWithFacetScore(60 + failedRounds),
+        indicatorWindows: {
+          failed: merged ? [merged] : [failure],
+          status: 'partial',
+          succeeded: 1,
+          total: 2,
+        },
+        ledger,
+      });
+    };
+
+    // ① under the limit: cursor stays on the batch so the next round reads the same messages.
+    const materialOne = (await collectPersonalityExtractionMaterial(db, userId))!;
+    expect(materialOne.messageIds).toEqual(['ab-next-000', 'ab-next-001', 'ab-next-002']);
+    await expect(service.extract(userId, materialOne)).resolves.toMatchObject({
+      status: 'persisted',
+      version: 2,
+    });
+    expect(await readStoredMaterial(db, userId)).toEqual(firstWatermark);
+    const firstFailure = (await readProfile(db, userId))?.metadata?.evidenceLedger?.failures?.[0];
+    expect(firstFailure).toMatchObject({ consecutiveFailures: 1 });
+    expect(firstFailure?.abandoned).toBeUndefined();
+
+    const materialTwo = (await collectPersonalityExtractionMaterial(db, userId))!;
+    await service.extract(userId, materialTwo);
+    expect(await readStoredMaterial(db, userId)).toEqual(firstWatermark);
+    const secondFailure = (await readProfile(db, userId))?.metadata?.evidenceLedger?.failures?.[0];
+    expect(secondFailure).toMatchObject({ consecutiveFailures: 2 });
+    expect(secondFailure?.abandoned).toBeUndefined();
+
+    // ② at the limit: the record is marked abandoned and no longer blocks the cursor.
+    const materialThree = (await collectPersonalityExtractionMaterial(db, userId))!;
+    await service.extract(userId, materialThree);
+    const profileAfterAbandon = await readProfile(db, userId);
+    expect(profileAfterAbandon?.metadata?.evidenceLedger?.failures?.[0]).toMatchObject({
+      abandoned: true,
+      consecutiveFailures: 3,
+      firstFailedAt: '2026-01-16T08:01:00.000Z',
+      missingIndicators: ['C4-a'],
+      windowId: 'w-failed',
+    });
+    expect(profileAfterAbandon?.metadata?.evidenceLedger?.failures?.[0]?.abandonedReason).toContain(
+      '3 consecutive failed round',
+    );
+    expect(await readStoredMaterial(db, userId)).toMatchObject({ cursorId: 'ab-next-002' });
+
+    // ③ new material after abandonment is collected normally and its window lands in the ledger.
+    await insertConversation(db, userId, {
+      count: 3,
+      idPrefix: 'ab-later',
+      startAt: new Date('2026-01-17T08:00:00.000Z'),
+      topicId,
+    });
+    extractorHandler = async (options) => {
+      const previousLedger = (options as { previousLedger?: null | PersonalityEvidenceLedger })
+        ?.previousLedger;
+      const [newWindow] = [
+        {
+          collectedAt: '2026-01-17T08:05:00.000Z',
+          entries: [
+            {
+              code: 'n/a' as const,
+              collectedAt: '2026-01-17T08:05:00.000Z',
+              facet: 'C4' as const,
+              indicatorId: 'C4-a',
+              indicatorSetVersion: 'bigfive-1',
+              polarity: null,
+              windowId: 'w-later',
+            },
+          ],
+          firstMessageId: 'ab-later-000',
+          indicatorSetVersion: 'bigfive-1',
+          lastMessageId: 'ab-later-002',
+          messageIds: ['ab-later-000', 'ab-later-001', 'ab-later-002'],
+          sourceIds: [topicId],
+          windowId: 'w-later',
+        },
+      ];
+      const ledger = appendLedgerWindow(
+        previousLedger ?? emptyPersonalityEvidenceLedger(),
+        newWindow!,
+      );
+      return outcomeOf({
+        document: documentWithFacetScore(70),
+        indicatorWindows: { failed: [], status: 'complete', succeeded: 1, total: 1 },
+        ledger,
+      });
+    };
+    const materialFour = (await collectPersonalityExtractionMaterial(db, userId))!;
+    expect(materialFour.messageIds).toEqual(['ab-later-000', 'ab-later-001', 'ab-later-002']);
+    await expect(service.extract(userId, materialFour)).resolves.toMatchObject({
+      status: 'persisted',
+    });
+    const finalProfile = await readProfile(db, userId);
+    expect(finalProfile?.metadata?.evidenceLedger?.windows.map((item) => item.windowId)).toContain(
+      'w-later',
+    );
+    expect(finalProfile?.metadata?.evidenceLedger?.failures).toEqual([
+      expect.objectContaining({ abandoned: true, windowId: 'w-failed' }),
+    ]);
+    expect(await readStoredMaterial(db, userId)).toMatchObject({ cursorId: 'ab-later-002' });
   });
 });

@@ -38,6 +38,13 @@ export const PERSONALITY_LEDGER_WINDOW_LIMIT = 12;
  * records exist for audit, not as a growing log.
  */
 export const PERSONALITY_LEDGER_FAILURE_LIMIT = 12;
+
+/**
+ * How many consecutive rounds one window may fail before it is abandoned. Without this bound a
+ * window the model keeps missing an indicator for would hold the material cursor forever; once
+ * abandoned it stops blocking the cursor while its audit record is kept.
+ */
+export const PERSONALITY_LEDGER_FAILURE_ABANDON_LIMIT = 3;
 /**
  * The four judgement values. There is no fifth and no numeric form of them:
  *
@@ -149,12 +156,20 @@ export type PersonalityLedgerWindowFailureKind =
  * instead of disappearing with the run that hit it.
  */
 export interface PersonalityLedgerWindowFailure {
+  /** Set once the window was abandoned; it no longer blocks the material cursor. */
+  abandoned?: boolean;
+  /** Why the window was abandoned; kept for audit alongside the original reason. */
+  abandonedReason?: string;
   /** Model answers spent on this window before it was given up. */
   attempts: number;
   /** When the window was given up, ISO 8601. */
   collectedAt: string;
+  /** How many consecutive rounds this window has failed, starting at 1. */
+  consecutiveFailures?: number;
   /** Indicator ids the answer named more than once. */
   duplicateIndicators: string[];
+  /** When this window first failed, ISO 8601; unchanged by later failures. */
+  firstFailedAt?: string;
   kind: PersonalityLedgerWindowFailureKind;
   /** Indicator ids the answer never named; empty when the whole answer was unusable. */
   missingIndicators: string[];
@@ -172,6 +187,13 @@ export interface PersonalityLedgerRollupEntry {
   miss: number;
   nA: number;
   pending: number;
+}
+
+/** One folded window's per-indicator contribution, kept so a re-judgement can subtract it. */
+export interface PersonalityLedgerRolledWindow {
+  collectedAt: string;
+  /** One record per judgement the window contributed to `rollup`. */
+  entries: Array<{ code: PersonalityIndicatorCode; indicatorId: string }>;
 }
 
 /**
@@ -205,10 +227,18 @@ export interface PersonalityFrozenFacet {
 export interface PersonalityFacetIntervalRecord {
   /** Revision whose round derived this interval. */
   atVersion: number;
+  /** `hit` count at that round; part of the evidence basis `stability` compares. */
+  hit?: number;
   /** `[low, high]` of the posterior interval derived at that round. */
   interval: [number, number];
+  /** `miss` count at that round; part of the evidence basis `stability` compares. */
+  miss?: number;
   /** Effective decisions (`hit + miss`) at that round. */
   n: number;
+  /** `n/a` count at that round; an unchanged basis means no new evidence. */
+  nA?: number;
+  /** `pending` count at that round; an unchanged basis means no new evidence. */
+  pending?: number;
 }
 /**
  * The evidence ledger, persisted as `metadata.evidenceLedger`.
@@ -237,6 +267,12 @@ export interface PersonalityEvidenceLedger {
    * indicator, no code and no window, so converting them would be inventing evidence.
    */
   legacyConsumedMessages?: string[];
+  /**
+   * Per-window contributions already folded into `rollup`, keyed by windowId. Re-judging a folded
+   * window subtracts its old contribution before the new judgement lands, so one
+   * `(windowId, indicatorId)` pair is counted once no matter how often it is re-judged.
+   */
+  rolledWindows?: Record<string, PersonalityLedgerRolledWindow>;
   rollup: Record<string, PersonalityLedgerRollupEntry>;
   version: number;
   windows: PersonalityLedgerWindow[];

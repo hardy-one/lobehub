@@ -6,6 +6,7 @@ import type {
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
+import { deriveFacetObservation } from './derive';
 import { PERSONALITY_INDICATOR_IDS } from './indicators';
 import type { PersonalityIndicatorJudgementDraft } from './ledger';
 import {
@@ -349,6 +350,41 @@ describe('ledger storage', () => {
     expect(twice.windows).toHaveLength(1);
   });
 
+  it('re-judging a folded window replaces its rollup contribution without double counting', () => {
+    const at = ['2026-12-06T09:00:00.000Z', '2026-12-07T09:00:00.000Z', '2026-12-08T09:00:00.000Z'];
+    let ledger: PersonalityEvidenceLedger = emptyPersonalityEvidenceLedger();
+    for (const collected of at) {
+      ledger = appendLedgerWindow(ledger, ledgerWindowAt(collected), { windowLimit: 2 });
+    }
+    const before = deriveFacetObservation(ledger, 'C4');
+    expect(ledger.windows).toHaveLength(2);
+    expect(ledger.rollup['C4-a']).toMatchObject({ hit: 1, miss: 0 });
+
+    const rejudged: PersonalityLedgerWindow = {
+      ...ledgerWindowAt(at[0]!),
+      entries: ledgerWindowAt(at[0]!).entries.map((entry) => ({
+        ...entry,
+        code: 'miss',
+        polarity: 'counter',
+      })),
+    };
+    const afterOnce = appendLedgerWindow(ledger, rejudged, { windowLimit: 2 });
+    const afterTwice = appendLedgerWindow(afterOnce, rejudged, { windowLimit: 2 });
+
+    // The folded window's old hit was subtracted before its miss landed, and stays single-counted.
+    expect(ledger.rollup['C4-a']).toMatchObject({ hit: 1, miss: 0 });
+    expect(afterOnce.rollup['C4-a']).toMatchObject({ hit: 0, miss: 1 });
+    expect(afterTwice.rollup['C4-a']).toMatchObject({ hit: 0, miss: 1 });
+    expect(deriveFacetObservation(afterOnce, 'C4')).toMatchObject({
+      hit: before.hit - 4,
+      miss: before.miss + 4,
+      n: before.n,
+    });
+    expect(deriveFacetObservation(afterTwice, 'C4')).toEqual(
+      deriveFacetObservation(afterOnce, 'C4'),
+    );
+  });
+
   it('reads a stored ledger defensively', () => {
     const stored = {
       indicatorSetVersion: 'bigfive-1',
@@ -475,6 +511,49 @@ describe('rejected windows', () => {
     expect(landed.windows).toHaveLength(1);
   });
 
+  it('counts consecutive failures, abandons at the limit and keeps the audit record', () => {
+    const at = (day: number) => failure('w-2', { collectedAt: `2026-12-0${day}T09:00:00.000Z` });
+
+    const first = appendLedgerWindowFailures(emptyPersonalityEvidenceLedger(), [at(1)]);
+    expect(first.failures?.[0]).toMatchObject({
+      consecutiveFailures: 1,
+      firstFailedAt: '2026-12-01T09:00:00.000Z',
+    });
+    expect(first.failures?.[0]?.abandoned).toBeUndefined();
+
+    const second = appendLedgerWindowFailures(first, [at(2)]);
+    expect(second.failures?.[0]).toMatchObject({
+      consecutiveFailures: 2,
+      firstFailedAt: '2026-12-01T09:00:00.000Z',
+    });
+    expect(second.failures?.[0]?.abandoned).toBeUndefined();
+
+    const third = appendLedgerWindowFailures(second, [at(3)]);
+    expect(third.failures?.[0]).toMatchObject({
+      abandoned: true,
+      consecutiveFailures: 3,
+      firstFailedAt: '2026-12-01T09:00:00.000Z',
+    });
+    expect(third.failures?.[0]?.abandonedReason).toContain('3 consecutive failed round');
+    expect(third.failures?.[0]?.missingIndicators).toEqual(['N3-c']);
+
+    // The abandoned record stays put when a later window lands.
+    const landed = appendLedgerWindow(
+      third,
+      buildLedgerWindow({
+        collectedAt: '2026-12-04T09:00:00.000Z',
+        drafts: fullDrafts(),
+        window: windowOf({ windowId: 'w-3' }),
+      }),
+    );
+    expect(landed.windows.map((item) => item.windowId)).toEqual(['w-3']);
+    expect(landed.failures?.[0]).toMatchObject({
+      abandoned: true,
+      consecutiveFailures: 3,
+      windowId: 'w-2',
+    });
+  });
+
   it('bounds the rejection records the same way as the windows', () => {
     const ledger = appendLedgerWindowFailures(
       emptyPersonalityEvidenceLedger(),
@@ -508,7 +587,9 @@ describe('rejected windows', () => {
       {
         attempts: 2,
         collectedAt,
+        consecutiveFailures: 1,
         duplicateIndicators: ['C4-a'],
+        firstFailedAt: collectedAt,
         kind: 'judgement-rejected',
         missingIndicators: [],
         reason: failure('w-2').reason,

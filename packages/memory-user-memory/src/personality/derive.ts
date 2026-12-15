@@ -2,6 +2,7 @@ import type {
   PersonalityBigFiveFacet,
   PersonalityCoverageLevel,
   PersonalityEvidenceLedger,
+  PersonalityFacetIntervalRecord,
   PersonalityFacetObservation,
   PersonalityFacetTier,
   PersonalityFrozenFacet,
@@ -422,17 +423,41 @@ export const intervalOverlapRatio = (first: [number, number], second: [number, n
 };
 
 /**
+ * Whether the evidence behind a facet actually changed since the previous baseline. A carried-over
+ * round writes the same counts again; without this check the interval would overlap itself at 1.0
+ * and a single measurement would satisfy `stability` just by being run twice.
+ */
+const hasEvidenceChanged = (
+  previous: PersonalityFacetIntervalRecord,
+  observation: PersonalityFacetObservation,
+): boolean => {
+  if (previous.hit === undefined || previous.miss === undefined) {
+    return previous.n !== observation.n;
+  }
+
+  return (
+    previous.hit !== observation.hit ||
+    previous.miss !== observation.miss ||
+    previous.n !== observation.n ||
+    (previous.nA !== undefined && previous.nA !== observation.nA) ||
+    (previous.pending !== undefined && previous.pending !== observation.pending)
+  );
+};
+
+/**
  * Applies §7.1 to one facet.
  *
- * `previousInterval` is the interval derived from the previous persisted round (`facetIntervals` in
- * the ledger), not the frozen reading: a frozen facet skips this check entirely, and an unfrozen one
- * has no freeze record. Without a previous round, condition 4 cannot be satisfied — one measurement
- * is not enough to call a facet stable.
+ * `previous` is the baseline derived from the previous persisted round (`facetIntervals` in the
+ * ledger), not the frozen reading: a frozen facet skips this check entirely, and an unfrozen one
+ * has no freeze record. `stability` also requires the evidence basis to differ from that baseline:
+ * a carried-over round with no new evidence must not compare an interval with itself. Without a
+ * previous round, condition 4 cannot be satisfied — one measurement is not enough to call a facet
+ * stable.
  */
 export const evaluateFacetConvergence = (
   ledger: null | undefined | PersonalityEvidenceLedger,
   facet: PersonalityBigFiveFacet,
-  options: { previousInterval?: [number, number] } = {},
+  options: { previous?: PersonalityFacetIntervalRecord } = {},
 ): PersonalityConvergenceResult => {
   const reading = deriveFacetReading(ledger, facet);
   const { observation, interval, pendingRate } = reading;
@@ -451,8 +476,9 @@ export const evaluateFacetConvergence = (
     spread:
       consistency.spread === null ? false : consistency.spread <= PERSONALITY_CONVERGENCE.maxSpread,
     stability:
-      options.previousInterval !== undefined &&
-      intervalOverlapRatio(options.previousInterval, interval) >=
+      options.previous !== undefined &&
+      hasEvidenceChanged(options.previous, observation) &&
+      intervalOverlapRatio(options.previous.interval, interval) >=
         PERSONALITY_CONVERGENCE.minOverlapRatio,
   };
 
@@ -479,7 +505,6 @@ export const applyFacetFreezes = (
   params: {
     atVersion: number;
     collectedAt: string;
-    previousIntervalFor?: (facet: PersonalityBigFiveFacet) => [number, number] | undefined;
     reopenMargin?: number;
   },
 ): PersonalityEvidenceLedger => {
@@ -492,15 +517,19 @@ export const applyFacetFreezes = (
   for (const facet of PERSONALITY_BIG_FIVE_FACETS) {
     const reading = deriveFacetReading(ledger, facet);
     const current = frozen[facet];
-    const previousInterval =
-      params.previousIntervalFor?.(facet) ?? ledger.facetIntervals?.[facet]?.interval;
+    const previous = ledger.facetIntervals?.[facet];
 
-    // Record this round's derived interval so the next round can compare against it. The baseline is
-    // read above, from the ledger this round started with, never from the value written here.
+    // Record this round's derived interval plus the evidence basis so the next round can tell a
+    // real new measurement from a carried-over round with the same ledger. The baseline is read
+    // above, from the ledger this round started with, never from the value written here.
     facetIntervals[facet] = {
       atVersion: params.atVersion,
+      hit: reading.observation.hit,
       interval: reading.interval,
+      miss: reading.observation.miss,
       n: reading.observation.n,
+      nA: reading.observation.nA,
+      pending: reading.observation.pending,
     };
 
     if (current && !current.revisedAt) {
@@ -518,9 +547,7 @@ export const applyFacetFreezes = (
       continue;
     }
 
-    const convergence = evaluateFacetConvergence(ledger, facet, {
-      previousInterval,
-    });
+    const convergence = evaluateFacetConvergence(ledger, facet, { previous });
     if (!convergence.converged) continue;
 
     frozen[facet] = {

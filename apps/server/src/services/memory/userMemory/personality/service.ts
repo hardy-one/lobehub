@@ -324,16 +324,26 @@ export class UserPersonalityExtractionService {
     // degrade once instead of freezing.
     //
     // A rejected indicator window is different: its text was never judged, so advancing past it
-    // would drop that evidence for good. The cursor therefore never crosses a failed window; the
-    // next round reads the same batch again and judges the window that failed.
+    // would drop that evidence for good. The cursor therefore holds for an active failed window and
+    // the next round reads the same batch again. A window that keeps failing is bounded: once its
+    // audit record is marked `abandoned` (consecutive failures reached the limit), it no longer
+    // blocks the cursor, so one unjudgeable window cannot pin the batch forever.
     //
     // Every other round writes nothing at all (below the floor, below the dimension floor, switched
     // off, losing the version race), so its cursor stays wherever the last write left it.
     const measuredBothHalves =
       outcome.sources.bigFive === 'fresh' && outcome.sources.mbti === 'fresh';
-    const hasFailedWindows = outcome.indicatorWindows.failed.length > 0;
+    const ledgerFailuresById = new Map(
+      (outcome.ledger.failures ?? []).map((item) => [item.windowId, item] as const),
+    );
+    const hasActiveFailedWindows =
+      (outcome.ledger.failures ?? []).some((item) => !item.abandoned) ||
+      outcome.indicatorWindows.failed.some((item) => {
+        const recorded = ledgerFailuresById.get(item.windowId);
+        return recorded ? !recorded.abandoned : !item.abandoned;
+      });
     const material =
-      !hasFailedWindows && (measuredBothHalves || unchanged)
+      !hasActiveFailedWindows && (measuredBothHalves || unchanged)
         ? resolveRoundCursor(input, roundStartedAt)
         : readPersonalityMaterialWatermark(previous?.metadata?.material);
 

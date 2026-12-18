@@ -26,6 +26,7 @@ is installed globally.
 | buf | `v1.76.0` | `go install` |
 | protoc-gen-go | `v1.36.12` | `go install` |
 | protoc-gen-go-grpc | `v1.6.2` | `go install` |
+| protoc-gen-connect-go | `v1.21.1` | `go install` |
 | sqlc | `v1.31.1` | `go install` |
 | golangci-lint | `v2.16.0` | `go install` |
 | protoc-gen-prost | `0.5.0` | `cargo install` |
@@ -38,12 +39,13 @@ is installed globally.
 | prost / prost-types / tonic | `0.14` (locked in `workers/Cargo.lock`) | Cargo |
 | google.golang.org/grpc | `v1.86.0` (locked in `go.sum`) | Go modules |
 | google.golang.org/protobuf | `v1.36.12` | Go modules |
+| connectrpc.com/connect | `v1.21.1` (locked in `go.sum`) | Go modules |
 
 ## Commands
 
 ```bash
 make bootstrap    # install pinned Go/Rust/npm toolchain into .tools/ and tools/ts/node_modules
-make gen          # buf generate (gen/go, gen/rust, gen/ts) + sqlc generate
+make gen          # buf generate (gen/go with ConnectRPC stubs, gen/rust, gen/ts) + sqlc generate
 make gen-check    # run make gen and fail if generated dirs differ from git
 make sqlc         # sqlc generate
 make lint         # golangci-lint (depguard) + cargo fmt/clippy + buf lint/breaking + sqlc compile/vet/diff
@@ -93,8 +95,10 @@ on `PATH` automatically; binaries land in `dist/native/` (git-ignored).
    `protoc-gen-connect-es` currently publishes 1.7.0 as latest and requires
    protobuf-es `^1.10.0`; upgrade to v2 can happen when the plugin chain supports it.
 6. `gen/ts` contains `common_pb.ts` and per-domain `*_connect.ts` placeholders;
-   empty services emit no message files. `gen/go` includes both protobuf and
-   gRPC stubs; external ConnectRPC Go stubs can be added when contracts get RPCs.
+   empty services emit no message files. `gen/go` includes protobuf, gRPC and
+   ConnectRPC stubs via the locally pinned `protoc-gen-connect-go v1.21.1`
+   (`connectrpc.com/connect v1.21.1` in `go.mod`); ConnectRPC stubs are
+   generated for every proto service alongside Go/gRPC.
 7. `db/schema.sql` and `db/queries/identity/probe.sql` are Layer 0 placeholders
    so `make sqlc` works before N-0.4 lands the full schema snapshot.
 8. buf breaking baseline is a committed descriptor image `proto/buf.baseline.bin`

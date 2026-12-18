@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// ResourcePermissionService is the ConnectRPC contract for the identity
+// bounded context resource permission management (the five
+// `resourcePermission` procedures of the baseline tRPC router and the
+// `/api/v1/*` collaborator endpoints).
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id; resource ids and collaborator target
+// user ids are resource data, not identity.
+service ResourcePermissionService {
+  // Adds or re-grades a batch of active workspace members on one resource.
+  rpc AddCollaborators(AddCollaboratorsRequest) returns (AddCollaboratorsResponse);
+
+  // Reads a resource's visibility, effective general access level, creator and
+  // whether the caller may manage permissions.
+  rpc GetGeneralAccess(GetGeneralAccessRequest) returns (GetGeneralAccessResponse);
+
+  // Lists the member-level collaborator grants of one resource.
+  rpc ListCollaborators(ListCollaboratorsRequest) returns (ListCollaboratorsResponse);
+
+  // Revokes one member's collaborator grant on one resource.
+  rpc RemoveCollaborator(RemoveCollaboratorRequest) returns (RemoveCollaboratorResponse);
+
+  // Sets the workspace-wide general access level on one resource.
+  rpc SetGeneralAccess(SetGeneralAccessRequest) returns (SetGeneralAccessResponse);
+}
+
+// PermissionResourceType mirrors PERMISSION_RESOURCE_TYPES in the baseline
+// database schema (packages/database/src/schemas/resourcePermission.ts).
+enum PermissionResourceType {
+  PERMISSION_RESOURCE_TYPE_UNSPECIFIED = 0;
+  PERMISSION_RESOURCE_TYPE_AGENT = 1;
+  PERMISSION_RESOURCE_TYPE_AGENT_GROUP = 2;
+  PERMISSION_RESOURCE_TYPE_DOCUMENT = 3;
+  PERMISSION_RESOURCE_TYPE_KNOWLEDGE_BASE = 4;
+}
+
+// ResourceAccessLevel mirrors RESOURCE_ACCESS_LEVELS in the baseline schema.
+enum ResourceAccessLevel {
+  RESOURCE_ACCESS_LEVEL_UNSPECIFIED = 0;
+  RESOURCE_ACCESS_LEVEL_VIEW = 1;
+  RESOURCE_ACCESS_LEVEL_USE = 2;
+  RESOURCE_ACCESS_LEVEL_EDIT = 3;
+}
+
+// ResourceVisibility mirrors the baseline public GeneralAccess response
+// visibility (`private` | `public`).
+enum ResourceVisibility {
+  RESOURCE_VISIBILITY_UNSPECIFIED = 0;
+  RESOURCE_VISIBILITY_PRIVATE = 1;
+  RESOURCE_VISIBILITY_PUBLIC = 2;
+}
+
+// LegacyRole mirrors the released clients' two-valued role sent to
+// SetGeneralAccess (`editor` -> edit, `viewer` ->
+// LEGACY_VIEWER_ACCESS_LEVELS[resourceType]).
+enum LegacyRole {
+  LEGACY_ROLE_UNSPECIFIED = 0;
+  LEGACY_ROLE_EDITOR = 1;
+  LEGACY_ROLE_VIEWER = 2;
+}
+
+// UserProfile mirrors the baseline UserProfile response shape. Optional
+// nullable columns preserve SQL NULL; an unset user on Collaborator means the
+// profile row is missing.
+message UserProfile {
+  optional string avatar = 1;
+  optional string email = 2;
+  optional string full_name = 3;
+  string id = 4;
+  optional string username = 5;
+}
+
+// Collaborator mirrors the baseline Collaborator response shape.
+message Collaborator {
+  ResourceAccessLevel access_level = 1;
+  google.protobuf.Timestamp created_at = 2;
+  UserProfile user = 3;
+  string user_id = 4;
+}
+
+message AddCollaboratorsRequest {
+  PermissionResourceType resource_type = 1;
+  string resource_id = 2;
+  ResourceAccessLevel access_level = 3;
+  // Target workspace members to grant; the resource creator is skipped and
+  // duplicates are collapsed by the app layer.
+  repeated string user_ids = 4;
+}
+
+// AddCollaboratorsResponse mirrors the baseline AddedCollaborators shape:
+// the grants as they stand for the requested users after the add.
+message AddCollaboratorsResponse {
+  repeated Collaborator items = 1;
+}
+
+message GetGeneralAccessRequest {
+  PermissionResourceType resource_type = 1;
+  string resource_id = 2;
+}
+
+// GetGeneralAccessResponse mirrors the baseline GeneralAccess response shape.
+message GetGeneralAccessResponse {
+  ResourceAccessLevel access_level = 1;
+  bool can_manage = 2;
+  string creator_id = 3;
+  ResourceVisibility visibility = 4;
+}
+
+message ListCollaboratorsRequest {
+  PermissionResourceType resource_type = 1;
+  string resource_id = 2;
+}
+
+// ListCollaboratorsResponse mirrors the baseline Collaborator[] response,
+// wrapped in an `items` field for the ConnectRPC contract.
+message ListCollaboratorsResponse {
+  repeated Collaborator items = 1;
+}
+
+message RemoveCollaboratorRequest {
+  PermissionResourceType resource_type = 1;
+  string resource_id = 2;
+  // Target member whose grant is revoked.
+  string user_id = 3;
+}
+
+// RemoveCollaboratorResponse mirrors the baseline DeletedResource shape.
+message RemoveCollaboratorResponse {
+  bool deleted = 1;
+  string id = 2;
+}
+
+message SetGeneralAccessRequest {
+  PermissionResourceType resource_type = 1;
+  string resource_id = 2;
+  // Explicit access level; when both are set it wins over role, matching the
+  // baseline `input.accessLevel ?? legacyRole` resolution.
+  optional ResourceAccessLevel access_level = 3;
+  // Deprecated compatibility for released clients. At least one of
+  // access_level or role is required.
+  optional LegacyRole role = 4;
+}
+
+// SetGeneralAccessResponse mirrors the baseline GeneralAccess response shape.
+message SetGeneralAccessResponse {
+  ResourceAccessLevel access_level = 1;
+  bool can_manage = 2;
+  string creator_id = 3;
+  ResourceVisibility visibility = 4;
+}

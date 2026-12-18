@@ -10,6 +10,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +21,3283 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// DocumentFormat selects a lobe-parse input format.
+type DocumentFormat int32
+
+const (
+	DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED DocumentFormat = 0
+	DocumentFormat_DOCUMENT_FORMAT_PDF         DocumentFormat = 1
+	DocumentFormat_DOCUMENT_FORMAT_DOCX        DocumentFormat = 2
+	DocumentFormat_DOCUMENT_FORMAT_XLSX        DocumentFormat = 3
+	DocumentFormat_DOCUMENT_FORMAT_PPTX        DocumentFormat = 4
+	DocumentFormat_DOCUMENT_FORMAT_EPUB        DocumentFormat = 5
+	DocumentFormat_DOCUMENT_FORMAT_HTML        DocumentFormat = 6
+	DocumentFormat_DOCUMENT_FORMAT_MARKDOWN    DocumentFormat = 7
+	DocumentFormat_DOCUMENT_FORMAT_TEXT        DocumentFormat = 8
+)
+
+// Enum value maps for DocumentFormat.
+var (
+	DocumentFormat_name = map[int32]string{
+		0: "DOCUMENT_FORMAT_UNSPECIFIED",
+		1: "DOCUMENT_FORMAT_PDF",
+		2: "DOCUMENT_FORMAT_DOCX",
+		3: "DOCUMENT_FORMAT_XLSX",
+		4: "DOCUMENT_FORMAT_PPTX",
+		5: "DOCUMENT_FORMAT_EPUB",
+		6: "DOCUMENT_FORMAT_HTML",
+		7: "DOCUMENT_FORMAT_MARKDOWN",
+		8: "DOCUMENT_FORMAT_TEXT",
+	}
+	DocumentFormat_value = map[string]int32{
+		"DOCUMENT_FORMAT_UNSPECIFIED": 0,
+		"DOCUMENT_FORMAT_PDF":         1,
+		"DOCUMENT_FORMAT_DOCX":        2,
+		"DOCUMENT_FORMAT_XLSX":        3,
+		"DOCUMENT_FORMAT_PPTX":        4,
+		"DOCUMENT_FORMAT_EPUB":        5,
+		"DOCUMENT_FORMAT_HTML":        6,
+		"DOCUMENT_FORMAT_MARKDOWN":    7,
+		"DOCUMENT_FORMAT_TEXT":        8,
+	}
+)
+
+func (x DocumentFormat) Enum() *DocumentFormat {
+	p := new(DocumentFormat)
+	*p = x
+	return p
+}
+
+func (x DocumentFormat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DocumentFormat) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_internal_v1_worker_proto_enumTypes[0].Descriptor()
+}
+
+func (DocumentFormat) Type() protoreflect.EnumType {
+	return &file_lobehub_internal_v1_worker_proto_enumTypes[0]
+}
+
+func (x DocumentFormat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DocumentFormat.Descriptor instead.
+func (DocumentFormat) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{0}
+}
+
+// TokenEncoding identifies the tiktoken encoding used for a base count.
+type TokenEncoding int32
+
+const (
+	TokenEncoding_TOKEN_ENCODING_UNSPECIFIED TokenEncoding = 0
+	TokenEncoding_TOKEN_ENCODING_O200K_BASE  TokenEncoding = 1
+	TokenEncoding_TOKEN_ENCODING_CL100K_BASE TokenEncoding = 2
+)
+
+// Enum value maps for TokenEncoding.
+var (
+	TokenEncoding_name = map[int32]string{
+		0: "TOKEN_ENCODING_UNSPECIFIED",
+		1: "TOKEN_ENCODING_O200K_BASE",
+		2: "TOKEN_ENCODING_CL100K_BASE",
+	}
+	TokenEncoding_value = map[string]int32{
+		"TOKEN_ENCODING_UNSPECIFIED": 0,
+		"TOKEN_ENCODING_O200K_BASE":  1,
+		"TOKEN_ENCODING_CL100K_BASE": 2,
+	}
+)
+
+func (x TokenEncoding) Enum() *TokenEncoding {
+	p := new(TokenEncoding)
+	*p = x
+	return p
+}
+
+func (x TokenEncoding) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TokenEncoding) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_internal_v1_worker_proto_enumTypes[1].Descriptor()
+}
+
+func (TokenEncoding) Type() protoreflect.EnumType {
+	return &file_lobehub_internal_v1_worker_proto_enumTypes[1]
+}
+
+func (x TokenEncoding) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TokenEncoding.Descriptor instead.
+func (TokenEncoding) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{1}
+}
+
+// TokenAccuracy states whether a token count is exact or calibrated.
+type TokenAccuracy int32
+
+const (
+	TokenAccuracy_TOKEN_ACCURACY_UNSPECIFIED TokenAccuracy = 0
+	TokenAccuracy_TOKEN_ACCURACY_EXACT       TokenAccuracy = 1
+	TokenAccuracy_TOKEN_ACCURACY_ESTIMATED   TokenAccuracy = 2
+)
+
+// Enum value maps for TokenAccuracy.
+var (
+	TokenAccuracy_name = map[int32]string{
+		0: "TOKEN_ACCURACY_UNSPECIFIED",
+		1: "TOKEN_ACCURACY_EXACT",
+		2: "TOKEN_ACCURACY_ESTIMATED",
+	}
+	TokenAccuracy_value = map[string]int32{
+		"TOKEN_ACCURACY_UNSPECIFIED": 0,
+		"TOKEN_ACCURACY_EXACT":       1,
+		"TOKEN_ACCURACY_ESTIMATED":   2,
+	}
+)
+
+func (x TokenAccuracy) Enum() *TokenAccuracy {
+	p := new(TokenAccuracy)
+	*p = x
+	return p
+}
+
+func (x TokenAccuracy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TokenAccuracy) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_internal_v1_worker_proto_enumTypes[2].Descriptor()
+}
+
+func (TokenAccuracy) Type() protoreflect.EnumType {
+	return &file_lobehub_internal_v1_worker_proto_enumTypes[2]
+}
+
+func (x TokenAccuracy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TokenAccuracy.Descriptor instead.
+func (TokenAccuracy) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{2}
+}
+
+// ImageFormat selects a lobe-media image container.
+type ImageFormat int32
+
+const (
+	ImageFormat_IMAGE_FORMAT_UNSPECIFIED ImageFormat = 0
+	ImageFormat_IMAGE_FORMAT_PNG         ImageFormat = 1
+	ImageFormat_IMAGE_FORMAT_JPEG        ImageFormat = 2
+	ImageFormat_IMAGE_FORMAT_WEBP        ImageFormat = 3
+	ImageFormat_IMAGE_FORMAT_GIF         ImageFormat = 4
+)
+
+// Enum value maps for ImageFormat.
+var (
+	ImageFormat_name = map[int32]string{
+		0: "IMAGE_FORMAT_UNSPECIFIED",
+		1: "IMAGE_FORMAT_PNG",
+		2: "IMAGE_FORMAT_JPEG",
+		3: "IMAGE_FORMAT_WEBP",
+		4: "IMAGE_FORMAT_GIF",
+	}
+	ImageFormat_value = map[string]int32{
+		"IMAGE_FORMAT_UNSPECIFIED": 0,
+		"IMAGE_FORMAT_PNG":         1,
+		"IMAGE_FORMAT_JPEG":        2,
+		"IMAGE_FORMAT_WEBP":        3,
+		"IMAGE_FORMAT_GIF":         4,
+	}
+)
+
+func (x ImageFormat) Enum() *ImageFormat {
+	p := new(ImageFormat)
+	*p = x
+	return p
+}
+
+func (x ImageFormat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ImageFormat) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_internal_v1_worker_proto_enumTypes[3].Descriptor()
+}
+
+func (ImageFormat) Type() protoreflect.EnumType {
+	return &file_lobehub_internal_v1_worker_proto_enumTypes[3]
+}
+
+func (x ImageFormat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ImageFormat.Descriptor instead.
+func (ImageFormat) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{3}
+}
+
+// ContainerFormat selects an ffmpeg output container.
+type ContainerFormat int32
+
+const (
+	ContainerFormat_CONTAINER_FORMAT_UNSPECIFIED ContainerFormat = 0
+	ContainerFormat_CONTAINER_FORMAT_WEBM        ContainerFormat = 1
+	ContainerFormat_CONTAINER_FORMAT_MP4         ContainerFormat = 2
+	ContainerFormat_CONTAINER_FORMAT_MP3         ContainerFormat = 3
+	ContainerFormat_CONTAINER_FORMAT_WAV         ContainerFormat = 4
+)
+
+// Enum value maps for ContainerFormat.
+var (
+	ContainerFormat_name = map[int32]string{
+		0: "CONTAINER_FORMAT_UNSPECIFIED",
+		1: "CONTAINER_FORMAT_WEBM",
+		2: "CONTAINER_FORMAT_MP4",
+		3: "CONTAINER_FORMAT_MP3",
+		4: "CONTAINER_FORMAT_WAV",
+	}
+	ContainerFormat_value = map[string]int32{
+		"CONTAINER_FORMAT_UNSPECIFIED": 0,
+		"CONTAINER_FORMAT_WEBM":        1,
+		"CONTAINER_FORMAT_MP4":         2,
+		"CONTAINER_FORMAT_MP3":         3,
+		"CONTAINER_FORMAT_WAV":         4,
+	}
+)
+
+func (x ContainerFormat) Enum() *ContainerFormat {
+	p := new(ContainerFormat)
+	*p = x
+	return p
+}
+
+func (x ContainerFormat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContainerFormat) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_internal_v1_worker_proto_enumTypes[4].Descriptor()
+}
+
+func (ContainerFormat) Type() protoreflect.EnumType {
+	return &file_lobehub_internal_v1_worker_proto_enumTypes[4]
+}
+
+func (x ContainerFormat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContainerFormat.Descriptor instead.
+func (ContainerFormat) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{4}
+}
+
+// RequestOptions carries per-request execution controls shared by all RPCs.
+type RequestOptions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Request timeout in milliseconds. 0/absent uses the server default; values
+	// above the server cap are clamped to the cap.
+	TimeoutMs     *uint64 `protobuf:"varint,1,opt,name=timeout_ms,json=timeoutMs,proto3,oneof" json:"timeout_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestOptions) Reset() {
+	*x = RequestOptions{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestOptions) ProtoMessage() {}
+
+func (x *RequestOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestOptions.ProtoReflect.Descriptor instead.
+func (*RequestOptions) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RequestOptions) GetTimeoutMs() uint64 {
+	if x != nil && x.TimeoutMs != nil {
+		return *x.TimeoutMs
+	}
+	return 0
+}
+
+// ZipLimits overrides the structural budgets for zip-based document formats.
+// Omitted fields fall back to the lobe-parse defaults, capped by the worker's
+// server-side limits.
+type ZipLimits struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxEntries    *uint64                `protobuf:"varint,1,opt,name=max_entries,json=maxEntries,proto3,oneof" json:"max_entries,omitempty"`
+	MaxEntryBytes *uint64                `protobuf:"varint,2,opt,name=max_entry_bytes,json=maxEntryBytes,proto3,oneof" json:"max_entry_bytes,omitempty"`
+	MaxTotalBytes *uint64                `protobuf:"varint,3,opt,name=max_total_bytes,json=maxTotalBytes,proto3,oneof" json:"max_total_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ZipLimits) Reset() {
+	*x = ZipLimits{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ZipLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ZipLimits) ProtoMessage() {}
+
+func (x *ZipLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ZipLimits.ProtoReflect.Descriptor instead.
+func (*ZipLimits) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ZipLimits) GetMaxEntries() uint64 {
+	if x != nil && x.MaxEntries != nil {
+		return *x.MaxEntries
+	}
+	return 0
+}
+
+func (x *ZipLimits) GetMaxEntryBytes() uint64 {
+	if x != nil && x.MaxEntryBytes != nil {
+		return *x.MaxEntryBytes
+	}
+	return 0
+}
+
+func (x *ZipLimits) GetMaxTotalBytes() uint64 {
+	if x != nil && x.MaxTotalBytes != nil {
+		return *x.MaxTotalBytes
+	}
+	return 0
+}
+
+// DocumentParseOptions configures a parse or chunk operation.
+type DocumentParseOptions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Maximum accepted input bytes. 0/absent uses the server input cap.
+	MaxBytes *uint64 `protobuf:"varint,1,opt,name=max_bytes,json=maxBytes,proto3,oneof" json:"max_bytes,omitempty"`
+	// Structural limits for zip-based formats (DOCX/XLSX/PPTX/EPUB).
+	ZipLimits     *ZipLimits `protobuf:"bytes,2,opt,name=zip_limits,json=zipLimits,proto3" json:"zip_limits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentParseOptions) Reset() {
+	*x = DocumentParseOptions{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentParseOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentParseOptions) ProtoMessage() {}
+
+func (x *DocumentParseOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentParseOptions.ProtoReflect.Descriptor instead.
+func (*DocumentParseOptions) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DocumentParseOptions) GetMaxBytes() uint64 {
+	if x != nil && x.MaxBytes != nil {
+		return *x.MaxBytes
+	}
+	return 0
+}
+
+func (x *DocumentParseOptions) GetZipLimits() *ZipLimits {
+	if x != nil {
+		return x.ZipLimits
+	}
+	return nil
+}
+
+// PdfPageLocation identifies a page in a PDF document.
+type PdfPageLocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          uint32                 `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PdfPageLocation) Reset() {
+	*x = PdfPageLocation{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PdfPageLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PdfPageLocation) ProtoMessage() {}
+
+func (x *PdfPageLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PdfPageLocation.ProtoReflect.Descriptor instead.
+func (*PdfPageLocation) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PdfPageLocation) GetPage() uint32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+// XlsxSheetLocation identifies a sheet (and optional row) in a workbook.
+type XlsxSheetLocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Row           *uint32                `protobuf:"varint,2,opt,name=row,proto3,oneof" json:"row,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *XlsxSheetLocation) Reset() {
+	*x = XlsxSheetLocation{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XlsxSheetLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XlsxSheetLocation) ProtoMessage() {}
+
+func (x *XlsxSheetLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XlsxSheetLocation.ProtoReflect.Descriptor instead.
+func (*XlsxSheetLocation) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *XlsxSheetLocation) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *XlsxSheetLocation) GetRow() uint32 {
+	if x != nil && x.Row != nil {
+		return *x.Row
+	}
+	return 0
+}
+
+// PptxSlideLocation identifies a slide in a presentation.
+type PptxSlideLocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slide         uint32                 `protobuf:"varint,1,opt,name=slide,proto3" json:"slide,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PptxSlideLocation) Reset() {
+	*x = PptxSlideLocation{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PptxSlideLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PptxSlideLocation) ProtoMessage() {}
+
+func (x *PptxSlideLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PptxSlideLocation.ProtoReflect.Descriptor instead.
+func (*PptxSlideLocation) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PptxSlideLocation) GetSlide() uint32 {
+	if x != nil {
+		return x.Slide
+	}
+	return 0
+}
+
+// EpubChapterLocation identifies a chapter in an EPUB document.
+type EpubChapterLocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Index         uint32                 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Title         *string                `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EpubChapterLocation) Reset() {
+	*x = EpubChapterLocation{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EpubChapterLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EpubChapterLocation) ProtoMessage() {}
+
+func (x *EpubChapterLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EpubChapterLocation.ProtoReflect.Descriptor instead.
+func (*EpubChapterLocation) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EpubChapterLocation) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *EpubChapterLocation) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+// DocumentLocation is the provenance of a parsed block or chunk. An unset kind
+// corresponds to lobe-parse's Location::None (for example plain text).
+type DocumentLocation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*DocumentLocation_PdfPage
+	//	*DocumentLocation_XlsxSheet
+	//	*DocumentLocation_PptxSlide
+	//	*DocumentLocation_EpubChapter
+	Kind          isDocumentLocation_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentLocation) Reset() {
+	*x = DocumentLocation{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentLocation) ProtoMessage() {}
+
+func (x *DocumentLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentLocation.ProtoReflect.Descriptor instead.
+func (*DocumentLocation) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DocumentLocation) GetKind() isDocumentLocation_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *DocumentLocation) GetPdfPage() *PdfPageLocation {
+	if x != nil {
+		if x, ok := x.Kind.(*DocumentLocation_PdfPage); ok {
+			return x.PdfPage
+		}
+	}
+	return nil
+}
+
+func (x *DocumentLocation) GetXlsxSheet() *XlsxSheetLocation {
+	if x != nil {
+		if x, ok := x.Kind.(*DocumentLocation_XlsxSheet); ok {
+			return x.XlsxSheet
+		}
+	}
+	return nil
+}
+
+func (x *DocumentLocation) GetPptxSlide() *PptxSlideLocation {
+	if x != nil {
+		if x, ok := x.Kind.(*DocumentLocation_PptxSlide); ok {
+			return x.PptxSlide
+		}
+	}
+	return nil
+}
+
+func (x *DocumentLocation) GetEpubChapter() *EpubChapterLocation {
+	if x != nil {
+		if x, ok := x.Kind.(*DocumentLocation_EpubChapter); ok {
+			return x.EpubChapter
+		}
+	}
+	return nil
+}
+
+type isDocumentLocation_Kind interface {
+	isDocumentLocation_Kind()
+}
+
+type DocumentLocation_PdfPage struct {
+	PdfPage *PdfPageLocation `protobuf:"bytes,1,opt,name=pdf_page,json=pdfPage,proto3,oneof"`
+}
+
+type DocumentLocation_XlsxSheet struct {
+	XlsxSheet *XlsxSheetLocation `protobuf:"bytes,2,opt,name=xlsx_sheet,json=xlsxSheet,proto3,oneof"`
+}
+
+type DocumentLocation_PptxSlide struct {
+	PptxSlide *PptxSlideLocation `protobuf:"bytes,3,opt,name=pptx_slide,json=pptxSlide,proto3,oneof"`
+}
+
+type DocumentLocation_EpubChapter struct {
+	EpubChapter *EpubChapterLocation `protobuf:"bytes,4,opt,name=epub_chapter,json=epubChapter,proto3,oneof"`
+}
+
+func (*DocumentLocation_PdfPage) isDocumentLocation_Kind() {}
+
+func (*DocumentLocation_XlsxSheet) isDocumentLocation_Kind() {}
+
+func (*DocumentLocation_PptxSlide) isDocumentLocation_Kind() {}
+
+func (*DocumentLocation_EpubChapter) isDocumentLocation_Kind() {}
+
+// DocumentBlock is one logical, structure-aware block of extracted text.
+type DocumentBlock struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Text        string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	HeadingPath []string               `protobuf:"bytes,2,rep,name=heading_path,json=headingPath,proto3" json:"heading_path,omitempty"`
+	Location    *DocumentLocation      `protobuf:"bytes,3,opt,name=location,proto3" json:"location,omitempty"`
+	// 1-based line number in the source text when available.
+	StartLine     *uint32 `protobuf:"varint,4,opt,name=start_line,json=startLine,proto3,oneof" json:"start_line,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentBlock) Reset() {
+	*x = DocumentBlock{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentBlock) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentBlock) ProtoMessage() {}
+
+func (x *DocumentBlock) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentBlock.ProtoReflect.Descriptor instead.
+func (*DocumentBlock) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DocumentBlock) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *DocumentBlock) GetHeadingPath() []string {
+	if x != nil {
+		return x.HeadingPath
+	}
+	return nil
+}
+
+func (x *DocumentBlock) GetLocation() *DocumentLocation {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *DocumentBlock) GetStartLine() uint32 {
+	if x != nil && x.StartLine != nil {
+		return *x.StartLine
+	}
+	return 0
+}
+
+// DocumentMetadata summarizes a parsed document.
+type DocumentMetadata struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Format        DocumentFormat         `protobuf:"varint,1,opt,name=format,proto3,enum=lobehub.internal.v1.DocumentFormat" json:"format,omitempty"`
+	BlockCount    uint32                 `protobuf:"varint,2,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
+	CharCount     uint64                 `protobuf:"varint,3,opt,name=char_count,json=charCount,proto3" json:"char_count,omitempty"`
+	ByteCount     uint64                 `protobuf:"varint,4,opt,name=byte_count,json=byteCount,proto3" json:"byte_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentMetadata) Reset() {
+	*x = DocumentMetadata{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentMetadata) ProtoMessage() {}
+
+func (x *DocumentMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentMetadata.ProtoReflect.Descriptor instead.
+func (*DocumentMetadata) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DocumentMetadata) GetFormat() DocumentFormat {
+	if x != nil {
+		return x.Format
+	}
+	return DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED
+}
+
+func (x *DocumentMetadata) GetBlockCount() uint32 {
+	if x != nil {
+		return x.BlockCount
+	}
+	return 0
+}
+
+func (x *DocumentMetadata) GetCharCount() uint64 {
+	if x != nil {
+		return x.CharCount
+	}
+	return 0
+}
+
+func (x *DocumentMetadata) GetByteCount() uint64 {
+	if x != nil {
+		return x.ByteCount
+	}
+	return 0
+}
+
+// Document is a parsed document: resolved format, blocks, and computed metadata.
+type Document struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Format        DocumentFormat         `protobuf:"varint,1,opt,name=format,proto3,enum=lobehub.internal.v1.DocumentFormat" json:"format,omitempty"`
+	Blocks        []*DocumentBlock       `protobuf:"bytes,2,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	Metadata      *DocumentMetadata      `protobuf:"bytes,3,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Document) Reset() {
+	*x = Document{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Document) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Document) ProtoMessage() {}
+
+func (x *Document) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Document.ProtoReflect.Descriptor instead.
+func (*Document) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Document) GetFormat() DocumentFormat {
+	if x != nil {
+		return x.Format
+	}
+	return DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED
+}
+
+func (x *Document) GetBlocks() []*DocumentBlock {
+	if x != nil {
+		return x.Blocks
+	}
+	return nil
+}
+
+func (x *Document) GetMetadata() *DocumentMetadata {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+// ParseDocumentRequest asks the worker to parse one document.
+type ParseDocumentRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Content []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	// Optional explicit format. When unset, the format is resolved from
+	// filename; an unsupported or missing format is INVALID_ARGUMENT.
+	Format *DocumentFormat `protobuf:"varint,2,opt,name=format,proto3,enum=lobehub.internal.v1.DocumentFormat,oneof" json:"format,omitempty"`
+	// Optional filename used to infer the format from its extension.
+	Filename       string                `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	ParseOptions   *DocumentParseOptions `protobuf:"bytes,4,opt,name=parse_options,json=parseOptions,proto3" json:"parse_options,omitempty"`
+	RequestOptions *RequestOptions       `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ParseDocumentRequest) Reset() {
+	*x = ParseDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ParseDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ParseDocumentRequest) ProtoMessage() {}
+
+func (x *ParseDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ParseDocumentRequest.ProtoReflect.Descriptor instead.
+func (*ParseDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ParseDocumentRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ParseDocumentRequest) GetFormat() DocumentFormat {
+	if x != nil && x.Format != nil {
+		return *x.Format
+	}
+	return DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED
+}
+
+func (x *ParseDocumentRequest) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *ParseDocumentRequest) GetParseOptions() *DocumentParseOptions {
+	if x != nil {
+		return x.ParseOptions
+	}
+	return nil
+}
+
+func (x *ParseDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ParseDocumentResponse carries the parsed document.
+type ParseDocumentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ParseDocumentResponse) Reset() {
+	*x = ParseDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ParseDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ParseDocumentResponse) ProtoMessage() {}
+
+func (x *ParseDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ParseDocumentResponse.ProtoReflect.Descriptor instead.
+func (*ParseDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ParseDocumentResponse) GetDocument() *Document {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+// ChunkOptions mirrors lobe-parse ChunkOptions. Omitted max_chars and
+// overlap_chars use the crate defaults (800 / 400); min_chars defaults to 0.
+type ChunkOptions struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxChars      *uint32                `protobuf:"varint,1,opt,name=max_chars,json=maxChars,proto3,oneof" json:"max_chars,omitempty"`
+	OverlapChars  *uint32                `protobuf:"varint,2,opt,name=overlap_chars,json=overlapChars,proto3,oneof" json:"overlap_chars,omitempty"`
+	MinChars      *uint32                `protobuf:"varint,3,opt,name=min_chars,json=minChars,proto3,oneof" json:"min_chars,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChunkOptions) Reset() {
+	*x = ChunkOptions{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChunkOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChunkOptions) ProtoMessage() {}
+
+func (x *ChunkOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChunkOptions.ProtoReflect.Descriptor instead.
+func (*ChunkOptions) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ChunkOptions) GetMaxChars() uint32 {
+	if x != nil && x.MaxChars != nil {
+		return *x.MaxChars
+	}
+	return 0
+}
+
+func (x *ChunkOptions) GetOverlapChars() uint32 {
+	if x != nil && x.OverlapChars != nil {
+		return *x.OverlapChars
+	}
+	return 0
+}
+
+func (x *ChunkOptions) GetMinChars() uint32 {
+	if x != nil && x.MinChars != nil {
+		return *x.MinChars
+	}
+	return 0
+}
+
+// DocumentChunk is one structure-aware chunk of a document.
+type DocumentChunk struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Index         uint32                 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	CharCount     uint64                 `protobuf:"varint,3,opt,name=char_count,json=charCount,proto3" json:"char_count,omitempty"`
+	ByteCount     uint64                 `protobuf:"varint,4,opt,name=byte_count,json=byteCount,proto3" json:"byte_count,omitempty"`
+	HeadingPath   []string               `protobuf:"bytes,5,rep,name=heading_path,json=headingPath,proto3" json:"heading_path,omitempty"`
+	Location      *DocumentLocation      `protobuf:"bytes,6,opt,name=location,proto3" json:"location,omitempty"`
+	LineStart     *uint32                `protobuf:"varint,7,opt,name=line_start,json=lineStart,proto3,oneof" json:"line_start,omitempty"`
+	LineEnd       *uint32                `protobuf:"varint,8,opt,name=line_end,json=lineEnd,proto3,oneof" json:"line_end,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentChunk) Reset() {
+	*x = DocumentChunk{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentChunk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentChunk) ProtoMessage() {}
+
+func (x *DocumentChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentChunk.ProtoReflect.Descriptor instead.
+func (*DocumentChunk) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DocumentChunk) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *DocumentChunk) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *DocumentChunk) GetCharCount() uint64 {
+	if x != nil {
+		return x.CharCount
+	}
+	return 0
+}
+
+func (x *DocumentChunk) GetByteCount() uint64 {
+	if x != nil {
+		return x.ByteCount
+	}
+	return 0
+}
+
+func (x *DocumentChunk) GetHeadingPath() []string {
+	if x != nil {
+		return x.HeadingPath
+	}
+	return nil
+}
+
+func (x *DocumentChunk) GetLocation() *DocumentLocation {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *DocumentChunk) GetLineStart() uint32 {
+	if x != nil && x.LineStart != nil {
+		return *x.LineStart
+	}
+	return 0
+}
+
+func (x *DocumentChunk) GetLineEnd() uint32 {
+	if x != nil && x.LineEnd != nil {
+		return *x.LineEnd
+	}
+	return 0
+}
+
+// ChunkMetadata summarizes the chunking result.
+type ChunkMetadata struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Format         DocumentFormat         `protobuf:"varint,1,opt,name=format,proto3,enum=lobehub.internal.v1.DocumentFormat" json:"format,omitempty"`
+	ChunkCount     uint32                 `protobuf:"varint,2,opt,name=chunk_count,json=chunkCount,proto3" json:"chunk_count,omitempty"`
+	TotalCharCount uint64                 `protobuf:"varint,3,opt,name=total_char_count,json=totalCharCount,proto3" json:"total_char_count,omitempty"`
+	TotalByteCount uint64                 `protobuf:"varint,4,opt,name=total_byte_count,json=totalByteCount,proto3" json:"total_byte_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChunkMetadata) Reset() {
+	*x = ChunkMetadata{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChunkMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChunkMetadata) ProtoMessage() {}
+
+func (x *ChunkMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChunkMetadata.ProtoReflect.Descriptor instead.
+func (*ChunkMetadata) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ChunkMetadata) GetFormat() DocumentFormat {
+	if x != nil {
+		return x.Format
+	}
+	return DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED
+}
+
+func (x *ChunkMetadata) GetChunkCount() uint32 {
+	if x != nil {
+		return x.ChunkCount
+	}
+	return 0
+}
+
+func (x *ChunkMetadata) GetTotalCharCount() uint64 {
+	if x != nil {
+		return x.TotalCharCount
+	}
+	return 0
+}
+
+func (x *ChunkMetadata) GetTotalByteCount() uint64 {
+	if x != nil {
+		return x.TotalByteCount
+	}
+	return 0
+}
+
+// ChunkDocumentRequest parses and chunks one document.
+type ChunkDocumentRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Content []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	// Optional explicit format; falls back to filename resolution.
+	Format         *DocumentFormat       `protobuf:"varint,2,opt,name=format,proto3,enum=lobehub.internal.v1.DocumentFormat,oneof" json:"format,omitempty"`
+	Filename       string                `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	ParseOptions   *DocumentParseOptions `protobuf:"bytes,4,opt,name=parse_options,json=parseOptions,proto3" json:"parse_options,omitempty"`
+	ChunkOptions   *ChunkOptions         `protobuf:"bytes,5,opt,name=chunk_options,json=chunkOptions,proto3" json:"chunk_options,omitempty"`
+	RequestOptions *RequestOptions       `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChunkDocumentRequest) Reset() {
+	*x = ChunkDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChunkDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChunkDocumentRequest) ProtoMessage() {}
+
+func (x *ChunkDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChunkDocumentRequest.ProtoReflect.Descriptor instead.
+func (*ChunkDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ChunkDocumentRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ChunkDocumentRequest) GetFormat() DocumentFormat {
+	if x != nil && x.Format != nil {
+		return *x.Format
+	}
+	return DocumentFormat_DOCUMENT_FORMAT_UNSPECIFIED
+}
+
+func (x *ChunkDocumentRequest) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *ChunkDocumentRequest) GetParseOptions() *DocumentParseOptions {
+	if x != nil {
+		return x.ParseOptions
+	}
+	return nil
+}
+
+func (x *ChunkDocumentRequest) GetChunkOptions() *ChunkOptions {
+	if x != nil {
+		return x.ChunkOptions
+	}
+	return nil
+}
+
+func (x *ChunkDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ChunkDocumentResponse carries the produced chunks and summary metadata.
+type ChunkDocumentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Chunks        []*DocumentChunk       `protobuf:"bytes,1,rep,name=chunks,proto3" json:"chunks,omitempty"`
+	Metadata      *ChunkMetadata         `protobuf:"bytes,2,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChunkDocumentResponse) Reset() {
+	*x = ChunkDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChunkDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChunkDocumentResponse) ProtoMessage() {}
+
+func (x *ChunkDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChunkDocumentResponse.ProtoReflect.Descriptor instead.
+func (*ChunkDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ChunkDocumentResponse) GetChunks() []*DocumentChunk {
+	if x != nil {
+		return x.Chunks
+	}
+	return nil
+}
+
+func (x *ChunkDocumentResponse) GetMetadata() *ChunkMetadata {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+// CountTokensRequest counts tokens for every text in texts.
+type CountTokensRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Model name, optionally provider-prefixed (for example `gpt-4o` or
+	// `openai/gpt-4o`). Unknown models return INVALID_ARGUMENT.
+	Model          string          `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	Texts          []string        `protobuf:"bytes,2,rep,name=texts,proto3" json:"texts,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CountTokensRequest) Reset() {
+	*x = CountTokensRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountTokensRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountTokensRequest) ProtoMessage() {}
+
+func (x *CountTokensRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountTokensRequest.ProtoReflect.Descriptor instead.
+func (*CountTokensRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CountTokensRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *CountTokensRequest) GetTexts() []string {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+func (x *CountTokensRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// TokenCount mirrors lobe-token TokenCount.
+type TokenCount struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Tokens           uint64                 `protobuf:"varint,1,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	BaseTokens       uint64                 `protobuf:"varint,2,opt,name=base_tokens,json=baseTokens,proto3" json:"base_tokens,omitempty"`
+	Encoding         TokenEncoding          `protobuf:"varint,3,opt,name=encoding,proto3,enum=lobehub.internal.v1.TokenEncoding" json:"encoding,omitempty"`
+	Accuracy         TokenAccuracy          `protobuf:"varint,4,opt,name=accuracy,proto3,enum=lobehub.internal.v1.TokenAccuracy" json:"accuracy,omitempty"`
+	CalibrationRatio float64                `protobuf:"fixed64,5,opt,name=calibration_ratio,json=calibrationRatio,proto3" json:"calibration_ratio,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TokenCount) Reset() {
+	*x = TokenCount{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TokenCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TokenCount) ProtoMessage() {}
+
+func (x *TokenCount) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TokenCount.ProtoReflect.Descriptor instead.
+func (*TokenCount) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *TokenCount) GetTokens() uint64 {
+	if x != nil {
+		return x.Tokens
+	}
+	return 0
+}
+
+func (x *TokenCount) GetBaseTokens() uint64 {
+	if x != nil {
+		return x.BaseTokens
+	}
+	return 0
+}
+
+func (x *TokenCount) GetEncoding() TokenEncoding {
+	if x != nil {
+		return x.Encoding
+	}
+	return TokenEncoding_TOKEN_ENCODING_UNSPECIFIED
+}
+
+func (x *TokenCount) GetAccuracy() TokenAccuracy {
+	if x != nil {
+		return x.Accuracy
+	}
+	return TokenAccuracy_TOKEN_ACCURACY_UNSPECIFIED
+}
+
+func (x *TokenCount) GetCalibrationRatio() float64 {
+	if x != nil {
+		return x.CalibrationRatio
+	}
+	return 0
+}
+
+// CountTokensResponse returns one count per input text plus totals.
+type CountTokensResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Items           []*TokenCount          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	TotalTokens     uint64                 `protobuf:"varint,2,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	TotalBaseTokens uint64                 `protobuf:"varint,3,opt,name=total_base_tokens,json=totalBaseTokens,proto3" json:"total_base_tokens,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CountTokensResponse) Reset() {
+	*x = CountTokensResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountTokensResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountTokensResponse) ProtoMessage() {}
+
+func (x *CountTokensResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountTokensResponse.ProtoReflect.Descriptor instead.
+func (*CountTokensResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CountTokensResponse) GetItems() []*TokenCount {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *CountTokensResponse) GetTotalTokens() uint64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *CountTokensResponse) GetTotalBaseTokens() uint64 {
+	if x != nil {
+		return x.TotalBaseTokens
+	}
+	return 0
+}
+
+// ProbeImageRequest asks for image header metadata.
+type ProbeImageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProbeImageRequest) Reset() {
+	*x = ProbeImageRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeImageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeImageRequest) ProtoMessage() {}
+
+func (x *ProbeImageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeImageRequest.ProtoReflect.Descriptor instead.
+func (*ProbeImageRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ProbeImageRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ProbeImageRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ProbeImageResponse describes the encoded image header.
+type ProbeImageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Width         uint32                 `protobuf:"varint,1,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,2,opt,name=height,proto3" json:"height,omitempty"`
+	Format        ImageFormat            `protobuf:"varint,3,opt,name=format,proto3,enum=lobehub.internal.v1.ImageFormat" json:"format,omitempty"`
+	MimeType      string                 `protobuf:"bytes,4,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	ByteSize      uint64                 `protobuf:"varint,5,opt,name=byte_size,json=byteSize,proto3" json:"byte_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProbeImageResponse) Reset() {
+	*x = ProbeImageResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeImageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeImageResponse) ProtoMessage() {}
+
+func (x *ProbeImageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeImageResponse.ProtoReflect.Descriptor instead.
+func (*ProbeImageResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ProbeImageResponse) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ProbeImageResponse) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *ProbeImageResponse) GetFormat() ImageFormat {
+	if x != nil {
+		return x.Format
+	}
+	return ImageFormat_IMAGE_FORMAT_UNSPECIFIED
+}
+
+func (x *ProbeImageResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *ProbeImageResponse) GetByteSize() uint64 {
+	if x != nil {
+		return x.ByteSize
+	}
+	return 0
+}
+
+// ResizeImageRequest resizes an image to fit inside max_width x max_height.
+type ResizeImageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	MaxWidth       uint32                 `protobuf:"varint,2,opt,name=max_width,json=maxWidth,proto3" json:"max_width,omitempty"`
+	MaxHeight      uint32                 `protobuf:"varint,3,opt,name=max_height,json=maxHeight,proto3" json:"max_height,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResizeImageRequest) Reset() {
+	*x = ResizeImageRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResizeImageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResizeImageRequest) ProtoMessage() {}
+
+func (x *ResizeImageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResizeImageRequest.ProtoReflect.Descriptor instead.
+func (*ResizeImageRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ResizeImageRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ResizeImageRequest) GetMaxWidth() uint32 {
+	if x != nil {
+		return x.MaxWidth
+	}
+	return 0
+}
+
+func (x *ResizeImageRequest) GetMaxHeight() uint32 {
+	if x != nil {
+		return x.MaxHeight
+	}
+	return 0
+}
+
+func (x *ResizeImageRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ResizeImageResponse carries the resized image and its dimensions.
+type ResizeImageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Width         uint32                 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Format        ImageFormat            `protobuf:"varint,4,opt,name=format,proto3,enum=lobehub.internal.v1.ImageFormat" json:"format,omitempty"`
+	MimeType      string                 `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResizeImageResponse) Reset() {
+	*x = ResizeImageResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResizeImageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResizeImageResponse) ProtoMessage() {}
+
+func (x *ResizeImageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResizeImageResponse.ProtoReflect.Descriptor instead.
+func (*ResizeImageResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ResizeImageResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ResizeImageResponse) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ResizeImageResponse) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *ResizeImageResponse) GetFormat() ImageFormat {
+	if x != nil {
+		return x.Format
+	}
+	return ImageFormat_IMAGE_FORMAT_UNSPECIFIED
+}
+
+func (x *ResizeImageResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+// ThumbnailImageRequest builds a thumbnail with longest edge <= max_edge.
+type ThumbnailImageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	MaxEdge        uint32                 `protobuf:"varint,2,opt,name=max_edge,json=maxEdge,proto3" json:"max_edge,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ThumbnailImageRequest) Reset() {
+	*x = ThumbnailImageRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThumbnailImageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThumbnailImageRequest) ProtoMessage() {}
+
+func (x *ThumbnailImageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThumbnailImageRequest.ProtoReflect.Descriptor instead.
+func (*ThumbnailImageRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ThumbnailImageRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ThumbnailImageRequest) GetMaxEdge() uint32 {
+	if x != nil {
+		return x.MaxEdge
+	}
+	return 0
+}
+
+func (x *ThumbnailImageRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ThumbnailImageResponse carries the thumbnail and its dimensions.
+type ThumbnailImageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Width         uint32                 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Format        ImageFormat            `protobuf:"varint,4,opt,name=format,proto3,enum=lobehub.internal.v1.ImageFormat" json:"format,omitempty"`
+	MimeType      string                 `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ThumbnailImageResponse) Reset() {
+	*x = ThumbnailImageResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThumbnailImageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThumbnailImageResponse) ProtoMessage() {}
+
+func (x *ThumbnailImageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThumbnailImageResponse.ProtoReflect.Descriptor instead.
+func (*ThumbnailImageResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ThumbnailImageResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ThumbnailImageResponse) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ThumbnailImageResponse) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *ThumbnailImageResponse) GetFormat() ImageFormat {
+	if x != nil {
+		return x.Format
+	}
+	return ImageFormat_IMAGE_FORMAT_UNSPECIFIED
+}
+
+func (x *ThumbnailImageResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+// ConvertImageRequest converts an image to target_format.
+type ConvertImageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	TargetFormat   ImageFormat            `protobuf:"varint,2,opt,name=target_format,json=targetFormat,proto3,enum=lobehub.internal.v1.ImageFormat" json:"target_format,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ConvertImageRequest) Reset() {
+	*x = ConvertImageRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConvertImageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConvertImageRequest) ProtoMessage() {}
+
+func (x *ConvertImageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConvertImageRequest.ProtoReflect.Descriptor instead.
+func (*ConvertImageRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ConvertImageRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ConvertImageRequest) GetTargetFormat() ImageFormat {
+	if x != nil {
+		return x.TargetFormat
+	}
+	return ImageFormat_IMAGE_FORMAT_UNSPECIFIED
+}
+
+func (x *ConvertImageRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ConvertImageResponse carries the converted image and its metadata.
+type ConvertImageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Width         uint32                 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Format        ImageFormat            `protobuf:"varint,4,opt,name=format,proto3,enum=lobehub.internal.v1.ImageFormat" json:"format,omitempty"`
+	MimeType      string                 `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConvertImageResponse) Reset() {
+	*x = ConvertImageResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConvertImageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConvertImageResponse) ProtoMessage() {}
+
+func (x *ConvertImageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConvertImageResponse.ProtoReflect.Descriptor instead.
+func (*ConvertImageResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ConvertImageResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ConvertImageResponse) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ConvertImageResponse) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *ConvertImageResponse) GetFormat() ImageFormat {
+	if x != nil {
+		return x.Format
+	}
+	return ImageFormat_IMAGE_FORMAT_UNSPECIFIED
+}
+
+func (x *ConvertImageResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+// BlurHashImageRequest computes a BlurHash placeholder string.
+type BlurHashImageRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Content []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	// Component counts must be in 1..=9. When both are omitted the lobe-media
+	// defaults (4x3) are used; specifying only one is INVALID_ARGUMENT.
+	ComponentsX    *uint32         `protobuf:"varint,2,opt,name=components_x,json=componentsX,proto3,oneof" json:"components_x,omitempty"`
+	ComponentsY    *uint32         `protobuf:"varint,3,opt,name=components_y,json=componentsY,proto3,oneof" json:"components_y,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BlurHashImageRequest) Reset() {
+	*x = BlurHashImageRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlurHashImageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlurHashImageRequest) ProtoMessage() {}
+
+func (x *BlurHashImageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlurHashImageRequest.ProtoReflect.Descriptor instead.
+func (*BlurHashImageRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *BlurHashImageRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *BlurHashImageRequest) GetComponentsX() uint32 {
+	if x != nil && x.ComponentsX != nil {
+		return *x.ComponentsX
+	}
+	return 0
+}
+
+func (x *BlurHashImageRequest) GetComponentsY() uint32 {
+	if x != nil && x.ComponentsY != nil {
+		return *x.ComponentsY
+	}
+	return 0
+}
+
+func (x *BlurHashImageRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// BlurHashImageResponse carries the computed BlurHash and components used.
+type BlurHashImageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Blurhash      string                 `protobuf:"bytes,1,opt,name=blurhash,proto3" json:"blurhash,omitempty"`
+	ComponentsX   uint32                 `protobuf:"varint,2,opt,name=components_x,json=componentsX,proto3" json:"components_x,omitempty"`
+	ComponentsY   uint32                 `protobuf:"varint,3,opt,name=components_y,json=componentsY,proto3" json:"components_y,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlurHashImageResponse) Reset() {
+	*x = BlurHashImageResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlurHashImageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlurHashImageResponse) ProtoMessage() {}
+
+func (x *BlurHashImageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlurHashImageResponse.ProtoReflect.Descriptor instead.
+func (*BlurHashImageResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *BlurHashImageResponse) GetBlurhash() string {
+	if x != nil {
+		return x.Blurhash
+	}
+	return ""
+}
+
+func (x *BlurHashImageResponse) GetComponentsX() uint32 {
+	if x != nil {
+		return x.ComponentsX
+	}
+	return 0
+}
+
+func (x *BlurHashImageResponse) GetComponentsY() uint32 {
+	if x != nil {
+		return x.ComponentsY
+	}
+	return 0
+}
+
+// ProbeMediaRequest asks ffprobe for the media duration.
+type ProbeMediaRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProbeMediaRequest) Reset() {
+	*x = ProbeMediaRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeMediaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeMediaRequest) ProtoMessage() {}
+
+func (x *ProbeMediaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeMediaRequest.ProtoReflect.Descriptor instead.
+func (*ProbeMediaRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ProbeMediaRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ProbeMediaRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ProbeMediaResponse reports the probed duration.
+type ProbeMediaResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	DurationMs      uint64                 `protobuf:"varint,1,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	DurationSeconds float64                `protobuf:"fixed64,2,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ProbeMediaResponse) Reset() {
+	*x = ProbeMediaResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeMediaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeMediaResponse) ProtoMessage() {}
+
+func (x *ProbeMediaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeMediaResponse.ProtoReflect.Descriptor instead.
+func (*ProbeMediaResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ProbeMediaResponse) GetDurationMs() uint64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *ProbeMediaResponse) GetDurationSeconds() float64 {
+	if x != nil {
+		return x.DurationSeconds
+	}
+	return 0
+}
+
+// FrameTimestamps selects explicit frame extraction timestamps.
+type FrameTimestamps struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TimestampsMs  []uint64               `protobuf:"varint,1,rep,packed,name=timestamps_ms,json=timestampsMs,proto3" json:"timestamps_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FrameTimestamps) Reset() {
+	*x = FrameTimestamps{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrameTimestamps) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrameTimestamps) ProtoMessage() {}
+
+func (x *FrameTimestamps) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FrameTimestamps.ProtoReflect.Descriptor instead.
+func (*FrameTimestamps) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *FrameTimestamps) GetTimestampsMs() []uint64 {
+	if x != nil {
+		return x.TimestampsMs
+	}
+	return nil
+}
+
+// ExtractFramesRequest extracts PNG frames from an audio/video payload.
+type ExtractFramesRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Content []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	// Types that are valid to be assigned to Selection:
+	//
+	//	*ExtractFramesRequest_FrameCount
+	//	*ExtractFramesRequest_Timestamps
+	Selection      isExtractFramesRequest_Selection `protobuf_oneof:"selection"`
+	RequestOptions *RequestOptions                  `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ExtractFramesRequest) Reset() {
+	*x = ExtractFramesRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractFramesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractFramesRequest) ProtoMessage() {}
+
+func (x *ExtractFramesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractFramesRequest.ProtoReflect.Descriptor instead.
+func (*ExtractFramesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ExtractFramesRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ExtractFramesRequest) GetSelection() isExtractFramesRequest_Selection {
+	if x != nil {
+		return x.Selection
+	}
+	return nil
+}
+
+func (x *ExtractFramesRequest) GetFrameCount() uint32 {
+	if x != nil {
+		if x, ok := x.Selection.(*ExtractFramesRequest_FrameCount); ok {
+			return x.FrameCount
+		}
+	}
+	return 0
+}
+
+func (x *ExtractFramesRequest) GetTimestamps() *FrameTimestamps {
+	if x != nil {
+		if x, ok := x.Selection.(*ExtractFramesRequest_Timestamps); ok {
+			return x.Timestamps
+		}
+	}
+	return nil
+}
+
+func (x *ExtractFramesRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+type isExtractFramesRequest_Selection interface {
+	isExtractFramesRequest_Selection()
+}
+
+type ExtractFramesRequest_FrameCount struct {
+	// Extract this many frames evenly spread across the media duration.
+	FrameCount uint32 `protobuf:"varint,2,opt,name=frame_count,json=frameCount,proto3,oneof"`
+}
+
+type ExtractFramesRequest_Timestamps struct {
+	// Extract one frame at each explicit timestamp in milliseconds.
+	Timestamps *FrameTimestamps `protobuf:"bytes,3,opt,name=timestamps,proto3,oneof"`
+}
+
+func (*ExtractFramesRequest_FrameCount) isExtractFramesRequest_Selection() {}
+
+func (*ExtractFramesRequest_Timestamps) isExtractFramesRequest_Selection() {}
+
+// MediaFrame is one extracted PNG frame.
+type MediaFrame struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	TimestampMs   uint64                 `protobuf:"varint,2,opt,name=timestamp_ms,json=timestampMs,proto3" json:"timestamp_ms,omitempty"`
+	Width         uint32                 `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
+	MimeType      string                 `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaFrame) Reset() {
+	*x = MediaFrame{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaFrame) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaFrame) ProtoMessage() {}
+
+func (x *MediaFrame) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaFrame.ProtoReflect.Descriptor instead.
+func (*MediaFrame) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *MediaFrame) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *MediaFrame) GetTimestampMs() uint64 {
+	if x != nil {
+		return x.TimestampMs
+	}
+	return 0
+}
+
+func (x *MediaFrame) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *MediaFrame) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *MediaFrame) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+// ExtractFramesResponse carries the extracted frames in order.
+type ExtractFramesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Frames        []*MediaFrame          `protobuf:"bytes,1,rep,name=frames,proto3" json:"frames,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtractFramesResponse) Reset() {
+	*x = ExtractFramesResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractFramesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractFramesResponse) ProtoMessage() {}
+
+func (x *ExtractFramesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractFramesResponse.ProtoReflect.Descriptor instead.
+func (*ExtractFramesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ExtractFramesResponse) GetFrames() []*MediaFrame {
+	if x != nil {
+		return x.Frames
+	}
+	return nil
+}
+
+// TranscodeMediaRequest transcodes an audio/video payload.
+type TranscodeMediaRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Content        []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Container      ContainerFormat        `protobuf:"varint,2,opt,name=container,proto3,enum=lobehub.internal.v1.ContainerFormat" json:"container,omitempty"`
+	VideoCodec     *string                `protobuf:"bytes,3,opt,name=video_codec,json=videoCodec,proto3,oneof" json:"video_codec,omitempty"`
+	AudioCodec     *string                `protobuf:"bytes,4,opt,name=audio_codec,json=audioCodec,proto3,oneof" json:"audio_codec,omitempty"`
+	MaxWidth       *uint32                `protobuf:"varint,5,opt,name=max_width,json=maxWidth,proto3,oneof" json:"max_width,omitempty"`
+	VideoBitrate   *string                `protobuf:"bytes,6,opt,name=video_bitrate,json=videoBitrate,proto3,oneof" json:"video_bitrate,omitempty"`
+	AudioBitrate   *string                `protobuf:"bytes,7,opt,name=audio_bitrate,json=audioBitrate,proto3,oneof" json:"audio_bitrate,omitempty"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *TranscodeMediaRequest) Reset() {
+	*x = TranscodeMediaRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscodeMediaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscodeMediaRequest) ProtoMessage() {}
+
+func (x *TranscodeMediaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscodeMediaRequest.ProtoReflect.Descriptor instead.
+func (*TranscodeMediaRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *TranscodeMediaRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *TranscodeMediaRequest) GetContainer() ContainerFormat {
+	if x != nil {
+		return x.Container
+	}
+	return ContainerFormat_CONTAINER_FORMAT_UNSPECIFIED
+}
+
+func (x *TranscodeMediaRequest) GetVideoCodec() string {
+	if x != nil && x.VideoCodec != nil {
+		return *x.VideoCodec
+	}
+	return ""
+}
+
+func (x *TranscodeMediaRequest) GetAudioCodec() string {
+	if x != nil && x.AudioCodec != nil {
+		return *x.AudioCodec
+	}
+	return ""
+}
+
+func (x *TranscodeMediaRequest) GetMaxWidth() uint32 {
+	if x != nil && x.MaxWidth != nil {
+		return *x.MaxWidth
+	}
+	return 0
+}
+
+func (x *TranscodeMediaRequest) GetVideoBitrate() string {
+	if x != nil && x.VideoBitrate != nil {
+		return *x.VideoBitrate
+	}
+	return ""
+}
+
+func (x *TranscodeMediaRequest) GetAudioBitrate() string {
+	if x != nil && x.AudioBitrate != nil {
+		return *x.AudioBitrate
+	}
+	return ""
+}
+
+func (x *TranscodeMediaRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// TranscodeMediaResponse carries the transcoded output bytes.
+type TranscodeMediaResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Container     ContainerFormat        `protobuf:"varint,2,opt,name=container,proto3,enum=lobehub.internal.v1.ContainerFormat" json:"container,omitempty"`
+	MimeType      string                 `protobuf:"bytes,3,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranscodeMediaResponse) Reset() {
+	*x = TranscodeMediaResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscodeMediaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscodeMediaResponse) ProtoMessage() {}
+
+func (x *TranscodeMediaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscodeMediaResponse.ProtoReflect.Descriptor instead.
+func (*TranscodeMediaResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *TranscodeMediaResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *TranscodeMediaResponse) GetContainer() ContainerFormat {
+	if x != nil {
+		return x.Container
+	}
+	return ContainerFormat_CONTAINER_FORMAT_UNSPECIFIED
+}
+
+func (x *TranscodeMediaResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
 var File_lobehub_internal_v1_worker_proto protoreflect.FileDescriptor
 
 const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\n" +
-	" lobehub/internal/v1/worker.proto\x12\x13lobehub.internal.v12\x0f\n" +
-	"\rWorkerServiceBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
+	" lobehub/internal/v1/worker.proto\x12\x13lobehub.internal.v1\"C\n" +
+	"\x0eRequestOptions\x12\"\n" +
+	"\n" +
+	"timeout_ms\x18\x01 \x01(\x04H\x00R\ttimeoutMs\x88\x01\x01B\r\n" +
+	"\v_timeout_ms\"\xc3\x01\n" +
+	"\tZipLimits\x12$\n" +
+	"\vmax_entries\x18\x01 \x01(\x04H\x00R\n" +
+	"maxEntries\x88\x01\x01\x12+\n" +
+	"\x0fmax_entry_bytes\x18\x02 \x01(\x04H\x01R\rmaxEntryBytes\x88\x01\x01\x12+\n" +
+	"\x0fmax_total_bytes\x18\x03 \x01(\x04H\x02R\rmaxTotalBytes\x88\x01\x01B\x0e\n" +
+	"\f_max_entriesB\x12\n" +
+	"\x10_max_entry_bytesB\x12\n" +
+	"\x10_max_total_bytes\"\x85\x01\n" +
+	"\x14DocumentParseOptions\x12 \n" +
+	"\tmax_bytes\x18\x01 \x01(\x04H\x00R\bmaxBytes\x88\x01\x01\x12=\n" +
+	"\n" +
+	"zip_limits\x18\x02 \x01(\v2\x1e.lobehub.internal.v1.ZipLimitsR\tzipLimitsB\f\n" +
+	"\n" +
+	"_max_bytes\"%\n" +
+	"\x0fPdfPageLocation\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\rR\x04page\"F\n" +
+	"\x11XlsxSheetLocation\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x15\n" +
+	"\x03row\x18\x02 \x01(\rH\x00R\x03row\x88\x01\x01B\x06\n" +
+	"\x04_row\")\n" +
+	"\x11PptxSlideLocation\x12\x14\n" +
+	"\x05slide\x18\x01 \x01(\rR\x05slide\"P\n" +
+	"\x13EpubChapterLocation\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\rR\x05index\x12\x19\n" +
+	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01B\b\n" +
+	"\x06_title\"\xbe\x02\n" +
+	"\x10DocumentLocation\x12A\n" +
+	"\bpdf_page\x18\x01 \x01(\v2$.lobehub.internal.v1.PdfPageLocationH\x00R\apdfPage\x12G\n" +
+	"\n" +
+	"xlsx_sheet\x18\x02 \x01(\v2&.lobehub.internal.v1.XlsxSheetLocationH\x00R\txlsxSheet\x12G\n" +
+	"\n" +
+	"pptx_slide\x18\x03 \x01(\v2&.lobehub.internal.v1.PptxSlideLocationH\x00R\tpptxSlide\x12M\n" +
+	"\fepub_chapter\x18\x04 \x01(\v2(.lobehub.internal.v1.EpubChapterLocationH\x00R\vepubChapterB\x06\n" +
+	"\x04kind\"\xbc\x01\n" +
+	"\rDocumentBlock\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12!\n" +
+	"\fheading_path\x18\x02 \x03(\tR\vheadingPath\x12A\n" +
+	"\blocation\x18\x03 \x01(\v2%.lobehub.internal.v1.DocumentLocationR\blocation\x12\"\n" +
+	"\n" +
+	"start_line\x18\x04 \x01(\rH\x00R\tstartLine\x88\x01\x01B\r\n" +
+	"\v_start_line\"\xae\x01\n" +
+	"\x10DocumentMetadata\x12;\n" +
+	"\x06format\x18\x01 \x01(\x0e2#.lobehub.internal.v1.DocumentFormatR\x06format\x12\x1f\n" +
+	"\vblock_count\x18\x02 \x01(\rR\n" +
+	"blockCount\x12\x1d\n" +
+	"\n" +
+	"char_count\x18\x03 \x01(\x04R\tcharCount\x12\x1d\n" +
+	"\n" +
+	"byte_count\x18\x04 \x01(\x04R\tbyteCount\"\xc6\x01\n" +
+	"\bDocument\x12;\n" +
+	"\x06format\x18\x01 \x01(\x0e2#.lobehub.internal.v1.DocumentFormatR\x06format\x12:\n" +
+	"\x06blocks\x18\x02 \x03(\v2\".lobehub.internal.v1.DocumentBlockR\x06blocks\x12A\n" +
+	"\bmetadata\x18\x03 \x01(\v2%.lobehub.internal.v1.DocumentMetadataR\bmetadata\"\xb7\x02\n" +
+	"\x14ParseDocumentRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12@\n" +
+	"\x06format\x18\x02 \x01(\x0e2#.lobehub.internal.v1.DocumentFormatH\x00R\x06format\x88\x01\x01\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\x12N\n" +
+	"\rparse_options\x18\x04 \x01(\v2).lobehub.internal.v1.DocumentParseOptionsR\fparseOptions\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\t\n" +
+	"\a_format\"R\n" +
+	"\x15ParseDocumentResponse\x129\n" +
+	"\bdocument\x18\x01 \x01(\v2\x1d.lobehub.internal.v1.DocumentR\bdocument\"\xaa\x01\n" +
+	"\fChunkOptions\x12 \n" +
+	"\tmax_chars\x18\x01 \x01(\rH\x00R\bmaxChars\x88\x01\x01\x12(\n" +
+	"\roverlap_chars\x18\x02 \x01(\rH\x01R\foverlapChars\x88\x01\x01\x12 \n" +
+	"\tmin_chars\x18\x03 \x01(\rH\x02R\bminChars\x88\x01\x01B\f\n" +
+	"\n" +
+	"_max_charsB\x10\n" +
+	"\x0e_overlap_charsB\f\n" +
+	"\n" +
+	"_min_chars\"\xbd\x02\n" +
+	"\rDocumentChunk\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\rR\x05index\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
+	"\n" +
+	"char_count\x18\x03 \x01(\x04R\tcharCount\x12\x1d\n" +
+	"\n" +
+	"byte_count\x18\x04 \x01(\x04R\tbyteCount\x12!\n" +
+	"\fheading_path\x18\x05 \x03(\tR\vheadingPath\x12A\n" +
+	"\blocation\x18\x06 \x01(\v2%.lobehub.internal.v1.DocumentLocationR\blocation\x12\"\n" +
+	"\n" +
+	"line_start\x18\a \x01(\rH\x00R\tlineStart\x88\x01\x01\x12\x1e\n" +
+	"\bline_end\x18\b \x01(\rH\x01R\alineEnd\x88\x01\x01B\r\n" +
+	"\v_line_startB\v\n" +
+	"\t_line_end\"\xc1\x01\n" +
+	"\rChunkMetadata\x12;\n" +
+	"\x06format\x18\x01 \x01(\x0e2#.lobehub.internal.v1.DocumentFormatR\x06format\x12\x1f\n" +
+	"\vchunk_count\x18\x02 \x01(\rR\n" +
+	"chunkCount\x12(\n" +
+	"\x10total_char_count\x18\x03 \x01(\x04R\x0etotalCharCount\x12(\n" +
+	"\x10total_byte_count\x18\x04 \x01(\x04R\x0etotalByteCount\"\xff\x02\n" +
+	"\x14ChunkDocumentRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12@\n" +
+	"\x06format\x18\x02 \x01(\x0e2#.lobehub.internal.v1.DocumentFormatH\x00R\x06format\x88\x01\x01\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\x12N\n" +
+	"\rparse_options\x18\x04 \x01(\v2).lobehub.internal.v1.DocumentParseOptionsR\fparseOptions\x12F\n" +
+	"\rchunk_options\x18\x05 \x01(\v2!.lobehub.internal.v1.ChunkOptionsR\fchunkOptions\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\t\n" +
+	"\a_format\"\x93\x01\n" +
+	"\x15ChunkDocumentResponse\x12:\n" +
+	"\x06chunks\x18\x01 \x03(\v2\".lobehub.internal.v1.DocumentChunkR\x06chunks\x12>\n" +
+	"\bmetadata\x18\x02 \x01(\v2\".lobehub.internal.v1.ChunkMetadataR\bmetadata\"\x8e\x01\n" +
+	"\x12CountTokensRequest\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
+	"\x05texts\x18\x02 \x03(\tR\x05texts\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xf2\x01\n" +
+	"\n" +
+	"TokenCount\x12\x16\n" +
+	"\x06tokens\x18\x01 \x01(\x04R\x06tokens\x12\x1f\n" +
+	"\vbase_tokens\x18\x02 \x01(\x04R\n" +
+	"baseTokens\x12>\n" +
+	"\bencoding\x18\x03 \x01(\x0e2\".lobehub.internal.v1.TokenEncodingR\bencoding\x12>\n" +
+	"\baccuracy\x18\x04 \x01(\x0e2\".lobehub.internal.v1.TokenAccuracyR\baccuracy\x12+\n" +
+	"\x11calibration_ratio\x18\x05 \x01(\x01R\x10calibrationRatio\"\x9b\x01\n" +
+	"\x13CountTokensResponse\x125\n" +
+	"\x05items\x18\x01 \x03(\v2\x1f.lobehub.internal.v1.TokenCountR\x05items\x12!\n" +
+	"\ftotal_tokens\x18\x02 \x01(\x04R\vtotalTokens\x12*\n" +
+	"\x11total_base_tokens\x18\x03 \x01(\x04R\x0ftotalBaseTokens\"{\n" +
+	"\x11ProbeImageRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xb6\x01\n" +
+	"\x12ProbeImageResponse\x12\x14\n" +
+	"\x05width\x18\x01 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x02 \x01(\rR\x06height\x128\n" +
+	"\x06format\x18\x03 \x01(\x0e2 .lobehub.internal.v1.ImageFormatR\x06format\x12\x1b\n" +
+	"\tmime_type\x18\x04 \x01(\tR\bmimeType\x12\x1b\n" +
+	"\tbyte_size\x18\x05 \x01(\x04R\bbyteSize\"\xb8\x01\n" +
+	"\x12ResizeImageRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x1b\n" +
+	"\tmax_width\x18\x02 \x01(\rR\bmaxWidth\x12\x1d\n" +
+	"\n" +
+	"max_height\x18\x03 \x01(\rR\tmaxHeight\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xb4\x01\n" +
+	"\x13ResizeImageResponse\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\x128\n" +
+	"\x06format\x18\x04 \x01(\x0e2 .lobehub.internal.v1.ImageFormatR\x06format\x12\x1b\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"\x9a\x01\n" +
+	"\x15ThumbnailImageRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x19\n" +
+	"\bmax_edge\x18\x02 \x01(\rR\amaxEdge\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xb7\x01\n" +
+	"\x16ThumbnailImageResponse\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\x128\n" +
+	"\x06format\x18\x04 \x01(\x0e2 .lobehub.internal.v1.ImageFormatR\x06format\x12\x1b\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"\xc4\x01\n" +
+	"\x13ConvertImageRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12E\n" +
+	"\rtarget_format\x18\x02 \x01(\x0e2 .lobehub.internal.v1.ImageFormatR\ftargetFormat\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xb5\x01\n" +
+	"\x14ConvertImageResponse\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\x128\n" +
+	"\x06format\x18\x04 \x01(\x0e2 .lobehub.internal.v1.ImageFormatR\x06format\x12\x1b\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"\xf0\x01\n" +
+	"\x14BlurHashImageRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12&\n" +
+	"\fcomponents_x\x18\x02 \x01(\rH\x00R\vcomponentsX\x88\x01\x01\x12&\n" +
+	"\fcomponents_y\x18\x03 \x01(\rH\x01R\vcomponentsY\x88\x01\x01\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\x0f\n" +
+	"\r_components_xB\x0f\n" +
+	"\r_components_y\"y\n" +
+	"\x15BlurHashImageResponse\x12\x1a\n" +
+	"\bblurhash\x18\x01 \x01(\tR\bblurhash\x12!\n" +
+	"\fcomponents_x\x18\x02 \x01(\rR\vcomponentsX\x12!\n" +
+	"\fcomponents_y\x18\x03 \x01(\rR\vcomponentsY\"{\n" +
+	"\x11ProbeMediaRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"`\n" +
+	"\x12ProbeMediaResponse\x12\x1f\n" +
+	"\vduration_ms\x18\x01 \x01(\x04R\n" +
+	"durationMs\x12)\n" +
+	"\x10duration_seconds\x18\x02 \x01(\x01R\x0fdurationSeconds\"6\n" +
+	"\x0fFrameTimestamps\x12#\n" +
+	"\rtimestamps_ms\x18\x01 \x03(\x04R\ftimestampsMs\"\xf6\x01\n" +
+	"\x14ExtractFramesRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12!\n" +
+	"\vframe_count\x18\x02 \x01(\rH\x00R\n" +
+	"frameCount\x12F\n" +
+	"\n" +
+	"timestamps\x18\x03 \x01(\v2$.lobehub.internal.v1.FrameTimestampsH\x00R\n" +
+	"timestamps\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\v\n" +
+	"\tselection\"\x94\x01\n" +
+	"\n" +
+	"MediaFrame\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12!\n" +
+	"\ftimestamp_ms\x18\x02 \x01(\x04R\vtimestampMs\x12\x14\n" +
+	"\x05width\x18\x03 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x04 \x01(\rR\x06height\x12\x1b\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"P\n" +
+	"\x15ExtractFramesResponse\x127\n" +
+	"\x06frames\x18\x01 \x03(\v2\x1f.lobehub.internal.v1.MediaFrameR\x06frames\"\xd7\x03\n" +
+	"\x15TranscodeMediaRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12B\n" +
+	"\tcontainer\x18\x02 \x01(\x0e2$.lobehub.internal.v1.ContainerFormatR\tcontainer\x12$\n" +
+	"\vvideo_codec\x18\x03 \x01(\tH\x00R\n" +
+	"videoCodec\x88\x01\x01\x12$\n" +
+	"\vaudio_codec\x18\x04 \x01(\tH\x01R\n" +
+	"audioCodec\x88\x01\x01\x12 \n" +
+	"\tmax_width\x18\x05 \x01(\rH\x02R\bmaxWidth\x88\x01\x01\x12(\n" +
+	"\rvideo_bitrate\x18\x06 \x01(\tH\x03R\fvideoBitrate\x88\x01\x01\x12(\n" +
+	"\raudio_bitrate\x18\a \x01(\tH\x04R\faudioBitrate\x88\x01\x01\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\x0e\n" +
+	"\f_video_codecB\x0e\n" +
+	"\f_audio_codecB\f\n" +
+	"\n" +
+	"_max_widthB\x10\n" +
+	"\x0e_video_bitrateB\x10\n" +
+	"\x0e_audio_bitrate\"\x93\x01\n" +
+	"\x16TranscodeMediaResponse\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12B\n" +
+	"\tcontainer\x18\x02 \x01(\x0e2$.lobehub.internal.v1.ContainerFormatR\tcontainer\x12\x1b\n" +
+	"\tmime_type\x18\x03 \x01(\tR\bmimeType*\x84\x02\n" +
+	"\x0eDocumentFormat\x12\x1f\n" +
+	"\x1bDOCUMENT_FORMAT_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13DOCUMENT_FORMAT_PDF\x10\x01\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_DOCX\x10\x02\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_XLSX\x10\x03\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_PPTX\x10\x04\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_EPUB\x10\x05\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_HTML\x10\x06\x12\x1c\n" +
+	"\x18DOCUMENT_FORMAT_MARKDOWN\x10\a\x12\x18\n" +
+	"\x14DOCUMENT_FORMAT_TEXT\x10\b*n\n" +
+	"\rTokenEncoding\x12\x1e\n" +
+	"\x1aTOKEN_ENCODING_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19TOKEN_ENCODING_O200K_BASE\x10\x01\x12\x1e\n" +
+	"\x1aTOKEN_ENCODING_CL100K_BASE\x10\x02*g\n" +
+	"\rTokenAccuracy\x12\x1e\n" +
+	"\x1aTOKEN_ACCURACY_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14TOKEN_ACCURACY_EXACT\x10\x01\x12\x1c\n" +
+	"\x18TOKEN_ACCURACY_ESTIMATED\x10\x02*\x85\x01\n" +
+	"\vImageFormat\x12\x1c\n" +
+	"\x18IMAGE_FORMAT_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10IMAGE_FORMAT_PNG\x10\x01\x12\x15\n" +
+	"\x11IMAGE_FORMAT_JPEG\x10\x02\x12\x15\n" +
+	"\x11IMAGE_FORMAT_WEBP\x10\x03\x12\x14\n" +
+	"\x10IMAGE_FORMAT_GIF\x10\x04*\x9c\x01\n" +
+	"\x0fContainerFormat\x12 \n" +
+	"\x1cCONTAINER_FORMAT_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15CONTAINER_FORMAT_WEBM\x10\x01\x12\x18\n" +
+	"\x14CONTAINER_FORMAT_MP4\x10\x02\x12\x18\n" +
+	"\x14CONTAINER_FORMAT_MP3\x10\x03\x12\x18\n" +
+	"\x14CONTAINER_FORMAT_WAV\x10\x042\xec\b\n" +
+	"\rWorkerService\x12f\n" +
+	"\rParseDocument\x12).lobehub.internal.v1.ParseDocumentRequest\x1a*.lobehub.internal.v1.ParseDocumentResponse\x12f\n" +
+	"\rChunkDocument\x12).lobehub.internal.v1.ChunkDocumentRequest\x1a*.lobehub.internal.v1.ChunkDocumentResponse\x12`\n" +
+	"\vCountTokens\x12'.lobehub.internal.v1.CountTokensRequest\x1a(.lobehub.internal.v1.CountTokensResponse\x12]\n" +
+	"\n" +
+	"ProbeImage\x12&.lobehub.internal.v1.ProbeImageRequest\x1a'.lobehub.internal.v1.ProbeImageResponse\x12`\n" +
+	"\vResizeImage\x12'.lobehub.internal.v1.ResizeImageRequest\x1a(.lobehub.internal.v1.ResizeImageResponse\x12i\n" +
+	"\x0eThumbnailImage\x12*.lobehub.internal.v1.ThumbnailImageRequest\x1a+.lobehub.internal.v1.ThumbnailImageResponse\x12c\n" +
+	"\fConvertImage\x12(.lobehub.internal.v1.ConvertImageRequest\x1a).lobehub.internal.v1.ConvertImageResponse\x12f\n" +
+	"\rBlurHashImage\x12).lobehub.internal.v1.BlurHashImageRequest\x1a*.lobehub.internal.v1.BlurHashImageResponse\x12]\n" +
+	"\n" +
+	"ProbeMedia\x12&.lobehub.internal.v1.ProbeMediaRequest\x1a'.lobehub.internal.v1.ProbeMediaResponse\x12f\n" +
+	"\rExtractFrames\x12).lobehub.internal.v1.ExtractFramesRequest\x1a*.lobehub.internal.v1.ExtractFramesResponse\x12i\n" +
+	"\x0eTranscodeMedia\x12*.lobehub.internal.v1.TranscodeMediaRequest\x1a+.lobehub.internal.v1.TranscodeMediaResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
 
-var file_lobehub_internal_v1_worker_proto_goTypes = []any{}
+var (
+	file_lobehub_internal_v1_worker_proto_rawDescOnce sync.Once
+	file_lobehub_internal_v1_worker_proto_rawDescData []byte
+)
+
+func file_lobehub_internal_v1_worker_proto_rawDescGZIP() []byte {
+	file_lobehub_internal_v1_worker_proto_rawDescOnce.Do(func() {
+		file_lobehub_internal_v1_worker_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_internal_v1_worker_proto_rawDesc), len(file_lobehub_internal_v1_worker_proto_rawDesc)))
+	})
+	return file_lobehub_internal_v1_worker_proto_rawDescData
+}
+
+var file_lobehub_internal_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_lobehub_internal_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_lobehub_internal_v1_worker_proto_goTypes = []any{
+	(DocumentFormat)(0),            // 0: lobehub.internal.v1.DocumentFormat
+	(TokenEncoding)(0),             // 1: lobehub.internal.v1.TokenEncoding
+	(TokenAccuracy)(0),             // 2: lobehub.internal.v1.TokenAccuracy
+	(ImageFormat)(0),               // 3: lobehub.internal.v1.ImageFormat
+	(ContainerFormat)(0),           // 4: lobehub.internal.v1.ContainerFormat
+	(*RequestOptions)(nil),         // 5: lobehub.internal.v1.RequestOptions
+	(*ZipLimits)(nil),              // 6: lobehub.internal.v1.ZipLimits
+	(*DocumentParseOptions)(nil),   // 7: lobehub.internal.v1.DocumentParseOptions
+	(*PdfPageLocation)(nil),        // 8: lobehub.internal.v1.PdfPageLocation
+	(*XlsxSheetLocation)(nil),      // 9: lobehub.internal.v1.XlsxSheetLocation
+	(*PptxSlideLocation)(nil),      // 10: lobehub.internal.v1.PptxSlideLocation
+	(*EpubChapterLocation)(nil),    // 11: lobehub.internal.v1.EpubChapterLocation
+	(*DocumentLocation)(nil),       // 12: lobehub.internal.v1.DocumentLocation
+	(*DocumentBlock)(nil),          // 13: lobehub.internal.v1.DocumentBlock
+	(*DocumentMetadata)(nil),       // 14: lobehub.internal.v1.DocumentMetadata
+	(*Document)(nil),               // 15: lobehub.internal.v1.Document
+	(*ParseDocumentRequest)(nil),   // 16: lobehub.internal.v1.ParseDocumentRequest
+	(*ParseDocumentResponse)(nil),  // 17: lobehub.internal.v1.ParseDocumentResponse
+	(*ChunkOptions)(nil),           // 18: lobehub.internal.v1.ChunkOptions
+	(*DocumentChunk)(nil),          // 19: lobehub.internal.v1.DocumentChunk
+	(*ChunkMetadata)(nil),          // 20: lobehub.internal.v1.ChunkMetadata
+	(*ChunkDocumentRequest)(nil),   // 21: lobehub.internal.v1.ChunkDocumentRequest
+	(*ChunkDocumentResponse)(nil),  // 22: lobehub.internal.v1.ChunkDocumentResponse
+	(*CountTokensRequest)(nil),     // 23: lobehub.internal.v1.CountTokensRequest
+	(*TokenCount)(nil),             // 24: lobehub.internal.v1.TokenCount
+	(*CountTokensResponse)(nil),    // 25: lobehub.internal.v1.CountTokensResponse
+	(*ProbeImageRequest)(nil),      // 26: lobehub.internal.v1.ProbeImageRequest
+	(*ProbeImageResponse)(nil),     // 27: lobehub.internal.v1.ProbeImageResponse
+	(*ResizeImageRequest)(nil),     // 28: lobehub.internal.v1.ResizeImageRequest
+	(*ResizeImageResponse)(nil),    // 29: lobehub.internal.v1.ResizeImageResponse
+	(*ThumbnailImageRequest)(nil),  // 30: lobehub.internal.v1.ThumbnailImageRequest
+	(*ThumbnailImageResponse)(nil), // 31: lobehub.internal.v1.ThumbnailImageResponse
+	(*ConvertImageRequest)(nil),    // 32: lobehub.internal.v1.ConvertImageRequest
+	(*ConvertImageResponse)(nil),   // 33: lobehub.internal.v1.ConvertImageResponse
+	(*BlurHashImageRequest)(nil),   // 34: lobehub.internal.v1.BlurHashImageRequest
+	(*BlurHashImageResponse)(nil),  // 35: lobehub.internal.v1.BlurHashImageResponse
+	(*ProbeMediaRequest)(nil),      // 36: lobehub.internal.v1.ProbeMediaRequest
+	(*ProbeMediaResponse)(nil),     // 37: lobehub.internal.v1.ProbeMediaResponse
+	(*FrameTimestamps)(nil),        // 38: lobehub.internal.v1.FrameTimestamps
+	(*ExtractFramesRequest)(nil),   // 39: lobehub.internal.v1.ExtractFramesRequest
+	(*MediaFrame)(nil),             // 40: lobehub.internal.v1.MediaFrame
+	(*ExtractFramesResponse)(nil),  // 41: lobehub.internal.v1.ExtractFramesResponse
+	(*TranscodeMediaRequest)(nil),  // 42: lobehub.internal.v1.TranscodeMediaRequest
+	(*TranscodeMediaResponse)(nil), // 43: lobehub.internal.v1.TranscodeMediaResponse
+}
 var file_lobehub_internal_v1_worker_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	6,  // 0: lobehub.internal.v1.DocumentParseOptions.zip_limits:type_name -> lobehub.internal.v1.ZipLimits
+	8,  // 1: lobehub.internal.v1.DocumentLocation.pdf_page:type_name -> lobehub.internal.v1.PdfPageLocation
+	9,  // 2: lobehub.internal.v1.DocumentLocation.xlsx_sheet:type_name -> lobehub.internal.v1.XlsxSheetLocation
+	10, // 3: lobehub.internal.v1.DocumentLocation.pptx_slide:type_name -> lobehub.internal.v1.PptxSlideLocation
+	11, // 4: lobehub.internal.v1.DocumentLocation.epub_chapter:type_name -> lobehub.internal.v1.EpubChapterLocation
+	12, // 5: lobehub.internal.v1.DocumentBlock.location:type_name -> lobehub.internal.v1.DocumentLocation
+	0,  // 6: lobehub.internal.v1.DocumentMetadata.format:type_name -> lobehub.internal.v1.DocumentFormat
+	0,  // 7: lobehub.internal.v1.Document.format:type_name -> lobehub.internal.v1.DocumentFormat
+	13, // 8: lobehub.internal.v1.Document.blocks:type_name -> lobehub.internal.v1.DocumentBlock
+	14, // 9: lobehub.internal.v1.Document.metadata:type_name -> lobehub.internal.v1.DocumentMetadata
+	0,  // 10: lobehub.internal.v1.ParseDocumentRequest.format:type_name -> lobehub.internal.v1.DocumentFormat
+	7,  // 11: lobehub.internal.v1.ParseDocumentRequest.parse_options:type_name -> lobehub.internal.v1.DocumentParseOptions
+	5,  // 12: lobehub.internal.v1.ParseDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	15, // 13: lobehub.internal.v1.ParseDocumentResponse.document:type_name -> lobehub.internal.v1.Document
+	12, // 14: lobehub.internal.v1.DocumentChunk.location:type_name -> lobehub.internal.v1.DocumentLocation
+	0,  // 15: lobehub.internal.v1.ChunkMetadata.format:type_name -> lobehub.internal.v1.DocumentFormat
+	0,  // 16: lobehub.internal.v1.ChunkDocumentRequest.format:type_name -> lobehub.internal.v1.DocumentFormat
+	7,  // 17: lobehub.internal.v1.ChunkDocumentRequest.parse_options:type_name -> lobehub.internal.v1.DocumentParseOptions
+	18, // 18: lobehub.internal.v1.ChunkDocumentRequest.chunk_options:type_name -> lobehub.internal.v1.ChunkOptions
+	5,  // 19: lobehub.internal.v1.ChunkDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	19, // 20: lobehub.internal.v1.ChunkDocumentResponse.chunks:type_name -> lobehub.internal.v1.DocumentChunk
+	20, // 21: lobehub.internal.v1.ChunkDocumentResponse.metadata:type_name -> lobehub.internal.v1.ChunkMetadata
+	5,  // 22: lobehub.internal.v1.CountTokensRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	1,  // 23: lobehub.internal.v1.TokenCount.encoding:type_name -> lobehub.internal.v1.TokenEncoding
+	2,  // 24: lobehub.internal.v1.TokenCount.accuracy:type_name -> lobehub.internal.v1.TokenAccuracy
+	24, // 25: lobehub.internal.v1.CountTokensResponse.items:type_name -> lobehub.internal.v1.TokenCount
+	5,  // 26: lobehub.internal.v1.ProbeImageRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	3,  // 27: lobehub.internal.v1.ProbeImageResponse.format:type_name -> lobehub.internal.v1.ImageFormat
+	5,  // 28: lobehub.internal.v1.ResizeImageRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	3,  // 29: lobehub.internal.v1.ResizeImageResponse.format:type_name -> lobehub.internal.v1.ImageFormat
+	5,  // 30: lobehub.internal.v1.ThumbnailImageRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	3,  // 31: lobehub.internal.v1.ThumbnailImageResponse.format:type_name -> lobehub.internal.v1.ImageFormat
+	3,  // 32: lobehub.internal.v1.ConvertImageRequest.target_format:type_name -> lobehub.internal.v1.ImageFormat
+	5,  // 33: lobehub.internal.v1.ConvertImageRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	3,  // 34: lobehub.internal.v1.ConvertImageResponse.format:type_name -> lobehub.internal.v1.ImageFormat
+	5,  // 35: lobehub.internal.v1.BlurHashImageRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 36: lobehub.internal.v1.ProbeMediaRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	38, // 37: lobehub.internal.v1.ExtractFramesRequest.timestamps:type_name -> lobehub.internal.v1.FrameTimestamps
+	5,  // 38: lobehub.internal.v1.ExtractFramesRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	40, // 39: lobehub.internal.v1.ExtractFramesResponse.frames:type_name -> lobehub.internal.v1.MediaFrame
+	4,  // 40: lobehub.internal.v1.TranscodeMediaRequest.container:type_name -> lobehub.internal.v1.ContainerFormat
+	5,  // 41: lobehub.internal.v1.TranscodeMediaRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	4,  // 42: lobehub.internal.v1.TranscodeMediaResponse.container:type_name -> lobehub.internal.v1.ContainerFormat
+	16, // 43: lobehub.internal.v1.WorkerService.ParseDocument:input_type -> lobehub.internal.v1.ParseDocumentRequest
+	21, // 44: lobehub.internal.v1.WorkerService.ChunkDocument:input_type -> lobehub.internal.v1.ChunkDocumentRequest
+	23, // 45: lobehub.internal.v1.WorkerService.CountTokens:input_type -> lobehub.internal.v1.CountTokensRequest
+	26, // 46: lobehub.internal.v1.WorkerService.ProbeImage:input_type -> lobehub.internal.v1.ProbeImageRequest
+	28, // 47: lobehub.internal.v1.WorkerService.ResizeImage:input_type -> lobehub.internal.v1.ResizeImageRequest
+	30, // 48: lobehub.internal.v1.WorkerService.ThumbnailImage:input_type -> lobehub.internal.v1.ThumbnailImageRequest
+	32, // 49: lobehub.internal.v1.WorkerService.ConvertImage:input_type -> lobehub.internal.v1.ConvertImageRequest
+	34, // 50: lobehub.internal.v1.WorkerService.BlurHashImage:input_type -> lobehub.internal.v1.BlurHashImageRequest
+	36, // 51: lobehub.internal.v1.WorkerService.ProbeMedia:input_type -> lobehub.internal.v1.ProbeMediaRequest
+	39, // 52: lobehub.internal.v1.WorkerService.ExtractFrames:input_type -> lobehub.internal.v1.ExtractFramesRequest
+	42, // 53: lobehub.internal.v1.WorkerService.TranscodeMedia:input_type -> lobehub.internal.v1.TranscodeMediaRequest
+	17, // 54: lobehub.internal.v1.WorkerService.ParseDocument:output_type -> lobehub.internal.v1.ParseDocumentResponse
+	22, // 55: lobehub.internal.v1.WorkerService.ChunkDocument:output_type -> lobehub.internal.v1.ChunkDocumentResponse
+	25, // 56: lobehub.internal.v1.WorkerService.CountTokens:output_type -> lobehub.internal.v1.CountTokensResponse
+	27, // 57: lobehub.internal.v1.WorkerService.ProbeImage:output_type -> lobehub.internal.v1.ProbeImageResponse
+	29, // 58: lobehub.internal.v1.WorkerService.ResizeImage:output_type -> lobehub.internal.v1.ResizeImageResponse
+	31, // 59: lobehub.internal.v1.WorkerService.ThumbnailImage:output_type -> lobehub.internal.v1.ThumbnailImageResponse
+	33, // 60: lobehub.internal.v1.WorkerService.ConvertImage:output_type -> lobehub.internal.v1.ConvertImageResponse
+	35, // 61: lobehub.internal.v1.WorkerService.BlurHashImage:output_type -> lobehub.internal.v1.BlurHashImageResponse
+	37, // 62: lobehub.internal.v1.WorkerService.ProbeMedia:output_type -> lobehub.internal.v1.ProbeMediaResponse
+	41, // 63: lobehub.internal.v1.WorkerService.ExtractFrames:output_type -> lobehub.internal.v1.ExtractFramesResponse
+	43, // 64: lobehub.internal.v1.WorkerService.TranscodeMedia:output_type -> lobehub.internal.v1.TranscodeMediaResponse
+	54, // [54:65] is the sub-list for method output_type
+	43, // [43:54] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_internal_v1_worker_proto_init() }
@@ -41,18 +3305,42 @@ func file_lobehub_internal_v1_worker_proto_init() {
 	if File_lobehub_internal_v1_worker_proto != nil {
 		return
 	}
+	file_lobehub_internal_v1_worker_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[1].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[2].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[6].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[7].OneofWrappers = []any{
+		(*DocumentLocation_PdfPage)(nil),
+		(*DocumentLocation_XlsxSheet)(nil),
+		(*DocumentLocation_PptxSlide)(nil),
+		(*DocumentLocation_EpubChapter)(nil),
+	}
+	file_lobehub_internal_v1_worker_proto_msgTypes[8].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[11].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[13].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[14].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[16].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[29].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[34].OneofWrappers = []any{
+		(*ExtractFramesRequest_FrameCount)(nil),
+		(*ExtractFramesRequest_Timestamps)(nil),
+	}
+	file_lobehub_internal_v1_worker_proto_msgTypes[37].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_internal_v1_worker_proto_rawDesc), len(file_lobehub_internal_v1_worker_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   0,
+			NumEnums:      5,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_internal_v1_worker_proto_goTypes,
 		DependencyIndexes: file_lobehub_internal_v1_worker_proto_depIdxs,
+		EnumInfos:         file_lobehub_internal_v1_worker_proto_enumTypes,
+		MessageInfos:      file_lobehub_internal_v1_worker_proto_msgTypes,
 	}.Build()
 	File_lobehub_internal_v1_worker_proto = out.File
 	file_lobehub_internal_v1_worker_proto_goTypes = nil

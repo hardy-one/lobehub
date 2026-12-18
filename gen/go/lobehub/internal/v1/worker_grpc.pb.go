@@ -7,7 +7,10 @@
 package internalv1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,59 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	WorkerService_ParseDocument_FullMethodName  = "/lobehub.internal.v1.WorkerService/ParseDocument"
+	WorkerService_ChunkDocument_FullMethodName  = "/lobehub.internal.v1.WorkerService/ChunkDocument"
+	WorkerService_CountTokens_FullMethodName    = "/lobehub.internal.v1.WorkerService/CountTokens"
+	WorkerService_ProbeImage_FullMethodName     = "/lobehub.internal.v1.WorkerService/ProbeImage"
+	WorkerService_ResizeImage_FullMethodName    = "/lobehub.internal.v1.WorkerService/ResizeImage"
+	WorkerService_ThumbnailImage_FullMethodName = "/lobehub.internal.v1.WorkerService/ThumbnailImage"
+	WorkerService_ConvertImage_FullMethodName   = "/lobehub.internal.v1.WorkerService/ConvertImage"
+	WorkerService_BlurHashImage_FullMethodName  = "/lobehub.internal.v1.WorkerService/BlurHashImage"
+	WorkerService_ProbeMedia_FullMethodName     = "/lobehub.internal.v1.WorkerService/ProbeMedia"
+	WorkerService_ExtractFrames_FullMethodName  = "/lobehub.internal.v1.WorkerService/ExtractFrames"
+	WorkerService_TranscodeMedia_FullMethodName = "/lobehub.internal.v1.WorkerService/TranscodeMedia"
+)
+
 // WorkerServiceClient is the client API for WorkerService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // WorkerService is the internal gRPC contract between lobe-core / lobe-gateway
 // and the Rust lobe-worker processes.
+//
+// Every RPC is subject to the worker's unified guardrails: a process-wide
+// concurrency semaphore, per-task admission/memory limits, and a per-RPC
+// timeout that can be lowered (or raised up to the server cap) through
+// RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
+//
+// The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
+// part of this contract yet. They are owned by the LOBE-622 and LOBE-624
+// tracks and will be appended here once those crates land; this service does
+// not expose placeholder responses for them.
 type WorkerServiceClient interface {
+	// Parses a document into ordered, structure-aware blocks.
+	ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error)
+	// Parses and chunks a document into structure-aware chunks.
+	ChunkDocument(ctx context.Context, in *ChunkDocumentRequest, opts ...grpc.CallOption) (*ChunkDocumentResponse, error)
+	// Counts BPE tokens for one or more texts using lobe-token.
+	CountTokens(ctx context.Context, in *CountTokensRequest, opts ...grpc.CallOption) (*CountTokensResponse, error)
+	// Probes image dimensions and format from the encoded header.
+	ProbeImage(ctx context.Context, in *ProbeImageRequest, opts ...grpc.CallOption) (*ProbeImageResponse, error)
+	// Resizes an image to fit inside the requested bounding box.
+	ResizeImage(ctx context.Context, in *ResizeImageRequest, opts ...grpc.CallOption) (*ResizeImageResponse, error)
+	// Builds a thumbnail whose longest edge is at most max_edge.
+	ThumbnailImage(ctx context.Context, in *ThumbnailImageRequest, opts ...grpc.CallOption) (*ThumbnailImageResponse, error)
+	// Converts an image to another supported container format.
+	ConvertImage(ctx context.Context, in *ConvertImageRequest, opts ...grpc.CallOption) (*ConvertImageResponse, error)
+	// Computes a BlurHash placeholder string for an image.
+	BlurHashImage(ctx context.Context, in *BlurHashImageRequest, opts ...grpc.CallOption) (*BlurHashImageResponse, error)
+	// Probes the duration of an audio/video payload with ffprobe.
+	ProbeMedia(ctx context.Context, in *ProbeMediaRequest, opts ...grpc.CallOption) (*ProbeMediaResponse, error)
+	// Extracts PNG frames from an audio/video payload with ffmpeg.
+	ExtractFrames(ctx context.Context, in *ExtractFramesRequest, opts ...grpc.CallOption) (*ExtractFramesResponse, error)
+	// Transcodes an audio/video payload with ffmpeg.
+	TranscodeMedia(ctx context.Context, in *TranscodeMediaRequest, opts ...grpc.CallOption) (*TranscodeMediaResponse, error)
 }
 
 type workerServiceClient struct {
@@ -32,13 +81,155 @@ func NewWorkerServiceClient(cc grpc.ClientConnInterface) WorkerServiceClient {
 	return &workerServiceClient{cc}
 }
 
+func (c *workerServiceClient) ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ParseDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ParseDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ChunkDocument(ctx context.Context, in *ChunkDocumentRequest, opts ...grpc.CallOption) (*ChunkDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChunkDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ChunkDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) CountTokens(ctx context.Context, in *CountTokensRequest, opts ...grpc.CallOption) (*CountTokensResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountTokensResponse)
+	err := c.cc.Invoke(ctx, WorkerService_CountTokens_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ProbeImage(ctx context.Context, in *ProbeImageRequest, opts ...grpc.CallOption) (*ProbeImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProbeImageResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ProbeImage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ResizeImage(ctx context.Context, in *ResizeImageRequest, opts ...grpc.CallOption) (*ResizeImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResizeImageResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ResizeImage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ThumbnailImage(ctx context.Context, in *ThumbnailImageRequest, opts ...grpc.CallOption) (*ThumbnailImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ThumbnailImageResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ThumbnailImage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ConvertImage(ctx context.Context, in *ConvertImageRequest, opts ...grpc.CallOption) (*ConvertImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConvertImageResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ConvertImage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) BlurHashImage(ctx context.Context, in *BlurHashImageRequest, opts ...grpc.CallOption) (*BlurHashImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BlurHashImageResponse)
+	err := c.cc.Invoke(ctx, WorkerService_BlurHashImage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ProbeMedia(ctx context.Context, in *ProbeMediaRequest, opts ...grpc.CallOption) (*ProbeMediaResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProbeMediaResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ProbeMedia_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ExtractFrames(ctx context.Context, in *ExtractFramesRequest, opts ...grpc.CallOption) (*ExtractFramesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtractFramesResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ExtractFrames_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) TranscodeMedia(ctx context.Context, in *TranscodeMediaRequest, opts ...grpc.CallOption) (*TranscodeMediaResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TranscodeMediaResponse)
+	err := c.cc.Invoke(ctx, WorkerService_TranscodeMedia_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkerServiceServer is the server API for WorkerService service.
 // All implementations must embed UnimplementedWorkerServiceServer
 // for forward compatibility.
 //
 // WorkerService is the internal gRPC contract between lobe-core / lobe-gateway
 // and the Rust lobe-worker processes.
+//
+// Every RPC is subject to the worker's unified guardrails: a process-wide
+// concurrency semaphore, per-task admission/memory limits, and a per-RPC
+// timeout that can be lowered (or raised up to the server cap) through
+// RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
+//
+// The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
+// part of this contract yet. They are owned by the LOBE-622 and LOBE-624
+// tracks and will be appended here once those crates land; this service does
+// not expose placeholder responses for them.
 type WorkerServiceServer interface {
+	// Parses a document into ordered, structure-aware blocks.
+	ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error)
+	// Parses and chunks a document into structure-aware chunks.
+	ChunkDocument(context.Context, *ChunkDocumentRequest) (*ChunkDocumentResponse, error)
+	// Counts BPE tokens for one or more texts using lobe-token.
+	CountTokens(context.Context, *CountTokensRequest) (*CountTokensResponse, error)
+	// Probes image dimensions and format from the encoded header.
+	ProbeImage(context.Context, *ProbeImageRequest) (*ProbeImageResponse, error)
+	// Resizes an image to fit inside the requested bounding box.
+	ResizeImage(context.Context, *ResizeImageRequest) (*ResizeImageResponse, error)
+	// Builds a thumbnail whose longest edge is at most max_edge.
+	ThumbnailImage(context.Context, *ThumbnailImageRequest) (*ThumbnailImageResponse, error)
+	// Converts an image to another supported container format.
+	ConvertImage(context.Context, *ConvertImageRequest) (*ConvertImageResponse, error)
+	// Computes a BlurHash placeholder string for an image.
+	BlurHashImage(context.Context, *BlurHashImageRequest) (*BlurHashImageResponse, error)
+	// Probes the duration of an audio/video payload with ffprobe.
+	ProbeMedia(context.Context, *ProbeMediaRequest) (*ProbeMediaResponse, error)
+	// Extracts PNG frames from an audio/video payload with ffmpeg.
+	ExtractFrames(context.Context, *ExtractFramesRequest) (*ExtractFramesResponse, error)
+	// Transcodes an audio/video payload with ffmpeg.
+	TranscodeMedia(context.Context, *TranscodeMediaRequest) (*TranscodeMediaResponse, error)
 	mustEmbedUnimplementedWorkerServiceServer()
 }
 
@@ -49,6 +240,39 @@ type WorkerServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedWorkerServiceServer struct{}
 
+func (UnimplementedWorkerServiceServer) ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ParseDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) ChunkDocument(context.Context, *ChunkDocumentRequest) (*ChunkDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChunkDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) CountTokens(context.Context, *CountTokensRequest) (*CountTokensResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountTokens not implemented")
+}
+func (UnimplementedWorkerServiceServer) ProbeImage(context.Context, *ProbeImageRequest) (*ProbeImageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProbeImage not implemented")
+}
+func (UnimplementedWorkerServiceServer) ResizeImage(context.Context, *ResizeImageRequest) (*ResizeImageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResizeImage not implemented")
+}
+func (UnimplementedWorkerServiceServer) ThumbnailImage(context.Context, *ThumbnailImageRequest) (*ThumbnailImageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ThumbnailImage not implemented")
+}
+func (UnimplementedWorkerServiceServer) ConvertImage(context.Context, *ConvertImageRequest) (*ConvertImageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConvertImage not implemented")
+}
+func (UnimplementedWorkerServiceServer) BlurHashImage(context.Context, *BlurHashImageRequest) (*BlurHashImageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BlurHashImage not implemented")
+}
+func (UnimplementedWorkerServiceServer) ProbeMedia(context.Context, *ProbeMediaRequest) (*ProbeMediaResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProbeMedia not implemented")
+}
+func (UnimplementedWorkerServiceServer) ExtractFrames(context.Context, *ExtractFramesRequest) (*ExtractFramesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExtractFrames not implemented")
+}
+func (UnimplementedWorkerServiceServer) TranscodeMedia(context.Context, *TranscodeMediaRequest) (*TranscodeMediaResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TranscodeMedia not implemented")
+}
 func (UnimplementedWorkerServiceServer) mustEmbedUnimplementedWorkerServiceServer() {}
 func (UnimplementedWorkerServiceServer) testEmbeddedByValue()                       {}
 
@@ -70,13 +294,256 @@ func RegisterWorkerServiceServer(s grpc.ServiceRegistrar, srv WorkerServiceServe
 	s.RegisterService(&WorkerService_ServiceDesc, srv)
 }
 
+func _WorkerService_ParseDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ParseDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ParseDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ParseDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ParseDocument(ctx, req.(*ParseDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ChunkDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChunkDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ChunkDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ChunkDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ChunkDocument(ctx, req.(*ChunkDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_CountTokens_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountTokensRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).CountTokens(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_CountTokens_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).CountTokens(ctx, req.(*CountTokensRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ProbeImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProbeImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ProbeImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ProbeImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ProbeImage(ctx, req.(*ProbeImageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ResizeImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResizeImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ResizeImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ResizeImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ResizeImage(ctx, req.(*ResizeImageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ThumbnailImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ThumbnailImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ThumbnailImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ThumbnailImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ThumbnailImage(ctx, req.(*ThumbnailImageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ConvertImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConvertImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ConvertImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ConvertImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ConvertImage(ctx, req.(*ConvertImageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_BlurHashImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BlurHashImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).BlurHashImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_BlurHashImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).BlurHashImage(ctx, req.(*BlurHashImageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ProbeMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProbeMediaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ProbeMedia(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ProbeMedia_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ProbeMedia(ctx, req.(*ProbeMediaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ExtractFrames_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtractFramesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ExtractFrames(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ExtractFrames_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ExtractFrames(ctx, req.(*ExtractFramesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_TranscodeMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TranscodeMediaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).TranscodeMedia(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_TranscodeMedia_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).TranscodeMedia(ctx, req.(*TranscodeMediaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkerService_ServiceDesc is the grpc.ServiceDesc for WorkerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var WorkerService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.internal.v1.WorkerService",
 	HandlerType: (*WorkerServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/internal/v1/worker.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ParseDocument",
+			Handler:    _WorkerService_ParseDocument_Handler,
+		},
+		{
+			MethodName: "ChunkDocument",
+			Handler:    _WorkerService_ChunkDocument_Handler,
+		},
+		{
+			MethodName: "CountTokens",
+			Handler:    _WorkerService_CountTokens_Handler,
+		},
+		{
+			MethodName: "ProbeImage",
+			Handler:    _WorkerService_ProbeImage_Handler,
+		},
+		{
+			MethodName: "ResizeImage",
+			Handler:    _WorkerService_ResizeImage_Handler,
+		},
+		{
+			MethodName: "ThumbnailImage",
+			Handler:    _WorkerService_ThumbnailImage_Handler,
+		},
+		{
+			MethodName: "ConvertImage",
+			Handler:    _WorkerService_ConvertImage_Handler,
+		},
+		{
+			MethodName: "BlurHashImage",
+			Handler:    _WorkerService_BlurHashImage_Handler,
+		},
+		{
+			MethodName: "ProbeMedia",
+			Handler:    _WorkerService_ProbeMedia_Handler,
+		},
+		{
+			MethodName: "ExtractFrames",
+			Handler:    _WorkerService_ExtractFrames_Handler,
+		},
+		{
+			MethodName: "TranscodeMedia",
+			Handler:    _WorkerService_TranscodeMedia_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/internal/v1/worker.proto",
 }

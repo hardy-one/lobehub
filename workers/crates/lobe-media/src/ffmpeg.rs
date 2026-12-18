@@ -17,7 +17,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tempfile::Builder as TempBuilder;
-use tokio::process::Command;
+use tokio::io::AsyncReadExt;
+use tokio::process::{Child, Command};
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
@@ -103,6 +104,44 @@ pub struct CommandOutput {
     pub stderr: String,
 }
 
+/// Owns a spawned child until it has been reaped. If the surrounding future is
+/// cancelled (dropped) while waiting, the child is killed and a background task
+/// awaits it so the process table does not accumulate zombies.
+struct ChildReaper {
+    child: Option<Child>,
+}
+
+impl ChildReaper {
+    fn new(child: Child) -> Self {
+        Self { child: Some(child) }
+    }
+
+    fn mark_reaped(&mut self) {
+        self.child = None;
+    }
+
+    async fn kill_and_wait(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.start_kill();
+            let _ = child.wait().await;
+        }
+    }
+}
+
+impl Drop for ChildReaper {
+    fn drop(&mut self) {
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
+        let _ = child.start_kill();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = child.wait().await;
+            });
+        }
+    }
+}
+
 /// Runs FFmpeg and FFprobe commands under a shared timeout and concurrency limit.
 #[derive(Debug, Clone)]
 pub struct FfmpegRunner {
@@ -121,6 +160,17 @@ impl FfmpegRunner {
         }
     }
 
+    /// Returns a runner that shares this runner's concurrency semaphore but
+    /// enforces a different per-process timeout.
+    pub fn with_timeout(&self, timeout: Duration) -> Self {
+        let mut config = (*self.config).clone();
+        config.timeout = timeout;
+        Self {
+            config: Arc::new(config),
+            permits: Arc::clone(&self.permits),
+        }
+    }
+
     /// Returns the configuration in use.
     pub fn config(&self) -> &FfmpegConfig {
         &self.config
@@ -134,9 +184,9 @@ impl FfmpegRunner {
     /// Runs the configured `ffmpeg` binary with `args`.
     ///
     /// The call waits for a semaphore permit, then enforces
-    /// [`FfmpegConfig::timeout`]; a process that outlives the timeout is killed
-    /// when its child handle is dropped. Non-zero exit status is returned as
-    /// [`MediaError::ProcessFailed`] with a truncated stderr tail.
+    /// [`FfmpegConfig::timeout`]. A process that outlives the timeout is killed
+    /// and awaited before this call returns. Non-zero exit status is returned
+    /// as [`MediaError::ProcessFailed`] with a truncated stderr tail.
     pub async fn run<S>(&self, args: &[S]) -> Result<CommandOutput, MediaError>
     where
         S: AsRef<OsStr>,
@@ -162,29 +212,64 @@ impl FfmpegRunner {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
 
-        let child = command.spawn().map_err(|error| MediaError::ProcessSpawn {
+        let mut child = command.spawn().map_err(|error| MediaError::ProcessSpawn {
             binary: binary.display().to_string(),
             message: error.to_string(),
         })?;
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+        let stdout_task = tokio::spawn(async move {
+            let mut buffer = Vec::new();
+            if let Some(mut stream) = stdout {
+                let _ = stream.read_to_end(&mut buffer).await;
+            }
+            buffer
+        });
+        let stderr_task = tokio::spawn(async move {
+            let mut buffer = Vec::new();
+            if let Some(mut stream) = stderr {
+                let _ = stream.read_to_end(&mut buffer).await;
+            }
+            buffer
+        });
 
-        let output = match timeout(self.config.timeout, child.wait_with_output()).await {
-            Ok(Ok(output)) => output,
-            Ok(Err(error)) => return Err(MediaError::ProcessIo(error.to_string())),
-            Err(_) => return Err(MediaError::Timeout(self.config.timeout)),
+        let mut reaper = ChildReaper::new(child);
+        let wait_result = {
+            let child = reaper
+                .child
+                .as_mut()
+                .ok_or_else(|| MediaError::ProcessIo("child handle missing".to_owned()))?;
+            timeout(self.config.timeout, child.wait()).await
         };
+
+        let status = match wait_result {
+            Ok(Ok(status)) => {
+                reaper.mark_reaped();
+                status
+            }
+            Ok(Err(error)) => return Err(MediaError::ProcessIo(error.to_string())),
+            Err(_) => {
+                reaper.kill_and_wait().await;
+                let _ = stdout_task.await;
+                let _ = stderr_task.await;
+                return Err(MediaError::Timeout(self.config.timeout));
+            }
+        };
+        let stdout = stdout_task.await.unwrap_or_default();
+        let stderr = stderr_task.await.unwrap_or_default();
         drop(permit);
 
-        if !output.status.success() {
+        if !status.success() {
             return Err(MediaError::ProcessFailed {
                 binary: binary.display().to_string(),
-                code: output.status.code(),
-                stderr: summarize_stderr(&output.stderr),
+                code: status.code(),
+                stderr: summarize_stderr(&stderr),
             });
         }
 
         Ok(CommandOutput {
-            stdout: output.stdout,
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            stdout,
+            stderr: String::from_utf8_lossy(&stderr).into_owned(),
         })
     }
 

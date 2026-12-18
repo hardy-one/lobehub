@@ -3,15 +3,149 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { BlurHashImageRequest, BlurHashImageResponse, ChunkDocumentRequest, ChunkDocumentResponse, ConvertImageRequest, ConvertImageResponse, CountTokensRequest, CountTokensResponse, ExtractFramesRequest, ExtractFramesResponse, ParseDocumentRequest, ParseDocumentResponse, ProbeImageRequest, ProbeImageResponse, ProbeMediaRequest, ProbeMediaResponse, ResizeImageRequest, ResizeImageResponse, ThumbnailImageRequest, ThumbnailImageResponse, TranscodeMediaRequest, TranscodeMediaResponse } from "./worker_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
  * WorkerService is the internal gRPC contract between lobe-core / lobe-gateway
  * and the Rust lobe-worker processes.
+ *
+ * Every RPC is subject to the worker's unified guardrails: a process-wide
+ * concurrency semaphore, per-task admission/memory limits, and a per-RPC
+ * timeout that can be lowered (or raised up to the server cap) through
+ * RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
+ *
+ * The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
+ * part of this contract yet. They are owned by the LOBE-622 and LOBE-624
+ * tracks and will be appended here once those crates land; this service does
+ * not expose placeholder responses for them.
  *
  * @generated from service lobehub.internal.v1.WorkerService
  */
 export const WorkerService = {
   typeName: "lobehub.internal.v1.WorkerService",
   methods: {
+    /**
+     * Parses a document into ordered, structure-aware blocks.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ParseDocument
+     */
+    parseDocument: {
+      name: "ParseDocument",
+      I: ParseDocumentRequest,
+      O: ParseDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Parses and chunks a document into structure-aware chunks.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ChunkDocument
+     */
+    chunkDocument: {
+      name: "ChunkDocument",
+      I: ChunkDocumentRequest,
+      O: ChunkDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Counts BPE tokens for one or more texts using lobe-token.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.CountTokens
+     */
+    countTokens: {
+      name: "CountTokens",
+      I: CountTokensRequest,
+      O: CountTokensResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Probes image dimensions and format from the encoded header.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ProbeImage
+     */
+    probeImage: {
+      name: "ProbeImage",
+      I: ProbeImageRequest,
+      O: ProbeImageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resizes an image to fit inside the requested bounding box.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ResizeImage
+     */
+    resizeImage: {
+      name: "ResizeImage",
+      I: ResizeImageRequest,
+      O: ResizeImageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Builds a thumbnail whose longest edge is at most max_edge.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ThumbnailImage
+     */
+    thumbnailImage: {
+      name: "ThumbnailImage",
+      I: ThumbnailImageRequest,
+      O: ThumbnailImageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Converts an image to another supported container format.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ConvertImage
+     */
+    convertImage: {
+      name: "ConvertImage",
+      I: ConvertImageRequest,
+      O: ConvertImageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Computes a BlurHash placeholder string for an image.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.BlurHashImage
+     */
+    blurHashImage: {
+      name: "BlurHashImage",
+      I: BlurHashImageRequest,
+      O: BlurHashImageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Probes the duration of an audio/video payload with ffprobe.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ProbeMedia
+     */
+    probeMedia: {
+      name: "ProbeMedia",
+      I: ProbeMediaRequest,
+      O: ProbeMediaResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Extracts PNG frames from an audio/video payload with ffmpeg.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ExtractFrames
+     */
+    extractFrames: {
+      name: "ExtractFrames",
+      I: ExtractFramesRequest,
+      O: ExtractFramesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Transcodes an audio/video payload with ffmpeg.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.TranscodeMedia
+     */
+    transcodeMedia: {
+      name: "TranscodeMedia",
+      I: TranscodeMediaRequest,
+      O: TranscodeMediaResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

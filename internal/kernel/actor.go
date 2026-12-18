@@ -141,7 +141,10 @@ func newPrincipal(kind AuthPrincipalType, userID, workspaceID string, scopes []s
 		}
 	}
 	var scopeCopy []string
-	if len(scopes) > 0 {
+	if scopes != nil {
+		// Preserve the difference between nil (full access) and a non-nil
+		// empty list (restricted key with no scopes).
+		scopeCopy = make([]string, 0, len(scopes))
 		for _, s := range scopes {
 			s = strings.TrimSpace(s)
 			if s != "" {
@@ -351,7 +354,8 @@ func NewActorContext(principal AuthenticatedPrincipal, opts ...ActorOption) (*Ac
 		ctx.clientGeo = &geo
 	}
 	if principal.scopes != nil {
-		ctx.apiKeyScopes = append([]string(nil), principal.scopes...)
+		ctx.apiKeyScopes = make([]string, len(principal.scopes))
+		copy(ctx.apiKeyScopes, principal.scopes)
 	}
 	return ctx, nil
 }
@@ -450,5 +454,7 @@ func (a *ActorContext) APIKeyScopes() []string {
 	if a == nil || a.apiKeyScopes == nil {
 		return nil
 	}
-	return append([]string(nil), a.apiKeyScopes...)
+	out := make([]string, len(a.apiKeyScopes))
+	copy(out, a.apiKeyScopes)
+	return out
 }

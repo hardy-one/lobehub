@@ -9,4 +9,24 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+lobe-media = { path = "../lobe-media" }
+lobe-parse = { path = "../lobe-parse" }
 lobe-proto = { path = "../lobe-proto" }
+lobe-token = { path = "../lobe-token" }
+tempfile = "3"
+tokio = { version = "1", features = [
+  "rt-multi-thread",
+  "macros",
+  "signal",
+  "sync",
+  "time",
+  "fs",
+  "net",
+  "process",
+] }
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = "0.14"
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+zip = { version = "2.4.2", default-features = false, features = ["deflate"] }

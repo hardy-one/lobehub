@@ -1,0 +1,769 @@
+{
+ "auditedCommit": "5270b46b30a5f292569709f82eb5d4a1cdc14bda",
+ "counts": {
+  "allFiles": 300,
+  "tsFiles": 297,
+  "tsxFiles": 1,
+  "jsonFiles": 2,
+  "allTsTsxFiles": 298,
+  "nonTestTsTsxFiles": 188,
+  "filesWithAtLeastOneClientCall": 110,
+  "clientCallSitesNonTest": 1270,
+  "clientCallSitesIncludingTests": 1567
+ },
+ "countingMethod": "files via os.walk src/services; client call sites regex \\b(lambdaClient|asyncClient|toolsClient|mobileClient|trpcClient)\\.[A-Za-z0-9_]+; tests identified by .test./.spec./__tests__/__mocks__ in path",
+ "perFileNonTest": [
+  {
+   "file": "src/services/verify.ts",
+   "clientCallSites": 66
+  },
+  {
+   "file": "src/services/task.ts",
+   "clientCallSites": 56
+  },
+  {
+   "file": "src/services/agentEval.ts",
+   "clientCallSites": 54
+  },
+  {
+   "file": "src/services/expertise.ts",
+   "clientCallSites": 44
+  },
+  {
+   "file": "src/services/discover.ts",
+   "clientCallSites": 41
+  },
+  {
+   "file": "src/services/agent.ts",
+   "clientCallSites": 39
+  },
+  {
+   "file": "src/services/message/index.ts",
+   "clientCallSites": 39
+  },
+  {
+   "file": "src/services/goal.ts",
+   "clientCallSites": 35
+  },
+  {
+   "file": "src/services/device.ts",
+   "clientCallSites": 34
+  },
+  {
+   "file": "src/services/topic/index.ts",
+   "clientCallSites": 34
+  },
+  {
+   "file": "src/services/aiAgent.ts",
+   "clientCallSites": 28
+  },
+  {
+   "file": "src/services/user/index.ts",
+   "clientCallSites": 28
+  },
+  {
+   "file": "src/services/skill/index.ts",
+   "clientCallSites": 27
+  },
+  {
+   "file": "src/services/agentBotProvider.ts",
+   "clientCallSites": 26
+  },
+  {
+   "file": "src/services/dashboard.ts",
+   "clientCallSites": 26
+  },
+  {
+   "file": "src/services/sandboxStorage.ts",
+   "clientCallSites": 26
+  },
+  {
+   "file": "src/services/agentDocument.ts",
+   "clientCallSites": 25
+  },
+  {
+   "file": "src/services/file/index.ts",
+   "clientCallSites": 25
+  },
+  {
+   "file": "src/services/git.ts",
+   "clientCallSites": 22
+  },
+  {
+   "file": "src/services/agentQuota.ts",
+   "clientCallSites": 21
+  },
+  {
+   "file": "src/services/document/index.ts",
+   "clientCallSites": 21
+  },
+  {
+   "file": "src/services/artboard.ts",
+   "clientCallSites": 19
+  },
+  {
+   "file": "src/services/project.ts",
+   "clientCallSites": 19
+  },
+  {
+   "file": "src/services/chatGroup/index.ts",
+   "clientCallSites": 18
+  },
+  {
+   "file": "src/services/projectWorkingDirectory.ts",
+   "clientCallSites": 18
+  },
+  {
+   "file": "src/services/social.ts",
+   "clientCallSites": 18
+  },
+  {
+   "file": "src/services/userMemory/index.ts",
+   "clientCallSites": 18
+  },
+  {
+   "file": "src/services/messenger.ts",
+   "clientCallSites": 17
+  },
+  {
+   "file": "src/services/userMemory/crud.ts",
+   "clientCallSites": 17
+  },
+  {
+   "file": "src/services/work.ts",
+   "clientCallSites": 17
+  },
+  {
+   "file": "src/services/marketApi.ts",
+   "clientCallSites": 15
+  },
+  {
+   "file": "src/services/linear.ts",
+   "clientCallSites": 14
+  },
+  {
+   "file": "src/services/projectFile.ts",
+   "clientCallSites": 14
+  },
+  {
+   "file": "src/services/aiModel/index.ts",
+   "clientCallSites": 13
+  },
+  {
+   "file": "src/services/knowledgeBase.ts",
+   "clientCallSites": 13
+  },
+  {
+   "file": "src/services/inboundWebhook.ts",
+   "clientCallSites": 12
+  },
+  {
+   "file": "src/services/ragEval.ts",
+   "clientCallSites": 12
+  },
+  {
+   "file": "src/services/projectReview.ts",
+   "clientCallSites": 11
+  },
+  {
+   "file": "src/services/aiProvider/index.ts",
+   "clientCallSites": 10
+  },
+  {
+   "file": "src/services/mcp.ts",
+   "clientCallSites": 10
+  },
+  {
+   "file": "src/services/oauthApp.ts",
+   "clientCallSites": 9
+  },
+  {
+   "file": "src/services/agentAccount.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/canvas.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/documentComment.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/environment.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/feishuCliConnector.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/ownedWorktree.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/rag.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/scm.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/taskLabel/index.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/topicComment.ts",
+   "clientCallSites": 8
+  },
+  {
+   "file": "src/services/acceptanceComment.ts",
+   "clientCallSites": 7
+  },
+  {
+   "file": "src/services/notification.ts",
+   "clientCallSites": 7
+  },
+  {
+   "file": "src/services/session/index.ts",
+   "clientCallSites": 7
+  },
+  {
+   "file": "src/services/agentLabel/index.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/brief.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/favorite/index.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/generationTopic.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/home/index.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/resourceTransferRequest.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/trash.ts",
+   "clientCallSites": 6
+  },
+  {
+   "file": "src/services/notebook.ts",
+   "clientCallSites": 5
+  },
+  {
+   "file": "src/services/resourcePermission.ts",
+   "clientCallSites": 5
+  },
+  {
+   "file": "src/services/search.ts",
+   "clientCallSites": 5
+  },
+  {
+   "file": "src/services/thread/index.ts",
+   "clientCallSites": 5
+  },
+  {
+   "file": "src/services/workspaceUserSettings.ts",
+   "clientCallSites": 5
+  },
+  {
+   "file": "src/services/agentSkillRegistry.ts",
+   "clientCallSites": 4
+  },
+  {
+   "file": "src/services/aiChat.ts",
+   "clientCallSites": 4
+  },
+  {
+   "file": "src/services/claudeCodeToken.ts",
+   "clientCallSites": 4
+  },
+  {
+   "file": "src/services/mcpElicitation.ts",
+   "clientCallSites": 4
+  },
+  {
+   "file": "src/services/usage.ts",
+   "clientCallSites": 4
+  },
+  {
+   "file": "src/services/agentInbox.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/agentSignal.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/cloudSandbox.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/documentLike.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/export/index.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/import/index.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/plugin/index.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/taskTemplate.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/userSkill.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/vault.ts",
+   "clientCallSites": 3
+  },
+  {
+   "file": "src/services/a2ui.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/acceptanceCollaboration.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/asr.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/connectorManagePolicy.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/generation.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/generationBatch.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/global.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/heterogeneousAgent.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/message/roundCursorPage.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/message/topicPreview.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/userMemory/extraction.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/video.ts",
+   "clientCallSites": 2
+  },
+  {
+   "file": "src/services/agentMarketplace.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/agentRunBoard.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/antigravityQuota.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/chat/mecha/contextFactProviders.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/claudeCodeMemory.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/connectorRun.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/followUpAction.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/heteroAgentQuota.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/image.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/installMarketplaceAgents.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/metric.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/music.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/projectSkill.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/recent/index.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/runConnectors.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/toolResultArchive.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/webBrowsing.ts",
+   "clientCallSites": 1
+  },
+  {
+   "file": "src/services/_auth.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/_url.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/cutOutFlatBackground.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/generateArtworkImage.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/referenceImages.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/selectModel.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/transparentFullBody.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/artworkGeneration/workspaceAvatar.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/helper.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/agentConfigResolver.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/clientModelRuntime.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/contextEngineering.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/memoryManager.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/modelParamsResolver.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/skillEngineering.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/skillPreload.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/toolPreload.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/mecha/toolSetComposer.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/chat/types.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/codexQuota.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/codexQuotaViewModel.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/document/invalidation.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/autoUpdate.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/auv.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/binary.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/browserControl.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/browserSidebar.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/browserWebviewRegistry.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/completionSound.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/desktopExportService.tsx",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/desktopNotification.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/desktopSkillRuntime.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/devtools.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/gatewayConnection.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/git.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/heteroSession.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/heterogeneousAgent.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/imessageBridge.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/localFileService.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/openInApp.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/remoteServer.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/rendererOta.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/settings.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/streaming.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/system.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/terminal.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/electron/tray.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/ensureAgentMarketSkills.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/github.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/hashFile/hash.worker.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/hashFile/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/hashFile/stream.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/kimiCodeQuota.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/kimiCodeQuotaViewModel.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/batchUploader.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/channelSubscription.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/clientId.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/executor.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/oneShot.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/llmRelay/protocolChunks.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/mentionMarketInstall.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/message/cache.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/message/hydrateProjectedTools.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/message/reasoningCache.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/message/replica.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/models.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/onboardingMetrics/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/resource/index.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/share.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/shareChat.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/trace.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/upload.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/utils/abortableRequest.ts",
+   "clientCallSites": 0
+  },
+  {
+   "file": "src/services/workTypeOptIn.ts",
+   "clientCallSites": 0
+  }
+ ]
+}

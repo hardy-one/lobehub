@@ -1,0 +1,28 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/internlm/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/internlm.ts
+id = "internlm"
+name = "InternLM"
+protocol = "openai_chat"
+default_base_url = "https://chat.intern-ai.org.cn/api/v1"
+auth_scheme = "bearer"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = false
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = true
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

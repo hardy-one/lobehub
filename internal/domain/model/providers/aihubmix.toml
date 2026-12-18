@@ -1,0 +1,36 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/aihubmix/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/aihubmix.ts
+id = "aihubmix"
+name = "AIHubMix"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "openai_responses", "anthropic", "gemini"]
+default_base_url = "https://aihubmix.com/v1"
+auth_scheme = "bearer"
+
+[protocol_base_urls]
+anthropic = "https://aihubmix.com"
+gemini = "https://aihubmix.com/gemini"
+
+[extra_headers]
+"APP-Code" = "LobeHub"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = true
+image_output = true
+search = true
+embeddings = false
+image_generation = true
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

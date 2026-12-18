@@ -1,0 +1,34 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/bfl/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/bfl.ts
+id = "bfl"
+name = "Black Forest Labs"
+protocol = "adapter"
+adapter = "bfl_image"
+default_base_url = "https://api.bfl.ai"
+auth_scheme = "header"
+auth_header = "x-key"
+
+[[error_mapping]]
+http_status = 401
+error_type = "invalid_api_key"
+
+[capabilities]
+chat = false
+streaming = false
+tools = false
+structured_output = false
+reasoning = false
+vision = false
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = true
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

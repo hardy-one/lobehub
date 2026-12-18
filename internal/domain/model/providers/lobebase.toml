@@ -1,0 +1,33 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/lobebase/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/lobebase.ts
+id = "lobebase"
+name = "LobeBase"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "openai_responses", "anthropic", "gemini"]
+default_base_url = "https://api.lobebase.com/v1"
+auth_scheme = "bearer"
+
+[protocol_base_urls]
+anthropic = "https://api.lobebase.com"
+gemini = "https://api.lobebase.com"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = true
+image_output = true
+search = true
+embeddings = false
+image_generation = true
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

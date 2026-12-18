@@ -1,0 +1,27 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/bedrock/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/bedrock.ts
+id = "bedrock"
+name = "Bedrock"
+protocol = "bedrock"
+auth_scheme = "aws_sigv4"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = true
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

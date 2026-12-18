@@ -1,0 +1,45 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/fishaudio/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/fishaudio.ts
+id = "fishaudio"
+name = "Fish Audio"
+protocol = "adapter"
+adapter = "fishaudio_speech"
+default_base_url = "https://api.fish.audio"
+auth_scheme = "bearer"
+
+[[error_mapping]]
+http_status = 401
+error_type = "invalid_api_key"
+
+[[error_mapping]]
+http_status = 402
+error_type = "insufficient_quota"
+
+[[error_mapping]]
+http_status = 403
+error_type = "permission_denied"
+
+[[error_mapping]]
+http_status = 429
+error_type = "rate_limit_exceeded"
+
+[capabilities]
+chat = false
+streaming = false
+tools = false
+structured_output = false
+reasoning = false
+vision = false
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = true
+stt = false
+realtime = false
+decisions = false

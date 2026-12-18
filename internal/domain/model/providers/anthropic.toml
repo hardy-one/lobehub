@@ -1,0 +1,41 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/anthropic/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/anthropic.ts
+id = "anthropic"
+name = "Anthropic"
+protocol = "anthropic"
+default_base_url = "https://api.anthropic.com"
+auth_scheme = "header"
+auth_header = "x-api-key"
+
+[[error_mapping]]
+http_status = 401
+error_type = "invalid_api_key"
+
+[[error_mapping]]
+http_status = 403
+error_type = "location_not_supported"
+
+[[error_mapping]]
+http_status = 413
+error_type = "request_body_too_large"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = true
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

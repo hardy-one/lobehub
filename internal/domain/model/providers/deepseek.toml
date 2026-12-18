@@ -1,0 +1,32 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/deepseek/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/deepseek.ts
+id = "deepseek"
+name = "DeepSeek"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "anthropic"]
+default_base_url = "https://api.deepseek.com/v1"
+auth_scheme = "bearer"
+
+[protocol_base_urls]
+anthropic = "https://api.deepseek.com/anthropic"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

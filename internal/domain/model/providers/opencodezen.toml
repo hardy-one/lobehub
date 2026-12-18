@@ -1,0 +1,37 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/opencodeZen/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/opencodeZen.ts
+id = "opencodezen"
+name = "OpenCode Zen"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "openai_responses", "anthropic", "gemini"]
+default_base_url = "https://opencode.ai/zen/v1"
+auth_scheme = "bearer"
+
+[protocol_base_urls]
+anthropic = "https://opencode.ai/zen"
+gemini = "https://opencode.ai/inference/google"
+
+[extra_headers]
+"User-Agent" = "lobehub"
+"x-opencode-client" = "lobehub"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = true
+image_output = false
+search = false
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

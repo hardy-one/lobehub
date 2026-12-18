@@ -1,0 +1,38 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/google/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/google.ts
+id = "google"
+name = "Google"
+protocol = "gemini"
+default_base_url = "https://generativelanguage.googleapis.com"
+auth_scheme = "header"
+auth_header = "x-goog-api-key"
+
+[[error_mapping]]
+message_contains = "location is not supported"
+error_type = "location_not_supported"
+
+[[error_mapping]]
+http_status = 400
+message_contains = "API key not valid"
+error_type = "invalid_api_key"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = true
+image_output = true
+search = true
+embeddings = false
+image_generation = true
+video_generation = true
+music_generation = false
+tts = true
+stt = true
+realtime = false
+decisions = false

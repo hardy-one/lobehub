@@ -1,0 +1,3 @@
+data: {"error":{"code":429,"message":"Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED"}}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"must not be emitted"}]},"index":0}]}

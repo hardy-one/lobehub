@@ -27,6 +27,14 @@ tokio = { version = "1", features = [
 tokio-stream = { version = "0.1", features = ["net"] }
 tonic = "0.14"
 
+[features]
+scale-tests = []
+
+[[test]]
+name = "scale_pdf"
+path = "tests/scale_pdf.rs"
+required-features = ["scale-tests"]
+
 [dev-dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 zip = { version = "2.4.2", default-features = false, features = ["deflate"] }

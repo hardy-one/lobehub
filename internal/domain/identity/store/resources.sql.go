@@ -15,7 +15,7 @@ SELECT
     id,
     user_id,
     workspace_id,
-    visibility,
+    COALESCE(visibility, '')::text AS visibility,
     is_deleted,
     deleted_at
 FROM chat_groups
@@ -52,7 +52,7 @@ SELECT
     id,
     user_id,
     workspace_id,
-    visibility,
+    COALESCE(visibility, '')::text AS visibility,
     slug,
     virtual,
     is_deleted,
@@ -106,7 +106,7 @@ SELECT
     id,
     user_id,
     workspace_id,
-    visibility,
+    COALESCE(visibility, '')::text AS visibility,
     is_deleted,
     deleted_at
 FROM documents
@@ -142,7 +142,7 @@ SELECT
     id,
     user_id,
     workspace_id,
-    visibility,
+    COALESCE(visibility, '')::text AS visibility,
     is_deleted,
     deleted_at
 FROM knowledge_bases

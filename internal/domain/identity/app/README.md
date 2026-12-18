@@ -1,0 +1,163 @@
+# identity app — ResourcePermissionService 写侧（L3-3）
+
+本目录实现 `lobehub.v1.identity.ResourcePermissionService` 5 个业务操作在 app/store 层的真实语义。规则以基线 `/home/hardy/Workspace/LobeHub/lobehub` @ `5270b46b30a`（v2.3.9）为准，**不新增业务规则**；不包含 proto / ConnectRPC handler（后续任务接 API）。纯判定复用 `core.PermissionEvaluator`，SQL 与事务在下层 `store.Writer`。
+
+## 1. 导出 API
+
+```go
+svc := app.NewResourcePermissionService(db, app.WithClock(now)) // db 为 *sql.DB（pgx/v5/stdlib）
+
+// actor 由 API 层从会话构造；推荐用 ResolveActor 从 DB 加载成员状态与有效权限码
+actor, err := svc.ResolveActor(ctx, userID, workspaceID) // -> app.ActorContext
+
+added, err := svc.AddCollaborators(ctx, actor, app.AddCollaboratorsInput{...})       // -> AddedCollaborators
+general, err := svc.GetGeneralAccess(ctx, actor, resourceType, resourceID)          // -> GeneralAccess
+collaborators, err := svc.ListCollaborators(ctx, actor, resourceType, resourceID)   // -> []Collaborator
+deleted, err := svc.RemoveCollaborator(ctx, actor, resourceType, resourceID, userID) // -> DeletedResource
+general, err := svc.SetGeneralAccess(ctx, actor, app.SetGeneralAccessInput{...})    // -> GeneralAccess
+```
+
+`ActorContext` 字段：`UserID`、`WorkspaceID`、`Membership`（`identity.WorkspaceMembership`）、`PermissionCodes`（有效 workspace 权限码）。`ResolveActor` 走只读 REPEATABLE READ 事务，复用读侧同口径：`workspace_members.deleted_at IS NULL` 才算 active，非活跃成员不解析权限码；`RawRole` 按 `workspaces.primary_owner_id` 归一化。
+
+响应形状映射（`types.go`）：
+
+| 类型 | 字段 |
+| --- | --- |
+| `Collaborator` | `accessLevel`、`createdAt`（`time.Time`）、`user`（`*UserProfile`，缺 profile 为 nil）、`userId` |
+| `UserProfile` | `avatar`/`email`/`fullName`/`username`（`*string`，对应 SQL NULL）、`id` |
+| `GeneralAccess` | `accessLevel`、`canManage`、`creatorId`、`visibility` |
+| `AddedCollaborators` | `items`（`[]Collaborator`，非 nil；为请求 userIDs 过滤后的当前 grant） |
+| `DeletedResource` | `deleted`（恒 `true`）、`id`（被撤销的 userId） |
+
+`CreatedAt` 使用 Go `time.Time`；基线 OpenAPI `Collaborator.createdAt` 为 ISO 字符串，后续 API 序列化时转 ISO。`GeneralAccess` 仅含 OpenAPI 四字段（基线内部 `buildResourcePermissionState` 的 deprecated `generalAccess` 字段不导出）。
+
+## 2. 规则表与基线 file:line 对照
+
+公共前置（5 操作共同）：
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 仅 workspace 上下文；`WorkspaceID==""`（个人模式）→ BAD_REQUEST `"Resource permissions only apply inside a workspace"` | `validateActor` | `apps/server/src/routers/lambda/resourcePermission.ts:42-56`（`permissionProcedure`） |
+| 未认证 actor → UNAUTHENTICATED（基线 `authedProcedure` 在路由前拒绝） | `validateActor` | `apps/server/src/routers/lambda/resourcePermission.ts:42` |
+| 资源类型必须是 `agent`/`agentGroup`/`document`/`knowledgeBase`，否则 BAD_REQUEST | `validateResourceType` | `packages/database/src/schemas/resourcePermission.ts:13-19`；router `resourceInput` (`:30-33`) |
+| 资源加载：缺失、软删除（`is_deleted IS TRUE` 或 `deleted_at` 非空）、跨 workspace、他人 private/owner 资源 → NOT_FOUND，不泄露存在/creator | `loadVisibleResource` | router `:80-95,187-195,299-303`；`apps/server/src/services/resourcePermission/index.ts:93-127`（`getResourceMeta` 用 `notTrashed`，`getResourceMeta` 映射 agent/agentGroup(chat_groups)/document/knowledgeBase）；可见性 creator-only：`docs/development/native-backend-baseline-decisions.md:278`（core README §8） |
+| 管理权（creator 或 workspace 管理者，含 `:all` 规则）复用 core `Evaluate(ActionManage)`；RBAC 能力先于 creator 快捷键（创建者也必须有 update capability），private 他人已先 NOT_FOUND | `canManage` | router `:97-111,197-205,306-321`；service `canPerformResourceAction` `:214-347`（`manage` 分支 `:298`：`isCreator \|\| (!isPrivate && hasAllScope)`）；能力校验 `:243-257`；`canManageResourcePermission` `:408-417` |
+
+### 2.1 `AddCollaborators`
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 管理权校验；失败 `FORBIDDEN "Only the creator or a workspace owner can manage member permissions"` | `loadManageableResource` | router `:122-129`（引用 `loadManageableResource` `:80-113`；消息 `:108-111`） |
+| 输入长度 `1..MAX_RESOURCE_COLLABORATORS_PER_ADD (100)`、accessLevel 枚举先校验 → BAD_REQUEST | `resource_permission_service.go` | router `:124-127`（zod `min(1).max(MAX)`、`accessLevelSchema`）；`packages/const/src/workspace.ts:18`；core `MaxResourceCollaboratorsPerAdd` |
+| 资源类型级别合法性 → BAD_REQUEST `"<level> access is not supported for <type>"` | `identity.IsAccessLevelAllowed` | router `:132-137`；schema `RESOURCE_ACCESS_LEVELS_BY_TYPE` `:40-46,97-103` |
+| 去重（保序）、跳过 creator；目标为空仍成功（响应 `items` 为空） | `AddCollaborators` | router `:139-140` |
+| 同一事务内对每个目标 `workspace_members` 行 `FOR UPDATE` 锁（按 user_id 排序避免死锁），要求 `deleted_at IS NULL` 且行存在；任一目标非活跃成员 → BAD_REQUEST `"Every collaborator must be an active member of the workspace"`，整事务回滚不留半写 | `store.Writer.AddCollaborators` + `db/queries/identity/membership_lock.sql` | router `:142-175`（transaction + `.for('update')` + length check `:162-167`） |
+| 成员 grant upsert（`user_id IS NOT NULL` 部分唯一键）；冲突更新 `access_level`、`created_by`、`updated_at=now()`，保留 `id`/`created_at` | `UpsertCollaboratorGrant`（`resource_permissions_write.sql`） | model `packages/database/src/models/resourcePermission.ts:156-190`（`onConflictDoUpdate` `:179-187`） |
+| 响应 `AddedCollaborators.Items` = 写后 `listCollaborators` 中 `userId ∈ 请求 userIds` 的行 | `AddCollaborators` 末尾查询 | `packages/openapi/src/services/collaborator.service.ts:84-98` |
+
+### 2.2 `GetGeneralAccess`
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 不要求管理权；返回 `canManage` 布尔（管理判定同公共前置） | `GetGeneralAccess` + `canManage` | router `:185-231`（canManage `:199-205,221-228`） |
+| 显式 general-access level（`user_id IS NULL`）优先；无行时 collaborative builtin agent（agent + workspace 非空 + `virtual=true` + slug ∈ {`agent-builder`,`group-agent-builder`,`inbox`,`page-agent`}）→ `edit`，否则按类型默认（当前四类均 `edit`） | `effectiveGeneralAccessLevel`；`meta.IsCollaborativeBuiltinAgent()` | router `:210-218`；service `isCollaborativeBuiltinAgent` `:179-182`；`packages/database/src/schemas/resourcePermission.ts:64-75`；`packages/builtin-agents/src/collaborative.ts:27-49`；core `ResourceMeta.IsCollaborativeBuiltinAgent` |
+| `visibility` SQL NULL → `"public"`；否则原值 | `responseVisibility`；读查询 `COALESCE(visibility,'')` | router `:227`；service `getResourceMeta` `:93-127`（原 schema `visibility` 为 NOT NULL，查询仍兼容 NULL） |
+| 返回 `creatorId = meta.userId` | `GetGeneralAccess` | router `:223-227` |
+| 他人 private/owner 资源 → NOT_FOUND（静默 not-found 在 app 层统一为 NOT_FOUND；日志标记属 API/日志层） | `loadVisibleResource` | router `:187-195`；`silentResourceNotFound` `:65-73` |
+
+### 2.3 `ListCollaborators`
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 管理权校验（`loadManageableResource`） | `ListCollaborators` | router `:233-236` |
+| 只返回 `user_id IS NOT NULL` 的成员 grant；general row 不混入 | SQL `ListCollaboratorGrants` WHERE `user_id IS NOT NULL` | router `:240-243`；model `:100-112`（`isNotNull(userId)`） |
+| LEFT JOIN `users` 取 `avatar/email/full_name/id/username`；缺失 profile → `User=nil`（或匹配行全 NULL 时为带 null 字段的 profile，见测试） | `ListCollaboratorGrants` + `store.Writer.ListCollaborators` | router `:244-266`（`profileMap.get(row.userId) ?? null`） |
+| 排序：`created_at ASC, user_id ASC`（基线显式排序；一批 grant 共享 `created_at`，`user_id` 打破平局） | SQL ORDER BY | model `:104-110`（`orderBy(createdAt, userId)`） |
+
+### 2.4 `RemoveCollaborator`
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 管理权校验 | `RemoveCollaborator` | router `:269-273`（`loadManageableResource`） |
+| 只删 `(workspace, resource_type, resource_id, user_id=$target)` 的成员行；不删 general row（`user_id IS NULL` 永不匹配 `= $4`）与其他成员；无匹配行也成功（幂等） | `DeleteCollaboratorGrant` + `store.Writer.RemoveCollaborator` | router `:274-280`；model `:192-209` |
+| 返回 `DeletedResource{deleted:true, id:targetUserId}` | `RemoveCollaborator` | `packages/openapi/src/services/collaborator.service.ts:100-103` |
+
+### 2.5 `SetGeneralAccess`
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| 输入校验：`accessLevel` 与 `role` 至少一个；`role` 仅 `editor`/`viewer`；`accessLevel` 必须是 `view`/`use`/`edit`（zod enum 语义）→ BAD_REQUEST | `SetGeneralAccess` | router `:284-297`（refine `:292-296`、`accessLevelSchema`/`legacyGeneralAccessSchema` `:35-36`） |
+| NOT_FOUND 规则与 private 守卫同 `GetGeneralAccess` | `loadVisibleResource` | router `:299-303` |
+| 管理权校验；失败 `FORBIDDEN "Only the creator or a workspace owner can change general access"` | `SetGeneralAccess` | router `:306-321` |
+| 级别解析：显式 `accessLevel` 优先于 legacy `role`；`role=editor` → `edit`；`role=viewer` → `LegacyViewerAccessLevel(type)`（agent/agentGroup `use`、document `view`、knowledgeBase `use`，不是资源默认 `edit`） | `SetGeneralAccess` 开关分支 | router `:329-335`；schema `LEGACY_VIEWER_ACCESS_LEVELS` `:86-95` |
+| 类型级别合法性 → BAD_REQUEST `"<level> access is not supported for <type>"`；拒绝发生在管理权校验之后（与基线一致） | `identity.IsAccessLevelAllowed` | router `:336-341` |
+| general row（`user_id IS NULL`）upsert，更新 `access_level`、`created_by`、`updated_at`，保留 `id`/`created_at`；绝不触碰成员 grant | `UpsertGeneralAccessLevel` + `store.Writer.SetGeneralAccess` | router `:343-348`；model `:66-92`（`setAccessLevel` + `onConflictDoUpdate` `:83-90`、`targetWhere: isNull(userId)`） |
+| private 资源允许保存 level（语义：visibility 才是成员准入开关；该行在 private 期间不授予访问，publish 路径读回；无需额外权限，creator 已过守卫） | 无额外拦截，正常写 general row | router `:323-329`（注释）；粒度测试 `resource_permission_service_general_access_test.go` |
+| `agentGroup` 级联到 group-owned virtual agents（`chat_groups_agents` JOIN `agents`，`cga.workspace_id=$ws`、`cga.chat_group_id=$group`、`agents.virtual=true`、`agents.is_deleted IS NOT TRUE`）；standalone linked agents（`virtual=false`）不级联；每个 virtual agent 写 `resource_type='agent'` 的 general row，`created_by` 同一 actor；级联与 group row 同一事务 | `store.Writer.SetGeneralAccess` + `ListWorkspaceGroupVirtualAgentIDs`（`agent_group_cascade.sql`） | router `:350-363`；`apps/server/src/routers/lambda/_helpers/workspaceAgentGuard.ts:47-71` |
+| 返回 `GeneralAccess{accessLevel, canManage:true, creatorId, visibility}`（private 时保留 private） | `SetGeneralAccess` | router `:367-374`；`resourcePermission.test.ts:34-75`（private/public 回归） |
+
+## 3. 错误码与后续 gRPC 映射
+
+`*app.Error` 带稳定 `Kind()`；`Error()` 返回调用方安全消息，内部错误固定 `"internal error"`，底层 SQL/store 详情只通过 `Unwrap()` 暴露给日志（不泄漏 SQL/内部细节）。`app.ErrorKindOf` / `IsNotFound` / `IsForbidden` / `IsBadRequest` / `IsInternal` 可判定。
+
+| `app.ErrorKind` | 基线 tRPC code / 场景 | 建议 gRPC code |
+| --- | --- | --- |
+| `BAD_REQUEST` | 个人模式；非法类型/级别/role/长度；非活跃成员 | `codes.InvalidArgument` |
+| `NOT_FOUND` | 资源缺失、软删除、跨 workspace、他人 private/owner | `codes.NotFound` |
+| `FORBIDDEN` | 管理权不足（含被移除成员 / 非成员 / 缺 RBAC capability） | `codes.PermissionDenied` |
+| `UNAUTHENTICATED` | actor 无 UserID（基线 `authedProcedure` 前置拒绝） | `codes.Unauthenticated` |
+| `INTERNAL` | store/DB 故障；消息脱敏 | `codes.Internal` |
+
+## 4. 事务边界、锁与并发
+
+- `store.Writer` 的所有写方法使用 sqlc 参数化 SQL；`AddCollaborators`、`SetGeneralAccess`（含 agentGroup 级联）各在单个 `BeginTx` 事务内完成，错误路径 `Rollback`，成功 `Commit`。
+- `AddCollaborators`：先按 user_id 排序对每个目标执行 `SELECT ... FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 AND deleted_at IS NULL FOR UPDATE`（`membership_lock.sql`）。锁顺序固定避免并发批次死锁；任一目标无活跃行 → `store.ErrNotActiveMember` → 整个事务回滚，不写任何 grant（包括合法目标，也不改动已有 grant）。与成员移除（基线 `removeMember` 同样先锁成员行再 `removeMemberGrants`）串行化：要么 add 先提交、随后移除清掉其写入；要么移除先提交、锁定读看到 `deleted_at` 非空而拒绝。`resource_permission_service_collaborators_test.go TestAddCollaboratorsLocksMembershipRowsWithForUpdate` 用两条连接验证阻塞+串行化。
+- `SetGeneralAccess`：general row upsert 与 `ListWorkspaceGroupVirtualAgentIDs` + 每个 virtual agent general row upsert 在同一事务（比基线 `Promise.all` 各自自动提交更原子，失败整体回滚）。
+- `RemoveCollaborator`：单条 DELETE（autocommit）；重复调用幂等。
+- `GetGeneralAccess` / `ListCollaborators`：只读查询；`ResolveActor` 在只读 REPEATABLE READ 事务内读取成员与权限码。
+- 授权资源元数据加载与写操作不在同一事务（同基线 `loadManageableResource` 在事务外）；本任务不改变该边界。
+- `store.SetGeneralAccess`/upsert 冲突语义遵循基线：`ON CONFLICT ... WHERE <partial predicate> DO UPDATE SET access_level=EXCLUDED.access_level, created_by=EXCLUDED.created_by, updated_at=now()`，保留 `id`/`created_at`（task 备注中的“保留 created_by”与基线实现 `ResourcePermissionModel` 不符，按基线更新 `created_by` 并在测试中断言）。
+
+## 5. 数据表/查询清单（写侧）
+
+- `db/queries/identity/resource_permissions_write.sql`：
+  - `UpsertGeneralAccessLevel`（`user_id IS NULL` 部分唯一键冲突更新）
+  - `UpsertCollaboratorGrant`（`user_id IS NOT NULL` 部分唯一键冲突更新）
+  - `DeleteCollaboratorGrant`（仅目标成员）
+  - `ListCollaboratorGrants`（LEFT JOIN users，`ORDER BY created_at, user_id`）
+- `db/queries/identity/membership_lock.sql`：`LockActiveWorkspaceMember`（`deleted_at IS NULL` + `FOR UPDATE`）
+- `db/queries/identity/agent_group_cascade.sql`：`ListWorkspaceGroupVirtualAgentIDs`（group-owned virtual agents，deterministic `agent_id ASC`）
+- `db/queries/identity/resources.sql`：四个元数据查询 `visibility` 改为 `COALESCE(visibility,'')::text AS visibility`，支持真实 NULL 读出为 `VisibilityUnset`（基线 `ResourceMeta.visibility` 可空），其余不变。
+- 生成物按 `sqlc.yaml` 重新 `sqlc generate`，无 diff。
+
+`store.Writer` 另暴露 `LoadActorAccess`、`LoadResourceMeta`、`GetGeneralAccessLevel`、`ListCollaborators`、`AddCollaborators`、`RemoveCollaborator`、`SetGeneralAccess`、`ListWorkspaceGroupVirtualAgentIDs`，均返回 typed/包装错误，`errors.Is(err, store.ErrNotActiveMember|store.ErrResourceNotFound|store.ErrUnsupportedResourceType)` 可区分。
+
+## 6. 测试
+
+真实 PG17 集成测试（不 skip）：`main_test.go` 创建唯一临时库 `lobe_native_identity_app_<pid>_<token>_main`，经 `internal/platform/postgres/migrate.Up` 应用全部 Goose 迁移，测试后 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀无残留。测试文件：
+
+- `resource_permission_service_access_test.go`：个人模式 BAD_REQUEST、未认证、缺失/跨 workspace/他人 private/软删除 NOT_FOUND 全 5 操作、creator/member/admin/owner/collaborator/viewer/removed/outsider 管理矩阵（含 admin 无 `document:update:all` 边界）、内部错误脱敏。
+- `resource_permission_service_collaborators_test.go`：Add 去重/跳过 creator/空结果/上限/类型级别/非活跃成员整批回滚/upsert 保留 id+created_at 并更新 created_by+updated_at/响应 items+profile；FOR UPDATE 两连接锁与成员移除串行化；List profile join、缺失 profile → null、排序、general row 隔离、空列表、非管理者 FORBIDDEN；Remove 单目标、保留其他与 general row、幂等、非管理者 FORBIDDEN。
+- `resource_permission_service_general_access_test.go`：Set 合法/非法级别、legacy role 映射、缺参、general upsert 不触碰成员 grant、created_at/id 保留与 updated_at 更新、private 资源保存 level 与不可见性、agentGroup 级联仅 virtual agents 且排除 standalone/trash/跨 workspace、Get fallback（collaborative builtin、四类型 default、explicit 优先、visibility NULL→public、canManage）。
+
+运行：
+
+```bash
+go test -count=1 ./internal/domain/identity/...
+gofmt -l internal/domain/identity
+go vet ./internal/domain/identity/...
+golangci-lint run ./internal/domain/identity/...
+go build ./...
+sqlc generate && git diff --exit-code -- internal/domain/identity/store
+```
+
+## 7. 缺口 / 不在本任务范围
+
+- **proto / ConnectRPC / HTTP API**：未生成 handler、不映射 gRPC 状态码；只提供 app 层入口与 typed 错误。
+- **share**：share 创建/撤销/token 校验（agent/document share）不在本任务；evaluator 读侧已有分享判定。
+- **可见性写入与资源生命周期**：不提供设置 `visibility`（public/private）的写操作；资源删除/转移时的 `removeAll`、成员离开时的 `removeMemberGrants`（跨资源撤销该成员所有 grant）也属后续写侧任务，本任务只落地本服务 5 操作所需写路径。
+- **响应 `GeneralAccess` 的 deprecated `generalAccess` 字段**（`editor`/`viewer`）未导出，仅保留 OpenAPI 四字段；如需旧客户端兼容可由 API 层派生。
+- **`visibility='owner'` 输出**：真实 schema 的 `visibility` 枚举为 `private|public`，app 仅按基线把 NULL 映射 `public`、其余原样返回；非 schema 值的 `owner` 在管理/可见性校验中按 creator-only 处理（与 core 一致）。
+- **`AddCollaborators` 批量写入实现**：按目标逐条同事务 upsert（最多 100 条）而非单条多值 INSERT；语义（冲突更新、事务回滚）与基线一致。
+- **workspace 自定义 RBAC 角色**：沿用 core/读侧口径，workspace 模式只读取内置角色矩阵 + `rbac_user_roles.workspace_id IS NULL` 全局授权；不读取 per-workspace 自定义角色行。
+- **并发竞态范围**：仅对 addCollaborators × 成员移除做 `FOR UPDATE` 串行化；资源元数据加载与写操作之间、setGeneralAccess 与资源删除之间没有额外锁（同基线）。

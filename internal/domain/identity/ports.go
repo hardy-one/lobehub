@@ -52,6 +52,8 @@ const (
 	ResourceDocument      = core.ResourceDocument
 	ResourceKnowledgeBase = core.ResourceKnowledgeBase
 
+	MaxResourceCollaboratorsPerAdd = core.MaxResourceCollaboratorsPerAdd
+
 	AccessView = core.AccessView
 	AccessUse  = core.AccessUse
 	AccessEdit = core.AccessEdit

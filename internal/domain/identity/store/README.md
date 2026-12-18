@@ -2,7 +2,7 @@
 
 本目录是 `identity` 限界上下文的只读数据装配层：从真实 PostgreSQL schema 读取资源元数据、`resource_permissions`、workspace 成员状态、RBAC 权限码与 public share 状态，填充 `identity.PermissionRequest`，再交给纯 `identity.PermissionEvaluator` 判定。core 不接触 I/O，本层不做权限判定。
 
-写侧 CRUD 与 API（`api/`、`app/`、tRPC/gRPC router）不在本任务范围。
+写侧 5 个权限管理操作已在 `app/` + `store/writer.go` 实现（见 `../app/README.md`）；API（proto / tRPC / gRPC router）仍不在本目录范围。
 
 ## 1. 导出 API
 
@@ -191,7 +191,7 @@ go build ./...
 
 ## 5. 未覆盖（后续）
 
-- 写侧：`resource_permissions` 的 setGeneralAccess / upsertCollaborators / removeMemberGrants / removeAll、legacy viewer 映射与 agentGroup 级联、share 创建/撤销。
+- 写侧剩余：`removeMemberGrants`（成员移除时跨资源撤销）、`removeAll`（资源删除/转移清理）、share 创建/撤销。5 操作写侧已实现见 `../app/README.md`。
 - `api/` / `app/` 路由与授权错误映射（例如 private 资源对非创建者的 NOT_FOUND 防探测）、API key scope 交集。
 - 每 workspace 自定义 RBAC 角色（基线 workspace 模式不读取 `rbac_user_roles.workspace_id = current` / `rbac_roles.workspace_id` 行）。
 - share token 哈希/过期/撤销字段（当前 schema 不存在）。

@@ -2331,3 +2331,809 @@ export class TranscodeMediaResponse extends Message<TranscodeMediaResponse> {
   }
 }
 
+/**
+ * CreateCollabDocumentRequest materializes Markdown or Block JSON into a new
+ * Y.Doc. Exactly one source must be set; an explicitly empty markdown payload
+ * creates an empty document.
+ *
+ * @generated from message lobehub.internal.v1.CreateCollabDocumentRequest
+ */
+export class CreateCollabDocumentRequest extends Message<CreateCollabDocumentRequest> {
+  /**
+   * @generated from oneof lobehub.internal.v1.CreateCollabDocumentRequest.source
+   */
+  source: {
+    /**
+     * UTF-8 canonical Markdown bytes.
+     *
+     * @generated from field: bytes markdown = 1;
+     */
+    value: Uint8Array;
+    case: "markdown";
+  } | {
+    /**
+     * UTF-8 canonical Block JSON bytes (`{"version":1,"blocks":[...]}`).
+     *
+     * @generated from field: bytes block_json = 2;
+     */
+    value: Uint8Array;
+    case: "blockJson";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * Optional Yjs client id in 0..=2^53-1. Omitted generates a random client id.
+   *
+   * @generated from field: optional uint64 client_id = 3;
+   */
+  clientId?: bigint;
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<CreateCollabDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CreateCollabDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "markdown", kind: "scalar", T: 12 /* ScalarType.BYTES */, oneof: "source" },
+    { no: 2, name: "block_json", kind: "scalar", T: 12 /* ScalarType.BYTES */, oneof: "source" },
+    { no: 3, name: "client_id", kind: "scalar", T: 4 /* ScalarType.UINT64 */, opt: true },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCollabDocumentRequest {
+    return new CreateCollabDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCollabDocumentRequest {
+    return new CreateCollabDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCollabDocumentRequest {
+    return new CreateCollabDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCollabDocumentRequest | PlainMessage<CreateCollabDocumentRequest> | undefined, b: CreateCollabDocumentRequest | PlainMessage<CreateCollabDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(CreateCollabDocumentRequest, a, b);
+  }
+}
+
+/**
+ * CreateCollabDocumentResponse carries the materialized document state.
+ *
+ * @generated from message lobehub.internal.v1.CreateCollabDocumentResponse
+ */
+export class CreateCollabDocumentResponse extends Message<CreateCollabDocumentResponse> {
+  /**
+   * LCS1 snapshot replayable with CollabDoc::from_snapshot; deterministic for
+   * the same content and client_id/history.
+   *
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * Full document state as one v1 update.
+   *
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * Canonical v1 state vector.
+   *
+   * @generated from field: bytes state_vector = 3;
+   */
+  stateVector = new Uint8Array(0);
+
+  /**
+   * Actual client id used for materialization (provided or generated).
+   *
+   * @generated from field: uint64 client_id = 4;
+   */
+  clientId = protoInt64.zero;
+
+  constructor(data?: PartialMessage<CreateCollabDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CreateCollabDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "client_id", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCollabDocumentResponse {
+    return new CreateCollabDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCollabDocumentResponse {
+    return new CreateCollabDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCollabDocumentResponse {
+    return new CreateCollabDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCollabDocumentResponse | PlainMessage<CreateCollabDocumentResponse> | undefined, b: CreateCollabDocumentResponse | PlainMessage<CreateCollabDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(CreateCollabDocumentResponse, a, b);
+  }
+}
+
+/**
+ * ApplyCollabUpdatesRequest applies client updates to a base document.
+ *
+ * @generated from message lobehub.internal.v1.ApplyCollabUpdatesRequest
+ */
+export class ApplyCollabUpdatesRequest extends Message<ApplyCollabUpdatesRequest> {
+  /**
+   * Base document. Provide exactly one non-empty field: snapshot or state_update.
+   *
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * Full-state v1 update used as the base when snapshot is absent.
+   *
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * lib0 v1 updates in any order. Duplicate updates are no-ops; an empty list
+   * returns the base document unchanged.
+   *
+   * @generated from field: repeated bytes updates = 3;
+   */
+  updates: Uint8Array[] = [];
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<ApplyCollabUpdatesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.ApplyCollabUpdatesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "updates", kind: "scalar", T: 12 /* ScalarType.BYTES */, repeated: true },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ApplyCollabUpdatesRequest {
+    return new ApplyCollabUpdatesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ApplyCollabUpdatesRequest {
+    return new ApplyCollabUpdatesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ApplyCollabUpdatesRequest {
+    return new ApplyCollabUpdatesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ApplyCollabUpdatesRequest | PlainMessage<ApplyCollabUpdatesRequest> | undefined, b: ApplyCollabUpdatesRequest | PlainMessage<ApplyCollabUpdatesRequest> | undefined): boolean {
+    return proto3.util.equals(ApplyCollabUpdatesRequest, a, b);
+  }
+}
+
+/**
+ * ApplyCollabUpdatesResponse carries the merged document state.
+ *
+ * @generated from message lobehub.internal.v1.ApplyCollabUpdatesResponse
+ */
+export class ApplyCollabUpdatesResponse extends Message<ApplyCollabUpdatesResponse> {
+  /**
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes state_vector = 3;
+   */
+  stateVector = new Uint8Array(0);
+
+  /**
+   * True when at least one update introduced changes during this request.
+   *
+   * @generated from field: bool changed = 4;
+   */
+  changed = false;
+
+  constructor(data?: PartialMessage<ApplyCollabUpdatesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.ApplyCollabUpdatesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "changed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ApplyCollabUpdatesResponse {
+    return new ApplyCollabUpdatesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ApplyCollabUpdatesResponse {
+    return new ApplyCollabUpdatesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ApplyCollabUpdatesResponse {
+    return new ApplyCollabUpdatesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ApplyCollabUpdatesResponse | PlainMessage<ApplyCollabUpdatesResponse> | undefined, b: ApplyCollabUpdatesResponse | PlainMessage<ApplyCollabUpdatesResponse> | undefined): boolean {
+    return proto3.util.equals(ApplyCollabUpdatesResponse, a, b);
+  }
+}
+
+/**
+ * SyncCollabDocumentRequest computes the update a peer is missing.
+ *
+ * @generated from message lobehub.internal.v1.SyncCollabDocumentRequest
+ */
+export class SyncCollabDocumentRequest extends Message<SyncCollabDocumentRequest> {
+  /**
+   * Base document. Provide exactly one non-empty field: snapshot or state_update.
+   *
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * Full-state v1 update used as the base when snapshot is absent.
+   *
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * Peer's canonical v1 state vector.
+   *
+   * @generated from field: bytes remote_state_vector = 3;
+   */
+  remoteStateVector = new Uint8Array(0);
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<SyncCollabDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.SyncCollabDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "remote_state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SyncCollabDocumentRequest {
+    return new SyncCollabDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SyncCollabDocumentRequest {
+    return new SyncCollabDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SyncCollabDocumentRequest {
+    return new SyncCollabDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SyncCollabDocumentRequest | PlainMessage<SyncCollabDocumentRequest> | undefined, b: SyncCollabDocumentRequest | PlainMessage<SyncCollabDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(SyncCollabDocumentRequest, a, b);
+  }
+}
+
+/**
+ * SyncCollabDocumentResponse carries the two-step sync diff.
+ *
+ * @generated from message lobehub.internal.v1.SyncCollabDocumentResponse
+ */
+export class SyncCollabDocumentResponse extends Message<SyncCollabDocumentResponse> {
+  /**
+   * v1 update containing operations missing from the peer's state vector.
+   *
+   * @generated from field: bytes diff_update = 1;
+   */
+  diffUpdate = new Uint8Array(0);
+
+  /**
+   * Local canonical v1 state vector.
+   *
+   * @generated from field: bytes state_vector = 2;
+   */
+  stateVector = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<SyncCollabDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.SyncCollabDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "diff_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SyncCollabDocumentResponse {
+    return new SyncCollabDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SyncCollabDocumentResponse {
+    return new SyncCollabDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SyncCollabDocumentResponse {
+    return new SyncCollabDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SyncCollabDocumentResponse | PlainMessage<SyncCollabDocumentResponse> | undefined, b: SyncCollabDocumentResponse | PlainMessage<SyncCollabDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(SyncCollabDocumentResponse, a, b);
+  }
+}
+
+/**
+ * CompressCollabUpdatesRequest compresses client updates into one snapshot.
+ *
+ * @generated from message lobehub.internal.v1.CompressCollabUpdatesRequest
+ */
+export class CompressCollabUpdatesRequest extends Message<CompressCollabUpdatesRequest> {
+  /**
+   * lib0 v1 updates in any order.
+   *
+   * @generated from field: repeated bytes updates = 1;
+   */
+  updates: Uint8Array[] = [];
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<CompressCollabUpdatesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CompressCollabUpdatesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "updates", kind: "scalar", T: 12 /* ScalarType.BYTES */, repeated: true },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompressCollabUpdatesRequest {
+    return new CompressCollabUpdatesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CompressCollabUpdatesRequest {
+    return new CompressCollabUpdatesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CompressCollabUpdatesRequest {
+    return new CompressCollabUpdatesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CompressCollabUpdatesRequest | PlainMessage<CompressCollabUpdatesRequest> | undefined, b: CompressCollabUpdatesRequest | PlainMessage<CompressCollabUpdatesRequest> | undefined): boolean {
+    return proto3.util.equals(CompressCollabUpdatesRequest, a, b);
+  }
+}
+
+/**
+ * CompressCollabUpdatesResponse carries the deterministic snapshot.
+ *
+ * @generated from message lobehub.internal.v1.CompressCollabUpdatesResponse
+ */
+export class CompressCollabUpdatesResponse extends Message<CompressCollabUpdatesResponse> {
+  /**
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes state_vector = 2;
+   */
+  stateVector = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<CompressCollabUpdatesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CompressCollabUpdatesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompressCollabUpdatesResponse {
+    return new CompressCollabUpdatesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CompressCollabUpdatesResponse {
+    return new CompressCollabUpdatesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CompressCollabUpdatesResponse {
+    return new CompressCollabUpdatesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CompressCollabUpdatesResponse | PlainMessage<CompressCollabUpdatesResponse> | undefined, b: CompressCollabUpdatesResponse | PlainMessage<CompressCollabUpdatesResponse> | undefined): boolean {
+    return proto3.util.equals(CompressCollabUpdatesResponse, a, b);
+  }
+}
+
+/**
+ * ProjectCollabDocumentRequest projects a document to Block JSON and Markdown.
+ *
+ * @generated from message lobehub.internal.v1.ProjectCollabDocumentRequest
+ */
+export class ProjectCollabDocumentRequest extends Message<ProjectCollabDocumentRequest> {
+  /**
+   * Base document. Provide exactly one non-empty field: snapshot or state_update.
+   *
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * Full-state v1 update used as the base when snapshot is absent.
+   *
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<ProjectCollabDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.ProjectCollabDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectCollabDocumentRequest {
+    return new ProjectCollabDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectCollabDocumentRequest {
+    return new ProjectCollabDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectCollabDocumentRequest {
+    return new ProjectCollabDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectCollabDocumentRequest | PlainMessage<ProjectCollabDocumentRequest> | undefined, b: ProjectCollabDocumentRequest | PlainMessage<ProjectCollabDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(ProjectCollabDocumentRequest, a, b);
+  }
+}
+
+/**
+ * ProjectCollabDocumentResponse carries canonical projections.
+ *
+ * @generated from message lobehub.internal.v1.ProjectCollabDocumentResponse
+ */
+export class ProjectCollabDocumentResponse extends Message<ProjectCollabDocumentResponse> {
+  /**
+   * Deterministic compact canonical Block JSON bytes.
+   *
+   * @generated from field: bytes block_json = 1;
+   */
+  blockJson = new Uint8Array(0);
+
+  /**
+   * Canonical Markdown bytes (empty document is zero bytes).
+   *
+   * @generated from field: bytes markdown = 2;
+   */
+  markdown = new Uint8Array(0);
+
+  /**
+   * Canonical v1 state vector.
+   *
+   * @generated from field: bytes state_vector = 3;
+   */
+  stateVector = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<ProjectCollabDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.ProjectCollabDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "block_json", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "markdown", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectCollabDocumentResponse {
+    return new ProjectCollabDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectCollabDocumentResponse {
+    return new ProjectCollabDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectCollabDocumentResponse {
+    return new ProjectCollabDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectCollabDocumentResponse | PlainMessage<ProjectCollabDocumentResponse> | undefined, b: ProjectCollabDocumentResponse | PlainMessage<ProjectCollabDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(ProjectCollabDocumentResponse, a, b);
+  }
+}
+
+/**
+ * CollabInsertText inserts UTF-8 text at a UTF-16 offset.
+ *
+ * @generated from message lobehub.internal.v1.CollabInsertText
+ */
+export class CollabInsertText extends Message<CollabInsertText> {
+  /**
+   * UTF-16 code unit offset in the shared Y.Text.
+   *
+   * @generated from field: uint32 offset = 1;
+   */
+  offset = 0;
+
+  /**
+   * Text to insert.
+   *
+   * @generated from field: string text = 2;
+   */
+  text = "";
+
+  constructor(data?: PartialMessage<CollabInsertText>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CollabInsertText";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "offset", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CollabInsertText {
+    return new CollabInsertText().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CollabInsertText {
+    return new CollabInsertText().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CollabInsertText {
+    return new CollabInsertText().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CollabInsertText | PlainMessage<CollabInsertText> | undefined, b: CollabInsertText | PlainMessage<CollabInsertText> | undefined): boolean {
+    return proto3.util.equals(CollabInsertText, a, b);
+  }
+}
+
+/**
+ * CollabDeleteText deletes UTF-16 code units starting at an offset.
+ *
+ * @generated from message lobehub.internal.v1.CollabDeleteText
+ */
+export class CollabDeleteText extends Message<CollabDeleteText> {
+  /**
+   * UTF-16 code unit offset in the shared Y.Text.
+   *
+   * @generated from field: uint32 offset = 1;
+   */
+  offset = 0;
+
+  /**
+   * Number of UTF-16 code units to delete.
+   *
+   * @generated from field: uint32 length = 2;
+   */
+  length = 0;
+
+  constructor(data?: PartialMessage<CollabDeleteText>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.CollabDeleteText";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "offset", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "length", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CollabDeleteText {
+    return new CollabDeleteText().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CollabDeleteText {
+    return new CollabDeleteText().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CollabDeleteText {
+    return new CollabDeleteText().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CollabDeleteText | PlainMessage<CollabDeleteText> | undefined, b: CollabDeleteText | PlainMessage<CollabDeleteText> | undefined): boolean {
+    return proto3.util.equals(CollabDeleteText, a, b);
+  }
+}
+
+/**
+ * EditCollabDocumentRequest applies one local text edit.
+ *
+ * @generated from message lobehub.internal.v1.EditCollabDocumentRequest
+ */
+export class EditCollabDocumentRequest extends Message<EditCollabDocumentRequest> {
+  /**
+   * Base document. Provide exactly one non-empty field: snapshot or state_update.
+   *
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * Full-state v1 update used as the base when snapshot is absent.
+   *
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * @generated from oneof lobehub.internal.v1.EditCollabDocumentRequest.edit
+   */
+  edit: {
+    /**
+     * @generated from field: lobehub.internal.v1.CollabInsertText insert = 3;
+     */
+    value: CollabInsertText;
+    case: "insert";
+  } | {
+    /**
+     * @generated from field: lobehub.internal.v1.CollabDeleteText delete = 4;
+     */
+    value: CollabDeleteText;
+    case: "delete";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<EditCollabDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.EditCollabDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "insert", kind: "message", T: CollabInsertText, oneof: "edit" },
+    { no: 4, name: "delete", kind: "message", T: CollabDeleteText, oneof: "edit" },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EditCollabDocumentRequest {
+    return new EditCollabDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EditCollabDocumentRequest {
+    return new EditCollabDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EditCollabDocumentRequest {
+    return new EditCollabDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EditCollabDocumentRequest | PlainMessage<EditCollabDocumentRequest> | undefined, b: EditCollabDocumentRequest | PlainMessage<EditCollabDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(EditCollabDocumentRequest, a, b);
+  }
+}
+
+/**
+ * EditCollabDocumentResponse carries the edited document state.
+ *
+ * @generated from message lobehub.internal.v1.EditCollabDocumentResponse
+ */
+export class EditCollabDocumentResponse extends Message<EditCollabDocumentResponse> {
+  /**
+   * @generated from field: bytes snapshot = 1;
+   */
+  snapshot = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes state_update = 2;
+   */
+  stateUpdate = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes state_vector = 3;
+   */
+  stateVector = new Uint8Array(0);
+
+  /**
+   * @generated from field: bool changed = 4;
+   */
+  changed = false;
+
+  constructor(data?: PartialMessage<EditCollabDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.EditCollabDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "snapshot", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "state_update", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "state_vector", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "changed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EditCollabDocumentResponse {
+    return new EditCollabDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EditCollabDocumentResponse {
+    return new EditCollabDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EditCollabDocumentResponse {
+    return new EditCollabDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EditCollabDocumentResponse | PlainMessage<EditCollabDocumentResponse> | undefined, b: EditCollabDocumentResponse | PlainMessage<EditCollabDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(EditCollabDocumentResponse, a, b);
+  }
+}
+

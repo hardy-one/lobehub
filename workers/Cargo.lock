@@ -1312,6 +1312,7 @@ name = "lobe-worker"
 version = "0.0.0"
 dependencies = [
  "image",
+ "lobe-collab",
  "lobe-media",
  "lobe-parse",
  "lobe-proto",

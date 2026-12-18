@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { BlurHashImageRequest, BlurHashImageResponse, ChunkDocumentRequest, ChunkDocumentResponse, ConvertImageRequest, ConvertImageResponse, CountTokensRequest, CountTokensResponse, ExtractFramesRequest, ExtractFramesResponse, ParseDocumentRequest, ParseDocumentResponse, ProbeImageRequest, ProbeImageResponse, ProbeMediaRequest, ProbeMediaResponse, ResizeImageRequest, ResizeImageResponse, ThumbnailImageRequest, ThumbnailImageResponse, TranscodeMediaRequest, TranscodeMediaResponse } from "./worker_pb.js";
+import { ApplyCollabUpdatesRequest, ApplyCollabUpdatesResponse, BlurHashImageRequest, BlurHashImageResponse, ChunkDocumentRequest, ChunkDocumentResponse, CompressCollabUpdatesRequest, CompressCollabUpdatesResponse, ConvertImageRequest, ConvertImageResponse, CountTokensRequest, CountTokensResponse, CreateCollabDocumentRequest, CreateCollabDocumentResponse, EditCollabDocumentRequest, EditCollabDocumentResponse, ExtractFramesRequest, ExtractFramesResponse, ParseDocumentRequest, ParseDocumentResponse, ProbeImageRequest, ProbeImageResponse, ProbeMediaRequest, ProbeMediaResponse, ProjectCollabDocumentRequest, ProjectCollabDocumentResponse, ResizeImageRequest, ResizeImageResponse, SyncCollabDocumentRequest, SyncCollabDocumentResponse, ThumbnailImageRequest, ThumbnailImageResponse, TranscodeMediaRequest, TranscodeMediaResponse } from "./worker_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -15,10 +15,14 @@ import { MethodKind } from "@bufbuild/protobuf";
  * timeout that can be lowered (or raised up to the server cap) through
  * RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
  *
- * The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
- * part of this contract yet. They are owned by the LOBE-622 and LOBE-624
- * tracks and will be appended here once those crates land; this service does
- * not expose placeholder responses for them.
+ * The lobe-collab (Yjs CRDT) RPCs are pure compute: they never access a
+ * database, network, or filesystem. They share the worker's configured
+ * concurrency/timeout guardrails and enforce per-payload admission limits
+ * (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
+ *
+ * The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
+ * and will be appended by a follow-up track. This service does not expose
+ * placeholder responses for them.
  *
  * @generated from service lobehub.internal.v1.WorkerService
  */
@@ -144,6 +148,92 @@ export const WorkerService = {
       name: "TranscodeMedia",
       I: TranscodeMediaRequest,
       O: TranscodeMediaResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+     * returns a snapshot, the full-state v1 update and the state vector.
+     *
+     * When client_id is omitted, yrs generates a random 53-bit client id, so two
+     * replicas that independently materialize the same content get different
+     * snapshots/updates. Merging independently materialized documents with
+     * different client ids duplicates content; callers should either supply the
+     * same client_id or materialize once and distribute the snapshot/update. See
+     * workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+     * gaps").
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.CreateCollabDocument
+     */
+    createCollabDocument: {
+      name: "CreateCollabDocument",
+      I: CreateCollabDocumentRequest,
+      O: CreateCollabDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies one or more client Yjs v1 updates to a base snapshot or full-state
+     * update. Updates may arrive out of order; applying the same update again is
+     * idempotent. `changed` is true when at least one update introduced changes
+     * during this request. An empty updates list returns the base unchanged.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ApplyCollabUpdates
+     */
+    applyCollabUpdates: {
+      name: "ApplyCollabUpdates",
+      I: ApplyCollabUpdatesRequest,
+      O: ApplyCollabUpdatesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Two-step sync: given the local document and a peer state vector, returns
+     * the v1 diff update containing operations the peer has not seen, plus the
+     * local state vector. The peer applies diff_update with ApplyCollabUpdates.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.SyncCollabDocument
+     */
+    syncCollabDocument: {
+      name: "SyncCollabDocument",
+      I: SyncCollabDocumentRequest,
+      O: SyncCollabDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies many Yjs v1 updates (any order) and returns one deterministic
+     * snapshot equivalent to applying them sequentially, plus its state vector.
+     * An empty updates list yields the empty document snapshot.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.CompressCollabUpdates
+     */
+    compressCollabUpdates: {
+      name: "CompressCollabUpdates",
+      I: CompressCollabUpdatesRequest,
+      O: CompressCollabUpdatesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Projects a snapshot or full-state update to canonical Block JSON and
+     * canonical Markdown, plus the state vector.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.ProjectCollabDocument
+     */
+    projectCollabDocument: {
+      name: "ProjectCollabDocument",
+      I: ProjectCollabDocumentRequest,
+      O: ProjectCollabDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies one UTF-16-offset text edit to a snapshot or full-state update and
+     * returns the updated snapshot, full-state update and state vector.
+     * Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+     * split a surrogate pair return INVALID_ARGUMENT.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.EditCollabDocument
+     */
+    editCollabDocument: {
+      name: "EditCollabDocument",
+      I: EditCollabDocumentRequest,
+      O: EditCollabDocumentResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -19,17 +19,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkerService_ParseDocument_FullMethodName  = "/lobehub.internal.v1.WorkerService/ParseDocument"
-	WorkerService_ChunkDocument_FullMethodName  = "/lobehub.internal.v1.WorkerService/ChunkDocument"
-	WorkerService_CountTokens_FullMethodName    = "/lobehub.internal.v1.WorkerService/CountTokens"
-	WorkerService_ProbeImage_FullMethodName     = "/lobehub.internal.v1.WorkerService/ProbeImage"
-	WorkerService_ResizeImage_FullMethodName    = "/lobehub.internal.v1.WorkerService/ResizeImage"
-	WorkerService_ThumbnailImage_FullMethodName = "/lobehub.internal.v1.WorkerService/ThumbnailImage"
-	WorkerService_ConvertImage_FullMethodName   = "/lobehub.internal.v1.WorkerService/ConvertImage"
-	WorkerService_BlurHashImage_FullMethodName  = "/lobehub.internal.v1.WorkerService/BlurHashImage"
-	WorkerService_ProbeMedia_FullMethodName     = "/lobehub.internal.v1.WorkerService/ProbeMedia"
-	WorkerService_ExtractFrames_FullMethodName  = "/lobehub.internal.v1.WorkerService/ExtractFrames"
-	WorkerService_TranscodeMedia_FullMethodName = "/lobehub.internal.v1.WorkerService/TranscodeMedia"
+	WorkerService_ParseDocument_FullMethodName         = "/lobehub.internal.v1.WorkerService/ParseDocument"
+	WorkerService_ChunkDocument_FullMethodName         = "/lobehub.internal.v1.WorkerService/ChunkDocument"
+	WorkerService_CountTokens_FullMethodName           = "/lobehub.internal.v1.WorkerService/CountTokens"
+	WorkerService_ProbeImage_FullMethodName            = "/lobehub.internal.v1.WorkerService/ProbeImage"
+	WorkerService_ResizeImage_FullMethodName           = "/lobehub.internal.v1.WorkerService/ResizeImage"
+	WorkerService_ThumbnailImage_FullMethodName        = "/lobehub.internal.v1.WorkerService/ThumbnailImage"
+	WorkerService_ConvertImage_FullMethodName          = "/lobehub.internal.v1.WorkerService/ConvertImage"
+	WorkerService_BlurHashImage_FullMethodName         = "/lobehub.internal.v1.WorkerService/BlurHashImage"
+	WorkerService_ProbeMedia_FullMethodName            = "/lobehub.internal.v1.WorkerService/ProbeMedia"
+	WorkerService_ExtractFrames_FullMethodName         = "/lobehub.internal.v1.WorkerService/ExtractFrames"
+	WorkerService_TranscodeMedia_FullMethodName        = "/lobehub.internal.v1.WorkerService/TranscodeMedia"
+	WorkerService_CreateCollabDocument_FullMethodName  = "/lobehub.internal.v1.WorkerService/CreateCollabDocument"
+	WorkerService_ApplyCollabUpdates_FullMethodName    = "/lobehub.internal.v1.WorkerService/ApplyCollabUpdates"
+	WorkerService_SyncCollabDocument_FullMethodName    = "/lobehub.internal.v1.WorkerService/SyncCollabDocument"
+	WorkerService_CompressCollabUpdates_FullMethodName = "/lobehub.internal.v1.WorkerService/CompressCollabUpdates"
+	WorkerService_ProjectCollabDocument_FullMethodName = "/lobehub.internal.v1.WorkerService/ProjectCollabDocument"
+	WorkerService_EditCollabDocument_FullMethodName    = "/lobehub.internal.v1.WorkerService/EditCollabDocument"
 )
 
 // WorkerServiceClient is the client API for WorkerService service.
@@ -44,10 +50,14 @@ const (
 // timeout that can be lowered (or raised up to the server cap) through
 // RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
 //
-// The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
-// part of this contract yet. They are owned by the LOBE-622 and LOBE-624
-// tracks and will be appended here once those crates land; this service does
-// not expose placeholder responses for them.
+// The lobe-collab (Yjs CRDT) RPCs are pure compute: they never access a
+// database, network, or filesystem. They share the worker's configured
+// concurrency/timeout guardrails and enforce per-payload admission limits
+// (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
+//
+// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
+// and will be appended by a follow-up track. This service does not expose
+// placeholder responses for them.
 type WorkerServiceClient interface {
 	// Parses a document into ordered, structure-aware blocks.
 	ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error)
@@ -71,6 +81,38 @@ type WorkerServiceClient interface {
 	ExtractFrames(ctx context.Context, in *ExtractFramesRequest, opts ...grpc.CallOption) (*ExtractFramesResponse, error)
 	// Transcodes an audio/video payload with ffmpeg.
 	TranscodeMedia(ctx context.Context, in *TranscodeMediaRequest, opts ...grpc.CallOption) (*TranscodeMediaResponse, error)
+	// Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+	// returns a snapshot, the full-state v1 update and the state vector.
+	//
+	// When client_id is omitted, yrs generates a random 53-bit client id, so two
+	// replicas that independently materialize the same content get different
+	// snapshots/updates. Merging independently materialized documents with
+	// different client ids duplicates content; callers should either supply the
+	// same client_id or materialize once and distribute the snapshot/update. See
+	// workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+	// gaps").
+	CreateCollabDocument(ctx context.Context, in *CreateCollabDocumentRequest, opts ...grpc.CallOption) (*CreateCollabDocumentResponse, error)
+	// Applies one or more client Yjs v1 updates to a base snapshot or full-state
+	// update. Updates may arrive out of order; applying the same update again is
+	// idempotent. `changed` is true when at least one update introduced changes
+	// during this request. An empty updates list returns the base unchanged.
+	ApplyCollabUpdates(ctx context.Context, in *ApplyCollabUpdatesRequest, opts ...grpc.CallOption) (*ApplyCollabUpdatesResponse, error)
+	// Two-step sync: given the local document and a peer state vector, returns
+	// the v1 diff update containing operations the peer has not seen, plus the
+	// local state vector. The peer applies diff_update with ApplyCollabUpdates.
+	SyncCollabDocument(ctx context.Context, in *SyncCollabDocumentRequest, opts ...grpc.CallOption) (*SyncCollabDocumentResponse, error)
+	// Applies many Yjs v1 updates (any order) and returns one deterministic
+	// snapshot equivalent to applying them sequentially, plus its state vector.
+	// An empty updates list yields the empty document snapshot.
+	CompressCollabUpdates(ctx context.Context, in *CompressCollabUpdatesRequest, opts ...grpc.CallOption) (*CompressCollabUpdatesResponse, error)
+	// Projects a snapshot or full-state update to canonical Block JSON and
+	// canonical Markdown, plus the state vector.
+	ProjectCollabDocument(ctx context.Context, in *ProjectCollabDocumentRequest, opts ...grpc.CallOption) (*ProjectCollabDocumentResponse, error)
+	// Applies one UTF-16-offset text edit to a snapshot or full-state update and
+	// returns the updated snapshot, full-state update and state vector.
+	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+	// split a surrogate pair return INVALID_ARGUMENT.
+	EditCollabDocument(ctx context.Context, in *EditCollabDocumentRequest, opts ...grpc.CallOption) (*EditCollabDocumentResponse, error)
 }
 
 type workerServiceClient struct {
@@ -191,6 +233,66 @@ func (c *workerServiceClient) TranscodeMedia(ctx context.Context, in *TranscodeM
 	return out, nil
 }
 
+func (c *workerServiceClient) CreateCollabDocument(ctx context.Context, in *CreateCollabDocumentRequest, opts ...grpc.CallOption) (*CreateCollabDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateCollabDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_CreateCollabDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ApplyCollabUpdates(ctx context.Context, in *ApplyCollabUpdatesRequest, opts ...grpc.CallOption) (*ApplyCollabUpdatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplyCollabUpdatesResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ApplyCollabUpdates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) SyncCollabDocument(ctx context.Context, in *SyncCollabDocumentRequest, opts ...grpc.CallOption) (*SyncCollabDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncCollabDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_SyncCollabDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) CompressCollabUpdates(ctx context.Context, in *CompressCollabUpdatesRequest, opts ...grpc.CallOption) (*CompressCollabUpdatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompressCollabUpdatesResponse)
+	err := c.cc.Invoke(ctx, WorkerService_CompressCollabUpdates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ProjectCollabDocument(ctx context.Context, in *ProjectCollabDocumentRequest, opts ...grpc.CallOption) (*ProjectCollabDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProjectCollabDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_ProjectCollabDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) EditCollabDocument(ctx context.Context, in *EditCollabDocumentRequest, opts ...grpc.CallOption) (*EditCollabDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EditCollabDocumentResponse)
+	err := c.cc.Invoke(ctx, WorkerService_EditCollabDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkerServiceServer is the server API for WorkerService service.
 // All implementations must embed UnimplementedWorkerServiceServer
 // for forward compatibility.
@@ -203,10 +305,14 @@ func (c *workerServiceClient) TranscodeMedia(ctx context.Context, in *TranscodeM
 // timeout that can be lowered (or raised up to the server cap) through
 // RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
 //
-// The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
-// part of this contract yet. They are owned by the LOBE-622 and LOBE-624
-// tracks and will be appended here once those crates land; this service does
-// not expose placeholder responses for them.
+// The lobe-collab (Yjs CRDT) RPCs are pure compute: they never access a
+// database, network, or filesystem. They share the worker's configured
+// concurrency/timeout guardrails and enforce per-payload admission limits
+// (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
+//
+// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
+// and will be appended by a follow-up track. This service does not expose
+// placeholder responses for them.
 type WorkerServiceServer interface {
 	// Parses a document into ordered, structure-aware blocks.
 	ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error)
@@ -230,6 +336,38 @@ type WorkerServiceServer interface {
 	ExtractFrames(context.Context, *ExtractFramesRequest) (*ExtractFramesResponse, error)
 	// Transcodes an audio/video payload with ffmpeg.
 	TranscodeMedia(context.Context, *TranscodeMediaRequest) (*TranscodeMediaResponse, error)
+	// Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+	// returns a snapshot, the full-state v1 update and the state vector.
+	//
+	// When client_id is omitted, yrs generates a random 53-bit client id, so two
+	// replicas that independently materialize the same content get different
+	// snapshots/updates. Merging independently materialized documents with
+	// different client ids duplicates content; callers should either supply the
+	// same client_id or materialize once and distribute the snapshot/update. See
+	// workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+	// gaps").
+	CreateCollabDocument(context.Context, *CreateCollabDocumentRequest) (*CreateCollabDocumentResponse, error)
+	// Applies one or more client Yjs v1 updates to a base snapshot or full-state
+	// update. Updates may arrive out of order; applying the same update again is
+	// idempotent. `changed` is true when at least one update introduced changes
+	// during this request. An empty updates list returns the base unchanged.
+	ApplyCollabUpdates(context.Context, *ApplyCollabUpdatesRequest) (*ApplyCollabUpdatesResponse, error)
+	// Two-step sync: given the local document and a peer state vector, returns
+	// the v1 diff update containing operations the peer has not seen, plus the
+	// local state vector. The peer applies diff_update with ApplyCollabUpdates.
+	SyncCollabDocument(context.Context, *SyncCollabDocumentRequest) (*SyncCollabDocumentResponse, error)
+	// Applies many Yjs v1 updates (any order) and returns one deterministic
+	// snapshot equivalent to applying them sequentially, plus its state vector.
+	// An empty updates list yields the empty document snapshot.
+	CompressCollabUpdates(context.Context, *CompressCollabUpdatesRequest) (*CompressCollabUpdatesResponse, error)
+	// Projects a snapshot or full-state update to canonical Block JSON and
+	// canonical Markdown, plus the state vector.
+	ProjectCollabDocument(context.Context, *ProjectCollabDocumentRequest) (*ProjectCollabDocumentResponse, error)
+	// Applies one UTF-16-offset text edit to a snapshot or full-state update and
+	// returns the updated snapshot, full-state update and state vector.
+	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+	// split a surrogate pair return INVALID_ARGUMENT.
+	EditCollabDocument(context.Context, *EditCollabDocumentRequest) (*EditCollabDocumentResponse, error)
 	mustEmbedUnimplementedWorkerServiceServer()
 }
 
@@ -272,6 +410,24 @@ func (UnimplementedWorkerServiceServer) ExtractFrames(context.Context, *ExtractF
 }
 func (UnimplementedWorkerServiceServer) TranscodeMedia(context.Context, *TranscodeMediaRequest) (*TranscodeMediaResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TranscodeMedia not implemented")
+}
+func (UnimplementedWorkerServiceServer) CreateCollabDocument(context.Context, *CreateCollabDocumentRequest) (*CreateCollabDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateCollabDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) ApplyCollabUpdates(context.Context, *ApplyCollabUpdatesRequest) (*ApplyCollabUpdatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApplyCollabUpdates not implemented")
+}
+func (UnimplementedWorkerServiceServer) SyncCollabDocument(context.Context, *SyncCollabDocumentRequest) (*SyncCollabDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncCollabDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) CompressCollabUpdates(context.Context, *CompressCollabUpdatesRequest) (*CompressCollabUpdatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompressCollabUpdates not implemented")
+}
+func (UnimplementedWorkerServiceServer) ProjectCollabDocument(context.Context, *ProjectCollabDocumentRequest) (*ProjectCollabDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProjectCollabDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) EditCollabDocument(context.Context, *EditCollabDocumentRequest) (*EditCollabDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EditCollabDocument not implemented")
 }
 func (UnimplementedWorkerServiceServer) mustEmbedUnimplementedWorkerServiceServer() {}
 func (UnimplementedWorkerServiceServer) testEmbeddedByValue()                       {}
@@ -492,6 +648,114 @@ func _WorkerService_TranscodeMedia_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerService_CreateCollabDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateCollabDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).CreateCollabDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_CreateCollabDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).CreateCollabDocument(ctx, req.(*CreateCollabDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ApplyCollabUpdates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyCollabUpdatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ApplyCollabUpdates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ApplyCollabUpdates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ApplyCollabUpdates(ctx, req.(*ApplyCollabUpdatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_SyncCollabDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncCollabDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).SyncCollabDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_SyncCollabDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).SyncCollabDocument(ctx, req.(*SyncCollabDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_CompressCollabUpdates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompressCollabUpdatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).CompressCollabUpdates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_CompressCollabUpdates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).CompressCollabUpdates(ctx, req.(*CompressCollabUpdatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ProjectCollabDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProjectCollabDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ProjectCollabDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ProjectCollabDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ProjectCollabDocument(ctx, req.(*ProjectCollabDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_EditCollabDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EditCollabDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).EditCollabDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_EditCollabDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).EditCollabDocument(ctx, req.(*EditCollabDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkerService_ServiceDesc is the grpc.ServiceDesc for WorkerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -542,6 +806,30 @@ var WorkerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TranscodeMedia",
 			Handler:    _WorkerService_TranscodeMedia_Handler,
+		},
+		{
+			MethodName: "CreateCollabDocument",
+			Handler:    _WorkerService_CreateCollabDocument_Handler,
+		},
+		{
+			MethodName: "ApplyCollabUpdates",
+			Handler:    _WorkerService_ApplyCollabUpdates_Handler,
+		},
+		{
+			MethodName: "SyncCollabDocument",
+			Handler:    _WorkerService_SyncCollabDocument_Handler,
+		},
+		{
+			MethodName: "CompressCollabUpdates",
+			Handler:    _WorkerService_CompressCollabUpdates_Handler,
+		},
+		{
+			MethodName: "ProjectCollabDocument",
+			Handler:    _WorkerService_ProjectCollabDocument_Handler,
+		},
+		{
+			MethodName: "EditCollabDocument",
+			Handler:    _WorkerService_EditCollabDocument_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

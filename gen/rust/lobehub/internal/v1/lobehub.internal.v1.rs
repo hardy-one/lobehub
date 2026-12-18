@@ -455,6 +455,213 @@ pub struct TranscodeMediaResponse {
     #[prost(string, tag="3")]
     pub mime_type: ::prost::alloc::string::String,
 }
+// Shared lobe-collab payload and error semantics:
+//
+// - `markdown` and `block_json` are UTF-8 bytes. `snapshot` is an LCS1
+//    compressed snapshot; `state_update`, `update`, `diff_update` and
+//    `updates` are lib0 v1 Yjs updates; `state_vector` is a canonical v1 state
+//    vector.
+// - Error mapping: updates that are empty, undecodable, or fail to apply, bad
+//    state vectors, invalid Block JSON or document models, unsupported/invalid
+//    Markdown, and out-of-bounds edits -> INVALID_ARGUMENT; corrupt or
+//    unsupported snapshots -> DATA_LOSS; transaction failures -> INTERNAL;
+//    exceeded worker limits -> RESOURCE_EXHAUSTED. Status messages are generic
+//    and do not expose decoder details or internal paths.
+
+/// CreateCollabDocumentRequest materializes Markdown or Block JSON into a new
+/// Y.Doc. Exactly one source must be set; an explicitly empty markdown payload
+/// creates an empty document.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateCollabDocumentRequest {
+    /// Optional Yjs client id in 0..=2^53-1. Omitted generates a random client id.
+    #[prost(uint64, optional, tag="3")]
+    pub client_id: ::core::option::Option<u64>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+    #[prost(oneof="create_collab_document_request::Source", tags="1, 2")]
+    pub source: ::core::option::Option<create_collab_document_request::Source>,
+}
+/// Nested message and enum types in `CreateCollabDocumentRequest`.
+pub mod create_collab_document_request {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Source {
+        /// UTF-8 canonical Markdown bytes.
+        #[prost(bytes, tag="1")]
+        Markdown(::prost::alloc::vec::Vec<u8>),
+        /// UTF-8 canonical Block JSON bytes (`{"version":1,"blocks":\[...\]}`).
+        #[prost(bytes, tag="2")]
+        BlockJson(::prost::alloc::vec::Vec<u8>),
+    }
+}
+/// CreateCollabDocumentResponse carries the materialized document state.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateCollabDocumentResponse {
+    /// LCS1 snapshot replayable with CollabDoc::from_snapshot; deterministic for
+    /// the same content and client_id/history.
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    /// Full document state as one v1 update.
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    /// Canonical v1 state vector.
+    #[prost(bytes="vec", tag="3")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+    /// Actual client id used for materialization (provided or generated).
+    #[prost(uint64, tag="4")]
+    pub client_id: u64,
+}
+/// ApplyCollabUpdatesRequest applies client updates to a base document.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ApplyCollabUpdatesRequest {
+    /// Base document. Provide exactly one non-empty field: snapshot or state_update.
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    /// Full-state v1 update used as the base when snapshot is absent.
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    /// lib0 v1 updates in any order. Duplicate updates are no-ops; an empty list
+    /// returns the base document unchanged.
+    #[prost(bytes="vec", repeated, tag="3")]
+    pub updates: ::prost::alloc::vec::Vec<::prost::alloc::vec::Vec<u8>>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// ApplyCollabUpdatesResponse carries the merged document state.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ApplyCollabUpdatesResponse {
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bytes="vec", tag="3")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+    /// True when at least one update introduced changes during this request.
+    #[prost(bool, tag="4")]
+    pub changed: bool,
+}
+/// SyncCollabDocumentRequest computes the update a peer is missing.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SyncCollabDocumentRequest {
+    /// Base document. Provide exactly one non-empty field: snapshot or state_update.
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    /// Full-state v1 update used as the base when snapshot is absent.
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    /// Peer's canonical v1 state vector.
+    #[prost(bytes="vec", tag="3")]
+    pub remote_state_vector: ::prost::alloc::vec::Vec<u8>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// SyncCollabDocumentResponse carries the two-step sync diff.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SyncCollabDocumentResponse {
+    /// v1 update containing operations missing from the peer's state vector.
+    #[prost(bytes="vec", tag="1")]
+    pub diff_update: ::prost::alloc::vec::Vec<u8>,
+    /// Local canonical v1 state vector.
+    #[prost(bytes="vec", tag="2")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+}
+/// CompressCollabUpdatesRequest compresses client updates into one snapshot.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompressCollabUpdatesRequest {
+    /// lib0 v1 updates in any order.
+    #[prost(bytes="vec", repeated, tag="1")]
+    pub updates: ::prost::alloc::vec::Vec<::prost::alloc::vec::Vec<u8>>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// CompressCollabUpdatesResponse carries the deterministic snapshot.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompressCollabUpdatesResponse {
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bytes="vec", tag="2")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+}
+/// ProjectCollabDocumentRequest projects a document to Block JSON and Markdown.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectCollabDocumentRequest {
+    /// Base document. Provide exactly one non-empty field: snapshot or state_update.
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    /// Full-state v1 update used as the base when snapshot is absent.
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// ProjectCollabDocumentResponse carries canonical projections.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectCollabDocumentResponse {
+    /// Deterministic compact canonical Block JSON bytes.
+    #[prost(bytes="vec", tag="1")]
+    pub block_json: ::prost::alloc::vec::Vec<u8>,
+    /// Canonical Markdown bytes (empty document is zero bytes).
+    #[prost(bytes="vec", tag="2")]
+    pub markdown: ::prost::alloc::vec::Vec<u8>,
+    /// Canonical v1 state vector.
+    #[prost(bytes="vec", tag="3")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+}
+/// CollabInsertText inserts UTF-8 text at a UTF-16 offset.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CollabInsertText {
+    /// UTF-16 code unit offset in the shared Y.Text.
+    #[prost(uint32, tag="1")]
+    pub offset: u32,
+    /// Text to insert.
+    #[prost(string, tag="2")]
+    pub text: ::prost::alloc::string::String,
+}
+/// CollabDeleteText deletes UTF-16 code units starting at an offset.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CollabDeleteText {
+    /// UTF-16 code unit offset in the shared Y.Text.
+    #[prost(uint32, tag="1")]
+    pub offset: u32,
+    /// Number of UTF-16 code units to delete.
+    #[prost(uint32, tag="2")]
+    pub length: u32,
+}
+/// EditCollabDocumentRequest applies one local text edit.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EditCollabDocumentRequest {
+    /// Base document. Provide exactly one non-empty field: snapshot or state_update.
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    /// Full-state v1 update used as the base when snapshot is absent.
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+    #[prost(oneof="edit_collab_document_request::Edit", tags="3, 4")]
+    pub edit: ::core::option::Option<edit_collab_document_request::Edit>,
+}
+/// Nested message and enum types in `EditCollabDocumentRequest`.
+pub mod edit_collab_document_request {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Edit {
+        #[prost(message, tag="3")]
+        Insert(super::CollabInsertText),
+        #[prost(message, tag="4")]
+        Delete(super::CollabDeleteText),
+    }
+}
+/// EditCollabDocumentResponse carries the edited document state.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EditCollabDocumentResponse {
+    #[prost(bytes="vec", tag="1")]
+    pub snapshot: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bytes="vec", tag="2")]
+    pub state_update: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bytes="vec", tag="3")]
+    pub state_vector: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bool, tag="4")]
+    pub changed: bool,
+}
 /// DocumentFormat selects a lobe-parse input format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]

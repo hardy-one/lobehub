@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+lobe-collab = { path = "../lobe-collab" }
 lobe-media = { path = "../lobe-media" }
 lobe-parse = { path = "../lobe-parse" }
 lobe-proto = { path = "../lobe-proto" }

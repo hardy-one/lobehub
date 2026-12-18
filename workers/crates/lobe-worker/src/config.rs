@@ -39,6 +39,18 @@ pub const DEFAULT_MAX_ZIP_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 pub const DEFAULT_MAX_FRAMES: usize = 32;
 /// Default maximum output bytes for transcoded media or extracted frames.
 pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
+/// Default maximum canonical Markdown bytes for collab create/project/edit.
+pub const DEFAULT_MAX_COLLAB_MARKDOWN_BYTES: usize = 8 * 1024 * 1024;
+/// Default maximum canonical Block JSON bytes for collab input/projection.
+pub const DEFAULT_MAX_COLLAB_BLOCK_JSON_BYTES: usize = 16 * 1024 * 1024;
+/// Default maximum aggregate v1 update bytes for collab update requests.
+pub const DEFAULT_MAX_COLLAB_UPDATE_BYTES: usize = 16 * 1024 * 1024;
+/// Default maximum LCS1 snapshot bytes for collab input and output.
+pub const DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
+/// Default maximum number of updates in one collab request.
+pub const DEFAULT_MAX_COLLAB_UPDATES: usize = 1024;
+/// Default maximum state vector bytes for collab sync input and output.
+pub const DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES: usize = 1024 * 1024;
 /// Default per-RPC timeout in milliseconds.
 pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 /// Maximum per-RPC timeout in milliseconds.
@@ -113,6 +125,18 @@ pub struct WorkerConfig {
     pub max_frames: usize,
     /// Maximum output bytes for transcoded media or extracted frames.
     pub max_output_bytes: usize,
+    /// Maximum canonical Markdown bytes for collab create/project/edit.
+    pub max_collab_markdown_bytes: usize,
+    /// Maximum canonical Block JSON bytes for collab input/projection.
+    pub max_collab_block_json_bytes: usize,
+    /// Maximum aggregate v1 update bytes for collab update requests.
+    pub max_collab_update_bytes: usize,
+    /// Maximum LCS1 snapshot bytes for collab input and output.
+    pub max_collab_snapshot_bytes: usize,
+    /// Maximum number of updates in one collab request.
+    pub max_collab_updates: usize,
+    /// Maximum state vector bytes for collab sync input and output.
+    pub max_collab_state_vector_bytes: usize,
     /// Per-RPC timeout used when the request does not set one.
     pub default_timeout: Duration,
     /// Upper clamp for request-specified timeouts.
@@ -140,6 +164,12 @@ impl Default for WorkerConfig {
             max_zip_total_bytes: DEFAULT_MAX_ZIP_TOTAL_BYTES,
             max_frames: DEFAULT_MAX_FRAMES,
             max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES,
+            max_collab_markdown_bytes: DEFAULT_MAX_COLLAB_MARKDOWN_BYTES,
+            max_collab_block_json_bytes: DEFAULT_MAX_COLLAB_BLOCK_JSON_BYTES,
+            max_collab_update_bytes: DEFAULT_MAX_COLLAB_UPDATE_BYTES,
+            max_collab_snapshot_bytes: DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES,
+            max_collab_updates: DEFAULT_MAX_COLLAB_UPDATES,
+            max_collab_state_vector_bytes: DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES,
             default_timeout: Duration::from_millis(DEFAULT_TIMEOUT_MS),
             max_timeout: Duration::from_millis(DEFAULT_MAX_TIMEOUT_MS),
             ffmpeg: FfmpegConfig::detect(),
@@ -153,7 +183,7 @@ impl WorkerConfig {
         if self.max_concurrency == 0 {
             return Err("max_concurrency must be greater than zero".to_owned());
         }
-        let positive_fields: [(&str, usize); 9] = [
+        let positive_fields: [(&str, usize); 15] = [
             ("max_message_size", self.max_message_size),
             ("max_input_bytes", self.max_input_bytes),
             ("max_image_bytes", self.max_image_bytes),
@@ -163,6 +193,18 @@ impl WorkerConfig {
             ("max_frames", self.max_frames),
             ("max_output_bytes", self.max_output_bytes),
             ("max_image_dimension", self.max_image_dimension as usize),
+            ("max_collab_markdown_bytes", self.max_collab_markdown_bytes),
+            (
+                "max_collab_block_json_bytes",
+                self.max_collab_block_json_bytes,
+            ),
+            ("max_collab_update_bytes", self.max_collab_update_bytes),
+            ("max_collab_snapshot_bytes", self.max_collab_snapshot_bytes),
+            ("max_collab_updates", self.max_collab_updates),
+            (
+                "max_collab_state_vector_bytes",
+                self.max_collab_state_vector_bytes,
+            ),
         ];
         for (name, value) in positive_fields {
             if value == 0 {
@@ -239,6 +281,29 @@ impl WorkerConfig {
         if let Some(value) = env_value("LOBE_WORKER_MAX_OUTPUT_BYTES")? {
             self.max_output_bytes = parse_value("LOBE_WORKER_MAX_OUTPUT_BYTES", &value)?;
         }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_MARKDOWN_BYTES")? {
+            self.max_collab_markdown_bytes =
+                parse_value("LOBE_WORKER_MAX_COLLAB_MARKDOWN_BYTES", &value)?;
+        }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_BLOCK_JSON_BYTES")? {
+            self.max_collab_block_json_bytes =
+                parse_value("LOBE_WORKER_MAX_COLLAB_BLOCK_JSON_BYTES", &value)?;
+        }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_UPDATE_BYTES")? {
+            self.max_collab_update_bytes =
+                parse_value("LOBE_WORKER_MAX_COLLAB_UPDATE_BYTES", &value)?;
+        }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_SNAPSHOT_BYTES")? {
+            self.max_collab_snapshot_bytes =
+                parse_value("LOBE_WORKER_MAX_COLLAB_SNAPSHOT_BYTES", &value)?;
+        }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_UPDATES")? {
+            self.max_collab_updates = parse_value("LOBE_WORKER_MAX_COLLAB_UPDATES", &value)?;
+        }
+        if let Some(value) = env_value("LOBE_WORKER_MAX_COLLAB_STATE_VECTOR_BYTES")? {
+            self.max_collab_state_vector_bytes =
+                parse_value("LOBE_WORKER_MAX_COLLAB_STATE_VECTOR_BYTES", &value)?;
+        }
         if let Some(value) = env_value("LOBE_WORKER_DEFAULT_TIMEOUT_MS")? {
             self.default_timeout =
                 Duration::from_millis(parse_value("LOBE_WORKER_DEFAULT_TIMEOUT_MS", &value)?);
@@ -283,6 +348,12 @@ impl WorkerConfig {
                 | "--max-zip-total-bytes"
                 | "--max-frames"
                 | "--max-output-bytes"
+                | "--max-collab-markdown-bytes"
+                | "--max-collab-block-json-bytes"
+                | "--max-collab-update-bytes"
+                | "--max-collab-snapshot-bytes"
+                | "--max-collab-updates"
+                | "--max-collab-state-vector-bytes"
                 | "--default-timeout-ms"
                 | "--max-timeout-ms"
                 | "--ffmpeg-path"
@@ -306,6 +377,22 @@ impl WorkerConfig {
                 "--max-zip-total-bytes" => self.max_zip_total_bytes = parse_value(flag, value)?,
                 "--max-frames" => self.max_frames = parse_value(flag, value)?,
                 "--max-output-bytes" => self.max_output_bytes = parse_value(flag, value)?,
+                "--max-collab-markdown-bytes" => {
+                    self.max_collab_markdown_bytes = parse_value(flag, value)?;
+                }
+                "--max-collab-block-json-bytes" => {
+                    self.max_collab_block_json_bytes = parse_value(flag, value)?;
+                }
+                "--max-collab-update-bytes" => {
+                    self.max_collab_update_bytes = parse_value(flag, value)?;
+                }
+                "--max-collab-snapshot-bytes" => {
+                    self.max_collab_snapshot_bytes = parse_value(flag, value)?;
+                }
+                "--max-collab-updates" => self.max_collab_updates = parse_value(flag, value)?,
+                "--max-collab-state-vector-bytes" => {
+                    self.max_collab_state_vector_bytes = parse_value(flag, value)?;
+                }
                 "--default-timeout-ms" => {
                     self.default_timeout = Duration::from_millis(parse_value(flag, value)?);
                 }
@@ -409,6 +496,12 @@ fn help_text() -> String {
            --max-zip-total-bytes <BYTES>     zip total cap (default {DEFAULT_MAX_ZIP_TOTAL_BYTES})\n\
            --max-frames <N>                  frames per request (default {DEFAULT_MAX_FRAMES})\n\
            --max-output-bytes <BYTES>        media output cap (default {DEFAULT_MAX_OUTPUT_BYTES})\n\
+           --max-collab-markdown-bytes <BYTES> collab markdown cap (default {DEFAULT_MAX_COLLAB_MARKDOWN_BYTES})\n\
+           --max-collab-block-json-bytes <BYTES> collab Block JSON cap (default {DEFAULT_MAX_COLLAB_BLOCK_JSON_BYTES})\n\
+           --max-collab-update-bytes <BYTES> collab aggregate update cap (default {DEFAULT_MAX_COLLAB_UPDATE_BYTES})\n\
+           --max-collab-snapshot-bytes <BYTES> collab snapshot cap (default {DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES})\n\
+           --max-collab-updates <N>          collab updates per request (default {DEFAULT_MAX_COLLAB_UPDATES})\n\
+           --max-collab-state-vector-bytes <BYTES> collab state vector cap (default {DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES})\n\
            --default-timeout-ms <MS>         default RPC timeout (default {DEFAULT_TIMEOUT_MS})\n\
            --max-timeout-ms <MS>             max RPC timeout (default {DEFAULT_MAX_TIMEOUT_MS})\n\
            --ffmpeg-path <PATH>              ffmpeg binary (env FFMPEG_PATH)\n\

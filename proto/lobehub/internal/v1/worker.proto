@@ -12,10 +12,14 @@ option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/internal
 // timeout that can be lowered (or raised up to the server cap) through
 // RequestOptions.timeout_ms or the standard grpc-timeout metadata header.
 //
-// The lobe-collab (Yjs CRDT) and lobe-fts-sync (outbox indexing) RPCs are not
-// part of this contract yet. They are owned by the LOBE-622 and LOBE-624
-// tracks and will be appended here once those crates land; this service does
-// not expose placeholder responses for them.
+// The lobe-collab (Yjs CRDT) RPCs are pure compute: they never access a
+// database, network, or filesystem. They share the worker's configured
+// concurrency/timeout guardrails and enforce per-payload admission limits
+// (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
+//
+// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
+// and will be appended by a follow-up track. This service does not expose
+// placeholder responses for them.
 service WorkerService {
   // Parses a document into ordered, structure-aware blocks.
   rpc ParseDocument(ParseDocumentRequest) returns (ParseDocumentResponse);
@@ -49,6 +53,44 @@ service WorkerService {
 
   // Transcodes an audio/video payload with ffmpeg.
   rpc TranscodeMedia(TranscodeMediaRequest) returns (TranscodeMediaResponse);
+
+  // Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+  // returns a snapshot, the full-state v1 update and the state vector.
+  //
+  // When client_id is omitted, yrs generates a random 53-bit client id, so two
+  // replicas that independently materialize the same content get different
+  // snapshots/updates. Merging independently materialized documents with
+  // different client ids duplicates content; callers should either supply the
+  // same client_id or materialize once and distribute the snapshot/update. See
+  // workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+  // gaps").
+  rpc CreateCollabDocument(CreateCollabDocumentRequest) returns (CreateCollabDocumentResponse);
+
+  // Applies one or more client Yjs v1 updates to a base snapshot or full-state
+  // update. Updates may arrive out of order; applying the same update again is
+  // idempotent. `changed` is true when at least one update introduced changes
+  // during this request. An empty updates list returns the base unchanged.
+  rpc ApplyCollabUpdates(ApplyCollabUpdatesRequest) returns (ApplyCollabUpdatesResponse);
+
+  // Two-step sync: given the local document and a peer state vector, returns
+  // the v1 diff update containing operations the peer has not seen, plus the
+  // local state vector. The peer applies diff_update with ApplyCollabUpdates.
+  rpc SyncCollabDocument(SyncCollabDocumentRequest) returns (SyncCollabDocumentResponse);
+
+  // Applies many Yjs v1 updates (any order) and returns one deterministic
+  // snapshot equivalent to applying them sequentially, plus its state vector.
+  // An empty updates list yields the empty document snapshot.
+  rpc CompressCollabUpdates(CompressCollabUpdatesRequest) returns (CompressCollabUpdatesResponse);
+
+  // Projects a snapshot or full-state update to canonical Block JSON and
+  // canonical Markdown, plus the state vector.
+  rpc ProjectCollabDocument(ProjectCollabDocumentRequest) returns (ProjectCollabDocumentResponse);
+
+  // Applies one UTF-16-offset text edit to a snapshot or full-state update and
+  // returns the updated snapshot, full-state update and state vector.
+  // Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+  // split a surrogate pair return INVALID_ARGUMENT.
+  rpc EditCollabDocument(EditCollabDocumentRequest) returns (EditCollabDocumentResponse);
 }
 
 // RequestOptions carries per-request execution controls shared by all RPCs.
@@ -405,4 +447,154 @@ message TranscodeMediaResponse {
   bytes content = 1;
   ContainerFormat container = 2;
   string mime_type = 3;
+}
+
+// Shared lobe-collab payload and error semantics:
+//
+// - `markdown` and `block_json` are UTF-8 bytes. `snapshot` is an LCS1
+//   compressed snapshot; `state_update`, `update`, `diff_update` and
+//   `updates` are lib0 v1 Yjs updates; `state_vector` is a canonical v1 state
+//   vector.
+// - Error mapping: updates that are empty, undecodable, or fail to apply, bad
+//   state vectors, invalid Block JSON or document models, unsupported/invalid
+//   Markdown, and out-of-bounds edits -> INVALID_ARGUMENT; corrupt or
+//   unsupported snapshots -> DATA_LOSS; transaction failures -> INTERNAL;
+//   exceeded worker limits -> RESOURCE_EXHAUSTED. Status messages are generic
+//   and do not expose decoder details or internal paths.
+
+// CreateCollabDocumentRequest materializes Markdown or Block JSON into a new
+// Y.Doc. Exactly one source must be set; an explicitly empty markdown payload
+// creates an empty document.
+message CreateCollabDocumentRequest {
+  oneof source {
+    // UTF-8 canonical Markdown bytes.
+    bytes markdown = 1;
+    // UTF-8 canonical Block JSON bytes (`{"version":1,"blocks":[...]}`).
+    bytes block_json = 2;
+  }
+  // Optional Yjs client id in 0..=2^53-1. Omitted generates a random client id.
+  optional uint64 client_id = 3;
+  RequestOptions request_options = 15;
+}
+
+// CreateCollabDocumentResponse carries the materialized document state.
+message CreateCollabDocumentResponse {
+  // LCS1 snapshot replayable with CollabDoc::from_snapshot; deterministic for
+  // the same content and client_id/history.
+  bytes snapshot = 1;
+  // Full document state as one v1 update.
+  bytes state_update = 2;
+  // Canonical v1 state vector.
+  bytes state_vector = 3;
+  // Actual client id used for materialization (provided or generated).
+  uint64 client_id = 4;
+}
+
+// ApplyCollabUpdatesRequest applies client updates to a base document.
+message ApplyCollabUpdatesRequest {
+  // Base document. Provide exactly one non-empty field: snapshot or state_update.
+  bytes snapshot = 1;
+  // Full-state v1 update used as the base when snapshot is absent.
+  bytes state_update = 2;
+  // lib0 v1 updates in any order. Duplicate updates are no-ops; an empty list
+  // returns the base document unchanged.
+  repeated bytes updates = 3;
+  RequestOptions request_options = 15;
+}
+
+// ApplyCollabUpdatesResponse carries the merged document state.
+message ApplyCollabUpdatesResponse {
+  bytes snapshot = 1;
+  bytes state_update = 2;
+  bytes state_vector = 3;
+  // True when at least one update introduced changes during this request.
+  bool changed = 4;
+}
+
+// SyncCollabDocumentRequest computes the update a peer is missing.
+message SyncCollabDocumentRequest {
+  // Base document. Provide exactly one non-empty field: snapshot or state_update.
+  bytes snapshot = 1;
+  // Full-state v1 update used as the base when snapshot is absent.
+  bytes state_update = 2;
+  // Peer's canonical v1 state vector.
+  bytes remote_state_vector = 3;
+  RequestOptions request_options = 15;
+}
+
+// SyncCollabDocumentResponse carries the two-step sync diff.
+message SyncCollabDocumentResponse {
+  // v1 update containing operations missing from the peer's state vector.
+  bytes diff_update = 1;
+  // Local canonical v1 state vector.
+  bytes state_vector = 2;
+}
+
+// CompressCollabUpdatesRequest compresses client updates into one snapshot.
+message CompressCollabUpdatesRequest {
+  // lib0 v1 updates in any order.
+  repeated bytes updates = 1;
+  RequestOptions request_options = 15;
+}
+
+// CompressCollabUpdatesResponse carries the deterministic snapshot.
+message CompressCollabUpdatesResponse {
+  bytes snapshot = 1;
+  bytes state_vector = 2;
+}
+
+// ProjectCollabDocumentRequest projects a document to Block JSON and Markdown.
+message ProjectCollabDocumentRequest {
+  // Base document. Provide exactly one non-empty field: snapshot or state_update.
+  bytes snapshot = 1;
+  // Full-state v1 update used as the base when snapshot is absent.
+  bytes state_update = 2;
+  RequestOptions request_options = 15;
+}
+
+// ProjectCollabDocumentResponse carries canonical projections.
+message ProjectCollabDocumentResponse {
+  // Deterministic compact canonical Block JSON bytes.
+  bytes block_json = 1;
+  // Canonical Markdown bytes (empty document is zero bytes).
+  bytes markdown = 2;
+  // Canonical v1 state vector.
+  bytes state_vector = 3;
+}
+
+// CollabInsertText inserts UTF-8 text at a UTF-16 offset.
+message CollabInsertText {
+  // UTF-16 code unit offset in the shared Y.Text.
+  uint32 offset = 1;
+  // Text to insert.
+  string text = 2;
+}
+
+// CollabDeleteText deletes UTF-16 code units starting at an offset.
+message CollabDeleteText {
+  // UTF-16 code unit offset in the shared Y.Text.
+  uint32 offset = 1;
+  // Number of UTF-16 code units to delete.
+  uint32 length = 2;
+}
+
+// EditCollabDocumentRequest applies one local text edit.
+message EditCollabDocumentRequest {
+  // Base document. Provide exactly one non-empty field: snapshot or state_update.
+  bytes snapshot = 1;
+  // Full-state v1 update used as the base when snapshot is absent.
+  bytes state_update = 2;
+  oneof edit {
+    CollabInsertText insert = 3;
+    CollabDeleteText delete = 4;
+  }
+  RequestOptions request_options = 15;
+}
+
+// EditCollabDocumentResponse carries the edited document state.
+message EditCollabDocumentResponse {
+  bytes snapshot = 1;
+  bytes state_update = 2;
+  bytes state_vector = 3;
+  bool changed = 4;
 }

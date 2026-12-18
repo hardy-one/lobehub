@@ -5,6 +5,7 @@ export * from './contextStory';
 export * from './identity';
 export * from './model';
 export * from './persona';
+export * from './personality';
 export * from './preference';
 export * from './query';
 export * from './sources/benchmarkLoCoMo';

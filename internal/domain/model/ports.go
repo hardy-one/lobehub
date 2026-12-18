@@ -2,3 +2,118 @@
 // only cross-domain surface; other contexts must import this package instead of
 // its api, app, or store subpackages.
 package model
+
+import (
+	"context"
+	"time"
+)
+
+// QuotaCheckRequest describes one model invocation evaluated by a QuotaChecker.
+// The model runtime never reads or writes quota storage itself; other bounded
+// contexts implement the port and import only this top-level package.
+type QuotaCheckRequest struct {
+	Provider    string
+	Model       string
+	UserID      string
+	WorkspaceID string
+}
+
+// QuotaChecker is the cross-domain port called by the QuotaCheck middleware.
+// Returning a non-nil error rejects the invocation before credentials are
+// resolved or any network request is made.
+type QuotaChecker interface {
+	Check(ctx context.Context, req QuotaCheckRequest) error
+}
+
+// RateLimitRequest describes one model invocation evaluated by a RateLimiter.
+type RateLimitRequest struct {
+	Provider    string
+	Model       string
+	UserID      string
+	WorkspaceID string
+}
+
+// RateLimiter is the cross-domain port called by the RateLimit middleware.
+// Returning a non-nil error rejects the invocation before any HTTP request is
+// issued.
+type RateLimiter interface {
+	Allow(ctx context.Context, req RateLimitRequest) error
+}
+
+// CredentialRequest describes the provider credential lookup performed by the
+// KeyVaultsDecrypt middleware.
+type CredentialRequest struct {
+	Provider string
+	Model    string
+	UserID   string
+	// EncryptedKeyVaults is the provider's encrypted keyVaults blob when the
+	// caller already has it. The default resolver decrypts it with
+	// platform/crypto.GetUserKeyVaults.
+	EncryptedKeyVaults *string
+}
+
+// Credential is the minimal provider credential understood by the runtime.
+// Callers must never log it.
+type Credential struct {
+	// APIKey is the provider secret. It is placed into the auth header
+	// selected by the provider manifest and is never logged or traced.
+	APIKey string
+	// BaseURL is the user/channel base URL override. It takes precedence over
+	// provider defaults according to the documented baseURL priority.
+	BaseURL string
+}
+
+// CredentialResolver is the injectable cross-domain port used to resolve a
+// provider credential. When no resolver is configured, the runtime falls back
+// to decrypting CredentialRequest.EncryptedKeyVaults with platform/crypto.
+type CredentialResolver interface {
+	Resolve(ctx context.Context, req CredentialRequest) (Credential, error)
+}
+
+// TokenUsage mirrors protocol.Usage using only top-level types so other
+// bounded contexts can implement UsageRecorder without importing protocol.
+type TokenUsage struct {
+	PromptTokens     int64
+	CompletionTokens int64
+	TotalTokens      int64
+	CachedTokens     int64
+	CacheWriteTokens int64
+	ReasoningTokens  int64
+}
+
+// UsageOutcome describes how a model invocation ended.
+type UsageOutcome string
+
+const (
+	// UsageOutcomeSuccess marks an invocation that finished without error.
+	UsageOutcomeSuccess UsageOutcome = "success"
+	// UsageOutcomeError marks an invocation that ended with a typed error,
+	// including upstream HTTP, stream, SSRF, quota, or credentials failures.
+	UsageOutcomeError UsageOutcome = "error"
+	// UsageOutcomeCanceled marks an invocation whose context was canceled or
+	// timed out.
+	UsageOutcomeCanceled UsageOutcome = "canceled"
+)
+
+// UsageRecord is the asynchronous accounting record dispatched after a
+// ProtocolInvoke stage ends. ErrorKind and ErrorType are string copies of the
+// runtime error kind and normalized provider ErrorType.
+type UsageRecord struct {
+	Provider   string
+	Model      string
+	Protocol   string
+	Usage      *TokenUsage
+	Outcome    UsageOutcome
+	ErrorKind  string
+	ErrorType  string
+	StatusCode int
+	Duration   time.Duration
+}
+
+// UsageRecorder is the cross-domain port called asynchronously exactly once
+// after a ProtocolInvoke stage finishes (success, error, or cancellation).
+// Errors returned by Record are logged in redacted form and never affect the
+// invocation result.
+type UsageRecorder interface {
+	Record(ctx context.Context, record UsageRecord) error
+}

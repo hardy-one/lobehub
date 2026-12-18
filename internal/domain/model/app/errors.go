@@ -68,6 +68,22 @@ const (
 	// ErrorKindUpstreamBiz reports a 2xx response carrying a provider business
 	// error envelope instead of an image result.
 	ErrorKindUpstreamBiz ErrorKind = "upstream_biz"
+	// ErrorKindSpeechUnsupported reports a provider or model that cannot serve
+	// speech (TTS or ASR) through the generic OpenAI-compatible runtime: missing
+	// manifest capability, non-OpenAI protocol, adapter-only provider, or a
+	// provider whose baseline speech path is a dedicated override not
+	// implemented here.
+	ErrorKindSpeechUnsupported ErrorKind = "speech_unsupported"
+	// ErrorKindSpeechResponseInvalid reports a 2xx speech response with a
+	// malformed, empty, or incomplete payload (empty audio body, malformed SSE
+	// or JSON, missing audio/done/text/usage shape).
+	ErrorKindSpeechResponseInvalid ErrorKind = "speech_response_invalid"
+	// ErrorKindAudioReferenceBlocked reports an ASR audio source URL rejected
+	// by the SSRF policy before any download is attempted.
+	ErrorKindAudioReferenceBlocked ErrorKind = "audio_reference_blocked"
+	// ErrorKindAudioReferenceFailed reports an ASR audio source that could not
+	// be parsed, downloaded, or validated (size, content type, HTTP status).
+	ErrorKindAudioReferenceFailed ErrorKind = "audio_reference_failed"
 )
 
 // Error is the typed error returned by the model runtime. Secret values are

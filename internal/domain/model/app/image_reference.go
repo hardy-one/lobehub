@@ -4,12 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -214,67 +210,21 @@ func fetchReferenceImage(
 	budget *referenceBudget,
 	ssrfClient *ssrf.Client,
 ) (*referenceImage, error) {
-	if ssrfClient == nil {
-		return nil, refFailed("reference image fetcher is not configured")
-	}
-	fetchCtx, cancel := context.WithTimeout(ctx, limits.FetchTimeout)
-	defer cancel()
-
-	if err := ssrfClient.ValidateURL(fetchCtx, rawURL); err != nil {
-		if errors.Is(err, ssrf.ErrBlocked) {
-			return nil, refBlocked()
-		}
-		return nil, classifyReferenceFetchError(fetchCtx, ctx, err)
-	}
-
-	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, rawURL, nil)
+	payload, declaredType, err := fetchProtectedResource(
+		ctx,
+		rawURL,
+		"reference image",
+		limits.MaxImageBytes,
+		limits.FetchTimeout,
+		ssrfClient,
+	)
 	if err != nil {
-		return nil, refFailed("reference image request is invalid")
-	}
-	req.Header.Set("User-Agent", "LobeHub")
-	resp, err := ssrfClient.Do(req)
-	if err != nil {
-		if errors.Is(err, ssrf.ErrBlocked) {
-			return nil, refBlocked()
-		}
-		return nil, classifyReferenceFetchError(fetchCtx, ctx, err)
-	}
-	if resp == nil {
-		return nil, refFailed("reference image download failed")
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, refFailed("reference image download failed: HTTP %d", resp.StatusCode)
-	}
-
-	maxBytes := limits.MaxImageBytes
-	if rawLength := strings.TrimSpace(resp.Header.Get("Content-Length")); rawLength != "" {
-		if declared, err := strconv.ParseInt(rawLength, 10, 64); err == nil && declared > maxBytes {
-			return nil, refFailed("reference image exceeds the %d-byte limit", maxBytes)
-		}
-	}
-
-	if resp.Body == nil {
-		return nil, refFailed("reference image download returned no body")
-	}
-	payload, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if readErr != nil {
-		return nil, classifyReferenceFetchError(fetchCtx, ctx, readErr)
-	}
-	if int64(len(payload)) > maxBytes {
-		return nil, refFailed("reference image exceeds the %d-byte limit", maxBytes)
-	}
-	if len(payload) == 0 {
-		return nil, refFailed("reference image download returned no data")
+		return nil, err
 	}
 	if err := budget.add(int64(len(payload))); err != nil {
 		return nil, err
 	}
-
-	mimeType, err := resolveReferenceMimeType(payload, resp.Header.Get("Content-Type"))
+	mimeType, err := resolveReferenceMimeType(payload, declaredType)
 	if err != nil {
 		return nil, err
 	}
@@ -282,22 +232,6 @@ func fetchReferenceImage(
 		data:     payload,
 		mimeType: mimeType,
 	}, nil
-}
-
-func classifyReferenceFetchError(fetchCtx, parent context.Context, err error) error {
-	if parent != nil && parent.Err() != nil {
-		return parent.Err()
-	}
-	if fetchCtx != nil && errors.Is(fetchCtx.Err(), context.DeadlineExceeded) {
-		return refFailed("reference image download timed out")
-	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		if parent != nil && parent.Err() != nil {
-			return parent.Err()
-		}
-		return refFailed("reference image download failed")
-	}
-	return refFailed("reference image download failed")
 }
 
 // referenceFetchTimeoutOrDefault keeps context.WithTimeout safe when called

@@ -447,6 +447,250 @@ Existing kinds (`unknown_provider`, `invalid_input`, `credentials_missing`,
 - Reference image cross-request cache, pricing/cost calculation on usage, and
   generation tracing persistence (other layers own these).
 
+## Speech runtime (TTS + ASR)
+
+`SpeechRuntime` implements the OpenAI-compatible speech paths on top of the
+same Layer 2B provider assembly, credentials, base URL priority, auth/extra
+headers, SSRF guard, tracing, error mapping, and redaction used by the chat
+`Invoker` and `ImageGenerator`:
+
+```go
+runtime, err := app.NewSpeechRuntime(app.SpeechOptions{
+    Registry:           registry,           // nil loads embedded manifests
+    CredentialResolver: credentialResolver, // optional
+    SSRFClient:         ssrfClient,         // optional
+    Tracer:             tracer,             // optional
+    Limits:             app.SpeechLimits{}, // optional guardrails
+})
+
+// TTS: POST /audio/speech
+tts, err := runtime.TextToSpeech(ctx, app.TextToSpeechPayload{
+    Provider:    "openai",
+    Model:       "gpt-4o-mini-tts",
+    RequestModel: "gpt-4o-mini-tts", // optional upstream model override
+    Input:       "hello",
+    Voice:       "alloy",
+    Params:      &app.TTSParams{Format: stringPtr("mp3"), Instructions: stringPtr("warm")},
+    TokenBilled: boolPtr(true), // pricing hint -> stream_format=sse
+    Credentials: model.Credential{APIKey: key},
+})
+
+// ASR: multipart POST /audio/transcriptions
+asr, err := runtime.Transcribe(ctx, app.ASRPayload{
+    Provider:    "openai",
+    Model:       "whisper-1",
+    File:        audioBytes,          // or FileURL: data:... / http(s)://...
+    FileName:    "speech.mp3",
+    Language:    "en",
+    ResponseFormat: "verbose_json",
+    Credentials: model.Credential{APIKey: key},
+})
+```
+
+Every failure is a typed `*app.Error`. `TextToSpeechResponse` carries `Audio`
+bytes, the effective `Format` (requested `params.format` or `mp3`), the
+resolved `MIME` type, `Streamed`, and normalized `Usage`. `ASRResponse` carries
+`Text` plus additive `Task`, `Language`, `Duration`, `Segments`, and `Usage`.
+
+### TTS request mapping (`/audio/speech`)
+
+Baseline source: `packages/model-runtime/src/core/openaiCompatible/textToSpeech.ts`
+and `packages/model-runtime/src/types/tts.ts`.
+
+| Payload field | Request JSON field | Notes |
+| --- | --- | --- |
+| `Input` | `input` | Required; empty input is rejected (`invalid_input`, additive guard) |
+| `RequestModel` or `Model` | `model` | `RequestModel` is the mapped upstream model when set |
+| `Params.Format` or default `mp3` | `response_format` | `DefaultTTSAudioFormat = mp3` |
+| `Voice` | `voice` | Omitted for Fish Audio routes when empty, `"default"`, or `voiceIsDefault` |
+| `Params.Speed` or legacy `Speed` | `speed` | `Params.Speed` wins via `ResolveTextToSpeechParams`; top-level `Speed` is the deprecated fallback |
+| `Params.Instructions` | `instructions` | Included only when non-empty |
+| `TokenBilled = true` | `stream_format: "sse"` | Mirrors `isTokenBilledTextToSpeech(pricing)`; token-billed models need `speech.audio.done` usage |
+| `Params.Emotion`/`Pitch`/`Volume` | — | Not sent on `/audio/speech`; they are only validated by the Fish gateway schema |
+
+Provider assembly reuses `Assembler.Resolve`/`Resolution.Build`: manifest and
+model-override base URLs, model-override extra headers, auth schemes, extra
+caller headers, KeyVaults decryption, traceparent injection, and the
+`model.speech.text_to_speech` span (`provider`, `model`, `protocol`).
+
+### TTS parameters, defaults and validation
+
+- `ResolveTextToSpeechParams(payload)` merges the deprecated top-level `speed`
+  into `params.speed` (`params.speed` wins) and does not inject the default
+  format.
+- Default format is `mp3`. Known formats are `mp3`, `opus`, `aac`, `flac`,
+  `wav`, `pcm`; the response `Format` is the effective requested format (the
+  baseline behavior), while `MIME` comes from the upstream `Content-Type`
+  (`audio/x-wav -> audio/wav`, `audio/mp3 -> audio/mpeg`, charset stripped) with
+  the format's canonical MIME as fallback.
+- **Fish Audio gateway routes** are recognized when the provider is
+  `fishaudio` or any model ID matches `fish-audio/<catalog>` (catalog IDs
+  `s1`, `s2-pro`, `s2.1-pro`, `s2.1-pro-free`, `drama-3`, case-insensitive).
+  A bare Fish-like ID on another provider is not treated as Fish.
+  - Input cap: `FishAudioMaxInputCharacters = 4096` code points (Unicode code
+    points, so CJK/emoji count as one); checked before any HTTP request.
+  - Schema validation mirrors `validateTTSParams` for the Fish cards: directed
+    models (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`, `drama-3`) allow
+    `instructions` up to 200 UTF-16 code units; `s1` rejects `instructions`;
+    `format` accepts only `mp3, opus, wav, pcm`; `speed` must be `0.5..2`;
+    `sampleRate` must be in `8000, 16000, 24000, 32000, 44100, 48000` and is
+    always additionally rejected on the OpenAI-compatible gateway path
+    ("is not supported through an OpenAI-compatible gateway; omit it");
+    `emotion`, `pitch`, `volume` are unsupported. Errors are typed
+    `invalid_input` with `ErrorType = provider_biz_error` and the baseline
+    `Fish Audio <id>: params.<key> <reason>` message.
+  - Billing: UTF-8 bytes of the Fish billed text (`[instructions] input` when
+    `instructions` is non-empty), reported as `inputCharacters`.
+- **MiniMax speech models** (`speech-*` or `minimax/speech-*`, matched on the
+  routing or request model) bill a Han character as 2 and every other
+  character as 1 (`CountMiniMaxTTSCharacters`). MiniMax provider-specific
+  endpoint/schema validation belongs to the unimplemented override.
+- Non-Fish/non-MiniMax models report code points (`CountTTSCharacters`).
+- `validateTTSParams` model-card validation is only applied to Fish gateway
+  routes in the baseline common path; OpenAI/MiniMax card validation belongs to
+  their provider overrides and is not applied here. Boundaries are covered by
+  tests (`s1` instructions, 200/201 instruction length, 0.4/0.5/2/2.5 speed,
+  format enum, sampleRate gateway refusal, 4096/4097 characters).
+
+### TTS response and SSE event contract
+
+- **Binary response**: body is returned as `Audio`. Empty body is
+  `speech_response_invalid`. MIME is resolved from `Content-Type`, falling
+  back to the effective format's MIME.
+- **SSE response** (`Content-Type` contains `text/event-stream`, requested or
+  not):
+  - Reads the body through a bounded reader (`Streamed = true`), tolerating
+    arbitrary network chunking (tests split the stream at 1–7 bytes).
+  - Lines starting with `data:` are parsed; empty data, `[DONE]`, non-data
+    lines, and malformed JSON lines are ignored.
+  - `speech.audio.delta` base64 chunks are decoded and concatenated in order.
+    Malformed base64 is `speech_response_invalid`.
+  - `speech.audio.done` marks completion and converts `usage`
+    (`input_tokens`, `output_tokens`, optional `total_tokens` falling back to
+    their sum) into `inputTextTokens`, `outputAudioTokens`,
+    `totalInputTokens`, `totalOutputTokens`, `totalTokens`.
+  - `type: "error"` or an `error` field maps through the manifest error mapping
+    as `upstream_stream` (`stream_chunk_error` by default); messages/bodies are
+    redacted. A `done` event is checked before `error`, matching the baseline.
+  - Missing audio -> "Speech stream ended without audio"; missing done ->
+    "Speech stream ended before speech.audio.done" (both
+    `speech_response_invalid`).
+- **Usage**: always reports `inputCharacters`; provider token usage is merged
+  without dropping fields. When `TokenBilled` is true the MiniMax/Fish
+  character override is skipped (baseline behavior), and a binary fallback
+  (gateway ignoring `stream_format`) yields only `inputCharacters`. Pricing and
+  `Cost` computation are not implemented in this layer (the `Cost` field is
+  reserved), matching the image runtime gap.
+
+### ASR request mapping (`/audio/transcriptions`)
+
+Baseline source: `packages/model-runtime/src/core/openaiCompatible/index.ts:582-625`
+(`transcribe`), `packages/model-runtime/src/types/asr.ts`, and
+`usageConverters/openai.ts:236-278`.
+
+- **Audio sources**: `File` bytes, a `data:<mime>;base64,...` `FileURL`, or an
+  `http(s)://` `FileURL` fetched through `platform/ssrf` via the shared
+  `fetchProtectedResource` helper (the same helper now backs image reference
+  fetching). Exactly one source is required.
+- **Audio guardrails**: per-input byte cap (default 25 MiB), response body cap
+  (default 64 MiB), remote fetch timeout (default 30 s). SSRF-blocked audio
+  returns `audio_reference_blocked`; parse/download/size/content-type/status/
+  timeout failures return `audio_reference_failed`; both avoid echoing the URL.
+- **MIME/type**: magic bytes are sniffed first (WAV, FLAC, Ogg, MP4/M4A, WebM,
+  MP3, ADTS AAC), then a declared `ContentType`, then the filename extension
+  (`.mp3`, `.wav`, `.flac`, `.ogg/.opus/.oga`, `.m4a/.mp4`, `.webm`, `.aac`,
+  `.pcm/.l16`); an explicit unsupported `ContentType` is rejected rather than
+  masked by the extension.
+- **Multipart form**: `model` (`RequestModel` or `Model`), optional `language`,
+  `prompt`, `response_format` (`json`, `srt`, `text`, `verbose_json`, `vtt`;
+  omitted when empty), and `temperature` (validated `0..1`), plus the `file`
+  part with the resolved filename (`FileName` -> URL basename -> `"audio"`) and
+  content type.
+- **Response**: JSON/verbose JSON returns `Text`, and additively `Task`,
+  `Language`, `Duration`, `Segments`; plain `text`/`srt`/`vtt` bodies return as
+  `Text`; a JSON string is accepted as `Text`; an explicit empty `text` is
+  valid. Empty bodies, malformed JSON, or missing `text` are
+  `speech_response_invalid`; a 2xx `error` envelope is `upstream_biz` mapped
+  through the manifest.
+- **Usage**: `convertOpenAITranscriptionUsage` mirrors the baseline: requires
+  numeric `input_tokens`; `input_token_details.text_tokens` defaults to 0;
+  `audio_tokens` defaults to `max(0, input_tokens - text_tokens)` (so unsplit
+  gateway input bills as audio); missing `output_tokens` defaults to 0;
+  `total_tokens` falls back to input + output; duration usage
+  (`{type: "duration", seconds}`) yields no usage.
+- **Errors**: capability/non-OpenAI/adapter/override gaps are
+  `speech_unsupported`; empty input, source conflicts, invalid
+  `responseFormat`/temperature are `invalid_input`; transport/cancel/upstream
+  errors reuse `upstream_network`, `canceled`, and `upstream_http`/`upstream_biz`
+  with the `model.speech.transcribe` span.
+
+### Provider coverage and override gaps
+
+- Generic TTS path: providers whose manifest has `capabilities.tts = true`
+  and an OpenAI-family protocol, excluding the dedicated overrides below.
+  Embedded manifest coverage: `openai`.
+- Dedicated TTS override gaps (return `speech_unsupported` until implemented):
+  `doubaospeech` (`createSpeech.ts`), `elevenlabs` (`createSpeech.ts`),
+  `fishaudio` (`createSpeech.ts`), `google` (`createSpeech.ts`, Gemini native
+  speech), `minimax` (`createSpeech.ts`, `t2a_v2`), `xiaomimimo`
+  (`createSpeech.ts`, chat completions audio).
+  Gateway Fish Audio/MiniMax *models* routed through generic providers still
+  follow the common-path validation/billing rules above.
+- Generic ASR path: providers with `capabilities.stt = true` and an
+  OpenAI-family protocol, excluding dedicated overrides. Embedded manifest
+  coverage: `openai`.
+- Dedicated ASR override gaps: `google` (`providers/google/transcribe.ts`),
+  `xiaomimimo` (`providers/xiaomimimo/createTranscription.ts`), and `azure`
+  (`providers/azureOpenai/index.ts` deployment transcription client with
+  `/deployments/{model}/audio/transcriptions` + `api-version`; listed because
+  it is not the generic upload path).
+- Dedicated adapter providers (`protocol = adapter`) are rejected with
+  `speech_unsupported`.
+
+### Speech limits and typed error kinds
+
+| Limit | Default | Option |
+| --- | --- | --- |
+| TTS/ASR response body | 64 MiB | `Limits.MaxResponseBytes` |
+| ASR audio input | 25 MiB | `Limits.MaxAudioBytes` |
+| Remote ASR audio fetch timeout | 30 s | `Limits.FetchTimeout` |
+
+New kinds: `speech_unsupported`, `speech_response_invalid`,
+`audio_reference_blocked`, `audio_reference_failed`. Existing kinds
+(`invalid_input`, `unknown_provider`, `credentials_missing`,
+`credentials_invalid`, `ssrf_blocked`, `upstream_http`, `upstream_stream`,
+`upstream_biz`, `upstream_network`, `canceled`) are reused. API keys are
+redacted from error messages, bodies, stream error events, and causes.
+
+### Speech baseline references
+
+- TTS common path and SSE parsing:
+  `packages/model-runtime/src/core/openaiCompatible/textToSpeech.ts:18-128`.
+- TTS types and `resolveTextToSpeechParams`:
+  `packages/model-runtime/src/types/tts.ts:9-57`.
+- ASR common path: `packages/model-runtime/src/core/openaiCompatible/index.ts:582-625`;
+  types `packages/model-runtime/src/types/asr.ts:4-53`.
+- TTS usage / character-byte rules:
+  `packages/model-runtime/src/core/usageConverters/tts.ts:14-157`.
+- ASR usage conversion: `packages/model-runtime/src/core/usageConverters/openai.ts:236-278`.
+- TTS formats/MIME, schemas and Fish constants:
+  `packages/model-bank/src/standard-parameters/tts.ts:7-159` and
+  `packages/model-bank/src/const/ttsParameters.ts:33-46,154-174,413-445`.
+- Fish Audio card schemas: `packages/model-bank/src/aiModels/fishaudio.ts:29-97`.
+- Override providers: `packages/model-runtime/src/providers/{doubaospeech,elevenlabs,fishaudio,google,minimax,xiaomimimo}/createSpeech.ts`,
+  `providers/google/transcribe.ts`, `providers/xiaomimimo/createTranscription.ts`,
+  `providers/azureOpenai/index.ts:263-340`.
+
+### Not implemented in the speech runtime
+
+- The six dedicated speech overrides above (and Azure deployment
+  transcription), provider-specific request shapes/error codes, and
+  model-ID mapping aliases beyond `RequestModel`.
+- Pricing lookup and cost calculation (`Cost` stays unset), async generation
+  jobs, DB persistence, API endpoints, and Video/Music/ComfyUI modalities.
+- OpenAI/MiniMax model-card parameter validation (only the Fish gateway path
+  runs `validateTTSParams` in the baseline common path).
+
 ## Baseline references (`5270b46b30a`)
 
 Used to determine mapping and ordering:
@@ -489,6 +733,11 @@ Implemented:
 - OpenAI-compatible image generation runtime (`ImageGenerator`): Images API
   generations/edits, chat-completions `:image` mode, reference image data
   URI/SSRF-protected URL conversion, usage normalization, and typed errors.
+- OpenAI-compatible speech runtime (`SpeechRuntime`): TTS `/audio/speech`
+  binary + SSE (`speech.audio.delta`/`speech.audio.done`/`[DONE]`/error),
+  Fish Audio gateway validation and usage, MiniMax character billing, and ASR
+  multipart `/audio/transcriptions` with data-URI/SSRF-protected audio sources,
+  response formats, and usage conversion.
 
 Gaps intentionally left for later layers:
 
@@ -498,9 +747,9 @@ Gaps intentionally left for later layers:
   image/video, and Copilot.
 - Quota, rate-limit, credential store, and usage persistence implementations
   (only the ports exist here).
-- Non-streaming response decoding and multimodal/embedding/video/TTS/ASR
-  request surfaces; only the normalized streaming chat request and the
-  OpenAI-compatible image runtime are modeled.
+- Non-streaming response decoding and multimodal/embedding/video surfaces;
+  the normalized streaming chat request, the OpenAI-compatible image runtime,
+  and the OpenAI-compatible speech runtime are modeled.
 - Provider-specific payload rewrites, model-ID mapping, retries/failover,
   pricing/cost calculation, prompt cache controls, and dynamic model catalogs.
 - Provider-specific reasoning/tool quirks beyond what the protocol adapters

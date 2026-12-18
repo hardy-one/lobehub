@@ -144,16 +144,19 @@ type ImageLayer struct {
 // image generation. Fields are pointers so an explicit zero reported by a
 // gateway stays distinguishable from an omitted value.
 type ModelUsage struct {
-	InputTextTokens       *int64 `json:"inputTextTokens,omitempty"`
-	InputImageTokens      *int64 `json:"inputImageTokens,omitempty"`
-	InputCachedTokens     *int64 `json:"inputCachedTokens,omitempty"`
-	InputAudioTokens      *int64 `json:"inputAudioTokens,omitempty"`
-	OutputTextTokens      *int64 `json:"outputTextTokens,omitempty"`
-	OutputImageTokens     *int64 `json:"outputImageTokens,omitempty"`
-	OutputReasoningTokens *int64 `json:"outputReasoningTokens,omitempty"`
-	TotalInputTokens      *int64 `json:"totalInputTokens,omitempty"`
-	TotalOutputTokens     *int64 `json:"totalOutputTokens,omitempty"`
-	TotalTokens           *int64 `json:"totalTokens,omitempty"`
+	InputCharacters       *int64   `json:"inputCharacters,omitempty"`
+	InputTextTokens       *int64   `json:"inputTextTokens,omitempty"`
+	InputImageTokens      *int64   `json:"inputImageTokens,omitempty"`
+	InputCachedTokens     *int64   `json:"inputCachedTokens,omitempty"`
+	InputAudioTokens      *int64   `json:"inputAudioTokens,omitempty"`
+	OutputTextTokens      *int64   `json:"outputTextTokens,omitempty"`
+	OutputImageTokens     *int64   `json:"outputImageTokens,omitempty"`
+	OutputAudioTokens     *int64   `json:"outputAudioTokens,omitempty"`
+	OutputReasoningTokens *int64   `json:"outputReasoningTokens,omitempty"`
+	TotalInputTokens      *int64   `json:"totalInputTokens,omitempty"`
+	TotalOutputTokens     *int64   `json:"totalOutputTokens,omitempty"`
+	TotalTokens           *int64   `json:"totalTokens,omitempty"`
+	Cost                  *float64 `json:"cost,omitempty"`
 }
 
 // CreateImageResponse mirrors the baseline CreateImageResponse

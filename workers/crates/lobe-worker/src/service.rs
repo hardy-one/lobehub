@@ -682,6 +682,108 @@ impl WorkerService for WorkerServiceImpl {
             mime_type: container.mime_type().to_owned(),
         }))
     }
+
+    async fn create_collab_document(
+        &self,
+        request: Request<pb::CreateCollabDocumentRequest>,
+    ) -> Result<Response<pb::CreateCollabDocumentResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_create_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::create_document(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn apply_collab_updates(
+        &self,
+        request: Request<pb::ApplyCollabUpdatesRequest>,
+    ) -> Result<Response<pb::ApplyCollabUpdatesResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_apply_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::apply_updates(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn sync_collab_document(
+        &self,
+        request: Request<pb::SyncCollabDocumentRequest>,
+    ) -> Result<Response<pb::SyncCollabDocumentResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_sync_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::sync_document(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn compress_collab_updates(
+        &self,
+        request: Request<pb::CompressCollabUpdatesRequest>,
+    ) -> Result<Response<pb::CompressCollabUpdatesResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_compress_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::compress_updates(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn project_collab_document(
+        &self,
+        request: Request<pb::ProjectCollabDocumentRequest>,
+    ) -> Result<Response<pb::ProjectCollabDocumentResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_project_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::project_document(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn edit_collab_document(
+        &self,
+        request: Request<pb::EditCollabDocumentRequest>,
+    ) -> Result<Response<pb::EditCollabDocumentResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire(deadline).await?;
+        crate::collab::validate_edit_request(&self.config, &req)?;
+        let config = Arc::clone(&self.config);
+        let response = self
+            .run_blocking(guard, deadline, move || {
+                crate::collab::edit_document(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
 }
 
 fn check_input_bytes(config: &WorkerConfig, len: usize) -> Result<(), Status> {

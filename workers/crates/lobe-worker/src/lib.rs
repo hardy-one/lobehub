@@ -15,6 +15,7 @@
 //! preempted by Rust and keeps its concurrency permit until the thread exits;
 //! FFmpeg children are killed and reaped on timeout/cancellation.
 
+mod collab;
 pub mod config;
 mod convert;
 pub mod server;

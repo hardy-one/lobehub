@@ -2895,6 +2895,976 @@ func (x *TranscodeMediaResponse) GetMimeType() string {
 	return ""
 }
 
+// CreateCollabDocumentRequest materializes Markdown or Block JSON into a new
+// Y.Doc. Exactly one source must be set; an explicitly empty markdown payload
+// creates an empty document.
+type CreateCollabDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Source:
+	//
+	//	*CreateCollabDocumentRequest_Markdown
+	//	*CreateCollabDocumentRequest_BlockJson
+	Source isCreateCollabDocumentRequest_Source `protobuf_oneof:"source"`
+	// Optional Yjs client id in 0..=2^53-1. Omitted generates a random client id.
+	ClientId       *uint64         `protobuf:"varint,3,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateCollabDocumentRequest) Reset() {
+	*x = CreateCollabDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCollabDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCollabDocumentRequest) ProtoMessage() {}
+
+func (x *CreateCollabDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCollabDocumentRequest.ProtoReflect.Descriptor instead.
+func (*CreateCollabDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *CreateCollabDocumentRequest) GetSource() isCreateCollabDocumentRequest_Source {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentRequest) GetMarkdown() []byte {
+	if x != nil {
+		if x, ok := x.Source.(*CreateCollabDocumentRequest_Markdown); ok {
+			return x.Markdown
+		}
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentRequest) GetBlockJson() []byte {
+	if x != nil {
+		if x, ok := x.Source.(*CreateCollabDocumentRequest_BlockJson); ok {
+			return x.BlockJson
+		}
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentRequest) GetClientId() uint64 {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return 0
+}
+
+func (x *CreateCollabDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+type isCreateCollabDocumentRequest_Source interface {
+	isCreateCollabDocumentRequest_Source()
+}
+
+type CreateCollabDocumentRequest_Markdown struct {
+	// UTF-8 canonical Markdown bytes.
+	Markdown []byte `protobuf:"bytes,1,opt,name=markdown,proto3,oneof"`
+}
+
+type CreateCollabDocumentRequest_BlockJson struct {
+	// UTF-8 canonical Block JSON bytes (`{"version":1,"blocks":[...]}`).
+	BlockJson []byte `protobuf:"bytes,2,opt,name=block_json,json=blockJson,proto3,oneof"`
+}
+
+func (*CreateCollabDocumentRequest_Markdown) isCreateCollabDocumentRequest_Source() {}
+
+func (*CreateCollabDocumentRequest_BlockJson) isCreateCollabDocumentRequest_Source() {}
+
+// CreateCollabDocumentResponse carries the materialized document state.
+type CreateCollabDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// LCS1 snapshot replayable with CollabDoc::from_snapshot; deterministic for
+	// the same content and client_id/history.
+	Snapshot []byte `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// Full document state as one v1 update.
+	StateUpdate []byte `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	// Canonical v1 state vector.
+	StateVector []byte `protobuf:"bytes,3,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	// Actual client id used for materialization (provided or generated).
+	ClientId      uint64 `protobuf:"varint,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCollabDocumentResponse) Reset() {
+	*x = CreateCollabDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCollabDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCollabDocumentResponse) ProtoMessage() {}
+
+func (x *CreateCollabDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCollabDocumentResponse.ProtoReflect.Descriptor instead.
+func (*CreateCollabDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *CreateCollabDocumentResponse) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentResponse) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+func (x *CreateCollabDocumentResponse) GetClientId() uint64 {
+	if x != nil {
+		return x.ClientId
+	}
+	return 0
+}
+
+// ApplyCollabUpdatesRequest applies client updates to a base document.
+type ApplyCollabUpdatesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Base document. Provide exactly one non-empty field: snapshot or state_update.
+	Snapshot []byte `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// Full-state v1 update used as the base when snapshot is absent.
+	StateUpdate []byte `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	// lib0 v1 updates in any order. Duplicate updates are no-ops; an empty list
+	// returns the base document unchanged.
+	Updates        [][]byte        `protobuf:"bytes,3,rep,name=updates,proto3" json:"updates,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ApplyCollabUpdatesRequest) Reset() {
+	*x = ApplyCollabUpdatesRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyCollabUpdatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyCollabUpdatesRequest) ProtoMessage() {}
+
+func (x *ApplyCollabUpdatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyCollabUpdatesRequest.ProtoReflect.Descriptor instead.
+func (*ApplyCollabUpdatesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ApplyCollabUpdatesRequest) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesRequest) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesRequest) GetUpdates() [][]byte {
+	if x != nil {
+		return x.Updates
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ApplyCollabUpdatesResponse carries the merged document state.
+type ApplyCollabUpdatesResponse struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Snapshot    []byte                 `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	StateUpdate []byte                 `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	StateVector []byte                 `protobuf:"bytes,3,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	// True when at least one update introduced changes during this request.
+	Changed       bool `protobuf:"varint,4,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyCollabUpdatesResponse) Reset() {
+	*x = ApplyCollabUpdatesResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyCollabUpdatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyCollabUpdatesResponse) ProtoMessage() {}
+
+func (x *ApplyCollabUpdatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyCollabUpdatesResponse.ProtoReflect.Descriptor instead.
+func (*ApplyCollabUpdatesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *ApplyCollabUpdatesResponse) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesResponse) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+func (x *ApplyCollabUpdatesResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+// SyncCollabDocumentRequest computes the update a peer is missing.
+type SyncCollabDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Base document. Provide exactly one non-empty field: snapshot or state_update.
+	Snapshot []byte `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// Full-state v1 update used as the base when snapshot is absent.
+	StateUpdate []byte `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	// Peer's canonical v1 state vector.
+	RemoteStateVector []byte          `protobuf:"bytes,3,opt,name=remote_state_vector,json=remoteStateVector,proto3" json:"remote_state_vector,omitempty"`
+	RequestOptions    *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SyncCollabDocumentRequest) Reset() {
+	*x = SyncCollabDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncCollabDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncCollabDocumentRequest) ProtoMessage() {}
+
+func (x *SyncCollabDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncCollabDocumentRequest.ProtoReflect.Descriptor instead.
+func (*SyncCollabDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *SyncCollabDocumentRequest) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *SyncCollabDocumentRequest) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *SyncCollabDocumentRequest) GetRemoteStateVector() []byte {
+	if x != nil {
+		return x.RemoteStateVector
+	}
+	return nil
+}
+
+func (x *SyncCollabDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// SyncCollabDocumentResponse carries the two-step sync diff.
+type SyncCollabDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// v1 update containing operations missing from the peer's state vector.
+	DiffUpdate []byte `protobuf:"bytes,1,opt,name=diff_update,json=diffUpdate,proto3" json:"diff_update,omitempty"`
+	// Local canonical v1 state vector.
+	StateVector   []byte `protobuf:"bytes,2,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncCollabDocumentResponse) Reset() {
+	*x = SyncCollabDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncCollabDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncCollabDocumentResponse) ProtoMessage() {}
+
+func (x *SyncCollabDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncCollabDocumentResponse.ProtoReflect.Descriptor instead.
+func (*SyncCollabDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *SyncCollabDocumentResponse) GetDiffUpdate() []byte {
+	if x != nil {
+		return x.DiffUpdate
+	}
+	return nil
+}
+
+func (x *SyncCollabDocumentResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+// CompressCollabUpdatesRequest compresses client updates into one snapshot.
+type CompressCollabUpdatesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// lib0 v1 updates in any order.
+	Updates        [][]byte        `protobuf:"bytes,1,rep,name=updates,proto3" json:"updates,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CompressCollabUpdatesRequest) Reset() {
+	*x = CompressCollabUpdatesRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompressCollabUpdatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompressCollabUpdatesRequest) ProtoMessage() {}
+
+func (x *CompressCollabUpdatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompressCollabUpdatesRequest.ProtoReflect.Descriptor instead.
+func (*CompressCollabUpdatesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *CompressCollabUpdatesRequest) GetUpdates() [][]byte {
+	if x != nil {
+		return x.Updates
+	}
+	return nil
+}
+
+func (x *CompressCollabUpdatesRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// CompressCollabUpdatesResponse carries the deterministic snapshot.
+type CompressCollabUpdatesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Snapshot      []byte                 `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	StateVector   []byte                 `protobuf:"bytes,2,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompressCollabUpdatesResponse) Reset() {
+	*x = CompressCollabUpdatesResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompressCollabUpdatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompressCollabUpdatesResponse) ProtoMessage() {}
+
+func (x *CompressCollabUpdatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompressCollabUpdatesResponse.ProtoReflect.Descriptor instead.
+func (*CompressCollabUpdatesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CompressCollabUpdatesResponse) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *CompressCollabUpdatesResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+// ProjectCollabDocumentRequest projects a document to Block JSON and Markdown.
+type ProjectCollabDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Base document. Provide exactly one non-empty field: snapshot or state_update.
+	Snapshot []byte `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// Full-state v1 update used as the base when snapshot is absent.
+	StateUpdate    []byte          `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProjectCollabDocumentRequest) Reset() {
+	*x = ProjectCollabDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectCollabDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectCollabDocumentRequest) ProtoMessage() {}
+
+func (x *ProjectCollabDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectCollabDocumentRequest.ProtoReflect.Descriptor instead.
+func (*ProjectCollabDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ProjectCollabDocumentRequest) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *ProjectCollabDocumentRequest) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *ProjectCollabDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// ProjectCollabDocumentResponse carries canonical projections.
+type ProjectCollabDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deterministic compact canonical Block JSON bytes.
+	BlockJson []byte `protobuf:"bytes,1,opt,name=block_json,json=blockJson,proto3" json:"block_json,omitempty"`
+	// Canonical Markdown bytes (empty document is zero bytes).
+	Markdown []byte `protobuf:"bytes,2,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	// Canonical v1 state vector.
+	StateVector   []byte `protobuf:"bytes,3,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectCollabDocumentResponse) Reset() {
+	*x = ProjectCollabDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectCollabDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectCollabDocumentResponse) ProtoMessage() {}
+
+func (x *ProjectCollabDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectCollabDocumentResponse.ProtoReflect.Descriptor instead.
+func (*ProjectCollabDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ProjectCollabDocumentResponse) GetBlockJson() []byte {
+	if x != nil {
+		return x.BlockJson
+	}
+	return nil
+}
+
+func (x *ProjectCollabDocumentResponse) GetMarkdown() []byte {
+	if x != nil {
+		return x.Markdown
+	}
+	return nil
+}
+
+func (x *ProjectCollabDocumentResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+// CollabInsertText inserts UTF-8 text at a UTF-16 offset.
+type CollabInsertText struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UTF-16 code unit offset in the shared Y.Text.
+	Offset uint32 `protobuf:"varint,1,opt,name=offset,proto3" json:"offset,omitempty"`
+	// Text to insert.
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CollabInsertText) Reset() {
+	*x = CollabInsertText{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CollabInsertText) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CollabInsertText) ProtoMessage() {}
+
+func (x *CollabInsertText) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CollabInsertText.ProtoReflect.Descriptor instead.
+func (*CollabInsertText) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CollabInsertText) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *CollabInsertText) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// CollabDeleteText deletes UTF-16 code units starting at an offset.
+type CollabDeleteText struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UTF-16 code unit offset in the shared Y.Text.
+	Offset uint32 `protobuf:"varint,1,opt,name=offset,proto3" json:"offset,omitempty"`
+	// Number of UTF-16 code units to delete.
+	Length        uint32 `protobuf:"varint,2,opt,name=length,proto3" json:"length,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CollabDeleteText) Reset() {
+	*x = CollabDeleteText{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CollabDeleteText) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CollabDeleteText) ProtoMessage() {}
+
+func (x *CollabDeleteText) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CollabDeleteText.ProtoReflect.Descriptor instead.
+func (*CollabDeleteText) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *CollabDeleteText) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *CollabDeleteText) GetLength() uint32 {
+	if x != nil {
+		return x.Length
+	}
+	return 0
+}
+
+// EditCollabDocumentRequest applies one local text edit.
+type EditCollabDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Base document. Provide exactly one non-empty field: snapshot or state_update.
+	Snapshot []byte `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	// Full-state v1 update used as the base when snapshot is absent.
+	StateUpdate []byte `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	// Types that are valid to be assigned to Edit:
+	//
+	//	*EditCollabDocumentRequest_Insert
+	//	*EditCollabDocumentRequest_Delete
+	Edit           isEditCollabDocumentRequest_Edit `protobuf_oneof:"edit"`
+	RequestOptions *RequestOptions                  `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EditCollabDocumentRequest) Reset() {
+	*x = EditCollabDocumentRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditCollabDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditCollabDocumentRequest) ProtoMessage() {}
+
+func (x *EditCollabDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditCollabDocumentRequest.ProtoReflect.Descriptor instead.
+func (*EditCollabDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *EditCollabDocumentRequest) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentRequest) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentRequest) GetEdit() isEditCollabDocumentRequest_Edit {
+	if x != nil {
+		return x.Edit
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentRequest) GetInsert() *CollabInsertText {
+	if x != nil {
+		if x, ok := x.Edit.(*EditCollabDocumentRequest_Insert); ok {
+			return x.Insert
+		}
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentRequest) GetDelete() *CollabDeleteText {
+	if x != nil {
+		if x, ok := x.Edit.(*EditCollabDocumentRequest_Delete); ok {
+			return x.Delete
+		}
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+type isEditCollabDocumentRequest_Edit interface {
+	isEditCollabDocumentRequest_Edit()
+}
+
+type EditCollabDocumentRequest_Insert struct {
+	Insert *CollabInsertText `protobuf:"bytes,3,opt,name=insert,proto3,oneof"`
+}
+
+type EditCollabDocumentRequest_Delete struct {
+	Delete *CollabDeleteText `protobuf:"bytes,4,opt,name=delete,proto3,oneof"`
+}
+
+func (*EditCollabDocumentRequest_Insert) isEditCollabDocumentRequest_Edit() {}
+
+func (*EditCollabDocumentRequest_Delete) isEditCollabDocumentRequest_Edit() {}
+
+// EditCollabDocumentResponse carries the edited document state.
+type EditCollabDocumentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Snapshot      []byte                 `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	StateUpdate   []byte                 `protobuf:"bytes,2,opt,name=state_update,json=stateUpdate,proto3" json:"state_update,omitempty"`
+	StateVector   []byte                 `protobuf:"bytes,3,opt,name=state_vector,json=stateVector,proto3" json:"state_vector,omitempty"`
+	Changed       bool                   `protobuf:"varint,4,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EditCollabDocumentResponse) Reset() {
+	*x = EditCollabDocumentResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditCollabDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditCollabDocumentResponse) ProtoMessage() {}
+
+func (x *EditCollabDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditCollabDocumentResponse.ProtoReflect.Descriptor instead.
+func (*EditCollabDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *EditCollabDocumentResponse) GetSnapshot() []byte {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentResponse) GetStateUpdate() []byte {
+	if x != nil {
+		return x.StateUpdate
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentResponse) GetStateVector() []byte {
+	if x != nil {
+		return x.StateVector
+	}
+	return nil
+}
+
+func (x *EditCollabDocumentResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
 var File_lobehub_internal_v1_worker_proto protoreflect.FileDescriptor
 
 const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
@@ -3121,7 +4091,73 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\x16TranscodeMediaResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x12B\n" +
 	"\tcontainer\x18\x02 \x01(\x0e2$.lobehub.internal.v1.ContainerFormatR\tcontainer\x12\x1b\n" +
-	"\tmime_type\x18\x03 \x01(\tR\bmimeType*\x84\x02\n" +
+	"\tmime_type\x18\x03 \x01(\tR\bmimeType\"\xe4\x01\n" +
+	"\x1bCreateCollabDocumentRequest\x12\x1c\n" +
+	"\bmarkdown\x18\x01 \x01(\fH\x00R\bmarkdown\x12\x1f\n" +
+	"\n" +
+	"block_json\x18\x02 \x01(\fH\x00R\tblockJson\x12 \n" +
+	"\tclient_id\x18\x03 \x01(\x04H\x01R\bclientId\x88\x01\x01\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\b\n" +
+	"\x06sourceB\f\n" +
+	"\n" +
+	"_client_id\"\x9d\x01\n" +
+	"\x1cCreateCollabDocumentResponse\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12!\n" +
+	"\fstate_vector\x18\x03 \x01(\fR\vstateVector\x12\x1b\n" +
+	"\tclient_id\x18\x04 \x01(\x04R\bclientId\"\xc2\x01\n" +
+	"\x19ApplyCollabUpdatesRequest\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12\x18\n" +
+	"\aupdates\x18\x03 \x03(\fR\aupdates\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\x98\x01\n" +
+	"\x1aApplyCollabUpdatesResponse\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12!\n" +
+	"\fstate_vector\x18\x03 \x01(\fR\vstateVector\x12\x18\n" +
+	"\achanged\x18\x04 \x01(\bR\achanged\"\xd8\x01\n" +
+	"\x19SyncCollabDocumentRequest\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12.\n" +
+	"\x13remote_state_vector\x18\x03 \x01(\fR\x11remoteStateVector\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"`\n" +
+	"\x1aSyncCollabDocumentResponse\x12\x1f\n" +
+	"\vdiff_update\x18\x01 \x01(\fR\n" +
+	"diffUpdate\x12!\n" +
+	"\fstate_vector\x18\x02 \x01(\fR\vstateVector\"\x86\x01\n" +
+	"\x1cCompressCollabUpdatesRequest\x12\x18\n" +
+	"\aupdates\x18\x01 \x03(\fR\aupdates\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"^\n" +
+	"\x1dCompressCollabUpdatesResponse\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_vector\x18\x02 \x01(\fR\vstateVector\"\xab\x01\n" +
+	"\x1cProjectCollabDocumentRequest\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"}\n" +
+	"\x1dProjectCollabDocumentResponse\x12\x1d\n" +
+	"\n" +
+	"block_json\x18\x01 \x01(\fR\tblockJson\x12\x1a\n" +
+	"\bmarkdown\x18\x02 \x01(\fR\bmarkdown\x12!\n" +
+	"\fstate_vector\x18\x03 \x01(\fR\vstateVector\">\n" +
+	"\x10CollabInsertText\x12\x16\n" +
+	"\x06offset\x18\x01 \x01(\rR\x06offset\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"B\n" +
+	"\x10CollabDeleteText\x12\x16\n" +
+	"\x06offset\x18\x01 \x01(\rR\x06offset\x12\x16\n" +
+	"\x06length\x18\x02 \x01(\rR\x06length\"\xb2\x02\n" +
+	"\x19EditCollabDocumentRequest\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12?\n" +
+	"\x06insert\x18\x03 \x01(\v2%.lobehub.internal.v1.CollabInsertTextH\x00R\x06insert\x12?\n" +
+	"\x06delete\x18\x04 \x01(\v2%.lobehub.internal.v1.CollabDeleteTextH\x00R\x06delete\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\x06\n" +
+	"\x04edit\"\x98\x01\n" +
+	"\x1aEditCollabDocumentResponse\x12\x1a\n" +
+	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
+	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12!\n" +
+	"\fstate_vector\x18\x03 \x01(\fR\vstateVector\x12\x18\n" +
+	"\achanged\x18\x04 \x01(\bR\achanged*\x84\x02\n" +
 	"\x0eDocumentFormat\x12\x1f\n" +
 	"\x1bDOCUMENT_FORMAT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DOCUMENT_FORMAT_PDF\x10\x01\x12\x18\n" +
@@ -3151,7 +4187,7 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\x15CONTAINER_FORMAT_WEBM\x10\x01\x12\x18\n" +
 	"\x14CONTAINER_FORMAT_MP4\x10\x02\x12\x18\n" +
 	"\x14CONTAINER_FORMAT_MP3\x10\x03\x12\x18\n" +
-	"\x14CONTAINER_FORMAT_WAV\x10\x042\xec\b\n" +
+	"\x14CONTAINER_FORMAT_WAV\x10\x042\xce\x0e\n" +
 	"\rWorkerService\x12f\n" +
 	"\rParseDocument\x12).lobehub.internal.v1.ParseDocumentRequest\x1a*.lobehub.internal.v1.ParseDocumentResponse\x12f\n" +
 	"\rChunkDocument\x12).lobehub.internal.v1.ChunkDocumentRequest\x1a*.lobehub.internal.v1.ChunkDocumentResponse\x12`\n" +
@@ -3165,7 +4201,13 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\n" +
 	"ProbeMedia\x12&.lobehub.internal.v1.ProbeMediaRequest\x1a'.lobehub.internal.v1.ProbeMediaResponse\x12f\n" +
 	"\rExtractFrames\x12).lobehub.internal.v1.ExtractFramesRequest\x1a*.lobehub.internal.v1.ExtractFramesResponse\x12i\n" +
-	"\x0eTranscodeMedia\x12*.lobehub.internal.v1.TranscodeMediaRequest\x1a+.lobehub.internal.v1.TranscodeMediaResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
+	"\x0eTranscodeMedia\x12*.lobehub.internal.v1.TranscodeMediaRequest\x1a+.lobehub.internal.v1.TranscodeMediaResponse\x12{\n" +
+	"\x14CreateCollabDocument\x120.lobehub.internal.v1.CreateCollabDocumentRequest\x1a1.lobehub.internal.v1.CreateCollabDocumentResponse\x12u\n" +
+	"\x12ApplyCollabUpdates\x12..lobehub.internal.v1.ApplyCollabUpdatesRequest\x1a/.lobehub.internal.v1.ApplyCollabUpdatesResponse\x12u\n" +
+	"\x12SyncCollabDocument\x12..lobehub.internal.v1.SyncCollabDocumentRequest\x1a/.lobehub.internal.v1.SyncCollabDocumentResponse\x12~\n" +
+	"\x15CompressCollabUpdates\x121.lobehub.internal.v1.CompressCollabUpdatesRequest\x1a2.lobehub.internal.v1.CompressCollabUpdatesResponse\x12~\n" +
+	"\x15ProjectCollabDocument\x121.lobehub.internal.v1.ProjectCollabDocumentRequest\x1a2.lobehub.internal.v1.ProjectCollabDocumentResponse\x12u\n" +
+	"\x12EditCollabDocument\x12..lobehub.internal.v1.EditCollabDocumentRequest\x1a/.lobehub.internal.v1.EditCollabDocumentResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
 
 var (
 	file_lobehub_internal_v1_worker_proto_rawDescOnce sync.Once
@@ -3180,52 +4222,66 @@ func file_lobehub_internal_v1_worker_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_internal_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_lobehub_internal_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_lobehub_internal_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_lobehub_internal_v1_worker_proto_goTypes = []any{
-	(DocumentFormat)(0),            // 0: lobehub.internal.v1.DocumentFormat
-	(TokenEncoding)(0),             // 1: lobehub.internal.v1.TokenEncoding
-	(TokenAccuracy)(0),             // 2: lobehub.internal.v1.TokenAccuracy
-	(ImageFormat)(0),               // 3: lobehub.internal.v1.ImageFormat
-	(ContainerFormat)(0),           // 4: lobehub.internal.v1.ContainerFormat
-	(*RequestOptions)(nil),         // 5: lobehub.internal.v1.RequestOptions
-	(*ZipLimits)(nil),              // 6: lobehub.internal.v1.ZipLimits
-	(*DocumentParseOptions)(nil),   // 7: lobehub.internal.v1.DocumentParseOptions
-	(*PdfPageLocation)(nil),        // 8: lobehub.internal.v1.PdfPageLocation
-	(*XlsxSheetLocation)(nil),      // 9: lobehub.internal.v1.XlsxSheetLocation
-	(*PptxSlideLocation)(nil),      // 10: lobehub.internal.v1.PptxSlideLocation
-	(*EpubChapterLocation)(nil),    // 11: lobehub.internal.v1.EpubChapterLocation
-	(*DocumentLocation)(nil),       // 12: lobehub.internal.v1.DocumentLocation
-	(*DocumentBlock)(nil),          // 13: lobehub.internal.v1.DocumentBlock
-	(*DocumentMetadata)(nil),       // 14: lobehub.internal.v1.DocumentMetadata
-	(*Document)(nil),               // 15: lobehub.internal.v1.Document
-	(*ParseDocumentRequest)(nil),   // 16: lobehub.internal.v1.ParseDocumentRequest
-	(*ParseDocumentResponse)(nil),  // 17: lobehub.internal.v1.ParseDocumentResponse
-	(*ChunkOptions)(nil),           // 18: lobehub.internal.v1.ChunkOptions
-	(*DocumentChunk)(nil),          // 19: lobehub.internal.v1.DocumentChunk
-	(*ChunkMetadata)(nil),          // 20: lobehub.internal.v1.ChunkMetadata
-	(*ChunkDocumentRequest)(nil),   // 21: lobehub.internal.v1.ChunkDocumentRequest
-	(*ChunkDocumentResponse)(nil),  // 22: lobehub.internal.v1.ChunkDocumentResponse
-	(*CountTokensRequest)(nil),     // 23: lobehub.internal.v1.CountTokensRequest
-	(*TokenCount)(nil),             // 24: lobehub.internal.v1.TokenCount
-	(*CountTokensResponse)(nil),    // 25: lobehub.internal.v1.CountTokensResponse
-	(*ProbeImageRequest)(nil),      // 26: lobehub.internal.v1.ProbeImageRequest
-	(*ProbeImageResponse)(nil),     // 27: lobehub.internal.v1.ProbeImageResponse
-	(*ResizeImageRequest)(nil),     // 28: lobehub.internal.v1.ResizeImageRequest
-	(*ResizeImageResponse)(nil),    // 29: lobehub.internal.v1.ResizeImageResponse
-	(*ThumbnailImageRequest)(nil),  // 30: lobehub.internal.v1.ThumbnailImageRequest
-	(*ThumbnailImageResponse)(nil), // 31: lobehub.internal.v1.ThumbnailImageResponse
-	(*ConvertImageRequest)(nil),    // 32: lobehub.internal.v1.ConvertImageRequest
-	(*ConvertImageResponse)(nil),   // 33: lobehub.internal.v1.ConvertImageResponse
-	(*BlurHashImageRequest)(nil),   // 34: lobehub.internal.v1.BlurHashImageRequest
-	(*BlurHashImageResponse)(nil),  // 35: lobehub.internal.v1.BlurHashImageResponse
-	(*ProbeMediaRequest)(nil),      // 36: lobehub.internal.v1.ProbeMediaRequest
-	(*ProbeMediaResponse)(nil),     // 37: lobehub.internal.v1.ProbeMediaResponse
-	(*FrameTimestamps)(nil),        // 38: lobehub.internal.v1.FrameTimestamps
-	(*ExtractFramesRequest)(nil),   // 39: lobehub.internal.v1.ExtractFramesRequest
-	(*MediaFrame)(nil),             // 40: lobehub.internal.v1.MediaFrame
-	(*ExtractFramesResponse)(nil),  // 41: lobehub.internal.v1.ExtractFramesResponse
-	(*TranscodeMediaRequest)(nil),  // 42: lobehub.internal.v1.TranscodeMediaRequest
-	(*TranscodeMediaResponse)(nil), // 43: lobehub.internal.v1.TranscodeMediaResponse
+	(DocumentFormat)(0),                   // 0: lobehub.internal.v1.DocumentFormat
+	(TokenEncoding)(0),                    // 1: lobehub.internal.v1.TokenEncoding
+	(TokenAccuracy)(0),                    // 2: lobehub.internal.v1.TokenAccuracy
+	(ImageFormat)(0),                      // 3: lobehub.internal.v1.ImageFormat
+	(ContainerFormat)(0),                  // 4: lobehub.internal.v1.ContainerFormat
+	(*RequestOptions)(nil),                // 5: lobehub.internal.v1.RequestOptions
+	(*ZipLimits)(nil),                     // 6: lobehub.internal.v1.ZipLimits
+	(*DocumentParseOptions)(nil),          // 7: lobehub.internal.v1.DocumentParseOptions
+	(*PdfPageLocation)(nil),               // 8: lobehub.internal.v1.PdfPageLocation
+	(*XlsxSheetLocation)(nil),             // 9: lobehub.internal.v1.XlsxSheetLocation
+	(*PptxSlideLocation)(nil),             // 10: lobehub.internal.v1.PptxSlideLocation
+	(*EpubChapterLocation)(nil),           // 11: lobehub.internal.v1.EpubChapterLocation
+	(*DocumentLocation)(nil),              // 12: lobehub.internal.v1.DocumentLocation
+	(*DocumentBlock)(nil),                 // 13: lobehub.internal.v1.DocumentBlock
+	(*DocumentMetadata)(nil),              // 14: lobehub.internal.v1.DocumentMetadata
+	(*Document)(nil),                      // 15: lobehub.internal.v1.Document
+	(*ParseDocumentRequest)(nil),          // 16: lobehub.internal.v1.ParseDocumentRequest
+	(*ParseDocumentResponse)(nil),         // 17: lobehub.internal.v1.ParseDocumentResponse
+	(*ChunkOptions)(nil),                  // 18: lobehub.internal.v1.ChunkOptions
+	(*DocumentChunk)(nil),                 // 19: lobehub.internal.v1.DocumentChunk
+	(*ChunkMetadata)(nil),                 // 20: lobehub.internal.v1.ChunkMetadata
+	(*ChunkDocumentRequest)(nil),          // 21: lobehub.internal.v1.ChunkDocumentRequest
+	(*ChunkDocumentResponse)(nil),         // 22: lobehub.internal.v1.ChunkDocumentResponse
+	(*CountTokensRequest)(nil),            // 23: lobehub.internal.v1.CountTokensRequest
+	(*TokenCount)(nil),                    // 24: lobehub.internal.v1.TokenCount
+	(*CountTokensResponse)(nil),           // 25: lobehub.internal.v1.CountTokensResponse
+	(*ProbeImageRequest)(nil),             // 26: lobehub.internal.v1.ProbeImageRequest
+	(*ProbeImageResponse)(nil),            // 27: lobehub.internal.v1.ProbeImageResponse
+	(*ResizeImageRequest)(nil),            // 28: lobehub.internal.v1.ResizeImageRequest
+	(*ResizeImageResponse)(nil),           // 29: lobehub.internal.v1.ResizeImageResponse
+	(*ThumbnailImageRequest)(nil),         // 30: lobehub.internal.v1.ThumbnailImageRequest
+	(*ThumbnailImageResponse)(nil),        // 31: lobehub.internal.v1.ThumbnailImageResponse
+	(*ConvertImageRequest)(nil),           // 32: lobehub.internal.v1.ConvertImageRequest
+	(*ConvertImageResponse)(nil),          // 33: lobehub.internal.v1.ConvertImageResponse
+	(*BlurHashImageRequest)(nil),          // 34: lobehub.internal.v1.BlurHashImageRequest
+	(*BlurHashImageResponse)(nil),         // 35: lobehub.internal.v1.BlurHashImageResponse
+	(*ProbeMediaRequest)(nil),             // 36: lobehub.internal.v1.ProbeMediaRequest
+	(*ProbeMediaResponse)(nil),            // 37: lobehub.internal.v1.ProbeMediaResponse
+	(*FrameTimestamps)(nil),               // 38: lobehub.internal.v1.FrameTimestamps
+	(*ExtractFramesRequest)(nil),          // 39: lobehub.internal.v1.ExtractFramesRequest
+	(*MediaFrame)(nil),                    // 40: lobehub.internal.v1.MediaFrame
+	(*ExtractFramesResponse)(nil),         // 41: lobehub.internal.v1.ExtractFramesResponse
+	(*TranscodeMediaRequest)(nil),         // 42: lobehub.internal.v1.TranscodeMediaRequest
+	(*TranscodeMediaResponse)(nil),        // 43: lobehub.internal.v1.TranscodeMediaResponse
+	(*CreateCollabDocumentRequest)(nil),   // 44: lobehub.internal.v1.CreateCollabDocumentRequest
+	(*CreateCollabDocumentResponse)(nil),  // 45: lobehub.internal.v1.CreateCollabDocumentResponse
+	(*ApplyCollabUpdatesRequest)(nil),     // 46: lobehub.internal.v1.ApplyCollabUpdatesRequest
+	(*ApplyCollabUpdatesResponse)(nil),    // 47: lobehub.internal.v1.ApplyCollabUpdatesResponse
+	(*SyncCollabDocumentRequest)(nil),     // 48: lobehub.internal.v1.SyncCollabDocumentRequest
+	(*SyncCollabDocumentResponse)(nil),    // 49: lobehub.internal.v1.SyncCollabDocumentResponse
+	(*CompressCollabUpdatesRequest)(nil),  // 50: lobehub.internal.v1.CompressCollabUpdatesRequest
+	(*CompressCollabUpdatesResponse)(nil), // 51: lobehub.internal.v1.CompressCollabUpdatesResponse
+	(*ProjectCollabDocumentRequest)(nil),  // 52: lobehub.internal.v1.ProjectCollabDocumentRequest
+	(*ProjectCollabDocumentResponse)(nil), // 53: lobehub.internal.v1.ProjectCollabDocumentResponse
+	(*CollabInsertText)(nil),              // 54: lobehub.internal.v1.CollabInsertText
+	(*CollabDeleteText)(nil),              // 55: lobehub.internal.v1.CollabDeleteText
+	(*EditCollabDocumentRequest)(nil),     // 56: lobehub.internal.v1.EditCollabDocumentRequest
+	(*EditCollabDocumentResponse)(nil),    // 57: lobehub.internal.v1.EditCollabDocumentResponse
 }
 var file_lobehub_internal_v1_worker_proto_depIdxs = []int32{
 	6,  // 0: lobehub.internal.v1.DocumentParseOptions.zip_limits:type_name -> lobehub.internal.v1.ZipLimits
@@ -3271,33 +4327,53 @@ var file_lobehub_internal_v1_worker_proto_depIdxs = []int32{
 	4,  // 40: lobehub.internal.v1.TranscodeMediaRequest.container:type_name -> lobehub.internal.v1.ContainerFormat
 	5,  // 41: lobehub.internal.v1.TranscodeMediaRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
 	4,  // 42: lobehub.internal.v1.TranscodeMediaResponse.container:type_name -> lobehub.internal.v1.ContainerFormat
-	16, // 43: lobehub.internal.v1.WorkerService.ParseDocument:input_type -> lobehub.internal.v1.ParseDocumentRequest
-	21, // 44: lobehub.internal.v1.WorkerService.ChunkDocument:input_type -> lobehub.internal.v1.ChunkDocumentRequest
-	23, // 45: lobehub.internal.v1.WorkerService.CountTokens:input_type -> lobehub.internal.v1.CountTokensRequest
-	26, // 46: lobehub.internal.v1.WorkerService.ProbeImage:input_type -> lobehub.internal.v1.ProbeImageRequest
-	28, // 47: lobehub.internal.v1.WorkerService.ResizeImage:input_type -> lobehub.internal.v1.ResizeImageRequest
-	30, // 48: lobehub.internal.v1.WorkerService.ThumbnailImage:input_type -> lobehub.internal.v1.ThumbnailImageRequest
-	32, // 49: lobehub.internal.v1.WorkerService.ConvertImage:input_type -> lobehub.internal.v1.ConvertImageRequest
-	34, // 50: lobehub.internal.v1.WorkerService.BlurHashImage:input_type -> lobehub.internal.v1.BlurHashImageRequest
-	36, // 51: lobehub.internal.v1.WorkerService.ProbeMedia:input_type -> lobehub.internal.v1.ProbeMediaRequest
-	39, // 52: lobehub.internal.v1.WorkerService.ExtractFrames:input_type -> lobehub.internal.v1.ExtractFramesRequest
-	42, // 53: lobehub.internal.v1.WorkerService.TranscodeMedia:input_type -> lobehub.internal.v1.TranscodeMediaRequest
-	17, // 54: lobehub.internal.v1.WorkerService.ParseDocument:output_type -> lobehub.internal.v1.ParseDocumentResponse
-	22, // 55: lobehub.internal.v1.WorkerService.ChunkDocument:output_type -> lobehub.internal.v1.ChunkDocumentResponse
-	25, // 56: lobehub.internal.v1.WorkerService.CountTokens:output_type -> lobehub.internal.v1.CountTokensResponse
-	27, // 57: lobehub.internal.v1.WorkerService.ProbeImage:output_type -> lobehub.internal.v1.ProbeImageResponse
-	29, // 58: lobehub.internal.v1.WorkerService.ResizeImage:output_type -> lobehub.internal.v1.ResizeImageResponse
-	31, // 59: lobehub.internal.v1.WorkerService.ThumbnailImage:output_type -> lobehub.internal.v1.ThumbnailImageResponse
-	33, // 60: lobehub.internal.v1.WorkerService.ConvertImage:output_type -> lobehub.internal.v1.ConvertImageResponse
-	35, // 61: lobehub.internal.v1.WorkerService.BlurHashImage:output_type -> lobehub.internal.v1.BlurHashImageResponse
-	37, // 62: lobehub.internal.v1.WorkerService.ProbeMedia:output_type -> lobehub.internal.v1.ProbeMediaResponse
-	41, // 63: lobehub.internal.v1.WorkerService.ExtractFrames:output_type -> lobehub.internal.v1.ExtractFramesResponse
-	43, // 64: lobehub.internal.v1.WorkerService.TranscodeMedia:output_type -> lobehub.internal.v1.TranscodeMediaResponse
-	54, // [54:65] is the sub-list for method output_type
-	43, // [43:54] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	5,  // 43: lobehub.internal.v1.CreateCollabDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 44: lobehub.internal.v1.ApplyCollabUpdatesRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 45: lobehub.internal.v1.SyncCollabDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 46: lobehub.internal.v1.CompressCollabUpdatesRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 47: lobehub.internal.v1.ProjectCollabDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	54, // 48: lobehub.internal.v1.EditCollabDocumentRequest.insert:type_name -> lobehub.internal.v1.CollabInsertText
+	55, // 49: lobehub.internal.v1.EditCollabDocumentRequest.delete:type_name -> lobehub.internal.v1.CollabDeleteText
+	5,  // 50: lobehub.internal.v1.EditCollabDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	16, // 51: lobehub.internal.v1.WorkerService.ParseDocument:input_type -> lobehub.internal.v1.ParseDocumentRequest
+	21, // 52: lobehub.internal.v1.WorkerService.ChunkDocument:input_type -> lobehub.internal.v1.ChunkDocumentRequest
+	23, // 53: lobehub.internal.v1.WorkerService.CountTokens:input_type -> lobehub.internal.v1.CountTokensRequest
+	26, // 54: lobehub.internal.v1.WorkerService.ProbeImage:input_type -> lobehub.internal.v1.ProbeImageRequest
+	28, // 55: lobehub.internal.v1.WorkerService.ResizeImage:input_type -> lobehub.internal.v1.ResizeImageRequest
+	30, // 56: lobehub.internal.v1.WorkerService.ThumbnailImage:input_type -> lobehub.internal.v1.ThumbnailImageRequest
+	32, // 57: lobehub.internal.v1.WorkerService.ConvertImage:input_type -> lobehub.internal.v1.ConvertImageRequest
+	34, // 58: lobehub.internal.v1.WorkerService.BlurHashImage:input_type -> lobehub.internal.v1.BlurHashImageRequest
+	36, // 59: lobehub.internal.v1.WorkerService.ProbeMedia:input_type -> lobehub.internal.v1.ProbeMediaRequest
+	39, // 60: lobehub.internal.v1.WorkerService.ExtractFrames:input_type -> lobehub.internal.v1.ExtractFramesRequest
+	42, // 61: lobehub.internal.v1.WorkerService.TranscodeMedia:input_type -> lobehub.internal.v1.TranscodeMediaRequest
+	44, // 62: lobehub.internal.v1.WorkerService.CreateCollabDocument:input_type -> lobehub.internal.v1.CreateCollabDocumentRequest
+	46, // 63: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:input_type -> lobehub.internal.v1.ApplyCollabUpdatesRequest
+	48, // 64: lobehub.internal.v1.WorkerService.SyncCollabDocument:input_type -> lobehub.internal.v1.SyncCollabDocumentRequest
+	50, // 65: lobehub.internal.v1.WorkerService.CompressCollabUpdates:input_type -> lobehub.internal.v1.CompressCollabUpdatesRequest
+	52, // 66: lobehub.internal.v1.WorkerService.ProjectCollabDocument:input_type -> lobehub.internal.v1.ProjectCollabDocumentRequest
+	56, // 67: lobehub.internal.v1.WorkerService.EditCollabDocument:input_type -> lobehub.internal.v1.EditCollabDocumentRequest
+	17, // 68: lobehub.internal.v1.WorkerService.ParseDocument:output_type -> lobehub.internal.v1.ParseDocumentResponse
+	22, // 69: lobehub.internal.v1.WorkerService.ChunkDocument:output_type -> lobehub.internal.v1.ChunkDocumentResponse
+	25, // 70: lobehub.internal.v1.WorkerService.CountTokens:output_type -> lobehub.internal.v1.CountTokensResponse
+	27, // 71: lobehub.internal.v1.WorkerService.ProbeImage:output_type -> lobehub.internal.v1.ProbeImageResponse
+	29, // 72: lobehub.internal.v1.WorkerService.ResizeImage:output_type -> lobehub.internal.v1.ResizeImageResponse
+	31, // 73: lobehub.internal.v1.WorkerService.ThumbnailImage:output_type -> lobehub.internal.v1.ThumbnailImageResponse
+	33, // 74: lobehub.internal.v1.WorkerService.ConvertImage:output_type -> lobehub.internal.v1.ConvertImageResponse
+	35, // 75: lobehub.internal.v1.WorkerService.BlurHashImage:output_type -> lobehub.internal.v1.BlurHashImageResponse
+	37, // 76: lobehub.internal.v1.WorkerService.ProbeMedia:output_type -> lobehub.internal.v1.ProbeMediaResponse
+	41, // 77: lobehub.internal.v1.WorkerService.ExtractFrames:output_type -> lobehub.internal.v1.ExtractFramesResponse
+	43, // 78: lobehub.internal.v1.WorkerService.TranscodeMedia:output_type -> lobehub.internal.v1.TranscodeMediaResponse
+	45, // 79: lobehub.internal.v1.WorkerService.CreateCollabDocument:output_type -> lobehub.internal.v1.CreateCollabDocumentResponse
+	47, // 80: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:output_type -> lobehub.internal.v1.ApplyCollabUpdatesResponse
+	49, // 81: lobehub.internal.v1.WorkerService.SyncCollabDocument:output_type -> lobehub.internal.v1.SyncCollabDocumentResponse
+	51, // 82: lobehub.internal.v1.WorkerService.CompressCollabUpdates:output_type -> lobehub.internal.v1.CompressCollabUpdatesResponse
+	53, // 83: lobehub.internal.v1.WorkerService.ProjectCollabDocument:output_type -> lobehub.internal.v1.ProjectCollabDocumentResponse
+	57, // 84: lobehub.internal.v1.WorkerService.EditCollabDocument:output_type -> lobehub.internal.v1.EditCollabDocumentResponse
+	68, // [68:85] is the sub-list for method output_type
+	51, // [51:68] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_internal_v1_worker_proto_init() }
@@ -3327,13 +4403,21 @@ func file_lobehub_internal_v1_worker_proto_init() {
 		(*ExtractFramesRequest_Timestamps)(nil),
 	}
 	file_lobehub_internal_v1_worker_proto_msgTypes[37].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[39].OneofWrappers = []any{
+		(*CreateCollabDocumentRequest_Markdown)(nil),
+		(*CreateCollabDocumentRequest_BlockJson)(nil),
+	}
+	file_lobehub_internal_v1_worker_proto_msgTypes[51].OneofWrappers = []any{
+		(*EditCollabDocumentRequest_Insert)(nil),
+		(*EditCollabDocumentRequest_Delete)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_internal_v1_worker_proto_rawDesc), len(file_lobehub_internal_v1_worker_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   39,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -556,6 +556,87 @@ pub mod worker_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn fts_sync_drain(
+            &mut self,
+            request: impl tonic::IntoRequest<super::FtsSyncDrainRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsSyncDrainResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.internal.v1.WorkerService/FtsSyncDrain",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.internal.v1.WorkerService", "FtsSyncDrain"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn fts_sync_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::FtsSyncStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsSyncStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.internal.v1.WorkerService/FtsSyncStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.internal.v1.WorkerService", "FtsSyncStatus"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn fts_reindex_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::FtsReindexStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsReindexStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.internal.v1.WorkerService/FtsReindexStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.internal.v1.WorkerService",
+                        "FtsReindexStatus",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -688,6 +769,27 @@ pub mod worker_service_server {
             request: tonic::Request<super::EditCollabDocumentRequest>,
         ) -> std::result::Result<
             tonic::Response<super::EditCollabDocumentResponse>,
+            tonic::Status,
+        >;
+        async fn fts_sync_drain(
+            &self,
+            request: tonic::Request<super::FtsSyncDrainRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsSyncDrainResponse>,
+            tonic::Status,
+        >;
+        async fn fts_sync_status(
+            &self,
+            request: tonic::Request<super::FtsSyncStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsSyncStatusResponse>,
+            tonic::Status,
+        >;
+        async fn fts_reindex_status(
+            &self,
+            request: tonic::Request<super::FtsReindexStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::FtsReindexStatusResponse>,
             tonic::Status,
         >;
     }
@@ -1532,6 +1634,142 @@ pub mod worker_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = EditCollabDocumentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.internal.v1.WorkerService/FtsSyncDrain" => {
+                    #[allow(non_camel_case_types)]
+                    struct FtsSyncDrainSvc<T: WorkerService>(pub Arc<T>);
+                    impl<
+                        T: WorkerService,
+                    > tonic::server::UnaryService<super::FtsSyncDrainRequest>
+                    for FtsSyncDrainSvc<T> {
+                        type Response = super::FtsSyncDrainResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::FtsSyncDrainRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as WorkerService>::fts_sync_drain(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = FtsSyncDrainSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.internal.v1.WorkerService/FtsSyncStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct FtsSyncStatusSvc<T: WorkerService>(pub Arc<T>);
+                    impl<
+                        T: WorkerService,
+                    > tonic::server::UnaryService<super::FtsSyncStatusRequest>
+                    for FtsSyncStatusSvc<T> {
+                        type Response = super::FtsSyncStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::FtsSyncStatusRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as WorkerService>::fts_sync_status(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = FtsSyncStatusSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.internal.v1.WorkerService/FtsReindexStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct FtsReindexStatusSvc<T: WorkerService>(pub Arc<T>);
+                    impl<
+                        T: WorkerService,
+                    > tonic::server::UnaryService<super::FtsReindexStatusRequest>
+                    for FtsReindexStatusSvc<T> {
+                        type Response = super::FtsReindexStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::FtsReindexStatusRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as WorkerService>::fts_reindex_status(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = FtsReindexStatusSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

@@ -3137,3 +3137,691 @@ export class EditCollabDocumentResponse extends Message<EditCollabDocumentRespon
   }
 }
 
+/**
+ * FtsSyncDrainRequest asks for one bounded outbox drain.
+ *
+ * @generated from message lobehub.internal.v1.FtsSyncDrainRequest
+ */
+export class FtsSyncDrainRequest extends Message<FtsSyncDrainRequest> {
+  /**
+   * Maximum outbox rows to claim for this drain. Omitted uses the configured
+   * default (100). Must be in 1..=100; 0 or values above 100 return
+   * INVALID_ARGUMENT.
+   *
+   * @generated from field: optional uint32 claim_limit = 1;
+   */
+  claimLimit?: number;
+
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<FtsSyncDrainRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsSyncDrainRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "claim_limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */, opt: true },
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsSyncDrainRequest {
+    return new FtsSyncDrainRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsSyncDrainRequest {
+    return new FtsSyncDrainRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsSyncDrainRequest {
+    return new FtsSyncDrainRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsSyncDrainRequest | PlainMessage<FtsSyncDrainRequest> | undefined, b: FtsSyncDrainRequest | PlainMessage<FtsSyncDrainRequest> | undefined): boolean {
+    return proto3.util.equals(FtsSyncDrainRequest, a, b);
+  }
+}
+
+/**
+ * FtsSyncDrainResponse mirrors lobe-fts-sync DrainResult counters.
+ * Per-request telemetry samples (`DrainResult::bulk_request_samples`) are not
+ * returned over gRPC; they remain available to the lobe-fts-sync runner/CLI.
+ *
+ * @generated from message lobehub.internal.v1.FtsSyncDrainResponse
+ */
+export class FtsSyncDrainResponse extends Message<FtsSyncDrainResponse> {
+  /**
+   * @generated from field: uint32 claimed = 1;
+   */
+  claimed = 0;
+
+  /**
+   * @generated from field: uint32 acknowledged = 2;
+   */
+  acknowledged = 0;
+
+  /**
+   * @generated from field: uint32 released = 3;
+   */
+  released = 0;
+
+  /**
+   * @generated from field: uint32 failed = 4;
+   */
+  failed = 0;
+
+  /**
+   * @generated from field: uint32 dead = 5;
+   */
+  dead = 0;
+
+  /**
+   * @generated from field: uint64 bulk_bytes = 6;
+   */
+  bulkBytes = protoInt64.zero;
+
+  /**
+   * @generated from field: uint64 bulk_items = 7;
+   */
+  bulkItems = protoInt64.zero;
+
+  /**
+   * @generated from field: uint32 bulk_requests = 8;
+   */
+  bulkRequests = 0;
+
+  /**
+   * @generated from field: bool has_more = 9;
+   */
+  hasMore = false;
+
+  constructor(data?: PartialMessage<FtsSyncDrainResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsSyncDrainResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "claimed", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "acknowledged", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 3, name: "released", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "failed", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 5, name: "dead", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 6, name: "bulk_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 7, name: "bulk_items", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 8, name: "bulk_requests", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 9, name: "has_more", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsSyncDrainResponse {
+    return new FtsSyncDrainResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsSyncDrainResponse {
+    return new FtsSyncDrainResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsSyncDrainResponse {
+    return new FtsSyncDrainResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsSyncDrainResponse | PlainMessage<FtsSyncDrainResponse> | undefined, b: FtsSyncDrainResponse | PlainMessage<FtsSyncDrainResponse> | undefined): boolean {
+    return proto3.util.equals(FtsSyncDrainResponse, a, b);
+  }
+}
+
+/**
+ * FtsSyncStatusRequest asks for incremental-sync readiness and outbox status.
+ *
+ * @generated from message lobehub.internal.v1.FtsSyncStatusRequest
+ */
+export class FtsSyncStatusRequest extends Message<FtsSyncStatusRequest> {
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<FtsSyncStatusRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsSyncStatusRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsSyncStatusRequest {
+    return new FtsSyncStatusRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsSyncStatusRequest {
+    return new FtsSyncStatusRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsSyncStatusRequest {
+    return new FtsSyncStatusRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsSyncStatusRequest | PlainMessage<FtsSyncStatusRequest> | undefined, b: FtsSyncStatusRequest | PlainMessage<FtsSyncStatusRequest> | undefined): boolean {
+    return proto3.util.equals(FtsSyncStatusRequest, a, b);
+  }
+}
+
+/**
+ * FtsSyncStatusResponse reports whether incremental sync can run.
+ *
+ * @generated from message lobehub.internal.v1.FtsSyncStatusResponse
+ */
+export class FtsSyncStatusResponse extends Message<FtsSyncStatusResponse> {
+  /**
+   * True when capture infrastructure is installed and every entity alias is a
+   * writable generation with a compatible mapping.
+   *
+   * @generated from field: bool ready = 1;
+   */
+  ready = false;
+
+  /**
+   * Sanitized reason why `ready` is false; empty when `ready` is true.
+   *
+   * @generated from field: string readiness_error = 2;
+   */
+  readinessError = "";
+
+  /**
+   * @generated from field: bool has_dead_letters = 3;
+   */
+  hasDeadLetters = false;
+
+  /**
+   * @generated from field: lobehub.internal.v1.FtsOutboxStats outbox = 4;
+   */
+  outbox?: FtsOutboxStats;
+
+  constructor(data?: PartialMessage<FtsSyncStatusResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsSyncStatusResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ready", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "readiness_error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "has_dead_letters", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "outbox", kind: "message", T: FtsOutboxStats },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsSyncStatusResponse {
+    return new FtsSyncStatusResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsSyncStatusResponse {
+    return new FtsSyncStatusResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsSyncStatusResponse {
+    return new FtsSyncStatusResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsSyncStatusResponse | PlainMessage<FtsSyncStatusResponse> | undefined, b: FtsSyncStatusResponse | PlainMessage<FtsSyncStatusResponse> | undefined): boolean {
+    return proto3.util.equals(FtsSyncStatusResponse, a, b);
+  }
+}
+
+/**
+ * FtsOutboxEntityStats mirrors lobe-fts-sync OutboxEntityStats.
+ *
+ * @generated from message lobehub.internal.v1.FtsOutboxEntityStats
+ */
+export class FtsOutboxEntityStats extends Message<FtsOutboxEntityStats> {
+  /**
+   * @generated from field: int64 dead = 1;
+   */
+  dead = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 expired_leases = 2;
+   */
+  expiredLeases = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 in_flight = 3;
+   */
+  inFlight = protoInt64.zero;
+
+  /**
+   * @generated from field: double oldest_ready_age_seconds = 4;
+   */
+  oldestReadyAgeSeconds = 0;
+
+  /**
+   * @generated from field: int64 pending = 5;
+   */
+  pending = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 ready = 6;
+   */
+  ready = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 retrying = 7;
+   */
+  retrying = protoInt64.zero;
+
+  constructor(data?: PartialMessage<FtsOutboxEntityStats>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsOutboxEntityStats";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "dead", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "expired_leases", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "in_flight", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "oldest_ready_age_seconds", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+    { no: 5, name: "pending", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "ready", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 7, name: "retrying", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsOutboxEntityStats {
+    return new FtsOutboxEntityStats().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsOutboxEntityStats {
+    return new FtsOutboxEntityStats().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsOutboxEntityStats {
+    return new FtsOutboxEntityStats().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsOutboxEntityStats | PlainMessage<FtsOutboxEntityStats> | undefined, b: FtsOutboxEntityStats | PlainMessage<FtsOutboxEntityStats> | undefined): boolean {
+    return proto3.util.equals(FtsOutboxEntityStats, a, b);
+  }
+}
+
+/**
+ * FtsOutboxStats mirrors lobe-fts-sync OutboxStats, including per-entity
+ * counters. The Rust service fills per-entity oldest_ready_age_seconds with
+ * 0.0; only the aggregate age is computed.
+ *
+ * @generated from message lobehub.internal.v1.FtsOutboxStats
+ */
+export class FtsOutboxStats extends Message<FtsOutboxStats> {
+  /**
+   * @generated from field: int64 dead = 1;
+   */
+  dead = protoInt64.zero;
+
+  /**
+   * @generated from field: map<string, lobehub.internal.v1.FtsOutboxEntityStats> entities = 2;
+   */
+  entities: { [key: string]: FtsOutboxEntityStats } = {};
+
+  /**
+   * @generated from field: int64 expired_leases = 3;
+   */
+  expiredLeases = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 high_water_revision = 4;
+   */
+  highWaterRevision = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 in_flight = 5;
+   */
+  inFlight = protoInt64.zero;
+
+  /**
+   * @generated from field: optional int64 oldest_active_revision = 6;
+   */
+  oldestActiveRevision?: bigint;
+
+  /**
+   * @generated from field: double oldest_ready_age_seconds = 7;
+   */
+  oldestReadyAgeSeconds = 0;
+
+  /**
+   * @generated from field: int64 pending = 8;
+   */
+  pending = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 ready = 9;
+   */
+  ready = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 retrying = 10;
+   */
+  retrying = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 revision_lag = 11;
+   */
+  revisionLag = protoInt64.zero;
+
+  constructor(data?: PartialMessage<FtsOutboxStats>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsOutboxStats";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "dead", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "entities", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "message", T: FtsOutboxEntityStats} },
+    { no: 3, name: "expired_leases", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "high_water_revision", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 5, name: "in_flight", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "oldest_active_revision", kind: "scalar", T: 3 /* ScalarType.INT64 */, opt: true },
+    { no: 7, name: "oldest_ready_age_seconds", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+    { no: 8, name: "pending", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 9, name: "ready", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 10, name: "retrying", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 11, name: "revision_lag", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsOutboxStats {
+    return new FtsOutboxStats().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsOutboxStats {
+    return new FtsOutboxStats().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsOutboxStats {
+    return new FtsOutboxStats().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsOutboxStats | PlainMessage<FtsOutboxStats> | undefined, b: FtsOutboxStats | PlainMessage<FtsOutboxStats> | undefined): boolean {
+    return proto3.util.equals(FtsOutboxStats, a, b);
+  }
+}
+
+/**
+ * FtsGenerationSummary mirrors one physical generation under an entity alias.
+ *
+ * @generated from message lobehub.internal.v1.FtsGenerationSummary
+ */
+export class FtsGenerationSummary extends Message<FtsGenerationSummary> {
+  /**
+   * @generated from field: bool aliased = 1;
+   */
+  aliased = false;
+
+  /**
+   * @generated from field: string index = 2;
+   */
+  index = "";
+
+  /**
+   * @generated from field: bool is_write_index = 3;
+   */
+  isWriteIndex = false;
+
+  /**
+   * @generated from field: bool matches_declared = 4;
+   */
+  matchesDeclared = false;
+
+  /**
+   * @generated from field: optional string reindex_run_id = 5;
+   */
+  reindexRunId?: string;
+
+  /**
+   * @generated from field: optional string schema_fingerprint = 6;
+   */
+  schemaFingerprint?: string;
+
+  /**
+   * "open" or "closed".
+   *
+   * @generated from field: string state = 7;
+   */
+  state = "";
+
+  /**
+   * @generated from field: optional string superseded_by_reindex_run_id = 8;
+   */
+  supersededByReindexRunId?: string;
+
+  /**
+   * @generated from field: optional uint32 version = 9;
+   */
+  version?: number;
+
+  constructor(data?: PartialMessage<FtsGenerationSummary>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsGenerationSummary";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "aliased", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "index", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "is_write_index", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "matches_declared", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "reindex_run_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "schema_fingerprint", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "superseded_by_reindex_run_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "version", kind: "scalar", T: 13 /* ScalarType.UINT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsGenerationSummary {
+    return new FtsGenerationSummary().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsGenerationSummary {
+    return new FtsGenerationSummary().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsGenerationSummary {
+    return new FtsGenerationSummary().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsGenerationSummary | PlainMessage<FtsGenerationSummary> | undefined, b: FtsGenerationSummary | PlainMessage<FtsGenerationSummary> | undefined): boolean {
+    return proto3.util.equals(FtsGenerationSummary, a, b);
+  }
+}
+
+/**
+ * FtsEntityGenerationStatus mirrors lobe-fts-sync EntityGenerationStatus.
+ *
+ * @generated from message lobehub.internal.v1.FtsEntityGenerationStatus
+ */
+export class FtsEntityGenerationStatus extends Message<FtsEntityGenerationStatus> {
+  /**
+   * Human-readable suggested next operator action.
+   *
+   * @generated from field: string action = 1;
+   */
+  action = "";
+
+  /**
+   * @generated from field: string alias = 2;
+   */
+  alias = "";
+
+  /**
+   * "missing", "unmanaged", "rollback_required", "upgrade_available",
+   * "drift", or "in_sync".
+   *
+   * @generated from field: string classification = 3;
+   */
+  classification = "";
+
+  /**
+   * @generated from field: string declared_fingerprint = 4;
+   */
+  declaredFingerprint = "";
+
+  /**
+   * @generated from field: string declared_index = 5;
+   */
+  declaredIndex = "";
+
+  /**
+   * @generated from field: uint32 declared_version = 6;
+   */
+  declaredVersion = 0;
+
+  /**
+   * @generated from field: string entity = 7;
+   */
+  entity = "";
+
+  /**
+   * @generated from field: repeated lobehub.internal.v1.FtsGenerationSummary generations = 8;
+   */
+  generations: FtsGenerationSummary[] = [];
+
+  /**
+   * Live writable generation, when one exists.
+   *
+   * @generated from field: lobehub.internal.v1.FtsGenerationSummary live = 9;
+   */
+  live?: FtsGenerationSummary;
+
+  constructor(data?: PartialMessage<FtsEntityGenerationStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsEntityGenerationStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "action", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "alias", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "classification", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "declared_fingerprint", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "declared_index", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "declared_version", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 7, name: "entity", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "generations", kind: "message", T: FtsGenerationSummary, repeated: true },
+    { no: 9, name: "live", kind: "message", T: FtsGenerationSummary },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsEntityGenerationStatus {
+    return new FtsEntityGenerationStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsEntityGenerationStatus {
+    return new FtsEntityGenerationStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsEntityGenerationStatus {
+    return new FtsEntityGenerationStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsEntityGenerationStatus | PlainMessage<FtsEntityGenerationStatus> | undefined, b: FtsEntityGenerationStatus | PlainMessage<FtsEntityGenerationStatus> | undefined): boolean {
+    return proto3.util.equals(FtsEntityGenerationStatus, a, b);
+  }
+}
+
+/**
+ * FtsReindexStatusRequest asks for a read-only reindex generation summary.
+ *
+ * @generated from message lobehub.internal.v1.FtsReindexStatusRequest
+ */
+export class FtsReindexStatusRequest extends Message<FtsReindexStatusRequest> {
+  /**
+   * @generated from field: lobehub.internal.v1.RequestOptions request_options = 15;
+   */
+  requestOptions?: RequestOptions;
+
+  constructor(data?: PartialMessage<FtsReindexStatusRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsReindexStatusRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 15, name: "request_options", kind: "message", T: RequestOptions },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsReindexStatusRequest {
+    return new FtsReindexStatusRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsReindexStatusRequest {
+    return new FtsReindexStatusRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsReindexStatusRequest {
+    return new FtsReindexStatusRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsReindexStatusRequest | PlainMessage<FtsReindexStatusRequest> | undefined, b: FtsReindexStatusRequest | PlainMessage<FtsReindexStatusRequest> | undefined): boolean {
+    return proto3.util.equals(FtsReindexStatusRequest, a, b);
+  }
+}
+
+/**
+ * FtsReindexStatusResponse mirrors lobe-fts-sync ReindexStatusResult.
+ *
+ * @generated from message lobehub.internal.v1.FtsReindexStatusResponse
+ */
+export class FtsReindexStatusResponse extends Message<FtsReindexStatusResponse> {
+  /**
+   * @generated from field: repeated lobehub.internal.v1.FtsEntityGenerationStatus entities = 1;
+   */
+  entities: FtsEntityGenerationStatus[] = [];
+
+  /**
+   * @generated from field: string namespace = 2;
+   */
+  namespace = "";
+
+  /**
+   * @generated from field: lobehub.internal.v1.FtsOutboxStats outbox = 3;
+   */
+  outbox?: FtsOutboxStats;
+
+  constructor(data?: PartialMessage<FtsReindexStatusResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.internal.v1.FtsReindexStatusResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "entities", kind: "message", T: FtsEntityGenerationStatus, repeated: true },
+    { no: 2, name: "namespace", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "outbox", kind: "message", T: FtsOutboxStats },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FtsReindexStatusResponse {
+    return new FtsReindexStatusResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FtsReindexStatusResponse {
+    return new FtsReindexStatusResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FtsReindexStatusResponse {
+    return new FtsReindexStatusResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FtsReindexStatusResponse | PlainMessage<FtsReindexStatusResponse> | undefined, b: FtsReindexStatusResponse | PlainMessage<FtsReindexStatusResponse> | undefined): boolean {
+    return proto3.util.equals(FtsReindexStatusResponse, a, b);
+  }
+}
+

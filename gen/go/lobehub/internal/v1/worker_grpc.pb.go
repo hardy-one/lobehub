@@ -36,6 +36,9 @@ const (
 	WorkerService_CompressCollabUpdates_FullMethodName = "/lobehub.internal.v1.WorkerService/CompressCollabUpdates"
 	WorkerService_ProjectCollabDocument_FullMethodName = "/lobehub.internal.v1.WorkerService/ProjectCollabDocument"
 	WorkerService_EditCollabDocument_FullMethodName    = "/lobehub.internal.v1.WorkerService/EditCollabDocument"
+	WorkerService_FtsSyncDrain_FullMethodName          = "/lobehub.internal.v1.WorkerService/FtsSyncDrain"
+	WorkerService_FtsSyncStatus_FullMethodName         = "/lobehub.internal.v1.WorkerService/FtsSyncStatus"
+	WorkerService_FtsReindexStatus_FullMethodName      = "/lobehub.internal.v1.WorkerService/FtsReindexStatus"
 )
 
 // WorkerServiceClient is the client API for WorkerService service.
@@ -55,9 +58,14 @@ const (
 // concurrency/timeout guardrails and enforce per-payload admission limits
 // (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
 //
-// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
-// and will be appended by a follow-up track. This service does not expose
-// placeholder responses for them.
+// The lobe-fts-sync (outbox indexing) RPCs are single-shot, bounded operations
+// over PostgreSQL and Elasticsearch. They run on their own FTS concurrency
+// semaphore so long database/search work cannot exhaust parse/media/collab
+// permits, and share the worker's per-RPC deadline and error sanitization.
+// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+// not exposed here; they remain operator-only `lobe-fts-sync` CLI commands.
+// `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+// so these RPCs only project into Elasticsearch.
 type WorkerServiceClient interface {
 	// Parses a document into ordered, structure-aware blocks.
 	ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error)
@@ -113,6 +121,36 @@ type WorkerServiceClient interface {
 	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
 	// split a surrogate pair return INVALID_ARGUMENT.
 	EditCollabDocument(ctx context.Context, in *EditCollabDocumentRequest, opts ...grpc.CallOption) (*EditCollabDocumentResponse, error)
+	// Runs one bounded outbox drain: claims up to claim_limit rows (default
+	// 100), projects and indexes them into every live Elasticsearch generation,
+	// then acknowledges, dead-letters, or releases each row. This is the only
+	// FTS RPC that mutates the outbox or Elasticsearch.
+	//
+	// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+	// not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+	// commands so a worker RPC cannot create, promote, or close search
+	// generations without an explicit operator approval flow; a future extension
+	// may add audited mutation RPCs.
+	//
+	// Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+	// or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+	// unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+	// concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+	// INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+	// paths.
+	FtsSyncDrain(ctx context.Context, in *FtsSyncDrainRequest, opts ...grpc.CallOption) (*FtsSyncDrainResponse, error)
+	// Reports incremental-sync readiness, dead-letter presence, and outbox
+	// counters. Readiness failures (missing capture marker, missing/unwritable
+	// aliases, incompatible mappings) are returned in-band as ready=false plus
+	// readiness_error rather than as a gRPC error; outbox query failures still
+	// map to UNAVAILABLE/INTERNAL.
+	FtsSyncStatus(ctx context.Context, in *FtsSyncStatusRequest, opts ...grpc.CallOption) (*FtsSyncStatusResponse, error)
+	// Reports the search index namespace, per-entity generation summaries
+	// (declared/live generations, fingerprints, classification, suggested
+	// action), and outbox counters. Read-only: it never creates, promotes,
+	// closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+	// mutations.
+	FtsReindexStatus(ctx context.Context, in *FtsReindexStatusRequest, opts ...grpc.CallOption) (*FtsReindexStatusResponse, error)
 }
 
 type workerServiceClient struct {
@@ -293,6 +331,36 @@ func (c *workerServiceClient) EditCollabDocument(ctx context.Context, in *EditCo
 	return out, nil
 }
 
+func (c *workerServiceClient) FtsSyncDrain(ctx context.Context, in *FtsSyncDrainRequest, opts ...grpc.CallOption) (*FtsSyncDrainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FtsSyncDrainResponse)
+	err := c.cc.Invoke(ctx, WorkerService_FtsSyncDrain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) FtsSyncStatus(ctx context.Context, in *FtsSyncStatusRequest, opts ...grpc.CallOption) (*FtsSyncStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FtsSyncStatusResponse)
+	err := c.cc.Invoke(ctx, WorkerService_FtsSyncStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) FtsReindexStatus(ctx context.Context, in *FtsReindexStatusRequest, opts ...grpc.CallOption) (*FtsReindexStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FtsReindexStatusResponse)
+	err := c.cc.Invoke(ctx, WorkerService_FtsReindexStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkerServiceServer is the server API for WorkerService service.
 // All implementations must embed UnimplementedWorkerServiceServer
 // for forward compatibility.
@@ -310,9 +378,14 @@ func (c *workerServiceClient) EditCollabDocument(ctx context.Context, in *EditCo
 // concurrency/timeout guardrails and enforce per-payload admission limits
 // (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
 //
-// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
-// and will be appended by a follow-up track. This service does not expose
-// placeholder responses for them.
+// The lobe-fts-sync (outbox indexing) RPCs are single-shot, bounded operations
+// over PostgreSQL and Elasticsearch. They run on their own FTS concurrency
+// semaphore so long database/search work cannot exhaust parse/media/collab
+// permits, and share the worker's per-RPC deadline and error sanitization.
+// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+// not exposed here; they remain operator-only `lobe-fts-sync` CLI commands.
+// `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+// so these RPCs only project into Elasticsearch.
 type WorkerServiceServer interface {
 	// Parses a document into ordered, structure-aware blocks.
 	ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error)
@@ -368,6 +441,36 @@ type WorkerServiceServer interface {
 	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
 	// split a surrogate pair return INVALID_ARGUMENT.
 	EditCollabDocument(context.Context, *EditCollabDocumentRequest) (*EditCollabDocumentResponse, error)
+	// Runs one bounded outbox drain: claims up to claim_limit rows (default
+	// 100), projects and indexes them into every live Elasticsearch generation,
+	// then acknowledges, dead-letters, or releases each row. This is the only
+	// FTS RPC that mutates the outbox or Elasticsearch.
+	//
+	// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+	// not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+	// commands so a worker RPC cannot create, promote, or close search
+	// generations without an explicit operator approval flow; a future extension
+	// may add audited mutation RPCs.
+	//
+	// Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+	// or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+	// unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+	// concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+	// INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+	// paths.
+	FtsSyncDrain(context.Context, *FtsSyncDrainRequest) (*FtsSyncDrainResponse, error)
+	// Reports incremental-sync readiness, dead-letter presence, and outbox
+	// counters. Readiness failures (missing capture marker, missing/unwritable
+	// aliases, incompatible mappings) are returned in-band as ready=false plus
+	// readiness_error rather than as a gRPC error; outbox query failures still
+	// map to UNAVAILABLE/INTERNAL.
+	FtsSyncStatus(context.Context, *FtsSyncStatusRequest) (*FtsSyncStatusResponse, error)
+	// Reports the search index namespace, per-entity generation summaries
+	// (declared/live generations, fingerprints, classification, suggested
+	// action), and outbox counters. Read-only: it never creates, promotes,
+	// closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+	// mutations.
+	FtsReindexStatus(context.Context, *FtsReindexStatusRequest) (*FtsReindexStatusResponse, error)
 	mustEmbedUnimplementedWorkerServiceServer()
 }
 
@@ -428,6 +531,15 @@ func (UnimplementedWorkerServiceServer) ProjectCollabDocument(context.Context, *
 }
 func (UnimplementedWorkerServiceServer) EditCollabDocument(context.Context, *EditCollabDocumentRequest) (*EditCollabDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method EditCollabDocument not implemented")
+}
+func (UnimplementedWorkerServiceServer) FtsSyncDrain(context.Context, *FtsSyncDrainRequest) (*FtsSyncDrainResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FtsSyncDrain not implemented")
+}
+func (UnimplementedWorkerServiceServer) FtsSyncStatus(context.Context, *FtsSyncStatusRequest) (*FtsSyncStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FtsSyncStatus not implemented")
+}
+func (UnimplementedWorkerServiceServer) FtsReindexStatus(context.Context, *FtsReindexStatusRequest) (*FtsReindexStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FtsReindexStatus not implemented")
 }
 func (UnimplementedWorkerServiceServer) mustEmbedUnimplementedWorkerServiceServer() {}
 func (UnimplementedWorkerServiceServer) testEmbeddedByValue()                       {}
@@ -756,6 +868,60 @@ func _WorkerService_EditCollabDocument_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerService_FtsSyncDrain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FtsSyncDrainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).FtsSyncDrain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_FtsSyncDrain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).FtsSyncDrain(ctx, req.(*FtsSyncDrainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_FtsSyncStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FtsSyncStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).FtsSyncStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_FtsSyncStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).FtsSyncStatus(ctx, req.(*FtsSyncStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_FtsReindexStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FtsReindexStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).FtsReindexStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_FtsReindexStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).FtsReindexStatus(ctx, req.(*FtsReindexStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkerService_ServiceDesc is the grpc.ServiceDesc for WorkerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -830,6 +996,18 @@ var WorkerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "EditCollabDocument",
 			Handler:    _WorkerService_EditCollabDocument_Handler,
+		},
+		{
+			MethodName: "FtsSyncDrain",
+			Handler:    _WorkerService_FtsSyncDrain_Handler,
+		},
+		{
+			MethodName: "FtsSyncStatus",
+			Handler:    _WorkerService_FtsSyncStatus_Handler,
+		},
+		{
+			MethodName: "FtsReindexStatus",
+			Handler:    _WorkerService_FtsReindexStatus_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -26,6 +26,7 @@ use crate::convert::{
     proto_to_image_format, resolve_document_format, token_accuracy_to_proto,
     token_encoding_to_proto,
 };
+use crate::fts::{FtsRuntime, FtsServices};
 
 /// Snapshot of worker execution counters for observability and tests.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -87,6 +88,8 @@ enum FrameSelection {
 pub struct WorkerServiceImpl {
     config: Arc<WorkerConfig>,
     semaphore: Arc<Semaphore>,
+    fts_semaphore: Arc<Semaphore>,
+    fts: FtsRuntime,
     ffmpeg: FfmpegRunner,
     metrics: Arc<Metrics>,
 }
@@ -96,10 +99,14 @@ impl WorkerServiceImpl {
     pub fn new(config: WorkerConfig) -> Self {
         let permits = config.max_concurrency.max(1);
         let semaphore = Arc::new(Semaphore::new(permits));
+        let fts_semaphore = Arc::new(Semaphore::new(config.fts_max_concurrency.max(1)));
+        let fts = FtsRuntime::new(config.fts.clone(), config.max_timeout);
         let ffmpeg = FfmpegRunner::new(config.ffmpeg.clone().with_max_concurrent(permits));
         Self {
             config: Arc::new(config),
             semaphore,
+            fts_semaphore,
+            fts,
             ffmpeg,
             metrics: Arc::new(Metrics::default()),
         }
@@ -155,33 +162,51 @@ impl WorkerServiceImpl {
     }
 
     async fn acquire(&self, deadline: Instant) -> Result<ActiveGuard, Status> {
+        self.acquire_from(
+            &self.semaphore,
+            deadline,
+            "worker concurrency limit reached",
+        )
+        .await
+    }
+
+    async fn acquire_fts(&self, deadline: Instant) -> Result<ActiveGuard, Status> {
+        self.acquire_from(
+            &self.fts_semaphore,
+            deadline,
+            "worker FTS concurrency limit reached",
+        )
+        .await
+    }
+
+    async fn acquire_from(
+        &self,
+        semaphore: &Arc<Semaphore>,
+        deadline: Instant,
+        limit_message: &'static str,
+    ) -> Result<ActiveGuard, Status> {
         let permit = match self.config.overload_policy {
-            crate::config::OverloadPolicy::Reject => {
-                match self.semaphore.clone().try_acquire_owned() {
-                    Ok(permit) => permit,
-                    Err(_) => {
-                        self.metrics
-                            .rejected_overload
-                            .fetch_add(1, Ordering::SeqCst);
-                        return Err(Status::resource_exhausted(
-                            "worker concurrency limit reached",
-                        ));
-                    }
+            crate::config::OverloadPolicy::Reject => match semaphore.clone().try_acquire_owned() {
+                Ok(permit) => permit,
+                Err(_) => {
+                    self.metrics
+                        .rejected_overload
+                        .fetch_add(1, Ordering::SeqCst);
+                    return Err(Status::resource_exhausted(limit_message));
                 }
-            }
+            },
             crate::config::OverloadPolicy::Queue => {
                 let remaining = self.remaining(deadline)?;
-                match tokio::time::timeout(remaining, self.semaphore.clone().acquire_owned()).await
-                {
+                match tokio::time::timeout(remaining, semaphore.clone().acquire_owned()).await {
                     Ok(Ok(permit)) => permit,
                     Ok(Err(_)) => return Err(Status::internal("worker semaphore closed")),
                     Err(_) => {
                         self.metrics
                             .rejected_overload
                             .fetch_add(1, Ordering::SeqCst);
-                        return Err(Status::resource_exhausted(
-                            "worker concurrency limit reached before request timeout",
-                        ));
+                        return Err(Status::resource_exhausted(format!(
+                            "{limit_message} before request timeout"
+                        )));
                     }
                 }
             }
@@ -212,6 +237,46 @@ impl WorkerServiceImpl {
                 Err(Status::deadline_exceeded("request timed out"))
             }
         }
+    }
+
+    async fn initialize_fts(&self, deadline: Instant) -> Result<Arc<FtsServices>, Status> {
+        let remaining = self.remaining(deadline)?;
+        match tokio::time::timeout(remaining, self.fts.services()).await {
+            Ok(result) => result,
+            Err(_) => {
+                self.metrics.timed_out.fetch_add(1, Ordering::SeqCst);
+                Err(Status::deadline_exceeded("request timed out"))
+            }
+        }
+    }
+
+    async fn run_fts<T, Fut>(
+        &self,
+        guard: ActiveGuard,
+        deadline: Instant,
+        work: Fut,
+    ) -> Result<T, Status>
+    where
+        Fut: std::future::Future<Output = Result<T, lobe_fts_sync::FtsSyncError>>,
+    {
+        let remaining = self.remaining(deadline)?;
+        match tokio::time::timeout(remaining, async move {
+            let _guard = guard;
+            work.await
+        })
+        .await
+        {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(crate::fts::map_fts_error(error)),
+            Err(_) => {
+                self.metrics.timed_out.fetch_add(1, Ordering::SeqCst);
+                Err(Status::deadline_exceeded("request timed out"))
+            }
+        }
+    }
+
+    pub(crate) async fn close_fts(&self) {
+        self.fts.close().await;
     }
 
     fn map_media_result<T>(&self, result: Result<T, MediaError>) -> Result<T, Status> {
@@ -780,6 +845,55 @@ impl WorkerService for WorkerServiceImpl {
         let response = self
             .run_blocking(guard, deadline, move || {
                 crate::collab::edit_document(&config, req)
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn fts_sync_drain(
+        &self,
+        request: Request<pb::FtsSyncDrainRequest>,
+    ) -> Result<Response<pb::FtsSyncDrainResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let claim_limit = crate::fts::validate_claim_limit(req.claim_limit)?;
+        let guard = self.acquire_fts(deadline).await?;
+        let services = self.initialize_fts(deadline).await?;
+        let response = self
+            .run_fts(guard, deadline, async move {
+                crate::fts::drain(&services, claim_limit).await
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn fts_sync_status(
+        &self,
+        request: Request<pb::FtsSyncStatusRequest>,
+    ) -> Result<Response<pb::FtsSyncStatusResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire_fts(deadline).await?;
+        let services = self.initialize_fts(deadline).await?;
+        let response = self
+            .run_fts(guard, deadline, async move {
+                crate::fts::sync_status(&services).await
+            })
+            .await?;
+        Ok(Response::new(response))
+    }
+
+    async fn fts_reindex_status(
+        &self,
+        request: Request<pb::FtsReindexStatusRequest>,
+    ) -> Result<Response<pb::FtsReindexStatusResponse>, Status> {
+        let (metadata, _, req) = request.into_parts();
+        let deadline = self.request_deadline(req.request_options.as_ref(), &metadata)?;
+        let guard = self.acquire_fts(deadline).await?;
+        let services = self.initialize_fts(deadline).await?;
+        let response = self
+            .run_fts(guard, deadline, async move {
+                crate::fts::reindex_status(&services).await
             })
             .await?;
         Ok(Response::new(response))

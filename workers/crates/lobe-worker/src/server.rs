@@ -72,10 +72,12 @@ impl RunningServer {
         if let Some(shutdown_tx) = self.shutdown_tx.take() {
             let _ = shutdown_tx.send(());
         }
-        match self.handle.await {
+        let result = match self.handle.await {
             Ok(result) => result,
             Err(error) => Err(format!("server task failed: {error}")),
-        }
+        };
+        self.service.close_fts().await;
+        result
     }
 }
 

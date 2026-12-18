@@ -66,6 +66,24 @@ const (
 	// WorkerServiceTranscodeMediaProcedure is the fully-qualified name of the WorkerService's
 	// TranscodeMedia RPC.
 	WorkerServiceTranscodeMediaProcedure = "/lobehub.internal.v1.WorkerService/TranscodeMedia"
+	// WorkerServiceCreateCollabDocumentProcedure is the fully-qualified name of the WorkerService's
+	// CreateCollabDocument RPC.
+	WorkerServiceCreateCollabDocumentProcedure = "/lobehub.internal.v1.WorkerService/CreateCollabDocument"
+	// WorkerServiceApplyCollabUpdatesProcedure is the fully-qualified name of the WorkerService's
+	// ApplyCollabUpdates RPC.
+	WorkerServiceApplyCollabUpdatesProcedure = "/lobehub.internal.v1.WorkerService/ApplyCollabUpdates"
+	// WorkerServiceSyncCollabDocumentProcedure is the fully-qualified name of the WorkerService's
+	// SyncCollabDocument RPC.
+	WorkerServiceSyncCollabDocumentProcedure = "/lobehub.internal.v1.WorkerService/SyncCollabDocument"
+	// WorkerServiceCompressCollabUpdatesProcedure is the fully-qualified name of the WorkerService's
+	// CompressCollabUpdates RPC.
+	WorkerServiceCompressCollabUpdatesProcedure = "/lobehub.internal.v1.WorkerService/CompressCollabUpdates"
+	// WorkerServiceProjectCollabDocumentProcedure is the fully-qualified name of the WorkerService's
+	// ProjectCollabDocument RPC.
+	WorkerServiceProjectCollabDocumentProcedure = "/lobehub.internal.v1.WorkerService/ProjectCollabDocument"
+	// WorkerServiceEditCollabDocumentProcedure is the fully-qualified name of the WorkerService's
+	// EditCollabDocument RPC.
+	WorkerServiceEditCollabDocumentProcedure = "/lobehub.internal.v1.WorkerService/EditCollabDocument"
 )
 
 // WorkerServiceClient is a client for the lobehub.internal.v1.WorkerService service.
@@ -92,6 +110,38 @@ type WorkerServiceClient interface {
 	ExtractFrames(context.Context, *connect.Request[v1.ExtractFramesRequest]) (*connect.Response[v1.ExtractFramesResponse], error)
 	// Transcodes an audio/video payload with ffmpeg.
 	TranscodeMedia(context.Context, *connect.Request[v1.TranscodeMediaRequest]) (*connect.Response[v1.TranscodeMediaResponse], error)
+	// Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+	// returns a snapshot, the full-state v1 update and the state vector.
+	//
+	// When client_id is omitted, yrs generates a random 53-bit client id, so two
+	// replicas that independently materialize the same content get different
+	// snapshots/updates. Merging independently materialized documents with
+	// different client ids duplicates content; callers should either supply the
+	// same client_id or materialize once and distribute the snapshot/update. See
+	// workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+	// gaps").
+	CreateCollabDocument(context.Context, *connect.Request[v1.CreateCollabDocumentRequest]) (*connect.Response[v1.CreateCollabDocumentResponse], error)
+	// Applies one or more client Yjs v1 updates to a base snapshot or full-state
+	// update. Updates may arrive out of order; applying the same update again is
+	// idempotent. `changed` is true when at least one update introduced changes
+	// during this request. An empty updates list returns the base unchanged.
+	ApplyCollabUpdates(context.Context, *connect.Request[v1.ApplyCollabUpdatesRequest]) (*connect.Response[v1.ApplyCollabUpdatesResponse], error)
+	// Two-step sync: given the local document and a peer state vector, returns
+	// the v1 diff update containing operations the peer has not seen, plus the
+	// local state vector. The peer applies diff_update with ApplyCollabUpdates.
+	SyncCollabDocument(context.Context, *connect.Request[v1.SyncCollabDocumentRequest]) (*connect.Response[v1.SyncCollabDocumentResponse], error)
+	// Applies many Yjs v1 updates (any order) and returns one deterministic
+	// snapshot equivalent to applying them sequentially, plus its state vector.
+	// An empty updates list yields the empty document snapshot.
+	CompressCollabUpdates(context.Context, *connect.Request[v1.CompressCollabUpdatesRequest]) (*connect.Response[v1.CompressCollabUpdatesResponse], error)
+	// Projects a snapshot or full-state update to canonical Block JSON and
+	// canonical Markdown, plus the state vector.
+	ProjectCollabDocument(context.Context, *connect.Request[v1.ProjectCollabDocumentRequest]) (*connect.Response[v1.ProjectCollabDocumentResponse], error)
+	// Applies one UTF-16-offset text edit to a snapshot or full-state update and
+	// returns the updated snapshot, full-state update and state vector.
+	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+	// split a surrogate pair return INVALID_ARGUMENT.
+	EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error)
 }
 
 // NewWorkerServiceClient constructs a client for the lobehub.internal.v1.WorkerService service. By
@@ -171,22 +221,64 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(workerServiceMethods.ByName("TranscodeMedia")),
 			connect.WithClientOptions(opts...),
 		),
+		createCollabDocument: connect.NewClient[v1.CreateCollabDocumentRequest, v1.CreateCollabDocumentResponse](
+			httpClient,
+			baseURL+WorkerServiceCreateCollabDocumentProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("CreateCollabDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		applyCollabUpdates: connect.NewClient[v1.ApplyCollabUpdatesRequest, v1.ApplyCollabUpdatesResponse](
+			httpClient,
+			baseURL+WorkerServiceApplyCollabUpdatesProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("ApplyCollabUpdates")),
+			connect.WithClientOptions(opts...),
+		),
+		syncCollabDocument: connect.NewClient[v1.SyncCollabDocumentRequest, v1.SyncCollabDocumentResponse](
+			httpClient,
+			baseURL+WorkerServiceSyncCollabDocumentProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("SyncCollabDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		compressCollabUpdates: connect.NewClient[v1.CompressCollabUpdatesRequest, v1.CompressCollabUpdatesResponse](
+			httpClient,
+			baseURL+WorkerServiceCompressCollabUpdatesProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("CompressCollabUpdates")),
+			connect.WithClientOptions(opts...),
+		),
+		projectCollabDocument: connect.NewClient[v1.ProjectCollabDocumentRequest, v1.ProjectCollabDocumentResponse](
+			httpClient,
+			baseURL+WorkerServiceProjectCollabDocumentProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("ProjectCollabDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		editCollabDocument: connect.NewClient[v1.EditCollabDocumentRequest, v1.EditCollabDocumentResponse](
+			httpClient,
+			baseURL+WorkerServiceEditCollabDocumentProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("EditCollabDocument")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // workerServiceClient implements WorkerServiceClient.
 type workerServiceClient struct {
-	parseDocument  *connect.Client[v1.ParseDocumentRequest, v1.ParseDocumentResponse]
-	chunkDocument  *connect.Client[v1.ChunkDocumentRequest, v1.ChunkDocumentResponse]
-	countTokens    *connect.Client[v1.CountTokensRequest, v1.CountTokensResponse]
-	probeImage     *connect.Client[v1.ProbeImageRequest, v1.ProbeImageResponse]
-	resizeImage    *connect.Client[v1.ResizeImageRequest, v1.ResizeImageResponse]
-	thumbnailImage *connect.Client[v1.ThumbnailImageRequest, v1.ThumbnailImageResponse]
-	convertImage   *connect.Client[v1.ConvertImageRequest, v1.ConvertImageResponse]
-	blurHashImage  *connect.Client[v1.BlurHashImageRequest, v1.BlurHashImageResponse]
-	probeMedia     *connect.Client[v1.ProbeMediaRequest, v1.ProbeMediaResponse]
-	extractFrames  *connect.Client[v1.ExtractFramesRequest, v1.ExtractFramesResponse]
-	transcodeMedia *connect.Client[v1.TranscodeMediaRequest, v1.TranscodeMediaResponse]
+	parseDocument         *connect.Client[v1.ParseDocumentRequest, v1.ParseDocumentResponse]
+	chunkDocument         *connect.Client[v1.ChunkDocumentRequest, v1.ChunkDocumentResponse]
+	countTokens           *connect.Client[v1.CountTokensRequest, v1.CountTokensResponse]
+	probeImage            *connect.Client[v1.ProbeImageRequest, v1.ProbeImageResponse]
+	resizeImage           *connect.Client[v1.ResizeImageRequest, v1.ResizeImageResponse]
+	thumbnailImage        *connect.Client[v1.ThumbnailImageRequest, v1.ThumbnailImageResponse]
+	convertImage          *connect.Client[v1.ConvertImageRequest, v1.ConvertImageResponse]
+	blurHashImage         *connect.Client[v1.BlurHashImageRequest, v1.BlurHashImageResponse]
+	probeMedia            *connect.Client[v1.ProbeMediaRequest, v1.ProbeMediaResponse]
+	extractFrames         *connect.Client[v1.ExtractFramesRequest, v1.ExtractFramesResponse]
+	transcodeMedia        *connect.Client[v1.TranscodeMediaRequest, v1.TranscodeMediaResponse]
+	createCollabDocument  *connect.Client[v1.CreateCollabDocumentRequest, v1.CreateCollabDocumentResponse]
+	applyCollabUpdates    *connect.Client[v1.ApplyCollabUpdatesRequest, v1.ApplyCollabUpdatesResponse]
+	syncCollabDocument    *connect.Client[v1.SyncCollabDocumentRequest, v1.SyncCollabDocumentResponse]
+	compressCollabUpdates *connect.Client[v1.CompressCollabUpdatesRequest, v1.CompressCollabUpdatesResponse]
+	projectCollabDocument *connect.Client[v1.ProjectCollabDocumentRequest, v1.ProjectCollabDocumentResponse]
+	editCollabDocument    *connect.Client[v1.EditCollabDocumentRequest, v1.EditCollabDocumentResponse]
 }
 
 // ParseDocument calls lobehub.internal.v1.WorkerService.ParseDocument.
@@ -244,6 +336,36 @@ func (c *workerServiceClient) TranscodeMedia(ctx context.Context, req *connect.R
 	return c.transcodeMedia.CallUnary(ctx, req)
 }
 
+// CreateCollabDocument calls lobehub.internal.v1.WorkerService.CreateCollabDocument.
+func (c *workerServiceClient) CreateCollabDocument(ctx context.Context, req *connect.Request[v1.CreateCollabDocumentRequest]) (*connect.Response[v1.CreateCollabDocumentResponse], error) {
+	return c.createCollabDocument.CallUnary(ctx, req)
+}
+
+// ApplyCollabUpdates calls lobehub.internal.v1.WorkerService.ApplyCollabUpdates.
+func (c *workerServiceClient) ApplyCollabUpdates(ctx context.Context, req *connect.Request[v1.ApplyCollabUpdatesRequest]) (*connect.Response[v1.ApplyCollabUpdatesResponse], error) {
+	return c.applyCollabUpdates.CallUnary(ctx, req)
+}
+
+// SyncCollabDocument calls lobehub.internal.v1.WorkerService.SyncCollabDocument.
+func (c *workerServiceClient) SyncCollabDocument(ctx context.Context, req *connect.Request[v1.SyncCollabDocumentRequest]) (*connect.Response[v1.SyncCollabDocumentResponse], error) {
+	return c.syncCollabDocument.CallUnary(ctx, req)
+}
+
+// CompressCollabUpdates calls lobehub.internal.v1.WorkerService.CompressCollabUpdates.
+func (c *workerServiceClient) CompressCollabUpdates(ctx context.Context, req *connect.Request[v1.CompressCollabUpdatesRequest]) (*connect.Response[v1.CompressCollabUpdatesResponse], error) {
+	return c.compressCollabUpdates.CallUnary(ctx, req)
+}
+
+// ProjectCollabDocument calls lobehub.internal.v1.WorkerService.ProjectCollabDocument.
+func (c *workerServiceClient) ProjectCollabDocument(ctx context.Context, req *connect.Request[v1.ProjectCollabDocumentRequest]) (*connect.Response[v1.ProjectCollabDocumentResponse], error) {
+	return c.projectCollabDocument.CallUnary(ctx, req)
+}
+
+// EditCollabDocument calls lobehub.internal.v1.WorkerService.EditCollabDocument.
+func (c *workerServiceClient) EditCollabDocument(ctx context.Context, req *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error) {
+	return c.editCollabDocument.CallUnary(ctx, req)
+}
+
 // WorkerServiceHandler is an implementation of the lobehub.internal.v1.WorkerService service.
 type WorkerServiceHandler interface {
 	// Parses a document into ordered, structure-aware blocks.
@@ -268,6 +390,38 @@ type WorkerServiceHandler interface {
 	ExtractFrames(context.Context, *connect.Request[v1.ExtractFramesRequest]) (*connect.Response[v1.ExtractFramesResponse], error)
 	// Transcodes an audio/video payload with ffmpeg.
 	TranscodeMedia(context.Context, *connect.Request[v1.TranscodeMediaRequest]) (*connect.Response[v1.TranscodeMediaResponse], error)
+	// Materializes canonical Markdown or Block JSON into a fresh Y.Doc and
+	// returns a snapshot, the full-state v1 update and the state vector.
+	//
+	// When client_id is omitted, yrs generates a random 53-bit client id, so two
+	// replicas that independently materialize the same content get different
+	// snapshots/updates. Merging independently materialized documents with
+	// different client ids duplicates content; callers should either supply the
+	// same client_id or materialize once and distribute the snapshot/update. See
+	// workers/crates/lobe-collab/README.md ("Snapshot compression" and "Known
+	// gaps").
+	CreateCollabDocument(context.Context, *connect.Request[v1.CreateCollabDocumentRequest]) (*connect.Response[v1.CreateCollabDocumentResponse], error)
+	// Applies one or more client Yjs v1 updates to a base snapshot or full-state
+	// update. Updates may arrive out of order; applying the same update again is
+	// idempotent. `changed` is true when at least one update introduced changes
+	// during this request. An empty updates list returns the base unchanged.
+	ApplyCollabUpdates(context.Context, *connect.Request[v1.ApplyCollabUpdatesRequest]) (*connect.Response[v1.ApplyCollabUpdatesResponse], error)
+	// Two-step sync: given the local document and a peer state vector, returns
+	// the v1 diff update containing operations the peer has not seen, plus the
+	// local state vector. The peer applies diff_update with ApplyCollabUpdates.
+	SyncCollabDocument(context.Context, *connect.Request[v1.SyncCollabDocumentRequest]) (*connect.Response[v1.SyncCollabDocumentResponse], error)
+	// Applies many Yjs v1 updates (any order) and returns one deterministic
+	// snapshot equivalent to applying them sequentially, plus its state vector.
+	// An empty updates list yields the empty document snapshot.
+	CompressCollabUpdates(context.Context, *connect.Request[v1.CompressCollabUpdatesRequest]) (*connect.Response[v1.CompressCollabUpdatesResponse], error)
+	// Projects a snapshot or full-state update to canonical Block JSON and
+	// canonical Markdown, plus the state vector.
+	ProjectCollabDocument(context.Context, *connect.Request[v1.ProjectCollabDocumentRequest]) (*connect.Response[v1.ProjectCollabDocumentResponse], error)
+	// Applies one UTF-16-offset text edit to a snapshot or full-state update and
+	// returns the updated snapshot, full-state update and state vector.
+	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
+	// split a surrogate pair return INVALID_ARGUMENT.
+	EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error)
 }
 
 // NewWorkerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -343,6 +497,42 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(workerServiceMethods.ByName("TranscodeMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workerServiceCreateCollabDocumentHandler := connect.NewUnaryHandler(
+		WorkerServiceCreateCollabDocumentProcedure,
+		svc.CreateCollabDocument,
+		connect.WithSchema(workerServiceMethods.ByName("CreateCollabDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceApplyCollabUpdatesHandler := connect.NewUnaryHandler(
+		WorkerServiceApplyCollabUpdatesProcedure,
+		svc.ApplyCollabUpdates,
+		connect.WithSchema(workerServiceMethods.ByName("ApplyCollabUpdates")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceSyncCollabDocumentHandler := connect.NewUnaryHandler(
+		WorkerServiceSyncCollabDocumentProcedure,
+		svc.SyncCollabDocument,
+		connect.WithSchema(workerServiceMethods.ByName("SyncCollabDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceCompressCollabUpdatesHandler := connect.NewUnaryHandler(
+		WorkerServiceCompressCollabUpdatesProcedure,
+		svc.CompressCollabUpdates,
+		connect.WithSchema(workerServiceMethods.ByName("CompressCollabUpdates")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceProjectCollabDocumentHandler := connect.NewUnaryHandler(
+		WorkerServiceProjectCollabDocumentProcedure,
+		svc.ProjectCollabDocument,
+		connect.WithSchema(workerServiceMethods.ByName("ProjectCollabDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceEditCollabDocumentHandler := connect.NewUnaryHandler(
+		WorkerServiceEditCollabDocumentProcedure,
+		svc.EditCollabDocument,
+		connect.WithSchema(workerServiceMethods.ByName("EditCollabDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.internal.v1.WorkerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkerServiceParseDocumentProcedure:
@@ -367,6 +557,18 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 			workerServiceExtractFramesHandler.ServeHTTP(w, r)
 		case WorkerServiceTranscodeMediaProcedure:
 			workerServiceTranscodeMediaHandler.ServeHTTP(w, r)
+		case WorkerServiceCreateCollabDocumentProcedure:
+			workerServiceCreateCollabDocumentHandler.ServeHTTP(w, r)
+		case WorkerServiceApplyCollabUpdatesProcedure:
+			workerServiceApplyCollabUpdatesHandler.ServeHTTP(w, r)
+		case WorkerServiceSyncCollabDocumentProcedure:
+			workerServiceSyncCollabDocumentHandler.ServeHTTP(w, r)
+		case WorkerServiceCompressCollabUpdatesProcedure:
+			workerServiceCompressCollabUpdatesHandler.ServeHTTP(w, r)
+		case WorkerServiceProjectCollabDocumentProcedure:
+			workerServiceProjectCollabDocumentHandler.ServeHTTP(w, r)
+		case WorkerServiceEditCollabDocumentProcedure:
+			workerServiceEditCollabDocumentHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -418,4 +620,28 @@ func (UnimplementedWorkerServiceHandler) ExtractFrames(context.Context, *connect
 
 func (UnimplementedWorkerServiceHandler) TranscodeMedia(context.Context, *connect.Request[v1.TranscodeMediaRequest]) (*connect.Response[v1.TranscodeMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.TranscodeMedia is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) CreateCollabDocument(context.Context, *connect.Request[v1.CreateCollabDocumentRequest]) (*connect.Response[v1.CreateCollabDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.CreateCollabDocument is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) ApplyCollabUpdates(context.Context, *connect.Request[v1.ApplyCollabUpdatesRequest]) (*connect.Response[v1.ApplyCollabUpdatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.ApplyCollabUpdates is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) SyncCollabDocument(context.Context, *connect.Request[v1.SyncCollabDocumentRequest]) (*connect.Response[v1.SyncCollabDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.SyncCollabDocument is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) CompressCollabUpdates(context.Context, *connect.Request[v1.CompressCollabUpdatesRequest]) (*connect.Response[v1.CompressCollabUpdatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.CompressCollabUpdates is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) ProjectCollabDocument(context.Context, *connect.Request[v1.ProjectCollabDocumentRequest]) (*connect.Response[v1.ProjectCollabDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.ProjectCollabDocument is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.EditCollabDocument is not implemented"))
 }

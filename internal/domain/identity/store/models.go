@@ -5,10 +5,4579 @@
 package store
 
 import (
+	"database/sql"
+	"encoding/json"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/sqlc-dev/pqtype"
 )
 
-type NativeL0Probe struct {
-	ID        string    `json:"id"`
+type Acceptance struct {
+	ID           uuid.UUID             `json:"id"`
+	UserID       string                `json:"user_id"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+	SubjectType  string                `json:"subject_type"`
+	SubjectID    string                `json:"subject_id"`
+	Status       string                `json:"status"`
+	Requirement  sql.NullString        `json:"requirement"`
+	Config       pqtype.NullRawMessage `json:"config"`
+	VisualRender pqtype.NullRawMessage `json:"visual_render"`
+	Metadata     pqtype.NullRawMessage `json:"metadata"`
+	CompletedAt  sql.NullTime          `json:"completed_at"`
+	AccessedAt   time.Time             `json:"accessed_at"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
+	Visibility   string                `json:"visibility"`
+	ProjectID    sql.NullString        `json:"project_id"`
+}
+
+type AcceptanceComment struct {
+	ID               string                `json:"id"`
+	AcceptanceID     uuid.UUID             `json:"acceptance_id"`
+	AuthorUserID     sql.NullString        `json:"author_user_id"`
+	AuthorAgentID    sql.NullString        `json:"author_agent_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	ParentCommentID  sql.NullString        `json:"parent_comment_id"`
+	Kind             string                `json:"kind"`
+	AnchorType       string                `json:"anchor_type"`
+	ContextRunID     uuid.NullUUID         `json:"context_run_id"`
+	CheckItemID      sql.NullString        `json:"check_item_id"`
+	EvidenceID       uuid.NullUUID         `json:"evidence_id"`
+	AnchorRect       pqtype.NullRawMessage `json:"anchor_rect"`
+	Content          string                `json:"content"`
+	EditorData       pqtype.NullRawMessage `json:"editor_data"`
+	Attachments      pqtype.NullRawMessage `json:"attachments"`
+	ClientID         string                `json:"client_id"`
+	ResolvedAt       sql.NullTime          `json:"resolved_at"`
+	ResolvedByUserID sql.NullString        `json:"resolved_by_user_id"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	Source           pqtype.NullRawMessage `json:"source"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	ReviewMarkID     uuid.NullUUID         `json:"review_mark_id"`
+}
+
+type AcceptanceFlow struct {
+	ID           uuid.UUID `json:"id"`
+	AcceptanceID uuid.UUID `json:"acceptance_id"`
+	Title        string    `json:"title"`
+	AccessedAt   time.Time `json:"accessed_at"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type AcceptanceFlowEdge struct {
+	ID           uuid.UUID      `json:"id"`
+	FlowID       uuid.UUID      `json:"flow_id"`
+	SourceNodeID uuid.UUID      `json:"source_node_id"`
+	TargetNodeID uuid.UUID      `json:"target_node_id"`
+	Trigger      string         `json:"trigger"`
+	Condition    sql.NullString `json:"condition"`
+	Required     bool           `json:"required"`
+}
+
+type AcceptanceFlowNode struct {
+	ID          uuid.UUID             `json:"id"`
+	FlowID      uuid.UUID             `json:"flow_id"`
+	CriterionID uuid.NullUUID         `json:"criterion_id"`
+	SubFlowID   uuid.NullUUID         `json:"sub_flow_id"`
+	IsEntry     bool                  `json:"is_entry"`
+	Overrides   pqtype.NullRawMessage `json:"overrides"`
+}
+
+type AcceptanceReview struct {
+	ID          uuid.UUID      `json:"id"`
+	SiteID      string         `json:"site_id"`
+	UserID      sql.NullString `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	ProjectID   sql.NullString `json:"project_id"`
+	Status      string         `json:"status"`
+	TaskID      sql.NullString `json:"task_id"`
+	LastMarkSeq int32          `json:"last_mark_seq"`
+	SubmittedAt sql.NullTime   `json:"submitted_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AcceptanceReviewMark struct {
+	ID               uuid.UUID             `json:"id"`
+	ReviewID         uuid.UUID             `json:"review_id"`
+	Seq              int32                 `json:"seq"`
+	Kind             string                `json:"kind"`
+	Url              string                `json:"url"`
+	RouteKey         string                `json:"route_key"`
+	PageMeta         pqtype.NullRawMessage `json:"page_meta"`
+	RectDocument     json.RawMessage       `json:"rect_document"`
+	RectViewport     json.RawMessage       `json:"rect_viewport"`
+	Scroll           json.RawMessage       `json:"scroll"`
+	Viewport         json.RawMessage       `json:"viewport"`
+	Regions          pqtype.NullRawMessage `json:"regions"`
+	RegionRefs       pqtype.NullRawMessage `json:"region_refs"`
+	Targets          pqtype.NullRawMessage `json:"targets"`
+	Sketch           pqtype.NullRawMessage `json:"sketch"`
+	Context          pqtype.NullRawMessage `json:"context"`
+	ScreenshotFileID sql.NullString        `json:"screenshot_file_id"`
+	Content          string                `json:"content"`
+	ClientID         string                `json:"client_id"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+}
+
+type Account struct {
+	AccessToken           sql.NullString `json:"access_token"`
+	AccessTokenExpiresAt  sql.NullTime   `json:"access_token_expires_at"`
+	AccountID             string         `json:"account_id"`
+	CreatedAt             time.Time      `json:"created_at"`
+	ID                    string         `json:"id"`
+	IDToken               sql.NullString `json:"id_token"`
+	Password              sql.NullString `json:"password"`
+	ProviderID            string         `json:"provider_id"`
+	RefreshToken          sql.NullString `json:"refresh_token"`
+	RefreshTokenExpiresAt sql.NullTime   `json:"refresh_token_expires_at"`
+	Scope                 sql.NullString `json:"scope"`
+	UpdatedAt             time.Time      `json:"updated_at"`
+	UserID                string         `json:"user_id"`
+}
+
+type Agent struct {
+	ID               string                `json:"id"`
+	Slug             sql.NullString        `json:"slug"`
+	Title            sql.NullString        `json:"title"`
+	Description      sql.NullString        `json:"description"`
+	Tags             pqtype.NullRawMessage `json:"tags"`
+	Avatar           sql.NullString        `json:"avatar"`
+	BackgroundColor  sql.NullString        `json:"background_color"`
+	Plugins          pqtype.NullRawMessage `json:"plugins"`
+	UserID           string                `json:"user_id"`
+	ChatConfig       pqtype.NullRawMessage `json:"chat_config"`
+	FewShots         pqtype.NullRawMessage `json:"few_shots"`
+	Model            sql.NullString        `json:"model"`
+	Params           pqtype.NullRawMessage `json:"params"`
+	Provider         sql.NullString        `json:"provider"`
+	SystemRole       sql.NullString        `json:"system_role"`
+	Tts              pqtype.NullRawMessage `json:"tts"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	AccessedAt       time.Time             `json:"accessed_at"`
+	ClientID         sql.NullString        `json:"client_id"`
+	OpeningMessage   sql.NullString        `json:"opening_message"`
+	OpeningQuestions []string              `json:"opening_questions"`
+	Virtual          sql.NullBool          `json:"virtual"`
+	MarketIdentifier sql.NullString        `json:"market_identifier"`
+	EditorData       pqtype.NullRawMessage `json:"editor_data"`
+	Pinned           sql.NullBool          `json:"pinned"`
+	SessionGroupID   sql.NullString        `json:"session_group_id"`
+	AgencyConfig     pqtype.NullRawMessage `json:"agency_config"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Visibility       string                `json:"visibility"`
+	Name             sql.NullString        `json:"name"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	Profile          pqtype.NullRawMessage `json:"profile"`
+	SocietyID        sql.NullString        `json:"society_id"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	IsDeleted        sql.NullBool          `json:"is_deleted"`
+}
+
+type AgentAccount struct {
+	ID             uuid.UUID             `json:"id"`
+	AgentID        string                `json:"agent_id"`
+	UserID         string                `json:"user_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	Kind           string                `json:"kind"`
+	Identifier     string                `json:"identifier"`
+	DisplayName    sql.NullString        `json:"display_name"`
+	Provider       string                `json:"provider"`
+	Status         string                `json:"status"`
+	Capabilities   json.RawMessage       `json:"capabilities"`
+	Credentials    sql.NullString        `json:"credentials"`
+	CredentialHint pqtype.NullRawMessage `json:"credential_hint"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	RevokedAt      sql.NullTime          `json:"revoked_at"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	Settings       json.RawMessage       `json:"settings"`
+}
+
+type AgentAccountBinding struct {
+	ID          uuid.UUID      `json:"id"`
+	AgentID     string         `json:"agent_id"`
+	AccountID   uuid.UUID      `json:"account_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Role        string         `json:"role"`
+	Priority    int32          `json:"priority"`
+	Weight      int32          `json:"weight"`
+	Enabled     bool           `json:"enabled"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentAccountPool struct {
+	ID          uuid.UUID      `json:"id"`
+	UserID      sql.NullString `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Provider    string         `json:"provider"`
+	Name        string         `json:"name"`
+	Description sql.NullString `json:"description"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentAccountPoolMember struct {
+	ID          uuid.UUID      `json:"id"`
+	PoolID      uuid.UUID      `json:"pool_id"`
+	AccountID   uuid.UUID      `json:"account_id"`
+	UserID      sql.NullString `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Priority    int32          `json:"priority"`
+	Paused      bool           `json:"paused"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentBotProvider struct {
+	ID            uuid.UUID             `json:"id"`
+	AgentID       string                `json:"agent_id"`
+	UserID        string                `json:"user_id"`
+	Platform      string                `json:"platform"`
+	ApplicationID string                `json:"application_id"`
+	Credentials   sql.NullString        `json:"credentials"`
+	Enabled       bool                  `json:"enabled"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	Settings      pqtype.NullRawMessage `json:"settings"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	LastActiveAt  time.Time             `json:"last_active_at"`
+}
+
+type AgentCronJob struct {
+	ID                  string                `json:"id"`
+	AgentID             string                `json:"agent_id"`
+	GroupID             sql.NullString        `json:"group_id"`
+	UserID              string                `json:"user_id"`
+	Name                sql.NullString        `json:"name"`
+	Description         sql.NullString        `json:"description"`
+	Enabled             sql.NullBool          `json:"enabled"`
+	CronPattern         string                `json:"cron_pattern"`
+	Timezone            sql.NullString        `json:"timezone"`
+	Content             string                `json:"content"`
+	EditData            pqtype.NullRawMessage `json:"edit_data"`
+	MaxExecutions       sql.NullInt32         `json:"max_executions"`
+	RemainingExecutions sql.NullInt32         `json:"remaining_executions"`
+	ExecutionConditions pqtype.NullRawMessage `json:"execution_conditions"`
+	LastExecutedAt      sql.NullTime          `json:"last_executed_at"`
+	TotalExecutions     sql.NullInt32         `json:"total_executions"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+	DeletedAt           sql.NullTime          `json:"deleted_at"`
+	IsDeleted           sql.NullBool          `json:"is_deleted"`
+}
+
+type AgentDelivery struct {
+	ID                uuid.UUID             `json:"id"`
+	AgentID           string                `json:"agent_id"`
+	UserID            string                `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	SubjectType       string                `json:"subject_type"`
+	SubjectID         string                `json:"subject_id"`
+	ParentDeliveryID  uuid.NullUUID         `json:"parent_delivery_id"`
+	RequesterUserID   sql.NullString        `json:"requester_user_id"`
+	ProjectID         sql.NullString        `json:"project_id"`
+	ChannelID         sql.NullString        `json:"channel_id"`
+	TaskID            sql.NullString        `json:"task_id"`
+	Title             sql.NullString        `json:"title"`
+	Summary           sql.NullString        `json:"summary"`
+	Category          sql.NullString        `json:"category"`
+	Outcome           string                `json:"outcome"`
+	OutcomeSource     sql.NullString        `json:"outcome_source"`
+	OutcomeConfidence sql.NullFloat64       `json:"outcome_confidence"`
+	Shots             sql.NullInt32         `json:"shots"`
+	Frictions         pqtype.NullRawMessage `json:"frictions"`
+	TotalCost         sql.NullString        `json:"total_cost"`
+	TotalTokens       sql.NullInt64         `json:"total_tokens"`
+	ToolCalls         sql.NullInt32         `json:"tool_calls"`
+	UserMessages      sql.NullInt32         `json:"user_messages"`
+	AgentMessages     sql.NullInt32         `json:"agent_messages"`
+	DurationMs        sql.NullInt32         `json:"duration_ms"`
+	StartedAt         sql.NullTime          `json:"started_at"`
+	DeliveredAt       sql.NullTime          `json:"delivered_at"`
+	SettledAt         sql.NullTime          `json:"settled_at"`
+	DistilledAt       sql.NullTime          `json:"distilled_at"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+}
+
+type AgentDeliveryWork struct {
+	ID            uuid.UUID      `json:"id"`
+	DeliveryID    uuid.UUID      `json:"delivery_id"`
+	WorkID        string         `json:"work_id"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+	Role          string         `json:"role"`
+	WorkVersionID uuid.NullUUID  `json:"work_version_id"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type AgentDeviceAccountBinding struct {
+	ID          uuid.UUID      `json:"id"`
+	AgentID     string         `json:"agent_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	DeviceID    uuid.UUID      `json:"device_id"`
+	AccountID   uuid.UUID      `json:"account_id"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentDocument struct {
+	ID                 uuid.UUID             `json:"id"`
+	UserID             string                `json:"user_id"`
+	AgentID            string                `json:"agent_id"`
+	DocumentID         string                `json:"document_id"`
+	TemplateID         sql.NullString        `json:"template_id"`
+	AccessSelf         int32                 `json:"access_self"`
+	AccessShared       int32                 `json:"access_shared"`
+	AccessPublic       int32                 `json:"access_public"`
+	PolicyLoad         string                `json:"policy_load"`
+	Policy             pqtype.NullRawMessage `json:"policy"`
+	PolicyLoadPosition string                `json:"policy_load_position"`
+	PolicyLoadFormat   string                `json:"policy_load_format"`
+	PolicyLoadRule     string                `json:"policy_load_rule"`
+	DeletedAt          sql.NullTime          `json:"deleted_at"`
+	DeletedByUserID    sql.NullString        `json:"deleted_by_user_id"`
+	DeletedByAgentID   sql.NullString        `json:"deleted_by_agent_id"`
+	DeleteReason       sql.NullString        `json:"delete_reason"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	WorkspaceID        sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalBenchmark struct {
+	ID           string                `json:"id"`
+	Identifier   string                `json:"identifier"`
+	Name         string                `json:"name"`
+	Description  sql.NullString        `json:"description"`
+	Rubrics      json.RawMessage       `json:"rubrics"`
+	ReferenceUrl sql.NullString        `json:"reference_url"`
+	Metadata     pqtype.NullRawMessage `json:"metadata"`
+	IsSystem     bool                  `json:"is_system"`
+	AccessedAt   time.Time             `json:"accessed_at"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
+	UserID       sql.NullString        `json:"user_id"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalDataset struct {
+	ID                 string                `json:"id"`
+	BenchmarkID        sql.NullString        `json:"benchmark_id"`
+	Identifier         string                `json:"identifier"`
+	UserID             sql.NullString        `json:"user_id"`
+	Name               string                `json:"name"`
+	Description        sql.NullString        `json:"description"`
+	EvalMode           sql.NullString        `json:"eval_mode"`
+	EvalConfig         pqtype.NullRawMessage `json:"eval_config"`
+	Metadata           pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt         time.Time             `json:"accessed_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	SourceExperimentID sql.NullString        `json:"source_experiment_id"`
+	WorkspaceID        sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalEnvironment struct {
+	ID          uuid.UUID             `json:"id"`
+	UserID      sql.NullString        `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Identifier  sql.NullString        `json:"identifier"`
+	Name        string                `json:"name"`
+	Description sql.NullString        `json:"description"`
+	Config      json.RawMessage       `json:"config"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type AgentEvalExperiment struct {
+	ID          string                `json:"id"`
+	UserID      string                `json:"user_id"`
+	Name        string                `json:"name"`
+	Description sql.NullString        `json:"description"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalExperimentBenchmark struct {
+	ExperimentID string         `json:"experiment_id"`
+	BenchmarkID  string         `json:"benchmark_id"`
+	UserID       string         `json:"user_id"`
+	CreatedAt    time.Time      `json:"created_at"`
+	WorkspaceID  sql.NullString `json:"workspace_id"`
+}
+
+type AgentEvalMemory struct {
+	ID             uuid.UUID             `json:"id"`
+	UserID         string                `json:"user_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	RunID          string                `json:"run_id"`
+	TopicID        sql.NullString        `json:"topic_id"`
+	ThreadID       sql.NullString        `json:"thread_id"`
+	AttemptID      string                `json:"attempt_id"`
+	Layer          string                `json:"layer"`
+	Source         string                `json:"source"`
+	FixtureHash    sql.NullString        `json:"fixture_hash"`
+	Title          sql.NullString        `json:"title"`
+	Summary        sql.NullString        `json:"summary"`
+	Details        sql.NullString        `json:"details"`
+	MemoryCategory sql.NullString        `json:"memory_category"`
+	MemoryType     sql.NullString        `json:"memory_type"`
+	Tags           pqtype.NullRawMessage `json:"tags"`
+	Payload        json.RawMessage       `json:"payload"`
+	Embedding      interface{}           `json:"embedding"`
+	CapturedAt     time.Time             `json:"captured_at"`
+	RemovedReason  sql.NullString        `json:"removed_reason"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+}
+
+type AgentEvalRun struct {
+	ID            string                `json:"id"`
+	DatasetID     string                `json:"dataset_id"`
+	TargetAgentID sql.NullString        `json:"target_agent_id"`
+	UserID        string                `json:"user_id"`
+	Name          sql.NullString        `json:"name"`
+	Status        string                `json:"status"`
+	Config        pqtype.NullRawMessage `json:"config"`
+	Metrics       pqtype.NullRawMessage `json:"metrics"`
+	StartedAt     sql.NullTime          `json:"started_at"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	ExperimentID  sql.NullString        `json:"experiment_id"`
+	ParentRunID   sql.NullString        `json:"parent_run_id"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalRunTopic struct {
+	UserID      string                `json:"user_id"`
+	RunID       string                `json:"run_id"`
+	TopicID     string                `json:"topic_id"`
+	TestCaseID  string                `json:"test_case_id"`
+	Status      sql.NullString        `json:"status"`
+	Score       sql.NullFloat64       `json:"score"`
+	Passed      sql.NullBool          `json:"passed"`
+	EvalResult  pqtype.NullRawMessage `json:"eval_result"`
+	CreatedAt   time.Time             `json:"created_at"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type AgentEvalTestCase struct {
+	ID            string                `json:"id"`
+	UserID        sql.NullString        `json:"user_id"`
+	DatasetID     string                `json:"dataset_id"`
+	Content       json.RawMessage       `json:"content"`
+	EvalMode      sql.NullString        `json:"eval_mode"`
+	EvalConfig    pqtype.NullRawMessage `json:"eval_config"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	SortOrder     sql.NullInt32         `json:"sort_order"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	EnvironmentID uuid.NullUUID         `json:"environment_id"`
+}
+
+type AgentHistoryJob struct {
+	ID                string                `json:"id"`
+	Status            string                `json:"status"`
+	Type              string                `json:"type"`
+	AgentIds          json.RawMessage       `json:"agent_ids"`
+	SessionIds        json.RawMessage       `json:"session_ids"`
+	GroupIds          json.RawMessage       `json:"group_ids"`
+	SourceUserID      string                `json:"source_user_id"`
+	SourceWorkspaceID sql.NullString        `json:"source_workspace_id"`
+	TargetUserID      string                `json:"target_user_id"`
+	TargetWorkspaceID sql.NullString        `json:"target_workspace_id"`
+	TotalTopics       int32                 `json:"total_topics"`
+	CompletedTopics   int32                 `json:"completed_topics"`
+	CompletedAt       sql.NullTime          `json:"completed_at"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	Payload           pqtype.NullRawMessage `json:"payload"`
+}
+
+type AgentHistoryJobAgent struct {
+	ID      uuid.UUID `json:"id"`
+	JobID   string    `json:"job_id"`
+	AgentID string    `json:"agent_id"`
+}
+
+type AgentHistoryJobGroup struct {
+	ID      uuid.UUID `json:"id"`
+	JobID   string    `json:"job_id"`
+	GroupID string    `json:"group_id"`
+}
+
+type AgentHistoryJobTopic struct {
+	ID         uuid.UUID             `json:"id"`
+	JobID      string                `json:"job_id"`
+	TopicID    string                `json:"topic_id"`
+	Priority   bool                  `json:"priority"`
+	ActivityAt time.Time             `json:"activity_at"`
+	Payload    pqtype.NullRawMessage `json:"payload"`
+}
+
+type AgentInboxMessage struct {
+	ID             uuid.UUID       `json:"id"`
+	AgentID        string          `json:"agent_id"`
+	UserID         string          `json:"user_id"`
+	WorkspaceID    sql.NullString  `json:"workspace_id"`
+	AccountID      uuid.NullUUID   `json:"account_id"`
+	SourceType     string          `json:"source_type"`
+	SourceID       uuid.UUID       `json:"source_id"`
+	Sender         string          `json:"sender"`
+	Title          sql.NullString  `json:"title"`
+	Preview        sql.NullString  `json:"preview"`
+	ThreadKey      sql.NullString  `json:"thread_key"`
+	ReceivedAt     time.Time       `json:"received_at"`
+	ReadAt         sql.NullTime    `json:"read_at"`
+	TopicID        sql.NullString  `json:"topic_id"`
+	WakeClaimedAt  sql.NullTime    `json:"wake_claimed_at"`
+	WaitConsumedBy json.RawMessage `json:"wait_consumed_by"`
+	AccessedAt     time.Time       `json:"accessed_at"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
+type AgentIntervention struct {
+	ID                      uuid.UUID             `json:"id"`
+	OperationID             string                `json:"operation_id"`
+	ToolCallID              string                `json:"tool_call_id"`
+	ToolMessageID           sql.NullString        `json:"tool_message_id"`
+	UserID                  string                `json:"user_id"`
+	WorkspaceID             sql.NullString        `json:"workspace_id"`
+	Source                  string                `json:"source"`
+	Provider                sql.NullString        `json:"provider"`
+	InteractionKind         string                `json:"interaction_kind"`
+	Surface                 string                `json:"surface"`
+	SystemActionEligibility string                `json:"system_action_eligibility"`
+	ApprovalMode            sql.NullString        `json:"approval_mode"`
+	BatchID                 string                `json:"batch_id"`
+	ActivityKey             string                `json:"activity_key"`
+	StepIndex               int32                 `json:"step_index"`
+	ItemIndex               int32                 `json:"item_index"`
+	ItemCount               int32                 `json:"item_count"`
+	Sealed                  bool                  `json:"sealed"`
+	CanonicalToolKey        sql.NullString        `json:"canonical_tool_key"`
+	RequestRevisionHash     string                `json:"request_revision_hash"`
+	AllowedActions          json.RawMessage       `json:"allowed_actions"`
+	Risk                    pqtype.NullRawMessage `json:"risk"`
+	ReviewTokenHash         string                `json:"review_token_hash"`
+	ReviewContext           json.RawMessage       `json:"review_context"`
+	SanitizedRequest        json.RawMessage       `json:"sanitized_request"`
+	Deadline                time.Time             `json:"deadline"`
+	Status                  string                `json:"status"`
+	ResolutionID            uuid.NullUUID         `json:"resolution_id"`
+	ResolvingAt             sql.NullTime          `json:"resolving_at"`
+	PublishedAt             sql.NullTime          `json:"published_at"`
+	ResolvedAt              sql.NullTime          `json:"resolved_at"`
+	ProducerAckAt           sql.NullTime          `json:"producer_ack_at"`
+	Version                 int32                 `json:"version"`
+	CreatedAt               time.Time             `json:"created_at"`
+	UpdatedAt               time.Time             `json:"updated_at"`
+}
+
+type AgentInterventionResolution struct {
+	ID                            uuid.UUID             `json:"id"`
+	ResolutionRequestID           uuid.UUID             `json:"resolution_request_id"`
+	OperationID                   string                `json:"operation_id"`
+	BatchID                       string                `json:"batch_id"`
+	Source                        string                `json:"source"`
+	UserID                        string                `json:"user_id"`
+	WorkspaceID                   sql.NullString        `json:"workspace_id"`
+	ActorID                       string                `json:"actor_id"`
+	Scope                         string                `json:"scope"`
+	SelectedInterventionIds       json.RawMessage       `json:"selected_intervention_ids"`
+	ExpectedVersions              json.RawMessage       `json:"expected_versions"`
+	ExpectedRequestRevisionHashes json.RawMessage       `json:"expected_request_revision_hashes"`
+	ExpectedItemCount             int32                 `json:"expected_item_count"`
+	Action                        json.RawMessage       `json:"action"`
+	CustomExecutionInputHash      sql.NullString        `json:"custom_execution_input_hash"`
+	CustomExecutionState          sql.NullString        `json:"custom_execution_state"`
+	CustomExecutionAttempt        sql.NullInt32         `json:"custom_execution_attempt"`
+	CustomExecutionLeaseToken     uuid.NullUUID         `json:"custom_execution_lease_token"`
+	CustomExecutionLeaseExpiresAt sql.NullTime          `json:"custom_execution_lease_expires_at"`
+	CustomExecutionResult         pqtype.NullRawMessage `json:"custom_execution_result"`
+	RememberToolKey               sql.NullString        `json:"remember_tool_key"`
+	RememberEffectStatus          sql.NullString        `json:"remember_effect_status"`
+	OriginalArguments             sql.NullString        `json:"original_arguments"`
+	EditedArguments               sql.NullString        `json:"edited_arguments"`
+	OriginalRequestRevisionHash   sql.NullString        `json:"original_request_revision_hash"`
+	EditedRequestRevisionHash     sql.NullString        `json:"edited_request_revision_hash"`
+	ArgumentEffectStatus          sql.NullString        `json:"argument_effect_status"`
+	Status                        string                `json:"status"`
+	ResolvingAt                   time.Time             `json:"resolving_at"`
+	PublishedAt                   sql.NullTime          `json:"published_at"`
+	ContinuationStartedAt         sql.NullTime          `json:"continuation_started_at"`
+	ProducerAckAt                 sql.NullTime          `json:"producer_ack_at"`
+	TerminalAt                    sql.NullTime          `json:"terminal_at"`
+	RolledBackAt                  sql.NullTime          `json:"rolled_back_at"`
+	Version                       int32                 `json:"version"`
+	CreatedAt                     time.Time             `json:"created_at"`
+	UpdatedAt                     time.Time             `json:"updated_at"`
+}
+
+type AgentLabel struct {
+	ID          uuid.UUID      `json:"id"`
+	Name        string         `json:"name"`
+	Description sql.NullString `json:"description"`
+	Color       sql.NullString `json:"color"`
+	Archived    bool           `json:"archived"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentLabelAssignment struct {
+	ID          uuid.UUID      `json:"id"`
+	LabelID     uuid.UUID      `json:"label_id"`
+	AgentID     string         `json:"agent_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentMail struct {
+	ID                uuid.UUID       `json:"id"`
+	AgentID           string          `json:"agent_id"`
+	UserID            string          `json:"user_id"`
+	WorkspaceID       sql.NullString  `json:"workspace_id"`
+	AccountID         uuid.UUID       `json:"account_id"`
+	SignalID          uuid.NullUUID   `json:"signal_id"`
+	Direction         string          `json:"direction"`
+	Provider          string          `json:"provider"`
+	ProviderMessageID string          `json:"provider_message_id"`
+	MessageID         sql.NullString  `json:"message_id"`
+	InReplyTo         sql.NullString  `json:"in_reply_to"`
+	References        json.RawMessage `json:"references"`
+	ThreadKey         sql.NullString  `json:"thread_key"`
+	FromAddress       string          `json:"from_address"`
+	FromName          sql.NullString  `json:"from_name"`
+	To                json.RawMessage `json:"to"`
+	Cc                json.RawMessage `json:"cc"`
+	ReplyTo           json.RawMessage `json:"reply_to"`
+	Subject           sql.NullString  `json:"subject"`
+	Text              string          `json:"text"`
+	Attachments       json.RawMessage `json:"attachments"`
+	Codes             json.RawMessage `json:"codes"`
+	DeliveredAt       time.Time       `json:"delivered_at"`
+	AccessedAt        time.Time       `json:"accessed_at"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+}
+
+type AgentOperation struct {
+	ID                    string                `json:"id"`
+	UserID                string                `json:"user_id"`
+	AgentID               sql.NullString        `json:"agent_id"`
+	TopicID               sql.NullString        `json:"topic_id"`
+	ThreadID              sql.NullString        `json:"thread_id"`
+	TaskID                sql.NullString        `json:"task_id"`
+	ChatGroupID           sql.NullString        `json:"chat_group_id"`
+	ParentOperationID     sql.NullString        `json:"parent_operation_id"`
+	Status                string                `json:"status"`
+	CompletionReason      sql.NullString        `json:"completion_reason"`
+	StartedAt             sql.NullTime          `json:"started_at"`
+	CompletedAt           sql.NullTime          `json:"completed_at"`
+	StepCount             sql.NullInt32         `json:"step_count"`
+	MaxSteps              sql.NullInt32         `json:"max_steps"`
+	ForceFinish           sql.NullBool          `json:"force_finish"`
+	Interruption          pqtype.NullRawMessage `json:"interruption"`
+	Error                 pqtype.NullRawMessage `json:"error"`
+	TotalCost             sql.NullString        `json:"total_cost"`
+	Currency              string                `json:"currency"`
+	TotalInputTokens      sql.NullInt64         `json:"total_input_tokens"`
+	TotalOutputTokens     sql.NullInt64         `json:"total_output_tokens"`
+	TotalTokens           sql.NullInt64         `json:"total_tokens"`
+	LlmCalls              sql.NullInt32         `json:"llm_calls"`
+	ToolCalls             sql.NullInt32         `json:"tool_calls"`
+	HumanInterventions    sql.NullInt32         `json:"human_interventions"`
+	ProcessingTimeMs      sql.NullInt32         `json:"processing_time_ms"`
+	HumanWaitingTimeMs    sql.NullInt32         `json:"human_waiting_time_ms"`
+	Cost                  pqtype.NullRawMessage `json:"cost"`
+	Usage                 pqtype.NullRawMessage `json:"usage"`
+	CostLimit             pqtype.NullRawMessage `json:"cost_limit"`
+	Model                 sql.NullString        `json:"model"`
+	Provider              sql.NullString        `json:"provider"`
+	ModelRuntimeConfig    pqtype.NullRawMessage `json:"model_runtime_config"`
+	Trigger               sql.NullString        `json:"trigger"`
+	AppContext            pqtype.NullRawMessage `json:"app_context"`
+	TraceS3Key            sql.NullString        `json:"trace_s3_key"`
+	Metadata              pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt            time.Time             `json:"accessed_at"`
+	CreatedAt             time.Time             `json:"created_at"`
+	UpdatedAt             time.Time             `json:"updated_at"`
+	WorkspaceID           sql.NullString        `json:"workspace_id"`
+	VerifyStatus          sql.NullString        `json:"verify_status"`
+	VerifyPlan            pqtype.NullRawMessage `json:"verify_plan"`
+	VerifyPlanConfirmedAt sql.NullTime          `json:"verify_plan_confirmed_at"`
+}
+
+type AgentProviderAccount struct {
+	ID                uuid.UUID             `json:"id"`
+	UserID            string                `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	Provider          string                `json:"provider"`
+	ExternalAccountID sql.NullString        `json:"external_account_id"`
+	Email             sql.NullString        `json:"email"`
+	DisplayName       sql.NullString        `json:"display_name"`
+	OrganizationID    sql.NullString        `json:"organization_id"`
+	PlanTier          sql.NullString        `json:"plan_tier"`
+	RateLimitTier     sql.NullString        `json:"rate_limit_tier"`
+	Label             sql.NullString        `json:"label"`
+	CredentialMode    string                `json:"credential_mode"`
+	Credentials       sql.NullString        `json:"credentials"`
+	CredentialRef     pqtype.NullRawMessage `json:"credential_ref"`
+	TokenExpiresAt    sql.NullTime          `json:"token_expires_at"`
+	Status            string                `json:"status"`
+	Enabled           bool                  `json:"enabled"`
+	LastValidatedAt   sql.NullTime          `json:"last_validated_at"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	Visibility        string                `json:"visibility"`
+}
+
+type AgentProviderAccountLogin struct {
+	ID          uuid.UUID      `json:"id"`
+	AccountID   uuid.UUID      `json:"account_id"`
+	DeviceID    uuid.UUID      `json:"device_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	FirstSeenAt time.Time      `json:"first_seen_at"`
+	LastSeenAt  time.Time      `json:"last_seen_at"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type AgentQuotaCalibration struct {
+	ID                       uuid.UUID             `json:"id"`
+	AccountID                uuid.UUID             `json:"account_id"`
+	UserID                   string                `json:"user_id"`
+	WorkspaceID              sql.NullString        `json:"workspace_id"`
+	LimitType                string                `json:"limit_type"`
+	ScopeKey                 string                `json:"scope_key"`
+	CapacityUsd              string                `json:"capacity_usd"`
+	CapacityTokensEquivalent sql.NullInt64         `json:"capacity_tokens_equivalent"`
+	ModelMix                 pqtype.NullRawMessage `json:"model_mix"`
+	SampleCount              int32                 `json:"sample_count"`
+	Confidence               sql.NullString        `json:"confidence"`
+	Method                   sql.NullString        `json:"method"`
+	WindowSeconds            sql.NullInt32         `json:"window_seconds"`
+	CalibratedAt             time.Time             `json:"calibrated_at"`
+	Metadata                 pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt                time.Time             `json:"created_at"`
+}
+
+type AgentQuotaSnapshot struct {
+	ID          uuid.UUID             `json:"id"`
+	AccountID   uuid.UUID             `json:"account_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	DeviceID    uuid.NullUUID         `json:"device_id"`
+	LimitType   string                `json:"limit_type"`
+	ScopeKey    string                `json:"scope_key"`
+	ResetsAt    sql.NullTime          `json:"resets_at"`
+	Utilization int32                 `json:"utilization"`
+	Severity    sql.NullString        `json:"severity"`
+	IsActive    sql.NullBool          `json:"is_active"`
+	CapturedAt  time.Time             `json:"captured_at"`
+	Raw         pqtype.NullRawMessage `json:"raw"`
+	CreatedAt   time.Time             `json:"created_at"`
+}
+
+type AgentQuotaUsageLedger struct {
+	ID               uuid.UUID             `json:"id"`
+	AccountID        uuid.NullUUID         `json:"account_id"`
+	UserID           string                `json:"user_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Provider         string                `json:"provider"`
+	Model            sql.NullString        `json:"model"`
+	OccurredAt       time.Time             `json:"occurred_at"`
+	InputTokens      sql.NullInt32         `json:"input_tokens"`
+	OutputTokens     sql.NullInt32         `json:"output_tokens"`
+	CacheReadTokens  sql.NullInt32         `json:"cache_read_tokens"`
+	CacheWriteTokens sql.NullInt32         `json:"cache_write_tokens"`
+	ReasoningTokens  sql.NullInt32         `json:"reasoning_tokens"`
+	CostUsd          sql.NullString        `json:"cost_usd"`
+	CostSource       sql.NullString        `json:"cost_source"`
+	MessageID        sql.NullString        `json:"message_id"`
+	OperationID      sql.NullString        `json:"operation_id"`
+	TopicID          sql.NullString        `json:"topic_id"`
+	AgentID          sql.NullString        `json:"agent_id"`
+	ExternalEventID  sql.NullString        `json:"external_event_id"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt        time.Time             `json:"created_at"`
+}
+
+type AgentQuotaWindow struct {
+	ID                   uuid.UUID      `json:"id"`
+	AccountID            uuid.UUID      `json:"account_id"`
+	UserID               string         `json:"user_id"`
+	WorkspaceID          sql.NullString `json:"workspace_id"`
+	LimitType            string         `json:"limit_type"`
+	ScopeKey             string         `json:"scope_key"`
+	ResetsAt             time.Time      `json:"resets_at"`
+	WindowStartAt        time.Time      `json:"window_start_at"`
+	WindowSeconds        int32          `json:"window_seconds"`
+	PeakUtilization      int32          `json:"peak_utilization"`
+	LastUtilization      sql.NullInt32  `json:"last_utilization"`
+	RateLimitedAt        sql.NullTime   `json:"rate_limited_at"`
+	ObservedCostUsd      sql.NullString `json:"observed_cost_usd"`
+	ObservedTokens       sql.NullInt64  `json:"observed_tokens"`
+	EstimatedCapacityUsd sql.NullString `json:"estimated_capacity_usd"`
+	Contaminated         bool           `json:"contaminated"`
+	FirstSeenAt          sql.NullTime   `json:"first_seen_at"`
+	LastSeenAt           sql.NullTime   `json:"last_seen_at"`
+	AccessedAt           time.Time      `json:"accessed_at"`
+	CreatedAt            time.Time      `json:"created_at"`
+	UpdatedAt            time.Time      `json:"updated_at"`
+}
+
+type AgentShare struct {
+	ID            uuid.UUID             `json:"id"`
+	AgentID       string                `json:"agent_id"`
+	Visibility    string                `json:"visibility"`
+	ShareConfig   pqtype.NullRawMessage `json:"share_config"`
+	UserViewCount int32                 `json:"user_view_count"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+}
+
+type AgentShareGrant struct {
+	ID        uuid.UUID       `json:"id"`
+	ShareID   uuid.UUID       `json:"share_id"`
+	UserID    string          `json:"user_id"`
+	Source    json.RawMessage `json:"source"`
+	RevokedAt sql.NullTime    `json:"revoked_at"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type AgentSkill struct {
+	ID              string                `json:"id"`
+	Name            string                `json:"name"`
+	Description     string                `json:"description"`
+	Identifier      string                `json:"identifier"`
+	Source          string                `json:"source"`
+	Manifest        json.RawMessage       `json:"manifest"`
+	Content         sql.NullString        `json:"content"`
+	EditorData      pqtype.NullRawMessage `json:"editor_data"`
+	Resources       pqtype.NullRawMessage `json:"resources"`
+	ZipFileHash     sql.NullString        `json:"zip_file_hash"`
+	UserID          string                `json:"user_id"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	DeletedAt       sql.NullTime          `json:"deleted_at"`
+	IsDeleted       sql.NullBool          `json:"is_deleted"`
+	Upstream        pqtype.NullRawMessage `json:"upstream"`
+	LatestVersion   sql.NullInt32         `json:"latest_version"`
+	DraftDocumentID sql.NullString        `json:"draft_document_id"`
+	ForkedFrom      pqtype.NullRawMessage `json:"forked_from"`
+	OwnerAgentID    sql.NullString        `json:"owner_agent_id"`
+	Visibility      string                `json:"visibility"`
+}
+
+type AgentSkillBinding struct {
+	ID            uuid.UUID      `json:"id"`
+	AgentID       string         `json:"agent_id"`
+	SkillID       string         `json:"skill_id"`
+	UserID        string         `json:"user_id"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+	VersionPolicy string         `json:"version_policy"`
+	PinnedVersion sql.NullInt32  `json:"pinned_version"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type AgentSkillVersion struct {
+	ID          uuid.UUID             `json:"id"`
+	SkillID     string                `json:"skill_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Version     int32                 `json:"version"`
+	Content     string                `json:"content"`
+	Manifest    json.RawMessage       `json:"manifest"`
+	Resources   pqtype.NullRawMessage `json:"resources"`
+	ZipFileHash sql.NullString        `json:"zip_file_hash"`
+	Note        sql.NullString        `json:"note"`
+	Origin      pqtype.NullRawMessage `json:"origin"`
+	CreatedAt   time.Time             `json:"created_at"`
+}
+
+type AgentsFile struct {
+	FileID      string         `json:"file_id"`
+	AgentID     string         `json:"agent_id"`
+	Enabled     sql.NullBool   `json:"enabled"`
+	UserID      string         `json:"user_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type AgentsKnowledgeBasis struct {
+	AgentID         string         `json:"agent_id"`
+	KnowledgeBaseID string         `json:"knowledge_base_id"`
+	UserID          string         `json:"user_id"`
+	Enabled         sql.NullBool   `json:"enabled"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	AccessedAt      time.Time      `json:"accessed_at"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+}
+
+type AgentsToSession struct {
+	AgentID     string         `json:"agent_id"`
+	SessionID   string         `json:"session_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type AiModel struct {
+	ID                  string                `json:"id"`
+	DisplayName         sql.NullString        `json:"display_name"`
+	Description         sql.NullString        `json:"description"`
+	Organization        sql.NullString        `json:"organization"`
+	Enabled             sql.NullBool          `json:"enabled"`
+	ProviderID          string                `json:"provider_id"`
+	Type                string                `json:"type"`
+	Sort                sql.NullInt32         `json:"sort"`
+	UserID              string                `json:"user_id"`
+	Pricing             pqtype.NullRawMessage `json:"pricing"`
+	Parameters          pqtype.NullRawMessage `json:"parameters"`
+	Config              pqtype.NullRawMessage `json:"config"`
+	Abilities           pqtype.NullRawMessage `json:"abilities"`
+	ContextWindowTokens sql.NullInt32         `json:"context_window_tokens"`
+	Source              sql.NullString        `json:"source"`
+	ReleasedAt          sql.NullString        `json:"released_at"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	Settings            pqtype.NullRawMessage `json:"settings"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+	AltID               uuid.UUID             `json:"_id"`
+}
+
+type AiProvider struct {
+	ID            string                `json:"id"`
+	Name          sql.NullString        `json:"name"`
+	UserID        string                `json:"user_id"`
+	Sort          sql.NullInt32         `json:"sort"`
+	Enabled       sql.NullBool          `json:"enabled"`
+	FetchOnClient sql.NullBool          `json:"fetch_on_client"`
+	CheckModel    sql.NullString        `json:"check_model"`
+	Logo          sql.NullString        `json:"logo"`
+	Description   sql.NullString        `json:"description"`
+	KeyVaults     sql.NullString        `json:"key_vaults"`
+	Source        sql.NullString        `json:"source"`
+	Settings      pqtype.NullRawMessage `json:"settings"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	Config        pqtype.NullRawMessage `json:"config"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	AltID         uuid.UUID             `json:"_id"`
+}
+
+type ApiKey struct {
+	Name        string                `json:"name"`
+	Key         string                `json:"key"`
+	Enabled     sql.NullBool          `json:"enabled"`
+	ExpiresAt   sql.NullTime          `json:"expires_at"`
+	LastUsedAt  sql.NullTime          `json:"last_used_at"`
+	UserID      string                `json:"user_id"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	ID          string                `json:"id"`
+	KeyHash     sql.NullString        `json:"key_hash"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Scopes      pqtype.NullRawMessage `json:"scopes"`
+}
+
+type Artboard struct {
+	ID           string                `json:"id"`
+	UserID       string                `json:"user_id"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+	TopicID      sql.NullString        `json:"topic_id"`
+	TaskID       sql.NullString        `json:"task_id"`
+	ProjectID    sql.NullString        `json:"project_id"`
+	AcceptanceID uuid.NullUUID         `json:"acceptance_id"`
+	Title        string                `json:"title"`
+	Description  sql.NullString        `json:"description"`
+	Content      sql.NullString        `json:"content"`
+	Phase        string                `json:"phase"`
+	Revision     int32                 `json:"revision"`
+	Metadata     pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt   time.Time             `json:"accessed_at"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
+}
+
+type ArtboardBoard struct {
+	ID                   uuid.UUID             `json:"id"`
+	ArtboardID           string                `json:"artboard_id"`
+	PageID               string                `json:"page_id"`
+	GroupID              sql.NullString        `json:"group_id"`
+	RoundID              uuid.NullUUID         `json:"round_id"`
+	UserID               string                `json:"user_id"`
+	WorkspaceID          sql.NullString        `json:"workspace_id"`
+	ProjectID            sql.NullString        `json:"project_id"`
+	AcceptanceFlowNodeID uuid.NullUUID         `json:"acceptance_flow_node_id"`
+	Type                 string                `json:"type"`
+	Title                string                `json:"title"`
+	Description          sql.NullString        `json:"description"`
+	Expected             sql.NullString        `json:"expected"`
+	Rect                 json.RawMessage       `json:"rect"`
+	SourcePath           sql.NullString        `json:"source_path"`
+	Metadata             pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt           time.Time             `json:"accessed_at"`
+	CreatedAt            time.Time             `json:"created_at"`
+	UpdatedAt            time.Time             `json:"updated_at"`
+}
+
+type ArtboardComment struct {
+	ID               uuid.UUID             `json:"id"`
+	ArtboardID       string                `json:"artboard_id"`
+	ParentCommentID  uuid.NullUUID         `json:"parent_comment_id"`
+	AuthorUserID     sql.NullString        `json:"author_user_id"`
+	AuthorAgentID    sql.NullString        `json:"author_agent_id"`
+	UserID           string                `json:"user_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	PageID           sql.NullString        `json:"page_id"`
+	GroupID          sql.NullString        `json:"group_id"`
+	BoardID          uuid.NullUUID         `json:"board_id"`
+	Content          string                `json:"content"`
+	ClientID         string                `json:"client_id"`
+	Anchor           pqtype.NullRawMessage `json:"anchor"`
+	DeliveredAt      sql.NullTime          `json:"delivered_at"`
+	ResolvedAt       sql.NullTime          `json:"resolved_at"`
+	ResolvedByUserID sql.NullString        `json:"resolved_by_user_id"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt       time.Time             `json:"accessed_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+}
+
+type ArtboardEdge struct {
+	ID                   uuid.UUID             `json:"id"`
+	ArtboardID           string                `json:"artboard_id"`
+	SourceBoardID        uuid.UUID             `json:"source_board_id"`
+	TargetBoardID        uuid.UUID             `json:"target_board_id"`
+	UserID               string                `json:"user_id"`
+	WorkspaceID          sql.NullString        `json:"workspace_id"`
+	AcceptanceFlowEdgeID uuid.NullUUID         `json:"acceptance_flow_edge_id"`
+	Label                string                `json:"label"`
+	Condition            sql.NullString        `json:"condition"`
+	IsDefault            bool                  `json:"is_default"`
+	SortOrder            int32                 `json:"sort_order"`
+	Metadata             pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt           time.Time             `json:"accessed_at"`
+	CreatedAt            time.Time             `json:"created_at"`
+	UpdatedAt            time.Time             `json:"updated_at"`
+}
+
+type ArtboardGroup struct {
+	ID          string                `json:"id"`
+	ArtboardID  string                `json:"artboard_id"`
+	PageID      string                `json:"page_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Kind        string                `json:"kind"`
+	Title       string                `json:"title"`
+	Description sql.NullString        `json:"description"`
+	Rect        json.RawMessage       `json:"rect"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type ArtboardPage struct {
+	ID          string                `json:"id"`
+	ArtboardID  string                `json:"artboard_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Name        string                `json:"name"`
+	SortOrder   int32                 `json:"sort_order"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type ArtboardRound struct {
+	ID                 uuid.UUID             `json:"id"`
+	ArtboardID         string                `json:"artboard_id"`
+	PageID             string                `json:"page_id"`
+	UserID             string                `json:"user_id"`
+	WorkspaceID        sql.NullString        `json:"workspace_id"`
+	Title              string                `json:"title"`
+	Status             string                `json:"status"`
+	RecommendedBoardID uuid.NullUUID         `json:"recommended_board_id"`
+	ChosenBoardID      uuid.NullUUID         `json:"chosen_board_id"`
+	SelectedBy         sql.NullString        `json:"selected_by"`
+	SelectedAt         sql.NullTime          `json:"selected_at"`
+	Metadata           pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt         time.Time             `json:"accessed_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+}
+
+type AsyncTask struct {
+	ID          uuid.UUID             `json:"id"`
+	Type        sql.NullString        `json:"type"`
+	Status      sql.NullString        `json:"status"`
+	Error       pqtype.NullRawMessage `json:"error"`
+	UserID      string                `json:"user_id"`
+	Duration    sql.NullInt32         `json:"duration"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	ParentID    uuid.NullUUID         `json:"parent_id"`
+	Metadata    json.RawMessage       `json:"metadata"`
+	InferenceID sql.NullString        `json:"inference_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type AuthSession struct {
+	CreatedAt      time.Time      `json:"created_at"`
+	ExpiresAt      time.Time      `json:"expires_at"`
+	ID             string         `json:"id"`
+	IpAddress      sql.NullString `json:"ip_address"`
+	Token          string         `json:"token"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+	UserAgent      sql.NullString `json:"user_agent"`
+	UserID         string         `json:"user_id"`
+	ImpersonatedBy sql.NullString `json:"impersonated_by"`
+}
+
+type Brief struct {
+	ID              string                `json:"id"`
+	UserID          string                `json:"user_id"`
+	TaskID          sql.NullString        `json:"task_id"`
+	CronJobID       sql.NullString        `json:"cron_job_id"`
+	TopicID         sql.NullString        `json:"topic_id"`
+	AgentID         sql.NullString        `json:"agent_id"`
+	Type            string                `json:"type"`
+	Priority        sql.NullString        `json:"priority"`
+	Title           string                `json:"title"`
+	Summary         string                `json:"summary"`
+	Artifacts       pqtype.NullRawMessage `json:"artifacts"`
+	Actions         pqtype.NullRawMessage `json:"actions"`
+	ResolvedAction  sql.NullString        `json:"resolved_action"`
+	ResolvedComment sql.NullString        `json:"resolved_comment"`
+	ReadAt          sql.NullTime          `json:"read_at"`
+	ResolvedAt      sql.NullTime          `json:"resolved_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	Trigger         sql.NullString        `json:"trigger"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+}
+
+type Channel struct {
+	ID                string                `json:"id"`
+	UserID            sql.NullString        `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	ProjectID         sql.NullString        `json:"project_id"`
+	AgentID           sql.NullString        `json:"agent_id"`
+	Title             string                `json:"title"`
+	Sequence          int32                 `json:"sequence"`
+	Visibility        string                `json:"visibility"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+	Status            string                `json:"status"`
+	Config            pqtype.NullRawMessage `json:"config"`
+	PeerUserID        sql.NullString        `json:"peer_user_id"`
+	AgentPairKey      sql.NullString        `json:"agent_pair_key"`
+	AgentPairOriginID sql.NullString        `json:"agent_pair_origin_id"`
+	Avatar            sql.NullString        `json:"avatar"`
+	Version           int64                 `json:"version"`
+}
+
+type ChannelAgentGrant struct {
+	ID                  uuid.UUID             `json:"id"`
+	ChannelID           string                `json:"channel_id"`
+	MemberID            uuid.UUID             `json:"member_id"`
+	OwnerID             string                `json:"owner_id"`
+	GranteeMemberID     uuid.NullUUID         `json:"grantee_member_id"`
+	ThreadID            sql.NullString        `json:"thread_id"`
+	RequestedByMemberID uuid.NullUUID         `json:"requested_by_member_id"`
+	Status              string                `json:"status"`
+	DecidedAt           sql.NullTime          `json:"decided_at"`
+	RevokedAt           sql.NullTime          `json:"revoked_at"`
+	RevokeReason        sql.NullString        `json:"revoke_reason"`
+	Metadata            pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+}
+
+type ChannelAudit struct {
+	ID        uuid.UUID       `json:"id"`
+	ChannelID string          `json:"channel_id"`
+	Event     string          `json:"event"`
+	TargetID  string          `json:"target_id"`
+	Details   json.RawMessage `json:"details"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type ChannelCredentialGrant struct {
+	ID                uuid.UUID      `json:"id"`
+	GrantorID         string         `json:"grantor_id"`
+	WorkspaceID       sql.NullString `json:"workspace_id"`
+	AgentID           string         `json:"agent_id"`
+	Key               string         `json:"key"`
+	CredentialID      int32          `json:"credential_id"`
+	Scope             string         `json:"scope"`
+	ChannelID         sql.NullString `json:"channel_id"`
+	ThreadID          sql.NullString `json:"thread_id"`
+	SourceMessageID   uuid.NullUUID  `json:"source_message_id"`
+	RequesterID       sql.NullString `json:"requester_id"`
+	ContinueMessageID uuid.NullUUID  `json:"continue_message_id"`
+	ExpiresAt         sql.NullTime   `json:"expires_at"`
+	RevokedAt         sql.NullTime   `json:"revoked_at"`
+	RevokeReason      sql.NullString `json:"revoke_reason"`
+	LastUsedAt        sql.NullTime   `json:"last_used_at"`
+	LastUsedBy        sql.NullString `json:"last_used_by"`
+	LastOperationID   sql.NullString `json:"last_operation_id"`
+	UseCount          int32          `json:"use_count"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+}
+
+type ChannelJob struct {
+	ID                 uuid.UUID             `json:"id"`
+	ChannelID          string                `json:"channel_id"`
+	MemberID           uuid.UUID             `json:"member_id"`
+	MessageID          uuid.UUID             `json:"message_id"`
+	ThreadID           sql.NullString        `json:"thread_id"`
+	RequesterMemberID  uuid.UUID             `json:"requester_member_id"`
+	DeliveryKey        string                `json:"delivery_key"`
+	Status             string                `json:"status"`
+	BlockedReason      sql.NullString        `json:"blocked_reason"`
+	BlockedCode        sql.NullString        `json:"blocked_code"`
+	ClaimedAt          sql.NullTime          `json:"claimed_at"`
+	TopicID            sql.NullString        `json:"topic_id"`
+	OperationID        sql.NullString        `json:"operation_id"`
+	Manifest           pqtype.NullRawMessage `json:"manifest"`
+	ExecutionConfig    pqtype.NullRawMessage `json:"execution_config"`
+	DeviceID           sql.NullString        `json:"device_id"`
+	WorkingDirectory   sql.NullString        `json:"working_directory"`
+	AcceptedAt         sql.NullTime          `json:"accepted_at"`
+	LeaseOwner         sql.NullString        `json:"lease_owner"`
+	LeaseExpiresAt     sql.NullTime          `json:"lease_expires_at"`
+	WriterHeld         bool                  `json:"writer_held"`
+	IsolatedAt         sql.NullTime          `json:"isolated_at"`
+	Draft              sql.NullString        `json:"draft"`
+	PublicationRevoked bool                  `json:"publication_revoked"`
+	PublishedMessageID uuid.NullUUID         `json:"published_message_id"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	Wake               pqtype.NullRawMessage `json:"wake"`
+	Ask                pqtype.NullRawMessage `json:"ask"`
+	Version            int64                 `json:"version"`
+}
+
+type ChannelMember struct {
+	ID               uuid.UUID             `json:"id"`
+	ChannelID        string                `json:"channel_id"`
+	ActorType        string                `json:"actor_type"`
+	UserID           sql.NullString        `json:"user_id"`
+	Role             sql.NullString        `json:"role"`
+	LastReadSequence sql.NullInt32         `json:"last_read_sequence"`
+	AgentID          sql.NullString        `json:"agent_id"`
+	Name             sql.NullString        `json:"name"`
+	Description      string                `json:"description"`
+	Config           pqtype.NullRawMessage `json:"config"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	Status           string                `json:"status"`
+	PinnedAt         sql.NullTime          `json:"pinned_at"`
+	SectionID        uuid.NullUUID         `json:"section_id"`
+	Pinned           bool                  `json:"pinned"`
+	Hidden           bool                  `json:"hidden"`
+	SectionSort      sql.NullInt32         `json:"section_sort"`
+	Version          int64                 `json:"version"`
+	Remark           sql.NullString        `json:"remark"`
+	Nickname         sql.NullString        `json:"nickname"`
+}
+
+type ChannelMemberGrant struct {
+	ID                  uuid.UUID             `json:"id"`
+	ChannelID           string                `json:"channel_id"`
+	MemberID            uuid.UUID             `json:"member_id"`
+	DeviceOwnerID       string                `json:"device_owner_id"`
+	DeviceID            string                `json:"device_id"`
+	WorkingDirectory    string                `json:"working_directory"`
+	RequestedByMemberID uuid.UUID             `json:"requested_by_member_id"`
+	Status              string                `json:"status"`
+	DecidedAt           sql.NullTime          `json:"decided_at"`
+	RevokedAt           sql.NullTime          `json:"revoked_at"`
+	RevokeReason        sql.NullString        `json:"revoke_reason"`
+	Metadata            pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+}
+
+type ChannelMessage struct {
+	ID                 uuid.UUID             `json:"id"`
+	ChannelID          string                `json:"channel_id"`
+	ThreadID           sql.NullString        `json:"thread_id"`
+	Sequence           int32                 `json:"sequence"`
+	Content            string                `json:"content"`
+	UserID             sql.NullString        `json:"user_id"`
+	AgentID            sql.NullString        `json:"agent_id"`
+	Mentions           json.RawMessage       `json:"mentions"`
+	RequestKey         string                `json:"request_key"`
+	ReplyToID          uuid.NullUUID         `json:"reply_to_id"`
+	RoutingStatus      string                `json:"routing_status"`
+	RoutingSource      sql.NullString        `json:"routing_source"`
+	RoutingReason      sql.NullString        `json:"routing_reason"`
+	RoutingAttempt     int32                 `json:"routing_attempt"`
+	RecipientMemberIds json.RawMessage       `json:"recipient_member_ids"`
+	Metadata           pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt          time.Time             `json:"created_at"`
+	Kind               string                `json:"kind"`
+	Version            int64                 `json:"version"`
+}
+
+type ChannelMessageFavorite struct {
+	ID        uuid.UUID       `json:"id"`
+	UserID    string          `json:"user_id"`
+	MessageID uuid.NullUUID   `json:"message_id"`
+	ChannelID sql.NullString  `json:"channel_id"`
+	Snapshot  json.RawMessage `json:"snapshot"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type ChannelMessageFile struct {
+	ID        uuid.UUID `json:"id"`
+	MessageID uuid.UUID `json:"message_id"`
+	FileID    string    `json:"file_id"`
+	SortOrder int32     `json:"sort_order"`
+}
+
+type ChannelMessagePin struct {
+	ID               uuid.UUID     `json:"id"`
+	ChannelID        string        `json:"channel_id"`
+	MessageID        uuid.UUID     `json:"message_id"`
+	PinnedByMemberID uuid.NullUUID `json:"pinned_by_member_id"`
+	PinnedAt         time.Time     `json:"pinned_at"`
+}
+
+type ChannelMessageReaction struct {
+	ID        uuid.UUID `json:"id"`
+	ChannelID string    `json:"channel_id"`
+	MessageID uuid.UUID `json:"message_id"`
+	MemberID  uuid.UUID `json:"member_id"`
+	Emoji     string    `json:"emoji"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type ChannelSection struct {
+	ID          uuid.UUID      `json:"id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Name        string         `json:"name"`
+	Sort        sql.NullInt32  `json:"sort"`
+	Collapsed   bool           `json:"collapsed"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type ChannelThread struct {
+	ID                string                `json:"id"`
+	ChannelID         string                `json:"channel_id"`
+	RootMessageID     uuid.UUID             `json:"root_message_id"`
+	RootSequence      int32                 `json:"root_sequence"`
+	FollowerMemberIds json.RawMessage       `json:"follower_member_ids"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt         time.Time             `json:"created_at"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+	Status            string                `json:"status"`
+	Version           int64                 `json:"version"`
+	CreatedByUserID   sql.NullString        `json:"created_by_user_id"`
+}
+
+type ChatGroup struct {
+	ID               string                `json:"id"`
+	Title            sql.NullString        `json:"title"`
+	Description      sql.NullString        `json:"description"`
+	Config           pqtype.NullRawMessage `json:"config"`
+	ClientID         sql.NullString        `json:"client_id"`
+	UserID           string                `json:"user_id"`
+	Pinned           sql.NullBool          `json:"pinned"`
+	AccessedAt       time.Time             `json:"accessed_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	GroupID          sql.NullString        `json:"group_id"`
+	Avatar           sql.NullString        `json:"avatar"`
+	BackgroundColor  sql.NullString        `json:"background_color"`
+	Content          sql.NullString        `json:"content"`
+	EditorData       pqtype.NullRawMessage `json:"editor_data"`
+	MarketIdentifier sql.NullString        `json:"market_identifier"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Visibility       string                `json:"visibility"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	IsDeleted        sql.NullBool          `json:"is_deleted"`
+}
+
+type ChatGroupsAgent struct {
+	ChatGroupID string         `json:"chat_group_id"`
+	AgentID     string         `json:"agent_id"`
+	UserID      string         `json:"user_id"`
+	Enabled     sql.NullBool   `json:"enabled"`
+	Order       sql.NullInt32  `json:"order"`
+	Role        sql.NullString `json:"role"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type Chunk struct {
+	ID          uuid.UUID             `json:"id"`
+	Text        sql.NullString        `json:"text"`
+	Abstract    sql.NullString        `json:"abstract"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	Index       sql.NullInt32         `json:"index"`
+	Type        sql.NullString        `json:"type"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	UserID      sql.NullString        `json:"user_id"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	ClientID    sql.NullString        `json:"client_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type CustomEmoji struct {
+	ID          string          `json:"id"`
+	PackID      string          `json:"pack_id"`
+	UserID      sql.NullString  `json:"user_id"`
+	FileHash    string          `json:"file_hash"`
+	Name        string          `json:"name"`
+	Keywords    json.RawMessage `json:"keywords"`
+	BoundEmojis json.RawMessage `json:"bound_emojis"`
+	Animated    bool            `json:"animated"`
+	Width       sql.NullInt32   `json:"width"`
+	Height      sql.NullInt32   `json:"height"`
+	SortOrder   int32           `json:"sort_order"`
+	RemovedAt   sql.NullTime    `json:"removed_at"`
+	AccessedAt  time.Time       `json:"accessed_at"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+type Dashboard struct {
+	ID          uuid.UUID             `json:"id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	ProjectID   sql.NullString        `json:"project_id"`
+	AgentID     sql.NullString        `json:"agent_id"`
+	Title       string                `json:"title"`
+	Description sql.NullString        `json:"description"`
+	Icon        sql.NullString        `json:"icon"`
+	SortOrder   int32                 `json:"sort_order"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	Visibility  string                `json:"visibility"`
+	DeletedAt   sql.NullTime          `json:"deleted_at"`
+	IsDeleted   sql.NullBool          `json:"is_deleted"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type DashboardItem struct {
+	ID          uuid.UUID             `json:"id"`
+	DashboardID uuid.UUID             `json:"dashboard_id"`
+	WidgetID    uuid.UUID             `json:"widget_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Layout      pqtype.NullRawMessage `json:"layout"`
+	SortOrder   int32                 `json:"sort_order"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type Device struct {
+	ID                 uuid.UUID             `json:"id"`
+	UserID             string                `json:"user_id"`
+	DeviceID           string                `json:"device_id"`
+	IdentitySource     string                `json:"identity_source"`
+	Hostname           sql.NullString        `json:"hostname"`
+	Platform           sql.NullString        `json:"platform"`
+	FriendlyName       sql.NullString        `json:"friendly_name"`
+	DefaultCwd         sql.NullString        `json:"default_cwd"`
+	RecentCwds         []string              `json:"recent_cwds"`
+	FirstSeenAt        time.Time             `json:"first_seen_at"`
+	LastSeenAt         time.Time             `json:"last_seen_at"`
+	AccessedAt         time.Time             `json:"accessed_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	WorkspaceID        sql.NullString        `json:"workspace_id"`
+	WorkingDirs        pqtype.NullRawMessage `json:"working_dirs"`
+	Visibility         string                `json:"visibility"`
+	SharedFromDeviceID sql.NullString        `json:"shared_from_device_id"`
+	// CPU architecture reported by the client (process.arch: x64 | arm64). NULL for devices that have not reported since this column landed; only a fresh client report fills it (no backfill).
+	Architecture sql.NullString        `json:"architecture"`
+	Metadata     pqtype.NullRawMessage `json:"metadata"`
+}
+
+// Members allowed to run commands (lh device exec) on a shared workspace device besides its enroller and workspace owners. Revoked by stamping revoked_at, never deleted, so the history stays auditable.
+type DeviceExecGrant struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID string    `json:"workspace_id"`
+	DeviceID    string    `json:"device_id"`
+	GranteeID   string    `json:"grantee_id"`
+	GrantedBy   string    `json:"granted_by"`
+	// Why the grant was given, written by the approver. Optional.
+	Note       sql.NullString `json:"note"`
+	ExpiresAt  sql.NullTime   `json:"expires_at"`
+	RevokedAt  sql.NullTime   `json:"revoked_at"`
+	RevokedBy  sql.NullString `json:"revoked_by"`
+	LastUsedAt sql.NullTime   `json:"last_used_at"`
+	AccessedAt time.Time      `json:"accessed_at"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+}
+
+type Document struct {
+	ID               string                `json:"id"`
+	Title            sql.NullString        `json:"title"`
+	Content          sql.NullString        `json:"content"`
+	FileType         string                `json:"file_type"`
+	Filename         sql.NullString        `json:"filename"`
+	TotalCharCount   int32                 `json:"total_char_count"`
+	TotalLineCount   int32                 `json:"total_line_count"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+	Pages            pqtype.NullRawMessage `json:"pages"`
+	SourceType       string                `json:"source_type"`
+	Source           string                `json:"source"`
+	FileID           sql.NullString        `json:"file_id"`
+	UserID           string                `json:"user_id"`
+	ClientID         sql.NullString        `json:"client_id"`
+	AccessedAt       time.Time             `json:"accessed_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	EditorData       pqtype.NullRawMessage `json:"editor_data"`
+	ParentID         sql.NullString        `json:"parent_id"`
+	Slug             sql.NullString        `json:"slug"`
+	Description      sql.NullString        `json:"description"`
+	KnowledgeBaseID  sql.NullString        `json:"knowledge_base_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Visibility       string                `json:"visibility"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	IsDeleted        sql.NullBool          `json:"is_deleted"`
+	CreatedByAgentID sql.NullString        `json:"created_by_agent_id"`
+}
+
+type DocumentChunk struct {
+	DocumentID  string         `json:"document_id"`
+	ChunkID     uuid.UUID      `json:"chunk_id"`
+	PageIndex   sql.NullInt32  `json:"page_index"`
+	UserID      string         `json:"user_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type DocumentComment struct {
+	ID               uuid.UUID             `json:"id"`
+	DocumentID       string                `json:"document_id"`
+	ParentCommentID  uuid.NullUUID         `json:"parent_comment_id"`
+	ReplyToCommentID uuid.NullUUID         `json:"reply_to_comment_id"`
+	AuthorUserID     sql.NullString        `json:"author_user_id"`
+	WorkspaceID      string                `json:"workspace_id"`
+	Content          string                `json:"content"`
+	EditorData       pqtype.NullRawMessage `json:"editor_data"`
+	ClientID         string                `json:"client_id"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	SelectionAnchor  pqtype.NullRawMessage `json:"selection_anchor"`
+}
+
+type DocumentCommentMention struct {
+	ID              uuid.UUID `json:"id"`
+	CommentID       uuid.UUID `json:"comment_id"`
+	MentionedUserID string    `json:"mentioned_user_id"`
+	WorkspaceID     string    `json:"workspace_id"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+type DocumentHistory struct {
+	ID          string          `json:"id"`
+	DocumentID  string          `json:"document_id"`
+	UserID      string          `json:"user_id"`
+	EditorData  json.RawMessage `json:"editor_data"`
+	SaveSource  string          `json:"save_source"`
+	SavedAt     time.Time       `json:"saved_at"`
+	WorkspaceID sql.NullString  `json:"workspace_id"`
+	EditorIds   []string        `json:"editor_ids"`
+	OperationID sql.NullString  `json:"operation_id"`
+	AgentID     sql.NullString  `json:"agent_id"`
+}
+
+type DocumentLike struct {
+	ID          uuid.UUID `json:"id"`
+	DocumentID  string    `json:"document_id"`
+	UserID      string    `json:"user_id"`
+	WorkspaceID string    `json:"workspace_id"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type DocumentShare struct {
+	ID            uuid.UUID      `json:"id"`
+	DocumentID    string         `json:"document_id"`
+	UserID        string         `json:"user_id"`
+	Visibility    string         `json:"visibility"`
+	Permission    string         `json:"permission"`
+	PageViewCount int32          `json:"page_view_count"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+}
+
+type Embedding struct {
+	ID          uuid.UUID      `json:"id"`
+	ChunkID     uuid.NullUUID  `json:"chunk_id"`
+	Embeddings  interface{}    `json:"embeddings"`
+	Model       sql.NullString `json:"model"`
+	UserID      sql.NullString `json:"user_id"`
+	ClientID    sql.NullString `json:"client_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type EmojiPack struct {
+	ID          string         `json:"id"`
+	Scope       string         `json:"scope"`
+	UserID      sql.NullString `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Kind        string         `json:"kind"`
+	Title       string         `json:"title"`
+	RemovedAt   sql.NullTime   `json:"removed_at"`
+	Visibility  string         `json:"visibility"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type Environment struct {
+	ID            uuid.UUID       `json:"id"`
+	UserID        string          `json:"user_id"`
+	WorkspaceID   sql.NullString  `json:"workspace_id"`
+	Name          string          `json:"name"`
+	Description   sql.NullString  `json:"description"`
+	Enabled       bool            `json:"enabled"`
+	Configuration json.RawMessage `json:"configuration"`
+	AccessedAt    time.Time       `json:"accessed_at"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+	Visibility    string          `json:"visibility"`
+	ProjectID     sql.NullString  `json:"project_id"`
+}
+
+type EnvironmentInstance struct {
+	ID                    uuid.UUID             `json:"id"`
+	EnvironmentID         uuid.UUID             `json:"environment_id"`
+	Name                  string                `json:"name"`
+	Kind                  string                `json:"kind"`
+	DeviceID              uuid.NullUUID         `json:"device_id"`
+	Provider              sql.NullString        `json:"provider"`
+	ProviderScope         sql.NullString        `json:"provider_scope"`
+	ProviderResourceID    sql.NullString        `json:"provider_resource_id"`
+	WorkingDirectory      string                `json:"working_directory"`
+	ConfigurationSnapshot json.RawMessage       `json:"configuration_snapshot"`
+	Configuration         pqtype.NullRawMessage `json:"configuration"`
+	Enabled               bool                  `json:"enabled"`
+	Status                string                `json:"status"`
+	AccessedAt            time.Time             `json:"accessed_at"`
+	CreatedAt             time.Time             `json:"created_at"`
+	UpdatedAt             time.Time             `json:"updated_at"`
+	BuildID               sql.NullString        `json:"build_id"`
+	BuildError            sql.NullString        `json:"build_error"`
+}
+
+type ExpertiseBinding struct {
+	ID               uuid.UUID      `json:"id"`
+	DomainID         string         `json:"domain_id"`
+	AgentID          sql.NullString `json:"agent_id"`
+	ProjectID        sql.NullString `json:"project_id"`
+	BoundWorkspaceID sql.NullString `json:"bound_workspace_id"`
+	BoundUserID      sql.NullString `json:"bound_user_id"`
+	ContributionMode string         `json:"contribution_mode"`
+	AddedByUserID    sql.NullString `json:"added_by_user_id"`
+	WorkspaceID      sql.NullString `json:"workspace_id"`
+	Enabled          bool           `json:"enabled"`
+	SortOrder        int32          `json:"sort_order"`
+	AccessedAt       time.Time      `json:"accessed_at"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+}
+
+type ExpertiseDomain struct {
+	ID                   string                `json:"id"`
+	Slug                 string                `json:"slug"`
+	Title                string                `json:"title"`
+	Description          sql.NullString        `json:"description"`
+	UserID               string                `json:"user_id"`
+	WorkspaceID          sql.NullString        `json:"workspace_id"`
+	Visibility           string                `json:"visibility"`
+	Source               string                `json:"source"`
+	ParentDomainID       sql.NullString        `json:"parent_domain_id"`
+	DomainFilter         string                `json:"domain_filter"`
+	OutOfScope           sql.NullString        `json:"out_of_scope"`
+	Layers               json.RawMessage       `json:"layers"`
+	LayerSource          string                `json:"layer_source"`
+	CanonEntries         json.RawMessage       `json:"canon_entries"`
+	CanonDocumentID      sql.NullString        `json:"canon_document_id"`
+	Flow                 json.RawMessage       `json:"flow"`
+	EvidenceSpec         json.RawMessage       `json:"evidence_spec"`
+	LessonBaseDocumentID sql.NullString        `json:"lesson_base_document_id"`
+	AnchorCandidates     pqtype.NullRawMessage `json:"anchor_candidates"`
+	AnchorChosenAt       sql.NullTime          `json:"anchor_chosen_at"`
+	AnchorChosenByUserID sql.NullString        `json:"anchor_chosen_by_user_id"`
+	SeedState            string                `json:"seed_state"`
+	SeedRunID            uuid.NullUUID         `json:"seed_run_id"`
+	AccessedAt           time.Time             `json:"accessed_at"`
+	CreatedAt            time.Time             `json:"created_at"`
+	UpdatedAt            time.Time             `json:"updated_at"`
+}
+
+type ExpertiseDomainSnapshot struct {
+	ID            uuid.UUID       `json:"id"`
+	DomainID      string          `json:"domain_id"`
+	RunID         uuid.NullUUID   `json:"run_id"`
+	RunIndex      int32           `json:"run_index"`
+	LearnedTotal  int32           `json:"learned_total"`
+	RetiredTotal  int32           `json:"retired_total"`
+	ActiveCount   int32           `json:"active_count"`
+	CompiledCount int32           `json:"compiled_count"`
+	LayerCounts   json.RawMessage `json:"layer_counts"`
+	PInf          sql.NullString  `json:"p_inf"`
+	Tau           sql.NullString  `json:"tau"`
+	Maturity      sql.NullString  `json:"maturity"`
+	FitSampleSize sql.NullInt32   `json:"fit_sample_size"`
+	FitR2         sql.NullString  `json:"fit_r2"`
+	FitConfidence sql.NullString  `json:"fit_confidence"`
+	FitComputedAt sql.NullTime    `json:"fit_computed_at"`
+	TauPinned     bool            `json:"tau_pinned"`
+	ObservedSpan  sql.NullString  `json:"observed_span"`
+	PlateauKind   sql.NullString  `json:"plateau_kind"`
+	LayerCoverage sql.NullString  `json:"layer_coverage"`
+	CanonCoverage sql.NullString  `json:"canon_coverage"`
+	ActiveRate    sql.NullString  `json:"active_rate"`
+	CapturedAt    time.Time       `json:"captured_at"`
+}
+
+type ExpertiseHit struct {
+	ID                  uuid.UUID      `json:"id"`
+	RunID               uuid.UUID      `json:"run_id"`
+	LessonID            uuid.UUID      `json:"lesson_id"`
+	DomainID            string         `json:"domain_id"`
+	Outcome             string         `json:"outcome"`
+	Where               sql.NullString `json:"where"`
+	Note                sql.NullString `json:"note"`
+	Example             sql.NullString `json:"example"`
+	Severity            sql.NullString `json:"severity"`
+	EvidenceID          uuid.NullUUID  `json:"evidence_id"`
+	OperationID         sql.NullString `json:"operation_id"`
+	UserDecision        sql.NullString `json:"user_decision"`
+	UserDecisionAt      sql.NullTime   `json:"user_decision_at"`
+	CreatedAt           time.Time      `json:"created_at"`
+	SourceCheckResultID uuid.NullUUID  `json:"source_check_result_id"`
+	SourceMessageID     sql.NullString `json:"source_message_id"`
+}
+
+type ExpertiseInsight struct {
+	ID                     uuid.UUID             `json:"id"`
+	DomainID               sql.NullString        `json:"domain_id"`
+	UserID                 sql.NullString        `json:"user_id"`
+	WorkspaceID            sql.NullString        `json:"workspace_id"`
+	Kind                   string                `json:"kind"`
+	Headline               string                `json:"headline"`
+	Body                   string                `json:"body"`
+	ActionLabel            sql.NullString        `json:"action_label"`
+	ActionTarget           pqtype.NullRawMessage `json:"action_target"`
+	Evidence               json.RawMessage       `json:"evidence"`
+	Confidence             sql.NullFloat64       `json:"confidence"`
+	Status                 string                `json:"status"`
+	DismissReason          sql.NullString        `json:"dismiss_reason"`
+	StaleAfterRunIndex     sql.NullInt32         `json:"stale_after_run_index"`
+	GeneratedByOperationID sql.NullString        `json:"generated_by_operation_id"`
+	CreatedAt              time.Time             `json:"created_at"`
+	UpdatedAt              time.Time             `json:"updated_at"`
+}
+
+type ExpertiseLesson struct {
+	ID                  uuid.UUID             `json:"id"`
+	DomainID            string                `json:"domain_id"`
+	CreatedByUserID     sql.NullString        `json:"created_by_user_id"`
+	Code                string                `json:"code"`
+	Polarity            string                `json:"polarity"`
+	Title               string                `json:"title"`
+	Sections            json.RawMessage       `json:"sections"`
+	Layer               sql.NullString        `json:"layer"`
+	Tags                []string              `json:"tags"`
+	CanonAnchor         sql.NullString        `json:"canon_anchor"`
+	OriginRunID         uuid.NullUUID         `json:"origin_run_id"`
+	OriginHitID         uuid.NullUUID         `json:"origin_hit_id"`
+	Status              string                `json:"status"`
+	RejectedReason      sql.NullString        `json:"rejected_reason"`
+	SalvagedFromID      uuid.NullUUID         `json:"salvaged_from_id"`
+	RetiredAt           sql.NullTime          `json:"retired_at"`
+	Compilability       string                `json:"compilability"`
+	CompiledCriterionID uuid.NullUUID         `json:"compiled_criterion_id"`
+	HitCount            int32                 `json:"hit_count"`
+	HitRunCount         int32                 `json:"hit_run_count"`
+	FalsePositiveCount  int32                 `json:"false_positive_count"`
+	LastHitAt           sql.NullTime          `json:"last_hit_at"`
+	LastHitRunID        uuid.NullUUID         `json:"last_hit_run_id"`
+	GeneralizedFromIds  pqtype.NullRawMessage `json:"generalized_from_ids"`
+	Specificity         sql.NullString        `json:"specificity"`
+	ExampleCount        int32                 `json:"example_count"`
+	CurrentRevision     int32                 `json:"current_revision"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	ReasonKind          sql.NullString        `json:"reason_kind"`
+	ReasonSource        sql.NullString        `json:"reason_source"`
+	Backtest            pqtype.NullRawMessage `json:"backtest"`
+	SortOrder           sql.NullInt32         `json:"sort_order"`
+	Enforcement         sql.NullString        `json:"enforcement"`
+	Direction           sql.NullString        `json:"direction"`
+}
+
+type ExpertiseLessonRevision struct {
+	ID              uuid.UUID             `json:"id"`
+	LessonID        uuid.UUID             `json:"lesson_id"`
+	Revision        int32                 `json:"revision"`
+	Sections        json.RawMessage       `json:"sections"`
+	Feedback        sql.NullString        `json:"feedback"`
+	ChangedBy       string                `json:"changed_by"`
+	Kind            string                `json:"kind"`
+	PrevTitle       sql.NullString        `json:"prev_title"`
+	ChangedByUserID sql.NullString        `json:"changed_by_user_id"`
+	SourceRunID     uuid.NullUUID         `json:"source_run_id"`
+	OperationID     sql.NullString        `json:"operation_id"`
+	CreatedAt       time.Time             `json:"created_at"`
+	Evidence        pqtype.NullRawMessage `json:"evidence"`
+}
+
+type ExpertiseRun struct {
+	ID             uuid.UUID      `json:"id"`
+	DomainID       string         `json:"domain_id"`
+	RunIndex       int32          `json:"run_index"`
+	IsSeedRun      bool           `json:"is_seed_run"`
+	ActorType      string         `json:"actor_type"`
+	ActorID        string         `json:"actor_id"`
+	SubjectType    string         `json:"subject_type"`
+	SubjectID      string         `json:"subject_id"`
+	WindowStart    sql.NullTime   `json:"window_start"`
+	WindowEnd      sql.NullTime   `json:"window_end"`
+	ReflectionKey  sql.NullString `json:"reflection_key"`
+	HadHumanInLoop bool           `json:"had_human_in_loop"`
+	UserID         sql.NullString `json:"user_id"`
+	WorkspaceID    sql.NullString `json:"workspace_id"`
+	InstanceCount  int32          `json:"instance_count"`
+	RefineCount    int32          `json:"refine_count"`
+	NewCount       int32          `json:"new_count"`
+	StartedAt      time.Time      `json:"started_at"`
+	CompletedAt    sql.NullTime   `json:"completed_at"`
+	AccessedAt     time.Time      `json:"accessed_at"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+type File struct {
+	ID              string                `json:"id"`
+	UserID          string                `json:"user_id"`
+	FileType        string                `json:"file_type"`
+	Name            string                `json:"name"`
+	Size            int32                 `json:"size"`
+	Url             string                `json:"url"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	FileHash        sql.NullString        `json:"file_hash"`
+	ChunkTaskID     uuid.NullUUID         `json:"chunk_task_id"`
+	EmbeddingTaskID uuid.NullUUID         `json:"embedding_task_id"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	ClientID        sql.NullString        `json:"client_id"`
+	Source          sql.NullString        `json:"source"`
+	ParentID        sql.NullString        `json:"parent_id"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	Visibility      string                `json:"visibility"`
+	DeletedAt       sql.NullTime          `json:"deleted_at"`
+	IsDeleted       sql.NullBool          `json:"is_deleted"`
+}
+
+type FileChunk struct {
+	FileID      string         `json:"file_id"`
+	ChunkID     uuid.UUID      `json:"chunk_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type FileShare struct {
+	ID            string                `json:"id"`
+	FileID        string                `json:"file_id"`
+	UserID        string                `json:"user_id"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	PageViewCount int32                 `json:"page_view_count"`
+	Config        pqtype.NullRawMessage `json:"config"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	Visibility    string                `json:"visibility"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+}
+
+type FileUpload struct {
+	ID                uuid.UUID      `json:"id"`
+	UserID            string         `json:"user_id"`
+	WorkspaceID       sql.NullString `json:"workspace_id"`
+	Pathname          string         `json:"pathname"`
+	Size              int32          `json:"size"`
+	Status            string         `json:"status"`
+	MultipartUploadID sql.NullString `json:"multipart_upload_id"`
+	MultipartPartSize sql.NullInt32  `json:"multipart_part_size"`
+	CompletedAt       sql.NullTime   `json:"completed_at"`
+	FileID            sql.NullString `json:"file_id"`
+	ExpiresAt         time.Time      `json:"expires_at"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+}
+
+type FilesToSession struct {
+	FileID      string         `json:"file_id"`
+	SessionID   string         `json:"session_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type FtsSearchSyncCaptureVersion struct {
+	ID      string `json:"id"`
+	Version int32  `json:"version"`
+}
+
+type FtsSearchSyncOutbox struct {
+	Attempts    int32          `json:"attempts"`
+	AvailableAt time.Time      `json:"available_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	DeadAt      sql.NullTime   `json:"dead_at"`
+	DocumentID  string         `json:"document_id"`
+	Entity      string         `json:"entity"`
+	ID          uuid.UUID      `json:"id"`
+	LastError   sql.NullString `json:"last_error"`
+	LockedUntil sql.NullTime   `json:"locked_until"`
+	Priority    int16          `json:"priority"`
+	Revision    int64          `json:"revision"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type Generation struct {
+	ID                string                `json:"id"`
+	UserID            string                `json:"user_id"`
+	GenerationBatchID string                `json:"generation_batch_id"`
+	AsyncTaskID       uuid.NullUUID         `json:"async_task_id"`
+	FileID            sql.NullString        `json:"file_id"`
+	Seed              sql.NullInt32         `json:"seed"`
+	Asset             pqtype.NullRawMessage `json:"asset"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+}
+
+type GenerationBatch struct {
+	ID                string                `json:"id"`
+	UserID            string                `json:"user_id"`
+	GenerationTopicID string                `json:"generation_topic_id"`
+	Provider          string                `json:"provider"`
+	Model             string                `json:"model"`
+	Prompt            string                `json:"prompt"`
+	Width             sql.NullInt32         `json:"width"`
+	Height            sql.NullInt32         `json:"height"`
+	Ratio             sql.NullString        `json:"ratio"`
+	Config            pqtype.NullRawMessage `json:"config"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+}
+
+type GenerationTopic struct {
+	ID          string         `json:"id"`
+	UserID      string         `json:"user_id"`
+	Title       sql.NullString `json:"title"`
+	CoverUrl    sql.NullString `json:"cover_url"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	Type        string         `json:"type"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Visibility  string         `json:"visibility"`
+	DeletedAt   sql.NullTime   `json:"deleted_at"`
+	IsDeleted   sql.NullBool   `json:"is_deleted"`
+}
+
+type GlobalFile struct {
+	HashID     string                `json:"hash_id"`
+	FileType   string                `json:"file_type"`
+	Size       int32                 `json:"size"`
+	Url        string                `json:"url"`
+	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt  time.Time             `json:"created_at"`
+	AccessedAt time.Time             `json:"accessed_at"`
+	Creator    sql.NullString        `json:"creator"`
+}
+
+type Goal struct {
+	ID           string                `json:"id"`
+	UserID       string                `json:"user_id"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+	AgentID      sql.NullString        `json:"agent_id"`
+	ProjectID    sql.NullString        `json:"project_id"`
+	Title        string                `json:"title"`
+	Requirement  sql.NullString        `json:"requirement"`
+	MaxRounds    sql.NullInt32         `json:"max_rounds"`
+	MaxTotalCost sql.NullString        `json:"max_total_cost"`
+	Status       string                `json:"status"`
+	SubjectType  sql.NullString        `json:"subject_type"`
+	SubjectID    sql.NullString        `json:"subject_id"`
+	StartedAt    sql.NullTime          `json:"started_at"`
+	CompletedAt  sql.NullTime          `json:"completed_at"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
+	Config       pqtype.NullRawMessage `json:"config"`
+	DeletedAt    sql.NullTime          `json:"deleted_at"`
+	IsDeleted    sql.NullBool          `json:"is_deleted"`
+	Visibility   string                `json:"visibility"`
+	ArchivedAt   sql.NullTime          `json:"archived_at"`
+}
+
+type GoalEdge struct {
+	ID           uuid.UUID `json:"id"`
+	GoalID       string    `json:"goal_id"`
+	SourceNodeID uuid.UUID `json:"source_node_id"`
+	TargetNodeID uuid.UUID `json:"target_node_id"`
+	Kind         string    `json:"kind"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type GoalEvent struct {
+	ID          uuid.UUID      `json:"id"`
+	GoalID      string         `json:"goal_id"`
+	EventType   string         `json:"event_type"`
+	EntityType  string         `json:"entity_type"`
+	EntityID    string         `json:"entity_id"`
+	ActorType   string         `json:"actor_type"`
+	ActorID     sql.NullString `json:"actor_id"`
+	TaskID      sql.NullString `json:"task_id"`
+	OperationID sql.NullString `json:"operation_id"`
+	Reason      sql.NullString `json:"reason"`
+	CreatedAt   time.Time      `json:"created_at"`
+}
+
+type GoalNode struct {
+	ID               uuid.UUID      `json:"id"`
+	GoalID           string         `json:"goal_id"`
+	Kind             string         `json:"kind"`
+	Status           string         `json:"status"`
+	Title            string         `json:"title"`
+	Description      sql.NullString `json:"description"`
+	TaskID           sql.NullString `json:"task_id"`
+	Priority         int32          `json:"priority"`
+	Confidence       sql.NullString `json:"confidence"`
+	CreatedByUserID  sql.NullString `json:"created_by_user_id"`
+	CreatedByAgentID sql.NullString `json:"created_by_agent_id"`
+	ResolvedAt       sql.NullTime   `json:"resolved_at"`
+	AccessedAt       time.Time      `json:"accessed_at"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+}
+
+type GoalNodeDecision struct {
+	ID                   uuid.UUID             `json:"id"`
+	NodeID               uuid.UUID             `json:"node_id"`
+	Authority            string                `json:"authority"`
+	Status               string                `json:"status"`
+	Question             string                `json:"question"`
+	Options              pqtype.NullRawMessage `json:"options"`
+	RecommendedOptionID  sql.NullString        `json:"recommended_option_id"`
+	RequestedUserID      sql.NullString        `json:"requested_user_id"`
+	RequestedProjectRole sql.NullString        `json:"requested_project_role"`
+	ResolvedOptionID     sql.NullString        `json:"resolved_option_id"`
+	Resolution           sql.NullString        `json:"resolution"`
+	ResolvedByUserID     sql.NullString        `json:"resolved_by_user_id"`
+	ResolvedByAgentID    sql.NullString        `json:"resolved_by_agent_id"`
+	ResolvedAt           sql.NullTime          `json:"resolved_at"`
+	CanceledAt           sql.NullTime          `json:"canceled_at"`
+	AccessedAt           time.Time             `json:"accessed_at"`
+	CreatedAt            time.Time             `json:"created_at"`
+	UpdatedAt            time.Time             `json:"updated_at"`
+}
+
+type GoalNodeWorkVersion struct {
+	ID            uuid.UUID `json:"id"`
+	NodeID        uuid.UUID `json:"node_id"`
+	WorkVersionID uuid.UUID `json:"work_version_id"`
+	Relation      string    `json:"relation"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type GoalShare struct {
+	ID            string                `json:"id"`
+	GoalID        string                `json:"goal_id"`
+	UserID        string                `json:"user_id"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	PageViewCount int32                 `json:"page_view_count"`
+	Config        pqtype.NullRawMessage `json:"config"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	Visibility    string                `json:"visibility"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+}
+
+type GoalSubscription struct {
+	ID                 uuid.UUID       `json:"id"`
+	GoalID             string          `json:"goal_id"`
+	WidgetID           uuid.UUID       `json:"widget_id"`
+	MetricID           sql.NullString  `json:"metric_id"`
+	UserID             string          `json:"user_id"`
+	WorkspaceID        sql.NullString  `json:"workspace_id"`
+	Enabled            bool            `json:"enabled"`
+	ConfirmedVersionID uuid.UUID       `json:"confirmed_version_id"`
+	BindingRevision    int32           `json:"binding_revision"`
+	Binding            json.RawMessage `json:"binding"`
+	WakeCondition      json.RawMessage `json:"wake_condition"`
+	FreshnessPolicy    json.RawMessage `json:"freshness_policy"`
+	Cursor             json.RawMessage `json:"cursor"`
+	AccessedAt         time.Time       `json:"accessed_at"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
+
+type GoalTrace struct {
+	GoalID            string                `json:"goal_id"`
+	TraceS3Key        sql.NullString        `json:"trace_s3_key"`
+	StartedAt         sql.NullTime          `json:"started_at"`
+	CompletedAt       sql.NullTime          `json:"completed_at"`
+	FinalStatus       sql.NullString        `json:"final_status"`
+	AdvancesTotal     sql.NullInt32         `json:"advances_total"`
+	TicksTotal        sql.NullInt32         `json:"ticks_total"`
+	AdvancesByTrigger pqtype.NullRawMessage `json:"advances_by_trigger"`
+	AdvancesByOutcome pqtype.NullRawMessage `json:"advances_by_outcome"`
+	TicksByBranch     pqtype.NullRawMessage `json:"ticks_by_branch"`
+	TotalCost         sql.NullString        `json:"total_cost"`
+	WorkOperations    sql.NullInt32         `json:"work_operations"`
+	NodesTotal        sql.NullInt32         `json:"nodes_total"`
+	WorkResolved      sql.NullInt32         `json:"work_resolved"`
+	WorkRetired       sql.NullInt32         `json:"work_retired"`
+	FindingsTotal     sql.NullInt32         `json:"findings_total"`
+	GatesOpened       sql.NullInt32         `json:"gates_opened"`
+	GatesResolved     sql.NullInt32         `json:"gates_resolved"`
+	HumanWaitingMs    sql.NullInt32         `json:"human_waiting_ms"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+}
+
+type HardyUserPersonalityProfile struct {
+	ID         string                `json:"id"`
+	UserID     sql.NullString        `json:"user_id"`
+	Version    int32                 `json:"version"`
+	Document   json.RawMessage       `json:"document"`
+	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	State      sql.NullString        `json:"state"`
+	CapturedAt time.Time             `json:"captured_at"`
+	AccessedAt time.Time             `json:"accessed_at"`
+	CreatedAt  time.Time             `json:"created_at"`
+	UpdatedAt  time.Time             `json:"updated_at"`
+}
+
+type HardyUserPersonalityProfileHistory struct {
+	ID              string                `json:"id"`
+	UserID          sql.NullString        `json:"user_id"`
+	ProfileID       sql.NullString        `json:"profile_id"`
+	Document        json.RawMessage       `json:"document"`
+	Diff            pqtype.NullRawMessage `json:"diff"`
+	Reasoning       sql.NullString        `json:"reasoning"`
+	EditedBy        sql.NullString        `json:"edited_by"`
+	MemoryIds       pqtype.NullRawMessage `json:"memory_ids"`
+	SourceIds       pqtype.NullRawMessage `json:"source_ids"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	PreviousVersion sql.NullInt32         `json:"previous_version"`
+	NextVersion     sql.NullInt32         `json:"next_version"`
+	CapturedAt      time.Time             `json:"captured_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+}
+
+type InboundWebhook struct {
+	ID                  uuid.UUID       `json:"id"`
+	UserID              string          `json:"user_id"`
+	WorkspaceID         sql.NullString  `json:"workspace_id"`
+	Kind                string          `json:"kind"`
+	Name                sql.NullString  `json:"name"`
+	Status              string          `json:"status"`
+	AgentID             string          `json:"agent_id"`
+	TopicID             sql.NullString  `json:"topic_id"`
+	Instructions        sql.NullString  `json:"instructions"`
+	Secret              sql.NullString  `json:"secret"`
+	Verification        json.RawMessage `json:"verification"`
+	Config              json.RawMessage `json:"config"`
+	State               json.RawMessage `json:"state"`
+	ConnectorID         uuid.NullUUID   `json:"connector_id"`
+	DedupeKey           sql.NullString  `json:"dedupe_key"`
+	NextMaintenanceAt   sql.NullTime    `json:"next_maintenance_at"`
+	MaintenanceFailures int32           `json:"maintenance_failures"`
+	LastDeliveryAt      sql.NullTime    `json:"last_delivery_at"`
+	LastError           sql.NullString  `json:"last_error"`
+	WakeCount           int32           `json:"wake_count"`
+	WakeWindowStartedAt time.Time       `json:"wake_window_started_at"`
+	AccessedAt          time.Time       `json:"accessed_at"`
+	CreatedAt           time.Time       `json:"created_at"`
+	UpdatedAt           time.Time       `json:"updated_at"`
+}
+
+type KnowledgeBaseFile struct {
+	KnowledgeBaseID string         `json:"knowledge_base_id"`
+	FileID          string         `json:"file_id"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UserID          string         `json:"user_id"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+}
+
+type KnowledgeBasis struct {
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	Description sql.NullString        `json:"description"`
+	Avatar      sql.NullString        `json:"avatar"`
+	Type        sql.NullString        `json:"type"`
+	UserID      string                `json:"user_id"`
+	IsPublic    sql.NullBool          `json:"is_public"`
+	Settings    pqtype.NullRawMessage `json:"settings"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	ClientID    sql.NullString        `json:"client_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Visibility  string                `json:"visibility"`
+	DeletedAt   sql.NullTime          `json:"deleted_at"`
+	IsDeleted   sql.NullBool          `json:"is_deleted"`
+}
+
+type LinearConnection struct {
+	ID                 uuid.UUID       `json:"id"`
+	UserID             string          `json:"user_id"`
+	WorkspaceID        sql.NullString  `json:"workspace_id"`
+	OrganizationID     string          `json:"organization_id"`
+	OrganizationName   string          `json:"organization_name"`
+	OrganizationUrlKey string          `json:"organization_url_key"`
+	ActorExternalID    string          `json:"actor_external_id"`
+	ActorName          string          `json:"actor_name"`
+	Credentials        sql.NullString  `json:"credentials"`
+	TokenExpiresAt     sql.NullTime    `json:"token_expires_at"`
+	RevokedAt          sql.NullTime    `json:"revoked_at"`
+	Metadata           json.RawMessage `json:"metadata"`
+	AccessedAt         time.Time       `json:"accessed_at"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
+
+type LinearSyncRule struct {
+	ID                uuid.UUID             `json:"id"`
+	ProjectID         string                `json:"project_id"`
+	ConnectionID      uuid.UUID             `json:"connection_id"`
+	UserID            string                `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	TeamID            string                `json:"team_id"`
+	TeamName          string                `json:"team_name"`
+	LinearProjectID   sql.NullString        `json:"linear_project_id"`
+	LinearProjectName sql.NullString        `json:"linear_project_name"`
+	StateTypes        json.RawMessage       `json:"state_types"`
+	LastRunAt         sql.NullTime          `json:"last_run_at"`
+	LastResult        pqtype.NullRawMessage `json:"last_result"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+}
+
+type LiveSurface struct {
+	ID            string          `json:"id"`
+	UserID        string          `json:"user_id"`
+	WorkspaceID   sql.NullString  `json:"workspace_id"`
+	Title         string          `json:"title"`
+	Fallback      string          `json:"fallback"`
+	Presentation  sql.NullString  `json:"presentation"`
+	Operations    json.RawMessage `json:"operations"`
+	OutputSchema  json.RawMessage `json:"output_schema"`
+	Sandbox       json.RawMessage `json:"sandbox"`
+	LatestOkRunID sql.NullString  `json:"latest_ok_run_id"`
+	LatestRunID   sql.NullString  `json:"latest_run_id"`
+	WorkID        sql.NullString  `json:"work_id"`
+	AccessedAt    time.Time       `json:"accessed_at"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+}
+
+type LiveSurfaceRun struct {
+	ID              string                `json:"id"`
+	SurfaceID       string                `json:"surface_id"`
+	UserID          string                `json:"user_id"`
+	Trigger         string                `json:"trigger"`
+	Status          string                `json:"status"`
+	ScriptHash      string                `json:"script_hash"`
+	DataHash        sql.NullString        `json:"data_hash"`
+	DataModel       pqtype.NullRawMessage `json:"data_model"`
+	DataSourceRunID sql.NullString        `json:"data_source_run_id"`
+	Unchanged       bool                  `json:"unchanged"`
+	PrevRunID       sql.NullString        `json:"prev_run_id"`
+	Fallback        sql.NullString        `json:"fallback"`
+	DurationMs      sql.NullInt32         `json:"duration_ms"`
+	Logs            pqtype.NullRawMessage `json:"logs"`
+	Error           pqtype.NullRawMessage `json:"error"`
+	CreatedAt       time.Time             `json:"created_at"`
+	FinishedAt      sql.NullTime          `json:"finished_at"`
+}
+
+type LlmGenerationTracing struct {
+	ID                uuid.UUID             `json:"id"`
+	Scenario          string                `json:"scenario"`
+	PromptVersion     string                `json:"prompt_version"`
+	PromptHash        string                `json:"prompt_hash"`
+	SchemaName        sql.NullString        `json:"schema_name"`
+	UserID            string                `json:"user_id"`
+	AgentID           sql.NullString        `json:"agent_id"`
+	TopicID           sql.NullString        `json:"topic_id"`
+	Trigger           sql.NullString        `json:"trigger"`
+	ParentTracingID   uuid.NullUUID         `json:"parent_tracing_id"`
+	Provider          sql.NullString        `json:"provider"`
+	Model             sql.NullString        `json:"model"`
+	Success           bool                  `json:"success"`
+	ErrorCode         sql.NullString        `json:"error_code"`
+	ErrorDetail       sql.NullString        `json:"error_detail"`
+	ValidationFailed  bool                  `json:"validation_failed"`
+	InputHash         sql.NullString        `json:"input_hash"`
+	InputHint         sql.NullString        `json:"input_hint"`
+	LatencyMs         sql.NullInt32         `json:"latency_ms"`
+	InputTokens       sql.NullInt32         `json:"input_tokens"`
+	OutputTokens      sql.NullInt32         `json:"output_tokens"`
+	CostUsd           sql.NullString        `json:"cost_usd"`
+	StorageKey        sql.NullString        `json:"storage_key"`
+	FeedbackSignal    sql.NullString        `json:"feedback_signal"`
+	FeedbackScore     sql.NullString        `json:"feedback_score"`
+	FeedbackSource    sql.NullString        `json:"feedback_source"`
+	FeedbackData      pqtype.NullRawMessage `json:"feedback_data"`
+	FeedbackUpdatedAt sql.NullTime          `json:"feedback_updated_at"`
+	TraceID           sql.NullString        `json:"trace_id"`
+	SpanID            sql.NullString        `json:"span_id"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt         time.Time             `json:"created_at"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+}
+
+type Meeting struct {
+	ID               uuid.UUID             `json:"id"`
+	UserID           string                `json:"user_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Title            string                `json:"title"`
+	Status           string                `json:"status"`
+	Platform         string                `json:"platform"`
+	RealtimeProvider string                `json:"realtime_provider"`
+	RefineProvider   string                `json:"refine_provider"`
+	Language         string                `json:"language"`
+	StartedAt        time.Time             `json:"started_at"`
+	EndedAt          sql.NullTime          `json:"ended_at"`
+	DurationMs       sql.NullInt32         `json:"duration_ms"`
+	AudioFileID      sql.NullString        `json:"audio_file_id"`
+	LocalAudioPath   sql.NullString        `json:"local_audio_path"`
+	Visibility       string                `json:"visibility"`
+	AccessedAt       time.Time             `json:"accessed_at"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	Error            pqtype.NullRawMessage `json:"error"`
+}
+
+type MeetingMinute struct {
+	ID          uuid.UUID       `json:"id"`
+	MeetingID   uuid.UUID       `json:"meeting_id"`
+	Summary     sql.NullString  `json:"summary"`
+	Chapters    json.RawMessage `json:"chapters"`
+	Decisions   json.RawMessage `json:"decisions"`
+	ActionItems json.RawMessage `json:"action_items"`
+	Keywords    json.RawMessage `json:"keywords"`
+	DocumentID  sql.NullString  `json:"document_id"`
+	Model       sql.NullString  `json:"model"`
+	AccessedAt  time.Time       `json:"accessed_at"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+type MeetingSegment struct {
+	ID         uuid.UUID     `json:"id"`
+	MeetingID  uuid.UUID     `json:"meeting_id"`
+	SpeakerID  uuid.NullUUID `json:"speaker_id"`
+	Source     string        `json:"source"`
+	Seq        int32         `json:"seq"`
+	StartMs    int32         `json:"start_ms"`
+	EndMs      int32         `json:"end_ms"`
+	Text       string        `json:"text"`
+	AccessedAt time.Time     `json:"accessed_at"`
+	CreatedAt  time.Time     `json:"created_at"`
+	UpdatedAt  time.Time     `json:"updated_at"`
+}
+
+type MeetingSpeaker struct {
+	ID          uuid.UUID      `json:"id"`
+	MeetingID   uuid.UUID      `json:"meeting_id"`
+	Label       string         `json:"label"`
+	DisplayName sql.NullString `json:"display_name"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type Message struct {
+	ID             string                `json:"id"`
+	Role           string                `json:"role"`
+	Content        sql.NullString        `json:"content"`
+	Model          sql.NullString        `json:"model"`
+	Provider       sql.NullString        `json:"provider"`
+	Favorite       sql.NullBool          `json:"favorite"`
+	Error          pqtype.NullRawMessage `json:"error"`
+	Tools          pqtype.NullRawMessage `json:"tools"`
+	TraceID        sql.NullString        `json:"trace_id"`
+	ObservationID  sql.NullString        `json:"observation_id"`
+	UserID         string                `json:"user_id"`
+	SessionID      sql.NullString        `json:"session_id"`
+	TopicID        sql.NullString        `json:"topic_id"`
+	ParentID       sql.NullString        `json:"parent_id"`
+	QuotaID        sql.NullString        `json:"quota_id"`
+	AgentID        sql.NullString        `json:"agent_id"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	ClientID       sql.NullString        `json:"client_id"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	ThreadID       sql.NullString        `json:"thread_id"`
+	Reasoning      pqtype.NullRawMessage `json:"reasoning"`
+	Search         pqtype.NullRawMessage `json:"search"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	GroupID        sql.NullString        `json:"group_id"`
+	TargetID       sql.NullString        `json:"target_id"`
+	MessageGroupID sql.NullString        `json:"message_group_id"`
+	EditorData     pqtype.NullRawMessage `json:"editor_data"`
+	Summary        sql.NullString        `json:"summary"`
+	Usage          pqtype.NullRawMessage `json:"usage"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	DeletedAt      sql.NullTime          `json:"deleted_at"`
+	IsDeleted      sql.NullBool          `json:"is_deleted"`
+}
+
+type MessageChunk struct {
+	MessageID   string         `json:"message_id"`
+	ChunkID     uuid.UUID      `json:"chunk_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type MessageGroup struct {
+	ID              string                `json:"id"`
+	TopicID         sql.NullString        `json:"topic_id"`
+	UserID          string                `json:"user_id"`
+	ParentGroupID   sql.NullString        `json:"parent_group_id"`
+	ParentMessageID sql.NullString        `json:"parent_message_id"`
+	Title           sql.NullString        `json:"title"`
+	Description     sql.NullString        `json:"description"`
+	ClientID        sql.NullString        `json:"client_id"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	Type            sql.NullString        `json:"type"`
+	Content         sql.NullString        `json:"content"`
+	EditorData      pqtype.NullRawMessage `json:"editor_data"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+}
+
+type MessagePlugin struct {
+	ID           string                `json:"id"`
+	ToolCallID   sql.NullString        `json:"tool_call_id"`
+	Type         sql.NullString        `json:"type"`
+	ApiName      sql.NullString        `json:"api_name"`
+	Arguments    sql.NullString        `json:"arguments"`
+	Identifier   sql.NullString        `json:"identifier"`
+	State        pqtype.NullRawMessage `json:"state"`
+	Error        pqtype.NullRawMessage `json:"error"`
+	UserID       string                `json:"user_id"`
+	ClientID     sql.NullString        `json:"client_id"`
+	Intervention pqtype.NullRawMessage `json:"intervention"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+}
+
+type MessageQuery struct {
+	ID           uuid.UUID      `json:"id"`
+	MessageID    string         `json:"message_id"`
+	RewriteQuery sql.NullString `json:"rewrite_query"`
+	UserQuery    sql.NullString `json:"user_query"`
+	EmbeddingsID uuid.NullUUID  `json:"embeddings_id"`
+	UserID       string         `json:"user_id"`
+	ClientID     sql.NullString `json:"client_id"`
+	WorkspaceID  sql.NullString `json:"workspace_id"`
+}
+
+type MessageQueryChunk struct {
+	ID          string         `json:"id"`
+	QueryID     uuid.UUID      `json:"query_id"`
+	ChunkID     uuid.UUID      `json:"chunk_id"`
+	Similarity  sql.NullString `json:"similarity"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type MessageTranslate struct {
+	ID          string         `json:"id"`
+	Content     sql.NullString `json:"content"`
+	From        sql.NullString `json:"from"`
+	To          sql.NullString `json:"to"`
+	UserID      string         `json:"user_id"`
+	ClientID    sql.NullString `json:"client_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type MessageTt struct {
+	ID          string         `json:"id"`
+	ContentMd5  sql.NullString `json:"content_md5"`
+	FileID      sql.NullString `json:"file_id"`
+	Voice       sql.NullString `json:"voice"`
+	UserID      string         `json:"user_id"`
+	ClientID    sql.NullString `json:"client_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type MessagesFile struct {
+	FileID      string         `json:"file_id"`
+	MessageID   string         `json:"message_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type MessengerAccountLink struct {
+	ID               uuid.UUID      `json:"id"`
+	UserID           string         `json:"user_id"`
+	Platform         string         `json:"platform"`
+	TenantID         string         `json:"tenant_id"`
+	PlatformUserID   string         `json:"platform_user_id"`
+	PlatformUsername sql.NullString `json:"platform_username"`
+	ActiveAgentID    sql.NullString `json:"active_agent_id"`
+	AccessedAt       time.Time      `json:"accessed_at"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+	WorkspaceID      sql.NullString `json:"workspace_id"`
+	ApplicationID    sql.NullString `json:"application_id"`
+	Credentials      sql.NullString `json:"credentials"`
+}
+
+type MessengerInstallation struct {
+	ID                        uuid.UUID       `json:"id"`
+	Platform                  string          `json:"platform"`
+	TenantID                  string          `json:"tenant_id"`
+	ApplicationID             string          `json:"application_id"`
+	AccountID                 sql.NullString  `json:"account_id"`
+	Credentials               string          `json:"credentials"`
+	Metadata                  json.RawMessage `json:"metadata"`
+	TokenExpiresAt            sql.NullTime    `json:"token_expires_at"`
+	InstalledByUserID         sql.NullString  `json:"installed_by_user_id"`
+	InstalledByPlatformUserID sql.NullString  `json:"installed_by_platform_user_id"`
+	RevokedAt                 sql.NullTime    `json:"revoked_at"`
+	AccessedAt                time.Time       `json:"accessed_at"`
+	CreatedAt                 time.Time       `json:"created_at"`
+	UpdatedAt                 time.Time       `json:"updated_at"`
+}
+
+type Metric struct {
+	ID          string                `json:"id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	SubjectType string                `json:"subject_type"`
+	SubjectID   string                `json:"subject_id"`
+	Key         string                `json:"key"`
+	Title       sql.NullString        `json:"title"`
+	Kind        string                `json:"kind"`
+	Unit        sql.NullString        `json:"unit"`
+	Config      pqtype.NullRawMessage `json:"config"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	DeletedAt   sql.NullTime          `json:"deleted_at"`
+	IsDeleted   sql.NullBool          `json:"is_deleted"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type MetricPoint struct {
+	ID          uuid.UUID             `json:"id"`
+	MetricID    string                `json:"metric_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Value       string                `json:"value"`
+	ObservedAt  time.Time             `json:"observed_at"`
+	ActorType   string                `json:"actor_type"`
+	ActorID     sql.NullString        `json:"actor_id"`
+	OperationID sql.NullString        `json:"operation_id"`
+	SourceType  string                `json:"source_type"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt   time.Time             `json:"created_at"`
+}
+
+type NextauthAccount struct {
+	AccessToken       sql.NullString `json:"access_token"`
+	ExpiresAt         sql.NullInt32  `json:"expires_at"`
+	IDToken           sql.NullString `json:"id_token"`
+	Provider          string         `json:"provider"`
+	ProviderAccountId string         `json:"providerAccountId"`
+	RefreshToken      sql.NullString `json:"refresh_token"`
+	Scope             sql.NullString `json:"scope"`
+	SessionState      sql.NullString `json:"session_state"`
+	TokenType         sql.NullString `json:"token_type"`
+	Type              string         `json:"type"`
+	UserID            string         `json:"user_id"`
+}
+
+type NextauthAuthenticator struct {
+	Counter              int32          `json:"counter"`
+	CredentialBackedUp   bool           `json:"credentialBackedUp"`
+	CredentialDeviceType string         `json:"credentialDeviceType"`
+	CredentialID         string         `json:"credentialID"`
+	CredentialPublicKey  string         `json:"credentialPublicKey"`
+	ProviderAccountId    string         `json:"providerAccountId"`
+	Transports           sql.NullString `json:"transports"`
+	UserID               string         `json:"user_id"`
+}
+
+type NextauthSession struct {
+	Expires      time.Time `json:"expires"`
+	SessionToken string    `json:"sessionToken"`
+	UserID       string    `json:"user_id"`
+}
+
+type NextauthVerificationtoken struct {
+	Expires    time.Time `json:"expires"`
+	Identifier string    `json:"identifier"`
+	Token      string    `json:"token"`
+}
+
+type Notification struct {
+	ID          uuid.UUID             `json:"id"`
+	UserID      string                `json:"user_id"`
+	Category    string                `json:"category"`
+	Type        string                `json:"type"`
+	Title       string                `json:"title"`
+	Content     string                `json:"content"`
+	DedupeKey   sql.NullString        `json:"dedupe_key"`
+	ActionUrl   sql.NullString        `json:"action_url"`
+	IsRead      bool                  `json:"is_read"`
+	IsArchived  bool                  `json:"is_archived"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Context     sql.NullString        `json:"context"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+}
+
+type NotificationDelivery struct {
+	ID                uuid.UUID      `json:"id"`
+	NotificationID    uuid.UUID      `json:"notification_id"`
+	Channel           string         `json:"channel"`
+	Status            string         `json:"status"`
+	ProviderMessageID sql.NullString `json:"provider_message_id"`
+	FailedReason      sql.NullString `json:"failed_reason"`
+	SentAt            sql.NullTime   `json:"sent_at"`
+	CreatedAt         time.Time      `json:"created_at"`
+}
+
+type OauthHandoff struct {
+	ID         string          `json:"id"`
+	Client     string          `json:"client"`
+	Payload    json.RawMessage `json:"payload"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcAccessToken struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	ConsumedAt sql.NullTime    `json:"consumed_at"`
+	UserID     string          `json:"user_id"`
+	ClientID   string          `json:"client_id"`
+	GrantID    sql.NullString  `json:"grant_id"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcAuthorizationCode struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	ConsumedAt sql.NullTime    `json:"consumed_at"`
+	UserID     string          `json:"user_id"`
+	ClientID   string          `json:"client_id"`
+	GrantID    sql.NullString  `json:"grant_id"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcClient struct {
+	ID                      string         `json:"id"`
+	Name                    string         `json:"name"`
+	Description             sql.NullString `json:"description"`
+	ClientSecret            sql.NullString `json:"client_secret"`
+	RedirectUris            []string       `json:"redirect_uris"`
+	Grants                  []string       `json:"grants"`
+	ResponseTypes           []string       `json:"response_types"`
+	Scopes                  []string       `json:"scopes"`
+	TokenEndpointAuthMethod sql.NullString `json:"token_endpoint_auth_method"`
+	ApplicationType         sql.NullString `json:"application_type"`
+	ClientUri               sql.NullString `json:"client_uri"`
+	LogoUri                 sql.NullString `json:"logo_uri"`
+	PolicyUri               sql.NullString `json:"policy_uri"`
+	TosUri                  sql.NullString `json:"tos_uri"`
+	IsFirstParty            sql.NullBool   `json:"is_first_party"`
+	AccessedAt              time.Time      `json:"accessed_at"`
+	CreatedAt               time.Time      `json:"created_at"`
+	UpdatedAt               time.Time      `json:"updated_at"`
+	UserID                  sql.NullString `json:"user_id"`
+	WorkspaceID             sql.NullString `json:"workspace_id"`
+	Enabled                 sql.NullBool   `json:"enabled"`
+	LastUsedAt              sql.NullTime   `json:"last_used_at"`
+}
+
+type OidcConsent struct {
+	UserID     string       `json:"user_id"`
+	ClientID   string       `json:"client_id"`
+	Scopes     []string     `json:"scopes"`
+	ExpiresAt  sql.NullTime `json:"expires_at"`
+	AccessedAt time.Time    `json:"accessed_at"`
+	CreatedAt  time.Time    `json:"created_at"`
+	UpdatedAt  time.Time    `json:"updated_at"`
+}
+
+type OidcDeviceCode struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	ConsumedAt sql.NullTime    `json:"consumed_at"`
+	UserID     sql.NullString  `json:"user_id"`
+	ClientID   string          `json:"client_id"`
+	GrantID    sql.NullString  `json:"grant_id"`
+	UserCode   sql.NullString  `json:"user_code"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcGrant struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	ConsumedAt sql.NullTime    `json:"consumed_at"`
+	UserID     string          `json:"user_id"`
+	ClientID   string          `json:"client_id"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcInteraction struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcRefreshToken struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	ConsumedAt sql.NullTime    `json:"consumed_at"`
+	UserID     string          `json:"user_id"`
+	ClientID   string          `json:"client_id"`
+	GrantID    sql.NullString  `json:"grant_id"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type OidcSession struct {
+	ID         string          `json:"id"`
+	Data       json.RawMessage `json:"data"`
+	ExpiresAt  time.Time       `json:"expires_at"`
+	UserID     string          `json:"user_id"`
+	AccessedAt time.Time       `json:"accessed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+type Passkey struct {
+	Aaguid       sql.NullString `json:"aaguid"`
+	BackedUp     sql.NullBool   `json:"backedUp"`
+	Counter      sql.NullInt32  `json:"counter"`
+	CreatedAt    sql.NullTime   `json:"createdAt"`
+	CredentialID string         `json:"credentialID"`
+	DeviceType   sql.NullString `json:"deviceType"`
+	ID           string         `json:"id"`
+	Name         sql.NullString `json:"name"`
+	PublicKey    string         `json:"publicKey"`
+	Transports   sql.NullString `json:"transports"`
+	UserId       string         `json:"userId"`
+}
+
+type Project struct {
+	ID                 string         `json:"id"`
+	Slug               sql.NullString `json:"slug"`
+	Name               string         `json:"name"`
+	Description        sql.NullString `json:"description"`
+	Avatar             sql.NullString `json:"avatar"`
+	Status             string         `json:"status"`
+	UserID             string         `json:"user_id"`
+	WorkspaceID        sql.NullString `json:"workspace_id"`
+	Visibility         string         `json:"visibility"`
+	CompletedReviewID  uuid.NullUUID  `json:"completed_review_id"`
+	StartedAt          sql.NullTime   `json:"started_at"`
+	CompletedAt        sql.NullTime   `json:"completed_at"`
+	ArchivedAt         sql.NullTime   `json:"archived_at"`
+	AccessedAt         time.Time      `json:"accessed_at"`
+	CreatedAt          time.Time      `json:"created_at"`
+	UpdatedAt          time.Time      `json:"updated_at"`
+	Identifier         sql.NullString `json:"identifier"`
+	CoordinatorAgentID sql.NullString `json:"coordinator_agent_id"`
+	DeletedAt          sql.NullTime   `json:"deleted_at"`
+	IsDeleted          sql.NullBool   `json:"is_deleted"`
+	SortOrder          sql.NullInt32  `json:"sort_order"`
+}
+
+type ProjectAgent struct {
+	ID             uuid.UUID      `json:"id"`
+	ProjectID      string         `json:"project_id"`
+	AgentID        string         `json:"agent_id"`
+	AddedByUserID  sql.NullString `json:"added_by_user_id"`
+	WorkspaceID    sql.NullString `json:"workspace_id"`
+	Role           sql.NullString `json:"role"`
+	Responsibility sql.NullString `json:"responsibility"`
+	Enabled        bool           `json:"enabled"`
+	SortOrder      int32          `json:"sort_order"`
+	AccessedAt     time.Time      `json:"accessed_at"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+type ProjectChatGroup struct {
+	ID             uuid.UUID      `json:"id"`
+	ProjectID      string         `json:"project_id"`
+	ChatGroupID    string         `json:"chat_group_id"`
+	AddedByUserID  sql.NullString `json:"added_by_user_id"`
+	WorkspaceID    sql.NullString `json:"workspace_id"`
+	Role           sql.NullString `json:"role"`
+	Responsibility sql.NullString `json:"responsibility"`
+	Enabled        bool           `json:"enabled"`
+	SortOrder      int32          `json:"sort_order"`
+	AccessedAt     time.Time      `json:"accessed_at"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+type ProjectCompletionReview struct {
+	ID             uuid.UUID      `json:"id"`
+	ProjectID      string         `json:"project_id"`
+	ReviewerUserID sql.NullString `json:"reviewer_user_id"`
+	WorkspaceID    sql.NullString `json:"workspace_id"`
+	Round          int32          `json:"round"`
+	Decision       string         `json:"decision"`
+	Comment        sql.NullString `json:"comment"`
+	AccessedAt     time.Time      `json:"accessed_at"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+type ProjectEnvironment struct {
+	ID                uuid.UUID      `json:"id"`
+	ProjectID         string         `json:"project_id"`
+	EnvironmentID     uuid.UUID      `json:"environment_id"`
+	WorkspaceID       sql.NullString `json:"workspace_id"`
+	AddedByUserID     sql.NullString `json:"added_by_user_id"`
+	DefaultInstanceID uuid.NullUUID  `json:"default_instance_id"`
+	Enabled           bool           `json:"enabled"`
+	IsDefault         bool           `json:"is_default"`
+	SortOrder         int32          `json:"sort_order"`
+	AccessedAt        time.Time      `json:"accessed_at"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+}
+
+type ProjectKnowledgeBasis struct {
+	ID              uuid.UUID      `json:"id"`
+	ProjectID       string         `json:"project_id"`
+	KnowledgeBaseID string         `json:"knowledge_base_id"`
+	AddedByUserID   sql.NullString `json:"added_by_user_id"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+	Enabled         bool           `json:"enabled"`
+	SortOrder       int32          `json:"sort_order"`
+	AccessedAt      time.Time      `json:"accessed_at"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+}
+
+type ProjectMember struct {
+	ID            uuid.UUID      `json:"id"`
+	ProjectID     string         `json:"project_id"`
+	WorkspaceID   string         `json:"workspace_id"`
+	UserID        string         `json:"user_id"`
+	AddedByUserID sql.NullString `json:"added_by_user_id"`
+	Role          string         `json:"role"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type ProjectSite struct {
+	ID              string         `json:"id"`
+	ProjectID       string         `json:"project_id"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+	CreatedByUserID sql.NullString `json:"created_by_user_id"`
+	Name            string         `json:"name"`
+	Origins         []string       `json:"origins"`
+	AcceptanceID    uuid.NullUUID  `json:"acceptance_id"`
+	AccessedAt      time.Time      `json:"accessed_at"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	LastSeenAt      sql.NullTime   `json:"last_seen_at"`
+}
+
+type ProjectWork struct {
+	ID            uuid.UUID      `json:"id"`
+	ProjectID     string         `json:"project_id"`
+	WorkID        string         `json:"work_id"`
+	AddedByUserID sql.NullString `json:"added_by_user_id"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+	SortOrder     int32          `json:"sort_order"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type ProjectWorkingDirectory struct {
+	ID            uuid.UUID      `json:"id"`
+	ProjectID     string         `json:"project_id"`
+	DeviceID      uuid.NullUUID  `json:"device_id"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+	AddedByUserID sql.NullString `json:"added_by_user_id"`
+	Path          string         `json:"path"`
+	Name          string         `json:"name"`
+	Permission    string         `json:"permission"`
+	IsPrimary     bool           `json:"is_primary"`
+	SortOrder     int32          `json:"sort_order"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type PushLiveActivity struct {
+	ID              uuid.UUID `json:"id"`
+	UserID          string    `json:"user_id"`
+	DeviceID        string    `json:"device_id"`
+	ActivityKey     string    `json:"activity_key"`
+	OperationID     string    `json:"operation_id"`
+	ActivityID      string    `json:"activity_id"`
+	PushToken       string    `json:"push_token"`
+	ApnsEnvironment string    `json:"apns_environment"`
+	CreatedAt       time.Time `json:"created_at"`
+	LastSeenAt      time.Time `json:"last_seen_at"`
+}
+
+type PushToken struct {
+	ID                           uuid.UUID      `json:"id"`
+	UserID                       string         `json:"user_id"`
+	ExpoToken                    string         `json:"expo_token"`
+	DeviceID                     string         `json:"device_id"`
+	Platform                     string         `json:"platform"`
+	AppVersion                   sql.NullString `json:"app_version"`
+	Locale                       sql.NullString `json:"locale"`
+	CreatedAt                    time.Time      `json:"created_at"`
+	LastSeenAt                   time.Time      `json:"last_seen_at"`
+	ApnsEnvironment              sql.NullString `json:"apns_environment"`
+	LiveActivityPushToStartToken sql.NullString `json:"live_activity_push_to_start_token"`
+	App                          string         `json:"app"`
+}
+
+type RagEvalDataset struct {
+	Description     sql.NullString `json:"description"`
+	Name            string         `json:"name"`
+	KnowledgeBaseID sql.NullString `json:"knowledge_base_id"`
+	UserID          sql.NullString `json:"user_id"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	CreatedAt       time.Time      `json:"created_at"`
+	AccessedAt      time.Time      `json:"accessed_at"`
+	ID              string         `json:"id"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+}
+
+type RagEvalDatasetRecord struct {
+	DatasetID      string                `json:"dataset_id"`
+	Ideal          sql.NullString        `json:"ideal"`
+	Question       sql.NullString        `json:"question"`
+	ReferenceFiles []string              `json:"reference_files"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	UserID         sql.NullString        `json:"user_id"`
+	CreatedAt      time.Time             `json:"created_at"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	ID             string                `json:"id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+}
+
+type RagEvalEvaluation struct {
+	Name            string                `json:"name"`
+	Description     sql.NullString        `json:"description"`
+	EvalRecordsUrl  sql.NullString        `json:"eval_records_url"`
+	Status          sql.NullString        `json:"status"`
+	Error           pqtype.NullRawMessage `json:"error"`
+	DatasetID       string                `json:"dataset_id"`
+	KnowledgeBaseID sql.NullString        `json:"knowledge_base_id"`
+	LanguageModel   sql.NullString        `json:"language_model"`
+	EmbeddingModel  sql.NullString        `json:"embedding_model"`
+	UserID          sql.NullString        `json:"user_id"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	ID              string                `json:"id"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+}
+
+type RagEvalEvaluationRecord struct {
+	Question            string                `json:"question"`
+	Answer              sql.NullString        `json:"answer"`
+	Context             []string              `json:"context"`
+	Ideal               sql.NullString        `json:"ideal"`
+	Status              sql.NullString        `json:"status"`
+	Error               pqtype.NullRawMessage `json:"error"`
+	LanguageModel       sql.NullString        `json:"language_model"`
+	EmbeddingModel      sql.NullString        `json:"embedding_model"`
+	QuestionEmbeddingID uuid.NullUUID         `json:"question_embedding_id"`
+	Duration            sql.NullInt32         `json:"duration"`
+	DatasetRecordID     string                `json:"dataset_record_id"`
+	EvaluationID        string                `json:"evaluation_id"`
+	UserID              sql.NullString        `json:"user_id"`
+	CreatedAt           time.Time             `json:"created_at"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	ID                  string                `json:"id"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+}
+
+type RbacPermission struct {
+	Code        string         `json:"code"`
+	Name        string         `json:"name"`
+	Description sql.NullString `json:"description"`
+	Category    string         `json:"category"`
+	IsActive    bool           `json:"is_active"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	ID          string         `json:"id"`
+}
+
+type RbacRole struct {
+	Name        string                `json:"name"`
+	DisplayName string                `json:"display_name"`
+	Description sql.NullString        `json:"description"`
+	IsSystem    bool                  `json:"is_system"`
+	IsActive    bool                  `json:"is_active"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	ID          string                `json:"id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type RbacRolePermission struct {
+	RoleID       string    `json:"role_id"`
+	PermissionID string    `json:"permission_id"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type RbacUserRole struct {
+	UserID      string         `json:"user_id"`
+	RoleID      string         `json:"role_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	ExpiresAt   sql.NullTime   `json:"expires_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	ID          uuid.UUID      `json:"id"`
+}
+
+type ResourcePermission struct {
+	ID           uuid.UUID      `json:"id"`
+	ResourceType string         `json:"resource_type"`
+	ResourceID   string         `json:"resource_id"`
+	WorkspaceID  string         `json:"workspace_id"`
+	AccessLevel  string         `json:"access_level"`
+	CreatedBy    sql.NullString `json:"created_by"`
+	AccessedAt   time.Time      `json:"accessed_at"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	UserID       sql.NullString `json:"user_id"`
+}
+
+type ResourceTransferRequest struct {
+	ID              uuid.UUID             `json:"id"`
+	ResourceType    string                `json:"resource_type"`
+	ResourceID      string                `json:"resource_id"`
+	WorkspaceID     string                `json:"workspace_id"`
+	InitiatorID     sql.NullString        `json:"initiator_id"`
+	RecipientID     sql.NullString        `json:"recipient_id"`
+	PreviousOwnerID sql.NullString        `json:"previous_owner_id"`
+	Status          string                `json:"status"`
+	Options         pqtype.NullRawMessage `json:"options"`
+	ExpiresAt       time.Time             `json:"expires_at"`
+	ResolvedAt      sql.NullTime          `json:"resolved_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+}
+
+type ScmChangeRequest struct {
+	ID                  string                `json:"id"`
+	UserID              string                `json:"user_id"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+	Provider            string                `json:"provider"`
+	RepoFullName        string                `json:"repo_full_name"`
+	RepoExternalID      sql.NullString        `json:"repo_external_id"`
+	Number              int32                 `json:"number"`
+	ExternalID          sql.NullString        `json:"external_id"`
+	Url                 string                `json:"url"`
+	Title               sql.NullString        `json:"title"`
+	AuthorExternalID    sql.NullString        `json:"author_external_id"`
+	AuthorExternalLogin sql.NullString        `json:"author_external_login"`
+	HeadRef             sql.NullString        `json:"head_ref"`
+	HeadSha             sql.NullString        `json:"head_sha"`
+	BaseRef             sql.NullString        `json:"base_ref"`
+	IsDraft             bool                  `json:"is_draft"`
+	State               string                `json:"state"`
+	MergedAt            sql.NullTime          `json:"merged_at"`
+	ClosedAt            sql.NullTime          `json:"closed_at"`
+	MergedByExternalID  sql.NullString        `json:"merged_by_external_id"`
+	CiStatus            sql.NullString        `json:"ci_status"`
+	CiHeadSha           sql.NullString        `json:"ci_head_sha"`
+	Checks              pqtype.NullRawMessage `json:"checks"`
+	ReviewDecision      sql.NullString        `json:"review_decision"`
+	MergeStateStatus    sql.NullString        `json:"merge_state_status"`
+	InstallationID      uuid.NullUUID         `json:"installation_id"`
+	AcceptanceID        uuid.NullUUID         `json:"acceptance_id"`
+	WorkID              sql.NullString        `json:"work_id"`
+	TopicID             sql.NullString        `json:"topic_id"`
+	TaskID              sql.NullString        `json:"task_id"`
+	WakeCount           int32                 `json:"wake_count"`
+	LastWakeAt          sql.NullTime          `json:"last_wake_at"`
+	LastEventAt         sql.NullTime          `json:"last_event_at"`
+	LastEventKind       sql.NullString        `json:"last_event_kind"`
+	Metadata            json.RawMessage       `json:"metadata"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+}
+
+type ScmIdentity struct {
+	ID             uuid.UUID       `json:"id"`
+	UserID         string          `json:"user_id"`
+	Provider       string          `json:"provider"`
+	ExternalUserID string          `json:"external_user_id"`
+	ExternalLogin  string          `json:"external_login"`
+	Credentials    sql.NullString  `json:"credentials"`
+	TokenExpiresAt sql.NullTime    `json:"token_expires_at"`
+	Metadata       json.RawMessage `json:"metadata"`
+	AccessedAt     time.Time       `json:"accessed_at"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
+type ScmInstallation struct {
+	ID                        uuid.UUID       `json:"id"`
+	UserID                    string          `json:"user_id"`
+	WorkspaceID               sql.NullString  `json:"workspace_id"`
+	Provider                  string          `json:"provider"`
+	InstallationID            string          `json:"installation_id"`
+	AccountLogin              string          `json:"account_login"`
+	AccountExternalID         string          `json:"account_external_id"`
+	AccountType               string          `json:"account_type"`
+	RepositorySelection       string          `json:"repository_selection"`
+	Repositories              json.RawMessage `json:"repositories"`
+	InstalledByExternalUserID sql.NullString  `json:"installed_by_external_user_id"`
+	InstalledByExternalLogin  sql.NullString  `json:"installed_by_external_login"`
+	SuspendedAt               sql.NullTime    `json:"suspended_at"`
+	RevokedAt                 sql.NullTime    `json:"revoked_at"`
+	Metadata                  json.RawMessage `json:"metadata"`
+	AccessedAt                time.Time       `json:"accessed_at"`
+	CreatedAt                 time.Time       `json:"created_at"`
+	UpdatedAt                 time.Time       `json:"updated_at"`
+}
+
+type ScmWebhookDelivery struct {
+	ID             uuid.UUID      `json:"id"`
+	Provider       string         `json:"provider"`
+	DeliveryID     string         `json:"delivery_id"`
+	Event          string         `json:"event"`
+	Action         sql.NullString `json:"action"`
+	InstallationID sql.NullString `json:"installation_id"`
+	RepoFullName   sql.NullString `json:"repo_full_name"`
+	Number         sql.NullInt32  `json:"number"`
+	Status         string         `json:"status"`
+	Error          sql.NullString `json:"error"`
+	ReceivedAt     time.Time      `json:"received_at"`
+	ProcessedAt    sql.NullTime   `json:"processed_at"`
+}
+
+type Session struct {
+	ID              string         `json:"id"`
+	Slug            string         `json:"slug"`
+	Title           sql.NullString `json:"title"`
+	Description     sql.NullString `json:"description"`
+	Avatar          sql.NullString `json:"avatar"`
+	BackgroundColor sql.NullString `json:"background_color"`
+	Type            sql.NullString `json:"type"`
+	UserID          string         `json:"user_id"`
+	GroupID         sql.NullString `json:"group_id"`
+	Pinned          sql.NullBool   `json:"pinned"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	ClientID        sql.NullString `json:"client_id"`
+	AccessedAt      time.Time      `json:"accessed_at"`
+	WorkspaceID     sql.NullString `json:"workspace_id"`
+}
+
+type SessionGroup struct {
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Sort        sql.NullInt32  `json:"sort"`
+	UserID      string         `json:"user_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	ClientID    sql.NullString `json:"client_id"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Visibility  string         `json:"visibility"`
+	DeletedAt   sql.NullTime   `json:"deleted_at"`
+	IsDeleted   sql.NullBool   `json:"is_deleted"`
+}
+
+type Signal struct {
+	ID              uuid.UUID       `json:"id"`
+	UserID          string          `json:"user_id"`
+	WorkspaceID     sql.NullString  `json:"workspace_id"`
+	Source          string          `json:"source"`
+	Type            string          `json:"type"`
+	ExternalID      string          `json:"external_id"`
+	AccountID       uuid.NullUUID   `json:"account_id"`
+	AgentID         sql.NullString  `json:"agent_id"`
+	Payload         json.RawMessage `json:"payload"`
+	Status          string          `json:"status"`
+	Attempts        int32           `json:"attempts"`
+	Error           sql.NullString  `json:"error"`
+	OccurredAt      sql.NullTime    `json:"occurred_at"`
+	ProcessedAt     sql.NullTime    `json:"processed_at"`
+	AccessedAt      time.Time       `json:"accessed_at"`
+	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"`
+	ScopeKey        sql.NullString  `json:"scope_key"`
+	PayloadPurgedAt sql.NullTime    `json:"payload_purged_at"`
+	Metadata        json.RawMessage `json:"metadata"`
+}
+
+type SignalDecision struct {
+	ID              uuid.UUID       `json:"id"`
+	SignalID        uuid.UUID       `json:"signal_id"`
+	AgentID         sql.NullString  `json:"agent_id"`
+	UserID          string          `json:"user_id"`
+	WorkspaceID     sql.NullString  `json:"workspace_id"`
+	ScopeKey        string          `json:"scope_key"`
+	PipelineVersion string          `json:"pipeline_version"`
+	Outcome         string          `json:"outcome"`
+	FinalReason     sql.NullString  `json:"final_reason"`
+	ToTag           sql.NullString  `json:"to_tag"`
+	Verdicts        json.RawMessage `json:"verdicts"`
+	LlmTracingIds   json.RawMessage `json:"llm_tracing_ids"`
+	OperationID     sql.NullString  `json:"operation_id"`
+	TopicID         sql.NullString  `json:"topic_id"`
+	Metadata        json.RawMessage `json:"metadata"`
+	CreatedAt       time.Time       `json:"created_at"`
+}
+
+type SignalDecisionLabel struct {
+	ID         uuid.UUID       `json:"id"`
+	DecisionID uuid.UUID       `json:"decision_id"`
+	Source     string          `json:"source"`
+	Label      string          `json:"label"`
+	Confidence sql.NullFloat64 `json:"confidence"`
+	Actor      sql.NullString  `json:"actor"`
+	Metadata   json.RawMessage `json:"metadata"`
+	CreatedAt  time.Time       `json:"created_at"`
+}
+
+type SystemBotProvider struct {
+	ID             uuid.UUID       `json:"id"`
+	Platform       string          `json:"platform"`
+	Enabled        bool            `json:"enabled"`
+	Credentials    string          `json:"credentials"`
+	ApplicationID  sql.NullString  `json:"application_id"`
+	Settings       json.RawMessage `json:"settings"`
+	ConnectionMode sql.NullString  `json:"connection_mode"`
+	AccessedAt     time.Time       `json:"accessed_at"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
+type Task struct {
+	ID                string                `json:"id"`
+	Identifier        string                `json:"identifier"`
+	Seq               int32                 `json:"seq"`
+	CreatedByUserID   string                `json:"created_by_user_id"`
+	CreatedByAgentID  sql.NullString        `json:"created_by_agent_id"`
+	AssigneeUserID    sql.NullString        `json:"assignee_user_id"`
+	AssigneeAgentID   sql.NullString        `json:"assignee_agent_id"`
+	ParentTaskID      sql.NullString        `json:"parent_task_id"`
+	Name              sql.NullString        `json:"name"`
+	Description       sql.NullString        `json:"description"`
+	Instruction       string                `json:"instruction"`
+	Status            string                `json:"status"`
+	Priority          sql.NullInt32         `json:"priority"`
+	SortOrder         sql.NullInt32         `json:"sort_order"`
+	HeartbeatInterval sql.NullInt32         `json:"heartbeat_interval"`
+	HeartbeatTimeout  sql.NullInt32         `json:"heartbeat_timeout"`
+	LastHeartbeatAt   sql.NullTime          `json:"last_heartbeat_at"`
+	SchedulePattern   sql.NullString        `json:"schedule_pattern"`
+	ScheduleTimezone  sql.NullString        `json:"schedule_timezone"`
+	TotalTopics       sql.NullInt32         `json:"total_topics"`
+	MaxTopics         sql.NullInt32         `json:"max_topics"`
+	CurrentTopicID    sql.NullString        `json:"current_topic_id"`
+	Context           pqtype.NullRawMessage `json:"context"`
+	Config            pqtype.NullRawMessage `json:"config"`
+	Error             sql.NullString        `json:"error"`
+	StartedAt         sql.NullTime          `json:"started_at"`
+	CompletedAt       sql.NullTime          `json:"completed_at"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	AutomationMode    sql.NullString        `json:"automation_mode"`
+	EditorData        pqtype.NullRawMessage `json:"editor_data"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	Visibility        string                `json:"visibility"`
+	ProjectID         sql.NullString        `json:"project_id"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+	ArchivedAt        sql.NullTime          `json:"archived_at"`
+}
+
+type TaskActivity struct {
+	ID           uuid.UUID             `json:"id"`
+	TaskID       string                `json:"task_id"`
+	UserID       string                `json:"user_id"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+	ActorUserID  sql.NullString        `json:"actor_user_id"`
+	ActorAgentID sql.NullString        `json:"actor_agent_id"`
+	Type         string                `json:"type"`
+	Payload      pqtype.NullRawMessage `json:"payload"`
+	Visibility   string                `json:"visibility"`
+	CreatedAt    time.Time             `json:"created_at"`
+}
+
+type TaskComment struct {
+	ID            string                `json:"id"`
+	TaskID        string                `json:"task_id"`
+	UserID        string                `json:"user_id"`
+	AuthorUserID  sql.NullString        `json:"author_user_id"`
+	AuthorAgentID sql.NullString        `json:"author_agent_id"`
+	Content       string                `json:"content"`
+	EditorData    pqtype.NullRawMessage `json:"editor_data"`
+	BriefID       sql.NullString        `json:"brief_id"`
+	TopicID       sql.NullString        `json:"topic_id"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	Visibility    string                `json:"visibility"`
+}
+
+type TaskDependency struct {
+	ID          uuid.UUID             `json:"id"`
+	TaskID      string                `json:"task_id"`
+	DependsOnID string                `json:"depends_on_id"`
+	UserID      string                `json:"user_id"`
+	Type        string                `json:"type"`
+	Condition   pqtype.NullRawMessage `json:"condition"`
+	CreatedAt   time.Time             `json:"created_at"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Visibility  string                `json:"visibility"`
+}
+
+type TaskDocument struct {
+	ID          uuid.UUID      `json:"id"`
+	TaskID      string         `json:"task_id"`
+	DocumentID  string         `json:"document_id"`
+	UserID      string         `json:"user_id"`
+	PinnedBy    string         `json:"pinned_by"`
+	CreatedAt   time.Time      `json:"created_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Visibility  string         `json:"visibility"`
+}
+
+type TaskExternalLink struct {
+	ID                  uuid.UUID       `json:"id"`
+	TaskID              string          `json:"task_id"`
+	UserID              string          `json:"user_id"`
+	WorkspaceID         sql.NullString  `json:"workspace_id"`
+	Provider            string          `json:"provider"`
+	ExternalID          string          `json:"external_id"`
+	ExternalIdentifier  string          `json:"external_identifier"`
+	ExternalUrl         string          `json:"external_url"`
+	ExternalContainerID sql.NullString  `json:"external_container_id"`
+	ExternalUpdatedAt   sql.NullTime    `json:"external_updated_at"`
+	SyncedHash          string          `json:"synced_hash"`
+	LastSyncedAt        time.Time       `json:"last_synced_at"`
+	Metadata            json.RawMessage `json:"metadata"`
+	AccessedAt          time.Time       `json:"accessed_at"`
+	CreatedAt           time.Time       `json:"created_at"`
+	UpdatedAt           time.Time       `json:"updated_at"`
+}
+
+type TaskLabel struct {
+	ID          uuid.UUID      `json:"id"`
+	UserID      sql.NullString `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	ParentID    uuid.NullUUID  `json:"parent_id"`
+	IsGroup     bool           `json:"is_group"`
+	Name        string         `json:"name"`
+	Description sql.NullString `json:"description"`
+	Color       sql.NullString `json:"color"`
+	SortOrder   int32          `json:"sort_order"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type TaskLabelLink struct {
+	ID          uuid.UUID      `json:"id"`
+	TaskID      string         `json:"task_id"`
+	LabelID     uuid.UUID      `json:"label_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+}
+
+type TaskTopic struct {
+	ID              uuid.UUID             `json:"id"`
+	TaskID          string                `json:"task_id"`
+	TopicID         sql.NullString        `json:"topic_id"`
+	UserID          string                `json:"user_id"`
+	Seq             int32                 `json:"seq"`
+	OperationID     sql.NullString        `json:"operation_id"`
+	Status          string                `json:"status"`
+	Handoff         pqtype.NullRawMessage `json:"handoff"`
+	ReviewPassed    sql.NullInt32         `json:"review_passed"`
+	ReviewScore     sql.NullInt32         `json:"review_score"`
+	ReviewScores    pqtype.NullRawMessage `json:"review_scores"`
+	ReviewIteration sql.NullInt32         `json:"review_iteration"`
+	ReviewedAt      sql.NullTime          `json:"reviewed_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	Visibility      string                `json:"visibility"`
+	Trigger         sql.NullString        `json:"trigger"`
+}
+
+type Thread struct {
+	ID              string                `json:"id"`
+	Title           sql.NullString        `json:"title"`
+	Type            string                `json:"type"`
+	Status          sql.NullString        `json:"status"`
+	TopicID         string                `json:"topic_id"`
+	SourceMessageID sql.NullString        `json:"source_message_id"`
+	ParentThreadID  sql.NullString        `json:"parent_thread_id"`
+	UserID          string                `json:"user_id"`
+	LastActiveAt    sql.NullTime          `json:"last_active_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	ClientID        sql.NullString        `json:"client_id"`
+	Content         sql.NullString        `json:"content"`
+	EditorData      pqtype.NullRawMessage `json:"editor_data"`
+	AgentID         sql.NullString        `json:"agent_id"`
+	GroupID         sql.NullString        `json:"group_id"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	DeletedAt       sql.NullTime          `json:"deleted_at"`
+	IsDeleted       sql.NullBool          `json:"is_deleted"`
+}
+
+type Topic struct {
+	ID                        string                `json:"id"`
+	SessionID                 sql.NullString        `json:"session_id"`
+	UserID                    string                `json:"user_id"`
+	Favorite                  sql.NullBool          `json:"favorite"`
+	Title                     sql.NullString        `json:"title"`
+	CreatedAt                 time.Time             `json:"created_at"`
+	UpdatedAt                 time.Time             `json:"updated_at"`
+	ClientID                  sql.NullString        `json:"client_id"`
+	AccessedAt                time.Time             `json:"accessed_at"`
+	HistorySummary            sql.NullString        `json:"history_summary"`
+	Metadata                  pqtype.NullRawMessage `json:"metadata"`
+	GroupID                   sql.NullString        `json:"group_id"`
+	Content                   sql.NullString        `json:"content"`
+	EditorData                pqtype.NullRawMessage `json:"editor_data"`
+	AgentID                   sql.NullString        `json:"agent_id"`
+	Trigger                   sql.NullString        `json:"trigger"`
+	Mode                      sql.NullString        `json:"mode"`
+	Description               sql.NullString        `json:"description"`
+	Status                    sql.NullString        `json:"status"`
+	CompletedAt               sql.NullTime          `json:"completed_at"`
+	TotalCost                 sql.NullString        `json:"total_cost"`
+	TotalInputTokens          sql.NullInt64         `json:"total_input_tokens"`
+	TotalOutputTokens         sql.NullInt64         `json:"total_output_tokens"`
+	TotalTokens               sql.NullInt64         `json:"total_tokens"`
+	Cost                      pqtype.NullRawMessage `json:"cost"`
+	Usage                     pqtype.NullRawMessage `json:"usage"`
+	Model                     sql.NullString        `json:"model"`
+	Provider                  sql.NullString        `json:"provider"`
+	SenderID                  sql.NullString        `json:"sender_id"`
+	WorkspaceID               sql.NullString        `json:"workspace_id"`
+	DeletedAt                 sql.NullTime          `json:"deleted_at"`
+	IsDeleted                 sql.NullBool          `json:"is_deleted"`
+	ProjectID                 sql.NullString        `json:"project_id"`
+	ProjectWorkingDirectoryID uuid.NullUUID         `json:"project_working_directory_id"`
+	Visibility                sql.NullString        `json:"visibility"`
+}
+
+type TopicAnalysis struct {
+	ID                   uuid.UUID             `json:"id"`
+	TopicID              string                `json:"topic_id"`
+	UserID               string                `json:"user_id"`
+	WorkspaceID          sql.NullString        `json:"workspace_id"`
+	TaxonomyVersion      string                `json:"taxonomy_version"`
+	Category             string                `json:"category"`
+	SecondaryCategory    sql.NullString        `json:"secondary_category"`
+	Intent               sql.NullString        `json:"intent"`
+	Outcome              sql.NullString        `json:"outcome"`
+	Labels               pqtype.NullRawMessage `json:"labels"`
+	Metadata             pqtype.NullRawMessage `json:"metadata"`
+	Model                sql.NullString        `json:"model"`
+	Provider             sql.NullString        `json:"provider"`
+	TopicModel           sql.NullString        `json:"topic_model"`
+	TopicProvider        sql.NullString        `json:"topic_provider"`
+	TotalTokens          sql.NullInt64         `json:"total_tokens"`
+	TotalInputTokens     sql.NullInt64         `json:"total_input_tokens"`
+	TotalOutputTokens    sql.NullInt64         `json:"total_output_tokens"`
+	TotalCost            sql.NullString        `json:"total_cost"`
+	LlmCalls             sql.NullInt32         `json:"llm_calls"`
+	ToolCalls            sql.NullInt32         `json:"tool_calls"`
+	UserMessages         sql.NullInt32         `json:"user_messages"`
+	AssistantMessages    sql.NullInt32         `json:"assistant_messages"`
+	LastMessageID        sql.NullString        `json:"last_message_id"`
+	LastMessageUpdatedAt sql.NullTime          `json:"last_message_updated_at"`
+	AccessedAt           time.Time             `json:"accessed_at"`
+	CreatedAt            time.Time             `json:"created_at"`
+	UpdatedAt            time.Time             `json:"updated_at"`
+	Review               pqtype.NullRawMessage `json:"review"`
+}
+
+type TopicComment struct {
+	ID                  string                `json:"id"`
+	TopicID             string                `json:"topic_id"`
+	MessageID           sql.NullString        `json:"message_id"`
+	ParentCommentID     sql.NullString        `json:"parent_comment_id"`
+	AuthorUserID        sql.NullString        `json:"author_user_id"`
+	WorkspaceID         string                `json:"workspace_id"`
+	Content             string                `json:"content"`
+	EditorData          pqtype.NullRawMessage `json:"editor_data"`
+	ClientID            string                `json:"client_id"`
+	AnchorPreview       pqtype.NullRawMessage `json:"anchor_preview"`
+	DeletedAt           sql.NullTime          `json:"deleted_at"`
+	ModeratedAt         sql.NullTime          `json:"moderated_at"`
+	ModeratedByUserID   sql.NullString        `json:"moderated_by_user_id"`
+	ModerationExpiresAt sql.NullTime          `json:"moderation_expires_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+}
+
+type TopicCommentMention struct {
+	ID              uuid.UUID `json:"id"`
+	CommentID       string    `json:"comment_id"`
+	MentionedUserID string    `json:"mentioned_user_id"`
+	WorkspaceID     string    `json:"workspace_id"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+type TopicDocument struct {
+	DocumentID  string         `json:"document_id"`
+	TopicID     string         `json:"topic_id"`
+	UserID      string         `json:"user_id"`
+	CreatedAt   time.Time      `json:"created_at"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+}
+
+type TopicShare struct {
+	ID            string         `json:"id"`
+	TopicID       string         `json:"topic_id"`
+	UserID        string         `json:"user_id"`
+	Visibility    string         `json:"visibility"`
+	PageViewCount int32          `json:"page_view_count"`
+	AccessedAt    time.Time      `json:"accessed_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	WorkspaceID   sql.NullString `json:"workspace_id"`
+}
+
+type TrashItem struct {
+	ID              uuid.UUID             `json:"id"`
+	ResourceType    string                `json:"resource_type"`
+	ResourceID      string                `json:"resource_id"`
+	Title           sql.NullString        `json:"title"`
+	Meta            pqtype.NullRawMessage `json:"meta"`
+	RootID          uuid.NullUUID         `json:"root_id"`
+	UserID          string                `json:"user_id"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	DeletedByUserID sql.NullString        `json:"deleted_by_user_id"`
+	DeletedAt       time.Time             `json:"deleted_at"`
+	ExpiresAt       time.Time             `json:"expires_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	ProjectID       sql.NullString        `json:"project_id"`
+}
+
+type TwoFactor struct {
+	BackupCodes string `json:"backup_codes"`
+	ID          string `json:"id"`
+	Secret      string `json:"secret"`
+	UserID      string `json:"user_id"`
+}
+
+type UnstructuredChunk struct {
+	ID          uuid.UUID             `json:"id"`
+	Text        sql.NullString        `json:"text"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	Index       sql.NullInt32         `json:"index"`
+	Type        sql.NullString        `json:"type"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	ParentID    sql.NullString        `json:"parent_id"`
+	CompositeID uuid.NullUUID         `json:"composite_id"`
+	UserID      sql.NullString        `json:"user_id"`
+	FileID      sql.NullString        `json:"file_id"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	ClientID    sql.NullString        `json:"client_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+}
+
+type User struct {
+	ID                  string                `json:"id"`
+	Username            sql.NullString        `json:"username"`
+	Email               sql.NullString        `json:"email"`
+	Avatar              sql.NullString        `json:"avatar"`
+	Phone               sql.NullString        `json:"phone"`
+	FirstName           sql.NullString        `json:"first_name"`
+	LastName            sql.NullString        `json:"last_name"`
+	IsOnboarded         sql.NullBool          `json:"is_onboarded"`
+	ClerkCreatedAt      sql.NullTime          `json:"clerk_created_at"`
+	Preference          pqtype.NullRawMessage `json:"preference"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	FullName            sql.NullString        `json:"full_name"`
+	EmailVerifiedAt     sql.NullTime          `json:"email_verified_at"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	EmailVerified       bool                  `json:"email_verified"`
+	Role                sql.NullString        `json:"role"`
+	Banned              sql.NullBool          `json:"banned"`
+	BanReason           sql.NullString        `json:"ban_reason"`
+	BanExpires          sql.NullTime          `json:"ban_expires"`
+	TwoFactorEnabled    sql.NullBool          `json:"two_factor_enabled"`
+	PhoneNumberVerified sql.NullBool          `json:"phone_number_verified"`
+	NormalizedEmail     sql.NullString        `json:"normalized_email"`
+	LastActiveAt        time.Time             `json:"last_active_at"`
+	Interests           []string              `json:"interests"`
+	Onboarding          pqtype.NullRawMessage `json:"onboarding"`
+	AgentOnboarding     pqtype.NullRawMessage `json:"agent_onboarding"`
+}
+
+type UserConnector struct {
+	ID                uuid.UUID             `json:"id"`
+	UserID            string                `json:"user_id"`
+	Identifier        string                `json:"identifier"`
+	Name              string                `json:"name"`
+	SourceType        string                `json:"source_type"`
+	McpServerUrl      sql.NullString        `json:"mcp_server_url"`
+	McpConnectionType sql.NullString        `json:"mcp_connection_type"`
+	McpStdioConfig    pqtype.NullRawMessage `json:"mcp_stdio_config"`
+	Status            string                `json:"status"`
+	IsEnabled         bool                  `json:"is_enabled"`
+	OidcConfig        pqtype.NullRawMessage `json:"oidc_config"`
+	Credentials       sql.NullString        `json:"credentials"`
+	TokenExpiresAt    sql.NullTime          `json:"token_expires_at"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	AgentID           sql.NullString        `json:"agent_id"`
+	Visibility        string                `json:"visibility"`
+}
+
+type UserConnectorTool struct {
+	ID                 uuid.UUID             `json:"id"`
+	UserConnectorID    uuid.UUID             `json:"user_connector_id"`
+	UserID             string                `json:"user_id"`
+	ToolName           string                `json:"tool_name"`
+	DisplayName        sql.NullString        `json:"display_name"`
+	Description        sql.NullString        `json:"description"`
+	InputSchema        pqtype.NullRawMessage `json:"input_schema"`
+	OutputSchema       pqtype.NullRawMessage `json:"output_schema"`
+	CrudType           string                `json:"crud_type"`
+	RenderConfig       pqtype.NullRawMessage `json:"render_config"`
+	Permission         string                `json:"permission"`
+	IsWorkArtifact     bool                  `json:"is_work_artifact"`
+	WorkArtifactConfig pqtype.NullRawMessage `json:"work_artifact_config"`
+	LimitConfig        pqtype.NullRawMessage `json:"limit_config"`
+	Metadata           pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt         time.Time             `json:"accessed_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	WorkspaceID        sql.NullString        `json:"workspace_id"`
+}
+
+type UserContact struct {
+	ID            uuid.UUID             `json:"id"`
+	UserID        string                `json:"user_id"`
+	Type          string                `json:"type"`
+	ContactUserID sql.NullString        `json:"contact_user_id"`
+	AgentID       sql.NullString        `json:"agent_id"`
+	Remark        sql.NullString        `json:"remark"`
+	Description   sql.NullString        `json:"description"`
+	Phones        []string              `json:"phones"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+}
+
+type UserContactRequest struct {
+	ID          uuid.UUID             `json:"id"`
+	RequesterID string                `json:"requester_id"`
+	AddresseeID string                `json:"addressee_id"`
+	Message     sql.NullString        `json:"message"`
+	Status      string                `json:"status"`
+	RespondedAt sql.NullTime          `json:"responded_at"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Source      pqtype.NullRawMessage `json:"source"`
+}
+
+type UserContactTag struct {
+	ID         uuid.UUID      `json:"id"`
+	UserID     string         `json:"user_id"`
+	Name       string         `json:"name"`
+	Color      sql.NullString `json:"color"`
+	SortOrder  int32          `json:"sort_order"`
+	AccessedAt time.Time      `json:"accessed_at"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+}
+
+type UserContactTagAssignment struct {
+	ID         uuid.UUID `json:"id"`
+	TagID      uuid.UUID `json:"tag_id"`
+	ContactID  uuid.UUID `json:"contact_id"`
+	UserID     string    `json:"user_id"`
+	AccessedAt time.Time `json:"accessed_at"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type UserEmojiPack struct {
+	ID        uuid.UUID `json:"id"`
+	UserID    string    `json:"user_id"`
+	PackID    string    `json:"pack_id"`
+	SortOrder int32     `json:"sort_order"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type UserFavorite struct {
+	ID          uuid.UUID      `json:"id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	Type        string         `json:"type"`
+	TargetID    string         `json:"target_id"`
+	Path        string         `json:"path"`
+	Title       string         `json:"title"`
+	Icon        sql.NullString `json:"icon"`
+	SortOrder   int32          `json:"sort_order"`
+	AccessedAt  time.Time      `json:"accessed_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type UserInstalledPlugin struct {
+	UserID       string                `json:"user_id"`
+	Identifier   string                `json:"identifier"`
+	Type         string                `json:"type"`
+	Manifest     pqtype.NullRawMessage `json:"manifest"`
+	Settings     pqtype.NullRawMessage `json:"settings"`
+	CustomParams pqtype.NullRawMessage `json:"custom_params"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
+	AccessedAt   time.Time             `json:"accessed_at"`
+	Source       sql.NullString        `json:"source"`
+	WorkspaceID  sql.NullString        `json:"workspace_id"`
+}
+
+type UserMemoriesActivity struct {
+	ID                  string                `json:"id"`
+	UserID              sql.NullString        `json:"user_id"`
+	UserMemoryID        sql.NullString        `json:"user_memory_id"`
+	Metadata            pqtype.NullRawMessage `json:"metadata"`
+	Tags                []string              `json:"tags"`
+	Type                string                `json:"type"`
+	Status              string                `json:"status"`
+	Timezone            sql.NullString        `json:"timezone"`
+	StartsAt            sql.NullTime          `json:"starts_at"`
+	EndsAt              sql.NullTime          `json:"ends_at"`
+	AssociatedObjects   pqtype.NullRawMessage `json:"associated_objects"`
+	AssociatedSubjects  pqtype.NullRawMessage `json:"associated_subjects"`
+	AssociatedLocations pqtype.NullRawMessage `json:"associated_locations"`
+	Notes               sql.NullString        `json:"notes"`
+	Narrative           sql.NullString        `json:"narrative"`
+	NarrativeVector     interface{}           `json:"narrative_vector"`
+	Feedback            sql.NullString        `json:"feedback"`
+	FeedbackVector      interface{}           `json:"feedback_vector"`
+	CapturedAt          time.Time             `json:"captured_at"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+	DossierID           sql.NullString        `json:"dossier_id"`
+	Injectable          bool                  `json:"injectable"`
+}
+
+type UserMemoriesContext struct {
+	ID                 string                `json:"id"`
+	UserMemoryIds      pqtype.NullRawMessage `json:"user_memory_ids"`
+	AssociatedObjects  pqtype.NullRawMessage `json:"associated_objects"`
+	AssociatedSubjects pqtype.NullRawMessage `json:"associated_subjects"`
+	Title              sql.NullString        `json:"title"`
+	Description        sql.NullString        `json:"description"`
+	DescriptionVector  interface{}           `json:"description_vector"`
+	Type               sql.NullString        `json:"type"`
+	CurrentStatus      sql.NullString        `json:"current_status"`
+	ScoreImpact        sql.NullString        `json:"score_impact"`
+	ScoreUrgency       sql.NullString        `json:"score_urgency"`
+	AccessedAt         time.Time             `json:"accessed_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
+	UserID             sql.NullString        `json:"user_id"`
+	Metadata           pqtype.NullRawMessage `json:"metadata"`
+	Tags               []string              `json:"tags"`
+	CapturedAt         time.Time             `json:"captured_at"`
+	UserMemoryID       sql.NullString        `json:"user_memory_id"`
+	Now                sql.NullString        `json:"now"`
+	NextSteps          pqtype.NullRawMessage `json:"next_steps"`
+	OpenQuestions      pqtype.NullRawMessage `json:"open_questions"`
+	FirstSeenAt        sql.NullTime          `json:"first_seen_at"`
+	LastEvidenceAt     sql.NullTime          `json:"last_evidence_at"`
+	SynthesizedAt      sql.NullTime          `json:"synthesized_at"`
+}
+
+type UserMemoriesContextProject struct {
+	ID            uuid.UUID             `json:"id"`
+	ContextID     string                `json:"context_id"`
+	ProjectID     string                `json:"project_id"`
+	UserID        sql.NullString        `json:"user_id"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	Source        string                `json:"source"`
+	EvidenceCount int32                 `json:"evidence_count"`
+	IsPrimary     bool                  `json:"is_primary"`
+	AccessedAt    time.Time             `json:"accessed_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesDossier struct {
+	ID             string                `json:"id"`
+	ContextID      sql.NullString        `json:"context_id"`
+	UserID         sql.NullString        `json:"user_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	AgentID        sql.NullString        `json:"agent_id"`
+	ProjectID      sql.NullString        `json:"project_id"`
+	UserMemoryID   sql.NullString        `json:"user_memory_id"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	Title          sql.NullString        `json:"title"`
+	Summary        sql.NullString        `json:"summary"`
+	SummaryVector  interface{}           `json:"summary_vector"`
+	Now            sql.NullString        `json:"now"`
+	Decisions      pqtype.NullRawMessage `json:"decisions"`
+	Status         string                `json:"status"`
+	FirstSeenAt    sql.NullTime          `json:"first_seen_at"`
+	LastEvidenceAt sql.NullTime          `json:"last_evidence_at"`
+	ActivityCount  int32                 `json:"activity_count"`
+	Visibility     string                `json:"visibility"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesEdge struct {
+	ID             uuid.UUID             `json:"id"`
+	SourceMemoryID string                `json:"source_memory_id"`
+	TargetMemoryID string                `json:"target_memory_id"`
+	UserID         sql.NullString        `json:"user_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	Relation       string                `json:"relation"`
+	EvidenceCount  int32                 `json:"evidence_count"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesEntity struct {
+	ID                string                `json:"id"`
+	ParentEntityID    sql.NullString        `json:"parent_entity_id"`
+	UserID            sql.NullString        `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	AgentID           sql.NullString        `json:"agent_id"`
+	ProjectID         sql.NullString        `json:"project_id"`
+	UserMemoryID      sql.NullString        `json:"user_memory_id"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	Name              string                `json:"name"`
+	Type              string                `json:"type"`
+	Relationship      sql.NullString        `json:"relationship"`
+	Role              sql.NullString        `json:"role"`
+	Description       sql.NullString        `json:"description"`
+	DescriptionVector interface{}           `json:"description_vector"`
+	IsSelf            bool                  `json:"is_self"`
+	Visibility        string                `json:"visibility"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesEntityName struct {
+	ID             uuid.UUID             `json:"id"`
+	EntityID       string                `json:"entity_id"`
+	UserID         sql.NullString        `json:"user_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	Name           string                `json:"name"`
+	Normalized     string                `json:"normalized"`
+	Kind           string                `json:"kind"`
+	SourceMemoryID sql.NullString        `json:"source_memory_id"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesExperience struct {
+	ID                string                `json:"id"`
+	UserMemoryID      sql.NullString        `json:"user_memory_id"`
+	Type              sql.NullString        `json:"type"`
+	Situation         sql.NullString        `json:"situation"`
+	SituationVector   interface{}           `json:"situation_vector"`
+	Reasoning         sql.NullString        `json:"reasoning"`
+	PossibleOutcome   sql.NullString        `json:"possible_outcome"`
+	Action            sql.NullString        `json:"action"`
+	ActionVector      interface{}           `json:"action_vector"`
+	KeyLearning       sql.NullString        `json:"key_learning"`
+	KeyLearningVector interface{}           `json:"key_learning_vector"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	ScoreConfidence   sql.NullFloat64       `json:"score_confidence"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	UserID            sql.NullString        `json:"user_id"`
+	Tags              []string              `json:"tags"`
+	CapturedAt        time.Time             `json:"captured_at"`
+}
+
+type UserMemoriesIdentity struct {
+	Description       sql.NullString        `json:"description"`
+	DescriptionVector interface{}           `json:"description_vector"`
+	ID                string                `json:"id"`
+	Relationship      sql.NullString        `json:"relationship"`
+	Role              sql.NullString        `json:"role"`
+	Type              sql.NullString        `json:"type"`
+	UserMemoryID      sql.NullString        `json:"user_memory_id"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	UserID            sql.NullString        `json:"user_id"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	Tags              []string              `json:"tags"`
+	EpisodicDate      sql.NullTime          `json:"episodic_date"`
+	CapturedAt        time.Time             `json:"captured_at"`
+	EntityID          sql.NullString        `json:"entity_id"`
+}
+
+type UserMemoriesOperation struct {
+	ID          string                `json:"id"`
+	UserID      sql.NullString        `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Metadata    pqtype.NullRawMessage `json:"metadata"`
+	Op          string                `json:"op"`
+	Actor       string                `json:"actor"`
+	Targets     json.RawMessage       `json:"targets"`
+	Before      pqtype.NullRawMessage `json:"before"`
+	After       pqtype.NullRawMessage `json:"after"`
+	Confidence  sql.NullFloat64       `json:"confidence"`
+	Reason      sql.NullString        `json:"reason"`
+	Gate        string                `json:"gate"`
+	State       string                `json:"state"`
+	ResolvedAt  sql.NullTime          `json:"resolved_at"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type UserMemoriesPreference struct {
+	ID                         string                `json:"id"`
+	UserMemoryID               sql.NullString        `json:"user_memory_id"`
+	ConclusionDirectives       sql.NullString        `json:"conclusion_directives"`
+	ConclusionDirectivesVector interface{}           `json:"conclusion_directives_vector"`
+	Type                       sql.NullString        `json:"type"`
+	Suggestions                sql.NullString        `json:"suggestions"`
+	ScorePriority              sql.NullString        `json:"score_priority"`
+	AccessedAt                 time.Time             `json:"accessed_at"`
+	CreatedAt                  time.Time             `json:"created_at"`
+	UpdatedAt                  time.Time             `json:"updated_at"`
+	UserID                     sql.NullString        `json:"user_id"`
+	Metadata                   pqtype.NullRawMessage `json:"metadata"`
+	Tags                       []string              `json:"tags"`
+	CapturedAt                 time.Time             `json:"captured_at"`
+	HolderEntityID             sql.NullString        `json:"holder_entity_id"`
+	AppliesToEntityID          sql.NullString        `json:"applies_to_entity_id"`
+	Scope                      sql.NullString        `json:"scope"`
+	EvidenceSource             sql.NullString        `json:"evidence_source"`
+	EvidenceCount              int32                 `json:"evidence_count"`
+	LastEvidenceAt             sql.NullTime          `json:"last_evidence_at"`
+}
+
+type UserMemory struct {
+	ID                string                `json:"id"`
+	UserID            sql.NullString        `json:"user_id"`
+	MemoryCategory    sql.NullString        `json:"memory_category"`
+	MemoryLayer       sql.NullString        `json:"memory_layer"`
+	MemoryType        sql.NullString        `json:"memory_type"`
+	Title             sql.NullString        `json:"title"`
+	Summary           sql.NullString        `json:"summary"`
+	SummaryVector1024 interface{}           `json:"summary_vector_1024"`
+	Details           sql.NullString        `json:"details"`
+	DetailsVector1024 interface{}           `json:"details_vector_1024"`
+	Status            sql.NullString        `json:"status"`
+	AccessedCount     sql.NullInt64         `json:"accessed_count"`
+	LastAccessedAt    time.Time             `json:"last_accessed_at"`
+	AccessedAt        time.Time             `json:"accessed_at"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+	Metadata          pqtype.NullRawMessage `json:"metadata"`
+	Tags              []string              `json:"tags"`
+	CapturedAt        time.Time             `json:"captured_at"`
+	DeletedAt         sql.NullTime          `json:"deleted_at"`
+	IsDeleted         sql.NullBool          `json:"is_deleted"`
+	State             sql.NullString        `json:"state"`
+	UserLocked        sql.NullBool          `json:"user_locked"`
+}
+
+type UserMemoryPersonaDocument struct {
+	ID         string                `json:"id"`
+	UserID     sql.NullString        `json:"user_id"`
+	Profile    string                `json:"profile"`
+	Tagline    sql.NullString        `json:"tagline"`
+	Persona    sql.NullString        `json:"persona"`
+	MemoryIds  pqtype.NullRawMessage `json:"memory_ids"`
+	SourceIds  pqtype.NullRawMessage `json:"source_ids"`
+	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	Version    int32                 `json:"version"`
+	CapturedAt time.Time             `json:"captured_at"`
+	AccessedAt time.Time             `json:"accessed_at"`
+	CreatedAt  time.Time             `json:"created_at"`
+	UpdatedAt  time.Time             `json:"updated_at"`
+}
+
+type UserMemoryPersonaDocumentHistory struct {
+	ID              string                `json:"id"`
+	UserID          sql.NullString        `json:"user_id"`
+	PersonaID       sql.NullString        `json:"persona_id"`
+	Profile         string                `json:"profile"`
+	SnapshotPersona sql.NullString        `json:"snapshot_persona"`
+	SnapshotTagline sql.NullString        `json:"snapshot_tagline"`
+	Reasoning       sql.NullString        `json:"reasoning"`
+	DiffPersona     sql.NullString        `json:"diff_persona"`
+	DiffTagline     sql.NullString        `json:"diff_tagline"`
+	Snapshot        sql.NullString        `json:"snapshot"`
+	Summary         sql.NullString        `json:"summary"`
+	EditedBy        sql.NullString        `json:"edited_by"`
+	MemoryIds       pqtype.NullRawMessage `json:"memory_ids"`
+	SourceIds       pqtype.NullRawMessage `json:"source_ids"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	PreviousVersion sql.NullInt32         `json:"previous_version"`
+	NextVersion     sql.NullInt32         `json:"next_version"`
+	CapturedAt      time.Time             `json:"captured_at"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+}
+
+type UserSetting struct {
+	ID            string                `json:"id"`
+	Tts           pqtype.NullRawMessage `json:"tts"`
+	KeyVaults     sql.NullString        `json:"key_vaults"`
+	General       pqtype.NullRawMessage `json:"general"`
+	LanguageModel pqtype.NullRawMessage `json:"language_model"`
+	SystemAgent   pqtype.NullRawMessage `json:"system_agent"`
+	DefaultAgent  pqtype.NullRawMessage `json:"default_agent"`
+	Tool          pqtype.NullRawMessage `json:"tool"`
+	Hotkey        pqtype.NullRawMessage `json:"hotkey"`
+	Image         pqtype.NullRawMessage `json:"image"`
+	Market        pqtype.NullRawMessage `json:"market"`
+	Memory        pqtype.NullRawMessage `json:"memory"`
+	Notification  pqtype.NullRawMessage `json:"notification"`
+}
+
+type Verification struct {
+	CreatedAt  time.Time `json:"created_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	ID         string    `json:"id"`
+	Identifier string    `json:"identifier"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Value      string    `json:"value"`
+}
+
+type VerifyCheckResult struct {
+	ID                  uuid.UUID             `json:"id"`
+	OperationID         sql.NullString        `json:"operation_id"`
+	UserID              string                `json:"user_id"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+	CheckItemID         string                `json:"check_item_id"`
+	CheckItemTitle      sql.NullString        `json:"check_item_title"`
+	Required            bool                  `json:"required"`
+	CheckItemIndex      sql.NullInt32         `json:"check_item_index"`
+	VerifierType        string                `json:"verifier_type"`
+	VerifierConfigHash  sql.NullString        `json:"verifier_config_hash"`
+	VerifierOperationID sql.NullString        `json:"verifier_operation_id"`
+	VerifierTracingID   uuid.NullUUID         `json:"verifier_tracing_id"`
+	Status              string                `json:"status"`
+	Verdict             sql.NullString        `json:"verdict"`
+	Confidence          sql.NullString        `json:"confidence"`
+	Toulmin             pqtype.NullRawMessage `json:"toulmin"`
+	Suggestion          sql.NullString        `json:"suggestion"`
+	UserDecision        sql.NullString        `json:"user_decision"`
+	IsFalsePositive     sql.NullBool          `json:"is_false_positive"`
+	IsFalseNegative     sql.NullBool          `json:"is_false_negative"`
+	RepairOperationID   sql.NullString        `json:"repair_operation_id"`
+	StartedAt           sql.NullTime          `json:"started_at"`
+	CompletedAt         sql.NullTime          `json:"completed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	VerifyRunID         uuid.NullUUID         `json:"verify_run_id"`
+	Metadata            pqtype.NullRawMessage `json:"metadata"`
+	UserDecisionDetail  pqtype.NullRawMessage `json:"user_decision_detail"`
+	SourceCriterionID   uuid.NullUUID         `json:"source_criterion_id"`
+}
+
+type VerifyCriterium struct {
+	ID             uuid.UUID             `json:"id"`
+	UserID         string                `json:"user_id"`
+	Title          string                `json:"title"`
+	Description    sql.NullString        `json:"description"`
+	Required       bool                  `json:"required"`
+	VerifierType   string                `json:"verifier_type"`
+	VerifierConfig pqtype.NullRawMessage `json:"verifier_config"`
+	OnFail         string                `json:"on_fail"`
+	DocumentID     sql.NullString        `json:"document_id"`
+	WorkspaceID    sql.NullString        `json:"workspace_id"`
+	AccessedAt     time.Time             `json:"accessed_at"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	Definition     pqtype.NullRawMessage `json:"definition"`
+	Tags           []string              `json:"tags"`
+	ArchivedAt     sql.NullTime          `json:"archived_at"`
+}
+
+type VerifyEvidence struct {
+	ID            uuid.UUID             `json:"id"`
+	Description   sql.NullString        `json:"description"`
+	CheckResultID uuid.UUID             `json:"check_result_id"`
+	Type          string                `json:"type"`
+	Content       sql.NullString        `json:"content"`
+	FileID        sql.NullString        `json:"file_id"`
+	CapturedBy    sql.NullString        `json:"captured_by"`
+	CapturedAt    sql.NullTime          `json:"captured_at"`
+	UserID        string                `json:"user_id"`
+	WorkspaceID   sql.NullString        `json:"workspace_id"`
+	CreatedAt     time.Time             `json:"created_at"`
+	Metadata      pqtype.NullRawMessage `json:"metadata"`
+	DocumentID    sql.NullString        `json:"document_id"`
+}
+
+type VerifyReport struct {
+	ID                uuid.UUID      `json:"id"`
+	OperationID       sql.NullString `json:"operation_id"`
+	UserID            string         `json:"user_id"`
+	WorkspaceID       sql.NullString `json:"workspace_id"`
+	Verdict           sql.NullString `json:"verdict"`
+	OverallConfidence sql.NullString `json:"overall_confidence"`
+	TotalChecks       sql.NullInt32  `json:"total_checks"`
+	PassedChecks      sql.NullInt32  `json:"passed_checks"`
+	FailedChecks      sql.NullInt32  `json:"failed_checks"`
+	UncertainChecks   sql.NullInt32  `json:"uncertain_checks"`
+	Summary           sql.NullString `json:"summary"`
+	Content           sql.NullString `json:"content"`
+	ReviewedByUser    sql.NullBool   `json:"reviewed_by_user"`
+	GeneratedBy       sql.NullString `json:"generated_by"`
+	GeneratedAt       time.Time      `json:"generated_at"`
+	CreatedAt         time.Time      `json:"created_at"`
+	VerifyRunID       uuid.NullUUID  `json:"verify_run_id"`
+}
+
+type VerifyReviewPrediction struct {
+	ID               uuid.UUID             `json:"id"`
+	CheckResultID    uuid.UUID             `json:"check_result_id"`
+	UserID           string                `json:"user_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Provider         string                `json:"provider"`
+	Model            string                `json:"model"`
+	PromptVersion    string                `json:"prompt_version"`
+	Status           string                `json:"status"`
+	Action           sql.NullString        `json:"action"`
+	StatusReason     sql.NullString        `json:"status_reason"`
+	Confidence       sql.NullString        `json:"confidence"`
+	Comment          sql.NullString        `json:"comment"`
+	Rationale        sql.NullString        `json:"rationale"`
+	Annotations      pqtype.NullRawMessage `json:"annotations"`
+	Adjudication     sql.NullString        `json:"adjudication"`
+	AdjudicationEdit sql.NullString        `json:"adjudication_edit"`
+	AdjudicatedAt    sql.NullTime          `json:"adjudicated_at"`
+	LatencyMs        sql.NullInt32         `json:"latency_ms"`
+	PromptTokens     sql.NullInt32         `json:"prompt_tokens"`
+	CompletionTokens sql.NullInt32         `json:"completion_tokens"`
+	CreatedAt        time.Time             `json:"created_at"`
+}
+
+type VerifyRubric struct {
+	ID          uuid.UUID             `json:"id"`
+	UserID      string                `json:"user_id"`
+	Title       string                `json:"title"`
+	Description sql.NullString        `json:"description"`
+	Config      pqtype.NullRawMessage `json:"config"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	AccessedAt  time.Time             `json:"accessed_at"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
+}
+
+type VerifyRubricCriterium struct {
+	RubricID    uuid.UUID      `json:"rubric_id"`
+	CriterionID uuid.UUID      `json:"criterion_id"`
+	UserID      string         `json:"user_id"`
+	WorkspaceID sql.NullString `json:"workspace_id"`
+	SortOrder   sql.NullInt32  `json:"sort_order"`
+	CreatedAt   time.Time      `json:"created_at"`
+}
+
+type VerifyRun struct {
+	ID              uuid.UUID             `json:"id"`
+	UserID          string                `json:"user_id"`
+	WorkspaceID     sql.NullString        `json:"workspace_id"`
+	OperationID     sql.NullString        `json:"operation_id"`
+	Source          string                `json:"source"`
+	Title           sql.NullString        `json:"title"`
+	Goal            sql.NullString        `json:"goal"`
+	Plan            pqtype.NullRawMessage `json:"plan"`
+	PlanConfirmedAt sql.NullTime          `json:"plan_confirmed_at"`
+	Status          sql.NullString        `json:"status"`
+	AccessedAt      time.Time             `json:"accessed_at"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
+	Scenario        sql.NullString        `json:"scenario"`
+	Context         pqtype.NullRawMessage `json:"context"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	AcceptanceID    uuid.NullUUID         `json:"acceptance_id"`
+	RoundIndex      sql.NullInt32         `json:"round_index"`
+	UserDecision    sql.NullString        `json:"user_decision"`
+	DecisionDetail  pqtype.NullRawMessage `json:"decision_detail"`
+	Visibility      string                `json:"visibility"`
+	FlowSnapshots   pqtype.NullRawMessage `json:"flow_snapshots"`
+}
+
+type Widget struct {
+	ID                  uuid.UUID             `json:"id"`
+	UserID              string                `json:"user_id"`
+	WorkspaceID         sql.NullString        `json:"workspace_id"`
+	ProjectID           sql.NullString        `json:"project_id"`
+	AgentID             sql.NullString        `json:"agent_id"`
+	Title               string                `json:"title"`
+	Description         sql.NullString        `json:"description"`
+	PublishedVersionID  uuid.NullUUID         `json:"published_version_id"`
+	DraftVersionID      uuid.NullUUID         `json:"draft_version_id"`
+	SchedulePattern     sql.NullString        `json:"schedule_pattern"`
+	ScheduleTimezone    sql.NullString        `json:"schedule_timezone"`
+	NextRunAt           sql.NullTime          `json:"next_run_at"`
+	LastRunID           uuid.NullUUID         `json:"last_run_id"`
+	LastRunAt           sql.NullTime          `json:"last_run_at"`
+	LastRunStatus       sql.NullString        `json:"last_run_status"`
+	LastRunError        pqtype.NullRawMessage `json:"last_run_error"`
+	ConsecutiveFailures int32                 `json:"consecutive_failures"`
+	LatestOutput        pqtype.NullRawMessage `json:"latest_output"`
+	LatestOutputAt      sql.NullTime          `json:"latest_output_at"`
+	MetricID            sql.NullString        `json:"metric_id"`
+	Metadata            pqtype.NullRawMessage `json:"metadata"`
+	Visibility          string                `json:"visibility"`
+	DeletedAt           sql.NullTime          `json:"deleted_at"`
+	IsDeleted           sql.NullBool          `json:"is_deleted"`
+	AccessedAt          time.Time             `json:"accessed_at"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
+}
+
+type WidgetRun struct {
+	ID          uuid.UUID             `json:"id"`
+	WidgetID    uuid.UUID             `json:"widget_id"`
+	VersionID   uuid.UUID             `json:"version_id"`
+	UserID      string                `json:"user_id"`
+	WorkspaceID sql.NullString        `json:"workspace_id"`
+	Trigger     string                `json:"trigger"`
+	Status      string                `json:"status"`
+	StartedAt   time.Time             `json:"started_at"`
+	FinishedAt  sql.NullTime          `json:"finished_at"`
+	DurationMs  sql.NullInt32         `json:"duration_ms"`
+	ExitCode    sql.NullInt32         `json:"exit_code"`
+	Output      pqtype.NullRawMessage `json:"output"`
+	Stdout      sql.NullString        `json:"stdout"`
+	Stderr      sql.NullString        `json:"stderr"`
+	Error       pqtype.NullRawMessage `json:"error"`
+	SandboxID   sql.NullString        `json:"sandbox_id"`
+	OperationID sql.NullString        `json:"operation_id"`
+	CreatedAt   time.Time             `json:"created_at"`
+}
+
+type WidgetVersion struct {
+	ID                uuid.UUID             `json:"id"`
+	WidgetID          uuid.UUID             `json:"widget_id"`
+	UserID            string                `json:"user_id"`
+	WorkspaceID       sql.NullString        `json:"workspace_id"`
+	Version           int32                 `json:"version"`
+	Runtime           string                `json:"runtime"`
+	Script            string                `json:"script"`
+	ContentHash       string                `json:"content_hash"`
+	Manifest          pqtype.NullRawMessage `json:"manifest"`
+	OutputType        string                `json:"output_type"`
+	View              pqtype.NullRawMessage `json:"view"`
+	Status            string                `json:"status"`
+	ChangeNote        sql.NullString        `json:"change_note"`
+	PublishedAt       sql.NullTime          `json:"published_at"`
+	PublishedByUserID sql.NullString        `json:"published_by_user_id"`
+	SourceType        string                `json:"source_type"`
+	SourceAgentID     sql.NullString        `json:"source_agent_id"`
+	SourceTopicID     sql.NullString        `json:"source_topic_id"`
+	SourceMessageID   sql.NullString        `json:"source_message_id"`
+	SourceOperationID sql.NullString        `json:"source_operation_id"`
+	ParentVersionID   uuid.NullUUID         `json:"parent_version_id"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
+}
+
+type Work struct {
+	ID               string                `json:"id"`
+	Type             string                `json:"type"`
+	CurrentVersionID uuid.NullUUID         `json:"current_version_id"`
+	ResourceType     string                `json:"resource_type"`
+	ResourceID       sql.NullString        `json:"resource_id"`
+	Title            sql.NullString        `json:"title"`
+	Description      sql.NullString        `json:"description"`
+	Identifier       sql.NullString        `json:"identifier"`
+	Status           sql.NullString        `json:"status"`
+	Url              sql.NullString        `json:"url"`
+	ToolName         string                `json:"tool_name"`
+	ToolIdentifier   string                `json:"tool_identifier"`
+	OriginTopicID    sql.NullString        `json:"origin_topic_id"`
+	OriginThreadID   sql.NullString        `json:"origin_thread_id"`
+	OriginAgentID    sql.NullString        `json:"origin_agent_id"`
+	UserID           string                `json:"user_id"`
+	WorkspaceID      sql.NullString        `json:"workspace_id"`
+	Visibility       string                `json:"visibility"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	DeletedAt        sql.NullTime          `json:"deleted_at"`
+	IsDeleted        sql.NullBool          `json:"is_deleted"`
+	Metadata         pqtype.NullRawMessage `json:"metadata"`
+}
+
+type WorkVersion struct {
+	ID              uuid.UUID             `json:"id"`
+	WorkID          string                `json:"work_id"`
+	Version         int32                 `json:"version"`
+	Title           sql.NullString        `json:"title"`
+	Description     sql.NullString        `json:"description"`
+	Content         sql.NullString        `json:"content"`
+	Identifier      sql.NullString        `json:"identifier"`
+	Status          sql.NullString        `json:"status"`
+	Url             sql.NullString        `json:"url"`
+	ChangeType      string                `json:"change_type"`
+	ToolName        string                `json:"tool_name"`
+	ToolIdentifier  string                `json:"tool_identifier"`
+	TopicID         sql.NullString        `json:"topic_id"`
+	ThreadID        sql.NullString        `json:"thread_id"`
+	MessageID       sql.NullString        `json:"message_id"`
+	RootOperationID sql.NullString        `json:"root_operation_id"`
+	ToolCallID      sql.NullString        `json:"tool_call_id"`
+	AgentID         sql.NullString        `json:"agent_id"`
+	Metadata        pqtype.NullRawMessage `json:"metadata"`
+	CumulativeCost  sql.NullString        `json:"cumulative_cost"`
+	CumulativeUsage pqtype.NullRawMessage `json:"cumulative_usage"`
+	CreatedAt       time.Time             `json:"created_at"`
+}
+
+type Workspace struct {
+	ID             string                `json:"id"`
+	Slug           string                `json:"slug"`
+	Name           string                `json:"name"`
+	Description    sql.NullString        `json:"description"`
+	Avatar         sql.NullString        `json:"avatar"`
+	PrimaryOwnerID string                `json:"primary_owner_id"`
+	Settings       pqtype.NullRawMessage `json:"settings"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	Frozen         sql.NullBool          `json:"frozen"`
+	FrozenReason   sql.NullString        `json:"frozen_reason"`
+	FrozenAt       sql.NullTime          `json:"frozen_at"`
+}
+
+type WorkspaceAuditLog struct {
+	ID           string                `json:"id"`
+	WorkspaceID  string                `json:"workspace_id"`
+	UserID       sql.NullString        `json:"user_id"`
+	Action       string                `json:"action"`
+	ResourceType sql.NullString        `json:"resource_type"`
+	ResourceID   sql.NullString        `json:"resource_id"`
+	Metadata     pqtype.NullRawMessage `json:"metadata"`
+	IpAddress    sql.NullString        `json:"ip_address"`
+	CreatedAt    time.Time             `json:"created_at"`
+}
+
+type WorkspaceInvitation struct {
+	ID          string         `json:"id"`
+	WorkspaceID string         `json:"workspace_id"`
+	InviterID   string         `json:"inviter_id"`
+	Email       sql.NullString `json:"email"`
+	Role        string         `json:"role"`
+	Token       string         `json:"token"`
+	Status      string         `json:"status"`
+	ExpiresAt   sql.NullTime   `json:"expires_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	Reusable    bool           `json:"reusable"`
+}
+
+type WorkspaceMember struct {
+	WorkspaceID      string          `json:"workspace_id"`
+	UserID           string          `json:"user_id"`
+	Role             string          `json:"role"`
+	JoinedAt         time.Time       `json:"joined_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
+	DeletedAt        sql.NullTime    `json:"deleted_at"`
+	Title            sql.NullString  `json:"title"`
+	Responsibilities sql.NullString  `json:"responsibilities"`
+	Config           json.RawMessage `json:"config"`
+}
+
+type WorkspaceTeam struct {
+	ID          string         `json:"id"`
+	WorkspaceID string         `json:"workspace_id"`
+	Name        string         `json:"name"`
+	Identifier  string         `json:"identifier"`
+	Description sql.NullString `json:"description"`
+	Avatar      sql.NullString `json:"avatar"`
+	CreatedBy   sql.NullString `json:"created_by"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type WorkspaceTeamMember struct {
+	ID          uuid.UUID `json:"id"`
+	TeamID      string    `json:"team_id"`
+	WorkspaceID string    `json:"workspace_id"`
+	UserID      string    `json:"user_id"`
+	Role        string    `json:"role"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type WorkspaceUserSetting struct {
+	WorkspaceID string          `json:"workspace_id"`
+	UserID      string          `json:"user_id"`
+	Preference  json.RawMessage `json:"preference"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+	ID          uuid.UUID       `json:"id"`
 }

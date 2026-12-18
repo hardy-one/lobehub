@@ -7,15 +7,21 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const getNativeL0Probe = `-- name: GetNativeL0Probe :one
-SELECT id, created_at FROM native_l0_probe WHERE id = $1
+SELECT id, created_at FROM users WHERE id = $1
 `
 
-func (q *Queries) GetNativeL0Probe(ctx context.Context, id string) (NativeL0Probe, error) {
+type GetNativeL0ProbeRow struct {
+	ID        string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) GetNativeL0Probe(ctx context.Context, id string) (GetNativeL0ProbeRow, error) {
 	row := q.db.QueryRowContext(ctx, getNativeL0Probe, id)
-	var i NativeL0Probe
+	var i GetNativeL0ProbeRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
 }

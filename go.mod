@@ -3,6 +3,8 @@ module github.com/hardy-one/lobehub-native
 go 1.26.0
 
 require (
+	github.com/google/uuid v1.6.0
+	github.com/sqlc-dev/pqtype v0.3.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )

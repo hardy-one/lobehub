@@ -1,2 +1,2 @@
 -- name: GetNativeL0Probe :one
-SELECT id, created_at FROM native_l0_probe WHERE id = $1;
+SELECT id, created_at FROM users WHERE id = $1;

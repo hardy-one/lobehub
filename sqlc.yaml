@@ -9,3 +9,5 @@ sql:
         out: "internal/domain/identity/store"
         sql_package: "database/sql"
         emit_json_tags: true
+        rename:
+          _id: AltID

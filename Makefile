@@ -14,6 +14,7 @@ export PATH := $(BIN_DIR):$(CARGO_BIN_DIR):$(NODE_BIN_DIR):$(PATH)
 export GOBIN := $(BIN_DIR)
 
 # Pinned tool versions (kept in sync with docs/development/native-backend-build.md).
+PROTOC_GEN_CONNECT_GO_VERSION := v1.21.1
 BUF_VERSION := v1.76.0
 PROTOC_GEN_GO_VERSION := v1.36.12
 PROTOC_GEN_GO_GRPC_VERSION := v1.6.2
@@ -30,6 +31,7 @@ bootstrap:
 	go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
+	go install connectrpc.com/connect/cmd/protoc-gen-connect-go@$(PROTOC_GEN_CONNECT_GO_VERSION)
 	go install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION)
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 	cargo install --locked --root $(CARGO_TOOLS_DIR) --version $(PROTOC_GEN_PROST_VERSION) protoc-gen-prost

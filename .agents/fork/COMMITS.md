@@ -60,17 +60,11 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `ChatInput` and `EditorModal` read content via `getDocument('markdown', { format: false })`, which runs remark escaping; `ReferTopicNode` has no `toTag()`; `groupOfBlock` in `messageIndex.ts` only indexes `assistantGroup` and omits `supervisor`.
 - **Fork**: Adds `readEditorText.ts` to serialize blocks directly through Lexical `markdownWriters` (joining non-empty blocks with `\n\n`, skipping cursor nodes, trimming trailing spaces after full-width punctuation, emitting `<refer_topic ... />` via `ReferTopicNode.toTag()`, and falling back to plain-text projection when markdown writers are absent); includes `supervisor` in `isTurnGroup` and adds optional `taskCompletions` to `UIChatMessage`.
 
-### 🐛 fix(markdown): keep streaming formulas and tables intact
+### ✨ feat(markdown): keep streaming formulas intact and copy them as LaTeX source
 
-- **Purpose**: Prevent unclosed LaTeX delimiters during streaming from letting regex preprocessing rewrite Markdown table pipes (`|`) into `\vert{}`, and silence strict-mode KaTeX warnings during streaming validation.
-- **Upstream**: `@lobehub/ui`'s `useMarkdownContent` preprocesses the entire streaming string regardless of unclosed formula delimiters; `@lobehub/streamdown` validates LaTeX with default/warn KaTeX strictness.
-- **Fork**: Patches `@lobehub/ui` with `findSafeBoundary` so LaTeX preprocessing stops before unclosed `\(`, `\[`, `$$`, or code fences (leaving single `$` untouched), and patches `@lobehub/streamdown` to set `strict: false` in streaming formula validation.
-
-### ✨ feat(markdown): copy formulas as LaTeX source
-
-- **Purpose**: Allow users copying rendered math formulas from chat messages to get editable `$...$` / `$$...$$` LaTeX source instead of broken rendered glyphs.
-- **Upstream**: `MarkdownMessage` renders KaTeX formulas without loading `katex/contrib/copy-tex`.
-- **Fork**: Adds a retryable `loadOnce` helper and lazy-loads `katex/contrib/copy-tex` once on `MarkdownMessage` mount to intercept formula copy events.
+- **Purpose**: Prevent unclosed LaTeX delimiters during streaming from letting regex preprocessing rewrite Markdown table pipes (`|`) into `\vert{}` and silence strict-mode KaTeX warnings during streaming validation; let users copying rendered math formulas from chat messages get editable `$...$` / `$$...$$` LaTeX source instead of broken rendered glyphs.
+- **Upstream**: `@lobehub/ui`'s `useMarkdownContent` preprocesses the entire streaming string regardless of unclosed formula delimiters; `@lobehub/streamdown` validates LaTeX with default/warn KaTeX strictness; `MarkdownMessage` renders KaTeX formulas without loading `katex/contrib/copy-tex`.
+- **Fork**: Patches `@lobehub/ui` with `findSafeBoundary` so LaTeX preprocessing stops before unclosed `\(`, `\[`, `$$`, or code fences (leaving single `$` untouched), patches `@lobehub/streamdown` to set `strict: false` in streaming formula validation, and adds a retryable `loadOnce` helper that lazy-loads `katex/contrib/copy-tex` once on `MarkdownMessage` mount to intercept formula copy events.
 
 ### 💄 style(sidebar): give idle topics a placeholder icon
 
@@ -142,17 +136,11 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `providers/openai/modelId.ts` only strips direct `codex/` or `openai/` prefixes and checks raw IDs against `responsesAPIModels`.
 - **Fork**: Adds `stripGatewayNamespace` to locate the first OpenAI model segment after `/` while preserving `codex/` (Responses) vs `openai/` (OpenRouter Chat Completions) semantics, and applies it across normalization and static rule lookups.
 
-### ✨ feat(magpie): read the gateway's modalities, prices and names over model-bank's (#14)
+### ✨ feat(magpie): read the gateway's model catalog, pricing and capabilities over model-bank's (#14)
 
-- **Purpose**: Let Magpie gateway metadata (modalities, pricing, display names, context/output limits) override static `model-bank` cards and propagate `audio` capability end-to-end.
-- **Upstream**: `magpie/index.ts` only maps image input (`vision`), ignoring audio, video, image output, and pricing; `ChatModelCard` and client refresh lack `audio`; `modelParse.ts` prefers `model-bank` after the OpenCode commit.
-- **Fork**: Adds `preferCardValues` to `modelParse.ts` (enabled for Magpie so gateway capabilities, limits, names, and prices win over `model-bank`), maps `audio`, `video`, `imageOutput`, and per-token pricing in `magpie/index.ts`, and wires `audio` through `ChatModelCard` and client model refresh.
-
-### 🐛 fix(magpie): read tool calls from the gateway (#31)
-
-- **Purpose**: Detect tool-calling support for Magpie routed groups and uncataloged models directly from gateway metadata.
-- **Upstream**: `magpie/index.ts` ignores gateway tool capability fields and relies solely on `model-bank`'s `abilities.functionCall`.
-- **Fork**: Reads boolean `tool_call` or `'tools'` in `supported_parameters` from Magpie cards, falling back to `model-bank` only when absent.
+- **Purpose**: Let Magpie gateway metadata override static `model-bank` cards for modalities, pricing, display names, limits and capabilities; cover gateway-hosted image, video, decision and reasoning-level models; and detect tool calling and search from the gateway.
+- **Upstream**: `magpie/index.ts` maps only image input (`vision`), ignoring audio, video, image output, tool capability, `web_search` and pricing; `ChatModelCard` and client refresh lack `audio`; `modelParse.ts` prefers `model-bank` after the OpenCode commit; `fetchMagpieModels` calls `client.models.list()` without extra headers, receiving only chat models and dropping duplicate IDs; and `settings.reasoningEffort` is read only from `model-bank`.
+- **Fork**: Adds `preferCardValues` to `modelParse.ts` (enabled for Magpie so gateway capabilities, limits, names and prices win over `model-bank`), maps `audio`, `video`, `imageOutput`, per-token and `magpie_price` tiered/volume pricing, `web_search` and tool capability from the gateway, wires `audio` through `ChatModelCard` and client model refresh, sends `X-Magpie-Drawers`, `X-Magpie-Videomakers`, `X-Magpie-Deciders` and `X-Magpie-Prices` headers, maps `kind` to model `type`, merges duplicate chat+image IDs into a `type: 'chat'` card with `imageOutput: true`, and builds `settings.reasoningEffort` (`gatewayEffort`) from valid gateway `reasoning_levels` / `supported_reasoning_levels` when `model-bank` has no card.
 
 ### 🐛 fix(model-runtime): tolerate image usage without token breakdown (#33)
 
@@ -160,29 +148,11 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `convertOpenAIImageUsage` dereferences `usage.input_tokens_details.image_tokens` and `.text_tokens` directly, throwing `TypeError` when the breakdown is missing.
 - **Fork**: Treats `input_tokens_details` as optional, attributing `input_tokens` to text tokens with `0` image input tokens and falling back `total_tokens` to input plus output.
 
-### ✨ feat(magpie): fetch the gateway's image, video and decision models (#35)
-
-- **Purpose**: Discover image, video, and decision models hosted on Magpie so LobeHub's media and decision selectors can use them.
-- **Upstream**: `fetchMagpieModels` calls `client.models.list()` without extra headers, receiving only chat models and dropping duplicate IDs.
-- **Fork**: Sends `X-Magpie-Drawers`, `X-Magpie-Videomakers`, and `X-Magpie-Deciders` headers, maps `kind` to model `type`, supplies default `CHAT_MODEL_IMAGE_GENERATION_PARAMS` for uncataloged drawers, and merges chat+image duplicate IDs into a single `type: 'chat'` card with `imageOutput: true`.
-
-### ✨ feat(magpie): read the gateway's own price and the model's search
-
-- **Purpose**: Support Magpie's native per-million and volume-tiered pricing (`magpie_price`) and `web_search` capability while avoiding search tags on embedding models.
-- **Upstream**: Magpie parses only flat single-token `pricing`, sends no price header, and ignores `web_search`.
-- **Fork**: Sends `X-Magpie-Prices: '1'`, parses `magpie_price` (fixed or ascending `tiered`/`volume` tiers) before falling back to `pricing`, sets `search: true` from `web_search`, and clears `search` on `embedding` models.
-
 ### 🐛 fix(model-runtime): add structured output diagnostics, conservative JSON repair, and content fallback
 
 - **Purpose**: Improve resilience and diagnosability of `generateObject` when gateways treat forced tool calling as advisory or emit minor JSON syntax defects, and honor explicit `apiMode`.
 - **Upstream**: `StructuredOutputError` carries only a message; `parseStructuredToolArguments` runs a single `JSON.parse`; empty `tool_calls` throws immediately; `generateObject` ignores `payload.apiMode` and lacks tool-calling fallback on Responses.
 - **Fork**: Adds `reason` and protocol/truncation `context` to `StructuredOutputError` (including `jsonErrorMessage`, plus up to 700-char snippets when `DEBUG_STRUCTURED_OUTPUT=1`); applies up to 4 conservative repairs on non-truncated JSON (trailing text or leading extra `}`); wires `payload.apiMode` into `shouldUseResponsesForGenerateObject`; lifts `json_schema` unsupported fallback to cover Responses; adds a Chat Completions fallback that parses JSON object text in `message.content` into a synthetic tool call when `tool_calls` is empty.
-
-### ✨ feat(magpie): offer the gateway's reasoning levels when model-bank has no card
-
-- **Purpose**: Expose reasoning-effort selectors for Magpie models that lack a `model-bank` card but report supported reasoning levels from the gateway.
-- **Upstream**: `magpie/index.ts` reads `settings.reasoningEffort` exclusively from `model-bank` and only uses gateway `reasoning_levels` to flip `reasoning: true`.
-- **Fork**: Adds `gatewayEffort` to build `settings.reasoningEffort` from valid gateway `reasoning_levels` / `supported_reasoning_levels` when `model-bank` has no `reasoningEffort` and `reasoning` is not `false`.
 
 ---
 
@@ -200,23 +170,17 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `login.ts` awaits `openBrowser(verifyUrl)`, which uses `execFile` and waits for the child process to exit.
 - **Fork**: Fires `openBrowser` without blocking polling, switches to detached `spawn(..., { stdio: 'ignore' })` with `unref()`, and updates `.gitignore` (`.pi/`, `.pw-cache/`, `.amp/settings.json`) and a chat-input draft test mock.
 
-### ✨ feat(chat): require confirmed audio support for multimodal fallback and enable ASR for standard chat
+### ✨ feat(chat): enable voice dictation for standard chat with a one-shot fallback
 
-- **Purpose**: Stop treating unspecified `abilities.audio` as confirmed audio support on multimodal fallback, and let standard chat models without native audio transcribe voice messages through configured ASR.
-- **Upstream**: Frontend and server multimodal fallback treat `abilities?.audio !== false` as audio-capable; standard chat never uses ASR for voice messages (only heterogeneous agents do).
-- **Fork**: Tightens frontend and server multimodal fallback to require `abilities?.audio === true` (returning `MULTIMODAL_MODEL_AUDIO_UNSUPPORTED` otherwise) and introduces `resolveVoiceSendMode` with priority `native audio > configured ASR transcription > confirmed multimodal fallback`.
+- **Purpose**: Stop treating unspecified `abilities.audio` as confirmed audio support on multimodal fallback, let standard chat models without native audio transcribe voice messages through configured ASR, restore a self-hosted realtime dictation flag, and fall back to record-then-transcribe one-shot ASR when no realtime `asr-gateway` is available.
+- **Upstream**: Frontend and server multimodal fallback treat `abilities?.audio !== false` as audio-capable; standard chat never uses ASR for voice messages (only heterogeneous agents do); `voice_dictation` was removed and `enableVoiceDictation` is hardcoded to `ENABLE_BUSINESS_FEATURES`; composer dictation supports only realtime streaming via `/webapi/asr/realtime/session`.
+- **Fork**: Tightens frontend and server multimodal fallback to require `abilities?.audio === true` (returning `MULTIMODAL_MODEL_AUDIO_UNSUPPORTED` otherwise); introduces `resolveVoiceSendMode` with priority `native audio > configured ASR transcription > confirmed multimodal fallback`; restores the default-off `voice_dictation` feature flag (`evaluateFeatureFlag || ENABLE_BUSINESS_FEATURES`) with `serverConfigSelectors.enableVoiceDictation` switched into `Dictation`; adds `VOICE_DICTATION_MODE` (`auto`/`realtime`/`oneshot`), an `OneshotDictationClient` (16 kHz PCM WAV capped at 60 s / 3 MB, posted inline to `asr.transcribe`), and `useDictation` probing realtime once in `auto` mode and degrading to one-shot on gateway/network unavailability (never on auth/billing errors).
 
 ### ✨ feat(xiaomimimo): add MiMo speech synthesis and recognition (#22)
 
 - **Purpose**: Support Xiaomi MiMo-V2.5 TTS and ASR models, which ride on `/chat/completions` rather than standard `/audio/*` endpoints, and reject oversized audio locally.
 - **Upstream**: `xiaomimimo` defines only chat models, inherits default OpenAI-compatible `/audio/*` handlers, and excludes only `tts` (not `asr`) during model list parsing.
 - **Fork**: Adds 3 MiMo TTS models (including voice design and voice clone) and `mimo-v2.5-asr` with parameter definitions; overrides `textToSpeech` and `transcribe` in `LobeXiaomiMiMoAI` to speak MiMo's `/chat/completions` base64 audio protocol; enforces a 10 MB base64 limit (\~7.5 MiB raw) in `audioLimits.ts`; adds `asr` to `excludeKeywords`.
-
-### ✨ feat(chat): gate realtime dictation behind a voice\_dictation flag (#19)
-
-- **Purpose**: Let self-hosted deployments enable composer realtime dictation via a feature flag without enabling all business features.
-- **Upstream**: `voice_dictation` was removed; `enableVoiceDictation` is hardcoded to `ENABLE_BUSINESS_FEATURES` and `Dictation` reads `enableBusinessFeatures` directly.
-- **Fork**: Restores the default-off `voice_dictation` feature flag (`evaluateFeatureFlag || ENABLE_BUSINESS_FEATURES`), exposes `serverConfigSelectors.enableVoiceDictation`, switches `Dictation` to it, and documents the flag.
 
 ### 🐛 fix(chat): keep a transcribed recording out of the model request (#20)
 
@@ -254,12 +218,6 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `DeviceSystemInfo` reports OS, arch, shell, and directories; `systemRole.ts` omits hostname and hardware capacity.
 - **Fork**: Collects static `cpuCount`, `cpuModel`, `memoryTotalBytes`, and `diskTotalBytes` once on CLI/desktop connect, injects `**Device:** {{hostname}}` and `**Hardware:** {{hardware}}` into `local-system`'s system prompt on the server, and provides safe fallbacks outside server rendering.
 
-### ✨ feat(chat): add a one-shot fallback for voice dictation (#34)
-
-- **Purpose**: Make composer voice dictation work on self-hosted instances without a realtime `asr-gateway` by falling back to record-then-transcribe one-shot ASR.
-- **Upstream**: Composer dictation supports only realtime streaming via `/webapi/asr/realtime/session` and fails whenever that endpoint is unavailable.
-- **Fork**: Adds `VOICE_DICTATION_MODE` (`auto`/`realtime`/`oneshot`) and opens the microphone entry when self-hosted explicitly selects `realtime` or `oneshot`; adds `OneshotDictationClient` with 16 kHz PCM WAV packing (capped at 60 s / 3 MB) sent inline to `asr.transcribe`; replaces `useRealtimeDictation` with `useDictation`, which probes realtime once in `auto` mode and degrades to one-shot on gateway/network unavailability (never on auth/billing errors); extracts shared `resolveAsrModel.ts`.
-
 ### 🐛 fix(cli): fall back to device login in tool shells
 
 - **Purpose**: Let `lh` run inside local-device tool shells authenticate with stored device credentials or API key instead of failing when no run-scoped JWT is injected.
@@ -270,23 +228,17 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 4. Self-Hosting, Desktop Release Channels, Auth & Search
 
-### ✨ feat(self-hosted): send queue callbacks to the deployment’s own address
+### ✨ feat(self-hosted): send queue callbacks to the deployment’s own address and audit schedules on boot
 
-- **Purpose**: Let self-hosted queue services on the same private network call back LobeHub via an explicit internal base URL and unify callback URL resolution across workflows and schedulers.
-- **Upstream**: No dedicated queue callback env var exists; workflows mix `INTERNAL_APP_URL || APP_URL` and `APP_URL`-only lookups inconsistently.
-- **Fork**: Adds `getQStashCallbackBaseUrl()` (`QSTASH_CALLBACK_BASE_URL > APP_URL > INTERNAL_APP_URL`), applies it across all QStash/workflow dispatchers (preserving `AGENT_RUNTIME_BASE_URL` and explicit `webhook.baseUrl`), separates direct fetch vs QStash delivery in `httpWebhook`, and registers `QSTASH_CALLBACK_BASE_URL` in `isApplicationOrigin`.
+- **Purpose**: Let self-hosted queue services on the same private network call back LobeHub via an explicit internal base URL, unify callback URL resolution across workflows and schedulers, register the full set of background cron jobs on quota-free self-hosted queues, and audit queue health/schedules at startup.
+- **Upstream**: No dedicated queue callback env var exists; workflows mix `INTERNAL_APP_URL || APP_URL` and `APP_URL`-only lookups inconsistently; `startServer.js` registers only 3 schedules using `APP_URL`, does not sync `UPSTASH_WORKFLOW_URL`, and performs no queue health or schedule audit; `packages/env/src/app.ts` does not declare `QSTASH_CALLBACK_BASE_URL`; `httpWebhook` has no Vercel bypass origin helper after upstream removed Vercel deployment support.
+- **Fork**: Adds `getQStashCallbackBaseUrl()` (`QSTASH_CALLBACK_BASE_URL > APP_URL > INTERNAL_APP_URL`), applies it across all QStash/workflow dispatchers (preserving `AGENT_RUNTIME_BASE_URL` and explicit `webhook.baseUrl`), separates direct fetch vs QStash delivery in `httpWebhook`, and declares `QSTASH_CALLBACK_BASE_URL` in the env schema; `startServer.js` prefers `QSTASH_CALLBACK_BASE_URL || APP_URL`, defaults `UPSTASH_WORKFLOW_URL` to it, registers 7 extra background schedules (scheduled topics, task watchdog, verify sweep, trash purge, nightly agent-signal, hourly user memory, per-minute widget tick), audits `/v2/health` and `/v2/schedules` on boot for `QSTASH_PROVIDER=rustash`, and fills missing OpenAI mock fields in two server tests.
 
-### ✨ feat(search): support custom DeepSeek crawl base URL and pass through authority
+### ✨ feat(search): normalize relevance and authority scores and support a custom DeepSeek crawl base URL
 
-- **Purpose**: Allow self-hosted deployments to point DeepSeek web crawling at a custom API base URL, handle malformed URLs/missing titles safely, and pass through DeepSeek authority scores.
-- **Upstream**: DeepSeek search and crawl exist, but `crawImpl/deepseek.ts` hardcodes `https://api.deepseek.com/v1/tools/fetch`, leaves missing titles `undefined`, parses `new URL(url)` without `try/catch`, `DeepSeekImpl` omits `authority`, and `search.test.ts` omits `'deepseek'` from `allImpls`.
-- **Fork**: Reads `DEEPSEEK_SEARCH_API_URL` in `crawImpl/deepseek.ts` with safe hostname parsing and title fallback, forwards `authority` in `DeepSeekImpl`, and adds `'deepseek'` to `search.test.ts`.
-
-### ✨ feat(search): carry normalized relevance and authority scores
-
-- **Purpose**: Normalize relevance scores across search engines onto a common 0-3 scale and expose both relevance and source authority to the model for conflict resolution.
-- **Upstream**: Exa and Tavily emit raw 0-1 scores (vs DeepSeek's 0-3), `SearchContent` and `searchResultsPrompt` omit `score` and `authority`, and `WebBrowsingManifest` does not document score/authority thresholds.
-- **Fork**: Adds `normalizeSearchScore` to clamp and scale Exa/Tavily scores to 0-3, carries `score` and non-negative `authority` into XML `<item>` attributes, and documents relevance/authority guidance in `WebBrowsingManifest`.
+- **Purpose**: Normalize relevance scores across search engines onto a common 0-3 scale and expose both relevance and source authority to the model, and allow self-hosted deployments to point DeepSeek web crawling at a custom API base URL while handling malformed URLs and missing titles safely.
+- **Upstream**: Exa and Tavily emit raw 0-1 scores (vs DeepSeek's 0-3), `SearchContent` and `searchResultsPrompt` omit `score` and `authority`, `WebBrowsingManifest` does not document score/authority thresholds, and `crawImpl/deepseek.ts` hardcodes `https://api.deepseek.com/v1/tools/fetch`, leaves missing titles `undefined`, and parses `new URL(url)` without `try/catch`; `DeepSeekImpl` omits `authority` and `search.test.ts` omits `'deepseek'` from `allImpls`.
+- **Fork**: Normalizes relevance across providers: DeepSeek passes `rerank_score` through unchanged on the 0-3 scale, Exa/Tavily/Anspire scale their 0-1 `score` by 3 onto 0-3, and engines without a real relevance score return `score: -1`; every provider now sets `authority` (DeepSeek passes 0-4 through, `-1` when unknown; the rest return `-1`), with missing or non-finite values mapping to `-1`; carries `score` and `authority` into XML `<item>` attributes, documents the 0-3/0-4 scales and `-1` unknown meaning in the model-facing search description, reads `DEEPSEEK_SEARCH_API_URL` in `crawImpl/deepseek.ts` with safe hostname parsing and title fallback, forwards `authority` in `DeepSeekImpl`, and adds `'deepseek'` to `search.test.ts`.
 
 ### ✨ feat(database): keep fork tables on their own migration chain
 
@@ -294,29 +246,17 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Only `packages/database/migrations` exists and `drizzle.config.ts` scans all of `packages/database/src/schemas`.
 - **Fork**: Adds `hardy` schema (`schemas/hardy.ts`), `drizzle.fork.config.ts`, `packages/database/migrations-fork/` (`0000_fork_schema.sql`), and `db:generate:fork`; excludes `hardy.ts` from `drizzle.config.ts`; updates server, Docker, and test DB migration runners to apply upstream migrations first and fork migrations second under `__lobehub_fork_migrations`; adds `AUTH_INVITATION_CODES=""` to `Dockerfile` and `@codesandbox/nodebox` / `katex` to root `package.json`.
 
-### ✨ feat(self-hosted): register extra scheduled jobs and audit queue state on boot
-
-- **Purpose**: Register the full set of background cron jobs on quota-free self-hosted queues and audit queue health/schedules at startup.
-- **Upstream**: `startServer.js` registers only 3 schedules using `APP_URL`, does not sync `UPSTASH_WORKFLOW_URL`, and performs no queue health or schedule audit.
-- **Fork**: Prefers `QSTASH_CALLBACK_BASE_URL || APP_URL` and defaults `UPSTASH_WORKFLOW_URL` to `QSTASH_CALLBACK_BASE_URL` when unset; registers 7 extra background schedules (scheduled topics, task watchdog, verify sweep, trash purge, nightly agent-signal, hourly user memory, per-minute widget tick) and audits `/v2/health` and `/v2/schedules` on boot (later renamed from `hellostash` to `rustash` in the Docker commit); fills missing OpenAI mock fields in two server tests.
-
 ### ✨ feat(desktop): add the HARDY channel with full-package updates
 
-- **Purpose**: Publish a fork-specific desktop `HARDY` release channel backed by `hardy-one/lobe-release` with distinct app identifiers and full-package updates only (no Core OTA).
-- **Upstream**: Runtime `UpdateChannel` only supports `stable` and `canary`, macOS always uses Sparkle, and non-macOS-Stable channels load external Core OTA bundles.
-- **Fork**: Adds `HARDY` across desktop types, normalization, settings UI, packaging (`LobeHub-Hardy`, `lobehub-hardy`, `hardy-one/lobe-release`), rescue updater, macOS engine selection (skipping Sparkle for `electron-updater`), and disables Core OTA for `HARDY`.
+- **Purpose**: Publish a fork-specific desktop `HARDY` release channel backed by `hardy-one/lobe-release` with distinct app identifiers and full-package updates only (no Core OTA), and pick the updater engine each channel actually uses while matching lowercase `-hardy.` GitHub release tags.
+- **Upstream**: Runtime `UpdateChannel` only supports `stable` and `canary`, macOS always uses Sparkle, and non-macOS-Stable channels load external Core OTA bundles; `UpdaterManager` instantiates one engine at startup and never switches engines on `switchChannel()`; `electronUpdaterEngine` passes uppercase `'HARDY'` directly to `autoUpdater.channel`.
+- **Fork**: Adds `HARDY` across desktop types, normalization, settings UI, packaging (`LobeHub-Hardy`, `lobehub-hardy`, `hardy-one/lobe-release`), rescue updater, macOS engine selection (skipping Sparkle for `electron-updater`), and disables Core OTA for `HARDY`; adds `resolveUpdateEngineKind(channel)`, caches engines per kind in `UpdaterManager` with serialized switching on init and update checks, and lowercases `'HARDY'` to `'hardy'` via `toUpdaterChannel`.
 
 ### 🔐 feat(auth): add invitation-code registration gate with magic-link support
 
 - **Purpose**: Gate self-hosted account creation behind `AUTH_INVITATION_CODES` across password sign-up, OAuth/SSO creation, and cross-device magic-link verification.
 - **Upstream**: No invitation-code env var, Better Auth plugin, or registration/sign-in UI gate exists.
 - **Fork**: Adds `AUTH_INVITATION_CODES`, `GlobalServerConfig.enableInvitationCode`, and the Better Auth `invitationCode()` plugin enforcing codes in `databaseHooks.user.create.before` via header, 16-minute HttpOnly cookie, or 15-minute HMAC-SHA256 signed magic-link `callbackURL` (verified before token consumption); adds invitation-code inputs to registration and magic-link sign-in pages.
-
-### ✨ feat(desktop): follow the updater engine a channel actually uses
-
-- **Purpose**: Fix macOS channel switching between Sparkle and `electron-updater` at runtime and match lowercase `-hardy.` GitHub release tags.
-- **Upstream**: `UpdaterManager` instantiates one engine at startup and never switches engines on `switchChannel()`; `electronUpdaterEngine` passes uppercase `'HARDY'` directly to `autoUpdater.channel`.
-- **Fork**: Adds `resolveUpdateEngineKind(channel)`, caches engines per kind in `UpdaterManager` with serialized switching on init and update checks, and lowercases `'HARDY'` to `'hardy'` via `toUpdaterChannel`.
 
 ### 🐛 fix(memory): log processTopics WorkflowAbort at debug level (#2)
 
@@ -326,9 +266,9 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ### 🔧 chore(docker): switch self-hosted compose to hardyone images and rustash
 
-- **Purpose**: Point repository Docker Compose stacks and setup script to `hardyone/*` images and replace QStash / `hellostash` with self-hosted `hardyone/rustash`.
-- **Upstream**: Compose files and `setup.sh` use official `lobehub/*` images without a bundled queue (except `eval` using Upstash QStash); `startServer.js` checks `QSTASH_PROVIDER=hellostash`; `packages/env/src/app.ts` does not declare `QSTASH_CALLBACK_BASE_URL`.
-- **Fork**: Switches `lobehub` and `lobehub-gateway` images to `hardyone/*`, adds `hardyone/rustash` with health checks to `deploy`/`dev`/`grafana` and replaces QStash in `eval`, renames `QSTASH_PROVIDER` check in `startServer.js` to `rustash`, and declares `QSTASH_CALLBACK_BASE_URL` in `packages/env/src/app.ts`.
+- **Purpose**: Point repository Docker Compose stacks and setup script to `hardyone/*` images and replace QStash with self-hosted `hardyone/rustash`.
+- **Upstream**: Compose files and `setup.sh` use official `lobehub/*` images without a bundled queue (except `eval` using Upstash QStash).
+- **Fork**: Switches `lobehub` and `lobehub-gateway` images to `hardyone/*`, adds `hardyone/rustash` with health checks to `deploy`/`dev`/`grafana`, and replaces QStash in `eval`.
 
 ### 🐛 fix(self-hosted): hide cloud machine recommendation card (#77)
 
@@ -376,23 +316,11 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `nightlyReview.ts` aggregates active agents without filtering `trigger = 'agent_signal'` topics or messages.
 - **Fork**: Filters out `topics.trigger = 'agent_signal'` and `messages.metadata->>'trigger' = 'agent_signal'` in the nightly candidate query.
 
-### ⚡️ perf(memory): split lexical retrieval candidates (#65)
+### ⚡️ perf(memory): bound and split memory retrieval and context pagination (#65, #68, #69)
 
-- **Purpose**: Speed up ParadeDB BM25 lexical memory search by avoiding cross-table `OR` conditions over wide joins and wide-row `ROW_NUMBER()` deduplication on contexts.
-- **Upstream**: Lexical queries join `user_memories` with child tables before running cross-table `paradedb.match` (binding field names as parameters), and `searchContextsLexical` deduplicates over a wide join that matches legacy `userMemoryIds` through ids expanded by `contextMemoryIds`.
-- **Fork**: Splits parent and child BM25 lookups into two concurrent capped single-table queries (max 200 IDs each), maps/deduplicates IDs in memory, rewrites `searchContextsLexical` with single-table lookup plus a visible-parent `EXISTS` over ids expanded from both `userMemoryId` and `userMemoryIds` (`contextParentIds.ts`) joined to `user_memories` by primary key, and passes validated SQL literal field names to `paradedb.match`.
-
-### ⚡️ perf(memory): defer semantic context filtering (#69)
-
-- **Purpose**: Eliminate wide `INNER JOIN` row explosion and full-set `ROW_NUMBER()` deduplication in `searchContextsSemantic` so HNSW ordering can stop at `LIMIT`.
-- **Upstream**: `searchContextsSemantic` joins `user_memories` inside the candidate CTE through ids expanded from `userMemoryIds` (`contextMemoryIds`) and deduplicates all rows via `row_number()` before limiting.
-- **Fork**: Scans `userMemoriesContexts` directly, moves parent visibility/category/tag filters into a correlated `EXISTS` over ids expanded from both `userMemoryId` and `userMemoryIds` (`contextParentIds.ts`) joined to `user_memories` by primary key, and pushes `ORDER BY ... LIMIT` into the candidate CTE with an early return on `limit <= 0`.
-
-### ⚡️ perf(memory): bound context pagination before parent lookup (#68)
-
-- **Purpose**: Narrow row width during `listMemories` and `queryMemories` context pagination, guarantee deterministic page ordering, and keep `total` independent of page offset.
-- **Upstream**: Context pagination joins wide non-vector columns from `user_memories` and `user_memories_contexts` before `ORDER BY ... LIMIT/OFFSET`, matching the parent by ids expanded from `userMemoryIds` (`contextMemoryIds`).
-- **Fork**: Uses narrow ID/sort-key CTEs (`contextVisibility.ts`) with deterministic tie-breakers to select the page's `(contextId, memoryId)` pairs, expanding both `userMemoryId` and `userMemoryIds` into ids (`contextParentIds.ts`) to join `user_memories` by primary key, joins wide columns only for the final page, and computes `total` across all visible pairs via `COUNT(DISTINCT memoryId)`.
+- **Purpose**: Speed up ParadeDB BM25 lexical memory search and semantic context retrieval by avoiding cross-table `OR` conditions over wide joins and wide-row `ROW_NUMBER()` deduplication, and bound context pagination before parent lookup with deterministic ordering and an offset-independent `total`.
+- **Upstream**: Lexical queries join `user_memories` with child tables before running cross-table `paradedb.match` (binding field names as parameters), and `searchContextsLexical` deduplicates over a wide join that matches legacy `userMemoryIds` through ids expanded by `contextMemoryIds`; `searchContextsSemantic` joins `user_memories` inside the candidate CTE through ids expanded from `userMemoryIds` and deduplicates all rows via `row_number()` before limiting; context pagination joins wide non-vector columns from `user_memories` and `user_memories_contexts` before `ORDER BY ... LIMIT/OFFSET`. All four semantic searches filter out rows with a NULL embedding vector via `hasEmbedding(...)`, because PostgreSQL sorts NULL first under `ORDER BY ... DESC` and unembedded rows can fill the candidate window.
+- **Fork**: Splits parent and child BM25 lookups into two concurrent capped single-table queries (max 200 IDs each), maps/deduplicates IDs in memory, rewrites `searchContextsLexical` with single-table lookup plus a visible-parent `EXISTS` over ids expanded from both `userMemoryId` and `userMemoryIds` (`contextParentIds.ts`), passes validated SQL literal field names to `paradedb.match`, scans `userMemoriesContexts` directly in `searchContextsSemantic` with parent filters in a correlated `EXISTS` and `ORDER BY ... LIMIT` pushed into the candidate CTE, and bounds context pagination with narrow ID/sort-key CTEs (`contextVisibility.ts`) that compute `total` via `COUNT(DISTINCT memoryId)`, and preserves upstream's `hasEmbedding(userMemoriesContexts.descriptionVector)` filter in `searchContextsSemantic`'s `baseConditions`.
 
 ### ⚡️ perf(context-replay): skip document Markdown export in access checks
 
@@ -406,14 +334,8 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `message.getMessages` / `getMessagesByCursor` always fetch and return `documents.content` on `fileList`; `gatewayEventHandler` awaits full refetches independently on each event, and `notify_update` goes through `refreshAfterNotify`, which also refreshes the topic's credential requests when the event carries `credentialRequest`.
 - **Fork**: Adds `includeFileContent` (default `true` in DB model for server LLM context, default `false` on tRPC list endpoints unless non-gateway browser context requests it) to skip selecting `documents.content`; adds `messageRefreshCoordinator` to coalesce refreshes within a 32 ms window with at most one trailing refresh and immediate flush on `agent_runtime_end`.
 
-### ✨ feat (personality): 性格分析模块（提取 / 强度累积 / 历史保留 / 页面与删除）
+### ✨ feat(personality): add the personality analysis module with behavioural-evidence Big Five evaluation
 
-- **Purpose**: Add a standalone user personality analysis system (MBTI 4 dimensions + Big Five 30 facets) independent of upstream's memory layers, covering extraction, stability accumulation, history/rollback, context injection, settings, and UI, while keeping dimension and facet scores stable across overlapping runs and reading material incrementally without token waste.
-- **Upstream**: No personality tables, extractor, workflow, prompt injection section, TRPC router, or `/memory/personality` UI exist.
-- **Fork**: Adds `user_personality_profiles` and `user_personality_profile_histories` under `hardy` (`migrations-fork/0001_personality_tables.sql`) with retention pruning and rollback, and partial index `0002_messages_personality_cursor_index.sql` on `public.messages`; implements concurrent Call A (Big Five) + Call B (MBTI with `X` undetermined, strength/clearRounds accumulation, and 2-round `pending` flips) + attribution check + Call C summary with Call B `trend` (`stronger`/`same`/`weaker`/`new`), evidence deduplication via `m:<messageId>` / FNV-1a text fingerprints (`metadata.confirmation`, 40 per dimension, downgrading all-seen `stronger`/`weaker` to `same`), Call A facet `trend` (`higher`/`same`/`lower`) resolved through `metadata.facetConfirmation` (10 fingerprints per facet, adopting a change only with an unseen fingerprint and degrading individual invalid/unseen-free facets to `same` without failing the others), material watermark short-circuit (`no_new_material`), and `no_change` metadata-only updates; triggers `personalityUpdate` from `processTopics` gated by `memory.personalityAnalysis`; upgrades `metadata.material` to `(cursorAt, cursorId, lastRunAt)` with late-arrival catch-up, reads forward in 200-message batches with head-preserving budget trimming (min 3 user messages, scanning up to 1000 on sparse assistant runs), uses a `LIMIT 1` workflow pre-check, and advances the cursor only when both halves are `fresh` or the round is `no_change`; injects `<user_personality>` inside `<user_memory>` (without raw quotes); adds personal-space `personality` TRPC router, `deleteAll` integration, and `/memory/personality` page.
-
-### ✨ feat (personality): 大五改为行为证据评估（四值判定 + 证据账本 + 程度呈现） (#110)
-
-- **Purpose**: Replace Big Five 0–100 numeric scoring with a behavioural-evidence ledger and on-demand qualitative derivation so stored scores never feed back into subsequent rounds, while adapting personality memory retrieval to upstream's removal of the `experience` memory layer.
-- **Upstream**: Upstream removed the `experience` layer from `RetrievedMemories` (leaving `Activity`, `Context`, and `Preference`); no behavioural-evidence Big Five ledger exists upstream (replaces the fork's Call A 0–100 facet scoring and `personalityFacets.ts`).
-- **Fork**: Introduces versioned indicator set `bigfive-1` (100 indicators across 30 facets) judged per message window into `hit` / `miss` / `n/a` / `pending` with verbatim quote verification (downgrading unverified `hit` to `pending`), per-window failure isolation with targeted missing-indicator retry, and bounded `metadata.evidenceLedger` storage (up to 12 windows plus per-indicator `rollup` counts, `facetIntervals` freeze baselines, and single `lastWindowFailure` audit); advances the material cursor on every persisted write and restores `metadata` alongside `document` on rollback; derives facet observations on demand (`derive.ts`, excluding `n/a`/`pending` from denominators) for `<user_personality>` injection and qualitative tier/coverage rendering in `/memory/personality` (never rendering retired 0–100 scores); updates `retrieval.ts` to query only `Activity`, `Context`, and `Preference` and bumps `promptVersion` to `personality-extraction.v4`.
+- **Purpose**: Add a standalone user personality analysis system (MBTI 4 dimensions + Big Five 30 facets) independent of upstream's memory layers, covering extraction, stability accumulation, history/rollback, context injection, settings, and UI; keep dimension scores stable across overlapping runs and read material incrementally without token waste, derive Big Five from a behavioural-evidence ledger with on-demand qualitative derivation instead of 0–100 numeric scores, while adapting personality memory retrieval to upstream's removal of the `experience` memory layer.
+- **Upstream**: No personality tables, extractor, workflow, prompt injection section, TRPC router, or `/memory/personality` UI exist; upstream removed the `experience` layer from `RetrievedMemories` (leaving `Activity`, `Context`, and `Preference`), and no behavioural-evidence Big Five ledger exists.
+- **Fork**: Adds `user_personality_profiles` and `user_personality_profile_histories` under `hardy` (`migrations-fork/0001_personality_tables.sql`) with retention pruning and rollback, and partial index `0002_messages_personality_cursor_index.sql` on `public.messages`; implements concurrent Call A (Big Five behavioural indicator judgement) + Call B (MBTI with `X` undetermined, strength/clearRounds accumulation, and 2-round `pending` flips) + attribution check + Call C summary with Call B `trend` (`stronger`/`same`/`weaker`/`new`), evidence deduplication via `m:<messageId>` / FNV-1a text fingerprints (`metadata.confirmation`, 40 per dimension, downgrading all-seen `stronger`/`weaker` to `same`), material watermark short-circuit (`no_new_material`), and `no_change` metadata-only updates; triggers `personalityUpdate` from `processTopics` gated by `memory.personalityAnalysis`; upgrades `metadata.material` to `(cursorAt, cursorId, lastRunAt)` with late-arrival catch-up, reads forward in 200-message batches with head-preserving budget trimming (min 3 user messages, scanning up to 1000 on sparse assistant runs), uses a `LIMIT 1` workflow pre-check, and advances the cursor only when both halves are `fresh` or the round is `no_change`; injects `<user_personality>` inside `<user_memory>` (without raw quotes); adds personal-space `personality` TRPC router, `deleteAll` integration, and `/memory/personality` page; introduces versioned indicator set `bigfive-1` (100 indicators across 30 facets) judged per message window into `hit` / `miss` / `n/a` / `pending` with verbatim quote verification (downgrading unverified `hit` to `pending`), per-window failure isolation with targeted missing-indicator retry, and bounded `metadata.evidenceLedger` storage (up to 12 windows plus per-indicator `rollup` counts, `facetIntervals` freeze baselines, and single `lastWindowFailure` audit); advances the material cursor on every persisted write and restores `metadata` alongside `document` on rollback; derives facet observations on demand (`derive.ts`, excluding `n/a`/`pending` from denominators) for `<user_personality>` injection and qualitative tier/coverage rendering in `/memory/personality`; updates `retrieval.ts` to query only `Activity`, `Context`, and `Preference` and bumps `promptVersion` to `personality-extraction.v4`; collects material through a single forward-only path (`collectPersonalityExtractionMaterial` scans forward with `selectForwardCandidates` and trims the head with `takeMaterialHead` against `MATERIAL_TOKEN_LIMIT`).

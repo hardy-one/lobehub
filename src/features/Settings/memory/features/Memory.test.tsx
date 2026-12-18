@@ -10,7 +10,9 @@ const setSettingsMock = vi.hoisted(() => vi.fn());
 const updateLabMock = vi.hoisted(() => vi.fn());
 const business = vi.hoisted(() => ({ enabled: false }));
 const labMock = vi.hoisted(() => ({ value: {} as { enableNightlyReview?: boolean } }));
-const memorySettingsMock = vi.hoisted(() => ({ value: {} as { enabled?: boolean } }));
+const memorySettingsMock = vi.hoisted(() => ({
+  value: {} as { enabled?: boolean; personalityAnalysis?: boolean },
+}));
 
 vi.mock('@lobechat/business-const', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -59,16 +61,16 @@ describe('MemorySetting', () => {
   it('shows memory as enabled when the setting has not been persisted', () => {
     render(<MemorySetting />);
 
-    const toggle = screen.getByRole('switch');
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    const [memoryToggle] = screen.getAllByRole('switch');
+    expect(memoryToggle.getAttribute('aria-checked')).toBe('true');
   });
 
   it('persists toggle changes', () => {
     memorySettingsMock.value = { enabled: false };
     render(<MemorySetting />);
 
-    const toggle = screen.getByRole('switch');
-    fireEvent.click(toggle);
+    const [memoryToggle] = screen.getAllByRole('switch');
+    fireEvent.click(memoryToggle);
 
     expect(setSettingsMock).toHaveBeenCalledWith({ memory: { enabled: true } });
   });
@@ -83,7 +85,7 @@ describe('MemorySetting', () => {
     business.enabled = true;
     render(<MemorySetting />);
 
-    const toggle = screen.getAllByRole('switch')[1];
+    const toggle = screen.getAllByRole('switch')[2];
     expect(toggle.getAttribute('aria-checked')).toBe('true');
 
     fireEvent.click(toggle);
@@ -97,6 +99,72 @@ describe('MemorySetting', () => {
     labMock.value = { enableNightlyReview: false };
     render(<MemorySetting />);
 
-    expect(screen.getAllByRole('switch')[1].getAttribute('aria-checked')).toBe('false');
+    expect(screen.getAllByRole('switch')[2].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('allows personality analysis when the setting has not been persisted', () => {
+    render(<MemorySetting />);
+
+    const [, personalityToggle] = screen.getAllByRole('switch');
+    expect(personalityToggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('shows personality analysis as off once the user opted out', () => {
+    memorySettingsMock.value = { personalityAnalysis: false };
+    render(<MemorySetting />);
+
+    const [, personalityToggle] = screen.getAllByRole('switch');
+    expect(personalityToggle.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('persists the personality analysis opt-out', () => {
+    render(<MemorySetting />);
+
+    const [, personalityToggle] = screen.getAllByRole('switch');
+    fireEvent.click(personalityToggle);
+
+    expect(setSettingsMock).toHaveBeenCalledWith({ memory: { personalityAnalysis: false } });
+  });
+
+  it('disables personality analysis while memory is off', () => {
+    memorySettingsMock.value = { enabled: false };
+    render(<MemorySetting />);
+
+    const [, personalityToggle] = screen.getAllByRole('switch');
+    expect(personalityToggle.hasAttribute('disabled')).toBe(true);
+  });
+  it('renders personality analysis as off while memory is off', () => {
+    memorySettingsMock.value = { enabled: false, personalityAnalysis: true };
+    render(<MemorySetting />);
+
+    const [, personalityToggle] = screen.getAllByRole('switch');
+    expect(personalityToggle.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('restores the stored personality choice once memory is switched back on', () => {
+    // Turning memory off must not rewrite the sub-switch: the stored `true` is only masked while
+    // memory is off, so re-enabling memory shows the user's own choice again.
+    memorySettingsMock.value = { enabled: false, personalityAnalysis: true };
+    const { rerender } = render(<MemorySetting />);
+
+    const [memoryToggle, personalityToggle] = screen.getAllByRole('switch');
+    expect(personalityToggle.getAttribute('aria-checked')).toBe('false');
+    // Re-enabling memory saves only the parent switch; nothing writes `personalityAnalysis: false`.
+    fireEvent.click(memoryToggle);
+    expect(setSettingsMock).toHaveBeenCalledWith({ memory: { enabled: true } });
+
+    memorySettingsMock.value = { enabled: true, personalityAnalysis: true };
+    rerender(<MemorySetting />);
+
+    expect(screen.getAllByRole('switch')[1].getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps showing an opted-out personality switch as off when memory is on', () => {
+    memorySettingsMock.value = { enabled: true, personalityAnalysis: false };
+    render(<MemorySetting />);
+
+    const [memoryToggle, personalityToggle] = screen.getAllByRole('switch');
+    expect(memoryToggle.getAttribute('aria-checked')).toBe('true');
+    expect(personalityToggle.getAttribute('aria-checked')).toBe('false');
   });
 });

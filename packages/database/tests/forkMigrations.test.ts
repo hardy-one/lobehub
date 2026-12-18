@@ -24,6 +24,14 @@ const hasSchema = async (client: PGlite, name: string) =>
     )
   ).rows[0].exists;
 
+const hasIndex = async (client: PGlite, name: string) =>
+  (
+    await client.query<{ exists: boolean }>(
+      'select exists(select 1 from pg_indexes where schemaname = $1 and indexname = $2) as exists',
+      ['public', name],
+    )
+  ).rows[0].exists;
+
 const readJournal = async (folder: string) =>
   JSON.parse(await readFile(path.join(folder, 'meta/_journal.json'), 'utf8'));
 
@@ -51,9 +59,10 @@ describe('isolated fork database migrations', () => {
     const upstreamSnapshot = await latestSnapshot(upstream);
     const forkSnapshot = await latestSnapshot(fork);
 
-    // The fork chain owns its schema and nothing else yet: the tables arrive with
-    // the feature that needs them, so the chain starts with the schema alone.
-    expect(Object.keys(forkSnapshot.tables)).toEqual([]);
+    expect(Object.keys(forkSnapshot.tables).sort()).toEqual([
+      'hardy.user_personality_profile_histories',
+      'hardy.user_personality_profiles',
+    ]);
     expect(forkSnapshot.schemas).toEqual({ hardy: 'hardy' });
     expect(Object.keys(forkSnapshot.tables).some((key) => key in upstreamSnapshot.tables)).toBe(
       false,
@@ -67,6 +76,9 @@ describe('isolated fork database migrations', () => {
 
     expect(await hasTable(client, 'public.linear_sync_rules')).toBe(true);
     expect(await hasSchema(client, 'hardy')).toBe(true);
+    expect(await hasTable(client, 'hardy.user_personality_profiles')).toBe(true);
+    expect(await hasTable(client, 'public.user_personality_profiles')).toBe(false);
+    expect(await hasIndex(client, 'messages_user_id_created_at_id_idx')).toBe(true);
     expect(await hasTable(client, 'drizzle.__lobehub_fork_migrations')).toBe(true);
 
     const journal = await readJournal(fork);

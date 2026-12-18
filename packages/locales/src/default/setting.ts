@@ -1506,6 +1506,9 @@ export default {
   'memory.nightlyReview.note':
     'Paid plans only. Runs model calls each night for agents you used that day and uses a little quota. Each night covers up to 50 conversations. If you turned Self-evolving off, it only saves repeated work as skills.',
   'memory.nightlyReview.title': 'Nightly review',
+  'memory.personalityAnalysis.desc':
+    'Allow LobeHub to analyse your personality (MBTI and Big Five) from conversations and use it as background context. When off, analysis stops and existing results are kept but no longer used.',
+  'memory.personalityAnalysis.title': 'Personality analysis',
   'memory.title': 'Memory settings',
   'message.success': 'Update successful',
   'notification.enabled': 'Enabled',

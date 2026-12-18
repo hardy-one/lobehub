@@ -1,0 +1,1004 @@
+{
+  "schemaVersion": "1.0.0",
+  "baselineCommit": "5270b46b30a5f292569709f82eb5d4a1cdc14bda",
+  "sourceModule": "apps/server/src/modules/KeyVaultsEncrypt/index.ts",
+  "algorithm": "AES-GCM (128/192/256-bit keys, 12-byte IV, 16-byte AuthTag, empty AAD)",
+  "wireFormat": "<ivHex:24>:<authTagHex:32>:<ciphertextHex:2*len(utf8(plaintext))>",
+  "generation": {
+    "runtime": "Node.js Web Crypto API (crypto.subtle) via unmodified apps/server/src/modules/KeyVaultsEncrypt/index.ts, cross-verified with node:crypto createCipheriv/createDecipheriv",
+    "nodeVersion": "v24.22.2",
+    "ivStrategy": "Fixed 12-byte deterministic IVs injected into globalThis.crypto.getRandomValues during KeyVaultsGateKeeper.encrypt() so every ciphertext is real, byte-exact, and reproducible",
+    "generateCommand": "node scripts/native-crypto/verify-keyvaults-vectors.mjs --generate",
+    "verifyCommand": "node scripts/native-crypto/verify-keyvaults-vectors.mjs"
+  },
+  "vectorCount": 32,
+  "vectors": [
+    {
+      "id": "rt-128-json",
+      "category": "roundtrip_16",
+      "operation": "encrypt_decrypt",
+      "description": "16-byte (AES-128-GCM) key encrypt->decrypt roundtrip with JSON UserKeyVaults payload",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "AAECAwQFBgcICQoLDA0ODw==",
+        "activeKeyBytes": 16,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "00112233445566778899aabb",
+      "input": {
+        "plaintext": "{\"openai\":{\"apiKey\":\"sk-test-128\"}}"
+      },
+      "expected": {
+        "ciphertext": "00112233445566778899aabb:26cba49ba08268c26f145463aba45b6f:96f1241af28ecf6fdb507da565bc251ae6cba67458ea93579f5bd85476702a907abf65",
+        "ivHex": "00112233445566778899aabb",
+        "authTagHex": "26cba49ba08268c26f145463aba45b6f",
+        "ciphertextHex": "96f1241af28ecf6fdb507da565bc251ae6cba67458ea93579f5bd85476702a907abf65",
+        "decryptResult": {
+          "plaintext": "{\"openai\":{\"apiKey\":\"sk-test-128\"}}",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-128-empty",
+      "category": "roundtrip_16",
+      "operation": "encrypt_decrypt",
+      "description": "16-byte (AES-128-GCM) key roundtrip with empty plaintext producing empty 3rd segment (ivHex:tagHex:)",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "AAECAwQFBgcICQoLDA0ODw==",
+        "activeKeyBytes": 16,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "101112131415161718191a1b",
+      "input": {
+        "plaintext": ""
+      },
+      "expected": {
+        "ciphertext": "101112131415161718191a1b:0ed7259add1011e159d00e61b1925410:",
+        "ivHex": "101112131415161718191a1b",
+        "authTagHex": "0ed7259add1011e159d00e61b1925410",
+        "ciphertextHex": "",
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-192-json",
+      "category": "roundtrip_24",
+      "operation": "encrypt_decrypt",
+      "description": "24-byte (AES-192-GCM) key encrypt->decrypt roundtrip with JSON UserKeyVaults payload",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "EBESExQVFhcYGRobHB0eHyAhIiMkJSYn",
+        "activeKeyBytes": 24,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "202122232425262728292a2b",
+      "input": {
+        "plaintext": "{\"anthropic\":{\"apiKey\":\"sk-ant-192\",\"baseURL\":\"https://api.anthropic.com\"}}"
+      },
+      "expected": {
+        "ciphertext": "202122232425262728292a2b:d7193f1c2911199c0d46337cec77728b:037380b124776a5c641976a5b2fc54146ac5cff8a7ed40251e35ad7e7159b126331b5b73af64c1a8b8f2ac128198e8546f53bd6fdc02ff625562ce3eebe271ea2d61b92aeae8d3c17c7394",
+        "ivHex": "202122232425262728292a2b",
+        "authTagHex": "d7193f1c2911199c0d46337cec77728b",
+        "ciphertextHex": "037380b124776a5c641976a5b2fc54146ac5cff8a7ed40251e35ad7e7159b126331b5b73af64c1a8b8f2ac128198e8546f53bd6fdc02ff625562ce3eebe271ea2d61b92aeae8d3c17c7394",
+        "decryptResult": {
+          "plaintext": "{\"anthropic\":{\"apiKey\":\"sk-ant-192\",\"baseURL\":\"https://api.anthropic.com\"}}",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-192-utf8",
+      "category": "roundtrip_24",
+      "operation": "encrypt_decrypt",
+      "description": "24-byte (AES-192-GCM) key roundtrip with multi-byte UTF-8 (CJK, emoji, Greek)",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "EBESExQVFhcYGRobHB0eHyAhIiMkJSYn",
+        "activeKeyBytes": 24,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "303132333435363738393a3b",
+      "input": {
+        "plaintext": "{\"custom\":\"密钥测试-🔑-αβγ\"}"
+      },
+      "expected": {
+        "ciphertext": "303132333435363738393a3b:e1c50af2f58c83cf55301dc453152890:dc5e2eefe40f2333759894d29791f38365e2641d1248de0023945f5d5477004f3679577757",
+        "ivHex": "303132333435363738393a3b",
+        "authTagHex": "e1c50af2f58c83cf55301dc453152890",
+        "ciphertextHex": "dc5e2eefe40f2333759894d29791f38365e2641d1248de0023945f5d5477004f3679577757",
+        "decryptResult": {
+          "plaintext": "{\"custom\":\"密钥测试-🔑-αβγ\"}",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-256-ascii",
+      "category": "roundtrip_32",
+      "operation": "encrypt_decrypt",
+      "description": "32-byte (AES-256-GCM) key roundtrip matching index.test.ts:L16,L30 key and ASCII plaintext",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "plaintext": "sensitive user data"
+      },
+      "expected": {
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55efcb:aa1e54966d055f7fe8998c990fe1a101505b97",
+        "ivHex": "404142434445464748494a4b",
+        "authTagHex": "197555c4a83dfd50fa5642dc9e55efcb",
+        "ciphertextHex": "aa1e54966d055f7fe8998c990fe1a101505b97",
+        "decryptResult": {
+          "plaintext": "sensitive user data",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-256-json-unicode",
+      "category": "roundtrip_32",
+      "operation": "encrypt_decrypt",
+      "description": "32-byte (AES-256-GCM) key roundtrip with realistic UserKeyVaults JSON containing Unicode and newline",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "505152535455565758595a5b",
+      "input": {
+        "plaintext": "{\"openai\":{\"apiKey\":\"sk-proj-abc_123\",\"baseURL\":\"https://example.com/v1\"},\"notes\":\"中文密钥🔐\\nline2\"}"
+      },
+      "expected": {
+        "ciphertext": "505152535455565758595a5b:ad5f27142ed6637a3a2d9190a073a800:36b5190e1d4fca02452f07b740d17f1621d83561952cbf894ae77d2849d0d1ed54791234d57f52b74e900bb30957c472cbf35d28e79f24694134ecaa174d3940b53bb460d091d4dc66e2fa959bed315f1b689123d0b6ac3a3277a838eb3b7d9d5ae2e4b1885d0377b8c78701",
+        "ivHex": "505152535455565758595a5b",
+        "authTagHex": "ad5f27142ed6637a3a2d9190a073a800",
+        "ciphertextHex": "36b5190e1d4fca02452f07b740d17f1621d83561952cbf894ae77d2849d0d1ed54791234d57f52b74e900bb30957c472cbf35d28e79f24694134ecaa174d3940b53bb460d091d4dc66e2fa959bed315f1b689123d0b6ac3a3277a838eb3b7d9d5ae2e4b1885d0377b8c78701",
+        "decryptResult": {
+          "plaintext": "{\"openai\":{\"apiKey\":\"sk-proj-abc_123\",\"baseURL\":\"https://example.com/v1\"},\"notes\":\"中文密钥🔐\\nline2\"}",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "rt-256-empty",
+      "category": "roundtrip_32",
+      "operation": "encrypt_decrypt",
+      "description": "32-byte (AES-256-GCM) key roundtrip with empty plaintext producing empty 3rd segment (ivHex:tagHex:)",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L93-L148"
+      ],
+      "generationMethod": "Real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IV injected via crypto.getRandomValues + independent node:crypto createCipheriv cross-check",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "606162636465666768696a6b",
+      "input": {
+        "plaintext": ""
+      },
+      "expected": {
+        "ciphertext": "606162636465666768696a6b:0ac9f12242b3a9ac6ea617fa42ce2a01:",
+        "ivHex": "606162636465666768696a6b",
+        "authTagHex": "0ac9f12242b3a9ac6ea617fa42ce2a01",
+        "ciphertextHex": "",
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "fb-32-to-32-decrypt",
+      "category": "fallback",
+      "operation": "decrypt_fallback",
+      "description": "Active 32-byte key fails to decrypt legacy ciphertext; fallback 32-byte key succeeds with wasAuthentic=true",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L62-L67",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L38-L55"
+      ],
+      "generationMethod": "Ciphertext encrypted by real KeyVaultsGateKeeper.encrypt() using fallbackSecretBase64 with fixed 12-byte IV + node:crypto cross-check",
+      "keys": {
+        "activeSecretBase64": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "fallbackKeyBytes": 32
+      },
+      "ivHex": "707172737475767778797a7b",
+      "input": {
+        "encryptedBy": "fallback",
+        "plaintextForGeneration": "fallback-data",
+        "ciphertext": "707172737475767778797a7b:68c69c6d8941aae52eaad90466766ecb:4cf9711c598331343f8aed627b"
+      },
+      "expected": {
+        "activeOnlyDecryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        },
+        "decryptResult": {
+          "plaintext": "fallback-data",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "fb-16-to-32-cross-size",
+      "category": "fallback",
+      "operation": "decrypt_fallback",
+      "description": "Cross-key-size rotation: 32-byte active key fails, 16-byte fallback key succeeds with wasAuthentic=true",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L22",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L62-L67",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Ciphertext encrypted by real KeyVaultsGateKeeper.encrypt() using 16-byte fallbackSecretBase64 with fixed 12-byte IV + node:crypto cross-check",
+      "keys": {
+        "activeSecretBase64": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "8PHy8/T19vf4+fr7/P3+/w==",
+        "fallbackKeyBytes": 16
+      },
+      "ivHex": "808182838485868788898a8b",
+      "input": {
+        "encryptedBy": "fallback",
+        "plaintextForGeneration": "{\"provider\":\"legacy-128\"}",
+        "ciphertext": "808182838485868788898a8b:23cf9c9b8a81779f60c013390d5a3bf3:5ba79dddedd448015e8531dee517ccaf713c1b64f97e2bd467"
+      },
+      "expected": {
+        "activeOnlyDecryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        },
+        "decryptResult": {
+          "plaintext": "{\"provider\":\"legacy-128\"}",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "fb-encrypt-always-uses-active",
+      "category": "fallback",
+      "operation": "encrypt_uses_active_only",
+      "description": "When both active and fallback are configured, encrypt() always uses activeAesKey; fallback-only gatekeeper cannot decrypt it",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L73-L91",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L50-L54"
+      ],
+      "generationMethod": "Encrypted by real KeyVaultsGateKeeper.encrypt() with both active and fallback configured and fixed 12-byte IV + node:crypto cross-check",
+      "keys": {
+        "activeSecretBase64": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "fallbackKeyBytes": 32
+      },
+      "ivHex": "909192939495969798999a9b",
+      "input": {
+        "plaintext": "active-data"
+      },
+      "expected": {
+        "ciphertext": "909192939495969798999a9b:92acdd4a1459e05c96081e68292dcc4f:4637038a51ad96c44e5d6e",
+        "ivHex": "909192939495969798999a9b",
+        "authTagHex": "92acdd4a1459e05c96081e68292dcc4f",
+        "ciphertextHex": "4637038a51ad96c44e5d6e",
+        "decryptWithActiveOnlyResult": {
+          "plaintext": "active-data",
+          "wasAuthentic": true
+        },
+        "decryptWithFallbackOnlyResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "fb-both-keys-fail",
+      "category": "fallback",
+      "operation": "decrypt_unauthentic",
+      "description": "Ciphertext encrypted by a third unrelated key fails both active and fallback decryption and returns plaintext=\"\" with wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Ciphertext encrypted by real KeyVaultsGateKeeper.encrypt() using unrelated 32-byte key with fixed 12-byte IV",
+      "keys": {
+        "activeSecretBase64": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "fallbackKeyBytes": 32,
+        "ciphertextOriginSecretBase64": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      },
+      "ivHex": "a0a1a2a3a4a5a6a7a8a9aaab",
+      "input": {
+        "plaintextForGeneration": "unrelated-secret-data",
+        "ciphertext": "a0a1a2a3a4a5a6a7a8a9aaab:705be44280d88dc82f225d948d6f2978:0b52d651a8b6f4cfc505dedf452f13d2bc1ba0735d"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "fmt-empty-string",
+      "category": "invalid_format",
+      "operation": "decrypt_expect_error",
+      "description": "Empty ciphertext string (1 segment after split(\":\")) throws Invalid encrypted data format",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L94-L97",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L120-L122",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L108-L112"
+      ],
+      "generationMethod": "Static malformed format input verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": ""
+      },
+      "expected": {
+        "throws": true,
+        "errorMessage": "Invalid encrypted data format"
+      }
+    },
+    {
+      "id": "fmt-no-colon",
+      "category": "invalid_format",
+      "operation": "decrypt_expect_error",
+      "description": "Single segment without \":\" (mirrors index.test.ts:L109) throws Invalid encrypted data format",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L94-L97",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L120-L122",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L108-L112"
+      ],
+      "generationMethod": "Static malformed format input verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": "invalid-format"
+      },
+      "expected": {
+        "throws": true,
+        "errorMessage": "Invalid encrypted data format"
+      }
+    },
+    {
+      "id": "fmt-two-parts",
+      "category": "invalid_format",
+      "operation": "decrypt_expect_error",
+      "description": "Two \":\"-separated segments (missing ciphertext part) throws Invalid encrypted data format",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L94-L97",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L120-L122",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L108-L112"
+      ],
+      "generationMethod": "Static malformed format input verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": "404142434445464748494a4b:00112233445566778899aabbccddeeff"
+      },
+      "expected": {
+        "throws": true,
+        "errorMessage": "Invalid encrypted data format"
+      }
+    },
+    {
+      "id": "fmt-four-parts",
+      "category": "invalid_format",
+      "operation": "decrypt_expect_error",
+      "description": "Four \":\"-separated segments (extra colon) throws Invalid encrypted data format",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L94-L97",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L120-L122",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L108-L112"
+      ],
+      "generationMethod": "Static malformed format input verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": "aa:bb:cc:dd"
+      },
+      "expected": {
+        "throws": true,
+        "errorMessage": "Invalid encrypted data format"
+      }
+    },
+    {
+      "id": "fmt-three-parts-non-hex",
+      "category": "invalid_format",
+      "operation": "decrypt_unauthentic",
+      "description": "Three \":\"-separated non-hex segments (mirrors index.test.ts:L82) do NOT throw; returns wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L99-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L81-L87"
+      ],
+      "generationMethod": "Derived from real KeyVaultsGateKeeper ciphertext or static 3-part input, verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": "invalid:encrypted:data"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "fmt-three-parts-empty-segments",
+      "category": "invalid_format",
+      "operation": "decrypt_unauthentic",
+      "description": "Three empty segments \"::\" (split length === 3) do NOT throw; returns wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L99-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L81-L87"
+      ],
+      "generationMethod": "Derived from real KeyVaultsGateKeeper ciphertext or static 3-part input, verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "ciphertext": "::"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "fmt-three-parts-short-tag",
+      "category": "invalid_format",
+      "operation": "decrypt_unauthentic",
+      "description": "Valid 12-byte IV and ciphertext with 15-byte truncated authTag (30 hex chars) returns wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L99-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L81-L87"
+      ],
+      "generationMethod": "Derived from real KeyVaultsGateKeeper ciphertext or static 3-part input, verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55ef:aa1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "fmt-three-parts-short-iv",
+      "category": "invalid_format",
+      "operation": "decrypt_unauthentic",
+      "description": "11-byte truncated IV (22 hex chars) with valid authTag and ciphertext returns wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L99-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L81-L87"
+      ],
+      "generationMethod": "Derived from real KeyVaultsGateKeeper ciphertext or static 3-part input, verified against real KeyVaultsGateKeeper.decrypt()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a",
+      "input": {
+        "ciphertext": "404142434445464748494a:197555c4a83dfd50fa5642dc9e55efcb:aa1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "auth-tampered-tag",
+      "category": "auth_failure",
+      "operation": "decrypt_unauthentic",
+      "description": "Valid rt-256-ascii ciphertext with last byte of 16-byte GCM authTag flipped (XOR 0xff) fails authentication",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L104-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Mutated from real KeyVaultsGateKeeper.encrypt() rt-256-ascii ciphertext; verified against both KeyVaultsGateKeeper.decrypt() and node:crypto",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "baseVectorId": "rt-256-ascii",
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55ef34:aa1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "auth-tampered-ciphertext",
+      "category": "auth_failure",
+      "operation": "decrypt_unauthentic",
+      "description": "Valid rt-256-ascii ciphertext with first byte of ciphertext flipped (XOR 0x01) fails GCM authentication",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L104-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Mutated from real KeyVaultsGateKeeper.encrypt() rt-256-ascii ciphertext; verified against both KeyVaultsGateKeeper.decrypt() and node:crypto",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "baseVectorId": "rt-256-ascii",
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55efcb:ab1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "auth-tampered-iv",
+      "category": "auth_failure",
+      "operation": "decrypt_unauthentic",
+      "description": "Valid rt-256-ascii ciphertext with first byte of 12-byte IV flipped (XOR 0x01) fails GCM authentication",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L104-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Mutated from real KeyVaultsGateKeeper.encrypt() rt-256-ascii ciphertext; verified against both KeyVaultsGateKeeper.decrypt() and node:crypto",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "414142434445464748494a4b",
+      "input": {
+        "baseVectorId": "rt-256-ascii",
+        "ciphertext": "414142434445464748494a4b:197555c4a83dfd50fa5642dc9e55efcb:aa1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "auth-wrong-key-no-fallback",
+      "category": "auth_failure",
+      "operation": "decrypt_unauthentic",
+      "description": "Untampered rt-256-ascii ciphertext decrypted with a different 32-byte key (no fallback) returns wasAuthentic=false",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L104-L113",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L124-L147"
+      ],
+      "generationMethod": "Mutated from real KeyVaultsGateKeeper.encrypt() rt-256-ascii ciphertext; verified against both KeyVaultsGateKeeper.decrypt() and node:crypto",
+      "keys": {
+        "activeSecretBase64": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "baseVectorId": "rt-256-ascii",
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55efcb:aa1e54966d055f7fe8998c990fe1a101505b97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "",
+          "wasAuthentic": false
+        }
+      }
+    },
+    {
+      "id": "key-missing-active",
+      "category": "key_validation",
+      "operation": "init_expect_error",
+      "description": "Empty KEY_VAULTS_SECRET throws not-set error during initWithEnvKey()",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L24-L34",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L54-L61",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L89-L98"
+      ],
+      "generationMethod": "Verified directly against real KeyVaultsGateKeeper.initWithEnvKey()",
+      "keys": {
+        "activeSecretBase64": "",
+        "activeKeyBytes": 0,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "",
+          "KEY_VAULTS_FALLBACK_SECRET": null
+        }
+      },
+      "expected": {
+        "throws": true,
+        "errorContains": "`KEY_VAULTS_SECRET` is not set"
+      }
+    },
+    {
+      "id": "key-blank-active-disables-fallback",
+      "category": "key_validation",
+      "operation": "secret_resolution_and_bearer",
+      "description": "Whitespace-only KEY_VAULTS_SECRET disables fallback completely (getKeyVaultsSecrets -> undefined/undefined, initWithEnvKey throws, bearer check returns false)",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L24-L43",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L54-L61",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L65-L79"
+      ],
+      "generationMethod": "Verified directly against real getKeyVaultsSecrets(), isKeyVaultsSecretBearerToken(), and KeyVaultsGateKeeper.initWithEnvKey()",
+      "keys": {
+        "activeSecretBase64": "   \t\n  ",
+        "activeKeyBytes": 0,
+        "fallbackSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "fallbackKeyBytes": 32
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "   \t\n  ",
+          "KEY_VAULTS_FALLBACK_SECRET": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk="
+        },
+        "authorizationHeader": "Bearer Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk="
+      },
+      "expected": {
+        "secrets": {
+          "active": null,
+          "fallback": null
+        },
+        "isBearerTokenValid": false,
+        "initThrows": true,
+        "initErrorContains": "`KEY_VAULTS_SECRET` is not set"
+      }
+    },
+    {
+      "id": "key-invalid-len-active-5",
+      "category": "key_validation",
+      "operation": "init_expect_error",
+      "description": "Base64 active secret decoding to 5 bytes (\"c2hvcnQ=\") is rejected by importAesKey()",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L19",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L100-L106"
+      ],
+      "generationMethod": "Verified directly against real KeyVaultsGateKeeper.initWithEnvKey()",
+      "keys": {
+        "activeSecretBase64": "c2hvcnQ=",
+        "activeKeyBytes": 5,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "c2hvcnQ=",
+          "KEY_VAULTS_FALLBACK_SECRET": null
+        }
+      },
+      "expected": {
+        "throws": true,
+        "errorContains": "`KEY_VAULTS_SECRET` must be 16, 24, or 32 bytes (128, 192, or 256 bits) when base64 decoded, got 5 bytes."
+      }
+    },
+    {
+      "id": "key-invalid-len-active-31",
+      "category": "key_validation",
+      "operation": "init_expect_error",
+      "description": "Base64 active secret decoding to 31 bytes (boundary below 32) is rejected",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L19"
+      ],
+      "generationMethod": "Verified directly against real KeyVaultsGateKeeper.initWithEnvKey()",
+      "keys": {
+        "activeSecretBase64": "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw==",
+        "activeKeyBytes": 31,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw==",
+          "KEY_VAULTS_FALLBACK_SECRET": null
+        }
+      },
+      "expected": {
+        "throws": true,
+        "errorContains": "`KEY_VAULTS_SECRET` must be 16, 24, or 32 bytes (128, 192, or 256 bits) when base64 decoded, got 31 bytes."
+      }
+    },
+    {
+      "id": "key-invalid-len-fallback-5",
+      "category": "key_validation",
+      "operation": "init_expect_error",
+      "description": "Invalid 5-byte fallback secret is eagerly rejected at initWithEnvKey() even when active secret is valid",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L19",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L62-L66",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L57-L63"
+      ],
+      "generationMethod": "Verified directly against real KeyVaultsGateKeeper.initWithEnvKey()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "c2hvcnQ=",
+        "fallbackKeyBytes": 5
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+          "KEY_VAULTS_FALLBACK_SECRET": "c2hvcnQ="
+        }
+      },
+      "expected": {
+        "throws": true,
+        "errorContains": "`KEY_VAULTS_FALLBACK_SECRET` must be 16, 24, or 32 bytes (128, 192, or 256 bits) when base64 decoded, got 5 bytes."
+      }
+    },
+    {
+      "id": "key-dedup-same-fallback",
+      "category": "key_validation",
+      "operation": "secret_resolution_and_bearer",
+      "description": "When KEY_VAULTS_FALLBACK_SECRET equals KEY_VAULTS_SECRET, getKeyVaultsSecrets() deduplicates fallback to undefined",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L24-L43"
+      ],
+      "generationMethod": "Verified directly against real getKeyVaultsSecrets() and isKeyVaultsSecretBearerToken()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "fallbackKeyBytes": 32
+      },
+      "ivHex": null,
+      "input": {
+        "env": {
+          "KEY_VAULTS_SECRET": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+          "KEY_VAULTS_FALLBACK_SECRET": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk="
+        },
+        "authorizationHeader": "Bearer Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk="
+      },
+      "expected": {
+        "secrets": {
+          "active": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+          "fallback": null
+        },
+        "isBearerTokenValid": true,
+        "initThrows": false
+      }
+    },
+    {
+      "id": "edge-whitespace-wrapped-secret",
+      "category": "edge_case",
+      "operation": "whitespace_secret_semantics",
+      "description": "trim() is only a blank guard in getKeyVaultsSecrets(): raw untrimmed string is kept for Bearer comparison, while Buffer.from(secret, \"base64\") ignores whitespace so AES-GCM decryption still succeeds",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L9-L10",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L24-L43"
+      ],
+      "generationMethod": "Verified against real getKeyVaultsSecrets(), isKeyVaultsSecretBearerToken(), and KeyVaultsGateKeeper.decrypt() using rt-256-ascii ciphertext",
+      "keys": {
+        "activeSecretBase64": "  Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=  ",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494a4b",
+      "input": {
+        "ciphertext": "404142434445464748494a4b:197555c4a83dfd50fa5642dc9e55efcb:aa1e54966d055f7fe8998c990fe1a101505b97",
+        "trimmedBearerHeader": "Bearer Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "untrimmedBearerHeader": "Bearer   Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=  "
+      },
+      "expected": {
+        "resolvedActiveSecret": "  Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=  ",
+        "decryptResult": {
+          "plaintext": "sensitive user data",
+          "wasAuthentic": true
+        },
+        "trimmedBearerValid": false,
+        "untrimmedBearerValid": true
+      }
+    },
+    {
+      "id": "edge-uppercase-hex-ciphertext",
+      "category": "edge_case",
+      "operation": "decrypt_authentic",
+      "description": "Uppercase hex wire format (IV:TAG:CT) decrypts successfully because Buffer.from(..., \"hex\") is case-insensitive",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L99-L115"
+      ],
+      "generationMethod": "Derived by uppercasing real rt-256-ascii ciphertext; verified against real KeyVaultsGateKeeper.decrypt() and node:crypto",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "404142434445464748494A4B",
+      "input": {
+        "ciphertext": "404142434445464748494A4B:197555C4A83DFD50FA5642DC9E55EFCB:AA1E54966D055F7FE8998C990FE1A101505B97"
+      },
+      "expected": {
+        "decryptResult": {
+          "plaintext": "sensitive user data",
+          "wasAuthentic": true
+        }
+      }
+    },
+    {
+      "id": "helper-get-user-key-vaults",
+      "category": "helper_semantics",
+      "operation": "get_user_key_vaults",
+      "description": "KeyVaultsGateKeeper.getUserKeyVaults handles null (skips env check), valid JSON, empty plaintext, unauthentic ciphertext, and invalid JSON plaintext",
+      "sourceRef": [
+        "apps/server/src/modules/KeyVaultsEncrypt/index.ts:L150-L170",
+        "apps/server/src/modules/KeyVaultsEncrypt/index.test.ts:L114-L150"
+      ],
+      "generationMethod": "Ciphertexts generated by real KeyVaultsGateKeeper.encrypt() with fixed 12-byte IVs; verified against KeyVaultsGateKeeper.getUserKeyVaults()",
+      "keys": {
+        "activeSecretBase64": "Q10pwdq00KXUu9R+c8A8p4PSlIRWi7KwgUophBtkHVk=",
+        "activeKeyBytes": 32,
+        "fallbackSecretBase64": null,
+        "fallbackKeyBytes": null
+      },
+      "ivHex": "b0b1b2b3b4b5b6b7b8b9babb",
+      "input": {
+        "cases": [
+          {
+            "name": "null_input_without_env_secret",
+            "encryptedKeyVaults": null,
+            "activeSecretOverride": null,
+            "expectedObject": {}
+          },
+          {
+            "name": "empty_string_without_env_secret",
+            "encryptedKeyVaults": "",
+            "activeSecretOverride": null,
+            "expectedObject": {}
+          },
+          {
+            "name": "valid_json_payload",
+            "encryptedKeyVaults": "b0b1b2b3b4b5b6b7b8b9babb:11746b4ca713ef86066da7c446074505:c57442ce56947badd6ec3d0fdb1df09d51062b81",
+            "ivHex": "b0b1b2b3b4b5b6b7b8b9babb",
+            "plaintextForGeneration": "{\"openai\":\"sk-test\"}",
+            "expectedObject": {
+              "openai": "sk-test"
+            }
+          },
+          {
+            "name": "empty_plaintext_payload",
+            "encryptedKeyVaults": "d0d1d2d3d4d5d6d7d8d9dadb:8c24a5ee3a820bf83cd672bb69bb9680:",
+            "ivHex": "d0d1d2d3d4d5d6d7d8d9dadb",
+            "plaintextForGeneration": "",
+            "expectedObject": {}
+          },
+          {
+            "name": "unauthentic_wrong_key",
+            "encryptedKeyVaults": "b0b1b2b3b4b5b6b7b8b9babb:11746b4ca713ef86066da7c446074505:c57442ce56947badd6ec3d0fdb1df09d51062b81",
+            "activeSecretOverride": "ofQiJCXLF8mYemwfMWLOHoHimlPu91YmLfU7YZ4lreQ=",
+            "expectedObject": {}
+          },
+          {
+            "name": "non_json_plaintext_logs_and_returns_empty",
+            "encryptedKeyVaults": "c0c1c2c3c4c5c6c7c8c9cacb:5f9dada6ab5dea6c7d951222e1663d31:c42470135bb7ff53",
+            "ivHex": "c0c1c2c3c4c5c6c7c8c9cacb",
+            "plaintextForGeneration": "not-json",
+            "expectedObject": {}
+          }
+        ]
+      },
+      "expected": {
+        "allCasesMatch": true
+      }
+    }
+  ]
+}

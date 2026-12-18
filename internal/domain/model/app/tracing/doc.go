@@ -1,0 +1,18 @@
+// Package tracing implements the LLM generation tracing business service and
+// its local/file payload store.
+//
+// It mirrors the baseline Node implementation:
+//
+//   - packages/llm-generation-tracing/src/promptHash.ts
+//   - packages/llm-generation-tracing/src/types.ts
+//   - packages/llm-generation-tracing/src/store/file-store.ts
+//   - apps/server/src/services/llmGenerationTracing/index.ts
+//   - packages/database/src/models/llmGenerationTracing.ts
+//
+// PostgreSQL persistence lives behind the Repository port and is implemented
+// by internal/domain/model/store (sqlc). S3 storage, ConnectRPC/tRPC routes,
+// the generateObject hook, and the CLI/viewer are intentionally out of scope.
+//
+// See README.md for baseline file:line references, behavior parity notes, and
+// documented differences between Go and JavaScript serialization.
+package tracing

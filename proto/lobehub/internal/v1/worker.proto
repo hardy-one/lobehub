@@ -17,9 +17,14 @@ option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/internal
 // concurrency/timeout guardrails and enforce per-payload admission limits
 // (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
 //
-// The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
-// and will be appended by a follow-up track. This service does not expose
-// placeholder responses for them.
+// The lobe-fts-sync (outbox indexing) RPCs are single-shot, bounded operations
+// over PostgreSQL and Elasticsearch. They run on their own FTS concurrency
+// semaphore so long database/search work cannot exhaust parse/media/collab
+// permits, and share the worker's per-RPC deadline and error sanitization.
+// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+// not exposed here; they remain operator-only `lobe-fts-sync` CLI commands.
+// `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+// so these RPCs only project into Elasticsearch.
 service WorkerService {
   // Parses a document into ordered, structure-aware blocks.
   rpc ParseDocument(ParseDocumentRequest) returns (ParseDocumentResponse);
@@ -91,6 +96,39 @@ service WorkerService {
   // Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
   // split a surrogate pair return INVALID_ARGUMENT.
   rpc EditCollabDocument(EditCollabDocumentRequest) returns (EditCollabDocumentResponse);
+
+  // Runs one bounded outbox drain: claims up to claim_limit rows (default
+  // 100), projects and indexes them into every live Elasticsearch generation,
+  // then acknowledges, dead-letters, or releases each row. This is the only
+  // FTS RPC that mutates the outbox or Elasticsearch.
+  //
+  // Destructive full-reindex mutations (apply/promote/retire) are intentionally
+  // not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+  // commands so a worker RPC cannot create, promote, or close search
+  // generations without an explicit operator approval flow; a future extension
+  // may add audited mutation RPCs.
+  //
+  // Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+  // or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+  // unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+  // concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+  // INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+  // paths.
+  rpc FtsSyncDrain(FtsSyncDrainRequest) returns (FtsSyncDrainResponse);
+
+  // Reports incremental-sync readiness, dead-letter presence, and outbox
+  // counters. Readiness failures (missing capture marker, missing/unwritable
+  // aliases, incompatible mappings) are returned in-band as ready=false plus
+  // readiness_error rather than as a gRPC error; outbox query failures still
+  // map to UNAVAILABLE/INTERNAL.
+  rpc FtsSyncStatus(FtsSyncStatusRequest) returns (FtsSyncStatusResponse);
+
+  // Reports the search index namespace, per-entity generation summaries
+  // (declared/live generations, fingerprints, classification, suggested
+  // action), and outbox counters. Read-only: it never creates, promotes,
+  // closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+  // mutations.
+  rpc FtsReindexStatus(FtsReindexStatusRequest) returns (FtsReindexStatusResponse);
 }
 
 // RequestOptions carries per-request execution controls shared by all RPCs.
@@ -597,4 +635,127 @@ message EditCollabDocumentResponse {
   bytes state_update = 2;
   bytes state_vector = 3;
   bool changed = 4;
+}
+
+// Shared lobe-fts-sync (outbox → Elasticsearch) payload semantics:
+//
+// - FTS RPCs lazily initialize a PostgreSQL pool and Elasticsearch client on
+//   first use from the worker's existing DATABASE_URL / ES_URL / ES_API_KEY /
+//   ES_INDEX_NAMESPACE / ES_ALLOW_INSECURE_HTTP configuration. A worker without
+//   that configuration still serves every other RPC; FTS calls then return
+//   FAILED_PRECONDITION.
+// - Destructive full-reindex mutations (apply/promote/retire) are not exposed
+//   over gRPC; they remain operator-only `lobe-fts-sync` CLI commands.
+// - `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+//   so these RPCs only project into Elasticsearch.
+
+// FtsSyncDrainRequest asks for one bounded outbox drain.
+message FtsSyncDrainRequest {
+  // Maximum outbox rows to claim for this drain. Omitted uses the configured
+  // default (100). Must be in 1..=100; 0 or values above 100 return
+  // INVALID_ARGUMENT.
+  optional uint32 claim_limit = 1;
+  RequestOptions request_options = 15;
+}
+
+// FtsSyncDrainResponse mirrors lobe-fts-sync DrainResult counters.
+// Per-request telemetry samples (`DrainResult::bulk_request_samples`) are not
+// returned over gRPC; they remain available to the lobe-fts-sync runner/CLI.
+message FtsSyncDrainResponse {
+  uint32 claimed = 1;
+  uint32 acknowledged = 2;
+  uint32 released = 3;
+  uint32 failed = 4;
+  uint32 dead = 5;
+  uint64 bulk_bytes = 6;
+  uint64 bulk_items = 7;
+  uint32 bulk_requests = 8;
+  bool has_more = 9;
+}
+
+// FtsSyncStatusRequest asks for incremental-sync readiness and outbox status.
+message FtsSyncStatusRequest {
+  RequestOptions request_options = 15;
+}
+
+// FtsSyncStatusResponse reports whether incremental sync can run.
+message FtsSyncStatusResponse {
+  // True when capture infrastructure is installed and every entity alias is a
+  // writable generation with a compatible mapping.
+  bool ready = 1;
+  // Sanitized reason why `ready` is false; empty when `ready` is true.
+  string readiness_error = 2;
+  bool has_dead_letters = 3;
+  FtsOutboxStats outbox = 4;
+}
+
+// FtsOutboxEntityStats mirrors lobe-fts-sync OutboxEntityStats.
+message FtsOutboxEntityStats {
+  int64 dead = 1;
+  int64 expired_leases = 2;
+  int64 in_flight = 3;
+  double oldest_ready_age_seconds = 4;
+  int64 pending = 5;
+  int64 ready = 6;
+  int64 retrying = 7;
+}
+
+// FtsOutboxStats mirrors lobe-fts-sync OutboxStats, including per-entity
+// counters. The Rust service fills per-entity oldest_ready_age_seconds with
+// 0.0; only the aggregate age is computed.
+message FtsOutboxStats {
+  int64 dead = 1;
+  map<string, FtsOutboxEntityStats> entities = 2;
+  int64 expired_leases = 3;
+  int64 high_water_revision = 4;
+  int64 in_flight = 5;
+  optional int64 oldest_active_revision = 6;
+  double oldest_ready_age_seconds = 7;
+  int64 pending = 8;
+  int64 ready = 9;
+  int64 retrying = 10;
+  int64 revision_lag = 11;
+}
+
+// FtsGenerationSummary mirrors one physical generation under an entity alias.
+message FtsGenerationSummary {
+  bool aliased = 1;
+  string index = 2;
+  bool is_write_index = 3;
+  bool matches_declared = 4;
+  optional string reindex_run_id = 5;
+  optional string schema_fingerprint = 6;
+  // "open" or "closed".
+  string state = 7;
+  optional string superseded_by_reindex_run_id = 8;
+  optional uint32 version = 9;
+}
+
+// FtsEntityGenerationStatus mirrors lobe-fts-sync EntityGenerationStatus.
+message FtsEntityGenerationStatus {
+  // Human-readable suggested next operator action.
+  string action = 1;
+  string alias = 2;
+  // "missing", "unmanaged", "rollback_required", "upgrade_available",
+  // "drift", or "in_sync".
+  string classification = 3;
+  string declared_fingerprint = 4;
+  string declared_index = 5;
+  uint32 declared_version = 6;
+  string entity = 7;
+  repeated FtsGenerationSummary generations = 8;
+  // Live writable generation, when one exists.
+  FtsGenerationSummary live = 9;
+}
+
+// FtsReindexStatusRequest asks for a read-only reindex generation summary.
+message FtsReindexStatusRequest {
+  RequestOptions request_options = 15;
+}
+
+// FtsReindexStatusResponse mirrors lobe-fts-sync ReindexStatusResult.
+message FtsReindexStatusResponse {
+  repeated FtsEntityGenerationStatus entities = 1;
+  string namespace = 2;
+  FtsOutboxStats outbox = 3;
 }

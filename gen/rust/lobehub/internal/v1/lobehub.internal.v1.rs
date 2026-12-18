@@ -662,6 +662,185 @@ pub struct EditCollabDocumentResponse {
     #[prost(bool, tag="4")]
     pub changed: bool,
 }
+// Shared lobe-fts-sync (outbox → Elasticsearch) payload semantics:
+//
+// - FTS RPCs lazily initialize a PostgreSQL pool and Elasticsearch client on
+//    first use from the worker's existing DATABASE_URL / ES_URL / ES_API_KEY /
+//    ES_INDEX_NAMESPACE / ES_ALLOW_INSECURE_HTTP configuration. A worker without
+//    that configuration still serves every other RPC; FTS calls then return
+//    FAILED_PRECONDITION.
+// - Destructive full-reindex mutations (apply/promote/retire) are not exposed
+//    over gRPC; they remain operator-only `lobe-fts-sync` CLI commands.
+// - `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+//    so these RPCs only project into Elasticsearch.
+
+/// FtsSyncDrainRequest asks for one bounded outbox drain.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FtsSyncDrainRequest {
+    /// Maximum outbox rows to claim for this drain. Omitted uses the configured
+    /// default (100). Must be in 1..=100; 0 or values above 100 return
+    /// INVALID_ARGUMENT.
+    #[prost(uint32, optional, tag="1")]
+    pub claim_limit: ::core::option::Option<u32>,
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// FtsSyncDrainResponse mirrors lobe-fts-sync DrainResult counters.
+/// Per-request telemetry samples (`DrainResult::bulk_request_samples`) are not
+/// returned over gRPC; they remain available to the lobe-fts-sync runner/CLI.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FtsSyncDrainResponse {
+    #[prost(uint32, tag="1")]
+    pub claimed: u32,
+    #[prost(uint32, tag="2")]
+    pub acknowledged: u32,
+    #[prost(uint32, tag="3")]
+    pub released: u32,
+    #[prost(uint32, tag="4")]
+    pub failed: u32,
+    #[prost(uint32, tag="5")]
+    pub dead: u32,
+    #[prost(uint64, tag="6")]
+    pub bulk_bytes: u64,
+    #[prost(uint64, tag="7")]
+    pub bulk_items: u64,
+    #[prost(uint32, tag="8")]
+    pub bulk_requests: u32,
+    #[prost(bool, tag="9")]
+    pub has_more: bool,
+}
+/// FtsSyncStatusRequest asks for incremental-sync readiness and outbox status.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FtsSyncStatusRequest {
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// FtsSyncStatusResponse reports whether incremental sync can run.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FtsSyncStatusResponse {
+    /// True when capture infrastructure is installed and every entity alias is a
+    /// writable generation with a compatible mapping.
+    #[prost(bool, tag="1")]
+    pub ready: bool,
+    /// Sanitized reason why `ready` is false; empty when `ready` is true.
+    #[prost(string, tag="2")]
+    pub readiness_error: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub has_dead_letters: bool,
+    #[prost(message, optional, tag="4")]
+    pub outbox: ::core::option::Option<FtsOutboxStats>,
+}
+/// FtsOutboxEntityStats mirrors lobe-fts-sync OutboxEntityStats.
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct FtsOutboxEntityStats {
+    #[prost(int64, tag="1")]
+    pub dead: i64,
+    #[prost(int64, tag="2")]
+    pub expired_leases: i64,
+    #[prost(int64, tag="3")]
+    pub in_flight: i64,
+    #[prost(double, tag="4")]
+    pub oldest_ready_age_seconds: f64,
+    #[prost(int64, tag="5")]
+    pub pending: i64,
+    #[prost(int64, tag="6")]
+    pub ready: i64,
+    #[prost(int64, tag="7")]
+    pub retrying: i64,
+}
+/// FtsOutboxStats mirrors lobe-fts-sync OutboxStats, including per-entity
+/// counters. The Rust service fills per-entity oldest_ready_age_seconds with
+/// 0.0; only the aggregate age is computed.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FtsOutboxStats {
+    #[prost(int64, tag="1")]
+    pub dead: i64,
+    #[prost(map="string, message", tag="2")]
+    pub entities: ::std::collections::HashMap<::prost::alloc::string::String, FtsOutboxEntityStats>,
+    #[prost(int64, tag="3")]
+    pub expired_leases: i64,
+    #[prost(int64, tag="4")]
+    pub high_water_revision: i64,
+    #[prost(int64, tag="5")]
+    pub in_flight: i64,
+    #[prost(int64, optional, tag="6")]
+    pub oldest_active_revision: ::core::option::Option<i64>,
+    #[prost(double, tag="7")]
+    pub oldest_ready_age_seconds: f64,
+    #[prost(int64, tag="8")]
+    pub pending: i64,
+    #[prost(int64, tag="9")]
+    pub ready: i64,
+    #[prost(int64, tag="10")]
+    pub retrying: i64,
+    #[prost(int64, tag="11")]
+    pub revision_lag: i64,
+}
+/// FtsGenerationSummary mirrors one physical generation under an entity alias.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FtsGenerationSummary {
+    #[prost(bool, tag="1")]
+    pub aliased: bool,
+    #[prost(string, tag="2")]
+    pub index: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub is_write_index: bool,
+    #[prost(bool, tag="4")]
+    pub matches_declared: bool,
+    #[prost(string, optional, tag="5")]
+    pub reindex_run_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub schema_fingerprint: ::core::option::Option<::prost::alloc::string::String>,
+    /// "open" or "closed".
+    #[prost(string, tag="7")]
+    pub state: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub superseded_by_reindex_run_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(uint32, optional, tag="9")]
+    pub version: ::core::option::Option<u32>,
+}
+/// FtsEntityGenerationStatus mirrors lobe-fts-sync EntityGenerationStatus.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FtsEntityGenerationStatus {
+    /// Human-readable suggested next operator action.
+    #[prost(string, tag="1")]
+    pub action: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub alias: ::prost::alloc::string::String,
+    /// "missing", "unmanaged", "rollback_required", "upgrade_available",
+    /// "drift", or "in_sync".
+    #[prost(string, tag="3")]
+    pub classification: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub declared_fingerprint: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub declared_index: ::prost::alloc::string::String,
+    #[prost(uint32, tag="6")]
+    pub declared_version: u32,
+    #[prost(string, tag="7")]
+    pub entity: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="8")]
+    pub generations: ::prost::alloc::vec::Vec<FtsGenerationSummary>,
+    /// Live writable generation, when one exists.
+    #[prost(message, optional, tag="9")]
+    pub live: ::core::option::Option<FtsGenerationSummary>,
+}
+/// FtsReindexStatusRequest asks for a read-only reindex generation summary.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FtsReindexStatusRequest {
+    #[prost(message, optional, tag="15")]
+    pub request_options: ::core::option::Option<RequestOptions>,
+}
+/// FtsReindexStatusResponse mirrors lobe-fts-sync ReindexStatusResult.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FtsReindexStatusResponse {
+    #[prost(message, repeated, tag="1")]
+    pub entities: ::prost::alloc::vec::Vec<FtsEntityGenerationStatus>,
+    #[prost(string, tag="2")]
+    pub namespace: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub outbox: ::core::option::Option<FtsOutboxStats>,
+}
 /// DocumentFormat selects a lobe-parse input format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]

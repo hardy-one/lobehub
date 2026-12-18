@@ -1313,10 +1313,13 @@ version = "0.0.0"
 dependencies = [
  "image",
  "lobe-collab",
+ "lobe-fts-sync",
  "lobe-media",
  "lobe-parse",
  "lobe-proto",
  "lobe-token",
+ "serde_json",
+ "sqlx",
  "tempfile",
  "tokio",
  "tokio-stream",

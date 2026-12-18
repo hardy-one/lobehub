@@ -51,6 +51,11 @@ pub const DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 pub const DEFAULT_MAX_COLLAB_UPDATES: usize = 1024;
 /// Default maximum state vector bytes for collab sync input and output.
 pub const DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES: usize = 1024 * 1024;
+/// Default maximum concurrently executing FTS sync/status RPCs.
+///
+/// FTS RPCs use an independent semaphore so long PostgreSQL/Elasticsearch work
+/// cannot exhaust the parse/media/collab concurrency pool.
+pub const DEFAULT_FTS_MAX_CONCURRENCY: usize = 2;
 /// Default per-RPC timeout in milliseconds.
 pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 /// Maximum per-RPC timeout in milliseconds.
@@ -88,6 +93,81 @@ impl FromStr for OverloadPolicy {
             )),
         }
     }
+}
+
+/// Optional connection settings for the `lobe-fts-sync` runtime path.
+///
+/// Values are read from the existing FTS environment variables (`DATABASE_URL`,
+/// `ES_URL`, `ES_API_KEY`, `ES_INDEX_NAMESPACE`, `ES_ALLOW_INSECURE_HTTP`), not
+/// from worker-specific copies. A worker with none of them still starts and
+/// serves every non-FTS RPC; the first FTS RPC lazily initializes and caches
+/// the PostgreSQL pool, `SyncService`, and `ReindexService`. When any FTS
+/// setting is present, `DATABASE_URL`, `ES_URL`, and `ES_INDEX_NAMESPACE` are
+/// required, plus `ES_API_KEY` unless `ES_ALLOW_INSECURE_HTTP=true`.
+#[derive(Clone, Default)]
+pub struct FtsConfig {
+    /// PostgreSQL DSN (env `DATABASE_URL`).
+    pub database_url: Option<String>,
+    /// Elasticsearch base URL (env `ES_URL`).
+    pub elasticsearch_url: Option<String>,
+    /// Elasticsearch API key (env `ES_API_KEY`).
+    pub elasticsearch_api_key: Option<String>,
+    /// Elasticsearch index namespace (env `ES_INDEX_NAMESPACE`).
+    pub index_namespace: Option<String>,
+    /// Allow plaintext-http/search without an API key (env `ES_ALLOW_INSECURE_HTTP`).
+    pub allow_insecure_http: bool,
+}
+
+impl FtsConfig {
+    /// Returns true when at least one FTS setting is present.
+    pub fn is_configured(&self) -> bool {
+        self.database_url.is_some()
+            || self.elasticsearch_url.is_some()
+            || self.elasticsearch_api_key.is_some()
+            || self.index_namespace.is_some()
+            || self.allow_insecure_http
+    }
+
+    /// Lists required environment variable names whose values are missing.
+    pub fn missing_required(&self) -> Vec<&'static str> {
+        let mut missing = Vec::new();
+        if trimmed_is_empty(self.database_url.as_deref()) {
+            missing.push("DATABASE_URL");
+        }
+        if trimmed_is_empty(self.elasticsearch_url.as_deref()) {
+            missing.push("ES_URL");
+        }
+        if trimmed_is_empty(self.index_namespace.as_deref()) {
+            missing.push("ES_INDEX_NAMESPACE");
+        }
+        if !self.allow_insecure_http && trimmed_is_empty(self.elasticsearch_api_key.as_deref()) {
+            missing.push("ES_API_KEY");
+        }
+        missing
+    }
+}
+
+impl std::fmt::Debug for FtsConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FtsConfig")
+            .field(
+                "database_url",
+                &self.database_url.as_ref().map(|_| "<redacted>"),
+            )
+            .field("elasticsearch_url", &self.elasticsearch_url)
+            .field(
+                "elasticsearch_api_key",
+                &self.elasticsearch_api_key.as_ref().map(|_| "<redacted>"),
+            )
+            .field("index_namespace", &self.index_namespace)
+            .field("allow_insecure_http", &self.allow_insecure_http)
+            .finish()
+    }
+}
+
+fn trimmed_is_empty(value: Option<&str>) -> bool {
+    value.map(str::trim).unwrap_or("").is_empty()
 }
 
 /// Runtime configuration for the worker service and server.
@@ -137,6 +217,10 @@ pub struct WorkerConfig {
     pub max_collab_updates: usize,
     /// Maximum state vector bytes for collab sync input and output.
     pub max_collab_state_vector_bytes: usize,
+    /// Maximum concurrently executing FTS sync/status RPCs (independent pool).
+    pub fts_max_concurrency: usize,
+    /// Optional lobe-fts-sync connection settings (lazily initialized).
+    pub fts: FtsConfig,
     /// Per-RPC timeout used when the request does not set one.
     pub default_timeout: Duration,
     /// Upper clamp for request-specified timeouts.
@@ -170,6 +254,8 @@ impl Default for WorkerConfig {
             max_collab_snapshot_bytes: DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES,
             max_collab_updates: DEFAULT_MAX_COLLAB_UPDATES,
             max_collab_state_vector_bytes: DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES,
+            fts_max_concurrency: DEFAULT_FTS_MAX_CONCURRENCY,
+            fts: FtsConfig::default(),
             default_timeout: Duration::from_millis(DEFAULT_TIMEOUT_MS),
             max_timeout: Duration::from_millis(DEFAULT_MAX_TIMEOUT_MS),
             ffmpeg: FfmpegConfig::detect(),
@@ -183,7 +269,7 @@ impl WorkerConfig {
         if self.max_concurrency == 0 {
             return Err("max_concurrency must be greater than zero".to_owned());
         }
-        let positive_fields: [(&str, usize); 15] = [
+        let positive_fields: [(&str, usize); 16] = [
             ("max_message_size", self.max_message_size),
             ("max_input_bytes", self.max_input_bytes),
             ("max_image_bytes", self.max_image_bytes),
@@ -205,6 +291,7 @@ impl WorkerConfig {
                 "max_collab_state_vector_bytes",
                 self.max_collab_state_vector_bytes,
             ),
+            ("fts_max_concurrency", self.fts_max_concurrency),
         ];
         for (name, value) in positive_fields {
             if value == 0 {
@@ -304,6 +391,24 @@ impl WorkerConfig {
             self.max_collab_state_vector_bytes =
                 parse_value("LOBE_WORKER_MAX_COLLAB_STATE_VECTOR_BYTES", &value)?;
         }
+        if let Some(value) = env_value("LOBE_WORKER_FTS_MAX_CONCURRENCY")? {
+            self.fts_max_concurrency = parse_value("LOBE_WORKER_FTS_MAX_CONCURRENCY", &value)?;
+        }
+        if let Some(value) = env_value("DATABASE_URL")? {
+            self.fts.database_url = Some(value);
+        }
+        if let Some(value) = env_value("ES_URL")? {
+            self.fts.elasticsearch_url = Some(value);
+        }
+        if let Some(value) = env_value("ES_API_KEY")? {
+            self.fts.elasticsearch_api_key = Some(value);
+        }
+        if let Some(value) = env_value("ES_INDEX_NAMESPACE")? {
+            self.fts.index_namespace = Some(value);
+        }
+        if let Some(value) = env_value("ES_ALLOW_INSECURE_HTTP")? {
+            self.fts.allow_insecure_http = value.eq_ignore_ascii_case("true");
+        }
         if let Some(value) = env_value("LOBE_WORKER_DEFAULT_TIMEOUT_MS")? {
             self.default_timeout =
                 Duration::from_millis(parse_value("LOBE_WORKER_DEFAULT_TIMEOUT_MS", &value)?);
@@ -354,6 +459,7 @@ impl WorkerConfig {
                 | "--max-collab-snapshot-bytes"
                 | "--max-collab-updates"
                 | "--max-collab-state-vector-bytes"
+                | "--fts-max-concurrency"
                 | "--default-timeout-ms"
                 | "--max-timeout-ms"
                 | "--ffmpeg-path"
@@ -392,6 +498,9 @@ impl WorkerConfig {
                 "--max-collab-updates" => self.max_collab_updates = parse_value(flag, value)?,
                 "--max-collab-state-vector-bytes" => {
                     self.max_collab_state_vector_bytes = parse_value(flag, value)?;
+                }
+                "--fts-max-concurrency" => {
+                    self.fts_max_concurrency = parse_value(flag, value)?;
                 }
                 "--default-timeout-ms" => {
                     self.default_timeout = Duration::from_millis(parse_value(flag, value)?);
@@ -502,6 +611,7 @@ fn help_text() -> String {
            --max-collab-snapshot-bytes <BYTES> collab snapshot cap (default {DEFAULT_MAX_COLLAB_SNAPSHOT_BYTES})\n\
            --max-collab-updates <N>          collab updates per request (default {DEFAULT_MAX_COLLAB_UPDATES})\n\
            --max-collab-state-vector-bytes <BYTES> collab state vector cap (default {DEFAULT_MAX_COLLAB_STATE_VECTOR_BYTES})\n\
+           --fts-max-concurrency <N>         FTS RPC concurrency limit (default {DEFAULT_FTS_MAX_CONCURRENCY})\n\
            --default-timeout-ms <MS>         default RPC timeout (default {DEFAULT_TIMEOUT_MS})\n\
            --max-timeout-ms <MS>             max RPC timeout (default {DEFAULT_MAX_TIMEOUT_MS})\n\
            --ffmpeg-path <PATH>              ffmpeg binary (env FFMPEG_PATH)\n\
@@ -509,6 +619,8 @@ fn help_text() -> String {
            -h, --help                        show this help\n\
          \n\
          Every option above except --ffmpeg-path/--ffprobe-path also has a\n\
-         LOBE_WORKER_* environment variable (for example LOBE_WORKER_LISTEN_ADDR)."
+         LOBE_WORKER_* environment variable (for example LOBE_WORKER_LISTEN_ADDR).\n\
+         Optional FTS sync settings use DATABASE_URL, ES_URL, ES_API_KEY,\n\
+         ES_INDEX_NAMESPACE and ES_ALLOW_INSECURE_HTTP."
     )
 }

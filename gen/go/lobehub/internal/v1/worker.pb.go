@@ -3865,6 +3865,839 @@ func (x *EditCollabDocumentResponse) GetChanged() bool {
 	return false
 }
 
+// FtsSyncDrainRequest asks for one bounded outbox drain.
+type FtsSyncDrainRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Maximum outbox rows to claim for this drain. Omitted uses the configured
+	// default (100). Must be in 1..=100; 0 or values above 100 return
+	// INVALID_ARGUMENT.
+	ClaimLimit     *uint32         `protobuf:"varint,1,opt,name=claim_limit,json=claimLimit,proto3,oneof" json:"claim_limit,omitempty"`
+	RequestOptions *RequestOptions `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FtsSyncDrainRequest) Reset() {
+	*x = FtsSyncDrainRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsSyncDrainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsSyncDrainRequest) ProtoMessage() {}
+
+func (x *FtsSyncDrainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsSyncDrainRequest.ProtoReflect.Descriptor instead.
+func (*FtsSyncDrainRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *FtsSyncDrainRequest) GetClaimLimit() uint32 {
+	if x != nil && x.ClaimLimit != nil {
+		return *x.ClaimLimit
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// FtsSyncDrainResponse mirrors lobe-fts-sync DrainResult counters.
+// Per-request telemetry samples (`DrainResult::bulk_request_samples`) are not
+// returned over gRPC; they remain available to the lobe-fts-sync runner/CLI.
+type FtsSyncDrainResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Claimed       uint32                 `protobuf:"varint,1,opt,name=claimed,proto3" json:"claimed,omitempty"`
+	Acknowledged  uint32                 `protobuf:"varint,2,opt,name=acknowledged,proto3" json:"acknowledged,omitempty"`
+	Released      uint32                 `protobuf:"varint,3,opt,name=released,proto3" json:"released,omitempty"`
+	Failed        uint32                 `protobuf:"varint,4,opt,name=failed,proto3" json:"failed,omitempty"`
+	Dead          uint32                 `protobuf:"varint,5,opt,name=dead,proto3" json:"dead,omitempty"`
+	BulkBytes     uint64                 `protobuf:"varint,6,opt,name=bulk_bytes,json=bulkBytes,proto3" json:"bulk_bytes,omitempty"`
+	BulkItems     uint64                 `protobuf:"varint,7,opt,name=bulk_items,json=bulkItems,proto3" json:"bulk_items,omitempty"`
+	BulkRequests  uint32                 `protobuf:"varint,8,opt,name=bulk_requests,json=bulkRequests,proto3" json:"bulk_requests,omitempty"`
+	HasMore       bool                   `protobuf:"varint,9,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FtsSyncDrainResponse) Reset() {
+	*x = FtsSyncDrainResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsSyncDrainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsSyncDrainResponse) ProtoMessage() {}
+
+func (x *FtsSyncDrainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsSyncDrainResponse.ProtoReflect.Descriptor instead.
+func (*FtsSyncDrainResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *FtsSyncDrainResponse) GetClaimed() uint32 {
+	if x != nil {
+		return x.Claimed
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetAcknowledged() uint32 {
+	if x != nil {
+		return x.Acknowledged
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetReleased() uint32 {
+	if x != nil {
+		return x.Released
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetFailed() uint32 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetDead() uint32 {
+	if x != nil {
+		return x.Dead
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetBulkBytes() uint64 {
+	if x != nil {
+		return x.BulkBytes
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetBulkItems() uint64 {
+	if x != nil {
+		return x.BulkItems
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetBulkRequests() uint32 {
+	if x != nil {
+		return x.BulkRequests
+	}
+	return 0
+}
+
+func (x *FtsSyncDrainResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+// FtsSyncStatusRequest asks for incremental-sync readiness and outbox status.
+type FtsSyncStatusRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FtsSyncStatusRequest) Reset() {
+	*x = FtsSyncStatusRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsSyncStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsSyncStatusRequest) ProtoMessage() {}
+
+func (x *FtsSyncStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsSyncStatusRequest.ProtoReflect.Descriptor instead.
+func (*FtsSyncStatusRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *FtsSyncStatusRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// FtsSyncStatusResponse reports whether incremental sync can run.
+type FtsSyncStatusResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when capture infrastructure is installed and every entity alias is a
+	// writable generation with a compatible mapping.
+	Ready bool `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
+	// Sanitized reason why `ready` is false; empty when `ready` is true.
+	ReadinessError string          `protobuf:"bytes,2,opt,name=readiness_error,json=readinessError,proto3" json:"readiness_error,omitempty"`
+	HasDeadLetters bool            `protobuf:"varint,3,opt,name=has_dead_letters,json=hasDeadLetters,proto3" json:"has_dead_letters,omitempty"`
+	Outbox         *FtsOutboxStats `protobuf:"bytes,4,opt,name=outbox,proto3" json:"outbox,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FtsSyncStatusResponse) Reset() {
+	*x = FtsSyncStatusResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsSyncStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsSyncStatusResponse) ProtoMessage() {}
+
+func (x *FtsSyncStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsSyncStatusResponse.ProtoReflect.Descriptor instead.
+func (*FtsSyncStatusResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *FtsSyncStatusResponse) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *FtsSyncStatusResponse) GetReadinessError() string {
+	if x != nil {
+		return x.ReadinessError
+	}
+	return ""
+}
+
+func (x *FtsSyncStatusResponse) GetHasDeadLetters() bool {
+	if x != nil {
+		return x.HasDeadLetters
+	}
+	return false
+}
+
+func (x *FtsSyncStatusResponse) GetOutbox() *FtsOutboxStats {
+	if x != nil {
+		return x.Outbox
+	}
+	return nil
+}
+
+// FtsOutboxEntityStats mirrors lobe-fts-sync OutboxEntityStats.
+type FtsOutboxEntityStats struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Dead                  int64                  `protobuf:"varint,1,opt,name=dead,proto3" json:"dead,omitempty"`
+	ExpiredLeases         int64                  `protobuf:"varint,2,opt,name=expired_leases,json=expiredLeases,proto3" json:"expired_leases,omitempty"`
+	InFlight              int64                  `protobuf:"varint,3,opt,name=in_flight,json=inFlight,proto3" json:"in_flight,omitempty"`
+	OldestReadyAgeSeconds float64                `protobuf:"fixed64,4,opt,name=oldest_ready_age_seconds,json=oldestReadyAgeSeconds,proto3" json:"oldest_ready_age_seconds,omitempty"`
+	Pending               int64                  `protobuf:"varint,5,opt,name=pending,proto3" json:"pending,omitempty"`
+	Ready                 int64                  `protobuf:"varint,6,opt,name=ready,proto3" json:"ready,omitempty"`
+	Retrying              int64                  `protobuf:"varint,7,opt,name=retrying,proto3" json:"retrying,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *FtsOutboxEntityStats) Reset() {
+	*x = FtsOutboxEntityStats{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsOutboxEntityStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsOutboxEntityStats) ProtoMessage() {}
+
+func (x *FtsOutboxEntityStats) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsOutboxEntityStats.ProtoReflect.Descriptor instead.
+func (*FtsOutboxEntityStats) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *FtsOutboxEntityStats) GetDead() int64 {
+	if x != nil {
+		return x.Dead
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetExpiredLeases() int64 {
+	if x != nil {
+		return x.ExpiredLeases
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetInFlight() int64 {
+	if x != nil {
+		return x.InFlight
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetOldestReadyAgeSeconds() float64 {
+	if x != nil {
+		return x.OldestReadyAgeSeconds
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetPending() int64 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetReady() int64 {
+	if x != nil {
+		return x.Ready
+	}
+	return 0
+}
+
+func (x *FtsOutboxEntityStats) GetRetrying() int64 {
+	if x != nil {
+		return x.Retrying
+	}
+	return 0
+}
+
+// FtsOutboxStats mirrors lobe-fts-sync OutboxStats, including per-entity
+// counters. The Rust service fills per-entity oldest_ready_age_seconds with
+// 0.0; only the aggregate age is computed.
+type FtsOutboxStats struct {
+	state                 protoimpl.MessageState           `protogen:"open.v1"`
+	Dead                  int64                            `protobuf:"varint,1,opt,name=dead,proto3" json:"dead,omitempty"`
+	Entities              map[string]*FtsOutboxEntityStats `protobuf:"bytes,2,rep,name=entities,proto3" json:"entities,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ExpiredLeases         int64                            `protobuf:"varint,3,opt,name=expired_leases,json=expiredLeases,proto3" json:"expired_leases,omitempty"`
+	HighWaterRevision     int64                            `protobuf:"varint,4,opt,name=high_water_revision,json=highWaterRevision,proto3" json:"high_water_revision,omitempty"`
+	InFlight              int64                            `protobuf:"varint,5,opt,name=in_flight,json=inFlight,proto3" json:"in_flight,omitempty"`
+	OldestActiveRevision  *int64                           `protobuf:"varint,6,opt,name=oldest_active_revision,json=oldestActiveRevision,proto3,oneof" json:"oldest_active_revision,omitempty"`
+	OldestReadyAgeSeconds float64                          `protobuf:"fixed64,7,opt,name=oldest_ready_age_seconds,json=oldestReadyAgeSeconds,proto3" json:"oldest_ready_age_seconds,omitempty"`
+	Pending               int64                            `protobuf:"varint,8,opt,name=pending,proto3" json:"pending,omitempty"`
+	Ready                 int64                            `protobuf:"varint,9,opt,name=ready,proto3" json:"ready,omitempty"`
+	Retrying              int64                            `protobuf:"varint,10,opt,name=retrying,proto3" json:"retrying,omitempty"`
+	RevisionLag           int64                            `protobuf:"varint,11,opt,name=revision_lag,json=revisionLag,proto3" json:"revision_lag,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *FtsOutboxStats) Reset() {
+	*x = FtsOutboxStats{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsOutboxStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsOutboxStats) ProtoMessage() {}
+
+func (x *FtsOutboxStats) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsOutboxStats.ProtoReflect.Descriptor instead.
+func (*FtsOutboxStats) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *FtsOutboxStats) GetDead() int64 {
+	if x != nil {
+		return x.Dead
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetEntities() map[string]*FtsOutboxEntityStats {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+func (x *FtsOutboxStats) GetExpiredLeases() int64 {
+	if x != nil {
+		return x.ExpiredLeases
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetHighWaterRevision() int64 {
+	if x != nil {
+		return x.HighWaterRevision
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetInFlight() int64 {
+	if x != nil {
+		return x.InFlight
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetOldestActiveRevision() int64 {
+	if x != nil && x.OldestActiveRevision != nil {
+		return *x.OldestActiveRevision
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetOldestReadyAgeSeconds() float64 {
+	if x != nil {
+		return x.OldestReadyAgeSeconds
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetPending() int64 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetReady() int64 {
+	if x != nil {
+		return x.Ready
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetRetrying() int64 {
+	if x != nil {
+		return x.Retrying
+	}
+	return 0
+}
+
+func (x *FtsOutboxStats) GetRevisionLag() int64 {
+	if x != nil {
+		return x.RevisionLag
+	}
+	return 0
+}
+
+// FtsGenerationSummary mirrors one physical generation under an entity alias.
+type FtsGenerationSummary struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Aliased           bool                   `protobuf:"varint,1,opt,name=aliased,proto3" json:"aliased,omitempty"`
+	Index             string                 `protobuf:"bytes,2,opt,name=index,proto3" json:"index,omitempty"`
+	IsWriteIndex      bool                   `protobuf:"varint,3,opt,name=is_write_index,json=isWriteIndex,proto3" json:"is_write_index,omitempty"`
+	MatchesDeclared   bool                   `protobuf:"varint,4,opt,name=matches_declared,json=matchesDeclared,proto3" json:"matches_declared,omitempty"`
+	ReindexRunId      *string                `protobuf:"bytes,5,opt,name=reindex_run_id,json=reindexRunId,proto3,oneof" json:"reindex_run_id,omitempty"`
+	SchemaFingerprint *string                `protobuf:"bytes,6,opt,name=schema_fingerprint,json=schemaFingerprint,proto3,oneof" json:"schema_fingerprint,omitempty"`
+	// "open" or "closed".
+	State                    string  `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
+	SupersededByReindexRunId *string `protobuf:"bytes,8,opt,name=superseded_by_reindex_run_id,json=supersededByReindexRunId,proto3,oneof" json:"superseded_by_reindex_run_id,omitempty"`
+	Version                  *uint32 `protobuf:"varint,9,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *FtsGenerationSummary) Reset() {
+	*x = FtsGenerationSummary{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsGenerationSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsGenerationSummary) ProtoMessage() {}
+
+func (x *FtsGenerationSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsGenerationSummary.ProtoReflect.Descriptor instead.
+func (*FtsGenerationSummary) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *FtsGenerationSummary) GetAliased() bool {
+	if x != nil {
+		return x.Aliased
+	}
+	return false
+}
+
+func (x *FtsGenerationSummary) GetIndex() string {
+	if x != nil {
+		return x.Index
+	}
+	return ""
+}
+
+func (x *FtsGenerationSummary) GetIsWriteIndex() bool {
+	if x != nil {
+		return x.IsWriteIndex
+	}
+	return false
+}
+
+func (x *FtsGenerationSummary) GetMatchesDeclared() bool {
+	if x != nil {
+		return x.MatchesDeclared
+	}
+	return false
+}
+
+func (x *FtsGenerationSummary) GetReindexRunId() string {
+	if x != nil && x.ReindexRunId != nil {
+		return *x.ReindexRunId
+	}
+	return ""
+}
+
+func (x *FtsGenerationSummary) GetSchemaFingerprint() string {
+	if x != nil && x.SchemaFingerprint != nil {
+		return *x.SchemaFingerprint
+	}
+	return ""
+}
+
+func (x *FtsGenerationSummary) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *FtsGenerationSummary) GetSupersededByReindexRunId() string {
+	if x != nil && x.SupersededByReindexRunId != nil {
+		return *x.SupersededByReindexRunId
+	}
+	return ""
+}
+
+func (x *FtsGenerationSummary) GetVersion() uint32 {
+	if x != nil && x.Version != nil {
+		return *x.Version
+	}
+	return 0
+}
+
+// FtsEntityGenerationStatus mirrors lobe-fts-sync EntityGenerationStatus.
+type FtsEntityGenerationStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Human-readable suggested next operator action.
+	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	Alias  string `protobuf:"bytes,2,opt,name=alias,proto3" json:"alias,omitempty"`
+	// "missing", "unmanaged", "rollback_required", "upgrade_available",
+	// "drift", or "in_sync".
+	Classification      string                  `protobuf:"bytes,3,opt,name=classification,proto3" json:"classification,omitempty"`
+	DeclaredFingerprint string                  `protobuf:"bytes,4,opt,name=declared_fingerprint,json=declaredFingerprint,proto3" json:"declared_fingerprint,omitempty"`
+	DeclaredIndex       string                  `protobuf:"bytes,5,opt,name=declared_index,json=declaredIndex,proto3" json:"declared_index,omitempty"`
+	DeclaredVersion     uint32                  `protobuf:"varint,6,opt,name=declared_version,json=declaredVersion,proto3" json:"declared_version,omitempty"`
+	Entity              string                  `protobuf:"bytes,7,opt,name=entity,proto3" json:"entity,omitempty"`
+	Generations         []*FtsGenerationSummary `protobuf:"bytes,8,rep,name=generations,proto3" json:"generations,omitempty"`
+	// Live writable generation, when one exists.
+	Live          *FtsGenerationSummary `protobuf:"bytes,9,opt,name=live,proto3" json:"live,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FtsEntityGenerationStatus) Reset() {
+	*x = FtsEntityGenerationStatus{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsEntityGenerationStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsEntityGenerationStatus) ProtoMessage() {}
+
+func (x *FtsEntityGenerationStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsEntityGenerationStatus.ProtoReflect.Descriptor instead.
+func (*FtsEntityGenerationStatus) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *FtsEntityGenerationStatus) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetAlias() string {
+	if x != nil {
+		return x.Alias
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetClassification() string {
+	if x != nil {
+		return x.Classification
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetDeclaredFingerprint() string {
+	if x != nil {
+		return x.DeclaredFingerprint
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetDeclaredIndex() string {
+	if x != nil {
+		return x.DeclaredIndex
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetDeclaredVersion() uint32 {
+	if x != nil {
+		return x.DeclaredVersion
+	}
+	return 0
+}
+
+func (x *FtsEntityGenerationStatus) GetEntity() string {
+	if x != nil {
+		return x.Entity
+	}
+	return ""
+}
+
+func (x *FtsEntityGenerationStatus) GetGenerations() []*FtsGenerationSummary {
+	if x != nil {
+		return x.Generations
+	}
+	return nil
+}
+
+func (x *FtsEntityGenerationStatus) GetLive() *FtsGenerationSummary {
+	if x != nil {
+		return x.Live
+	}
+	return nil
+}
+
+// FtsReindexStatusRequest asks for a read-only reindex generation summary.
+type FtsReindexStatusRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RequestOptions *RequestOptions        `protobuf:"bytes,15,opt,name=request_options,json=requestOptions,proto3" json:"request_options,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FtsReindexStatusRequest) Reset() {
+	*x = FtsReindexStatusRequest{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsReindexStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsReindexStatusRequest) ProtoMessage() {}
+
+func (x *FtsReindexStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsReindexStatusRequest.ProtoReflect.Descriptor instead.
+func (*FtsReindexStatusRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *FtsReindexStatusRequest) GetRequestOptions() *RequestOptions {
+	if x != nil {
+		return x.RequestOptions
+	}
+	return nil
+}
+
+// FtsReindexStatusResponse mirrors lobe-fts-sync ReindexStatusResult.
+type FtsReindexStatusResponse struct {
+	state         protoimpl.MessageState       `protogen:"open.v1"`
+	Entities      []*FtsEntityGenerationStatus `protobuf:"bytes,1,rep,name=entities,proto3" json:"entities,omitempty"`
+	Namespace     string                       `protobuf:"bytes,2,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Outbox        *FtsOutboxStats              `protobuf:"bytes,3,opt,name=outbox,proto3" json:"outbox,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FtsReindexStatusResponse) Reset() {
+	*x = FtsReindexStatusResponse{}
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FtsReindexStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FtsReindexStatusResponse) ProtoMessage() {}
+
+func (x *FtsReindexStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_internal_v1_worker_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FtsReindexStatusResponse.ProtoReflect.Descriptor instead.
+func (*FtsReindexStatusResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_internal_v1_worker_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *FtsReindexStatusResponse) GetEntities() []*FtsEntityGenerationStatus {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+func (x *FtsReindexStatusResponse) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *FtsReindexStatusResponse) GetOutbox() *FtsOutboxStats {
+	if x != nil {
+		return x.Outbox
+	}
+	return nil
+}
+
 var File_lobehub_internal_v1_worker_proto protoreflect.FileDescriptor
 
 const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
@@ -4157,7 +4990,87 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\bsnapshot\x18\x01 \x01(\fR\bsnapshot\x12!\n" +
 	"\fstate_update\x18\x02 \x01(\fR\vstateUpdate\x12!\n" +
 	"\fstate_vector\x18\x03 \x01(\fR\vstateVector\x12\x18\n" +
-	"\achanged\x18\x04 \x01(\bR\achanged*\x84\x02\n" +
+	"\achanged\x18\x04 \x01(\bR\achanged\"\x99\x01\n" +
+	"\x13FtsSyncDrainRequest\x12$\n" +
+	"\vclaim_limit\x18\x01 \x01(\rH\x00R\n" +
+	"claimLimit\x88\x01\x01\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptionsB\x0e\n" +
+	"\f_claim_limit\"\x9a\x02\n" +
+	"\x14FtsSyncDrainResponse\x12\x18\n" +
+	"\aclaimed\x18\x01 \x01(\rR\aclaimed\x12\"\n" +
+	"\facknowledged\x18\x02 \x01(\rR\facknowledged\x12\x1a\n" +
+	"\breleased\x18\x03 \x01(\rR\breleased\x12\x16\n" +
+	"\x06failed\x18\x04 \x01(\rR\x06failed\x12\x12\n" +
+	"\x04dead\x18\x05 \x01(\rR\x04dead\x12\x1d\n" +
+	"\n" +
+	"bulk_bytes\x18\x06 \x01(\x04R\tbulkBytes\x12\x1d\n" +
+	"\n" +
+	"bulk_items\x18\a \x01(\x04R\tbulkItems\x12#\n" +
+	"\rbulk_requests\x18\b \x01(\rR\fbulkRequests\x12\x19\n" +
+	"\bhas_more\x18\t \x01(\bR\ahasMore\"d\n" +
+	"\x14FtsSyncStatusRequest\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xbd\x01\n" +
+	"\x15FtsSyncStatusResponse\x12\x14\n" +
+	"\x05ready\x18\x01 \x01(\bR\x05ready\x12'\n" +
+	"\x0freadiness_error\x18\x02 \x01(\tR\x0ereadinessError\x12(\n" +
+	"\x10has_dead_letters\x18\x03 \x01(\bR\x0ehasDeadLetters\x12;\n" +
+	"\x06outbox\x18\x04 \x01(\v2#.lobehub.internal.v1.FtsOutboxStatsR\x06outbox\"\xf3\x01\n" +
+	"\x14FtsOutboxEntityStats\x12\x12\n" +
+	"\x04dead\x18\x01 \x01(\x03R\x04dead\x12%\n" +
+	"\x0eexpired_leases\x18\x02 \x01(\x03R\rexpiredLeases\x12\x1b\n" +
+	"\tin_flight\x18\x03 \x01(\x03R\binFlight\x127\n" +
+	"\x18oldest_ready_age_seconds\x18\x04 \x01(\x01R\x15oldestReadyAgeSeconds\x12\x18\n" +
+	"\apending\x18\x05 \x01(\x03R\apending\x12\x14\n" +
+	"\x05ready\x18\x06 \x01(\x03R\x05ready\x12\x1a\n" +
+	"\bretrying\x18\a \x01(\x03R\bretrying\"\xcd\x04\n" +
+	"\x0eFtsOutboxStats\x12\x12\n" +
+	"\x04dead\x18\x01 \x01(\x03R\x04dead\x12M\n" +
+	"\bentities\x18\x02 \x03(\v21.lobehub.internal.v1.FtsOutboxStats.EntitiesEntryR\bentities\x12%\n" +
+	"\x0eexpired_leases\x18\x03 \x01(\x03R\rexpiredLeases\x12.\n" +
+	"\x13high_water_revision\x18\x04 \x01(\x03R\x11highWaterRevision\x12\x1b\n" +
+	"\tin_flight\x18\x05 \x01(\x03R\binFlight\x129\n" +
+	"\x16oldest_active_revision\x18\x06 \x01(\x03H\x00R\x14oldestActiveRevision\x88\x01\x01\x127\n" +
+	"\x18oldest_ready_age_seconds\x18\a \x01(\x01R\x15oldestReadyAgeSeconds\x12\x18\n" +
+	"\apending\x18\b \x01(\x03R\apending\x12\x14\n" +
+	"\x05ready\x18\t \x01(\x03R\x05ready\x12\x1a\n" +
+	"\bretrying\x18\n" +
+	" \x01(\x03R\bretrying\x12!\n" +
+	"\frevision_lag\x18\v \x01(\x03R\vrevisionLag\x1af\n" +
+	"\rEntitiesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12?\n" +
+	"\x05value\x18\x02 \x01(\v2).lobehub.internal.v1.FtsOutboxEntityStatsR\x05value:\x028\x01B\x19\n" +
+	"\x17_oldest_active_revision\"\xc7\x03\n" +
+	"\x14FtsGenerationSummary\x12\x18\n" +
+	"\aaliased\x18\x01 \x01(\bR\aaliased\x12\x14\n" +
+	"\x05index\x18\x02 \x01(\tR\x05index\x12$\n" +
+	"\x0eis_write_index\x18\x03 \x01(\bR\fisWriteIndex\x12)\n" +
+	"\x10matches_declared\x18\x04 \x01(\bR\x0fmatchesDeclared\x12)\n" +
+	"\x0ereindex_run_id\x18\x05 \x01(\tH\x00R\freindexRunId\x88\x01\x01\x122\n" +
+	"\x12schema_fingerprint\x18\x06 \x01(\tH\x01R\x11schemaFingerprint\x88\x01\x01\x12\x14\n" +
+	"\x05state\x18\a \x01(\tR\x05state\x12C\n" +
+	"\x1csuperseded_by_reindex_run_id\x18\b \x01(\tH\x02R\x18supersededByReindexRunId\x88\x01\x01\x12\x1d\n" +
+	"\aversion\x18\t \x01(\rH\x03R\aversion\x88\x01\x01B\x11\n" +
+	"\x0f_reindex_run_idB\x15\n" +
+	"\x13_schema_fingerprintB\x1f\n" +
+	"\x1d_superseded_by_reindex_run_idB\n" +
+	"\n" +
+	"\b_version\"\x9a\x03\n" +
+	"\x19FtsEntityGenerationStatus\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12\x14\n" +
+	"\x05alias\x18\x02 \x01(\tR\x05alias\x12&\n" +
+	"\x0eclassification\x18\x03 \x01(\tR\x0eclassification\x121\n" +
+	"\x14declared_fingerprint\x18\x04 \x01(\tR\x13declaredFingerprint\x12%\n" +
+	"\x0edeclared_index\x18\x05 \x01(\tR\rdeclaredIndex\x12)\n" +
+	"\x10declared_version\x18\x06 \x01(\rR\x0fdeclaredVersion\x12\x16\n" +
+	"\x06entity\x18\a \x01(\tR\x06entity\x12K\n" +
+	"\vgenerations\x18\b \x03(\v2).lobehub.internal.v1.FtsGenerationSummaryR\vgenerations\x12=\n" +
+	"\x04live\x18\t \x01(\v2).lobehub.internal.v1.FtsGenerationSummaryR\x04live\"g\n" +
+	"\x17FtsReindexStatusRequest\x12L\n" +
+	"\x0frequest_options\x18\x0f \x01(\v2#.lobehub.internal.v1.RequestOptionsR\x0erequestOptions\"\xc1\x01\n" +
+	"\x18FtsReindexStatusResponse\x12J\n" +
+	"\bentities\x18\x01 \x03(\v2..lobehub.internal.v1.FtsEntityGenerationStatusR\bentities\x12\x1c\n" +
+	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12;\n" +
+	"\x06outbox\x18\x03 \x01(\v2#.lobehub.internal.v1.FtsOutboxStatsR\x06outbox*\x84\x02\n" +
 	"\x0eDocumentFormat\x12\x1f\n" +
 	"\x1bDOCUMENT_FORMAT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DOCUMENT_FORMAT_PDF\x10\x01\x12\x18\n" +
@@ -4187,7 +5100,7 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\x15CONTAINER_FORMAT_WEBM\x10\x01\x12\x18\n" +
 	"\x14CONTAINER_FORMAT_MP4\x10\x02\x12\x18\n" +
 	"\x14CONTAINER_FORMAT_MP3\x10\x03\x12\x18\n" +
-	"\x14CONTAINER_FORMAT_WAV\x10\x042\xce\x0e\n" +
+	"\x14CONTAINER_FORMAT_WAV\x10\x042\x8c\x11\n" +
 	"\rWorkerService\x12f\n" +
 	"\rParseDocument\x12).lobehub.internal.v1.ParseDocumentRequest\x1a*.lobehub.internal.v1.ParseDocumentResponse\x12f\n" +
 	"\rChunkDocument\x12).lobehub.internal.v1.ChunkDocumentRequest\x1a*.lobehub.internal.v1.ChunkDocumentResponse\x12`\n" +
@@ -4207,7 +5120,10 @@ const file_lobehub_internal_v1_worker_proto_rawDesc = "" +
 	"\x12SyncCollabDocument\x12..lobehub.internal.v1.SyncCollabDocumentRequest\x1a/.lobehub.internal.v1.SyncCollabDocumentResponse\x12~\n" +
 	"\x15CompressCollabUpdates\x121.lobehub.internal.v1.CompressCollabUpdatesRequest\x1a2.lobehub.internal.v1.CompressCollabUpdatesResponse\x12~\n" +
 	"\x15ProjectCollabDocument\x121.lobehub.internal.v1.ProjectCollabDocumentRequest\x1a2.lobehub.internal.v1.ProjectCollabDocumentResponse\x12u\n" +
-	"\x12EditCollabDocument\x12..lobehub.internal.v1.EditCollabDocumentRequest\x1a/.lobehub.internal.v1.EditCollabDocumentResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
+	"\x12EditCollabDocument\x12..lobehub.internal.v1.EditCollabDocumentRequest\x1a/.lobehub.internal.v1.EditCollabDocumentResponse\x12c\n" +
+	"\fFtsSyncDrain\x12(.lobehub.internal.v1.FtsSyncDrainRequest\x1a).lobehub.internal.v1.FtsSyncDrainResponse\x12f\n" +
+	"\rFtsSyncStatus\x12).lobehub.internal.v1.FtsSyncStatusRequest\x1a*.lobehub.internal.v1.FtsSyncStatusResponse\x12o\n" +
+	"\x10FtsReindexStatus\x12,.lobehub.internal.v1.FtsReindexStatusRequest\x1a-.lobehub.internal.v1.FtsReindexStatusResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1b\x06proto3"
 
 var (
 	file_lobehub_internal_v1_worker_proto_rawDescOnce sync.Once
@@ -4222,7 +5138,7 @@ func file_lobehub_internal_v1_worker_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_internal_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_lobehub_internal_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_lobehub_internal_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
 var file_lobehub_internal_v1_worker_proto_goTypes = []any{
 	(DocumentFormat)(0),                   // 0: lobehub.internal.v1.DocumentFormat
 	(TokenEncoding)(0),                    // 1: lobehub.internal.v1.TokenEncoding
@@ -4282,6 +5198,17 @@ var file_lobehub_internal_v1_worker_proto_goTypes = []any{
 	(*CollabDeleteText)(nil),              // 55: lobehub.internal.v1.CollabDeleteText
 	(*EditCollabDocumentRequest)(nil),     // 56: lobehub.internal.v1.EditCollabDocumentRequest
 	(*EditCollabDocumentResponse)(nil),    // 57: lobehub.internal.v1.EditCollabDocumentResponse
+	(*FtsSyncDrainRequest)(nil),           // 58: lobehub.internal.v1.FtsSyncDrainRequest
+	(*FtsSyncDrainResponse)(nil),          // 59: lobehub.internal.v1.FtsSyncDrainResponse
+	(*FtsSyncStatusRequest)(nil),          // 60: lobehub.internal.v1.FtsSyncStatusRequest
+	(*FtsSyncStatusResponse)(nil),         // 61: lobehub.internal.v1.FtsSyncStatusResponse
+	(*FtsOutboxEntityStats)(nil),          // 62: lobehub.internal.v1.FtsOutboxEntityStats
+	(*FtsOutboxStats)(nil),                // 63: lobehub.internal.v1.FtsOutboxStats
+	(*FtsGenerationSummary)(nil),          // 64: lobehub.internal.v1.FtsGenerationSummary
+	(*FtsEntityGenerationStatus)(nil),     // 65: lobehub.internal.v1.FtsEntityGenerationStatus
+	(*FtsReindexStatusRequest)(nil),       // 66: lobehub.internal.v1.FtsReindexStatusRequest
+	(*FtsReindexStatusResponse)(nil),      // 67: lobehub.internal.v1.FtsReindexStatusResponse
+	nil,                                   // 68: lobehub.internal.v1.FtsOutboxStats.EntitiesEntry
 }
 var file_lobehub_internal_v1_worker_proto_depIdxs = []int32{
 	6,  // 0: lobehub.internal.v1.DocumentParseOptions.zip_limits:type_name -> lobehub.internal.v1.ZipLimits
@@ -4335,45 +5262,61 @@ var file_lobehub_internal_v1_worker_proto_depIdxs = []int32{
 	54, // 48: lobehub.internal.v1.EditCollabDocumentRequest.insert:type_name -> lobehub.internal.v1.CollabInsertText
 	55, // 49: lobehub.internal.v1.EditCollabDocumentRequest.delete:type_name -> lobehub.internal.v1.CollabDeleteText
 	5,  // 50: lobehub.internal.v1.EditCollabDocumentRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
-	16, // 51: lobehub.internal.v1.WorkerService.ParseDocument:input_type -> lobehub.internal.v1.ParseDocumentRequest
-	21, // 52: lobehub.internal.v1.WorkerService.ChunkDocument:input_type -> lobehub.internal.v1.ChunkDocumentRequest
-	23, // 53: lobehub.internal.v1.WorkerService.CountTokens:input_type -> lobehub.internal.v1.CountTokensRequest
-	26, // 54: lobehub.internal.v1.WorkerService.ProbeImage:input_type -> lobehub.internal.v1.ProbeImageRequest
-	28, // 55: lobehub.internal.v1.WorkerService.ResizeImage:input_type -> lobehub.internal.v1.ResizeImageRequest
-	30, // 56: lobehub.internal.v1.WorkerService.ThumbnailImage:input_type -> lobehub.internal.v1.ThumbnailImageRequest
-	32, // 57: lobehub.internal.v1.WorkerService.ConvertImage:input_type -> lobehub.internal.v1.ConvertImageRequest
-	34, // 58: lobehub.internal.v1.WorkerService.BlurHashImage:input_type -> lobehub.internal.v1.BlurHashImageRequest
-	36, // 59: lobehub.internal.v1.WorkerService.ProbeMedia:input_type -> lobehub.internal.v1.ProbeMediaRequest
-	39, // 60: lobehub.internal.v1.WorkerService.ExtractFrames:input_type -> lobehub.internal.v1.ExtractFramesRequest
-	42, // 61: lobehub.internal.v1.WorkerService.TranscodeMedia:input_type -> lobehub.internal.v1.TranscodeMediaRequest
-	44, // 62: lobehub.internal.v1.WorkerService.CreateCollabDocument:input_type -> lobehub.internal.v1.CreateCollabDocumentRequest
-	46, // 63: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:input_type -> lobehub.internal.v1.ApplyCollabUpdatesRequest
-	48, // 64: lobehub.internal.v1.WorkerService.SyncCollabDocument:input_type -> lobehub.internal.v1.SyncCollabDocumentRequest
-	50, // 65: lobehub.internal.v1.WorkerService.CompressCollabUpdates:input_type -> lobehub.internal.v1.CompressCollabUpdatesRequest
-	52, // 66: lobehub.internal.v1.WorkerService.ProjectCollabDocument:input_type -> lobehub.internal.v1.ProjectCollabDocumentRequest
-	56, // 67: lobehub.internal.v1.WorkerService.EditCollabDocument:input_type -> lobehub.internal.v1.EditCollabDocumentRequest
-	17, // 68: lobehub.internal.v1.WorkerService.ParseDocument:output_type -> lobehub.internal.v1.ParseDocumentResponse
-	22, // 69: lobehub.internal.v1.WorkerService.ChunkDocument:output_type -> lobehub.internal.v1.ChunkDocumentResponse
-	25, // 70: lobehub.internal.v1.WorkerService.CountTokens:output_type -> lobehub.internal.v1.CountTokensResponse
-	27, // 71: lobehub.internal.v1.WorkerService.ProbeImage:output_type -> lobehub.internal.v1.ProbeImageResponse
-	29, // 72: lobehub.internal.v1.WorkerService.ResizeImage:output_type -> lobehub.internal.v1.ResizeImageResponse
-	31, // 73: lobehub.internal.v1.WorkerService.ThumbnailImage:output_type -> lobehub.internal.v1.ThumbnailImageResponse
-	33, // 74: lobehub.internal.v1.WorkerService.ConvertImage:output_type -> lobehub.internal.v1.ConvertImageResponse
-	35, // 75: lobehub.internal.v1.WorkerService.BlurHashImage:output_type -> lobehub.internal.v1.BlurHashImageResponse
-	37, // 76: lobehub.internal.v1.WorkerService.ProbeMedia:output_type -> lobehub.internal.v1.ProbeMediaResponse
-	41, // 77: lobehub.internal.v1.WorkerService.ExtractFrames:output_type -> lobehub.internal.v1.ExtractFramesResponse
-	43, // 78: lobehub.internal.v1.WorkerService.TranscodeMedia:output_type -> lobehub.internal.v1.TranscodeMediaResponse
-	45, // 79: lobehub.internal.v1.WorkerService.CreateCollabDocument:output_type -> lobehub.internal.v1.CreateCollabDocumentResponse
-	47, // 80: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:output_type -> lobehub.internal.v1.ApplyCollabUpdatesResponse
-	49, // 81: lobehub.internal.v1.WorkerService.SyncCollabDocument:output_type -> lobehub.internal.v1.SyncCollabDocumentResponse
-	51, // 82: lobehub.internal.v1.WorkerService.CompressCollabUpdates:output_type -> lobehub.internal.v1.CompressCollabUpdatesResponse
-	53, // 83: lobehub.internal.v1.WorkerService.ProjectCollabDocument:output_type -> lobehub.internal.v1.ProjectCollabDocumentResponse
-	57, // 84: lobehub.internal.v1.WorkerService.EditCollabDocument:output_type -> lobehub.internal.v1.EditCollabDocumentResponse
-	68, // [68:85] is the sub-list for method output_type
-	51, // [51:68] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	5,  // 51: lobehub.internal.v1.FtsSyncDrainRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	5,  // 52: lobehub.internal.v1.FtsSyncStatusRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	63, // 53: lobehub.internal.v1.FtsSyncStatusResponse.outbox:type_name -> lobehub.internal.v1.FtsOutboxStats
+	68, // 54: lobehub.internal.v1.FtsOutboxStats.entities:type_name -> lobehub.internal.v1.FtsOutboxStats.EntitiesEntry
+	64, // 55: lobehub.internal.v1.FtsEntityGenerationStatus.generations:type_name -> lobehub.internal.v1.FtsGenerationSummary
+	64, // 56: lobehub.internal.v1.FtsEntityGenerationStatus.live:type_name -> lobehub.internal.v1.FtsGenerationSummary
+	5,  // 57: lobehub.internal.v1.FtsReindexStatusRequest.request_options:type_name -> lobehub.internal.v1.RequestOptions
+	65, // 58: lobehub.internal.v1.FtsReindexStatusResponse.entities:type_name -> lobehub.internal.v1.FtsEntityGenerationStatus
+	63, // 59: lobehub.internal.v1.FtsReindexStatusResponse.outbox:type_name -> lobehub.internal.v1.FtsOutboxStats
+	62, // 60: lobehub.internal.v1.FtsOutboxStats.EntitiesEntry.value:type_name -> lobehub.internal.v1.FtsOutboxEntityStats
+	16, // 61: lobehub.internal.v1.WorkerService.ParseDocument:input_type -> lobehub.internal.v1.ParseDocumentRequest
+	21, // 62: lobehub.internal.v1.WorkerService.ChunkDocument:input_type -> lobehub.internal.v1.ChunkDocumentRequest
+	23, // 63: lobehub.internal.v1.WorkerService.CountTokens:input_type -> lobehub.internal.v1.CountTokensRequest
+	26, // 64: lobehub.internal.v1.WorkerService.ProbeImage:input_type -> lobehub.internal.v1.ProbeImageRequest
+	28, // 65: lobehub.internal.v1.WorkerService.ResizeImage:input_type -> lobehub.internal.v1.ResizeImageRequest
+	30, // 66: lobehub.internal.v1.WorkerService.ThumbnailImage:input_type -> lobehub.internal.v1.ThumbnailImageRequest
+	32, // 67: lobehub.internal.v1.WorkerService.ConvertImage:input_type -> lobehub.internal.v1.ConvertImageRequest
+	34, // 68: lobehub.internal.v1.WorkerService.BlurHashImage:input_type -> lobehub.internal.v1.BlurHashImageRequest
+	36, // 69: lobehub.internal.v1.WorkerService.ProbeMedia:input_type -> lobehub.internal.v1.ProbeMediaRequest
+	39, // 70: lobehub.internal.v1.WorkerService.ExtractFrames:input_type -> lobehub.internal.v1.ExtractFramesRequest
+	42, // 71: lobehub.internal.v1.WorkerService.TranscodeMedia:input_type -> lobehub.internal.v1.TranscodeMediaRequest
+	44, // 72: lobehub.internal.v1.WorkerService.CreateCollabDocument:input_type -> lobehub.internal.v1.CreateCollabDocumentRequest
+	46, // 73: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:input_type -> lobehub.internal.v1.ApplyCollabUpdatesRequest
+	48, // 74: lobehub.internal.v1.WorkerService.SyncCollabDocument:input_type -> lobehub.internal.v1.SyncCollabDocumentRequest
+	50, // 75: lobehub.internal.v1.WorkerService.CompressCollabUpdates:input_type -> lobehub.internal.v1.CompressCollabUpdatesRequest
+	52, // 76: lobehub.internal.v1.WorkerService.ProjectCollabDocument:input_type -> lobehub.internal.v1.ProjectCollabDocumentRequest
+	56, // 77: lobehub.internal.v1.WorkerService.EditCollabDocument:input_type -> lobehub.internal.v1.EditCollabDocumentRequest
+	58, // 78: lobehub.internal.v1.WorkerService.FtsSyncDrain:input_type -> lobehub.internal.v1.FtsSyncDrainRequest
+	60, // 79: lobehub.internal.v1.WorkerService.FtsSyncStatus:input_type -> lobehub.internal.v1.FtsSyncStatusRequest
+	66, // 80: lobehub.internal.v1.WorkerService.FtsReindexStatus:input_type -> lobehub.internal.v1.FtsReindexStatusRequest
+	17, // 81: lobehub.internal.v1.WorkerService.ParseDocument:output_type -> lobehub.internal.v1.ParseDocumentResponse
+	22, // 82: lobehub.internal.v1.WorkerService.ChunkDocument:output_type -> lobehub.internal.v1.ChunkDocumentResponse
+	25, // 83: lobehub.internal.v1.WorkerService.CountTokens:output_type -> lobehub.internal.v1.CountTokensResponse
+	27, // 84: lobehub.internal.v1.WorkerService.ProbeImage:output_type -> lobehub.internal.v1.ProbeImageResponse
+	29, // 85: lobehub.internal.v1.WorkerService.ResizeImage:output_type -> lobehub.internal.v1.ResizeImageResponse
+	31, // 86: lobehub.internal.v1.WorkerService.ThumbnailImage:output_type -> lobehub.internal.v1.ThumbnailImageResponse
+	33, // 87: lobehub.internal.v1.WorkerService.ConvertImage:output_type -> lobehub.internal.v1.ConvertImageResponse
+	35, // 88: lobehub.internal.v1.WorkerService.BlurHashImage:output_type -> lobehub.internal.v1.BlurHashImageResponse
+	37, // 89: lobehub.internal.v1.WorkerService.ProbeMedia:output_type -> lobehub.internal.v1.ProbeMediaResponse
+	41, // 90: lobehub.internal.v1.WorkerService.ExtractFrames:output_type -> lobehub.internal.v1.ExtractFramesResponse
+	43, // 91: lobehub.internal.v1.WorkerService.TranscodeMedia:output_type -> lobehub.internal.v1.TranscodeMediaResponse
+	45, // 92: lobehub.internal.v1.WorkerService.CreateCollabDocument:output_type -> lobehub.internal.v1.CreateCollabDocumentResponse
+	47, // 93: lobehub.internal.v1.WorkerService.ApplyCollabUpdates:output_type -> lobehub.internal.v1.ApplyCollabUpdatesResponse
+	49, // 94: lobehub.internal.v1.WorkerService.SyncCollabDocument:output_type -> lobehub.internal.v1.SyncCollabDocumentResponse
+	51, // 95: lobehub.internal.v1.WorkerService.CompressCollabUpdates:output_type -> lobehub.internal.v1.CompressCollabUpdatesResponse
+	53, // 96: lobehub.internal.v1.WorkerService.ProjectCollabDocument:output_type -> lobehub.internal.v1.ProjectCollabDocumentResponse
+	57, // 97: lobehub.internal.v1.WorkerService.EditCollabDocument:output_type -> lobehub.internal.v1.EditCollabDocumentResponse
+	59, // 98: lobehub.internal.v1.WorkerService.FtsSyncDrain:output_type -> lobehub.internal.v1.FtsSyncDrainResponse
+	61, // 99: lobehub.internal.v1.WorkerService.FtsSyncStatus:output_type -> lobehub.internal.v1.FtsSyncStatusResponse
+	67, // 100: lobehub.internal.v1.WorkerService.FtsReindexStatus:output_type -> lobehub.internal.v1.FtsReindexStatusResponse
+	81, // [81:101] is the sub-list for method output_type
+	61, // [61:81] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_internal_v1_worker_proto_init() }
@@ -4411,13 +5354,16 @@ func file_lobehub_internal_v1_worker_proto_init() {
 		(*EditCollabDocumentRequest_Insert)(nil),
 		(*EditCollabDocumentRequest_Delete)(nil),
 	}
+	file_lobehub_internal_v1_worker_proto_msgTypes[53].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[58].OneofWrappers = []any{}
+	file_lobehub_internal_v1_worker_proto_msgTypes[59].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_internal_v1_worker_proto_rawDesc), len(file_lobehub_internal_v1_worker_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   53,
+			NumMessages:   64,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

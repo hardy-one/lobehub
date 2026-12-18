@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { ApplyCollabUpdatesRequest, ApplyCollabUpdatesResponse, BlurHashImageRequest, BlurHashImageResponse, ChunkDocumentRequest, ChunkDocumentResponse, CompressCollabUpdatesRequest, CompressCollabUpdatesResponse, ConvertImageRequest, ConvertImageResponse, CountTokensRequest, CountTokensResponse, CreateCollabDocumentRequest, CreateCollabDocumentResponse, EditCollabDocumentRequest, EditCollabDocumentResponse, ExtractFramesRequest, ExtractFramesResponse, ParseDocumentRequest, ParseDocumentResponse, ProbeImageRequest, ProbeImageResponse, ProbeMediaRequest, ProbeMediaResponse, ProjectCollabDocumentRequest, ProjectCollabDocumentResponse, ResizeImageRequest, ResizeImageResponse, SyncCollabDocumentRequest, SyncCollabDocumentResponse, ThumbnailImageRequest, ThumbnailImageResponse, TranscodeMediaRequest, TranscodeMediaResponse } from "./worker_pb.js";
+import { ApplyCollabUpdatesRequest, ApplyCollabUpdatesResponse, BlurHashImageRequest, BlurHashImageResponse, ChunkDocumentRequest, ChunkDocumentResponse, CompressCollabUpdatesRequest, CompressCollabUpdatesResponse, ConvertImageRequest, ConvertImageResponse, CountTokensRequest, CountTokensResponse, CreateCollabDocumentRequest, CreateCollabDocumentResponse, EditCollabDocumentRequest, EditCollabDocumentResponse, ExtractFramesRequest, ExtractFramesResponse, FtsReindexStatusRequest, FtsReindexStatusResponse, FtsSyncDrainRequest, FtsSyncDrainResponse, FtsSyncStatusRequest, FtsSyncStatusResponse, ParseDocumentRequest, ParseDocumentResponse, ProbeImageRequest, ProbeImageResponse, ProbeMediaRequest, ProbeMediaResponse, ProjectCollabDocumentRequest, ProjectCollabDocumentResponse, ResizeImageRequest, ResizeImageResponse, SyncCollabDocumentRequest, SyncCollabDocumentResponse, ThumbnailImageRequest, ThumbnailImageResponse, TranscodeMediaRequest, TranscodeMediaResponse } from "./worker_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -20,9 +20,14 @@ import { MethodKind } from "@bufbuild/protobuf";
  * concurrency/timeout guardrails and enforce per-payload admission limits
  * (max_collab_*); oversized payloads return RESOURCE_EXHAUSTED.
  *
- * The lobe-fts-sync (outbox indexing) RPCs are not part of this contract yet
- * and will be appended by a follow-up track. This service does not expose
- * placeholder responses for them.
+ * The lobe-fts-sync (outbox indexing) RPCs are single-shot, bounded operations
+ * over PostgreSQL and Elasticsearch. They run on their own FTS concurrency
+ * semaphore so long database/search work cannot exhaust parse/media/collab
+ * permits, and share the worker's per-RPC deadline and error sanitization.
+ * Destructive full-reindex mutations (apply/promote/retire) are intentionally
+ * not exposed here; they remain operator-only `lobe-fts-sync` CLI commands.
+ * `pg_search` is not an outbox sink (it is an inline PostgreSQL BM25 index),
+ * so these RPCs only project into Elasticsearch.
  *
  * @generated from service lobehub.internal.v1.WorkerService
  */
@@ -234,6 +239,63 @@ export const WorkerService = {
       name: "EditCollabDocument",
       I: EditCollabDocumentRequest,
       O: EditCollabDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Runs one bounded outbox drain: claims up to claim_limit rows (default
+     * 100), projects and indexes them into every live Elasticsearch generation,
+     * then acknowledges, dead-letters, or releases each row. This is the only
+     * FTS RPC that mutates the outbox or Elasticsearch.
+     *
+     * Destructive full-reindex mutations (apply/promote/retire) are intentionally
+     * not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+     * commands so a worker RPC cannot create, promote, or close search
+     * generations without an explicit operator approval flow; a future extension
+     * may add audited mutation RPCs.
+     *
+     * Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+     * or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+     * unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+     * concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+     * INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+     * paths.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.FtsSyncDrain
+     */
+    ftsSyncDrain: {
+      name: "FtsSyncDrain",
+      I: FtsSyncDrainRequest,
+      O: FtsSyncDrainResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports incremental-sync readiness, dead-letter presence, and outbox
+     * counters. Readiness failures (missing capture marker, missing/unwritable
+     * aliases, incompatible mappings) are returned in-band as ready=false plus
+     * readiness_error rather than as a gRPC error; outbox query failures still
+     * map to UNAVAILABLE/INTERNAL.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.FtsSyncStatus
+     */
+    ftsSyncStatus: {
+      name: "FtsSyncStatus",
+      I: FtsSyncStatusRequest,
+      O: FtsSyncStatusResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports the search index namespace, per-entity generation summaries
+     * (declared/live generations, fingerprints, classification, suggested
+     * action), and outbox counters. Read-only: it never creates, promotes,
+     * closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+     * mutations.
+     *
+     * @generated from rpc lobehub.internal.v1.WorkerService.FtsReindexStatus
+     */
+    ftsReindexStatus: {
+      name: "FtsReindexStatus",
+      I: FtsReindexStatusRequest,
+      O: FtsReindexStatusResponse,
       kind: MethodKind.Unary,
     },
   }

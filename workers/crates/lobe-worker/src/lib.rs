@@ -18,9 +18,10 @@
 mod collab;
 pub mod config;
 mod convert;
+mod fts;
 pub mod server;
 pub mod service;
 
-pub use config::{parse_config, CliOutcome, OverloadPolicy, WorkerConfig};
+pub use config::{parse_config, CliOutcome, FtsConfig, OverloadPolicy, WorkerConfig};
 pub use server::RunningServer;
 pub use service::{WorkerServiceImpl, WorkerStats};

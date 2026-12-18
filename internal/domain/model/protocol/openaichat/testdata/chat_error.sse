@@ -1,0 +1,7 @@
+: provider error occurs inside an HTTP 200 stream
+
+data: {"id":"chatcmpl-error","object":"chat.completion.chunk","choices":[],"error":{"message":"Rate limit exceeded","type":"rate_limit_error","code":"rate_limit_exceeded"}}
+
+data: {"id":"chatcmpl-error","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"must not be emitted"},"finish_reason":"stop"}]}
+
+data: [DONE]

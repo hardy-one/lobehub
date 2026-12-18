@@ -1,0 +1,5 @@
+data: {"type":"response.failed","response":{"id":"resp_failed","status":"failed","error":{"code":"server_error","message":"upstream failed"},"usage":{"input_tokens":2,"output_tokens":1,"total_tokens":3}}}
+
+data: {"type":"response.output_text.delta","item_id":"msg_after","delta":"must not be emitted"}
+
+data: [DONE]

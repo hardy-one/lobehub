@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -260,6 +261,7 @@ func (i *Invoker) tracingMiddleware(next handler) handler {
 		}
 		state.resolution = resolution
 		span.SetAttributes(attribute.String("protocol", string(resolution.Protocol)))
+		setAttemptSpanAttributes(span, state.input.Attempt)
 
 		if err := next(ctx, state); err != nil {
 			recordSpanError(span, err, state.secretValues()...)
@@ -603,6 +605,7 @@ func (i *Invoker) dispatchUsage(ctx context.Context, state *invokeState, invokeE
 		ErrorType:  errorType,
 		StatusCode: statusCode,
 		Duration:   i.now().Sub(state.started),
+		Attempt:    cloneUsageAttempt(state.input.Attempt),
 	}
 	secrets := state.secretValues()
 
@@ -672,6 +675,54 @@ func injectTraceparent(ctx context.Context, headers http.Header) {
 	if spanContext := trace.SpanContextFromContext(ctx); spanContext.IsValid() {
 		propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(headers))
 	}
+}
+
+func setAttemptSpanAttributes(span trace.Span, attempt *model.UsageAttempt) {
+	if span == nil || attempt == nil {
+		return
+	}
+	attributes := make([]attribute.KeyValue, 0, 8)
+	appendStringAttribute := func(key, value string) {
+		if value == "" {
+			return
+		}
+		attributes = append(attributes, attribute.String(key, value))
+	}
+	appendStringAttribute("route.request_id", attempt.RequestID)
+	appendStringAttribute("route.attempt_id", attempt.AttemptID)
+	appendStringAttribute("route.runtime_id", attempt.RuntimeID)
+	appendStringAttribute("route.router_id", attempt.RouterID)
+	appendStringAttribute("route.channel_id", attempt.ChannelID)
+	attributes = append(attributes, attribute.Int("route.option_index", attempt.OptionIndex))
+	if traceID, ok := attempt.Metadata["traceId"].(string); ok {
+		appendStringAttribute("route.trace_id", traceID)
+	} else if traceID, ok := attempt.Metadata["trace_id"].(string); ok {
+		appendStringAttribute("route.trace_id", traceID)
+	}
+	if encoded := encodeMetadataAttribute(attempt.Metadata); encoded != "" {
+		appendStringAttribute("route.metadata", encoded)
+	}
+	span.SetAttributes(attributes...)
+}
+
+func encodeMetadataAttribute(metadata map[string]any) string {
+	if len(metadata) == 0 {
+		return ""
+	}
+	encoded, err := json.Marshal(metadata)
+	if err != nil || len(encoded) > 8192 {
+		return ""
+	}
+	return string(encoded)
+}
+
+func cloneUsageAttempt(in *model.UsageAttempt) *model.UsageAttempt {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	out.Metadata = model.CloneMetadata(in.Metadata)
+	return &out
 }
 
 func stageRejectionError(

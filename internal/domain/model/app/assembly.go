@@ -51,6 +51,11 @@ type InvokeInput struct {
 
 	UserID      string
 	WorkspaceID string
+
+	// Attempt optionally identifies the routed attempt producing this
+	// invocation. When present it is copied into trace attributes and the
+	// asynchronous UsageRecord.
+	Attempt *model.UsageAttempt
 }
 
 // Resolution is the non-secret provider/model routing decision produced by

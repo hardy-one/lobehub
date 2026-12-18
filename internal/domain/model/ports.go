@@ -108,6 +108,21 @@ type UsageRecord struct {
 	ErrorType  string
 	StatusCode int
 	Duration   time.Duration
+	// Attempt optionally attributes this record to a routed attempt created by
+	// the RouterRuntime. It is nil for direct model runtime callers.
+	Attempt *UsageAttempt
+}
+
+// UsageAttempt identifies the routed attempt that produced a UsageRecord.
+// Metadata is cloned when the record is built so callers may reuse their map.
+type UsageAttempt struct {
+	RequestID   string
+	AttemptID   string
+	RuntimeID   string
+	RouterID    string
+	ChannelID   string
+	OptionIndex int
+	Metadata    map[string]any
 }
 
 // UsageRecorder is the cross-domain port called asynchronously exactly once
@@ -116,4 +131,43 @@ type UsageRecord struct {
 // invocation result.
 type UsageRecorder interface {
 	Record(ctx context.Context, record UsageRecord) error
+}
+
+// CloneMetadata returns a deep copy of request metadata so asynchronous
+// accounting and attempt records cannot observe caller mutations.
+func CloneMetadata(in map[string]any) map[string]any {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]any, len(in))
+	for key, value := range in {
+		out[key] = cloneMetadataValue(value)
+	}
+	return out
+}
+
+func cloneMetadataValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return CloneMetadata(typed)
+	case map[string]string:
+		if typed == nil {
+			return nil
+		}
+		out := make(map[string]string, len(typed))
+		for key, item := range typed {
+			out[key] = item
+		}
+		return out
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = cloneMetadataValue(item)
+		}
+		return out
+	case []string:
+		return append([]string(nil), typed...)
+	default:
+		return value
+	}
 }

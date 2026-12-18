@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package lobehub.v1.model;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
+
+// ModelService is the top-level ConnectRPC contract for the model bounded context.
+// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+service ModelService {}

@@ -1,0 +1,15 @@
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  except:
+    # Contract packages follow the spec layout lobehub/v1/<context> with
+    # package name lobehub.v1.<context> (see spec section 6.1 example
+    # lobehub.v1.conversation.TopicService), so the terminal version segment
+    # required by PACKAGE_VERSION_SUFFIX is intentionally omitted.
+    - PACKAGE_VERSION_SUFFIX
+breaking:
+  use:
+    - FILE

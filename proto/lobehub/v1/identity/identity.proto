@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// IdentityService is the top-level ConnectRPC contract for the identity bounded context.
+// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+service IdentityService {}

@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// WorkspaceService is the top-level ConnectRPC contract for the workspace bounded context.
+// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+service WorkspaceService {}

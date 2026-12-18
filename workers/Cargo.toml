@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/lobe-proto",
+  "crates/lobe-parse",
+  "crates/lobe-token",
+  "crates/lobe-media",
+  "crates/lobe-collab",
+  "crates/lobe-fts-sync",
+  "crates/lobe-worker",
+]
+
+[workspace.package]
+edition = "2021"
+version = "0.0.0"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

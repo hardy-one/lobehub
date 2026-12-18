@@ -1,0 +1,70 @@
+name: Native Backend
+
+on:
+  push:
+    paths:
+      - "proto/**"
+      - "gen/**"
+      - "db/**"
+      - "sqlc.yaml"
+      - "cmd/**"
+      - "internal/**"
+      - "workers/**"
+      - "bench/**"
+      - "tools/ts/**"
+      - "Makefile"
+      - ".golangci.yml"
+      - ".github/workflows/native-backend.yml"
+  pull_request:
+    paths:
+      - "proto/**"
+      - "gen/**"
+      - "db/**"
+      - "sqlc.yaml"
+      - "cmd/**"
+      - "internal/**"
+      - "workers/**"
+      - "bench/**"
+      - "tools/ts/**"
+      - "Makefile"
+      - ".golangci.yml"
+      - ".github/workflows/native-backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: workers -> target
+
+      - name: Bootstrap pinned toolchain
+        run: make bootstrap
+
+      - name: Verify generated code is up to date
+        run: make gen-check
+
+      - name: Static gates (depguard, clippy, buf lint/breaking)
+        run: make lint
+
+      - name: Build Go + Rust + generated TypeScript
+        run: make build

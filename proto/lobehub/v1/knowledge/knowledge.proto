@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// KnowledgeService is the top-level ConnectRPC contract for the knowledge bounded context.
+// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+service KnowledgeService {}

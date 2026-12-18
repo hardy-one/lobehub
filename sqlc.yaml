@@ -1,0 +1,11 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "db/schema.sql"
+    queries: "db/queries/identity"
+    gen:
+      go:
+        package: "store"
+        out: "internal/domain/identity/store"
+        sql_package: "database/sql"
+        emit_json_tags: true

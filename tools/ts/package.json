@@ -1,0 +1,15 @@
+{
+  "name": "@lobehub-native/ts-tools",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Pinned codegen and type-check tooling for the native backend TypeScript contracts",
+  "dependencies": {
+    "@bufbuild/protobuf": "1.10.1",
+    "@connectrpc/connect": "1.7.0"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "1.10.1",
+    "@connectrpc/protoc-gen-connect-es": "1.7.0",
+    "typescript": "5.9.3"
+  }
+}

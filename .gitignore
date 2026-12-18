@@ -198,3 +198,9 @@ apps/desktop/core-dist
 /apps/desktop/core.asar
 /apps/desktop/core.asar.unpacked/
 
+
+# Native backend local toolchain and build outputs
+.tools/
+workers/target/
+dist/
+!workers/Cargo.lock

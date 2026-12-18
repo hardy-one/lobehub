@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package lobehub.internal.v1;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/internal/v1;internalv1";
+
+// WorkerService is the internal gRPC contract between lobe-core / lobe-gateway
+// and the Rust lobe-worker processes.
+service WorkerService {}

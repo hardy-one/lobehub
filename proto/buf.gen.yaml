@@ -1,0 +1,22 @@
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: ../gen/go
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: ../gen/go
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-es
+    out: ../gen/ts
+    opt:
+      - target=ts
+  - local: protoc-gen-connect-es
+    out: ../gen/ts
+    opt:
+      - target=ts
+  - local: protoc-gen-prost
+    out: ../gen/rust
+  - local: protoc-gen-tonic
+    out: ../gen/rust

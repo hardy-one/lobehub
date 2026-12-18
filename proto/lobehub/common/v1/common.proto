@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package lobehub.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/common/v1;commonv1";
+
+// ErrorDetail is the machine-readable error payload carried by ConnectRPC and
+// internal gRPC responses.
+message ErrorDetail {
+  string code = 1;
+  string message = 2;
+  string trace_id = 3;
+}
+
+// PageCursor encodes list pagination state.
+message PageCursor {
+  string token = 1;
+  uint32 limit = 2;
+}
+
+// StreamEnvelope wraps every server stream so clients can resume by seq_id.
+message StreamEnvelope {
+  string stream_id = 1;
+  uint64 seq_id = 2;
+  google.protobuf.Timestamp emitted_at = 3;
+  oneof payload {
+    StreamHeartbeat heartbeat = 10;
+    ErrorDetail error = 16;
+  }
+}
+
+message StreamHeartbeat {
+  uint64 last_seq_id = 1;
+}
+
+message Empty {}

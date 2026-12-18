@@ -19,6 +19,7 @@
     "@lobechat/context-engine": "workspace:*",
     "@lobechat/model-runtime": "workspace:*",
     "@lobechat/prompts": "workspace:*",
+    "@lobechat/token-estimator": "workspace:*",
     "@lobechat/types": "workspace:*",
     "dayjs": "^1.11.21",
     "dotenv": "^17.4.2",

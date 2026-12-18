@@ -9,3 +9,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+thiserror = "2"
+tiktoken-rs = "0.12.1"

@@ -226,6 +226,101 @@ func utf16Length(s string) int {
 	return n
 }
 
+// StringLRU is a thread-safe least-recently-used map bounded by the total UTF-16
+// code-unit length of its values, mirroring StringLru in
+// apps/server/src/services/redis/validatedCache.ts:15-43.
+type StringLRU[E any] struct {
+	maxChars int
+	valueOf  func(E) string
+
+	mu    sync.Mutex
+	ll    *list.List
+	items map[string]*list.Element
+	chars int
+}
+
+type stringLRUItem[E any] struct {
+	key      string
+	entry    E
+	utf16Len int
+}
+
+// NewStringLRU creates a StringLRU bounded by maxChars UTF-16 code units.
+func NewStringLRU[E any](maxChars int, valueOf func(E) string) *StringLRU[E] {
+	return &StringLRU[E]{
+		maxChars: maxChars,
+		valueOf:  valueOf,
+		ll:       list.New(),
+		items:    make(map[string]*list.Element),
+	}
+}
+
+// Get fetches key and promotes it to most-recently-used.
+func (l *StringLRU[E]) Get(key string) (E, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	elem, ok := l.items[key]
+	if !ok {
+		var zero E
+		return zero, false
+	}
+	l.ll.MoveToBack(elem)
+	return elem.Value.(*stringLRUItem[E]).entry, true
+}
+
+// Set inserts or replaces key and evicts oldest entries while total chars exceed maxChars
+// and more than one entry remains (matching validatedCache.ts:33).
+func (l *StringLRU[E]) Set(key string, entry E) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.deleteLocked(key)
+	item := &stringLRUItem[E]{
+		key:      key,
+		entry:    entry,
+		utf16Len: utf16Length(l.valueOf(entry)),
+	}
+	elem := l.ll.PushBack(item)
+	l.items[key] = elem
+	l.chars += item.utf16Len
+	for l.chars > l.maxChars && l.ll.Len() > 1 {
+		front := l.ll.Front()
+		fe := front.Value.(*stringLRUItem[E])
+		l.deleteLocked(fe.key)
+	}
+}
+
+// Delete removes key from the LRU if present.
+func (l *StringLRU[E]) Delete(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.deleteLocked(key)
+}
+
+// Len returns the number of cached entries.
+func (l *StringLRU[E]) Len() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.ll.Len()
+}
+
+// Chars returns the tracked total UTF-16 code-unit length.
+func (l *StringLRU[E]) Chars() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.chars
+}
+
+func (l *StringLRU[E]) deleteLocked(key string) {
+	elem, ok := l.items[key]
+	if !ok {
+		return
+	}
+	fe := elem.Value.(*stringLRUItem[E])
+	l.ll.Remove(elem)
+	delete(l.items, key)
+	l.chars -= fe.utf16Len
+}
+
 func (vc *ValidatedCache) getLocked(key string) (*validatedEntry, bool) {
 	elem, ok := vc.items[key]
 	if !ok {

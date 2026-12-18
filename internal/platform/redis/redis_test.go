@@ -102,14 +102,62 @@ func TestScopesAndBaselineRegistry(t *testing.T) {
 	if len(domains) != 38 {
 		t.Fatalf("expected 38 baseline domains, got %d", len(domains))
 	}
-	implemented := 0
-	for _, d := range domains {
-		if d.Implemented {
-			implemented++
-		}
+	wantNames := []string{
+		"agentAvailability",
+		"agentDocumentIndex",
+		"agentIdentity",
+		"agentRunContext",
+		"agentRunSlots",
+		"agentToolResults",
+		"agentSignal",
+		"agentStats",
+		"botDeferred",
+		"botReply",
+		"botWake",
+		"channelWatch",
+		"connectorOAuth",
+		"contextReplay",
+		"deviceSystemInfo",
+		"edgeConfig",
+		"ephemeralSandbox",
+		"gitHubRefs",
+		"heteroCallerTools",
+		"heteroControl",
+		"heteroTraceLog",
+		"inboundWebhook",
+		"linear",
+		"managedCredentialCommand",
+		"managedCredentialRun",
+		"mcpDeviceRelay",
+		"openapi",
+		"ownerBinding",
+		"pageCollab",
+		"qqPassive",
+		"sandboxContext",
+		"skillIndex",
+		"skillTools",
+		"steerQueue",
+		"taskRunDelivery",
+		"threadStartFence",
+		"tweets",
+		"workspaceRescan",
 	}
-	if implemented != 16 {
-		t.Fatalf("expected 16 implemented Phase-1 domains, got %d", implemented)
+	implemented := 0
+	for i, d := range domains {
+		if d.Name != wantNames[i] {
+			t.Fatalf("domain[%d]: got %q, want %q", i, d.Name, wantNames[i])
+		}
+		if d.Package == "" {
+			t.Fatalf("domain %q has empty Package", d.Name)
+		}
+		if !d.Implemented {
+			t.Fatalf("domain %q has Implemented=false", d.Name)
+		}
+		implemented++
+		t.Logf("[%02d] name=%s pkg=%s scope=%s ns=%s implemented=%v", i+1, d.Name, d.Package, d.Scope, d.Namespace, d.Implemented)
+	}
+	if implemented != 38 {
+		t.Fatalf("expected 38 implemented baseline domains, got %d", implemented)
 	}
 }
 

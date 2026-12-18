@@ -18,6 +18,11 @@ const (
 	ResourceKnowledgeBase ResourceType = "knowledgeBase"
 )
 
+// MaxResourceCollaboratorsPerAdd is the per-call cap on userIds accepted by
+// addCollaborators, mirroring MAX_RESOURCE_COLLABORATORS_PER_ADD
+// (packages/const/src/workspace.ts:18).
+const MaxResourceCollaboratorsPerAdd = 100
+
 // IsValid reports whether t is a supported resource type.
 func (t ResourceType) IsValid() bool {
 	switch t {

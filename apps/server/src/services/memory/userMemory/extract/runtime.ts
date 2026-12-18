@@ -237,6 +237,11 @@ export function resolveUserMemoryServiceConfig(
     'userMemoryEmbedding',
     ctx.privateConfig.embedding,
   );
+  const personaWriter = ctx.resolveUserMemoryAgent(
+    systemAgent,
+    'userMemoryPersonaWriter',
+    ctx.privateConfig.agentPersonaWriter,
+  );
   const layerModels = systemAgent?.memoryAnalysisAgentConfig?.model
     ? {
         activity: layerExtractor.model,
@@ -251,6 +256,7 @@ export function resolveUserMemoryServiceConfig(
       embedding,
       gatekeeper,
       layerExtractor,
+      personaWriter,
     },
     embeddingContextLimit:
       resolveEmbeddingTokenLimit(embedding.model, embedding.contextLimit) ??
@@ -274,6 +280,10 @@ export function resolveUserMemoryServiceConfig(
       layerExtractor: {
         model: Boolean(systemAgent?.memoryAnalysisAgentConfig?.model),
         provider: Boolean(systemAgent?.memoryAnalysisAgentConfig?.provider),
+      },
+      personaWriter: {
+        model: Boolean(systemAgent?.userMemoryPersonaWriter?.model),
+        provider: Boolean(systemAgent?.userMemoryPersonaWriter?.provider),
       },
     },
   };
@@ -340,6 +350,22 @@ export async function resolveRuntimeKeyVaults(
     keyVaults[embeddingProvider] = embeddingRuntime.keyVaults;
   }
 
+  const personaWriterProvider = await AiInfraRepos.tryMatchingProviderFrom(runtimeState, {
+    fallbackProvider: memoryServiceConfig.agents.personaWriter.provider,
+    label: 'persona writer',
+    modelId: memoryServiceConfig.agents.personaWriter.model,
+    preferredModels: memoryServiceConfig.overrides.personaWriter.model
+      ? undefined
+      : ctx.personaWriterPreferredModels,
+    preferredProviders: memoryServiceConfig.overrides.personaWriter.provider
+      ? undefined
+      : ctx.personaWriterPreferredProviders,
+  });
+  const personaWriterRuntime = normalizedRuntimeConfig[personaWriterProvider];
+  if (personaWriterRuntime?.keyVaults) {
+    keyVaults[personaWriterProvider] = personaWriterRuntime.keyVaults;
+  }
+
   for (const model of Object.values(memoryServiceConfig.modelConfig.layerModels)) {
     if (!model) continue;
     const providerId = await AiInfraRepos.tryMatchingProviderFrom(runtimeState, {
@@ -379,6 +405,8 @@ export async function getRuntime(
     memoryServiceConfig.agents.embedding.provider,
     memoryServiceConfig.agents.gatekeeper.provider,
     memoryServiceConfig.agents.layerExtractor.provider,
+    memoryServiceConfig.agents.personaWriter.provider,
+    memoryServiceConfig.agents.personaWriter.model,
   ].join(':');
   const cached = ctx.runtimeCache.get(cacheKey);
   if (cached) return cached;
@@ -422,6 +450,19 @@ export async function getRuntime(
     userId,
   };
 
+  const personaWriterOptions: RuntimeResolveOptions = {
+    fallback: {
+      apiKey: memoryServiceConfig.agents.personaWriter.apiKey,
+      baseURL: memoryServiceConfig.agents.personaWriter.baseURL,
+    },
+    preferred: {
+      providerIds: memoryServiceConfig.overrides.personaWriter.provider
+        ? undefined
+        : ctx.personaWriterPreferredProviders,
+    },
+    userId,
+  };
+
   const hooks = getBusinessModelRuntimeHooks(userId, 'lobehub');
 
   const runtimes: RuntimeBundle = {
@@ -441,6 +482,12 @@ export async function getRuntime(
       memoryServiceConfig.agents.layerExtractor,
       keyVaults,
       layerExtractorOptions,
+      hooks,
+    ),
+    personaWriter: await resolveRuntimeAgentConfig(
+      memoryServiceConfig.agents.personaWriter,
+      keyVaults,
+      personaWriterOptions,
       hooks,
     ),
   };

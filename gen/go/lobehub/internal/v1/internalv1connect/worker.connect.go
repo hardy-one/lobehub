@@ -84,6 +84,15 @@ const (
 	// WorkerServiceEditCollabDocumentProcedure is the fully-qualified name of the WorkerService's
 	// EditCollabDocument RPC.
 	WorkerServiceEditCollabDocumentProcedure = "/lobehub.internal.v1.WorkerService/EditCollabDocument"
+	// WorkerServiceFtsSyncDrainProcedure is the fully-qualified name of the WorkerService's
+	// FtsSyncDrain RPC.
+	WorkerServiceFtsSyncDrainProcedure = "/lobehub.internal.v1.WorkerService/FtsSyncDrain"
+	// WorkerServiceFtsSyncStatusProcedure is the fully-qualified name of the WorkerService's
+	// FtsSyncStatus RPC.
+	WorkerServiceFtsSyncStatusProcedure = "/lobehub.internal.v1.WorkerService/FtsSyncStatus"
+	// WorkerServiceFtsReindexStatusProcedure is the fully-qualified name of the WorkerService's
+	// FtsReindexStatus RPC.
+	WorkerServiceFtsReindexStatusProcedure = "/lobehub.internal.v1.WorkerService/FtsReindexStatus"
 )
 
 // WorkerServiceClient is a client for the lobehub.internal.v1.WorkerService service.
@@ -142,6 +151,36 @@ type WorkerServiceClient interface {
 	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
 	// split a surrogate pair return INVALID_ARGUMENT.
 	EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error)
+	// Runs one bounded outbox drain: claims up to claim_limit rows (default
+	// 100), projects and indexes them into every live Elasticsearch generation,
+	// then acknowledges, dead-letters, or releases each row. This is the only
+	// FTS RPC that mutates the outbox or Elasticsearch.
+	//
+	// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+	// not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+	// commands so a worker RPC cannot create, promote, or close search
+	// generations without an explicit operator approval flow; a future extension
+	// may add audited mutation RPCs.
+	//
+	// Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+	// or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+	// unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+	// concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+	// INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+	// paths.
+	FtsSyncDrain(context.Context, *connect.Request[v1.FtsSyncDrainRequest]) (*connect.Response[v1.FtsSyncDrainResponse], error)
+	// Reports incremental-sync readiness, dead-letter presence, and outbox
+	// counters. Readiness failures (missing capture marker, missing/unwritable
+	// aliases, incompatible mappings) are returned in-band as ready=false plus
+	// readiness_error rather than as a gRPC error; outbox query failures still
+	// map to UNAVAILABLE/INTERNAL.
+	FtsSyncStatus(context.Context, *connect.Request[v1.FtsSyncStatusRequest]) (*connect.Response[v1.FtsSyncStatusResponse], error)
+	// Reports the search index namespace, per-entity generation summaries
+	// (declared/live generations, fingerprints, classification, suggested
+	// action), and outbox counters. Read-only: it never creates, promotes,
+	// closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+	// mutations.
+	FtsReindexStatus(context.Context, *connect.Request[v1.FtsReindexStatusRequest]) (*connect.Response[v1.FtsReindexStatusResponse], error)
 }
 
 // NewWorkerServiceClient constructs a client for the lobehub.internal.v1.WorkerService service. By
@@ -257,6 +296,24 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(workerServiceMethods.ByName("EditCollabDocument")),
 			connect.WithClientOptions(opts...),
 		),
+		ftsSyncDrain: connect.NewClient[v1.FtsSyncDrainRequest, v1.FtsSyncDrainResponse](
+			httpClient,
+			baseURL+WorkerServiceFtsSyncDrainProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("FtsSyncDrain")),
+			connect.WithClientOptions(opts...),
+		),
+		ftsSyncStatus: connect.NewClient[v1.FtsSyncStatusRequest, v1.FtsSyncStatusResponse](
+			httpClient,
+			baseURL+WorkerServiceFtsSyncStatusProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("FtsSyncStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		ftsReindexStatus: connect.NewClient[v1.FtsReindexStatusRequest, v1.FtsReindexStatusResponse](
+			httpClient,
+			baseURL+WorkerServiceFtsReindexStatusProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("FtsReindexStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -279,6 +336,9 @@ type workerServiceClient struct {
 	compressCollabUpdates *connect.Client[v1.CompressCollabUpdatesRequest, v1.CompressCollabUpdatesResponse]
 	projectCollabDocument *connect.Client[v1.ProjectCollabDocumentRequest, v1.ProjectCollabDocumentResponse]
 	editCollabDocument    *connect.Client[v1.EditCollabDocumentRequest, v1.EditCollabDocumentResponse]
+	ftsSyncDrain          *connect.Client[v1.FtsSyncDrainRequest, v1.FtsSyncDrainResponse]
+	ftsSyncStatus         *connect.Client[v1.FtsSyncStatusRequest, v1.FtsSyncStatusResponse]
+	ftsReindexStatus      *connect.Client[v1.FtsReindexStatusRequest, v1.FtsReindexStatusResponse]
 }
 
 // ParseDocument calls lobehub.internal.v1.WorkerService.ParseDocument.
@@ -366,6 +426,21 @@ func (c *workerServiceClient) EditCollabDocument(ctx context.Context, req *conne
 	return c.editCollabDocument.CallUnary(ctx, req)
 }
 
+// FtsSyncDrain calls lobehub.internal.v1.WorkerService.FtsSyncDrain.
+func (c *workerServiceClient) FtsSyncDrain(ctx context.Context, req *connect.Request[v1.FtsSyncDrainRequest]) (*connect.Response[v1.FtsSyncDrainResponse], error) {
+	return c.ftsSyncDrain.CallUnary(ctx, req)
+}
+
+// FtsSyncStatus calls lobehub.internal.v1.WorkerService.FtsSyncStatus.
+func (c *workerServiceClient) FtsSyncStatus(ctx context.Context, req *connect.Request[v1.FtsSyncStatusRequest]) (*connect.Response[v1.FtsSyncStatusResponse], error) {
+	return c.ftsSyncStatus.CallUnary(ctx, req)
+}
+
+// FtsReindexStatus calls lobehub.internal.v1.WorkerService.FtsReindexStatus.
+func (c *workerServiceClient) FtsReindexStatus(ctx context.Context, req *connect.Request[v1.FtsReindexStatusRequest]) (*connect.Response[v1.FtsReindexStatusResponse], error) {
+	return c.ftsReindexStatus.CallUnary(ctx, req)
+}
+
 // WorkerServiceHandler is an implementation of the lobehub.internal.v1.WorkerService service.
 type WorkerServiceHandler interface {
 	// Parses a document into ordered, structure-aware blocks.
@@ -422,6 +497,36 @@ type WorkerServiceHandler interface {
 	// Offsets follow Yjs UTF-16 code units; out-of-bounds ranges or ranges that
 	// split a surrogate pair return INVALID_ARGUMENT.
 	EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error)
+	// Runs one bounded outbox drain: claims up to claim_limit rows (default
+	// 100), projects and indexes them into every live Elasticsearch generation,
+	// then acknowledges, dead-letters, or releases each row. This is the only
+	// FTS RPC that mutates the outbox or Elasticsearch.
+	//
+	// Destructive full-reindex mutations (apply/promote/retire) are intentionally
+	// not exposed over gRPC. They remain operator-only `lobe-fts-sync` CLI
+	// commands so a worker RPC cannot create, promote, or close search
+	// generations without an explicit operator approval flow; a future extension
+	// may add audited mutation RPCs.
+	//
+	// Errors: invalid claim_limit -> INVALID_ARGUMENT; FTS sync not configured
+	// or invalid configuration -> FAILED_PRECONDITION; PostgreSQL/Elasticsearch
+	// unavailable -> UNAVAILABLE; deadline exceeded -> DEADLINE_EXCEEDED; FTS
+	// concurrency limit reached -> RESOURCE_EXHAUSTED; other failures ->
+	// INTERNAL. Status messages never include DSNs, API keys, SQL, or internal
+	// paths.
+	FtsSyncDrain(context.Context, *connect.Request[v1.FtsSyncDrainRequest]) (*connect.Response[v1.FtsSyncDrainResponse], error)
+	// Reports incremental-sync readiness, dead-letter presence, and outbox
+	// counters. Readiness failures (missing capture marker, missing/unwritable
+	// aliases, incompatible mappings) are returned in-band as ready=false plus
+	// readiness_error rather than as a gRPC error; outbox query failures still
+	// map to UNAVAILABLE/INTERNAL.
+	FtsSyncStatus(context.Context, *connect.Request[v1.FtsSyncStatusRequest]) (*connect.Response[v1.FtsSyncStatusResponse], error)
+	// Reports the search index namespace, per-entity generation summaries
+	// (declared/live generations, fingerprints, classification, suggested
+	// action), and outbox counters. Read-only: it never creates, promotes,
+	// closes, or deletes generations; use the lobe-fts-sync CLI for reindex
+	// mutations.
+	FtsReindexStatus(context.Context, *connect.Request[v1.FtsReindexStatusRequest]) (*connect.Response[v1.FtsReindexStatusResponse], error)
 }
 
 // NewWorkerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -533,6 +638,24 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(workerServiceMethods.ByName("EditCollabDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workerServiceFtsSyncDrainHandler := connect.NewUnaryHandler(
+		WorkerServiceFtsSyncDrainProcedure,
+		svc.FtsSyncDrain,
+		connect.WithSchema(workerServiceMethods.ByName("FtsSyncDrain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceFtsSyncStatusHandler := connect.NewUnaryHandler(
+		WorkerServiceFtsSyncStatusProcedure,
+		svc.FtsSyncStatus,
+		connect.WithSchema(workerServiceMethods.ByName("FtsSyncStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workerServiceFtsReindexStatusHandler := connect.NewUnaryHandler(
+		WorkerServiceFtsReindexStatusProcedure,
+		svc.FtsReindexStatus,
+		connect.WithSchema(workerServiceMethods.ByName("FtsReindexStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.internal.v1.WorkerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkerServiceParseDocumentProcedure:
@@ -569,6 +692,12 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 			workerServiceProjectCollabDocumentHandler.ServeHTTP(w, r)
 		case WorkerServiceEditCollabDocumentProcedure:
 			workerServiceEditCollabDocumentHandler.ServeHTTP(w, r)
+		case WorkerServiceFtsSyncDrainProcedure:
+			workerServiceFtsSyncDrainHandler.ServeHTTP(w, r)
+		case WorkerServiceFtsSyncStatusProcedure:
+			workerServiceFtsSyncStatusHandler.ServeHTTP(w, r)
+		case WorkerServiceFtsReindexStatusProcedure:
+			workerServiceFtsReindexStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -644,4 +773,16 @@ func (UnimplementedWorkerServiceHandler) ProjectCollabDocument(context.Context, 
 
 func (UnimplementedWorkerServiceHandler) EditCollabDocument(context.Context, *connect.Request[v1.EditCollabDocumentRequest]) (*connect.Response[v1.EditCollabDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.EditCollabDocument is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) FtsSyncDrain(context.Context, *connect.Request[v1.FtsSyncDrainRequest]) (*connect.Response[v1.FtsSyncDrainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.FtsSyncDrain is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) FtsSyncStatus(context.Context, *connect.Request[v1.FtsSyncStatusRequest]) (*connect.Response[v1.FtsSyncStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.FtsSyncStatus is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) FtsReindexStatus(context.Context, *connect.Request[v1.FtsReindexStatusRequest]) (*connect.Response[v1.FtsReindexStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.internal.v1.WorkerService.FtsReindexStatus is not implemented"))
 }

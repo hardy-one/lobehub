@@ -323,48 +323,67 @@ func (i *Invoker) resolveCredential(ctx context.Context, state *invokeState) (mo
 		UserID:             state.input.UserID,
 		EncryptedKeyVaults: state.input.EncryptedKeyVaults,
 	}
+	cred, cause, prefix := resolveCredentialValues(
+		ctx,
+		i.credentials,
+		i.logger,
+		request,
+		state.input.Credentials,
+	)
+	if prefix != "" {
+		return model.Credential{}, stageRejectionError(
+			ErrorKindCredentialsInvalid,
+			prefix,
+			state,
+			cause,
+		)
+	}
+	return cred, nil
+}
 
-	credential := model.Credential{}
+// resolveCredentialValues implements the shared KeyVaultsDecrypt resolution
+// used by both the chat Invoker and the image generator: injected resolver
+// first, otherwise platform/crypto decryption of EncryptedKeyVaults, then
+// inline credential overrides applied field by field. A non-empty prefix
+// identifies the failure stage and cause carries the underlying error.
+func resolveCredentialValues(
+	ctx context.Context,
+	resolver model.CredentialResolver,
+	logger *slog.Logger,
+	request model.CredentialRequest,
+	inline model.Credential,
+) (model.Credential, error, string) {
+	cred := model.Credential{}
 	switch {
-	case i.credentials != nil:
-		resolved, err := i.credentials.Resolve(ctx, request)
+	case resolver != nil:
+		resolved, err := resolver.Resolve(ctx, request)
 		if err != nil {
-			return model.Credential{}, stageRejectionError(
-				ErrorKindCredentialsInvalid,
-				"credential resolver failed",
-				state,
-				err,
-			)
+			return model.Credential{}, err, "credential resolver failed"
 		}
-		credential = resolved
-	case state.input.EncryptedKeyVaults != nil && *state.input.EncryptedKeyVaults != "":
+		cred = resolved
+	case request.EncryptedKeyVaults != nil && *request.EncryptedKeyVaults != "":
 		vaults, err := crypto.GetUserKeyVaultsWithLogger(
-			state.input.EncryptedKeyVaults,
-			state.input.UserID,
-			i.logger,
+			request.EncryptedKeyVaults,
+			request.UserID,
+			logger,
 		)
 		if err != nil {
-			return model.Credential{}, stageRejectionError(
-				ErrorKindCredentialsInvalid,
-				"key vaults decryption failed",
-				state,
-				err,
-			)
+			return model.Credential{}, err, "key vaults decryption failed"
 		}
-		credential.APIKey = stringFromVaults(vaults, "apiKey")
-		credential.BaseURL = firstNonEmptyString(
+		cred.APIKey = stringFromVaults(vaults, "apiKey")
+		cred.BaseURL = firstNonEmptyString(
 			stringFromVaults(vaults, "baseURL"),
 			stringFromVaults(vaults, "endpoint"),
 		)
 	}
 
-	if state.input.Credentials.APIKey != "" {
-		credential.APIKey = state.input.Credentials.APIKey
+	if inline.APIKey != "" {
+		cred.APIKey = inline.APIKey
 	}
-	if state.input.Credentials.BaseURL != "" {
-		credential.BaseURL = state.input.Credentials.BaseURL
+	if inline.BaseURL != "" {
+		cred.BaseURL = inline.BaseURL
 	}
-	return credential, nil
+	return cred, nil, ""
 }
 
 func (i *Invoker) ssrfMiddleware(next handler) handler {

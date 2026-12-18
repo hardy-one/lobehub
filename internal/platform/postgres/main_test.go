@@ -55,7 +55,7 @@ func runTestMain(m *testing.M) (exitCode int) {
 		return 1
 	}
 
-	testDBName = fmt.Sprintf("%s%d", testDBPrefix, time.Now().UnixNano())
+	testDBName = fmt.Sprintf("%s%d_%d", testDBPrefix, os.Getpid(), time.Now().UnixNano())
 	if _, err := adminConn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{testDBName}.Sanitize()); err != nil {
 		fmt.Fprintf(os.Stderr, "[postgres test] create temporary database %s: %v\n", testDBName, err)
 		return 1

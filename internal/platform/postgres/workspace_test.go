@@ -41,6 +41,16 @@ func TestWorkspaceWhereSQL(t *testing.T) {
 			wantArgs: []any{userA},
 		},
 		{
+			name: "personal ignores public-agent tightening",
+			scope: postgres.WorkspaceScope{
+				UserID:                userA,
+				CallerAgentVisibility: postgres.CallerAgentVisibilityPublic,
+			},
+			cols:     postgres.WorkspaceColumns{Visibility: postgres.ColumnVisibility, IsDeleted: postgres.ColumnIsDeleted},
+			wantSQL:  "(workspace_id IS NULL AND user_id = $1 AND is_deleted IS NOT TRUE)",
+			wantArgs: []any{userA},
+		},
+		{
 			name:     "blank workspace is personal",
 			scope:    postgres.WorkspaceScope{UserID: userA, WorkspaceID: &blank},
 			wantSQL:  "(workspace_id IS NULL AND user_id = $1)",
@@ -56,15 +66,26 @@ func TestWorkspaceWhereSQL(t *testing.T) {
 			name:     "team with visibility",
 			scope:    teamScope,
 			cols:     postgres.WorkspaceColumns{Visibility: postgres.ColumnVisibility},
-			wantSQL:  "(workspace_id = $1 AND (visibility != 'private' OR user_id = $2))",
+			wantSQL:  "(workspace_id = $1 AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $2)))",
 			wantArgs: []any{workspaceOne, userA},
 		},
 		{
 			name:     "team with visibility and is_deleted",
 			scope:    teamScope,
 			cols:     postgres.WorkspaceColumns{Visibility: postgres.ColumnVisibility, IsDeleted: postgres.ColumnIsDeleted},
-			wantSQL:  "(workspace_id = $1 AND (visibility != 'private' OR user_id = $2) AND is_deleted IS NOT TRUE)",
+			wantSQL:  "(workspace_id = $1 AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $2)) AND is_deleted IS NOT TRUE)",
 			wantArgs: []any{workspaceOne, userA},
+		},
+		{
+			name: "team public agent with visibility and is_deleted",
+			scope: postgres.WorkspaceScope{
+				UserID:                userA,
+				WorkspaceID:           &workspaceOne,
+				CallerAgentVisibility: postgres.CallerAgentVisibilityPublic,
+			},
+			cols:     postgres.WorkspaceColumns{Visibility: postgres.ColumnVisibility, IsDeleted: postgres.ColumnIsDeleted},
+			wantSQL:  "(workspace_id = $1 AND (visibility IS NULL OR visibility = 'public') AND is_deleted IS NOT TRUE)",
+			wantArgs: []any{workspaceOne},
 		},
 		{
 			name:  "qualified columns",
@@ -75,7 +96,7 @@ func TestWorkspaceWhereSQL(t *testing.T) {
 				Visibility:  "i.visibility",
 				IsDeleted:   "i.is_deleted",
 			},
-			wantSQL:  "(i.workspace_id = $1 AND (i.visibility != 'private' OR i.user_id = $2) AND i.is_deleted IS NOT TRUE)",
+			wantSQL:  "(i.workspace_id = $1 AND (i.visibility IS NULL OR i.visibility = 'public' OR (i.visibility IN ('private', 'owner') AND i.user_id = $2)) AND i.is_deleted IS NOT TRUE)",
 			wantArgs: []any{workspaceOne, userA},
 		},
 	}
@@ -157,14 +178,14 @@ func TestPredicateWithOffset(t *testing.T) {
 	}
 
 	shifted := pred.WithOffset(2)
-	wantSQL := "(workspace_id = $3 AND (visibility != 'private' OR user_id = $4) AND is_deleted IS NOT TRUE)"
+	wantSQL := "(workspace_id = $3 AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $4)) AND is_deleted IS NOT TRUE)"
 	if shifted.SQL != wantSQL {
 		t.Fatalf("shifted SQL = %q, want %q", shifted.SQL, wantSQL)
 	}
 	if !reflect.DeepEqual(shifted.Args, []any{workspaceOne, "user_a"}) {
 		t.Fatalf("shifted Args = %#v", shifted.Args)
 	}
-	if pred.SQL != "(workspace_id = $1 AND (visibility != 'private' OR user_id = $2) AND is_deleted IS NOT TRUE)" {
+	if pred.SQL != "(workspace_id = $1 AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $2)) AND is_deleted IS NOT TRUE)" {
 		t.Fatalf("original predicate mutated: %q", pred.SQL)
 	}
 	if pred.WithOffset(0).SQL != pred.SQL {
@@ -207,6 +228,11 @@ INSERT INTO fixture_items (id, workspace_id, user_id, visibility, is_deleted) VA
   ('t1_b_private_false', 'ws_1', 'user_b', 'private', FALSE),
   ('t1_a_private_deleted', 'ws_1', 'user_a', 'private', TRUE),
   ('t1_a_public_deleted', 'ws_1', 'user_a', 'public', TRUE),
+  ('t1_a_null_null', 'ws_1', 'user_a', NULL, NULL),
+  ('t1_b_null_false', 'ws_1', 'user_b', NULL, FALSE),
+  ('t1_a_owner_null', 'ws_1', 'user_a', 'owner', NULL),
+  ('t1_b_owner_false', 'ws_1', 'user_b', 'owner', FALSE),
+  ('t1_a_owner_deleted', 'ws_1', 'user_a', 'owner', TRUE),
   ('t2_a_public_null', 'ws_2', 'user_a', 'public', NULL),
   ('t2_b_private_null', 'ws_2', 'user_b', 'private', NULL)`
 	if _, err := testPool.Exec(ctx, seedSQL); err != nil {
@@ -234,29 +260,90 @@ INSERT INTO fixture_items (id, workspace_id, user_id, visibility, is_deleted) VA
 			name:  "team user sees public and own private live rows",
 			scope: postgres.WorkspaceScope{UserID: "user_a", WorkspaceID: stringPtr("ws_1")},
 			cols:  visibilityAndTrash,
-			want:  []string{"t1_a_private_null", "t1_a_public_null", "t1_b_public_false"},
+			want: []string{
+				"t1_a_null_null",
+				"t1_a_owner_null",
+				"t1_a_private_null",
+				"t1_a_public_null",
+				"t1_b_null_false",
+				"t1_b_public_false",
+			},
 		},
 		{
 			name:  "team member sees public and own private live rows",
 			scope: postgres.WorkspaceScope{UserID: "user_b", WorkspaceID: stringPtr("ws_1")},
 			cols:  visibilityAndTrash,
-			want:  []string{"t1_a_public_null", "t1_b_private_false", "t1_b_public_false"},
+			want: []string{
+				"t1_a_null_null",
+				"t1_a_public_null",
+				"t1_b_null_false",
+				"t1_b_owner_false",
+				"t1_b_private_false",
+				"t1_b_public_false",
+			},
+		},
+		{
+			name: "team public agent drops creator private and owner rows",
+			scope: postgres.WorkspaceScope{
+				UserID:                "user_a",
+				WorkspaceID:           stringPtr("ws_1"),
+				CallerAgentVisibility: postgres.CallerAgentVisibilityPublic,
+			},
+			cols: visibilityAndTrash,
+			want: []string{
+				"t1_a_null_null",
+				"t1_a_public_null",
+				"t1_b_null_false",
+				"t1_b_public_false",
+			},
 		},
 		{
 			name:  "team without visibility column includes all live rows",
 			scope: postgres.WorkspaceScope{UserID: "user_a", WorkspaceID: stringPtr("ws_1")},
 			cols:  postgres.WorkspaceColumns{IsDeleted: postgres.ColumnIsDeleted},
-			want:  []string{"t1_a_private_null", "t1_a_public_null", "t1_b_private_false", "t1_b_public_false"},
+			want: []string{
+				"t1_a_null_null",
+				"t1_a_owner_null",
+				"t1_a_private_null",
+				"t1_a_public_null",
+				"t1_b_null_false",
+				"t1_b_owner_false",
+				"t1_b_private_false",
+				"t1_b_public_false",
+			},
+		},
+		{
+			name: "team public agent without visibility column does not tighten",
+			scope: postgres.WorkspaceScope{
+				UserID:                "user_a",
+				WorkspaceID:           stringPtr("ws_1"),
+				CallerAgentVisibility: postgres.CallerAgentVisibilityPublic,
+			},
+			cols: postgres.WorkspaceColumns{IsDeleted: postgres.ColumnIsDeleted},
+			want: []string{
+				"t1_a_null_null",
+				"t1_a_owner_null",
+				"t1_a_private_null",
+				"t1_a_public_null",
+				"t1_b_null_false",
+				"t1_b_owner_false",
+				"t1_b_private_false",
+				"t1_b_public_false",
+			},
 		},
 		{
 			name:  "team without is_deleted keeps trashed rows",
 			scope: postgres.WorkspaceScope{UserID: "user_a", WorkspaceID: stringPtr("ws_1")},
 			cols:  postgres.WorkspaceColumns{Visibility: postgres.ColumnVisibility},
 			want: []string{
+				"t1_a_null_null",
+				"t1_a_owner_deleted",
+				"t1_a_owner_null",
 				"t1_a_private_deleted",
 				"t1_a_private_null",
 				"t1_a_public_deleted",
 				"t1_a_public_null",
+				"t1_b_null_false",
 				"t1_b_public_false",
 			},
 		},
@@ -418,7 +505,7 @@ func TestResolveWorkspaceWhereInsideTransaction(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		wantSQL := "(workspace_id = $1 AND (visibility != 'private' OR user_id = $2) AND is_deleted IS NOT TRUE)"
+		wantSQL := "(workspace_id = $1 AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $2)) AND is_deleted IS NOT TRUE)"
 		if predicate.SQL != wantSQL {
 			return fmt.Errorf("predicate SQL = %q, want %q", predicate.SQL, wantSQL)
 		}

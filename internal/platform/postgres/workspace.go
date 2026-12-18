@@ -22,6 +22,22 @@ const (
 	// ColumnIsDeleted is the recycle-bin flag on trash-aware tables.
 	ColumnIsDeleted   = "is_deleted"
 	visibilityPrivate = "private"
+	visibilityPublic  = "public"
+	visibilityOwner   = "owner"
+)
+
+// CallerAgentVisibility is the visibility of the agent that owns a tool
+// execution. Only CallerAgentVisibilityPublic enables the public-agent
+// tightening; empty/private/unresolved values keep the standard team filter.
+type CallerAgentVisibility string
+
+const (
+	// CallerAgentVisibilityPrivate keeps the standard creator-scoped private
+	// and owner rows visible to their creator.
+	CallerAgentVisibilityPrivate CallerAgentVisibility = "private"
+	// CallerAgentVisibilityPublic restricts team reads to NULL and public rows,
+	// even when the creator is the caller.
+	CallerAgentVisibilityPublic CallerAgentVisibility = "public"
 )
 
 var (
@@ -78,6 +94,9 @@ type WorkspaceScope struct {
 	// WorkspaceID is nil for a personal space. Blank strings (after trimming)
 	// are also treated as personal, matching the baseline normalizeWorkspaceId.
 	WorkspaceID *string
+	// CallerAgentVisibility narrows team visibility when the caller is a
+	// workspace-public agent. Personal scopes ignore it.
+	CallerAgentVisibility CallerAgentVisibility
 }
 
 // WorkspaceColumns names the tenant columns of the target table. Empty
@@ -123,9 +142,12 @@ func IsNotDeleted(column string) (Predicate, error) {
 //
 //   - Personal space (WorkspaceID nil or blank):
 //     workspace_id IS NULL AND user_id = $user.
-//   - Team space: workspace_id = $ws; when Visibility is set, private rows are
-//     restricted to their creator with
-//     (visibility != 'private' OR user_id = $user).
+//   - Team space: workspace_id = $ws; when Visibility is set, rows with NULL
+//     or 'public' visibility are visible to active members, while 'private'
+//     and 'owner' rows are restricted to their creator:
+//     (visibility IS NULL OR visibility = 'public' OR
+//     (visibility IN ('private', 'owner') AND user_id = $user)).
+//     When CallerAgentVisibility is public, only NULL and 'public' rows remain.
 //   - When IsDeleted is set, is_deleted IS NOT TRUE is appended.
 //
 // The predicate is pure SQL; team callers must verify active membership with
@@ -172,8 +194,17 @@ func buildWorkspaceClause(scope WorkspaceScope, workspaceColumn, userColumn, vis
 	clause := fmt.Sprintf("%s = $1", workspaceColumn)
 	args := []any{*workspaceID}
 	if visibilityColumn != "" {
-		clause += fmt.Sprintf(" AND (%s != '%s' OR %s = $2)", visibilityColumn, visibilityPrivate, userColumn)
-		args = append(args, scope.UserID)
+		if scope.CallerAgentVisibility == CallerAgentVisibilityPublic {
+			clause += fmt.Sprintf(" AND (%s IS NULL OR %s = '%s')",
+				visibilityColumn, visibilityColumn, visibilityPublic)
+		} else {
+			clause += fmt.Sprintf(
+				" AND (%s IS NULL OR %s = '%s' OR (%s IN ('%s', '%s') AND %s = $2))",
+				visibilityColumn, visibilityColumn, visibilityPublic,
+				visibilityColumn, visibilityPrivate, visibilityOwner, userColumn,
+			)
+			args = append(args, scope.UserID)
+		}
 	}
 	return clause, args
 }

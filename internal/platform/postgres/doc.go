@@ -6,7 +6,8 @@
 // personal rows use workspace_id IS NULL AND user_id = $user; team rows are
 // scoped by workspace_id and must first pass an active workspace_members check
 // (deleted_at IS NULL). When a table has a visibility column the team
-// predicate adds (visibility != 'private' OR user_id = $user).
+// predicate allows NULL/public rows and limits private/owner rows to their
+// creator; a public caller agent is tightened to NULL/public rows only.
 //
 // Recycle-bin tables must use IsNotDeleted, which renders is_deleted IS NOT
 // TRUE, and must never use is_deleted = false: live rows store NULL, and SQL

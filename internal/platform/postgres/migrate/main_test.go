@@ -2,6 +2,7 @@ package migrate_test
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,9 +30,11 @@ const (
 )
 
 var (
-	adminConn *pgx.Conn
-	adminDSN  string
-	repoRoot  string
+	adminConn           *pgx.Conn
+	adminDSN            string
+	repoRoot            string
+	testRunDBPrefix     string
+	testDBCreateCounter atomic.Uint64
 )
 
 func TestMain(m *testing.M) {
@@ -67,11 +71,18 @@ func runTestMain(m *testing.M) (exitCode int) {
 		return 1
 	}
 
+	runToken, err := newTestDatabaseRunToken()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[migrate test] %v\n", err)
+		return 1
+	}
+	testRunDBPrefix = fmt.Sprintf("%s%d_%s_", testDBPrefix, os.Getpid(), runToken)
+
 	exitCode = m.Run()
 
 	var leftovers []string
 	rows, err := conn.Query(context.Background(),
-		"SELECT datname FROM pg_database WHERE datname LIKE $1 ORDER BY 1", testDBPrefix+"%")
+		"SELECT datname FROM pg_database WHERE left(datname, length($1)) = $1 ORDER BY 1", testRunDBPrefix)
 	if err == nil {
 		for rows.Next() {
 			var name string
@@ -86,6 +97,14 @@ func runTestMain(m *testing.M) (exitCode int) {
 		return 1
 	}
 	return exitCode
+}
+
+func newTestDatabaseRunToken() (string, error) {
+	var token [4]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return "", fmt.Errorf("generate test database run token: %w", err)
+	}
+	return hex.EncodeToString(token[:]), nil
 }
 
 func findRepoRoot() (string, error) {
@@ -209,7 +228,10 @@ func newTestDatabase(t *testing.T, label string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	name := fmt.Sprintf("%s%s_%d", testDBPrefix, label, time.Now().UnixNano())
+	if testRunDBPrefix == "" {
+		t.Fatal("test database run prefix is not initialized")
+	}
+	name := nextTestDatabaseName(t, label)
 	quoted := pgx.Identifier{name}.Sanitize()
 	if _, err := adminConn.Exec(ctx, "CREATE DATABASE "+quoted+" TEMPLATE template0 ENCODING 'UTF8'"); err != nil {
 		t.Fatalf("create temporary database %s: %v", name, err)
@@ -230,6 +252,39 @@ func newTestDatabase(t *testing.T, label string) string {
 	}
 	t.Logf("created temporary database %s", name)
 	return dsn
+}
+
+func nextTestDatabaseName(t *testing.T, label string) string {
+	t.Helper()
+
+	suffix := fmt.Sprintf("_%d", testDBCreateCounter.Add(1))
+	maxLabelLen := 63 - len(testRunDBPrefix) - len(suffix)
+	if maxLabelLen < 1 {
+		t.Fatalf("test database prefix %q is too long for PostgreSQL identifiers", testRunDBPrefix)
+	}
+	sanitized := sanitizeTestDatabaseLabel(label)
+	if len(sanitized) > maxLabelLen {
+		sanitized = sanitized[:maxLabelLen]
+	}
+	return testRunDBPrefix + sanitized + suffix
+}
+
+func sanitizeTestDatabaseLabel(label string) string {
+	var builder strings.Builder
+	for _, char := range strings.ToLower(label) {
+		switch {
+		case char >= 'a' && char <= 'z':
+			builder.WriteRune(char)
+		case char >= '0' && char <= '9':
+			builder.WriteRune(char)
+		default:
+			builder.WriteByte('_')
+		}
+	}
+	if builder.Len() == 0 {
+		return "db"
+	}
+	return builder.String()
 }
 
 func openSQL(t *testing.T, dsn string) *sql.DB {

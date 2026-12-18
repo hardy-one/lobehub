@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserMemoryEmbeddingRuntime } from '../embedding';
 import { embedUserMemoryTexts } from '../embedding';
+import { trimConversationsToTokenLimit } from '../extract/embeddings';
 
 const mocks = vi.hoisted(() => ({
   contextLimit: 3 as number | undefined,
@@ -146,5 +147,52 @@ describe('embedUserMemoryTexts', () => {
       metadata: { trigger: 'memory' },
       user: 'user-test',
     });
+  });
+});
+
+describe('trimConversationsToTokenLimit', () => {
+  const conversations = [
+    {
+      content: 'older message',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      id: 'older',
+      role: 'user' as const,
+    },
+    {
+      content: 'alpha beta gamma. delta epsilon',
+      createdAt: new Date('2026-01-01T00:00:01.000Z'),
+      id: 'newer',
+      role: 'assistant' as const,
+    },
+  ];
+  const createContext = () => ({
+    countTokens: async (text: string) => text.split(/\s+/).filter(Boolean).length,
+    trimTextToTokenLimit: vi.fn(async (text: string, tokenLimit?: number) =>
+      text
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(-(tokenLimit ?? 0))
+        .join(' '),
+    ),
+  });
+
+  it('keeps the shipped raw trim when the boundary option is omitted', async () => {
+    const ctx = createContext();
+
+    const trimmed = await trimConversationsToTokenLimit(ctx, conversations, 3);
+
+    expect(ctx.trimTextToTokenLimit).toHaveBeenCalledWith('alpha beta gamma. delta epsilon', 3);
+    expect(trimmed).toEqual([{ ...conversations[1], content: 'gamma. delta epsilon' }]);
+  });
+
+  it('cuts on a sentence boundary only when the option is set', async () => {
+    const ctx = createContext();
+
+    const trimmed = await trimConversationsToTokenLimit(ctx, conversations, 3, {
+      sentenceBoundary: true,
+    });
+
+    expect(ctx.trimTextToTokenLimit).not.toHaveBeenCalled();
+    expect(trimmed).toEqual([{ ...conversations[1], content: 'delta epsilon' }]);
   });
 });

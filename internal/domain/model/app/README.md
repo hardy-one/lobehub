@@ -49,6 +49,23 @@ returned by the caller's `emit` callback is returned unchanged.
 can inspect the resolved protocol, manifest, base URL, and adapter without
 running middleware. `Assembly` is secret-bearing and must not be logged.
 
+## RouterRuntime
+
+The Layer 2B chat router lives in
+`internal/domain/model/app/router` and reuses this package's assembly and
+middleware chain unchanged. It adds routing selection, same-option retry,
+cross-channel fallback, streaming fallback boundaries, and attempt/usage
+attribution. See `router/README.md` for the full contract.
+
+Two additive, backwards-compatible fields connect the layers:
+
+- `InvokeInput.Attempt *model.UsageAttempt` is optional. When set, it is copied
+  into the invocation span (`route.*` attributes) and into
+  `UsageRecord.Attempt`.
+- `model.UsageRecord.Attempt *model.UsageAttempt` attributes an asynchronous
+  usage record to the routed attempt that produced it; it is nil for direct
+  `Invoker` callers.
+
 ## Provider -> protocol assembly
 
 Inputs: provider ID, model ID, optional explicit protocol, optional API mode,

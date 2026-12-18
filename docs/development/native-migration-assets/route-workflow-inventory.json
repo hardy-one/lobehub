@@ -1,0 +1,307 @@
+{
+ "auditedCommit": "5270b46b30a5f292569709f82eb5d4a1cdc14bda",
+ "specSection4RouterCoverage": {
+  "actualNonHealthcheckRootRouters": 149,
+  "assignedRouterTokens": 124,
+  "assignedButNotActual": [
+   "lambda:agentGroup"
+  ],
+  "actualNotAssigned": [
+   "lambda:accountDeletion",
+   "lambda:agentShare",
+   "lambda:artifactShare",
+   "lambda:channel",
+   "lambda:contact",
+   "lambda:fileShare",
+   "lambda:followUpAction",
+   "lambda:group",
+   "lambda:pageShare",
+   "lambda:referral",
+   "lambda:shareChat",
+   "lambda:spend",
+   "lambda:storageOverage",
+   "lambda:subscription",
+   "lambda:taskTemplate",
+   "lambda:topUp",
+   "lambda:userSkill",
+   "lambda:waitlist",
+   "lambda:workspace",
+   "lambda:workspaceAuditLog",
+   "lambda:workspaceCredits",
+   "lambda:workspaceCreds",
+   "lambda:workspaceData",
+   "lambda:workspaceMember",
+   "lambda:workspaceTeam",
+   "lambda:workspaceUsage"
+  ],
+  "duplicatesAcrossContexts": []
+ },
+ "routeHandlers": {
+  "count": 37,
+  "items": [
+   {
+    "file": "apps/server/src/routeHandlers/api/auth/[...all]/route.ts",
+    "route": "/api/auth/[...all]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/api/auth/check-user/route.ts",
+    "route": "/api/auth/check-user"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/api/auth/resolve-username/route.ts",
+    "route": "/api/auth/resolve-username"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/api/v1/[[...route]]/route.ts",
+    "route": "/api/v1/[[...route]]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/api/version/route.ts",
+    "route": "/api/version"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/artboard-files/[token]/[...path]/route.ts",
+    "route": "/artboard-files/[token]/[...path]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/f/[id]/route.ts",
+    "route": "/f/[id]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/market/agent/[[...segments]]/route.ts",
+    "route": "/market/agent/[[...segments]]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/market/oidc/[[...segments]]/route.ts",
+    "route": "/market/oidc/[[...segments]]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/market/social/[[...segments]]/route.ts",
+    "route": "/market/social/[[...segments]]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/market/user/[username]/route.ts",
+    "route": "/market/user/[username]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/market/user/me/route.ts",
+    "route": "/market/user/me"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oauth/connector/callback/route.ts",
+    "route": "/oauth/connector/callback"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oauth/connector/client-metadata.json/route.ts",
+    "route": "/oauth/connector/client-metadata.json"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/[...oidc]/route.ts",
+    "route": "/oidc/[...oidc]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/acceptance/callback/route.ts",
+    "route": "/oidc/acceptance/callback"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/app-sign-in/[uid]/route.ts",
+    "route": "/oidc/app-sign-in/[uid]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/app-sign-in/[uid]/switch-account/route.ts",
+    "route": "/oidc/app-sign-in/[uid]/switch-account"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/callback/desktop/route.ts",
+    "route": "/oidc/callback/desktop"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/clear-session/route.ts",
+    "route": "/oidc/clear-session"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/client-metadata/[clientId]/route.ts",
+    "route": "/oidc/client-metadata/[clientId]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/consent/route.ts",
+    "route": "/oidc/consent"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/extension-sign-in/[uid]/route.ts",
+    "route": "/oidc/extension-sign-in/[uid]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/handoff/route.ts",
+    "route": "/oidc/handoff"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/oidc/interaction/[uid]/route.ts",
+    "route": "/oidc/interaction/[uid]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/auth/spa-config/route.ts",
+    "route": "/webapi/auth/spa-config"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/chat/[provider]/route.ts",
+    "route": "/webapi/chat/[provider]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/create-image/comfyui/route.ts",
+    "route": "/webapi/create-image/comfyui"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/document/events/route.ts",
+    "route": "/webapi/document/events"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/models/[provider]/pricing/route.ts",
+    "route": "/webapi/models/[provider]/pricing"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/models/[provider]/pull/route.ts",
+    "route": "/webapi/models/[provider]/pull"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/models/[provider]/route.ts",
+    "route": "/webapi/models/[provider]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/topic-comment/events/route.ts",
+    "route": "/webapi/topic-comment/events"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/trace/route.ts",
+    "route": "/webapi/trace"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/webapi/user/avatar/[id]/[image]/route.ts",
+    "route": "/webapi/user/avatar/[id]/[image]"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/well-known/oauth-authorization-server/oidc/route.ts",
+    "route": "/well-known/oauth-authorization-server/oidc"
+   },
+   {
+    "file": "apps/server/src/routeHandlers/well-known/oauth-protected-resource/api/v1/route.ts",
+    "route": "/well-known/oauth-protected-resource/api/v1"
+   }
+  ]
+ },
+ "workflows": {
+  "directoryCountIncludingMiddlewares": 15,
+  "dirs": [
+   "agent-eval-run",
+   "agent-signal",
+   "expertise-history",
+   "expertise-rejection",
+   "goal",
+   "inbound-webhook",
+   "memory-user-memory",
+   "middlewares",
+   "onboarding-task-recommendation",
+   "onboarding-understanding",
+   "task",
+   "topic-auto-summary",
+   "trash",
+   "verify",
+   "widget"
+  ],
+  "workflowDirectories": [
+   "agent-eval-run",
+   "agent-signal",
+   "expertise-history",
+   "expertise-rejection",
+   "goal",
+   "inbound-webhook",
+   "memory-user-memory",
+   "onboarding-task-recommendation",
+   "onboarding-understanding",
+   "task",
+   "topic-auto-summary",
+   "trash",
+   "verify",
+   "widget"
+  ],
+  "workflowDirectoryCount": 14,
+  "mountedRoutes": [
+   {
+    "mount": "/agent-eval-run",
+    "handler": "agentEvalRunApp"
+   },
+   {
+    "mount": "/agent-signal",
+    "handler": "agentSignalApp"
+   },
+   {
+    "mount": "/expertise-history",
+    "handler": "expertiseHistoryApp"
+   },
+   {
+    "mount": "/expertise-rejection",
+    "handler": "expertiseRejectionApp"
+   },
+   {
+    "mount": "/goal",
+    "handler": "goalApp"
+   },
+   {
+    "mount": "/inbound-webhook",
+    "handler": "inboundWebhookWorkflowApp"
+   },
+   {
+    "mount": "/memory-user-memory",
+    "handler": "memoryUserMemoryApp"
+   },
+   {
+    "mount": "/onboarding/understanding",
+    "handler": "onboardingUnderstandingApp"
+   },
+   {
+    "mount": "/onboarding/task-recommendations",
+    "handler": "onboardingTaskRecommendationApp"
+   },
+   {
+    "mount": "/task",
+    "handler": "taskApp"
+   },
+   {
+    "mount": "/topic-auto-summary",
+    "handler": "topicAutoSummaryApp"
+   },
+   {
+    "mount": "/trash",
+    "handler": "trashApp"
+   },
+   {
+    "mount": "/verify",
+    "handler": "verifyApp"
+   },
+   {
+    "mount": "/widget",
+    "handler": "widgetApp"
+   }
+  ],
+  "mountedRouteCount": 14
+ },
+ "routerHonoMounts": {
+  "source": "apps/server/src/router-hono/index.ts",
+  "templates": [
+   "/health",
+   "/api/agent/[[...route]]",
+   "/api/acceptance-review/[...route]",
+   "/api/composio/[...route]",
+   "/api/dev/[...route]",
+   "/api/device/managed/[...route]",
+   "/api/webhooks/[...route]",
+   "/api/workflows/[[...route]]"
+  ],
+  "trpc": [
+   "/trpc/async/*",
+   "/trpc/lambda/*",
+   "/trpc/mobile/*",
+   "/trpc/tools/*"
+  ]
+ }
+}

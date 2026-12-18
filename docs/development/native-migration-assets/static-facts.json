@@ -1,0 +1,295 @@
+{
+ "auditedCommit": "5270b46b30a5f292569709f82eb5d4a1cdc14bda",
+ "idPrefixes": {
+  "file": "packages/database/src/utils/idGenerator.ts",
+  "alphabet": "1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "alphabetLength": 62,
+  "prefixCount": 51,
+  "specPrefixes": [
+   "agt",
+   "tpc",
+   "msg",
+   "ssn",
+   "sg",
+   "thd",
+   "file",
+   "docs",
+   "kb",
+   "ws",
+   "prj",
+   "task",
+   "goal",
+   "wk",
+   "skl",
+   "mem",
+   "gen",
+   "gb",
+   "gt",
+   "chn",
+   "cht",
+   "cg",
+   "user",
+   "art",
+   "cron"
+  ],
+  "specPrefixesAllPresent": true,
+  "format": "`${prefix}_${hash()}` with default size=12; createNanoId(size=8) default",
+  "special": {
+   "inboxSessionId": "ssn_inbox_<userId>",
+   "generateShareToken": "16 random bytes base64url",
+   "randomSlug": "random-words join(\"-\")"
+  },
+  "specPrefixLines": {
+   "cron": {
+    "namespace": "agentCronJobs",
+    "line": 10
+   },
+   "skl": {
+    "namespace": "agentSkills",
+    "line": 11
+   },
+   "task": {
+    "namespace": "tasks",
+    "line": 15
+   },
+   "agt": {
+    "namespace": "agents",
+    "line": 16
+   },
+   "art": {
+    "namespace": "artboards",
+    "line": 19
+   },
+   "cht": {
+    "namespace": "channelThreads",
+    "line": 21
+   },
+   "chn": {
+    "namespace": "channels",
+    "line": 22
+   },
+   "cg": {
+    "namespace": "chatGroups",
+    "line": 23
+   },
+   "docs": {
+    "namespace": "documents",
+    "line": 25
+   },
+   "file": {
+    "namespace": "files",
+    "line": 33
+   },
+   "gb": {
+    "namespace": "generationBatches",
+    "line": 35
+   },
+   "gt": {
+    "namespace": "generationTopics",
+    "line": 36
+   },
+   "gen": {
+    "namespace": "generations",
+    "line": 37
+   },
+   "goal": {
+    "namespace": "goals",
+    "line": 38
+   },
+   "kb": {
+    "namespace": "knowledgeBases",
+    "line": 39
+   },
+   "mem": {
+    "namespace": "memory",
+    "line": 42
+   },
+   "msg": {
+    "namespace": "messages",
+    "line": 44
+   },
+   "prj": {
+    "namespace": "projects",
+    "line": 47
+   },
+   "sg": {
+    "namespace": "sessionGroups",
+    "line": 50
+   },
+   "ssn": {
+    "namespace": "sessions",
+    "line": 51
+   },
+   "thd": {
+    "namespace": "threads",
+    "line": 52
+   },
+   "tpc": {
+    "namespace": "topics",
+    "line": 54
+   },
+   "user": {
+    "namespace": "user",
+    "line": 55
+   },
+   "ws": {
+    "namespace": "workspaces",
+    "line": 58
+   },
+   "wk": {
+    "namespace": "works",
+    "line": 59
+   }
+  },
+  "prefixCountVerifiedBy": "docs/development/native-migration-assets/scripts/verify_baseline.py"
+ },
+ "softDelete": {
+  "TRASH_AWARE_TABLES": {
+   "file": "packages/database/src/utils/workspace.ts",
+   "line": 20,
+   "count": 24,
+   "names": [
+    "agent_cron_jobs",
+    "agent_skills",
+    "agents",
+    "channel_threads",
+    "channels",
+    "chat_groups",
+    "dashboards",
+    "documents",
+    "files",
+    "generation_batches",
+    "generation_topics",
+    "generations",
+    "goals",
+    "knowledge_bases",
+    "messages",
+    "metrics",
+    "projects",
+    "session_groups",
+    "tasks",
+    "threads",
+    "topics",
+    "user_memories",
+    "widgets",
+    "works"
+   ],
+   "matchesSpecList": true
+  },
+  "helpers": {
+   "softDeleteColumns": "packages/database/src/schemas/_helpers.ts:36",
+   "notTrashed": "packages/database/src/utils/softDelete.ts:20",
+   "isTrashed": "packages/database/src/utils/softDelete.ts:23",
+   "trashStamp": "packages/database/src/utils/softDelete.ts:29",
+   "restoreStamp": "packages/database/src/utils/softDelete.ts:35",
+   "buildWorkspaceWhere": "packages/database/src/utils/workspace.ts:88",
+   "softDeleteColumnsExact": "packages/database/src/schemas/_helpers.ts:36-39",
+   "buildWorkspaceWhereFilter": "packages/database/src/utils/workspace.ts:118-121"
+  },
+  "deletedAtTables": [
+   "acceptance_comments",
+   "agent_documents",
+   "document_comments",
+   "topic_comments",
+   "trash_items",
+   "workspace_members"
+  ],
+  "deletedAtTombstoneTables": [
+   "agent_documents",
+   "topic_comments",
+   "document_comments",
+   "acceptance_comments",
+   "workspace_members"
+  ],
+  "trashItemsDeletedAtSemantics": "trash_items.deleted_at is purge/added timestamp (not tombstone)"
+ },
+ "keyVaults": {
+  "file": "apps/server/src/modules/KeyVaultsEncrypt/index.ts",
+  "keyLengthsBytes": [
+   16,
+   24,
+   32
+  ],
+  "keyLengthCheckLine": 16,
+  "ivBytes": 12,
+  "ivLine": 74,
+  "authTagBytes": 16,
+  "authTagLine": 87,
+  "ciphertextFormat": "ivHex:authTagHex:ciphertextHex (encrypt line 90; decrypt split into 3 parts lines 99-101, concat encrypted||tag line 104)",
+  "fallback": "active key first, fallback on failure; encrypt uses active only (lines 119-148)",
+  "lineRefs": {
+   "rawKeyBase64Decode": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:10",
+   "keyLengthCheck16_24_32": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:16",
+   "activeKeySelection": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:26-28",
+   "iv12Bytes": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:74",
+   "authTagLast16": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:87",
+   "formatIvTagCiphertext": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:90",
+   "decryptSplitParts": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:93-104",
+   "decryptActiveThenFallback": "apps/server/src/modules/KeyVaultsEncrypt/index.ts:119-148"
+  }
+ },
+ "authPrincipals": {
+  "browserSessionCookie": {
+   "evidence": "packages/trpc/src/lambda/context.ts:439 (auth.api.getSession); packages/trpc/src/lambda/context.ts:251-253 cookie parsing for mp_token"
+  },
+  "oidcBearer": {
+   "header": "Oidc-Auth",
+   "headerConst": "packages/env/src/auth.ts:369",
+   "evidence": "packages/trpc/src/lambda/context.ts:370"
+  },
+  "scopedApiKey": {
+   "header": "X-API-Key",
+   "headerConst": "packages/trpc/src/lambda/context.ts:34",
+   "evidence": "packages/trpc/src/lambda/context.ts:276-359; validation at 42-69"
+  },
+  "internalCapabilityJwt": {
+   "aud": "packages/trpc/src/utils/internalJwt.ts:27",
+   "purpose": "packages/trpc/src/utils/internalJwt.ts:28",
+   "middleware": "packages/trpc/src/lambda/middleware/heteroOperationAuth.ts:11-20",
+   "capabilitiesField": "packages/trpc/src/lambda/context.ts:118"
+  },
+  "externalWebhookSignature": {
+   "generic": "apps/server/src/services/bot/platforms/webhook/signature.ts:10,46",
+   "github": "apps/server/src/router-hono/webhooks/handlers/github.ts:53",
+   "slack": "apps/server/src/services/bot/platforms/slack/gateway.ts:305",
+   "telegram": "apps/server/src/services/bot/platforms/telegram/helpers.ts:36"
+  }
+ },
+ "forbiddenClientClaims": {
+  "actingAgentId": "packages/trpc/src/lambda/context.ts:98",
+  "spendOrigin": "packages/trpc/src/lambda/context.ts:147",
+  "heteroOperationCapabilities": "packages/trpc/src/lambda/context.ts:118",
+  "securityComment": "packages/trpc/src/lambda/context.ts:92-97"
+ },
+ "hasActiveWorkspaceMembership": {
+  "productionSymbolFound": false,
+  "onlyReference": "apps/server/src/routers/lambda/__tests__/auth.getScope.test.ts:32 (test mock)",
+  "actualPattern": "active membership checked inline with isNull(workspaceMembers.deletedAt), e.g. packages/database/src/models/workspaceMember.ts:81; apps/server/src/routeHandlers/webapi/_utils/workspace.ts:27"
+ },
+ "agentInboxScopeRule": {
+  "const": "packages/const/src/apiKeyScope.ts:288-300 (AGENT_INBOX_SCOPE_PREFIX, resolveAgentInboxAgentId)",
+  "trpcRejects": "packages/trpc/src/lambda/context.ts:53 returns null when key has agent-inbox scope",
+  "openapi": "packages/openapi/src/middleware/auth.ts:89",
+  "commentPath": "packages/const/src/apiKeyScope.ts:288-291 says /api/v1/agent/inbox endpoints; spec writes /api/v1/inbox/*"
+ },
+ "relativeLinks": {
+  "total": 12,
+  "missing": [],
+  "note": "All 12 markdown links resolved from docs/development/ exist at audited commit; `response-compliance` exists only as .agents/skills/response-compliance/SKILL.md, not as a root test suite directory"
+ },
+ "schemaNotes": {
+  "hardySchemaTables": {
+   "file": "packages/database/src/schemas/userMemories/personality.ts",
+   "lines": [
+    9,
+    42
+   ],
+   "names": [
+    "user_personality_profiles",
+    "user_personality_profile_histories"
+   ],
+   "forkDrizzleConfig": "drizzle.fork.config.ts:6-9",
+   "exportedVia": "packages/database/src/schemas/userMemories/index.ts -> personality"
+  }
+ }
+}

@@ -1,0 +1,3490 @@
+{
+ "auditedCommit": "5270b46b30a5f292569709f82eb5d4a1cdc14bda",
+ "countingMethod": "index.ts exports counted by lines; tables parsed by regex (pgTable|hardySchema.table)(<name>) over packages/database/src/schemas/**/*.ts excluding __tests__, bodies split between table definitions; TRASH set parsed from packages/database/src/utils/workspace.ts",
+ "counts": {
+  "indexExportModules": 91,
+  "tableBearingFiles": 101,
+  "publicPgTable": 267,
+  "hardySchemaTables": 2,
+  "totalTables": 269,
+  "trashAwareTables": 24,
+  "softDeleteColumnsTables": 24,
+  "deletedAtTables": 6,
+  "tombstoneSemanticsTables": [
+   "agent_documents",
+   "topic_comments",
+   "document_comments",
+   "acceptance_comments",
+   "workspace_members"
+  ]
+ },
+ "trashAwareTableNames": [
+  "agent_cron_jobs",
+  "agent_skills",
+  "agents",
+  "channel_threads",
+  "channels",
+  "chat_groups",
+  "dashboards",
+  "documents",
+  "files",
+  "generation_batches",
+  "generation_topics",
+  "generations",
+  "goals",
+  "knowledge_bases",
+  "messages",
+  "metrics",
+  "projects",
+  "session_groups",
+  "tasks",
+  "threads",
+  "topics",
+  "user_memories",
+  "widgets",
+  "works"
+ ],
+ "contextCoverage": {
+  "specListedModules": 90,
+  "listedNotExported": [
+   "heterogeneousAgentIntervention"
+  ],
+  "exportedNotListed": [
+   "nextauth",
+   "relations"
+  ],
+  "duplicatesAcrossContexts": [],
+  "orphanTableModules": [
+   "nextauth",
+   "relations"
+  ],
+  "tablesByContext": {
+   "6. workspace": 68,
+   "1. identity": 38,
+   "5. agent": 49,
+   "7. integration": 12,
+   "null": 7,
+   "3. model": 8,
+   "2. conversation": 45,
+   "4. knowledge": 42
+  }
+ },
+ "indexExports": [
+  {
+   "module": "acceptanceComment",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "acceptanceFlow",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "acceptanceReview",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "agent",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentAccount",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentBotProvider",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "agentCronJob",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentDelivery",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentDocuments",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentEvalMemory",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentEvals",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentHistoryJob",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentInboxMessage",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "agentIntervention",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentLabel",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentMail",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "agentOperations",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentQuota",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentShare",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "agentSkill",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "aiInfra",
+   "specContext": "3. model",
+   "inSpec": true
+  },
+  {
+   "module": "apiKey",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "artboard",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "asyncTask",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "betterAuth",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "channel",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "chatGroup",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "connector",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "contact",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "dashboard",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "device",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "deviceExecGrant",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "documentComment",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "documentHistory",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "documentLike",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "documentShare",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "emoji",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "environment",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "environmentInstance",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "expertise",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "favorite",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "file",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "fileShare",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "ftsSearchSyncOutbox",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "generation",
+   "specContext": "3. model",
+   "inSpec": true
+  },
+  {
+   "module": "goal",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "goalGraph",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "goalShare",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "goalSubscription",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "goalTrace",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "inboundWebhook",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "linear",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "liveSurface",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "llmGenerationTracing",
+   "specContext": "3. model",
+   "inSpec": true
+  },
+  {
+   "module": "meeting",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "message",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "messengerAccountLink",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "messengerInstallation",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "metric",
+   "specContext": "3. model",
+   "inSpec": true
+  },
+  {
+   "module": "nextauth",
+   "specContext": null,
+   "inSpec": false
+  },
+  {
+   "module": "notification",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "oidc",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "project",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "projectEnvironment",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "projectReview",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "projectWork",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "pushToken",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "rag",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "ragEvals",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "rbac",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "relations",
+   "specContext": null,
+   "inSpec": false
+  },
+  {
+   "module": "resourcePermission",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "resourceTransferRequest",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "scm",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "session",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "signal",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "signalDecision",
+   "specContext": "5. agent",
+   "inSpec": true
+  },
+  {
+   "module": "systemBotProvider",
+   "specContext": "7. integration",
+   "inSpec": true
+  },
+  {
+   "module": "task",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "taskExternalLink",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "taskLabel",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "topic",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "topicAnalysis",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "topicComment",
+   "specContext": "2. conversation",
+   "inSpec": true
+  },
+  {
+   "module": "trash",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "user",
+   "specContext": "1. identity",
+   "inSpec": true
+  },
+  {
+   "module": "userMemories",
+   "specContext": "4. knowledge",
+   "inSpec": true
+  },
+  {
+   "module": "verify",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "widget",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "work",
+   "specContext": "6. workspace",
+   "inSpec": true
+  },
+  {
+   "module": "workspace",
+   "specContext": "1. identity",
+   "inSpec": true
+  }
+ ],
+ "tables": [
+  {
+   "name": "acceptance_comments",
+   "schema": "public",
+   "module": "acceptanceComment",
+   "file": "packages/database/src/schemas/acceptanceComment.ts",
+   "line": 38,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptance_flow_edges",
+   "schema": "public",
+   "module": "acceptanceFlow",
+   "file": "packages/database/src/schemas/acceptanceFlow.ts",
+   "line": 61,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptance_flow_nodes",
+   "schema": "public",
+   "module": "acceptanceFlow",
+   "file": "packages/database/src/schemas/acceptanceFlow.ts",
+   "line": 32,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptance_flows",
+   "schema": "public",
+   "module": "acceptanceFlow",
+   "file": "packages/database/src/schemas/acceptanceFlow.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptance_review_marks",
+   "schema": "public",
+   "module": "acceptanceReview",
+   "file": "packages/database/src/schemas/acceptanceReview.ts",
+   "line": 53,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptance_reviews",
+   "schema": "public",
+   "module": "acceptanceReview",
+   "file": "packages/database/src/schemas/acceptanceReview.ts",
+   "line": 22,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "acceptances",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 376,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "accounts",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 47,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "agent_account_bindings",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 131,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_account_pool_members",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 217,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_account_pools",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 184,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_accounts",
+   "schema": "public",
+   "module": "agentAccount",
+   "file": "packages/database/src/schemas/agentAccount.ts",
+   "line": 37,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_bot_providers",
+   "schema": "public",
+   "module": "agentBotProvider",
+   "file": "packages/database/src/schemas/agentBotProvider.ts",
+   "line": 24,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "agent_cron_jobs",
+   "schema": "public",
+   "module": "agentCronJob",
+   "file": "packages/database/src/schemas/agentCronJob.ts",
+   "line": 30,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_deliveries",
+   "schema": "public",
+   "module": "agentDelivery",
+   "file": "packages/database/src/schemas/agentDelivery.ts",
+   "line": 43,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_delivery_works",
+   "schema": "public",
+   "module": "agentDelivery",
+   "file": "packages/database/src/schemas/agentDelivery.ts",
+   "line": 136,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_device_account_bindings",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 314,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_documents",
+   "schema": "public",
+   "module": "agentDocuments",
+   "file": "packages/database/src/schemas/agentDocuments.ts",
+   "line": 53,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_benchmarks",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 58,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_datasets",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 160,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_environments",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 227,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_experiment_benchmarks",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 128,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_experiments",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 99,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_memories",
+   "schema": "public",
+   "module": "agentEvalMemory",
+   "file": "packages/database/src/schemas/agentEvalMemory.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_run_topics",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 370,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_runs",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 310,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_eval_test_cases",
+   "schema": "public",
+   "module": "agentEvals",
+   "file": "packages/database/src/schemas/agentEvals.ts",
+   "line": 264,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_history_job_agents",
+   "schema": "public",
+   "module": "agentHistoryJob",
+   "file": "packages/database/src/schemas/agentHistoryJob.ts",
+   "line": 167,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_history_job_groups",
+   "schema": "public",
+   "module": "agentHistoryJob",
+   "file": "packages/database/src/schemas/agentHistoryJob.ts",
+   "line": 202,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_history_job_topics",
+   "schema": "public",
+   "module": "agentHistoryJob",
+   "file": "packages/database/src/schemas/agentHistoryJob.ts",
+   "line": 232,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_history_jobs",
+   "schema": "public",
+   "module": "agentHistoryJob",
+   "file": "packages/database/src/schemas/agentHistoryJob.ts",
+   "line": 93,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_inbox_messages",
+   "schema": "public",
+   "module": "agentInboxMessage",
+   "file": "packages/database/src/schemas/agentInboxMessage.ts",
+   "line": 25,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "agent_intervention_resolutions",
+   "schema": "public",
+   "module": "agentIntervention",
+   "file": "packages/database/src/schemas/agentIntervention.ts",
+   "line": 46,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_interventions",
+   "schema": "public",
+   "module": "agentIntervention",
+   "file": "packages/database/src/schemas/agentIntervention.ts",
+   "line": 179,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_label_assignments",
+   "schema": "public",
+   "module": "agentLabel",
+   "file": "packages/database/src/schemas/agentLabel.ts",
+   "line": 67,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_labels",
+   "schema": "public",
+   "module": "agentLabel",
+   "file": "packages/database/src/schemas/agentLabel.ts",
+   "line": 15,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_mails",
+   "schema": "public",
+   "module": "agentMail",
+   "file": "packages/database/src/schemas/agentMail.ts",
+   "line": 25,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "agent_operations",
+   "schema": "public",
+   "module": "agentOperations",
+   "file": "packages/database/src/schemas/agentOperations.ts",
+   "line": 43,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_provider_account_logins",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 265,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_provider_accounts",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 42,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_quota_calibrations",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 489,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_quota_snapshots",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 366,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_quota_usage_ledger",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 422,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_quota_windows",
+   "schema": "public",
+   "module": "agentQuota",
+   "file": "packages/database/src/schemas/agentQuota.ts",
+   "line": 548,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_share_grants",
+   "schema": "public",
+   "module": "agentShare",
+   "file": "packages/database/src/schemas/agentShare.ts",
+   "line": 226,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_shares",
+   "schema": "public",
+   "module": "agentShare",
+   "file": "packages/database/src/schemas/agentShare.ts",
+   "line": 187,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_skill_bindings",
+   "schema": "public",
+   "module": "agentSkill",
+   "file": "packages/database/src/schemas/agentSkill.ts",
+   "line": 222,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_skill_versions",
+   "schema": "public",
+   "module": "agentSkill",
+   "file": "packages/database/src/schemas/agentSkill.ts",
+   "line": 166,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agent_skills",
+   "schema": "public",
+   "module": "agentSkill",
+   "file": "packages/database/src/schemas/agentSkill.ts",
+   "line": 46,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agents",
+   "schema": "public",
+   "module": "agent",
+   "file": "packages/database/src/schemas/agent.ts",
+   "line": 37,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agents_files",
+   "schema": "public",
+   "module": "agent",
+   "file": "packages/database/src/schemas/agent.ts",
+   "line": 172,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agents_knowledge_bases",
+   "schema": "public",
+   "module": "agent",
+   "file": "packages/database/src/schemas/agent.ts",
+   "line": 146,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "agents_to_sessions",
+   "schema": "public",
+   "module": "relations",
+   "file": "packages/database/src/schemas/relations.ts",
+   "line": 29,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "ai_models",
+   "schema": "public",
+   "module": "aiInfra",
+   "file": "packages/database/src/schemas/aiInfra.ts",
+   "line": 75,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "3. model"
+  },
+  {
+   "name": "ai_providers",
+   "schema": "public",
+   "module": "aiInfra",
+   "file": "packages/database/src/schemas/aiInfra.ts",
+   "line": 20,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "3. model"
+  },
+  {
+   "name": "api_keys",
+   "schema": "public",
+   "module": "apiKey",
+   "file": "packages/database/src/schemas/apiKey.ts",
+   "line": 9,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "artboard_boards",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 185,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboard_comments",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 273,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboard_edges",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 235,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboard_groups",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 156,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboard_pages",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 93,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboard_rounds",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 116,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "artboards",
+   "schema": "public",
+   "module": "artboard",
+   "file": "packages/database/src/schemas/artboard.ts",
+   "line": 52,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "async_tasks",
+   "schema": "public",
+   "module": "asyncTask",
+   "file": "packages/database/src/schemas/asyncTask.ts",
+   "line": 7,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "auth_sessions",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 27,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "betterauth_user",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 14,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "briefs",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 300,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "channel_agent_grants",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 354,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_audit",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 504,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_credential_grants",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 424,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_jobs",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 780,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_member_grants",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 306,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_members",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 196,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_message_favorites",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 741,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_message_files",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 652,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_message_pins",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 711,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_message_reactions",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 674,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_messages",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 575,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_sections",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 173,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channel_threads",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 523,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "channels",
+   "schema": "public",
+   "module": "channel",
+   "file": "packages/database/src/schemas/channel.ts",
+   "line": 72,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "chat_groups",
+   "schema": "public",
+   "module": "chatGroup",
+   "file": "packages/database/src/schemas/chatGroup.ts",
+   "line": 24,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "chat_groups_agents",
+   "schema": "public",
+   "module": "chatGroup",
+   "file": "packages/database/src/schemas/chatGroup.ts",
+   "line": 81,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "chunks",
+   "schema": "public",
+   "module": "rag",
+   "file": "packages/database/src/schemas/rag.ts",
+   "line": 19,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "custom_emojis",
+   "schema": "public",
+   "module": "emoji",
+   "file": "packages/database/src/schemas/emoji.ts",
+   "line": 74,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "dashboard_items",
+   "schema": "public",
+   "module": "dashboard",
+   "file": "packages/database/src/schemas/dashboard.ts",
+   "line": 89,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "dashboards",
+   "schema": "public",
+   "module": "dashboard",
+   "file": "packages/database/src/schemas/dashboard.ts",
+   "line": 26,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "device_exec_grants",
+   "schema": "public",
+   "module": "deviceExecGrant",
+   "file": "packages/database/src/schemas/deviceExecGrant.ts",
+   "line": 22,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "devices",
+   "schema": "public",
+   "module": "device",
+   "file": "packages/database/src/schemas/device.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "document_chunks",
+   "schema": "public",
+   "module": "rag",
+   "file": "packages/database/src/schemas/rag.ts",
+   "line": 105,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "document_comment_mentions",
+   "schema": "public",
+   "module": "documentComment",
+   "file": "packages/database/src/schemas/documentComment.ts",
+   "line": 89,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "document_comments",
+   "schema": "public",
+   "module": "documentComment",
+   "file": "packages/database/src/schemas/documentComment.ts",
+   "line": 16,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "document_histories",
+   "schema": "public",
+   "module": "documentHistory",
+   "file": "packages/database/src/schemas/documentHistory.ts",
+   "line": 9,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "document_likes",
+   "schema": "public",
+   "module": "documentLike",
+   "file": "packages/database/src/schemas/documentLike.ts",
+   "line": 13,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "document_shares",
+   "schema": "public",
+   "module": "documentShare",
+   "file": "packages/database/src/schemas/documentShare.ts",
+   "line": 8,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "documents",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 105,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "embeddings",
+   "schema": "public",
+   "module": "rag",
+   "file": "packages/database/src/schemas/rag.ts",
+   "line": 76,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "emoji_packs",
+   "schema": "public",
+   "module": "emoji",
+   "file": "packages/database/src/schemas/emoji.ts",
+   "line": 29,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "environment_instances",
+   "schema": "public",
+   "module": "environmentInstance",
+   "file": "packages/database/src/schemas/environmentInstance.ts",
+   "line": 33,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "environments",
+   "schema": "public",
+   "module": "environment",
+   "file": "packages/database/src/schemas/environment.ts",
+   "line": 30,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "expertise_bindings",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 259,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_domain_snapshots",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 698,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_domains",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 123,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_hits",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 605,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_insights",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 793,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_lesson_revisions",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 469,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_lessons",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 320,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "expertise_runs",
+   "schema": "public",
+   "module": "expertise",
+   "file": "packages/database/src/schemas/expertise.ts",
+   "line": 528,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "file_chunks",
+   "schema": "public",
+   "module": "relations",
+   "file": "packages/database/src/schemas/relations.ts",
+   "line": 75,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "file_shares",
+   "schema": "public",
+   "module": "fileShare",
+   "file": "packages/database/src/schemas/fileShare.ts",
+   "line": 15,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "file_uploads",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 303,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "files",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 221,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "files_to_sessions",
+   "schema": "public",
+   "module": "relations",
+   "file": "packages/database/src/schemas/relations.ts",
+   "line": 52,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "fts_search_sync_capture_version",
+   "schema": "public",
+   "module": "ftsSearchSyncOutbox",
+   "file": "packages/database/src/schemas/ftsSearchSyncOutbox.ts",
+   "line": 21,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "fts_search_sync_outbox",
+   "schema": "public",
+   "module": "ftsSearchSyncOutbox",
+   "file": "packages/database/src/schemas/ftsSearchSyncOutbox.ts",
+   "line": 27,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "generation_batches",
+   "schema": "public",
+   "module": "generation",
+   "file": "packages/database/src/schemas/generation.ts",
+   "line": 66,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "3. model"
+  },
+  {
+   "name": "generation_topics",
+   "schema": "public",
+   "module": "generation",
+   "file": "packages/database/src/schemas/generation.ts",
+   "line": 16,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "3. model"
+  },
+  {
+   "name": "generations",
+   "schema": "public",
+   "module": "generation",
+   "file": "packages/database/src/schemas/generation.ts",
+   "line": 126,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "3. model"
+  },
+  {
+   "name": "global_files",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 82,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "goal_edges",
+   "schema": "public",
+   "module": "goalGraph",
+   "file": "packages/database/src/schemas/goalGraph.ts",
+   "line": 97,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_events",
+   "schema": "public",
+   "module": "goalGraph",
+   "file": "packages/database/src/schemas/goalGraph.ts",
+   "line": 193,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_node_decisions",
+   "schema": "public",
+   "module": "goalGraph",
+   "file": "packages/database/src/schemas/goalGraph.ts",
+   "line": 152,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_node_work_versions",
+   "schema": "public",
+   "module": "goalGraph",
+   "file": "packages/database/src/schemas/goalGraph.ts",
+   "line": 128,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_nodes",
+   "schema": "public",
+   "module": "goalGraph",
+   "file": "packages/database/src/schemas/goalGraph.ts",
+   "line": 40,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_shares",
+   "schema": "public",
+   "module": "goalShare",
+   "file": "packages/database/src/schemas/goalShare.ts",
+   "line": 15,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_subscriptions",
+   "schema": "public",
+   "module": "goalSubscription",
+   "file": "packages/database/src/schemas/goalSubscription.ts",
+   "line": 28,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goal_traces",
+   "schema": "public",
+   "module": "goalTrace",
+   "file": "packages/database/src/schemas/goalTrace.ts",
+   "line": 19,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "goals",
+   "schema": "public",
+   "module": "goal",
+   "file": "packages/database/src/schemas/goal.ts",
+   "line": 21,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "inbound_webhooks",
+   "schema": "public",
+   "module": "inboundWebhook",
+   "file": "packages/database/src/schemas/inboundWebhook.ts",
+   "line": 20,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "knowledge_base_files",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 410,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "knowledge_bases",
+   "schema": "public",
+   "module": "file",
+   "file": "packages/database/src/schemas/file.ts",
+   "line": 350,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "linear_connections",
+   "schema": "public",
+   "module": "linear",
+   "file": "packages/database/src/schemas/linear.ts",
+   "line": 23,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "linear_sync_rules",
+   "schema": "public",
+   "module": "linear",
+   "file": "packages/database/src/schemas/linear.ts",
+   "line": 77,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "live_surface_runs",
+   "schema": "public",
+   "module": "liveSurface",
+   "file": "packages/database/src/schemas/liveSurface.ts",
+   "line": 61,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "live_surfaces",
+   "schema": "public",
+   "module": "liveSurface",
+   "file": "packages/database/src/schemas/liveSurface.ts",
+   "line": 21,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "llm_generation_tracing",
+   "schema": "public",
+   "module": "llmGenerationTracing",
+   "file": "packages/database/src/schemas/llmGenerationTracing.ts",
+   "line": 33,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "3. model"
+  },
+  {
+   "name": "meeting_minutes",
+   "schema": "public",
+   "module": "meeting",
+   "file": "packages/database/src/schemas/meeting.ts",
+   "line": 128,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "meeting_segments",
+   "schema": "public",
+   "module": "meeting",
+   "file": "packages/database/src/schemas/meeting.ts",
+   "line": 98,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "meeting_speakers",
+   "schema": "public",
+   "module": "meeting",
+   "file": "packages/database/src/schemas/meeting.ts",
+   "line": 80,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "meetings",
+   "schema": "public",
+   "module": "meeting",
+   "file": "packages/database/src/schemas/meeting.ts",
+   "line": 29,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_chunks",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 352,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_groups",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 37,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_plugins",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 195,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_queries",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 298,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_query_chunks",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 328,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_translates",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 249,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "message_tts",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 226,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "messages",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 95,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "messages_files",
+   "schema": "public",
+   "module": "message",
+   "file": "packages/database/src/schemas/message.ts",
+   "line": 276,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "messenger_account_links",
+   "schema": "public",
+   "module": "messengerAccountLink",
+   "file": "packages/database/src/schemas/messengerAccountLink.ts",
+   "line": 23,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "messenger_installations",
+   "schema": "public",
+   "module": "messengerInstallation",
+   "file": "packages/database/src/schemas/messengerInstallation.ts",
+   "line": 24,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "metric_points",
+   "schema": "public",
+   "module": "metric",
+   "file": "packages/database/src/schemas/metric.ts",
+   "line": 87,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "3. model"
+  },
+  {
+   "name": "metrics",
+   "schema": "public",
+   "module": "metric",
+   "file": "packages/database/src/schemas/metric.ts",
+   "line": 33,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "3. model"
+  },
+  {
+   "name": "nextauth_accounts",
+   "schema": "public",
+   "module": "nextauth",
+   "file": "packages/database/src/schemas/nextauth.ts",
+   "line": 15,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "nextauth_authenticators",
+   "schema": "public",
+   "module": "nextauth",
+   "file": "packages/database/src/schemas/nextauth.ts",
+   "line": 82,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "nextauth_sessions",
+   "schema": "public",
+   "module": "nextauth",
+   "file": "packages/database/src/schemas/nextauth.ts",
+   "line": 46,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "nextauth_verificationtokens",
+   "schema": "public",
+   "module": "nextauth",
+   "file": "packages/database/src/schemas/nextauth.ts",
+   "line": 64,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": null
+  },
+  {
+   "name": "notification_deliveries",
+   "schema": "public",
+   "module": "notification",
+   "file": "packages/database/src/schemas/notification.ts",
+   "line": 80,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "notifications",
+   "schema": "public",
+   "module": "notification",
+   "file": "packages/database/src/schemas/notification.ts",
+   "line": 9,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oauth_handoffs",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 219,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_access_tokens",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 35,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_authorization_codes",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 12,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_clients",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 136,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_consents",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 190,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_device_codes",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 81,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_grants",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 114,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_interactions",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 103,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_refresh_tokens",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 58,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "oidc_sessions",
+   "schema": "public",
+   "module": "oidc",
+   "file": "packages/database/src/schemas/oidc.ts",
+   "line": 170,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "passkey",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 103,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "project_agents",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 170,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_chat_groups",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 201,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_completion_reviews",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 267,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_environments",
+   "schema": "public",
+   "module": "projectEnvironment",
+   "file": "packages/database/src/schemas/projectEnvironment.ts",
+   "line": 25,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_knowledge_bases",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 234,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_members",
+   "schema": "public",
+   "module": "projectReview",
+   "file": "packages/database/src/schemas/projectReview.ts",
+   "line": 51,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_sites",
+   "schema": "public",
+   "module": "projectReview",
+   "file": "packages/database/src/schemas/projectReview.ts",
+   "line": 12,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_working_directories",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 122,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "project_works",
+   "schema": "public",
+   "module": "projectWork",
+   "file": "packages/database/src/schemas/projectWork.ts",
+   "line": 10,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "projects",
+   "schema": "public",
+   "module": "project",
+   "file": "packages/database/src/schemas/project.ts",
+   "line": 34,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "push_live_activities",
+   "schema": "public",
+   "module": "pushToken",
+   "file": "packages/database/src/schemas/pushToken.ts",
+   "line": 73,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "push_tokens",
+   "schema": "public",
+   "module": "pushToken",
+   "file": "packages/database/src/schemas/pushToken.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "rag_eval_dataset_records",
+   "schema": "public",
+   "module": "ragEvals",
+   "file": "packages/database/src/schemas/ragEvals.ts",
+   "line": 41,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "rag_eval_datasets",
+   "schema": "public",
+   "module": "ragEvals",
+   "file": "packages/database/src/schemas/ragEvals.ts",
+   "line": 12,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "rag_eval_evaluation_records",
+   "schema": "public",
+   "module": "ragEvals",
+   "file": "packages/database/src/schemas/ragEvals.ts",
+   "line": 111,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "rag_eval_evaluations",
+   "schema": "public",
+   "module": "ragEvals",
+   "file": "packages/database/src/schemas/ragEvals.ts",
+   "line": 72,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "rbac_permissions",
+   "schema": "public",
+   "module": "rbac",
+   "file": "packages/database/src/schemas/rbac.ts",
+   "line": 49,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "rbac_role_permissions",
+   "schema": "public",
+   "module": "rbac",
+   "file": "packages/database/src/schemas/rbac.ts",
+   "line": 68,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "rbac_roles",
+   "schema": "public",
+   "module": "rbac",
+   "file": "packages/database/src/schemas/rbac.ts",
+   "line": 20,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "rbac_user_roles",
+   "schema": "public",
+   "module": "rbac",
+   "file": "packages/database/src/schemas/rbac.ts",
+   "line": 91,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "resource_permissions",
+   "schema": "public",
+   "module": "resourcePermission",
+   "file": "packages/database/src/schemas/resourcePermission.ts",
+   "line": 134,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "resource_transfer_requests",
+   "schema": "public",
+   "module": "resourceTransferRequest",
+   "file": "packages/database/src/schemas/resourceTransferRequest.ts",
+   "line": 23,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "scm_change_requests",
+   "schema": "public",
+   "module": "scm",
+   "file": "packages/database/src/schemas/scm.ts",
+   "line": 170,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "scm_identities",
+   "schema": "public",
+   "module": "scm",
+   "file": "packages/database/src/schemas/scm.ts",
+   "line": 118,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "scm_installations",
+   "schema": "public",
+   "module": "scm",
+   "file": "packages/database/src/schemas/scm.ts",
+   "line": 48,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "scm_webhook_deliveries",
+   "schema": "public",
+   "module": "scm",
+   "file": "packages/database/src/schemas/scm.ts",
+   "line": 281,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "session_groups",
+   "schema": "public",
+   "module": "session",
+   "file": "packages/database/src/schemas/session.ts",
+   "line": 19,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "sessions",
+   "schema": "public",
+   "module": "session",
+   "file": "packages/database/src/schemas/session.ts",
+   "line": 85,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "signal_decision_labels",
+   "schema": "public",
+   "module": "signalDecision",
+   "file": "packages/database/src/schemas/signalDecision.ts",
+   "line": 100,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "signal_decisions",
+   "schema": "public",
+   "module": "signalDecision",
+   "file": "packages/database/src/schemas/signalDecision.ts",
+   "line": 32,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "signals",
+   "schema": "public",
+   "module": "signal",
+   "file": "packages/database/src/schemas/signal.ts",
+   "line": 34,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "5. agent"
+  },
+  {
+   "name": "system_bot_providers",
+   "schema": "public",
+   "module": "systemBotProvider",
+   "file": "packages/database/src/schemas/systemBotProvider.ts",
+   "line": 31,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "task_activities",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 422,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_comments",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 355,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_dependencies",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 148,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_documents",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 194,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_external_links",
+   "schema": "public",
+   "module": "taskExternalLink",
+   "file": "packages/database/src/schemas/taskExternalLink.ts",
+   "line": 17,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_label_links",
+   "schema": "public",
+   "module": "taskLabel",
+   "file": "packages/database/src/schemas/taskLabel.ts",
+   "line": 83,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_labels",
+   "schema": "public",
+   "module": "taskLabel",
+   "file": "packages/database/src/schemas/taskLabel.ts",
+   "line": 29,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "task_topics",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 235,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "tasks",
+   "schema": "public",
+   "module": "task",
+   "file": "packages/database/src/schemas/task.ts",
+   "line": 31,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "threads",
+   "schema": "public",
+   "module": "topic",
+   "file": "packages/database/src/schemas/topic.ts",
+   "line": 151,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topic_analyses",
+   "schema": "public",
+   "module": "topicAnalysis",
+   "file": "packages/database/src/schemas/topicAnalysis.ts",
+   "line": 24,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topic_comment_mentions",
+   "schema": "public",
+   "module": "topicComment",
+   "file": "packages/database/src/schemas/topicComment.ts",
+   "line": 212,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topic_comments",
+   "schema": "public",
+   "module": "topicComment",
+   "file": "packages/database/src/schemas/topicComment.ts",
+   "line": 80,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topic_documents",
+   "schema": "public",
+   "module": "topic",
+   "file": "packages/database/src/schemas/topic.ts",
+   "line": 224,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topic_shares",
+   "schema": "public",
+   "module": "topic",
+   "file": "packages/database/src/schemas/topic.ts",
+   "line": 257,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "topics",
+   "schema": "public",
+   "module": "topic",
+   "file": "packages/database/src/schemas/topic.ts",
+   "line": 28,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "trash_items",
+   "schema": "public",
+   "module": "trash",
+   "file": "packages/database/src/schemas/trash.ts",
+   "line": 35,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "two_factor",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 87,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "unstructured_chunks",
+   "schema": "public",
+   "module": "rag",
+   "file": "packages/database/src/schemas/rag.ts",
+   "line": 44,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_connector_tools",
+   "schema": "public",
+   "module": "connector",
+   "file": "packages/database/src/schemas/connector.ts",
+   "line": 209,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "user_connectors",
+   "schema": "public",
+   "module": "connector",
+   "file": "packages/database/src/schemas/connector.ts",
+   "line": 76,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "user_contact_requests",
+   "schema": "public",
+   "module": "contact",
+   "file": "packages/database/src/schemas/contact.ts",
+   "line": 104,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "user_contact_tag_assignments",
+   "schema": "public",
+   "module": "contact",
+   "file": "packages/database/src/schemas/contact.ts",
+   "line": 172,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "user_contact_tags",
+   "schema": "public",
+   "module": "contact",
+   "file": "packages/database/src/schemas/contact.ts",
+   "line": 150,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "user_contacts",
+   "schema": "public",
+   "module": "contact",
+   "file": "packages/database/src/schemas/contact.ts",
+   "line": 48,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "user_emoji_packs",
+   "schema": "public",
+   "module": "emoji",
+   "file": "packages/database/src/schemas/emoji.ts",
+   "line": 118,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "2. conversation"
+  },
+  {
+   "name": "user_favorites",
+   "schema": "public",
+   "module": "favorite",
+   "file": "packages/database/src/schemas/favorite.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "user_installed_plugins",
+   "schema": "public",
+   "module": "connector",
+   "file": "packages/database/src/schemas/connector.ts",
+   "line": 299,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "7. integration"
+  },
+  {
+   "name": "user_memories",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/base.ts",
+   "line": 8,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_activities",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/activity.ts",
+   "line": 10,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_context_projects",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/context.ts",
+   "line": 160,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_contexts",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/context.ts",
+   "line": 28,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_dossiers",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/context.ts",
+   "line": 99,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_edges",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/edge.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_entities",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/entity.ts",
+   "line": 33,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_entity_names",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/entity.ts",
+   "line": 93,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_experiences",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/experience.ts",
+   "line": 13,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_identities",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/identity.ts",
+   "line": 9,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_operations",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/operation.ts",
+   "line": 18,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memories_preferences",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/preference.ts",
+   "line": 10,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memory_persona_document_histories",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/persona.ts",
+   "line": 41,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_memory_persona_documents",
+   "schema": "public",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/persona.ts",
+   "line": 13,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_settings",
+   "schema": "public",
+   "module": "user",
+   "file": "packages/database/src/schemas/user.ts",
+   "line": 69,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "users",
+   "schema": "public",
+   "module": "user",
+   "file": "packages/database/src/schemas/user.ts",
+   "line": 8,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "verifications",
+   "schema": "public",
+   "module": "betterAuth",
+   "file": "packages/database/src/schemas/betterAuth.ts",
+   "line": 71,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "verify_check_results",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 195,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_criteria",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 69,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_evidence",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 316,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_reports",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 462,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_review_predictions",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 685,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_rubric_criteria",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 158,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_rubrics",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 126,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "verify_runs",
+   "schema": "public",
+   "module": "verify",
+   "file": "packages/database/src/schemas/verify.ts",
+   "line": 540,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "widget_runs",
+   "schema": "public",
+   "module": "widget",
+   "file": "packages/database/src/schemas/widget.ts",
+   "line": 225,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "widget_versions",
+   "schema": "public",
+   "module": "widget",
+   "file": "packages/database/src/schemas/widget.ts",
+   "line": 162,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "widgets",
+   "schema": "public",
+   "module": "widget",
+   "file": "packages/database/src/schemas/widget.ts",
+   "line": 51,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "work_versions",
+   "schema": "public",
+   "module": "work",
+   "file": "packages/database/src/schemas/work.ts",
+   "line": 165,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "works",
+   "schema": "public",
+   "module": "work",
+   "file": "packages/database/src/schemas/work.ts",
+   "line": 40,
+   "softDeleteColumns": true,
+   "deletedAt": false,
+   "trashAware": true,
+   "specContext": "6. workspace"
+  },
+  {
+   "name": "workspace_audit_logs",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 142,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspace_invitations",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 99,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspace_members",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 58,
+   "softDeleteColumns": false,
+   "deletedAt": true,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspace_team_members",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 268,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspace_teams",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 229,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspace_user_settings",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 186,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "workspaces",
+   "schema": "public",
+   "module": "workspace",
+   "file": "packages/database/src/schemas/workspace.ts",
+   "line": 22,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "1. identity"
+  },
+  {
+   "name": "user_personality_profile_histories",
+   "schema": "hardy",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/personality.ts",
+   "line": 42,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  },
+  {
+   "name": "user_personality_profiles",
+   "schema": "hardy",
+   "module": "userMemories",
+   "file": "packages/database/src/schemas/userMemories/personality.ts",
+   "line": 9,
+   "softDeleteColumns": false,
+   "deletedAt": false,
+   "trashAware": false,
+   "specContext": "4. knowledge"
+  }
+ ]
+}

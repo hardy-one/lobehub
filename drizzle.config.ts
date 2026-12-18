@@ -18,7 +18,9 @@ export default {
 
   schema: [
     './packages/database/src/schemas/!(hardy|index).ts',
-    './packages/database/src/schemas/userMemories/index.ts',
+    // `personality` is a fork table (see `drizzle.fork.config.ts`); the barrel is
+    // not scanned because it re-exports it.
+    './packages/database/src/schemas/userMemories/!(index|personality|rowTypes.check).ts',
   ],
   strict: true,
 } satisfies Config;

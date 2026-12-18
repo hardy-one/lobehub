@@ -2,10 +2,10 @@
 
 import { type UserMemoryEffort, type UserMemorySettings } from '@lobechat/types';
 import { Flexbox, Icon, Switch, Tooltip } from '@lobehub/ui';
-import { Form, type FormGroupItem, useForm } from '@lobehub/ui/form';
+import { Form, type FormGroupItem, useForm, useWatch } from '@lobehub/ui/form';
 import isEqual from 'fast-deep-equal';
 import { CircleHelpIcon } from 'lucide-react';
-import { memo } from 'react';
+import { type ComponentProps, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import AutoSaveHint from '@/components/Editor/AutoSaveHint';
@@ -19,6 +19,25 @@ import { settingsSelectors } from '@/store/user/selectors';
 
 const MEMORY_EFFORT_LEVELS: readonly UserMemoryEffort[] = ['low', 'medium', 'high'];
 
+interface PersonalityAnalysisSwitchProps extends Omit<ComponentProps<typeof Switch>, 'checked'> {
+  /** Whether the parent「enable memory」switch is on; the sub-switch renders off while it is not. */
+  parentEnabled?: boolean;
+}
+
+/**
+ * The sub-switch reads as off while the parent switch is off, without rewriting what the user
+ * stored: the form value arrives as `value` and is masked at render time only. Turning memory back
+ * on therefore restores the user's own choice, which is also what the server reads — memory off
+ * means analysis off there, but a stored `true` comes back into effect when memory returns.
+ */
+const PersonalityAnalysisSwitch = ({
+  parentEnabled = true,
+  value,
+  ...rest
+}: PersonalityAnalysisSwitchProps) => (
+  <Switch {...rest} checked={parentEnabled && value !== false} />
+);
+
 const MemorySetting = memo(() => {
   const { t } = useTranslation('setting');
   const { allowed: canManageMemory, reason } = usePermission('manage_settings');
@@ -26,7 +45,12 @@ const MemorySetting = memo(() => {
   const memoryEnabled = useUserStore(settingsSelectors.memoryEnabled);
   const [setSettings, isUserStateInit] = useUserStore((s) => [s.setSettings, s.isUserStateInit]);
   const { status: saveStatus, lastSavedAt, save, retry } = useSaveState();
-  const memoryValues: UserMemorySettings = { ...memory, enabled: memoryEnabled };
+  const memoryValues: UserMemorySettings = {
+    ...memory,
+    enabled: memoryEnabled,
+    // Opt-out contract: an absent value means the user still allows personality analysis.
+    personalityAnalysis: memory.personalityAnalysis !== false,
+  };
   const form = useForm({
     initialValues: memoryValues,
     values: memoryValues,
@@ -36,6 +60,9 @@ const MemorySetting = memo(() => {
       save(() => setSettings({ memory: values }));
     },
   });
+
+  // The sub-switch only matters while memory itself is on.
+  const personalityAnalysisEnabled = useWatch(form, 'enabled') !== false;
 
   if (!isUserStateInit) return <MemorySkeleton.Body />;
 
@@ -57,6 +84,19 @@ const MemorySetting = memo(() => {
         layout: 'horizontal',
         minWidth: undefined,
         name: 'enabled',
+      },
+      {
+        children: (
+          <PersonalityAnalysisSwitch
+            disabled={!canManageMemory || !personalityAnalysisEnabled}
+            parentEnabled={personalityAnalysisEnabled}
+          />
+        ),
+        desc: t('memory.personalityAnalysis.desc'),
+        label: t('memory.personalityAnalysis.title'),
+        layout: 'horizontal',
+        minWidth: undefined,
+        name: 'personalityAnalysis',
       },
       {
         children: (

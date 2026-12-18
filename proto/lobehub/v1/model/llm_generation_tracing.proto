@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package lobehub.v1.model;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
+
+// LLMGenerationTracingService is the ConnectRPC contract for LLM generation
+// tracing feedback. It exposes the baseline tRPC `llmGenerationTracing`
+// router's single `recordFeedback` mutation.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+service LLMGenerationTracingService {
+  // Patches caller feedback onto one tracing row visible to the caller scope.
+  rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse);
+}
+
+// FeedbackSignal mirrors the baseline tRPC zod enum
+// ['positive', 'negative', 'neutral'].
+enum FeedbackSignal {
+  FEEDBACK_SIGNAL_UNSPECIFIED = 0;
+  FEEDBACK_SIGNAL_POSITIVE = 1;
+  FEEDBACK_SIGNAL_NEGATIVE = 2;
+  FEEDBACK_SIGNAL_NEUTRAL = 3;
+}
+
+message RecordFeedbackRequest {
+  // Tracing row id returned by the originating generation route (UUID).
+  string tracing_id = 1;
+  // Feedback polarity.
+  FeedbackSignal signal = 2;
+  // What triggered the feedback (non-empty free-form string).
+  string source = 3;
+  // Continuous score in [-1, 1], if the caller has a finer-grained metric.
+  // Presence is preserved: unset clears the persisted score to NULL.
+  optional double score = 4;
+  // Free-form JSON object detail. Presence is preserved because message
+  // fields track presence: unset leaves the persisted feedback_data untouched,
+  // an explicit empty object writes `{}`.
+  google.protobuf.Struct data = 5;
+}
+
+message RecordFeedbackResponse {
+  bool ok = 1;
+}

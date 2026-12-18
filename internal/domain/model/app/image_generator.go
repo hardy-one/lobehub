@@ -117,7 +117,7 @@ func NewImageGenerator(options ImageOptions) (*ImageGenerator, error) {
 	}, nil
 }
 
-type imageErrorInfo struct {
+type runtimeErrorInfo struct {
 	provider   string
 	model      string
 	protocol   providers.Protocol
@@ -125,7 +125,7 @@ type imageErrorInfo struct {
 	secrets    []string
 }
 
-func (info imageErrorInfo) withSecret(secret string) imageErrorInfo {
+func (info runtimeErrorInfo) withSecret(secret string) runtimeErrorInfo {
 	if secret == "" {
 		return info
 	}
@@ -134,7 +134,7 @@ func (info imageErrorInfo) withSecret(secret string) imageErrorInfo {
 	return out
 }
 
-func (info imageErrorInfo) err(kind ErrorKind, message string, cause error) *Error {
+func (info runtimeErrorInfo) err(kind ErrorKind, message string, cause error) *Error {
 	return &Error{
 		Kind:       kind,
 		Message:    redactText(message, info.secrets...),
@@ -150,7 +150,7 @@ func isCanceledError(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
-func canceledImageError(info imageErrorInfo, cause error) *Error {
+func canceledRequestError(info runtimeErrorInfo, cause error) *Error {
 	message := "request canceled"
 	if cause != nil {
 		if detail := strings.TrimSpace(redactText(cause.Error(), info.secrets...)); detail != "" {
@@ -160,12 +160,12 @@ func canceledImageError(info imageErrorInfo, cause error) *Error {
 	return info.err(ErrorKindCanceled, message, cause)
 }
 
-func wrapImageReferenceError(info imageErrorInfo, err error) *Error {
+func wrapImageReferenceError(info runtimeErrorInfo, err error) *Error {
 	if err == nil {
 		return info.err(ErrorKindImageReferenceFailed, "reference image failed", nil)
 	}
 	if isCanceledError(err) {
-		return canceledImageError(info, err)
+		return canceledRequestError(info, err)
 	}
 	var refErr *referenceImageError
 	if errors.As(err, &refErr) {
@@ -177,7 +177,7 @@ func wrapImageReferenceError(info imageErrorInfo, err error) *Error {
 	return info.err(ErrorKindImageReferenceFailed, "reference image failed", nil)
 }
 
-func redactImageTypedError(err error, secrets []string) error {
+func redactTypedError(err error, secrets []string) error {
 	if err == nil {
 		return nil
 	}
@@ -247,7 +247,7 @@ func (g *ImageGenerator) createImage(
 ) (*CreateImageResponse, *Error) {
 	providerID := strings.TrimSpace(req.Provider)
 	modelID := strings.TrimSpace(req.Model)
-	info := imageErrorInfo{
+	info := runtimeErrorInfo{
 		provider: providerID,
 		model:    modelID,
 		secrets:  append([]string(nil), (*secrets)...),
@@ -386,7 +386,7 @@ func (g *ImageGenerator) createImage(
 
 	if err := g.ssrfClient.ValidateURL(ctx, assembly.BaseURL); err != nil {
 		if isCanceled(ctx, err) || ctx.Err() != nil {
-			return nil, canceledImageError(info, ctxErrOrSelf(ctx, err))
+			return nil, canceledRequestError(info, ctxErrOrSelf(ctx, err))
 		}
 		return nil, info.err(
 			ErrorKindSSRFBlocked,
@@ -420,7 +420,7 @@ func (g *ImageGenerator) createImage(
 }
 
 func redactAsTyped(typed *Error, secrets []string) *Error {
-	redacted, ok := redactImageTypedError(typed, secrets).(*Error)
+	redacted, ok := redactTypedError(typed, secrets).(*Error)
 	if !ok {
 		return typed
 	}
@@ -435,7 +435,7 @@ func (g *ImageGenerator) generateChatImage(
 	assembly *Assembly,
 	routingModel string,
 	requestModel string,
-	info imageErrorInfo,
+	info runtimeErrorInfo,
 ) (*CreateImageResponse, *Error) {
 	params := req.Params
 	if params.ImageURL != nil && *params.ImageURL != "" {
@@ -487,7 +487,7 @@ func (g *ImageGenerator) generateChatImage(
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		protoErr := protocol.DecodeHTTPError(response)
-		return nil, mapImageUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
+		return nil, mapProviderUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
 	}
 	payload, typedErr := readImageResponseBody(ctx, response, info)
 	if typedErr != nil {
@@ -500,7 +500,7 @@ func (g *ImageGenerator) generateChatImage(
 		response.Header,
 	)
 	if businessErr != nil {
-		return nil, mapImageUpstreamError(
+		return nil, mapProviderUpstreamError(
 			manifest,
 			resolution,
 			info,
@@ -522,7 +522,7 @@ func (g *ImageGenerator) generateImagesImage(
 	assembly *Assembly,
 	routingModel string,
 	requestModel string,
-	info imageErrorInfo,
+	info runtimeErrorInfo,
 ) (*CreateImageResponse, *Error) {
 	params := req.Params
 	if strings.TrimSpace(params.Prompt) == "" {
@@ -612,7 +612,7 @@ func (g *ImageGenerator) generateImagesImage(
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		protoErr := protocol.DecodeHTTPError(response)
-		return nil, mapImageUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
+		return nil, mapProviderUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
 	}
 	payload, typedErr := readImageResponseBody(ctx, response, info)
 	if typedErr != nil {
@@ -626,7 +626,7 @@ func (g *ImageGenerator) generateImagesImage(
 		response.Header,
 	)
 	if businessErr != nil {
-		return nil, mapImageUpstreamError(
+		return nil, mapProviderUpstreamError(
 			manifest,
 			resolution,
 			info,
@@ -661,10 +661,10 @@ func (g *ImageGenerator) executeImageRequest(
 	endpoint string,
 	body []byte,
 	headers http.Header,
-	info imageErrorInfo,
+	info runtimeErrorInfo,
 ) (*http.Response, *Error) {
 	if ctx != nil && ctx.Err() != nil {
-		return nil, canceledImageError(info, ctx.Err())
+		return nil, canceledRequestError(info, ctx.Err())
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
@@ -679,7 +679,7 @@ func (g *ImageGenerator) executeImageRequest(
 
 	if err := g.ssrfClient.ValidateURL(ctx, req.URL.String()); err != nil {
 		if isCanceled(ctx, err) || (ctx != nil && ctx.Err() != nil) {
-			return nil, canceledImageError(info, ctxErrOrSelf(ctx, err))
+			return nil, canceledRequestError(info, ctxErrOrSelf(ctx, err))
 		}
 		if errors.Is(err, ssrf.ErrBlocked) {
 			return nil, info.err(
@@ -702,7 +702,7 @@ func (g *ImageGenerator) executeImageRequest(
 	}
 	if doErr != nil {
 		if isCanceled(ctx, doErr) || (ctx != nil && ctx.Err() != nil) {
-			return nil, canceledImageError(info, ctxErrOrSelf(ctx, doErr))
+			return nil, canceledRequestError(info, ctxErrOrSelf(ctx, doErr))
 		}
 		if errors.Is(doErr, ssrf.ErrBlocked) {
 			return nil, info.err(
@@ -722,7 +722,7 @@ func (g *ImageGenerator) executeImageRequest(
 func readImageResponseBody(
 	ctx context.Context,
 	response *http.Response,
-	info imageErrorInfo,
+	info runtimeErrorInfo,
 ) ([]byte, *Error) {
 	if response.Body == nil {
 		return nil, info.err(
@@ -734,7 +734,7 @@ func readImageResponseBody(
 	payload, err := io.ReadAll(io.LimitReader(response.Body, maxImageResponseBytes+1))
 	if err != nil {
 		if isCanceled(ctx, err) || (ctx != nil && ctx.Err() != nil) {
-			return nil, canceledImageError(info, ctxErrOrSelf(ctx, err))
+			return nil, canceledRequestError(info, ctxErrOrSelf(ctx, err))
 		}
 		return nil, info.err(ErrorKindUpstreamNetwork, "failed to read image response", err)
 	}
@@ -748,10 +748,10 @@ func readImageResponseBody(
 	return payload, nil
 }
 
-func mapImageUpstreamError(
+func mapProviderUpstreamError(
 	manifest providers.Provider,
 	resolution *Resolution,
-	info imageErrorInfo,
+	info runtimeErrorInfo,
 	protocolErr *protocol.Error,
 	kind ErrorKind,
 ) *Error {

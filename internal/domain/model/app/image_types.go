@@ -149,9 +149,11 @@ type ModelUsage struct {
 	InputImageTokens      *int64   `json:"inputImageTokens,omitempty"`
 	InputCachedTokens     *int64   `json:"inputCachedTokens,omitempty"`
 	InputAudioTokens      *int64   `json:"inputAudioTokens,omitempty"`
+	InputVideoTokens      *int64   `json:"inputVideoTokens,omitempty"`
 	OutputTextTokens      *int64   `json:"outputTextTokens,omitempty"`
 	OutputImageTokens     *int64   `json:"outputImageTokens,omitempty"`
 	OutputAudioTokens     *int64   `json:"outputAudioTokens,omitempty"`
+	OutputVideoTokens     *int64   `json:"outputVideoTokens,omitempty"`
 	OutputReasoningTokens *int64   `json:"outputReasoningTokens,omitempty"`
 	TotalInputTokens      *int64   `json:"totalInputTokens,omitempty"`
 	TotalOutputTokens     *int64   `json:"totalOutputTokens,omitempty"`

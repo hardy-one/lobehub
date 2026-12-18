@@ -691,6 +691,315 @@ redacted from error messages, bodies, stream error events, and causes.
 - OpenAI/MiniMax model-card parameter validation (only the Fish gateway path
   runs `validateTTSParams` in the baseline common path).
 
+## Video runtime (`/videos`)
+
+`VideoRuntime` implements the OpenAI-compatible video generation common path:
+
+- `CreateVideo`: `POST /videos` task creation, returning `inferenceId` plus
+  optional `videoUrl` and `completionMode`.
+- `QueryVideoStatus`: one `GET /videos/{inferenceId}` request returning the
+  parsed upstream status payload.
+- `PollVideoStatus`: one status query normalized to
+  `pending` / `success` / `failed`; it never starts a background polling loop
+  or retry cycle.
+- `Capabilities(model)` and `ResolveVideoCompletionMode`: polling-only
+  capability metadata for the common path.
+
+```go
+runtime, err := app.NewVideoRuntime(app.VideoOptions{
+    Registry:           registry,           // nil loads embedded manifests
+    CredentialResolver: credentialResolver, // optional
+    ModelIDMapping: map[string]string{
+        "logical-video": "upstream-video",
+    },
+    SSRFClient: ssrfClient,
+    Limits:     app.VideoLimits{}, // optional response-body guardrail
+})
+
+created, err := runtime.CreateVideo(ctx, app.CreateVideoRequest{
+    Provider: "openai",
+    Model:    "logical-video",
+    Params: app.RuntimeVideoGenParams{
+        Prompt:   "A sunset over the ocean",
+        Duration: float64Ptr(10),
+        Size:     stringPtr("1280x720"),
+    },
+    Credentials: model.Credential{APIKey: key},
+})
+
+status, err := runtime.QueryVideoStatus(ctx, app.QueryVideoStatusRequest{
+    Provider:    "openai",
+    Model:       "logical-video", // optional for assembly
+    InferenceID: created.InferenceID,
+    Credentials: model.Credential{APIKey: key},
+})
+
+polled, err := runtime.PollVideoStatus(ctx, app.PollVideoStatusRequest{
+    Provider:    "openai",
+    Model:       "logical-video",
+    InferenceID: created.InferenceID,
+    Credentials: model.Credential{APIKey: key},
+})
+```
+
+Every runtime failure is a typed `*app.Error`. The chat, image, speech, and
+video surfaces share the same provider registry, model overrides, credential
+resolution, SSRF policy, tracing, redaction, and upstream error mapping.
+
+### Model ID mapping
+
+`VideoOptions.ModelIDMapping` and `ResolveMappedModelID` mirror the baseline
+`resolveMappedModelId` helper (`packages/model-runtime/src/utils/modelIdMapping.ts:5-6`):
+an exact mapping entry wins, otherwise the logical model is unchanged.
+
+- Provider assembly resolves the manifest, model override, base URL, and
+  headers from the logical `Model`.
+- The JSON request body's `model` field is the mapped upstream model ID.
+- `Capabilities(model)` follows the baseline hook contract by applying the
+  mapping before consulting the capability table, although the common path
+  currently returns polling for every model.
+- `QueryVideoStatus` and `PollVideoStatus` do not need a model in the request;
+  when one is supplied it selects model-level base URL and header overrides.
+
+### Create request mapping (`POST /videos`)
+
+Baseline source: `packages/model-runtime/src/core/openaiCompatible/createVideo.ts:126-192`.
+
+| Go input | Upstream JSON / behavior | Notes |
+| --- | --- | --- |
+| `Model` via `ModelIDMapping` | `model` | Exact mapped model or the logical ID |
+| `Params.Prompt` | `prompt` | Required; blank prompts return `invalid_input` (additive guard) |
+| `Params.Duration` | `seconds` | String (`strconv.FormatFloat`), including explicit zero -> `"0"`; omitted when nil |
+| `Params.Size` | `size` | Omitted when nil or `""`; non-empty values are sent unchanged |
+| `Params.ImageURL` | `input_reference` | Present when non-empty. Provider `openai` sends `{"image_url": "<url>"}`; every other provider sends the bare string, matching the baseline `options.provider === ModelProvider.OpenAI` branch |
+| `CallbackURL` | — | The baseline common path does not send `callbackUrl` and the Go runtime does not either; it is used only for completion-mode resolution |
+| `PreviousInteractionID` | — | Accepted for payload parity, never sent by the common path |
+| `Params.ImageURLs`, `EndImageURL`, `AspectRatio`, `Resolution`, `CameraFixed`, `GenerateAudio`, `PromptExtend`, `Watermark`, `WebSearch`, `Seed`, `Task` | — | Carried in `RuntimeVideoGenParams` for type parity, but ignored because the frozen common path destructures only `prompt`, `imageUrl`, `size`, and `duration` |
+| `Extra` / unknown parameters | — | The baseline does not pass unknown parameters through; no pass-through map is added |
+
+Provider assembly supplies the base URL, auth header, manifest `extra_headers`,
+model-override `extra_headers`, caller `ExtraHeaders`, and `traceparent`.
+Caller headers win in the shared header priority order.
+
+### Create response and error mapping
+
+Baseline source: `createVideo.ts:164-192`.
+
+- A 2xx response must be a JSON object whose `id` is a non-empty string; it
+  becomes `CreateVideoResponse.InferenceID`.
+- Missing/empty/wrong-type `id`, an empty body, or malformed JSON returns
+  `video_response_invalid` rather than a panic or bare error.
+- `VideoURL` is an optional additive extraction from `url`, `video_url`, or
+  `videoUrl`; the baseline common path normally returns no URL until polling.
+- `CreateVideoResponse.CompletionMode` is resolved before submission. The
+  common path declares only `polling`, so a webhook preference falls back to
+  polling and `callbackUrl` is not written to the body.
+- Non-2xx responses return `upstream_http` with HTTP status, protocol
+  category, code, upstream type, request ID, sanitized body/message, and
+  manifest `error_mapping` normalization.
+- Transport failures return `upstream_network`; context cancellation/deadline
+  returns `canceled` and unwraps `context.Canceled` /
+  `context.DeadlineExceeded`.
+
+### Status query response mapping
+
+Baseline source: `queryOpenAICompatibleVideoStatus`
+(`createVideo.ts:41-66`) and `OpenAIVideoStatusResponse`
+(`createVideo.ts:14-35`).
+
+`QueryVideoStatus` sends `GET <baseURL>/videos/<escaped inferenceId>` with the
+assembled auth/extra headers and JSON content type. `VideoStatusResponse`
+preserves the baseline fields:
+
+`id`, `object`, `model`, `status`, `progress`, `created`, `created_at`,
+`completed_at`, `expires_at`, `duration`, `seconds`, `size`, `prompt`, `width`,
+`height`, `url`, and `error{message,code}`. `Raw` preserves the complete
+upstream JSON for provider-specific fields.
+
+- A 2xx payload must be a JSON object with a non-empty string `status`; a
+  missing, empty, or wrong-type status and malformed JSON return
+  `video_response_invalid`.
+- Optional scalar metadata with unexpected types is ignored rather than
+  rejecting the whole payload.
+- `video_url` / `videoUrl` are accepted as additive aliases for `url`.
+- Non-2xx status queries use the same `upstream_http` mapping and redaction as
+  create.
+- `PollVideoStatus` performs exactly one query. No sleep, retry, or background
+  loop is started.
+
+### Poll state machine
+
+Baseline source: `pollOpenAICompatibleVideoStatus`
+(`createVideo.ts:72-108`). The baseline maps `completed` to success, `failed`
+to failure, and every other status to pending.
+
+| Upstream `status` | `PollVideoStatusResult.Status` | Result fields |
+| --- | --- | --- |
+| `queued`, `in_progress`, `processing`, `pending`, `running`, `submitted`, `starting`, `waiting`, or any other non-empty unknown value | `pending` | `Status` only |
+| `completed`, `succeeded`, `success`, `done` (case-insensitive) | `success` | `VideoURL`, download `Headers`, optional `Usage` |
+| `failed`, `failure`, `error`, `cancelled`, `canceled`, `expired` (case-insensitive) | `failed` | `Error` message and additive `ErrorCode` |
+
+On success:
+
+- `VideoURL` is the upstream `url` (or additive `video_url`/`videoUrl`). When
+  absent it is the baseline content endpoint
+  `<baseURL>/videos/<escaped inferenceId>/content`.
+- `Headers` carries the assembled auth header for authenticated download:
+  `Authorization: Bearer ...` for bearer providers, or the manifest
+  `auth_header` value for header-auth providers.
+- `Usage` is `nil` when the status payload has no usage, making "no usage"
+  distinguishable from an explicit zero-valued usage.
+
+On failure:
+
+- `Error` is the upstream `error.message`, or `"Video generation failed"` when
+  the message is missing (matching the baseline).
+- `ErrorCode` is an additive preservation of upstream `error.code`; the
+  TypeScript union only exposes `error.message`. Both fields are redacted
+  against known API keys.
+
+### Usage mapping
+
+`VideoGenerationUsage` mirrors
+`packages/model-runtime/src/types/video.ts:50-59`:
+
+| Field | Meaning |
+| --- | --- |
+| `CompletionTokens` | Output/completion token count |
+| `TotalTokens` | Total token count, derived from input + completion when omitted |
+| `ModelUsage` | Optional per-modality breakdown (`ModelUsage`) |
+
+The status parser accepts camelCase (`completionTokens`, `totalTokens`,
+`modelUsage`) and snake_case (`completion_tokens`, `total_tokens`,
+`model_usage`) aliases, plus OpenAI Responses-style `input_tokens`,
+`output_tokens`, `input_tokens_details`, and `output_tokens_details`.
+`ModelUsage` maps the existing modality fields and adds
+`InputVideoTokens` / `OutputVideoTokens`. A missing `usage`, `usage: null`, or
+empty `usage: {}` leaves `Usage` nil; malformed usage returns
+`video_response_invalid`.
+
+The frozen generic `createVideo.ts` poll helper does not populate usage in its
+success result; `VideoGenerationUsage` exists for provider overrides (for
+example Google Omni at `packages/model-runtime/src/providers/google/createVideo.ts:128-152`).
+The Go common path adds optional status-payload usage mapping so the common
+OpenAI-compatible shape can carry it when a gateway reports it without
+changing the baseline fields.
+
+### Completion mode and capabilities
+
+- `VideoGenerationCapabilities.CompletionModes` mirrors
+  `VideoGenerationCapabilities` (`types/video.ts:46-48`).
+- `Capabilities(model)` returns `["polling"]`, matching the default
+  `getVideoGenerationCapabilities` behavior
+  (`core/openaiCompatible/index.ts:129-135`). The common path has no
+  model-specific capability table.
+- `ResolveVideoCompletionMode` mirrors
+  `utils/videoCompletionMode.ts:23-42`: deployment preference is best-effort,
+  webhook mode requires a callback URL, and the runtime falls back to its
+  supported mode.
+- Webhook execution, webhook parsing, and provider-specific webhook providers
+  are not implemented by this common path.
+
+### Provider coverage and override gaps
+
+Embedded manifests with `capabilities.video_generation = true` and an
+OpenAI-family protocol:
+
+- Generic `/videos` common path: `openai`, `magpie`.
+- Dedicated override gaps that return `video_unsupported`:
+  - `fal` (`providers/fal/createVideo.ts`, `providers/fal/index.ts:162-189`)
+  - `google` (`providers/google/createVideo.ts`, `providers/google/index.ts:405-423,483-489`)
+  - `hunyuan` (`providers/hunyuan/createVideo.ts`, `providers/hunyuan/index.ts:63-67`)
+  - `minimax` (`providers/minimax/createVideo.ts`, `providers/minimax/index.ts:404-415`)
+  - `qwen` (`providers/qwen/createVideo.ts`, `providers/qwen/index.ts:148-154`)
+  - `siliconcloud` (`providers/siliconcloud/createVideo.ts`, `providers/siliconcloud/index.ts:133-139`)
+  - `volcengine` (`providers/volcengine/video/createVideo.ts`, `providers/volcengine/index.ts:102-107,137`)
+  - `wenxin` (`providers/wenxin/createVideo.ts`, `providers/wenxin/index.ts:40-46`)
+  - `xai` (`providers/xai/createVideo.ts`, `providers/xai/index.ts:140-146`)
+  - `zhipu` (`providers/zhipu/createVideo.ts`, `providers/zhipu/index.ts:210-216`)
+- Providers without `capabilities.video_generation` return
+  `video_unsupported`.
+- `protocol = adapter` and non-OpenAI-family protocols return
+  `video_unsupported`.
+- The provider catalog is the native manifest source of truth
+  (`internal/domain/model/providers/types.go:147-166`); all provider names
+  above are also present in the embedded provider files.
+
+### Reuse of Layer 2B assembly and security
+
+`NewVideoRuntime` reuses `providers.Registry`, `app.Assembler`,
+`resolveCredentialValues`, `Resolution.Build`, `platform/ssrf.Client`,
+traceparent injection, `mapProviderUpstreamError`, and `recordSpanError`.
+Therefore:
+
+- model-override base URLs and headers, manifest headers, caller headers,
+  auth schemes (`bearer`, `header`, `none`), KeyVaults decryption, and inline
+  credential overlays use the same priority and validation as chat/image/speech;
+- `model.video.create`, `model.video.query`, and `model.video.poll` spans
+  carry `provider`, `model`, `protocol`, and optional route-attempt attributes;
+- every outbound video call validates both the resolved base URL and the full
+  request URL with `platform/ssrf` and sends through `ssrf.Client.Do` (or an
+  injected test/custom `HTTPClient` after the same validation). There is no
+  direct `http.DefaultClient`, `http.Get`, or `http.Post` call;
+- for `Params.ImageURL` with an `http` or `https` scheme, the reference URL is
+  validated through the SSRF client before it is forwarded to the provider.
+  Data URIs and other opaque reference strings are passed through unchanged.
+  This is an additive Go guard because the baseline common path forwards the
+  reference string without fetching it;
+- upstream response bodies are read through a bounded reader (default 64 MiB),
+  closed unconditionally for success and error paths, and canceled requests
+  propagate context cancellation/deadline errors;
+- API keys are redacted from error messages, codes, upstream types, request
+  IDs, response bodies, and status failure messages; errors do not echo
+  internal target URLs.
+
+### Video limits and typed errors
+
+| Limit | Default | Option |
+| --- | --- | --- |
+| Create/status response body | 64 MiB | `Limits.MaxResponseBytes` |
+
+New kinds:
+
+| Kind | Meaning |
+| --- | --- |
+| `video_unsupported` | Missing capability, non-OpenAI protocol, adapter-only provider, or unimplemented provider override |
+| `video_response_invalid` | 2xx create/status payload is empty, malformed, missing required fields, has malformed usage/error, or exceeds the response cap |
+
+Existing kinds reused: `invalid_input`, `unknown_provider`,
+`credentials_missing`, `credentials_invalid`, `unsupported_credentials`,
+`ssrf_blocked`, `upstream_http`, `upstream_network`, and `canceled`.
+
+### Video baseline references
+
+- Create common path: `packages/model-runtime/src/core/openaiCompatible/createVideo.ts:126-192`.
+- Query and poll common path: `createVideo.ts:41-108`.
+- Payload/response/usage/poll types: `packages/model-runtime/src/types/video.ts:16-76`.
+- Model ID mapping: `packages/model-runtime/src/utils/modelIdMapping.ts:1-15`.
+- Common runtime dispatch and default capabilities:
+  `packages/model-runtime/src/core/openaiCompatible/index.ts:129-135,466-519`.
+- Completion mode resolution:
+  `packages/model-runtime/src/utils/videoCompletionMode.ts:23-74`.
+- Video generation parameters:
+  `packages/model-bank/src/standard-parameters/video.ts:42-219`.
+- Async video metadata/route types: `packages/types/src/asyncTask.ts:227,266-276`.
+- Provider override call sites: see the provider list above.
+
+### Not implemented in the video runtime
+
+- All ten dedicated provider video overrides listed above (Google, fal,
+  Hunyuan, MiniMax, Qwen, SiliconCloud, Volcengine, Wenxin, xAI, Zhipu) and
+  their provider-specific payloads, polling, and error codes.
+- Webhook handling/providers, background polling daemons, retry loops, async
+  task persistence, completion charging, and callback URL delivery.
+- Music generation, ComfyUI workflows, generation APIs/endpoints, and
+  pricing/cost calculation (`Cost` remains unset).
+- Provider-specific model-card validation and any request behavior outside
+  the frozen `createVideo.ts` common path (`prompt`, `imageUrl`, `size`,
+  `duration`, model mapping, `input_reference`, and the baseline headers).
+- `callbackUrl` and `previousInteractionId` transmission; both are accepted
+  for type parity but are not sent by the common path.
+
 ## Baseline references (`5270b46b30a`)
 
 Used to determine mapping and ordering:
@@ -738,6 +1047,10 @@ Implemented:
   Fish Audio gateway validation and usage, MiniMax character billing, and ASR
   multipart `/audio/transcriptions` with data-URI/SSRF-protected audio sources,
   response formats, and usage conversion.
+- OpenAI-compatible video runtime (`VideoRuntime`): `/videos` creation,
+  single-shot `/videos/{id}` query and polling normalization, model-ID mapping,
+  provider-specific `input_reference` shape, optional usage mapping, SSRF-safe
+  HTTP, response caps, completion capabilities, and typed errors.
 
 Gaps intentionally left for later layers:
 
@@ -747,10 +1060,11 @@ Gaps intentionally left for later layers:
   image/video, and Copilot.
 - Quota, rate-limit, credential store, and usage persistence implementations
   (only the ports exist here).
-- Non-streaming response decoding and multimodal/embedding/video surfaces;
-  the normalized streaming chat request, the OpenAI-compatible image runtime,
-  and the OpenAI-compatible speech runtime are modeled.
-- Provider-specific payload rewrites, model-ID mapping, retries/failover,
-  pricing/cost calculation, prompt cache controls, and dynamic model catalogs.
+- Non-streaming response decoding and multimodal/embedding surfaces beyond the
+  modeled normalized streaming chat request plus the OpenAI-compatible image,
+  speech, and video runtimes.
+- Provider-specific payload rewrites, model-ID mapping beyond the video
+  runtime's `ModelIDMapping`, retries/failover, pricing/cost calculation,
+  prompt cache controls, and dynamic model catalogs.
 - Provider-specific reasoning/tool quirks beyond what the protocol adapters
   already encode.

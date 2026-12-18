@@ -84,6 +84,16 @@ const (
 	// ErrorKindAudioReferenceFailed reports an ASR audio source that could not
 	// be parsed, downloaded, or validated (size, content type, HTTP status).
 	ErrorKindAudioReferenceFailed ErrorKind = "audio_reference_failed"
+	// ErrorKindVideoUnsupported reports a provider or model that cannot serve
+	// video generation through the generic OpenAI-compatible runtime: missing
+	// manifest capability, non-OpenAI protocol, adapter-only provider, or a
+	// provider whose baseline video path is a dedicated override not
+	// implemented here.
+	ErrorKindVideoUnsupported ErrorKind = "video_unsupported"
+	// ErrorKindVideoResponseInvalid reports a 2xx video response with a
+	// malformed or incomplete payload (malformed JSON, missing id/status,
+	// invalid usage, or a response body beyond the configured limit).
+	ErrorKindVideoResponseInvalid ErrorKind = "video_response_invalid"
 )
 
 // Error is the typed error returned by the model runtime. Secret values are

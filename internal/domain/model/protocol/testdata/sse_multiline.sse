@@ -1,0 +1,7 @@
+: keep-alive comment
+event: message
+id: evt-1
+data: {"line": "one",
+data: "line": "two"}
+
+data: [DONE]

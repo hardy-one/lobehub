@@ -9,3 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+lopdf = { version = "0.34.0", default-features = false, features = ["nom_parser"] }
+quick-xml = "0.37.5"
+thiserror = "2.0"
+zip = { version = "2.4.2", default-features = false, features = ["deflate"] }

@@ -259,6 +259,194 @@ platform I/O.
   metadata destinations (for example `127.0.0.1` and `169.254.169.254`) before
   any connection attempt.
 
+## Image generation runtime
+
+`ImageGenerator` implements the OpenAI-compatible image generation path
+(Images API `generations`/`edits` and chat-completions image models) on top of
+the same provider assembly, credentials, base URL, headers, SSRF guard,
+tracing, error mapping, and redaction used by the chat `Invoker`.
+
+```go
+generator, err := app.NewImageGenerator(app.ImageOptions{
+    Registry:           registry,           // nil loads embedded manifests
+    CredentialResolver: credentialResolver, // optional
+    SSRFClient:         ssrfClient,         // optional
+    Tracer:             tracer,             // optional
+    ReferenceLimits:    app.ImageReferenceLimits{}, // optional
+})
+
+result, err := generator.CreateImage(ctx, app.CreateImageRequest{
+    Provider:    "openai",
+    Model:       "gpt-image-1", // or "google/gemini-2.5-flash-image:image"
+    Credentials: model.Credential{APIKey: key},
+    Params:      app.ImageParams{Prompt: "a cat", Size: stringPtr("1024x1024")},
+})
+```
+
+`CreateImageRequest` reuses the chat assembly contract: `Provider`, `Model`,
+`Credentials`, `EncryptedKeyVaults`, `ExtraHeaders`, `UserID`, `WorkspaceID`,
+and `Attempt`. `RequestModel` optionally overrides the upstream model while
+`Model` stays the routing model (the `:image` suffix is stripped from the
+upstream model). Every failure is a typed `*app.Error`.
+
+### Mode selection and provider support
+
+- **Chat image mode** is selected when `Model` ends with `:image`. The manifest
+  must advertise `capabilities.image_output` or `capabilities.image_generation`
+  and an OpenAI-compatible protocol. `imageUrl` is rejected ("Chat image models
+  take reference images in imageUrls, not imageUrl."); only `imageUrls` is
+  accepted. References become data URIs (remote URLs are downloaded through
+  the SSRF guard), and the request is `POST /chat/completions` with
+  `stream: false`, one `user` message containing a `text` part followed by
+  `image_url` parts.
+- **Images mode** is selected otherwise. The manifest must advertise
+  `capabilities.image_generation`. The protocol must be OpenAI-compatible
+  (`openai_chat`/`openai_responses`); `adapter` and other protocols return
+  `ErrorKindImageUnsupported`. No reference images -> JSON
+  `POST /images/generations`; at least one reference image -> multipart
+  `POST /images/edits`.
+- Unknown provider -> `ErrorKindUnknownProvider`. Missing provider/model/prompt,
+  conflicting references, GIF edit, too many references -> `ErrorKindInvalidInput`.
+
+Provider coverage in the embedded manifests:
+
+- Generic Images + chat path (manifest `image_generation = true`,
+  OpenAI-compatible protocol): `aihubmix`, `giteeai`, `lobebase`, `magpie`,
+  `openai`, `sensenova`.
+- Chat-only image output (`image_output = true`, `image_generation = false`),
+  usable only with `:image`: `openrouter`, `zenmux`.
+- Dedicated-override gaps (return `ErrorKindImageUnsupported` until their
+  provider-specific baseline override is implemented):
+  `azure` (`azureOpenai/index.ts createImage`), `bfl`, `comfyui`, `fal`,
+  `google`, `hunyuan`, `minimax`, `qwen`, `replicate`, `siliconcloud`,
+  `stepfun`, `vertexai`, `volcengine`, `wenxin`, `xai`, `zhipu`.
+- Dedicated adapter providers (`protocol = adapter`) are rejected.
+
+### Parameter mapping (Images mode)
+
+Source of truth: `packages/model-runtime/src/core/openaiCompatible/createImage.ts:30-170`
+and `imageOutputParams.ts:12-65`.
+
+| `ImageParams` field | Images API field | Notes |
+| --- | --- | --- |
+| `prompt` | `prompt` | Required; passed through |
+| `model` (`RequestModel` or routing `Model`) | `model` | |
+| `ImageURL` / `ImageURLs` | `image` | Mutually exclusive; single -> one `image` multipart field, multiple -> repeated `image[]` fields. `imageUrl` alone selects edits; both set is rejected before any I/O |
+| `Size` | `size` | `auto` is deleted before sending; deleted for GIF outputs |
+| `Width`, `Height`, `AspectRatio`, `Resolution`, `CFG`, `Strength`, `Steps`, `Quality`, `ImageTask`, `LayerCount`, `PromptExtend`, `Watermark`, `ThinkingLevel`, `WebSearch`, `Seed`, `SamplerName`, `Scheduler` | same name | Baseline keeps these camelCase keys |
+| `OutputFormat` | `output_format` | Renamed. `gif` rejects edits before fetching references and drops `size`; non-GIF drops `frame_count`/`frame_duration_ms` |
+| `FrameCount` | `frame_count` | Renamed; dropped unless `output_format: "gif"` |
+| `FrameDurationMs` | `frame_duration_ms` | Renamed; dropped unless `output_format: "gif"` |
+| `ResponseFormat` | `response_format` | Extension field; DALL·E models default to `b64_json`, caller value wins |
+| `N` | `n` | Extension field |
+| `InputFidelity` | `input_fidelity` | Extension field; edits on the `gpt-image-1` family (excluding `mini`) default to `high`, caller value wins |
+| `Extra` | keys as given | Raw pass-through; applied after mapped fields |
+| `ImageURL` / `ImageURLs` | — | Never sent as camelCase fields |
+
+`cleanObject` semantics are applied last: `nil` and empty-string values are
+dropped; non-empty arrays and zero numbers/booleans are kept. Output-format
+validation happens before downloading any reference image.
+
+### Response mapping
+
+- **Images mode** (`createImage.ts:118-168`): `data` must be a non-empty array;
+  `data[0]` must be non-null with `b64_json` or `url`. `b64_json` becomes
+  `data:<mime>;base64,<b64>` with MIME priority
+  `response.output_format` -> requested `output_format` -> `image/png`
+  (gif/jpeg/png/webp). `url` is passed through. `usage` is normalized with the
+  baseline `convertOpenAIImageUsage` semantics: missing
+  `input_tokens_details` counts all input as text, output tokens are image
+  tokens, and zero/missing `total_tokens` falls back to input + output.
+  Extension: `width`/`height` come from the response item, falling back to the
+  request `Width`/`Height`; baseline image mode does not return them. `layers`
+  is nil in Images mode.
+- **Chat mode** (`createImage.ts:193-267`): requires
+  `choices[0].message.images[0].image_url.url`; missing message/images/url is
+  `ErrorKindImageResponseInvalid`. Extension: all returned images are exposed
+  in `layers` (omitted for a single image), chat `usage` is normalized with
+  prompt/completion/reasoning/cached/audio semantics, and request
+  `Width`/`Height` are echoed when set. Baseline chat mode returns only the
+  first image URL and no usage/layers.
+- A 2xx response containing an `error` envelope is decoded through the shared
+  protocol decoder and mapped as `ErrorKindUpstreamBiz` using manifest
+  `error_mapping`. Non-2xx responses stay `ErrorKindUpstreamHTTP`; network
+  failures are `ErrorKindUpstreamNetwork`; cancellation/deadline is
+  `ErrorKindCanceled` and unwraps `context.Canceled` /
+  `context.DeadlineExceeded`. Response bodies are always closed.
+
+### Reference image guardrails
+
+Baseline sources: `utils/referenceImageCache.ts:121-124`
+(20 MiB entry / 64 MiB total), 16 input images accepted by the edits endpoint,
+and `utils/uriParser.ts:10-33` data-URI parsing.
+
+| Limit | Default | Option |
+| --- | --- | --- |
+| Max images per request | 16 | `ReferenceLimits.MaxImages` |
+| Max bytes per image | 20 MiB | `ReferenceLimits.MaxImageBytes` |
+| Max total decoded/downloaded bytes | 64 MiB | `ReferenceLimits.MaxTotalBytes` |
+| Remote fetch timeout | 30s | `ReferenceLimits.FetchTimeout` |
+
+Supported sources: `data:<mime>;base64,...` and `http(s)://` URLs. Allowed
+image MIME types are `image/png`, `image/jpeg`, `image/webp`, `image/gif`;
+magic bytes are sniffed first and the declared Content-Type is the fallback.
+Remote references are validated by `platform/ssrf` before connecting and
+fetched through the SSRF client with byte caps. Errors distinguish
+`ErrorKindImageReferenceBlocked` (SSRF) and `ErrorKindImageReferenceFailed`
+(parse, status, size, content type, timeout). Reference URLs are not echoed in
+error messages.
+
+### Reuse of Layer 2B assembly
+
+`NewImageGenerator` reuses `providers.Registry`, `app.Assembler`,
+`resolveCredentialValues` (extracted from the chat Invoker without behavior
+change), `platform/ssrf.Client`, traceparent injection, and the shared error
+mapping/redaction helpers. This means model-override base URLs and headers,
+auth schemes, KeyVaults decryption, inline credential overlays, SSRF checks on
+both the base URL and the request URL, and `model.image.generate` spans with
+`provider`, `model`, `protocol` attributes behave consistently. API keys are
+redacted from error text, messages, codes, upstream types, bodies, and causes.
+
+### New typed error kinds
+
+| Kind | Meaning |
+| --- | --- |
+| `image_unsupported` | Missing manifest capability, non-OpenAI protocol, dedicated adapter, or unimplemented provider override |
+| `image_reference_blocked` | Reference image URL blocked by SSRF policy before fetch |
+| `image_reference_failed` | Reference image parse/download/size/content-type/status failure |
+| `image_response_invalid` | 2xx image payload malformed or missing data/image |
+| `upstream_biz` | 2xx response carrying a provider business error envelope |
+
+Existing kinds (`unknown_provider`, `invalid_input`, `credentials_missing`,
+`credentials_invalid`, `ssrf_blocked`, `upstream_http`, `upstream_network`,
+`canceled`) are reused.
+
+### Image baseline references
+
+- Images mode / edits / parameter and response mapping:
+  `packages/model-runtime/src/core/openaiCompatible/createImage.ts:30-170`.
+- Chat image mode:
+  `packages/model-runtime/src/core/openaiCompatible/createImage.ts:173-267`.
+- Mode dispatch (`:image`): `createImage.ts:271-286` and
+  `core/openaiCompatible/index.ts:442-462`.
+- Output params, GIF rules, MIME resolution:
+  `packages/model-runtime/src/core/openaiCompatible/imageOutputParams.ts:12-65`.
+- Reference conversion: `core/contextBuilders/openai.ts:212-235` and
+  `utils/imageToBase64.ts:58-92`; cache budgets
+  `utils/referenceImageCache.ts:121-124`; data URI parsing
+  `utils/uriParser.ts:10-33`.
+- Image usage conversion: `core/usageConverters/openai.ts:211-233`.
+- Response/request types: `packages/model-runtime/src/types/image.ts:1-47`;
+  parameter schema `packages/model-bank/src/standard-parameters/index.ts:99-135,391-394`.
+
+### Not implemented here
+
+- Provider-specific image overrides (the 16 providers listed above), including
+  Azure-specific request semantics, Google/Vertex layers, Qwen/xAI/Zhipu/etc.
+- Video, music, TTS, ASR, ComfyUI workflows, and async image jobs.
+- Reference image cross-request cache, pricing/cost calculation on usage, and
+  generation tracing persistence (other layers own these).
+
 ## Baseline references (`5270b46b30a`)
 
 Used to determine mapping and ordering:
@@ -298,6 +486,9 @@ Implemented:
 - Fixed middleware chain with injectable ports, SSRF guard, tracing,
   typed errors, error-mapping normalization, stream cancellation, body close,
   and async usage recording with a wait barrier.
+- OpenAI-compatible image generation runtime (`ImageGenerator`): Images API
+  generations/edits, chat-completions `:image` mode, reference image data
+  URI/SSRF-protected URL conversion, usage normalization, and typed errors.
 
 Gaps intentionally left for later layers:
 
@@ -307,8 +498,9 @@ Gaps intentionally left for later layers:
   image/video, and Copilot.
 - Quota, rate-limit, credential store, and usage persistence implementations
   (only the ports exist here).
-- Non-streaming response decoding and multimodal/embedding/image/video/TTS/ASR
-  request surfaces; only the normalized streaming chat request is modeled.
+- Non-streaming response decoding and multimodal/embedding/video/TTS/ASR
+  request surfaces; only the normalized streaming chat request and the
+  OpenAI-compatible image runtime are modeled.
 - Provider-specific payload rewrites, model-ID mapping, retries/failover,
   pricing/cost calculation, prompt cache controls, and dynamic model catalogs.
 - Provider-specific reasoning/tool quirks beyond what the protocol adapters

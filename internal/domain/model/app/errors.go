@@ -50,6 +50,24 @@ const (
 	ErrorKindUpstreamNetwork ErrorKind = "upstream_network"
 	// ErrorKindCanceled reports context cancellation or deadline expiry.
 	ErrorKindCanceled ErrorKind = "canceled"
+
+	// ErrorKindImageUnsupported reports a provider or model that cannot serve
+	// image generation through the generic OpenAI-compatible runtime: missing
+	// manifest capability, a non-OpenAI-compatible protocol, or a provider
+	// whose baseline image path is a dedicated override not implemented here.
+	ErrorKindImageUnsupported ErrorKind = "image_unsupported"
+	// ErrorKindImageReferenceBlocked reports a reference image URL rejected by
+	// the SSRF policy before any download is attempted.
+	ErrorKindImageReferenceBlocked ErrorKind = "image_reference_blocked"
+	// ErrorKindImageReferenceFailed reports a reference image that could not
+	// be parsed, downloaded, or validated (size, content type, HTTP status).
+	ErrorKindImageReferenceFailed ErrorKind = "image_reference_failed"
+	// ErrorKindImageResponseInvalid reports a 2xx image response with a
+	// malformed or incomplete payload (missing data, no b64_json/url, bad JSON).
+	ErrorKindImageResponseInvalid ErrorKind = "image_response_invalid"
+	// ErrorKindUpstreamBiz reports a 2xx response carrying a provider business
+	// error envelope instead of an image result.
+	ErrorKindUpstreamBiz ErrorKind = "upstream_biz"
 )
 
 // Error is the typed error returned by the model runtime. Secret values are

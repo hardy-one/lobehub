@@ -1,0 +1,29 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/typesafe/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/typesafe.ts
+id = "typesafe"
+name = "TypeSafe"
+protocol = "adapter"
+adapter = "systemone"
+default_base_url = "https://api.typesafe.ai/v1"
+auth_scheme = "bearer"
+
+[capabilities]
+chat = false
+streaming = false
+tools = false
+structured_output = false
+reasoning = false
+vision = false
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = true

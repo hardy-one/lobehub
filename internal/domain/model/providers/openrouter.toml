@@ -1,0 +1,33 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/openrouter/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/openrouter.ts
+id = "openrouter"
+name = "OpenRouter"
+protocol = "openai_chat"
+default_base_url = "https://openrouter.ai/api/v1"
+auth_scheme = "bearer"
+
+[extra_headers]
+"HTTP-Referer" = "https://lobehub.com"
+"X-OpenRouter-Categories" = "personal-agent,general-chat"
+"X-OpenRouter-Title" = "LobeHub"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = true
+image_output = true
+search = true
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = true

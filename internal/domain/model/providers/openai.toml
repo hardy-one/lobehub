@@ -1,0 +1,29 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/openai/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/openai.ts
+id = "openai"
+name = "OpenAI"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "openai_responses"]
+default_base_url = "https://api.openai.com/v1"
+auth_scheme = "bearer"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = true
+video_input = false
+image_output = false
+search = true
+embeddings = true
+image_generation = true
+video_generation = true
+music_generation = false
+tts = true
+stt = true
+realtime = true
+decisions = true

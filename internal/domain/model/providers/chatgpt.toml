@@ -1,0 +1,36 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/chatGPT/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/chatGPT.ts
+id = "chatgpt"
+name = "ChatGPT"
+protocol = "openai_responses"
+default_base_url = "https://chatgpt.com/backend-api/codex"
+auth_scheme = "bearer"
+
+[extra_headers]
+"originator" = "lobehub"
+
+[model_overrides]
+"gpt-5.6-luna" = { extra_headers = { "x-openai-internal-codex-responses-lite" = "true" } }
+"gpt-5.6-sol" = { extra_headers = { "x-openai-internal-codex-responses-lite" = "true" } }
+"gpt-5.6-terra" = { extra_headers = { "x-openai-internal-codex-responses-lite" = "true" } }
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = true
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

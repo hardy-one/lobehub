@@ -1,0 +1,47 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/githubCopilot/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/githubCopilot.ts
+id = "githubcopilot"
+name = "GitHub Copilot"
+protocol = "adapter"
+supported_protocols = ["openai_chat", "openai_responses", "anthropic"]
+adapter = "github_copilot"
+default_base_url = "https://api.githubcopilot.com"
+auth_scheme = "github_token"
+
+[extra_headers]
+"Copilot-Integration-Id" = "vscode-chat"
+"Editor-Plugin-Version" = "LobeChat/1.0"
+"Editor-Version" = "LobeChat/1.0"
+
+[[error_mapping]]
+http_status = 401
+error_type = "invalid_github_copilot_token"
+
+[[error_mapping]]
+http_status = 403
+error_type = "permission_denied"
+
+[[error_mapping]]
+http_status = 429
+error_type = "rate_limit_exceeded"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

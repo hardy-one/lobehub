@@ -1,0 +1,33 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/spark/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/spark.ts
+id = "spark"
+name = "Spark"
+protocol = "openai_chat"
+default_base_url = "https://spark-api-open.xf-yun.com/v1"
+auth_scheme = "bearer"
+
+[model_overrides]
+"spark-x1.5" = { base_url = "https://spark-api-open.xf-yun.com/v2" }
+"spark-x2" = { base_url = "https://spark-api-open.xf-yun.com/x2" }
+"spark-x2-flash" = { base_url = "https://spark-api-open.xf-yun.com/agent/v1" }
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = false
+reasoning = true
+vision = false
+audio_input = false
+video_input = false
+image_output = false
+search = true
+embeddings = false
+image_generation = false
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

@@ -1,0 +1,29 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/volcengine/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/volcengine.ts
+id = "volcengine"
+name = "Volcengine"
+protocol = "openai_chat"
+supported_protocols = ["openai_chat", "openai_responses"]
+default_base_url = "https://ark.cn-beijing.volces.com/api/v3"
+auth_scheme = "bearer"
+
+[capabilities]
+chat = true
+streaming = true
+tools = true
+structured_output = true
+reasoning = true
+vision = true
+audio_input = false
+video_input = true
+image_output = false
+search = true
+embeddings = false
+image_generation = true
+video_generation = true
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

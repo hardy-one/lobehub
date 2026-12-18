@@ -1,0 +1,41 @@
+# Provider manifest frozen from LobeHub baseline 5270b46b30a.
+# Runtime source: packages/model-runtime/src/providers/replicate/index.ts
+# Metadata source: packages/model-bank/src/modelProviders/replicate.ts
+id = "replicate"
+name = "Replicate"
+protocol = "adapter"
+adapter = "replicate"
+default_base_url = "https://api.replicate.com"
+auth_scheme = "bearer"
+
+[[error_mapping]]
+message_contains = "authentication"
+error_type = "invalid_api_key"
+
+[[error_mapping]]
+message_contains = "API token"
+error_type = "invalid_api_key"
+
+[[error_mapping]]
+message_contains = "not found"
+error_type = "model_not_found"
+
+[capabilities]
+chat = false
+streaming = false
+tools = false
+structured_output = false
+reasoning = false
+vision = false
+audio_input = false
+video_input = false
+image_output = false
+search = false
+embeddings = false
+image_generation = true
+video_generation = false
+music_generation = false
+tts = false
+stt = false
+realtime = false
+decisions = false

@@ -16,6 +16,21 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/platform/postgres/migrate"
 )
 
+const (
+	baselinePublicTables        = 266
+	baselineHardyTables         = 2
+	riverMigrationVersion int64 = 20
+	riverTableCount             = 5
+	expectedPublicTables        = baselinePublicTables + riverTableCount
+	expectedHardyTables         = baselineHardyTables
+)
+
+// expectedMigrationVersions is the full migration chain: the squashed baseline
+// versions plus any later Goose migrations (currently 00020 River queue).
+func expectedMigrationVersions() []int64 {
+	return append(slices.Clone(migrate.BaselineVersions), riverMigrationVersion)
+}
+
 // TRASH_AWARE_TABLES from packages/database/src/utils/workspace.ts (24 tables).
 var trashAwareTables = []string{
 	"agent_cron_jobs",
@@ -61,8 +76,9 @@ func TestUpFreshDatabase(t *testing.T) {
 	}
 
 	publicCount, hardyCount := businessTableCounts(t, ctx, db)
-	if publicCount != 266 || hardyCount != 2 {
-		t.Fatalf("business tables = public %d / hardy %d, want 266 / 2 (268 total)", publicCount, hardyCount)
+	if publicCount != expectedPublicTables || hardyCount != expectedHardyTables {
+		t.Fatalf("business tables = public %d / hardy %d, want %d / %d (%d total)",
+			publicCount, hardyCount, expectedPublicTables, expectedHardyTables, expectedPublicTables+expectedHardyTables)
 	}
 	assertTrashAwareColumns(t, ctx, db)
 	assertGooseVersions(t, ctx, db)
@@ -98,8 +114,8 @@ func TestUpFreshDatabase(t *testing.T) {
 		t.Fatalf("LegacyBridgeDisabled applied %v on an up-to-date database, want none", res.Applied)
 	}
 
-	t.Logf("fresh database: %d public + %d hardy business tables, goose versions 1 and 2 applied, repeat Up was a no-op",
-		publicCount, hardyCount)
+	t.Logf("fresh database: %d public + %d hardy business tables, goose versions %v applied, repeat Up was a no-op",
+		publicCount, hardyCount, expectedMigrationVersions())
 }
 
 func TestUpLegacyDrizzleBridge(t *testing.T) {
@@ -138,22 +154,22 @@ func TestUpLegacyDrizzleBridge(t *testing.T) {
 	if !slices.Equal(res.Stamped, migrate.BaselineVersions) {
 		t.Fatalf("Stamped = %v, want %v", res.Stamped, migrate.BaselineVersions)
 	}
-	if len(res.Applied) != 0 {
-		t.Fatalf("Applied = %v, want none (no migration DDL may run on a bridged database)", res.Applied)
+	if !slices.Equal(res.Applied, []int64{riverMigrationVersion}) {
+		t.Fatalf("Applied = %v, want [%d] (baseline is stamped, pending post-baseline migrations apply)",
+			res.Applied, riverMigrationVersion)
 	}
 
 	publicCount, hardyCount := businessTableCounts(t, ctx, db)
-	if publicCount != 266 || hardyCount != 2 {
-		t.Fatalf("business tables after bridge = public %d / hardy %d, want 266 / 2", publicCount, hardyCount)
+	if publicCount != expectedPublicTables || hardyCount != expectedHardyTables {
+		t.Fatalf("business tables after bridge = public %d / hardy %d, want %d / %d",
+			publicCount, hardyCount, expectedPublicTables, expectedHardyTables)
 	}
 	assertTrashAwareColumns(t, ctx, db)
 	assertGooseVersions(t, ctx, db)
 	assertExtensionState(t, ctx, db)
 
 	after := snapshotRelations(t, ctx, db)
-	if !maps.Equal(before, after) {
-		t.Fatalf("bridge changed existing relations (DDL ran?):\n diff=%v", relationDiff(before, after))
-	}
+	assertBridgePreservedBaselineRelations(t, before, after)
 
 	if got := queryInt(t, ctx, pg, `SELECT count(*) FROM drizzle."__drizzle_migrations"`); got != upstreamExp.count {
 		t.Fatalf("upstream Drizzle records after bridge = %d, want %d", got, upstreamExp.count)
@@ -169,13 +185,13 @@ func TestUpLegacyDrizzleBridge(t *testing.T) {
 	if got := countRows(t, ctx, db, "goose_db_version"); got != gooseRows {
 		t.Fatalf("goose_db_version rows after post-bridge Up = %d, want %d (idempotent)", got, gooseRows)
 	}
-	publicCount, hardyCount = businessTableCounts(t, ctx, db)
-	if publicCount != 266 || hardyCount != 2 {
-		t.Fatalf("business tables after post-bridge Up = public %d / hardy %d, want 266 / 2", publicCount, hardyCount)
+	if publicCount != expectedPublicTables || hardyCount != expectedHardyTables {
+		t.Fatalf("business tables after post-bridge Up = public %d / hardy %d, want %d / %d",
+			publicCount, hardyCount, expectedPublicTables, expectedHardyTables)
 	}
 
-	t.Logf("legacy database bridged: %d existing relations kept identical (same OIDs), goose versions 1 and 2 stamped, %d public + %d hardy tables intact",
-		len(before), publicCount, hardyCount)
+	t.Logf("legacy database bridged: %d existing relations kept identical (same OIDs), goose versions %v stamped/applied, %d public + %d hardy tables intact",
+		len(before), expectedMigrationVersions(), publicCount, hardyCount)
 }
 
 func TestLegacyDrizzleBridgeRejectsIncompleteHistory(t *testing.T) {
@@ -411,12 +427,13 @@ func assertGooseVersions(t *testing.T, ctx context.Context, db *sql.DB) {
 	if err := rows.Err(); err != nil {
 		t.Fatalf("iterate goose_db_version: %v", err)
 	}
-	if !slices.Equal(versions, migrate.BaselineVersions) {
-		t.Fatalf("goose applied versions = %v, want %v", versions, migrate.BaselineVersions)
+	expected := expectedMigrationVersions()
+	if !slices.Equal(versions, expected) {
+		t.Fatalf("goose applied versions = %v, want %v", versions, expected)
 	}
-	if got := countRows(t, ctx, db, "goose_db_version"); got != len(migrate.BaselineVersions)+1 {
-		t.Fatalf("goose_db_version rows = %d, want %d (version 0 plus the baseline versions)",
-			got, len(migrate.BaselineVersions)+1)
+	if got := countRows(t, ctx, db, "goose_db_version"); got != len(expected)+1 {
+		t.Fatalf("goose_db_version rows = %d, want %d (version 0 plus every applied migration)",
+			got, len(expected)+1)
 	}
 }
 
@@ -516,6 +533,31 @@ WHERE n.nspname IN ('public', 'hardy')
 		t.Fatalf("iterate relations: %v", err)
 	}
 	return snapshot
+}
+
+// assertBridgePreservedBaselineRelations proves the legacy bridge kept every
+// pre-existing relation (same OID) and only added objects from the River
+// migration (00020) that runs after the baseline versions are stamped.
+func assertBridgePreservedBaselineRelations(t *testing.T, before, after map[string]string) {
+	t.Helper()
+	for name, oid := range before {
+		afterOID, ok := after[name]
+		if !ok {
+			t.Errorf("bridge removed existing relation %s (%s)", name, oid)
+			continue
+		}
+		if afterOID != oid {
+			t.Errorf("bridge recreated existing relation %s (%s -> %s)", name, oid, afterOID)
+		}
+	}
+	for name := range after {
+		if _, ok := before[name]; ok {
+			continue
+		}
+		if !strings.HasPrefix(name, "public.river_") {
+			t.Errorf("bridge added unexpected non-River relation %s", name)
+		}
+	}
 }
 
 func relationDiff(before, after map[string]string) string {

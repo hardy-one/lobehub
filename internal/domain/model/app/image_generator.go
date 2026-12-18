@@ -123,6 +123,7 @@ type runtimeErrorInfo struct {
 	protocol   providers.Protocol
 	authScheme providers.AuthScheme
 	secrets    []string
+	taskID     string
 }
 
 func (info runtimeErrorInfo) withSecret(secret string) runtimeErrorInfo {

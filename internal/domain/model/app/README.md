@@ -246,6 +246,8 @@ platform I/O.
 | `upstream_stream` | In-stream provider error or stream decode failure |
 | `upstream_network` | Transport error before a response |
 | `canceled` | Context cancellation or deadline; `errors.Is(err, context.Canceled)` works |
+| `music_unsupported` | Provider/path not served by the fal music runtime |
+| `music_response_invalid` | 2xx music response malformed/incomplete (bad JSON, missing request id, oversized body) |
 
 ## Security
 
@@ -691,6 +693,238 @@ redacted from error messages, bodies, stream error events, and causes.
 - OpenAI/MiniMax model-card parameter validation (only the Fish gateway path
   runs `validateTTSParams` in the baseline common path).
 
+## Music generation runtime (fal)
+
+`MusicRuntime` implements the fal `createMusic` queue path on top of the same
+Layer 2B manifest, credential resolution/decryption, redaction, and
+`platform/ssrf` guard used by the image and speech runtimes. `Model` is the fal
+endpoint id (for example `fal-ai/ace-step-1.5` or `minimax/music-3`).
+
+```go
+runtime, err := app.NewMusicRuntime(app.MusicOptions{
+    Registry:           registry,       // nil loads embedded manifests (fal)
+    CredentialResolver: credentialResolver, // optional
+    SSRFClient:         ssrfClient,     // optional; default builds from env
+    QueueBaseURL:       app.FalQueueBaseURL, // override for tests/gateways
+    ModelsAPIURL:       app.FalModelsAPIURL, // schema catalog for generic endpoints
+    Limits:             app.MusicLimits{},   // optional guardrails
+})
+
+// submit (pending)
+result, err := runtime.CreateMusic(ctx, app.CreateMusicRequest{
+    Provider:    "fal", // optional; defaults to "fal"
+    Model:       "fal-ai/ace-step-1.5",
+    Params:      app.MusicGenerationParams{Prompt: "pop", Style: "city pop"},
+    Credentials: model.Credential{APIKey: key},
+    Options:     app.CreateMusicOptions{WaitForCompletion: false},
+})
+
+// single status query / polling alias
+status, err := runtime.QueryMusicStatus(ctx, app.QueryMusicStatusRequest{
+    InferenceID: result.InferenceID,
+    Credentials: model.Credential{APIKey: key},
+})
+status, err = runtime.PollMusicStatus(ctx, result.InferenceID, app.PollMusicStatusOptions{
+    Credentials: model.Credential{APIKey: key},
+})
+
+// wait for completion (also used by CreateMusic with WaitForCompletion=true)
+tracks, err := app.WaitForMusicCompletion(ctx,
+    func(pollCtx context.Context) (*app.PollMusicStatusResult, error) {
+        return runtime.QueryMusicStatus(pollCtx, app.QueryMusicStatusRequest{
+            InferenceID: result.InferenceID,
+            Credentials: model.Credential{APIKey: key},
+        })
+    },
+    app.MusicPollingOptions{MaxAttempts: 120, PollInterval: 5 * time.Second, Timeout: 10 * time.Minute},
+)
+
+// credentials probe (POST-free platform check)
+err = runtime.CheckCredentials(ctx, app.CheckCredentialsRequest{
+    Credentials: model.Credential{APIKey: key},
+})
+```
+
+Exported types/functions:
+
+- `MusicGenerationParams` (all baseline fields: `Bitrate`, `Duration`,
+  `Format`, `Instrumental`, `Lyrics`, `LyricsOptimizer`, `NegativeStyle`,
+  `OutputFormat`, `Prompt`, `ReferenceAudioBase64`, `ReferenceAudioURL`,
+  `SampleRate`, `Stream`, `Style`, `Title`, `VocalGender`, `Watermark`; JSON
+  decoding ignores unknown fields), `MusicTrack`, `CreateMusicRequest`,
+  `CreateMusicOptions` (embeds `MusicPollingOptions`), `CreateMusicResult`,
+  `MusicPollingRoute`, `MusicTaskStatus`, `PollMusicStatusResult`,
+  `QueryMusicStatusRequest`, `PollMusicStatusOptions`, `MusicLimits`,
+  `MusicOptions`, `FalJSONSchema`, `FalInputSchemaLoader`,
+  `CheckCredentialsRequest`.
+- `MusicRuntime.CreateMusic`, `QueryMusicStatus`, `PollMusicStatus`,
+  `CheckCredentials`.
+- `WaitForMusicCompletion`, `BuildFalMusicInput`, `IsBuiltinFalMusicModel`,
+  `CoerceFalInput`, `ExtractFalInputSchema`, `ParseFalMusicOutput`,
+  `GetFalMusicErrorMessage`, `ToFalMusicErrorType`, `ToFalMusicInferenceID`,
+  `ParseFalMusicInferenceID`, `ToFalAppID`.
+- Constants: `FalQueueBaseURL`, `FalModelsAPIURL`,
+  `AceStepInstrumentalLyrics`, `DefaultMusicPollInterval` (5s),
+  `DefaultMusicPollTimeout` (10m), `DefaultMusicPollMaxAttempts` (120),
+  `DefaultMusicResponseBytes` (64 MiB), `DefaultMusicSchemaBytes` (8 MiB),
+  `DefaultMusicRequestTimeout` (30s), `ErrorTypeContentModeration`
+  (`content_moderation`), `ErrorTypeProviderServiceUnavailable`
+  (`provider_service_unavailable`).
+
+### fal input mapping
+
+Baseline: `packages/model-runtime/src/providers/fal/createMusic.ts:26-159`.
+
+| Endpoint | Mapping |
+| --- | --- |
+| `fal-ai/ace-step-1.5` | `prompt = join(prompt, style)`, `lyrics = instrumental ? "[Instrumental]" : (lyrics \|\| "")`, `num_outputs = 1`; `duration` when non-zero |
+| `fal-ai/minimax-music` | `prompt = hasText(lyrics) ? lyrics : (prompt \|\| "")`; `reference_audio_url` when non-empty |
+| `fal-ai/minimax-music/v2.6` | `prompt = join(prompt, style)`; `instrumental -> is_instrumental=true`, else non-empty `lyrics -> lyrics`, else `lyrics_optimizer=true`; `lyricsOptimizer && !instrumental -> lyrics_optimizer=true`; `audio_setting` built from `format`, `sample_rate` (`SampleRate`), `bitrate` (`Bitrate`) only when present |
+| `minimax/music-3` | `lyrics = lyrics \|\| ""`, `prompt = join(prompt, style)`; `duration` when non-zero |
+| any other endpoint (generic) | `prompt = join(prompt, style)`; `lyrics` when non-empty text and not instrumental; `instrumental=true` when instrumental; `duration` when non-zero; `reference_audio_url` when non-empty |
+
+`join` trims to test emptiness, then keeps original text and joins with `, `.
+Fields not shown (`negativeStyle`, `outputFormat`, `referenceAudioBase64`,
+`stream`, `title`, `vocalGender`, `watermark`, etc.) are not sent by the fal
+baseline. For generic endpoints, when a schema is available (injected
+`LoadInputSchema` or the fal catalog API `GET /v1/models?endpoint_id=...&expand=openapi-3.0`,
+cached 1h), `CoerceFalInput` drops fields the schema does not define and fits
+numbers to string enums (`8 -> "8s"`) or string types; schema lookup failures
+fall back to the uncoerced input.
+
+### Submit, status and state machine
+
+- Submit: `POST <QueueBaseURL>/<endpoint>` with
+  `Authorization: Key <apiKey>` (from the fal manifest header auth),
+  `Content-Type: application/json`, JSON body, and traceparent injection.
+  Baseline does **not** send `fal_webhook` and ignores
+  `CreateMusicOptions.CallbackURL` / `Metadata`; `CallbackURL` is accepted only
+  for type parity. Response `request_id` becomes
+  `<endpoint>/requests/<request_id>` (`CreateMusicResult.InferenceID`). A
+  pending result echoes `CreateMusicRequest.Route` when supplied; the router
+  attaches route/channel metadata in the baseline.
+- Status: parse the inference id on the last `/requests/`; status and result
+  URLs use `<owner>/<app>` only, where `appId = first two endpoint segments`:
+  `GET <base>/<appId>/requests/<id>/status`, then on `COMPLETED`
+  `GET <base>/<appId>/requests/<id>`. Inference ids with invalid segments,
+  `..`, queries, fragments, or schemes are rejected before any I/O.
+- State machine:
+  - status != `COMPLETED` -> `{status:"pending"}` (one request only);
+  - `COMPLETED` + 2xx result -> `parseFalMusicOutput`:
+    `audios[].audio` (if non-empty) else `audio`; each file with a non-empty
+    URL becomes a `MusicTrack` with `AudioURL`, `ContentType` only when
+    `audio/*`, and `Duration` when positive. Empty tracks ->
+    `{status:"failed", error:"fal returned no audio", errorType:provider_biz_error}`;
+  - `COMPLETED` + non-2xx result -> `{status:"failed", error, errorType, StatusCode}`
+    using `GetFalMusicErrorMessage` (fallback `status.error` or
+    `"fal music task failed with HTTP <status>"`);
+  - status 401 or 403 mapped to `invalid_api_key`/`insufficient_quota` ->
+    failed result (polling cannot recover); other non-2xx status failures throw
+    typed `upstream_http` so callers retry;
+  - malformed/empty status or result JSON, missing submit `request_id`, and
+    oversized bodies -> `music_response_invalid` (missing request id also sets
+    `provider_biz_error`).
+
+### Error mapping
+
+Baseline: `getFalMusicErrorMessage` / `toFalMusicErrorType`
+(`createMusic.ts:161-226`).
+
+| Upstream | Normalized `ErrorType` |
+| --- | --- |
+| 401 | `invalid_api_key` |
+| 403 balance/locked/payment message or empty message | `insufficient_quota` |
+| 403 other | `permission_denied` |
+| 404 | `model_not_found` |
+| 429 | `rate_limit_exceeded` |
+| 422 with `detail[].type == "content_policy_violation"` | `content_moderation` |
+| 5xx | `provider_service_unavailable` |
+| other | `provider_biz_error` |
+
+Error body message precedence: non-empty bare string, `detail` string,
+`detail[].msg` joined with `; `, `error` string, fallback. `GetFalMusicErrorMessage`
+returns an empty `detail` string as-is, matching the baseline.
+
+Typed error kinds: `invalid_input` (bad model/provider input, malformed
+inference id, invalid header), `unknown_provider`, `credentials_missing`,
+`credentials_invalid`, `music_unsupported`, `ssrf_blocked` (also
+`errors.Is(err, ssrf.ErrBlocked)`), `upstream_http` (status/type/body),
+`upstream_biz` (failed poll result without HTTP status), `upstream_network`
+(transport failure or poll timeout, `provider_network_error`),
+`music_response_invalid`, `canceled` (context cancel/timeout, preserves
+`context.Canceled`/`context.DeadlineExceeded`). API keys, queue/catalog base
+URLs, and bodies are redacted; network errors never include the request URL.
+
+### Polling helper
+
+Defaults mirror `packages/model-runtime/src/utils/musicPolling.ts:10-12`:
+`DefaultMusicPollInterval = 5s`, `DefaultMusicPollTimeout = 10m`,
+`DefaultMusicPollMaxAttempts = 120`.
+
+`WaitForMusicCompletion(ctx, poll, options)` bounds each `poll` call with the
+remaining timeout, stops on `maxAttempts` or when the next interval would pass
+the deadline, sleeps with cancellation, and maps:
+
+- success -> tracks;
+- failed result -> typed `*app.Error` with `Provider`, `Model`, `TaskID`,
+  `ErrorType`, `Message`; kind `upstream_http` when the result carried an HTTP
+  status, otherwise `upstream_biz`;
+- poll error -> propagated as-is (typed runtime errors stay typed);
+- outer context cancel -> `canceled` preserving the context error;
+- budget exhaustion -> `upstream_network` with
+  `ErrorType=provider_network_error` and message
+  `Music generation did not finish within <timeoutMs>ms / <maxAttempts> polls`.
+
+### Security and guardrails
+
+- Every fal request (submit, status, result, catalog, credentials check) goes
+  through `platform/ssrf.Client.ValidateURL` and `ssrf.Client.Do` (or an
+  injected client after validation), with the same blocked-destination policy
+  as the shared protected reference fetch (`protected_fetch.go`). No
+  `http.DefaultClient`.
+- Response bodies are capped (`MusicLimits.MaxResponseBytes`, catalog
+  `MaxSchemaBytes`), each request has a bounded timeout
+  (`MusicLimits.RequestTimeout`, default 30s) nested in the caller context,
+  and every response body is closed on all paths.
+- Status/result URLs are built only from the configured queue base plus
+  validated `<owner>/<app>` and request-id path segments, preventing URL
+  authority/path traversal injection from inference ids.
+- `CreateMusicOptions.CallbackURL` is not forwarded to the provider (baseline
+  fal does not send `fal_webhook`); webhook receiver endpoints are not part of
+  this runtime.
+
+### Music baseline references
+
+- Input builders, error parsing, output parsing, inference ids:
+  `packages/model-runtime/src/providers/fal/createMusic.ts:1-294`.
+- fal queue id / status path helpers:
+  `packages/model-runtime/src/providers/fal/createVideo.ts:43-63`.
+- Schema coercion and OpenAPI extraction:
+  `packages/model-runtime/src/providers/fal/schema.ts:6-19,91-114,356-380`.
+- Catalog schema fetch/cache:
+  `packages/model-runtime/src/providers/fal/catalog.ts:13,193-225`.
+- Types and options: `packages/model-runtime/src/types/music.ts:1-123`.
+- Polling defaults and loop: `packages/model-runtime/src/utils/musicPolling.ts:1-83`.
+- Error payload helper: `packages/model-runtime/src/utils/createError.ts:1-17`.
+- Baseline tests: `packages/model-runtime/src/providers/fal/createMusic.test.ts:1-360`.
+- Router route/channel attachment:
+  `packages/model-runtime/src/core/RouterRuntime/createRuntime.ts:522-644`.
+
+### Not implemented in the music runtime
+
+- Music providers/routes other than fal (fal is the only embedded manifest
+  with `music_generation = true`), and model-ID mapping aliases beyond passing
+  the endpoint through.
+- A music RouterRuntime (channel selection, fallback, route pinning, attempt
+  attribution) and automatic route attachment on pending results; the provider
+  runtime only echoes `CreateMusicRequest.Route`.
+- Music generation service/job orchestration, DB persistence, generation
+  topics, async task APIs, API/proto endpoints, and webhook receiver/worker
+  endpoints.
+- Provider-side audio assembly/download (fal returns URLs; `Audio` inline
+  bytes remain part of `MusicTrack` for other providers), usage/pricing/cost
+  computation, and streaming music generation.
+
 ## Baseline references (`5270b46b30a`)
 
 Used to determine mapping and ordering:
@@ -738,6 +972,10 @@ Implemented:
   Fish Audio gateway validation and usage, MiniMax character billing, and ASR
   multipart `/audio/transcriptions` with data-URI/SSRF-protected audio sources,
   response formats, and usage conversion.
+- fal music runtime (`MusicRuntime`): queue submit, built-in/generic fal input
+  builders with OpenAPI schema coercion, status/result polling, track mapping,
+  typed error mapping, polling helper defaults/timeouts, SSRF guard, and
+  bounded/closed responses.
 
 Gaps intentionally left for later layers:
 
@@ -749,7 +987,9 @@ Gaps intentionally left for later layers:
   (only the ports exist here).
 - Non-streaming response decoding and multimodal/embedding/video surfaces;
   the normalized streaming chat request, the OpenAI-compatible image runtime,
-  and the OpenAI-compatible speech runtime are modeled.
+  the OpenAI-compatible speech runtime, and the fal music runtime are modeled.
+- Music router/channel selection, music generation services/DB/API/async
+  tasks, webhook receivers, and non-fal music providers.
 - Provider-specific payload rewrites, model-ID mapping, retries/failover,
   pricing/cost calculation, prompt cache controls, and dynamic model catalogs.
 - Provider-specific reasoning/tool quirks beyond what the protocol adapters

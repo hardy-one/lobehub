@@ -84,6 +84,13 @@ const (
 	// ErrorKindAudioReferenceFailed reports an ASR audio source that could not
 	// be parsed, downloaded, or validated (size, content type, HTTP status).
 	ErrorKindAudioReferenceFailed ErrorKind = "audio_reference_failed"
+	// ErrorKindMusicUnsupported reports a provider or runtime path that cannot
+	// serve music generation through the fal music runtime.
+	ErrorKindMusicUnsupported ErrorKind = "music_unsupported"
+	// ErrorKindMusicResponseInvalid reports a 2xx music response with a
+	// malformed, incomplete, or missing payload (bad JSON, missing request id,
+	// oversized body).
+	ErrorKindMusicResponseInvalid ErrorKind = "music_response_invalid"
 )
 
 // Error is the typed error returned by the model runtime. Secret values are
@@ -103,7 +110,10 @@ type Error struct {
 	UpstreamType string
 	ErrorType    providers.ErrorType
 	RequestID    string
-	Body         []byte
+	// TaskID carries the asynchronous provider task id for music polling
+	// failures (baseline error payload `taskId`).
+	TaskID string
+	Body   []byte
 
 	Err error
 }
@@ -143,6 +153,10 @@ func (e *Error) Error() string {
 	if e.Code != "" {
 		b.WriteString(" code=")
 		b.WriteString(e.Code)
+	}
+	if e.TaskID != "" {
+		b.WriteString(" task_id=")
+		b.WriteString(e.TaskID)
 	}
 	if e.UpstreamType != "" {
 		b.WriteString(" upstream_type=")

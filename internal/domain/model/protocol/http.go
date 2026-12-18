@@ -16,6 +16,7 @@ type apiErrorEnvelope struct {
 	Message string          `json:"message"`
 	Reason  string          `json:"reason"`
 	Type    string          `json:"type"`
+	Status  string          `json:"status"`
 	Code    json.RawMessage `json:"code"`
 	Param   string          `json:"param"`
 }
@@ -24,6 +25,7 @@ type apiErrorObject struct {
 	Message string          `json:"message"`
 	Reason  string          `json:"reason"`
 	Type    string          `json:"type"`
+	Status  string          `json:"status"`
 	Code    json.RawMessage `json:"code"`
 	Param   string          `json:"param"`
 }
@@ -135,7 +137,7 @@ func decodeErrorPayload(body []byte) (message, typ, code, param string) {
 			var object apiErrorObject
 			if err := json.Unmarshal(nested, &object); err == nil {
 				message = firstNonEmpty(object.Message, object.Reason)
-				typ = object.Type
+				typ = firstNonEmpty(object.Type, object.Status)
 				code = rawJSONString(object.Code)
 				param = object.Param
 			}
@@ -150,7 +152,7 @@ func decodeErrorPayload(body []byte) (message, typ, code, param string) {
 	}
 
 	message = firstNonEmpty(message, envelope.Message, envelope.Reason)
-	typ = firstNonEmpty(typ, envelope.Type)
+	typ = firstNonEmpty(typ, envelope.Type, envelope.Status)
 	code = firstNonEmpty(code, rawJSONString(envelope.Code))
 	param = firstNonEmpty(param, envelope.Param)
 	return message, typ, code, param
@@ -181,14 +183,33 @@ func classifyError(status int, code, typ, message string) ErrorCategory {
 	haystack := strings.ToLower(strings.Join([]string{code, typ, message}, " "))
 
 	switch {
-	case containsAny(haystack, "insufficient_quota", "insufficient balance", "quota exceeded"):
+	case containsAny(
+		haystack,
+		"insufficient_quota",
+		"insufficient balance",
+		"quota exceeded",
+		"exceeded your current quota",
+		"credit balance",
+		"insufficient_credit",
+		"billing_error",
+	):
 		return ErrorCategoryQuota
 	case status == http.StatusUnauthorized,
-		containsAny(haystack, "invalid_api_key", "incorrect api key", "authentication"):
+		containsAny(
+			haystack,
+			"invalid_api_key",
+			"api_key_invalid",
+			"incorrect api key",
+			"api key not valid",
+			"authentication",
+			"unauthenticated",
+		):
 		return ErrorCategoryAuthentication
-	case status == http.StatusForbidden, strings.Contains(haystack, "permission_denied"):
+	case status == http.StatusForbidden,
+		containsAny(haystack, "permission_denied", "permission_error"):
 		return ErrorCategoryPermission
-	case status == http.StatusNotFound, strings.Contains(haystack, "model_not_found"):
+	case status == http.StatusNotFound,
+		containsAny(haystack, "model_not_found", "not_found"):
 		return ErrorCategoryNotFound
 	case status == http.StatusRequestEntityTooLarge,
 		containsAny(haystack, "request_too_large", "payload too large"):
@@ -196,18 +217,43 @@ func classifyError(status int, code, typ, message string) ErrorCategory {
 	case containsAny(haystack,
 		"context_length_exceeded",
 		"maximum context length",
+		"context length exceeded",
 		"string_above_max_length",
+		"prompt is too long",
+		"input is too long",
+		"exceeds the context window",
+		"context window exceeds",
 	):
 		return ErrorCategoryContextLength
-	case containsAny(haystack, "content_filter", "content policy"):
+	case containsAny(
+		haystack,
+		"content_filter",
+		"content policy",
+		"content_policy",
+		"prohibited_content",
+		"recitation",
+		"blocklist",
+		"spii",
+	):
 		return ErrorCategoryContentFilter
 	case status == http.StatusTooManyRequests,
-		containsAny(haystack, "rate_limit", "too many requests"):
+		containsAny(haystack, "rate_limit", "too many requests", "resource_exhausted"):
 		return ErrorCategoryRateLimit
 	case status >= http.StatusInternalServerError,
-		containsAny(haystack, "server_error", "internal_error", "bad gateway", "service unavailable"):
+		containsAny(
+			haystack,
+			"server_error",
+			"api_error",
+			"internal",
+			"bad gateway",
+			"service unavailable",
+			"unavailable",
+			"deadline_exceeded",
+			"overloaded",
+		):
 		return ErrorCategoryServer
-	case status >= http.StatusBadRequest:
+	case status >= http.StatusBadRequest,
+		containsAny(haystack, "invalid_argument", "invalid_request", "failed_precondition"):
 		return ErrorCategoryInvalidRequest
 	default:
 		return ErrorCategoryUnknown

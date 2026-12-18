@@ -67,14 +67,21 @@ func (ToolCallDelta) EventType() EventType { return EventTypeToolCallDelta }
 
 func (ToolCallDelta) protocolEvent() {}
 
-// Usage is normalized token accounting. Responses API input/output tokens are
-// mapped to PromptTokens/CompletionTokens respectively.
+// Usage is normalized token accounting. PromptTokens is the total input token
+// count, including cached tokens and Anthropic cache-creation tokens.
+// CompletionTokens is the total output token count, including reasoning tokens
+// when the provider reports them separately. CachedTokens,
+// CacheCreationTokens, and ReasoningTokens are detail counters within those
+// totals.
 type Usage struct {
 	PromptTokens     int64 `json:"prompt_tokens"`
 	CompletionTokens int64 `json:"completion_tokens"`
 	TotalTokens      int64 `json:"total_tokens"`
 	CachedTokens     int64 `json:"cached_tokens,omitempty"`
-	ReasoningTokens  int64 `json:"reasoning_tokens,omitempty"`
+	// CacheCreationTokens counts prompt tokens written to a provider prompt
+	// cache. Anthropic reports this as cache_creation_input_tokens.
+	CacheCreationTokens int64 `json:"cache_creation_tokens,omitempty"`
+	ReasoningTokens     int64 `json:"reasoning_tokens,omitempty"`
 }
 
 // EventType returns EventTypeUsage.

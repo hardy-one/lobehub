@@ -187,3 +187,79 @@ func TestDecodeResponseRejectsNon2xxBeforeDecodingBody(t *testing.T) {
 		t.Fatalf("status: got %d", normalized.StatusCode)
 	}
 }
+
+func TestDecodeHTTPErrorMapsAnthropicAndGooglePayloads(t *testing.T) {
+	tests := []struct {
+		name     string
+		status   int
+		body     string
+		category protocol.ErrorCategory
+		code     string
+		errType  string
+		message  string
+	}{
+		{
+			name:     "anthropic context window",
+			status:   http.StatusBadRequest,
+			body:     `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 213456 tokens > 200000 maximum"}}`,
+			category: protocol.ErrorCategoryContextLength,
+			errType:  "invalid_request_error",
+			message:  "prompt is too long: 213456 tokens > 200000 maximum",
+		},
+		{
+			name:     "anthropic overloaded",
+			status:   529,
+			body:     `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,
+			category: protocol.ErrorCategoryServer,
+			errType:  "overloaded_error",
+			message:  "Overloaded",
+		},
+		{
+			name:     "anthropic rate limit",
+			status:   http.StatusTooManyRequests,
+			body:     `{"type":"error","error":{"type":"rate_limit_error","message":"Number of request tokens has exceeded your per-minute rate limit"}}`,
+			category: protocol.ErrorCategoryRateLimit,
+			errType:  "rate_limit_error",
+			message:  "Number of request tokens has exceeded your per-minute rate limit",
+		},
+		{
+			name:     "google rate limit status",
+			status:   http.StatusTooManyRequests,
+			body:     `{"error":{"code":429,"message":"Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED"}}`,
+			category: protocol.ErrorCategoryRateLimit,
+			code:     "429",
+			errType:  "RESOURCE_EXHAUSTED",
+			message:  "Resource has been exhausted (e.g. check quota).",
+		},
+		{
+			name:     "google invalid api key",
+			status:   http.StatusBadRequest,
+			body:     `{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}`,
+			category: protocol.ErrorCategoryAuthentication,
+			code:     "400",
+			errType:  "INVALID_ARGUMENT",
+			message:  "API key not valid. Please pass a valid API key.",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := protocol.DecodeHTTPError(newErrorResponse(tt.status, tt.body, nil))
+			if got.Category != tt.category {
+				t.Fatalf("category: got %q, want %q", got.Category, tt.category)
+			}
+			if got.StatusCode != tt.status {
+				t.Fatalf("status: got %d, want %d", got.StatusCode, tt.status)
+			}
+			if got.Code != tt.code {
+				t.Fatalf("code: got %q, want %q", got.Code, tt.code)
+			}
+			if got.Type != tt.errType {
+				t.Fatalf("type: got %q, want %q", got.Type, tt.errType)
+			}
+			if got.Message != tt.message {
+				t.Fatalf("message: got %q, want %q", got.Message, tt.message)
+			}
+		})
+	}
+}

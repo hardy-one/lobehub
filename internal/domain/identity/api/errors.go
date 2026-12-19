@@ -61,6 +61,8 @@ func mapAppError(err error) error {
 		return newConnectError(connect.CodeUnauthenticated, messageOr(appErr.Message(), "authentication required"))
 	case app.ErrorKindFailedPrecondition:
 		return newConnectError(connect.CodeFailedPrecondition, messageOr(appErr.Message(), "failed precondition"))
+	case app.ErrorKindAlreadyExists:
+		return newConnectError(connect.CodeAlreadyExists, messageOr(appErr.Message(), "already exists"))
 	case app.ErrorKindInternal:
 		return internalError()
 	default:

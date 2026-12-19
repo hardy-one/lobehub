@@ -213,3 +213,48 @@ inbox, err := svc.CreateAgentInboxKey(ctx, actor, agentID, expiresInDays)
 - 未接入 `withScopedPermission('api_key:*')` RBAC 能力校验：当前只做 actor 类型、scope 限制与 key 作用域隔离；workspace 管理权通过 `HasWorkspaceAdminAccess` 解析，未复用 `ResourcePermissionService` 的 RBAC evaluator。
 - `CreateApiKey` 的 scopes 空列表映射为 SQL NULL（full access，对齐 tRPC `null/undefined`）；RPC 无法发出受限空 scope 列表（基线 zod `min(1)` 同样不接受空数组，但可直接传 `[]` 到 model 层；此差异只影响直接 app/store 调用方，store 保留 `&[]string{}` 语义）。
 - 明文 key 只在创建响应返回一次，列表/详情不提供解密后的历史明文（基线 `getApiKeys` 会为本人的 key 解密）。
+
+## 6. AuthService 认证资料编排（L3 identity Auth B，LOBE-739）
+
+新增 `auth_service.go`、`auth_credentials.go`、`auth_ports.go`：把六个认证 store 收拢到 app 层，负责 actor 校验、资料字段归一化/校验、唯一预检、验证行 owner guard 与 typed 错误映射。
+
+### 6.1 端口与构造
+
+```go
+svc := app.NewAuthService(db,
+    app.WithAuthClock(now),
+    app.WithAuthIDGenerator(fn),
+    app.WithAuthStoreFactory(func(actor app.AuthActor) app.AuthStores { ... }), // 测试 port
+)
+```
+
+`AuthStores` 包含 `Profiles/Accounts/Sessions/Verifications/Passkeys/TwoFactors` 六个 port（`auth_ports.go`），生产实现直接包装对应 store；`NewAuthService` 默认按 actor 构建全部 store。
+
+`AuthActor{UserID, WorkspaceID, PrincipalType}` 只来自 `kernel.ActorContext`；`WorkspaceID` 仅保留观测，不参与查询（六张表无 workspace 列）。`authorizeAuthActor` 要求非空 UserID 且 principal 为 BrowserSession/OIDC/APIKey/Internal；anonymous/空 → UNAUTHENTICATED。
+
+### 6.2 规则
+
+| 规则 | 实现 | 依据 |
+| --- | --- | --- |
+| 默认 profile 存在性：`EnsureUserProfile` 创建缺失行；`Get/Update/Delete` 对缺失行按 NotFound/false 处理 | `GetUserProfile/EnsureUserProfile/UpdateUserProfile/DeleteUserProfile` | 基线 `makeSureUserExist` |
+| 用户资料更新仅白名单可编辑字段：username/email/phone/avatar/first/last/full_name/is_onboarded/preference/onboarding/agent_onboarding/interests；`email_verified/role/banned/...` 不通过 profile RPC 自写 | `UpdateUserProfileInput` + `UpdateUserProfile` | 防止自提权；admin/verification 流程不在本轮 |
+| username trim 后 1..64、`[A-Za-z0-9_]+`；full_name trim ≤64；interests 每项 ≤64（字符数） | `core.NormalizeUsername/NormalizeFullName/ValidateInterests` | 基线 `updateUsername/updateFullName` zod 与 `users.interests varchar(64)[]` |
+| email/phone 空白归一为 SQL NULL；非空保持原值；username 冲突、email/phone 冲突在写前预检 + DB 唯一约束兜底 | `checkProfileUniqueFields` + `UpdateUserProfile` | 基线 `UserModel.normalizeUniqueUserFields`、`updateUsername` CONFLICT |
+| 三态 patch：`store.Optional[*T]` 未设置=不改、Set+nil=清 NULL、Set+值=写入；`interests` 空数组与 NULL 分开；JSON patch 空值为清 NULL | `UpdateUserProfile` / `auth_handler` patch 转换 | proto patch 设计 |
+| accounts：accountId/providerId 必填；token/hash 仅写入；id 缺省由 store 生成 | `CreateUserAccount/UpdateUserAccount` | `public.accounts` schema |
+| sessions：token 必填唯一、expiresAt 必填；`Expired` 由 clock 计算（`expires_at <= now`）；更新 token/expiresAt 不可空 | `Create/Update/Get/ListAuthSessions` | `auth_sessions` NOT NULL/UNIQUE |
+| verifications：因表无 user_id，创建/读取/更新/消费用 `core.VerificationOwnedBy(identifier,value,userID,email)` 校验；Create/Update 跨 owner → FORBIDDEN，Get/Update/Delete/Consume 对非本人按 NotFound/false/nil 处理 | `auth_credentials.go` + `core.VerificationOwnedBy` | 见缺口说明 |
+| verifications consume：guard 在 store 事务锁内执行，非本人不删行；过期行删除但返回 nil；同一 identifier 的所有行被原子删除 | `VerificationStore.Consume` + `ConsumeUserVerification` | 对齐 Better Auth `consumeVerificationValue` |
+| passkeys：`credentialID` 全局唯一，先 `CredentialExists` 预检再 DB 约束兜底；credentialID/publicKey 不可改 | `CreatePasskey/UpdatePasskey` | `passkey_credential_id_unique` |
+| 2FA：Set 替换行并置 `users.two_factor_enabled=true`；Delete 清行置 false；secret/backupCodes 必填不回传 | `Get/Set/DeleteTwoFactor` | 基线 enable/disable 语义；缺 `verified` 列 |
+
+### 6.3 错误映射
+
+- 新增 `ErrorKindAlreadyExists`（`app/errors.go`）与 `IsAlreadyExists`；`mapAuthStoreError` 将 store 冲突 sentinels 映射为 ALREADY_EXISTS（如 `email already exists`、`username already exists`、`passkey` 冲突、`auth session token already exists`），外键违约为 FAILED_PRECONDITION（`referenced user does not exist`）。
+- 参数/空 patch → BAD_REQUEST；缺失/非本人资源 → NOT_FOUND `"user profile not found"` / `"account not found"` / `"auth session not found"` / `"verification not found"` / `"passkey not found"`；未认证 → UNAUTHENTICATED；跨 owner verification 创建/改动 → FORBIDDEN；其余 store/DB 错误统一 INTERNAL 固定消息（cause 仅 Unwrap）。
+
+### 6.4 真实 PG 测试与缺口
+
+- `auth_service_test.go`（离线）：actor principal 矩阵、store sentinel → app error kind、profile 校验消息。
+- `auth_service_pg_test.go`（真实 PG17）：资料 CRUD/归一/唯一冲突/三态清空、accounts CRUD/分页/外键、sessions 过期计算/隔离/撤销/清理、verifications owner guard/consume/过期/隔离、passkeys 与 2FA 状态同步。
+- 缺口：未实现 OIDC/OAuth 授权服务器、WebAuthn 挑战/验签、登录回调 HTTP 路由、邮件/短信发送、用户头像文件存储；用户删除只删 `users` 行依赖 schema 级联，未复刻基线 `UserModel.deleteUser` 的 share-visitor/channel/transfer 业务清理；`normalized_email` 在 RPC 中只读、未自动随 email 归一；验证表无 user_id 的 owner 判定为启发式（见 store README）；accounts 的 `(provider_id, account_id)` 未新增唯一约束（schema 无此索引）。

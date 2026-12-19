@@ -12,6 +12,7 @@ const (
 	ErrorKindForbidden          ErrorKind = "FORBIDDEN"
 	ErrorKindUnauthenticated    ErrorKind = "UNAUTHENTICATED"
 	ErrorKindFailedPrecondition ErrorKind = "FAILED_PRECONDITION"
+	ErrorKindAlreadyExists      ErrorKind = "ALREADY_EXISTS"
 	ErrorKindInternal           ErrorKind = "INTERNAL"
 )
 
@@ -77,6 +78,12 @@ func IsForbidden(err error) bool {
 	return ok && kind == ErrorKindForbidden
 }
 
+// IsAlreadyExists reports whether err is an app ALREADY_EXISTS error.
+func IsAlreadyExists(err error) bool {
+	kind, ok := ErrorKindOf(err)
+	return ok && kind == ErrorKindAlreadyExists
+}
+
 // IsBadRequest reports whether err is an app BAD_REQUEST error.
 func IsBadRequest(err error) bool {
 	kind, ok := ErrorKindOf(err)
@@ -103,6 +110,10 @@ func notFoundMessage(message string) *Error {
 
 func failedPrecondition(message string) *Error {
 	return &Error{kind: ErrorKindFailedPrecondition, message: message}
+}
+
+func alreadyExists(message string) *Error {
+	return &Error{kind: ErrorKindAlreadyExists, message: message}
 }
 
 func forbidden(message string) *Error {

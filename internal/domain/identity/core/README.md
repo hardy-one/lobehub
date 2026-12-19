@@ -200,3 +200,14 @@ go vet ./internal/domain/identity/...
 golangci-lint run ./internal/domain/identity/...
 go build ./...
 ```
+
+## 12. Auth 认证资料纯规则（L3 identity Auth B，LOBE-739）
+
+新增 `auth.go`（无 I/O，仅依赖标准库）：
+
+- `NormalizeUsername`：trim、1..64 字符、`[A-Za-z0-9_]+`（对齐基线 `updateUsername` zod `^\w+$`）；`NormalizeUniqueIdentityValue`：空白→nil、其余原值保留；`NormalizeFullName`：trim、≤64；`ValidateInterests`：每项 ≤64。
+- `IsUserActive(exists, banned, banExpires, now)`：缺失=false；未 ban=true；banned 且无/未来 `banExpires`=false；`banExpires <= now`=true（`banExpires > now` 才继续 ban，与 edge authn/ownerBanGate 一致）。
+- `IsAuthSessionExpired` / `IsVerificationExpired`：`expires_at <= now` 即过期；`IsTwoFactorEnabled`：仅显式 true 开启。
+- `VerificationOwnedBy(identifier, value, userID, email)`：`public.verifications` 无 user_id 时的共享归属规则——`value == userID`、identifier 含 userID、identifier 含 email、或 JSON value 的 `email` 等于用户 email；空 userID 永不归属。app 层在 owner guard/consume guard 中复用，store 层 SQL 过滤做预筛后 app 复核。
+
+真实 PG/离线测试见 `auth_test.go`、`../store/*_auth*`/`auth_*` 与 `../app/auth_service_pg_test.go`。

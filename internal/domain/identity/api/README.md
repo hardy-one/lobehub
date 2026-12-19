@@ -432,3 +432,41 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## 10. AuthService ConnectRPC（L3 identity Auth B，LOBE-739）
+
+新增独立 `proto/lobehub/v1/identity/auth.proto`（不改 `identity.proto`/`api_key.proto`/`resource_permission.proto`）；包名 `lobehub.v1.identity`，服务 `AuthService`，共 31 个 unary RPC，覆盖：
+
+- Profile（5）：`GetUserProfile` / `EnsureUserProfile` / `CreateUserProfile` / `UpdateUserProfile` / `DeleteUserProfile`
+- Accounts（5）：`ListUserAccounts` / `GetUserAccount` / `CreateUserAccount` / `UpdateUserAccount` / `DeleteUserAccount`
+- Auth sessions（7）：`ListAuthSessions` / `GetAuthSession` / `CreateAuthSession` / `UpdateAuthSession` / `RevokeAuthSession` / `RevokeAllAuthSessions` / `PurgeExpiredAuthSessions`
+- Verifications（6）：`ListUserVerifications` / `GetUserVerification` / `CreateUserVerification` / `UpdateUserVerification` / `DeleteUserVerification` / `ConsumeUserVerification`
+- Passkeys（5）：`ListPasskeys` / `GetPasskey` / `CreatePasskey` / `UpdatePasskey` / `DeletePasskey`
+- 2FA（3）：`GetTwoFactor` / `SetTwoFactor` / `DeleteTwoFactor`
+
+### 10.1 消息与安全约定
+
+- `UserAuthProfile` 完整映射 `public.users` 读取字段（含 JSONB `preference/onboarding/agent_onboarding`、`interests` 数组、全部 nullable 时间/布尔/文本）；`UpdateUserProfileValue` 只允许用户可编辑字段，使用 `AuthStringPatch/AuthBoolPatch/AuthInt32Patch/AuthTimestampPatch/AuthJsonPatch/AuthStringListPatch` 三态 patch（消息缺失=不改，消息存在无值=清 NULL，有值=写入）。
+- `UserAccount`/`AuthSession`/`UserVerification`/`TwoFactor` 不包含 token/credential hash/verification value/2FA secret/backup codes；只暴露 `has_*` 或 `expired/configured/enabled`。`Passkey` 映射基线表字段（`credential_id/public_key/counter/device_type/backed_up/transports/aaguid/name/created_at`），不发明 WebAuthn challenge/RP 字段。
+- 所有请求不携带调用者 user id/workspace id；handler 仅从 `kernel.ActorContextFrom(ctx)` 取 actor。六张表无 workspace 列，actor 的 workspace 选择不参与查询。
+- 列表协议 `limit/offset`：limit=0 用 50，上限 200；负数/超限由 handler 返回 InvalidArgument。
+
+### 10.2 错误映射补充
+
+`mapAppError` 新增 `ErrorKindAlreadyExists → CodeAlreadyExists`；其余映射保持既有行为：
+
+| 条件 | Connect code |
+| --- | --- |
+| 无 actor / anonymous | `Unauthenticated "authentication required"` |
+| 缺必填字段、空 patch、非法 Timestamp、负分页、非法 username/fullName/interests | `InvalidArgument` |
+| 缺失/跨用户/不在 scope 的 profile/account/session/verification/passkey | `NotFound` |
+| 唯一字段冲突（email/username/phone/account id/session token/credential id/2FA/...） | `AlreadyExists` |
+| verification 不属于 actor（创建/修改） | `PermissionDenied` |
+| account/passkey/2FA 操作缺 users 行（FK） | `FailedPrecondition` |
+| nil DB/store/SQL 故障/未知错误 | `Internal "internal error"`（不携带 SQL/cause/secret） |
+
+### 10.3 真实 PG 测试与缺口
+
+- `auth_handler_auth_test.go`（离线）：31 RPC 缺失/匿名 actor → Unauthenticated；nil DB 全部 → 固定 Internal；30 类缺参/空 patch/非法时间戳/分页边界 → InvalidArgument。
+- `auth_handler_pg_test.go`（真实 PG17）：资料确保/创建/三态更新/清空/唯一冲突/删除、账号限制与敏感响应检查（protojson 不含 token/hash）、会话分页/过期/更新/清理/隔离、验证 owner 过滤/consume/过期/跨用户拒绝、passkey CRUD/全局唯一、2FA 开关同步与响应脱敏。
+- 缺口：未接 `internal/edge/server` 默认路由与 `cmd/lobe-core`（仅提供 `Mount`/`NewAuthHandler`）；未实现登录/注册/OAuth 回调、WebAuthn 验签、通知、头像上传；验证归属为启发式（`public.verifications` 无 user_id）；`accounts` 无 `(provider_id, account_id)` 唯一约束；`two_factor` 无 `verified` 列；profile 管理仅 self scope，无 admin 跨用户管理 RPC。

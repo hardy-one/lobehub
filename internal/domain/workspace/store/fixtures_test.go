@@ -14,6 +14,8 @@ func resetWorkspaceTables(t *testing.T) {
 	_, err := testDB.ExecContext(context.Background(), `
 		DELETE FROM workspace_team_members;
 		DELETE FROM workspace_teams;
+		DELETE FROM workspace_user_settings;
+		DELETE FROM workspace_invitations;
 		DELETE FROM workspace_members;
 		DELETE FROM workspaces;
 		DELETE FROM users;`)
@@ -27,6 +29,34 @@ func mustInsertUser(t *testing.T, id string) {
 	if _, err := testDB.ExecContext(context.Background(),
 		`INSERT INTO users (id) VALUES ($1)`, id); err != nil {
 		t.Fatalf("insert user %s: %v", id, err)
+	}
+}
+
+// seedWorkspace inserts a workspace and its primary-owner membership without
+// the default team that WorkspaceStore.Create seeds, keeping team-store tests
+// deterministic.
+func seedWorkspace(t *testing.T, id, ownerID, name, slug string, at time.Time) {
+	t.Helper()
+	if _, err := testDB.ExecContext(context.Background(), `
+		INSERT INTO workspaces (
+			id, slug, name, primary_owner_id, settings, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, '{}'::jsonb, $5, $5)`,
+		id, slug, name, ownerID, at,
+	); err != nil {
+		t.Fatalf("seed workspace %s: %v", id, err)
+	}
+	seedMember(t, id, ownerID, "owner", at)
+}
+
+func seedMember(t *testing.T, workspaceID, userID, role string, at time.Time) {
+	t.Helper()
+	if _, err := testDB.ExecContext(context.Background(), `
+		INSERT INTO workspace_members (
+			workspace_id, user_id, role, joined_at, updated_at, config
+		) VALUES ($1, $2, $3, $4, $4, '{}'::jsonb)`,
+		workspaceID, userID, role, at,
+	); err != nil {
+		t.Fatalf("seed member (%s, %s): %v", workspaceID, userID, err)
 	}
 }
 

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 
 	"connectrpc.com/connect"
@@ -35,6 +36,12 @@ func mapAppError(err error) error {
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
+	}
 	var appErr *app.Error
 	if !errors.As(err, &appErr) || appErr == nil {
 		return internalError()
@@ -52,6 +59,8 @@ func mapAppError(err error) error {
 		return newConnectError(connect.CodePermissionDenied, messageOr(appErr.Message(), "permission denied"))
 	case app.ErrorKindUnauthenticated:
 		return newConnectError(connect.CodeUnauthenticated, messageOr(appErr.Message(), "authentication required"))
+	case app.ErrorKindFailedPrecondition:
+		return newConnectError(connect.CodeFailedPrecondition, messageOr(appErr.Message(), "failed precondition"))
 	case app.ErrorKindInternal:
 		return internalError()
 	default:

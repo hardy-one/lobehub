@@ -272,7 +272,10 @@ UPDATE api_keys SET last_used_at = $2 WHERE id = $1
 - `TicketStore`（异步路由/设备等 ticket 的存储或 Redis 删除语义）
 - OIDC verifier 的持久化/JWKS 用户状态（`authn.OIDCVerifier` 仍由调用方注入）
 - API Key 签发与管理读写（`create`/`update`/`delete`/`query`、KeyVaults 加解密、
-  `hashApiKey` 签发时计算与明文一次性展示）
+  `hashApiKey` 签发时计算与明文一次性展示）：已由 L3 identity API Key 任务落在
+  `internal/domain/identity/store`、`internal/domain/identity/app` 与
+  `internal/domain/identity/api`（`ApiKeyService`），本包仍只承担 authn 校验读端口与
+  `last_used_at` 更新，不重复实现管理写入
 - `main` / `cmd/lobe-core` / edge server 装配与接线（当前无生产调用方；`NewAPIKeyStore`
   由后续装配层显式构造并注入 `authn.APIKeyVerifier`）
 - proto / ConnectRPC 变更（本包不涉及）

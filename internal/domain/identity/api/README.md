@@ -346,3 +346,89 @@ make gen && make gen-check
   Query 排除与 `HasMoreThanN` 计入语义见 store README。
 - **store 语义未改**：未新增 store 方法、未修改 store 查询/slug 生成/孤儿清理/时间戳语义；
   slug 随机形状差异与软删/孤儿规则详见 `../store/README.md` §6.3。
+
+## 9. ApiKeyService ConnectRPC（L3 identity API Key）
+
+新增独立 proto `proto/lobehub/v1/identity/api_key.proto`（不修改既有 `identity.proto` / `resource_permission.proto`）与 handler：
+
+| 文件 | 职责 |
+| --- | --- |
+| `api_key_handler.go` | `ApiKeyHandler`：实现生成的 `ApiKeyServiceHandler` 全部 9 个 RPC、`NewApiKeyHandler(db)` / `NewApiKeyHandlerWithService(svc)`、`Handler`/`Mount`、`resolveActor` |
+| `api_key_mapping.go` | `kernel.ActorContext` → `app.APIKeyActor`、`store.APIKeyRecord`/`DeletedAPIKey` → proto、Timestamp/optional/scope 三态 patch 映射 |
+| `api_key_handler_auth_test.go` | 离线：缺失/匿名 actor 全部 9 RPC → Unauthenticated；请求校验 → InvalidArgument；nil DB → 固定 Internal；受限 API key actor / 显式 scope 越权 → PermissionDenied |
+| `api_key_handler_pg_test.go` | 真实 PG：9 RPC 生命周期、workspace/admin 隔离、agent inbox key、真实 `authn.APIKeyVerifier` + `edge/authn/store` 端到端验证 |
+
+### 9.1 Proto 与 RPC ↔ app/store 映射
+
+`lobehub.v1.identity.ApiKeyService` 9 个 RPC 与基线 `apps/server/src/routers/lambda/apiKey.ts` 对应：
+
+| Proto RPC | 请求 | app 调用 / store | 响应 | 基线 procedure / model |
+| --- | --- | --- | --- | --- |
+| `CreateApiKey` | `{name, expires_at?, scopes[]}`；空 `scopes` = full access (SQL NULL) | `CreateAPIKey` → `APIKeyStore.Create` | `{api_key, key}`；`key` 为一次性明文 | `createApiKey` / `ApiKeyModel.createWithPlaintext` |
+| `CreateAgentInboxKey` | `{agent_id, expires_in_days?}` | `CreateAgentInboxKey` → `FindAgentForInboxKey` + `Create` | `{id, name, key, expires_at}` | `createAgentInboxKey` / `createAgentInboxKey` |
+| `GetApiKeys` | `{}` | `ListAPIKeys` → `List` | `{items: ApiKey[]}`（无明文/密文/哈希） | `getApiKeys` / `ApiKeyModel.query` |
+| `GetApiKey` | `{key}`（明文） | `GetAPIKeyByKey` → `FindByKey` | `{api_key}` 元数据；缺失/不可见/格式非法 → NotFound | `getApiKey` / `ApiKeyModel.findByKey` |
+| `GetApiKeyById` | `{id}` | `GetAPIKeyByID` → `FindByID` | `{api_key}` 元数据；缺失/不可见 → NotFound | `getApiKeyById` / `ApiKeyModel.findById` |
+| `UpdateApiKey` | `{id, value{name?, enabled?, expires_at?, scopes?}}` | `UpdateAPIKey` → `FindByID` + creator 校验 + `Update` | `{api_key}` 更新后元数据 | `updateApiKey` / `ApiKeyModel.update` |
+| `DeleteApiKey` | `{id}` | `DeleteAPIKey` → `Delete` | `{deleted}`；不存在/不可见 → `false` | `deleteApiKey` / `ApiKeyModel.delete` |
+| `DeleteAllApiKeys` | `{}` | `DeleteAllAPIKeys` → `DeleteAll`（mine） | `{items: DeletedApiKey[]}` = `{id,name,scopes,full_access}` | `deleteAllApiKeys` / `ApiKeyModel.deleteAll` |
+| `ValidateApiKey` | `{key}`（明文） | `ValidateAPIKey` → `ValidateKey` | `{valid}`（可见、enabled、未过期；格式非法/未知 → false） | `validateApiKey` / `ApiKeyModel.validateKey` |
+
+消息映射要点：
+
+- `ApiKey` 字段：`id/name/user_id/workspace_id?/enabled/scopes/full_access/expires_at/last_used_at/accessed_at/created_at/updated_at/creator?/is_mine`。`key` 与 `key_hash` 不属于任何响应消息类型。
+- `scopes` 是 repeated，无法表达 SQL NULL 与 `[]` 的差异：`full_access` 显式给出语义（NULL 或含 `*` 为 true）；受限空列表表现为空 repeated + `full_access=false`。
+- `workspace_id` / `creator` 使用 proto3 `optional` 保留 SQL NULL 与值的区别；`expires_at` / `last_used_at` 未设置即 SQL NULL；`accessed_at/created_at/updated_at` 为 `google.protobuf.Timestamp` 且校验 `CheckValid`。
+- `CreateApiKey` 空 `scopes` = 基线 `null/undefined` → SQL NULL full access；非空必须全部在 `API_KEY_SCOPES` 目录内，含 `*` 时归一化为 `['*', ...explicit scopes]`。
+- `UpdateApiKeyValue` 用 presence 表达 patch：`optional string name`、`optional bool enabled`、`ApiKeyTimestampPatch{optional Timestamp value}`（消息存在且 value 缺失 = 清 NULL）、`ApiKeyScopesPatch{repeated string values}`（消息存在且 values 空 = 清 NULL full access）；全部缺失 → InvalidArgument。
+- `CreateAgentInboxKey` 不经过 `API_KEY_SCOPES` 目录校验（`agent-inbox:<agentId>` 按基线为特殊 scope，`isValidApiKeyScope` 本身拒绝它）。
+
+### 9.2 Actor、scope 与错误约定
+
+- Handler 每个 RPC 先 `resolveActor(ctx)`：无 actor / anonymous / 无 UserID / 非法 principal → `Unauthenticated "authentication required"`（不调用 service）。actor 仅从 `kernel.ActorContextFrom(ctx)` 获取，请求体/请求头中的 `user_id`/`workspace_id`/`X-User-Id`/`X-Workspace-Id` 不参与身份与作用域。
+- `app.APIKeyService` 进一步校验：受限 API key actor 调用整个 `ApiKeyService` 被拒绝（`PermissionDenied "API keys cannot manage API keys"`）；full access API key actor 可通过，但创建/更新时不能授予自己未持有的 explicit scope（`device:operate`）→ `PermissionDenied`。session/OIDC/internal actor 不受 explicit scope 限制。
+- workspace owner/admin（活跃成员且 role owner/admin）通过 `store.HasWorkspaceAdminAccess` 获得同 workspace 全部 key 的可见/删除权；普通成员仅本人；编辑始终仅 key 创建者（workspace admin 编辑他人 key → `PermissionDenied "Only the API Key creator can edit this key"`）。
+- personal（actor WorkspaceID 为空）只操作 `workspace_id IS NULL` 的本人 key；workspace 只操作该 workspace；二者与跨 workspace 严格隔离，越权读/改按 `NotFound "API key not found"` 防探测。
+- 错误映射（`mapAppError` + `mapSessionStoreError` 共用基础映射，新增 `ErrorKindFailedPrecondition → CodeFailedPrecondition`）：
+
+| 条件 | Connect code | 消息 |
+| --- | --- | --- |
+| 无 actor / anonymous / app UNAUTHENTICATED | `Unauthenticated` | `"authentication required"` |
+| 缺 name/key/id/value、空 update value、非法 Timestamp、未知 scope、空 scope 字符串、名称空白/超长、空 id 等 | `InvalidArgument` | 具体安全校验消息（如 `"name is required"`、`"Unknown API key scope: ..."`） |
+| key/id 缺失、不在 actor 作用域、跨用户/跨 workspace/personal 越界 | `NotFound` | `"API key not found"`（inbox agent 为 `"Agent not found"`） |
+| 受限 API key actor、explicit scope 越权、非创建者编辑 | `PermissionDenied` | `"API keys cannot manage API keys"` / `"An API key cannot grant a scope it does not hold: ..."` / `"Only the API Key creator can edit this key"` |
+| 非 hosted External Agent 的 inbox key | `FailedPrecondition` | `"Only a hosted External Agent has an inbox"` |
+| context canceled / deadline exceeded | `Canceled` / `DeadlineExceeded` | `"request canceled"` / `"request deadline exceeded"`（`mapAppError` 先判 cause 链） |
+| nil DB、store/SQL 故障、加解密/配置错误、未知错误 | `Internal` | 固定 `"internal error"`（不携带 SQL、cause、key、hash 或 secret） |
+
+### 9.3 edge/authn 接线与未挂载点
+
+- **已具备并可测试的接口**：`internal/edge/authn` 现有 `APIKeyVerifier`（`Store`/`LastUsed`/`Workspace`/`Prefix`/`Clock` 可注入端口）、`TransportTRPC`（`X-API-Key`）与 `TransportOpenAPI`（`Authorization: Bearer`）、`Authenticator` 统一流水线、`edge/server` 的 authn 中间件（默认 `TransportTRPC`，将 `AuthOutcome.Actor` 通过 `kernel.WithActorContext` 注入）。
+- **scope 守卫**：新增 `authn.RequireAPIKeyScopes(scopes, required...)`、`(*APIKeyResult).RequireScopes(required...)`、`(*AuthOutcome).RequireAPIKeyScopes(required...)`（`apikey.go` + `apikey_scope_test.go`），供后续 edge 中间件在 `Verify`/`Authenticate` 成功后做多 scope 判定；`full access` 不隐含 explicit scope（`device:operate`），`x:write` 隐含 `x:read`。
+- **真实 PG 端到端**：`api_key_handler_pg_test.go` 的 `TestAPIKeyPGEdgeVerifierIntegration` 通过真实 `ApiKeyService` 创建/禁用/过期/撤销/workspace key，再用真实 `edge/authn/store.NewAPIKeyStore` + `NewWorkspaceAccess` + `authn.APIKeyVerifier` 经同一 `api_keys` 表验证：认证成功、last_used 回调、disabled/expired/revoked/unknown/malformed 拒绝、scope 允许/拒绝与显式 scope 拒绝、workspace header 绑定、活跃成员校验、OpenAPI bearer、route-handler 拒绝；`edge/authn/store` 既有 PG 测试继续覆盖 store 层同一矩阵。
+- **未挂载点（如实记录）**：
+  1. `ApiKeyService` handler 尚未加入 `internal/edge/server.New` 的默认路由（当前默认只挂 `ResourcePermissionService` 与 `LLMGenerationTracingService`）；可通过 `api.NewApiKeyHandler(db).Mount(mux)` 或 `Options.Services` 工厂挂载，后续装配任务需把 `ApiKeyHandler` 接入 `lobe-core` 路由并在请求前注入已验证 actor。
+  2. `cmd/lobe-core` / `internal/edge/app` 尚无生产 `ApiKeyHandler` 装配与 `db` 连接接线；本任务未修改 `edge/server` 默认行为。
+  3. OpenAPI `/api/v1` 边缘 HTTP 路由与 scope 中间件未在本切片挂载；`Authentication` 流水线已支持 OpenAPI bearer，但路由层调用 `RequireAPIKeyScopes` 的逐路径规则（`TRPC_NAMESPACE_API_KEY_RULES` / OpenAPI permission→scope 投影）留待边缘装配任务。
+  4. workspace 管理限制（`settings.apiKey.memberCreation=admins_only`）、审计日志、限流、`workspace` 级 API key 权益开关（当前基线与 edge 端口均为常量 true）尚未接入。
+
+### 9.4 真实 PG 测试
+
+复用 `main_test.go` 临时库（`lobe_native_identity_api_<pid>_<token>_main`，`migrate.Up`，结束 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`）：
+
+- `api_key_handler_auth_test.go`（离线，不依赖 DB）：9 RPC 的缺失/匿名 actor → Unauthenticated；12 类参数/时间戳/空 patch 校验 → InvalidArgument；nil DB 全部 → 固定 `Internal "internal error"`；受限 API key actor 与 full access API key 显式 scope 越权 → PermissionDenied。
+- `api_key_handler_pg_test.go`（真实 PG17，不 skip）：
+  - `TestAPIKeyPGPersonalLifecycleAndIsolation`：创建（full/受限/归一化 scopes/一次性明文、DB 密文与 HMAC、creator、时间戳）、列表排序与 protojson 不泄漏明文/密文/哈希、GetApiKey/ById、NotFound、Validate active/expired、Update（改名/禁用/清过期/换 scope/清 scope/patch 空/缺失）、跨用户读改删与校验隔离、Delete/DeleteAll 仅删本人、full access API key actor 管理与 explicit scope 越权拒绝。
+  - `TestAPIKeyPGWorkspaceAdminAndInboxKey`：workspace 成员仅本人、admin 见全部、creator-only 编辑拒绝、personal/workspace/跨 workspace 隔离、admin DeleteAll mine-only、agent inbox key（个人/workspace 作用域、name、scope、默认 30 天、1/365 clamp、非 inbox FailedPrecondition、跨用户/跨 workspace NotFound）。
+  - `TestAPIKeyPGEdgeVerifierIntegration`：`ApiKeyService` 签发/禁用/过期/撤销/workspace key → 真实 `authn.APIKeyVerifier` + `authn/store` 全链路成功/失败/过期/禁用/撤销/scope 拒绝/workspace header 与成员校验/OpenAPI/route-handler 拒绝。
+
+运行：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/identity/... ./internal/edge/authn/...
+go vet ./internal/domain/identity/... ./internal/edge/authn/...
+golangci-lint run ./internal/domain/identity/... ./internal/edge/authn/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

@@ -10,6 +10,7 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		api_keys,
 		chat_groups_agents,
 		agent_share_grants,
 		agent_shares,

@@ -66,6 +66,18 @@ func mapWorkspaceStoreError(err error) error {
 		return newConnectError(connect.CodeAlreadyExists, "workspace already has an active owner")
 	case errors.Is(err, store.ErrTeamIdentifierConflict):
 		return newConnectError(connect.CodeAlreadyExists, "team identifier already exists")
+	case errors.Is(err, store.ErrTeamIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace team id already exists")
+	case errors.Is(err, store.ErrTeamMemberConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace team member already exists")
+	case errors.Is(err, store.ErrInvitationIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace invitation id already exists")
+	case errors.Is(err, store.ErrInvitationTokenConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace invitation token already exists")
+	case errors.Is(err, store.ErrUserSettingsIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace user settings id already exists")
+	case errors.Is(err, store.ErrUserSettingsConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace user settings already exist")
 	case errors.Is(err, store.ErrConflict):
 		return newConnectError(connect.CodeAlreadyExists, "resource already exists")
 	case errors.Is(err, store.ErrReferenceViolation):
@@ -79,6 +91,12 @@ func mapWorkspaceStoreError(err error) error {
 	case errors.Is(err, store.ErrOwnerCannotBeDemoted):
 		return newConnectError(connect.CodeFailedPrecondition,
 			"primary owner role changes only through ownership transfer")
+	case errors.Is(err, store.ErrInvitationNotPending):
+		return newConnectError(connect.CodeFailedPrecondition, "workspace invitation is not pending")
+	case errors.Is(err, store.ErrInvitationExpired):
+		return newConnectError(connect.CodeFailedPrecondition, "workspace invitation has expired")
+	case errors.Is(err, store.ErrInvalidInvitationStatus):
+		return invalidArgument("invalid workspace invitation status")
 	case errors.Is(err, store.ErrNotFound):
 		return notFoundError("resource not found")
 	case errors.Is(err, store.ErrPermissionDenied):

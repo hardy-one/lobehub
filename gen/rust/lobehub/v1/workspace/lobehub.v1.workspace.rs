@@ -318,6 +318,461 @@ pub struct PurgeWorkspaceMemberResponse {
     #[prost(bool, tag="1")]
     pub purged: bool,
 }
+/// WorkspaceTeam mirrors one public.workspace_teams row returned by
+/// WorkspaceTeamModel/WorkspaceTeamStore. Nullable columns use proto3 optional.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceTeam {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub created_by: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// WorkspaceTeamSummary is the list view of a team with its membership count.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceTeamSummary {
+    #[prost(message, optional, tag="1")]
+    pub team: ::core::option::Option<WorkspaceTeam>,
+    #[prost(int64, tag="2")]
+    pub member_count: i64,
+}
+/// WorkspaceTeamMember mirrors one public.workspace_team_members row. The id is
+/// the schema's UUID surrogate key; role mirrors the reserved role column.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceTeamMember {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(enumeration="WorkspaceMemberRole", tag="5")]
+    pub role: i32,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkspaceTeamsRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkspaceTeamsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceTeamSummary>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkspaceTeamRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkspaceTeamResponse {
+    #[prost(message, optional, tag="1")]
+    pub team: ::core::option::Option<WorkspaceTeam>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceTeamRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    /// Filtered to active workspace members; blank, duplicate and inactive ids
+    /// are ignored.
+    #[prost(string, repeated, tag="6")]
+    pub member_user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceTeamResponse {
+    #[prost(message, optional, tag="1")]
+    pub team: ::core::option::Option<WorkspaceTeam>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceTeamRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    /// Absent leaves the field unchanged; an empty value is rejected.
+    #[prost(string, optional, tag="3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    /// Absent leaves the field unchanged; an empty value is rejected.
+    #[prost(string, optional, tag="4")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    /// Absent leaves the field unchanged; present without value clears to NULL.
+    #[prost(message, optional, tag="5")]
+    pub description: ::core::option::Option<NullableString>,
+    /// Absent leaves the field unchanged; present without value clears to NULL.
+    #[prost(message, optional, tag="6")]
+    pub avatar: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceTeamResponse {
+    #[prost(message, optional, tag="1")]
+    pub team: ::core::option::Option<WorkspaceTeam>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkspaceTeamRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkspaceTeamResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckWorkspaceTeamIdentifierAvailableRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    /// Optional team id excluded from the check, for update flows.
+    #[prost(string, tag="3")]
+    pub exclude_team_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckWorkspaceTeamIdentifierAvailableResponse {
+    #[prost(bool, tag="1")]
+    pub available: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkspaceTeamMembersRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkspaceTeamMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceTeamMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkspaceTeamMemberRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkspaceTeamMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<WorkspaceTeamMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddWorkspaceTeamMembersRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="3")]
+    pub user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddWorkspaceTeamMembersResponse {
+    #[prost(string, repeated, tag="1")]
+    pub added_user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveWorkspaceTeamMemberRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveWorkspaceTeamMemberResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceTeamMemberRoleRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    /// Must be ADMIN, MEMBER or VIEWER.
+    #[prost(enumeration="WorkspaceMemberRole", tag="4")]
+    pub role: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceTeamMemberRoleResponse {
+    #[prost(bool, tag="1")]
+    pub updated: bool,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub team_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+}
+/// WorkspaceUserSettings mirrors one public.workspace_user_settings row.
+/// Preference is decoded into Struct.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkspaceUserSettings {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub preference: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkspaceUserPreferenceRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetWorkspaceUserPreferenceResponse {
+    /// Always present; an empty Struct when no row has been saved yet.
+    #[prost(message, optional, tag="1")]
+    pub preference: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertWorkspaceUserPreferenceRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    /// Absent or empty stores the default '{}'.
+    #[prost(message, optional, tag="2")]
+    pub preference: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertWorkspaceUserPreferenceResponse {
+    #[prost(message, optional, tag="1")]
+    pub settings: ::core::option::Option<WorkspaceUserSettings>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateWorkspaceUserPreferenceRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    /// Patch merged using the baseline preference merge rules.
+    #[prost(message, optional, tag="2")]
+    pub patch: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateWorkspaceUserPreferenceResponse {
+    #[prost(message, optional, tag="1")]
+    pub settings: ::core::option::Option<WorkspaceUserSettings>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkspaceUserSettingsRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkspaceUserSettingsResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// WorkspaceInvitation mirrors one public.workspace_invitations row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceInvitation {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub inviter_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="WorkspaceMemberRole", tag="5")]
+    pub role: i32,
+    #[prost(string, tag="6")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(enumeration="WorkspaceInvitationStatus", tag="7")]
+    pub status: i32,
+    #[prost(bool, tag="8")]
+    pub reusable: bool,
+    #[prost(message, optional, tag="9")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceInvitationRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+    #[prost(enumeration="WorkspaceMemberRole", tag="3")]
+    pub role: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceInvitationResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceLinkInvitationRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    /// Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+    #[prost(enumeration="WorkspaceMemberRole", tag="2")]
+    pub role: i32,
+    /// Absent means the link never expires.
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateWorkspaceLinkInvitationResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FindWorkspaceInvitationByTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FindWorkspaceInvitationByTokenResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkspacePendingInvitationsRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkspacePendingInvitationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkspaceLinkInvitationsRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkspaceLinkInvitationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountWorkspaceLinkInvitationsRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountWorkspaceLinkInvitationsResponse {
+    #[prost(int64, tag="1")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeWorkspaceInvitationRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeWorkspaceInvitationResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeWorkspaceLinkInvitationRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeWorkspaceLinkInvitationResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceInvitationStatusRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    /// Must be ACCEPTED, EXPIRED or REVOKED.
+    #[prost(enumeration="WorkspaceInvitationStatus", tag="3")]
+    pub status: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkspaceInvitationStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcceptWorkspaceInvitationRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcceptWorkspaceInvitationResponse {
+    #[prost(message, optional, tag="1")]
+    pub invitation: ::core::option::Option<WorkspaceInvitation>,
+}
 /// WorkspaceMemberRole mirrors the built-in workspace_members.role values
 /// (`owner` | `admin` | `member` | `viewer`). The owner role changes only
 /// through TransferWorkspaceOwnership.
@@ -352,6 +807,42 @@ impl WorkspaceMemberRole {
             "WORKSPACE_MEMBER_ROLE_ADMIN" => Some(Self::Admin),
             "WORKSPACE_MEMBER_ROLE_MEMBER" => Some(Self::Member),
             "WORKSPACE_MEMBER_ROLE_VIEWER" => Some(Self::Viewer),
+            _ => None,
+        }
+    }
+}
+/// WorkspaceInvitationStatus mirrors workspace_invitations.status values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum WorkspaceInvitationStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Accepted = 2,
+    Expired = 3,
+    Revoked = 4,
+}
+impl WorkspaceInvitationStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "WORKSPACE_INVITATION_STATUS_UNSPECIFIED",
+            Self::Pending => "WORKSPACE_INVITATION_STATUS_PENDING",
+            Self::Accepted => "WORKSPACE_INVITATION_STATUS_ACCEPTED",
+            Self::Expired => "WORKSPACE_INVITATION_STATUS_EXPIRED",
+            Self::Revoked => "WORKSPACE_INVITATION_STATUS_REVOKED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "WORKSPACE_INVITATION_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "WORKSPACE_INVITATION_STATUS_PENDING" => Some(Self::Pending),
+            "WORKSPACE_INVITATION_STATUS_ACCEPTED" => Some(Self::Accepted),
+            "WORKSPACE_INVITATION_STATUS_EXPIRED" => Some(Self::Expired),
+            "WORKSPACE_INVITATION_STATUS_REVOKED" => Some(Self::Revoked),
             _ => None,
         }
     }

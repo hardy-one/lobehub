@@ -1,7 +1,8 @@
 // Package store implements the PostgreSQL-backed ports declared by
-// internal/edge/authn. It currently provides the scoped API key lookup store
-// and its last_used_at updater; session, ticket, OIDC and workspace access
-// stores are deliberately left for later tasks (see README.md).
+// internal/edge/authn. It currently provides the scoped API key lookup store,
+// its last_used_at updater, and the workspace membership/entitlement access
+// port; session, ticket and OIDC stores are deliberately left for later tasks
+// (see README.md).
 //
 // All queries are parameterized and this package never logs or embeds plaintext
 // API keys, hash secrets or computed key hashes in errors.

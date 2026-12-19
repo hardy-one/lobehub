@@ -1,9 +1,10 @@
-# edge/authn/store — APIKeyStore + LastUsedUpdater（L4A-3）
+# edge/authn/store — APIKeyStore + LastUsedUpdater + WorkspaceAccess（L4A-3 / L4A-4）
 
-本目录是 `internal/edge/authn` 的第一个真实 PostgreSQL 存储实现：从 `public.api_keys`
-读取 scoped API Key 校验所需的记录（`authn.APIKeyStore`），并向 `last_used_at` 写入
-最近使用时间（`authn.LastUsedUpdater`）。只实现这两个端口；`SessionStore`、`TicketStore`、
-`WorkspaceAccessPort`、OIDC verifier 以及 edge server / `main` 装配均留给后续任务（见 §8）。
+本目录是 `internal/edge/authn` 的真实 PostgreSQL 存储实现：从 `public.api_keys`
+读取 scoped API Key 校验所需的记录（`authn.APIKeyStore`），向 `last_used_at` 写入
+最近使用时间（`authn.LastUsedUpdater`），并实现 workspace 成员活跃状态与 API Key 权益端口
+（`authn.WorkspaceAccessPort`）。`SessionStore`、`TicketStore`、OIDC verifier 以及
+edge server / `main` 装配仍留给后续任务（见 §8）。
 
 基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（branch `next`，LOBE-608 冻结
 commit `5270b46b30a`），下文行号即该 commit。核心校验/作用域逻辑仍在 `internal/edge/authn`，
@@ -49,6 +50,25 @@ func (s *APIKeyStore) UpdateLastUsed(ctx context.Context, apiKeyID string) error
 var _ authn.APIKeyStore     = (*APIKeyStore)(nil)
 var _ authn.LastUsedUpdater = (*APIKeyStore)(nil)
 ```
+
+WorkspaceAccess（L4A-4，详见 §10）：
+
+```go
+var ErrNilWorkspaceAccess = errors.New("authn/store: nil workspace access store")
+
+type WorkspaceAccess struct{} // 不可变，可并发使用
+
+func NewWorkspaceAccess(db *sql.DB) (*WorkspaceAccess, error)
+
+func (w *WorkspaceAccess) HasActiveWorkspaceMembership(ctx context.Context, userID, workspaceID string) (bool, error)
+func (w *WorkspaceAccess) CanUseWorkspaceAPIKeys(ctx context.Context, workspaceID string) (bool, error)
+
+// 编译期断言
+var _ authn.WorkspaceAccessPort = (*WorkspaceAccess)(nil)
+```
+
+构造校验：`NewWorkspaceAccess(nil)` 返回 `ErrNilDB`；nil receiver 调用
+`HasActiveWorkspaceMembership` 返回 `ErrNilWorkspaceAccess`。无额外选项。
 
 选项与构造校验：
 
@@ -236,20 +256,21 @@ UPDATE api_keys SET last_used_at = $2 WHERE id = $1
 
 ## 7. 依赖边界
 
-- 非测试代码只 import 标准库、`database/sql` 与 `internal/edge/authn`；不 import 任何
-  domain app/api/store、Redis、HTTP server 或 edge 其它包，不联网、不写日志。
+- 非测试代码只 import 标准库、`database/sql` 与 `internal/edge/authn`（`APIKeyStore` 与
+  `WorkspaceAccess` 相同）；不 import 任何 domain app/api/store、Redis、HTTP server 或 edge
+  其它包，不联网、不写日志。
 - 测试代码额外 import `github.com/jackc/pgx/v5`（PG 驱动/测试）与本仓库
   `internal/platform/postgres/migrate`（套用真实 Goose 迁移）。
 - depguard 规则（`.golangci.yml`）未新增例外；`golangci-lint run ./internal/edge/...` 通过。
 
 ## 8. 未实现 / 后续任务
 
-本任务只交付 `APIKeyStore` 与 `LastUsedUpdater`；以下依赖明确留待后续任务，不在本包中：
+本包已交付 `APIKeyStore`、`LastUsedUpdater` 与 `WorkspaceAccess`；以下依赖明确留待后续任务，
+不在本包中：
 
 - `SessionStore`（better-auth session / cookie 会话读取与用户状态）
 - `TicketStore`（异步路由/设备等 ticket 的存储或 Redis 删除语义）
 - OIDC verifier 的持久化/JWKS 用户状态（`authn.OIDCVerifier` 仍由调用方注入）
-- `WorkspaceAccessPort`（workspace 成员活跃状态与 API Key 权益查询；verifier 仍需调用方注入实现）
 - API Key 签发与管理读写（`create`/`update`/`delete`/`query`、KeyVaults 加解密、
   `hashApiKey` 签发时计算与明文一次性展示）
 - `main` / `cmd/lobe-core` / edge server 装配与接线（当前无生产调用方；`NewAPIKeyStore`
@@ -268,3 +289,107 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## 10. WorkspaceAccess（L4A-4）
+
+### 10.1 API 与构造
+
+`WorkspaceAccess` 实现 `authn.WorkspaceAccessPort`，只持有调用方传入的 `*sql.DB`，
+构造后不可变、可并发使用：
+
+- `NewWorkspaceAccess(db *sql.DB) (*WorkspaceAccess, error)`：`db == nil` 返回 `ErrNilDB`。
+- `HasActiveWorkspaceMembership(ctx, userID, workspaceID)`：返回 `(bool, error)`；参数顺序严格遵守
+  authn 接口 `(userID, workspaceID)`（与 `internal/platform/postgres` 的
+  `(workspaceID, userID)` 相反，本包不调用该 helper，避免参数颠倒）。
+- `CanUseWorkspaceAPIKeys(ctx, workspaceID)`：返回 `(true, nil)`，不访问数据库。
+- `ErrNilWorkspaceAccess`：nil receiver 调用 `HasActiveWorkspaceMembership` 时返回。
+
+### 10.2 基线语义对照
+
+| 本实现行为 | 基线来源 |
+| --- | --- |
+| 成员检查 = 活跃 `workspace_members` 行（`deleted_at IS NULL`）且 `workspaces` 存在；按 `(user_id, workspace_id)` 精确匹配，不检查 role | `packages/database/src/models/workspace.ts:68-73`（`getActiveWorkspaceMembershipRole` 以 `innerJoin(workspaces)` + `isNull(workspaceMembers.deletedAt)` 查询）；`hasActiveWorkspaceMembership` 在同文件 `:95-99` 由其非 null 推出 |
+| OpenAPI workspace 绑定同样先查 `workspaces` 存在，再取 `workspace_members` 且 `isNull(deletedAt)` | `packages/openapi/src/middleware/workspace.ts:90-118` |
+| API Key 校验顺序：先 workspace 归属/header 绑定检查，再 `hasActiveWorkspaceMembership`，再 `canUseWorkspaceApiKeys` | `packages/trpc/src/lambda/context.ts:298-345`；`packages/openapi/src/middleware/workspace.ts:124-128` |
+| `canUseWorkspaceApiKeys(_workspaceId)` 是常量 `async => true`（无持久化开关、无 DB 访问） | `packages/business-server/src/workspaceApiKey.ts:1` |
+| verifier 的 workspace 绑定/成员/权益/作用域/actor 构建不由本包复制，仍由 `internal/edge/authn/apikey.go` 负责 | `internal/edge/authn/apikey.go:264-350` |
+
+说明：基线 tRPC 的 `hasActiveWorkspaceMembership` 走
+`getActiveWorkspaceMembershipRole`，其 SQL 显式 `INNER JOIN workspaces`，因此 membership 行必须
+对应存在的 workspace 才算活跃；本实现保留该 join。`CanUseWorkspaceAPIKeys` 当前严格保留常量
+`true` 语义（即使空 workspace、不存在 workspace、已取消 context 也返回 true），方法保留在端口上，
+未来接入按 workspace 的套餐/开关时只需替换该方法实现，不改 verifier。
+
+### 10.3 SQL / 表 / join 规则
+
+```sql
+SELECT EXISTS (
+    SELECT 1
+    FROM workspace_members AS wm
+    INNER JOIN workspaces AS w ON w.id = wm.workspace_id
+    WHERE wm.user_id = $1
+      AND wm.workspace_id = $2
+      AND wm.deleted_at IS NULL
+)
+```
+
+- 绑定参数顺序固定为 `$1 = userID`、`$2 = workspaceID`；只使用参数化占位符，不拼接任何输入。
+- 表与列：`workspace_members(workspace_id text NOT NULL, user_id text NOT NULL, deleted_at timestamptz)`、
+  `workspaces(id text PK)`，对应 `db/schema.sql:6006-6031` 与 `db/schema.sql:8406-8411`。
+- 空串或只含空白（`strings.TrimSpace`）的 `userID`/`workspaceID` 直接返回 `(false, nil)`，不查库；
+  非空参数**不 trim**，按原始值绑定（与基线 `eq` 精确匹配一致）。没有 SQL 注入面，异常 ID 只会
+  作为参数值参与比较。
+- 查询只用 `QueryRowContext`；context cancel/deadline 传播为 `context.Canceled` /
+  `context.DeadlineExceeded`（`errors.Is` 可判定）。查询/扫描错误包装为
+  `authn/store: query active workspace membership: %w`，不包含 DSN、ID 参数或连接串。
+- `CanUseWorkspaceAPIKeys` 不执行 SQL、不读取 `WorkspaceAccess.db`。
+
+### 10.4 Verifier 集成行为与错误表
+
+`authn.APIKeyVerifier.Verify` 对 workspace-bound key（`api_keys.workspace_id` 非空）的调用顺序
+（`internal/edge/authn/apikey.go`）：
+
+| 顺序 | 检查 | 本包参与 | 结果/错误 |
+| --- | --- | --- | --- |
+| 1 | key 格式（默认/自定义 prefix） | 否 | 非法格式 → `ErrInvalidCredential` |
+| 2 | `APIKeyStore.FindByKey`（真实 PG） | 否 | 未找到 → `ErrInvalidCredential`；查询错误也归一为 `ErrInvalidCredential` |
+| 3 | `enabled` / `expires_at` | 否 | disabled → `ErrInvalidCredential`；expired → `ErrExpired` |
+| 4 | agent-inbox scope 路径限制 | 否 | 越界 → `ErrForbidden` |
+| 5 | workspace header 绑定（personal key 不可带 header；workspace key 不可跨 header workspace） | 否 | `ErrForbidden`，不会调用 WorkspaceAccess |
+| 6 | `HasActiveWorkspaceMembership(ctx, record.UserID, keyWorkspace)` | 是（PG EXISTS） | false 或错误 → `ErrForbidden` |
+| 7 | `CanUseWorkspaceAPIKeys(ctx, keyWorkspace)` | 是（常量 true） | 当前恒为 true；未来 false/错误 → `ErrForbidden` |
+| 8 | last-used 异步回调 + `kernel.NewAPIKeyPrincipal` / `NewActor` | 否（`LastUsedUpdater` 由 688 store 实现） | 成功才触发异步 `UpdateLastUsed` |
+
+测试中真实 `APIKeyStore` + 真实 `WorkspaceAccess` + `authn.APIKeyVerifier` + 捕获
+`LastUsedUpdater` fake 共同验证：personal key、workspace key（活跃成员/无成员/软删/跨 workspace/
+header 不匹配/无 header）、scopes 传递、disabled/expired 拦截、`CanUseWorkspaceAPIKeys` true
+路径、拒绝场景不触发 last-used。
+
+### 10.5 测试矩阵
+
+无 skip；离线单元（`workspace_access_test.go`）+ 真实 PostgreSQL 17（`workspace_access_pg_test.go`，
+复用 688 的 `TestMain` 临时库/migrate/fixture，退出 `DROP DATABASE ... WITH (FORCE)`）：
+
+- 单元：`NewWorkspaceAccess(nil)` → `ErrNilDB`；参数化 SQL 片段与绑定参数顺序（`$1=userID`,
+  `$2=workspaceID`）；true/false 映射；空/空白参数不查库；注入形状 ID 仅作绑定参数；DB 错误
+  `%w` 包装且不泄漏 ID；canceled/deadline 传播；nil receiver；`CanUseWorkspaceAPIKeys` 对空串/
+  缺失 workspace/已取消 context 恒 true 且零查询；零值 receiver 恒 true。
+- PG 成员矩阵：活跃成员、软删（`deleted_at` 非 NULL）、缺失成员、跨 workspace、不存在
+  workspace、workspace 被删除级联后 false、多成员、软删恢复为活跃、参数顺序互换返回 false、
+  注入形状 ID 不影响数据或表、canceled/deadline。
+- PG 权益：`CanUseWorkspaceAPIKeys` 对存在/不存在/空/空白/注入 workspace 与取消 context 恒
+  `(true, nil)`。
+- PG 错误脱敏：关闭的独立 `*sql.DB` 查询返回包装错误，断言不含 DSN/`postgres://`/bind ID。
+- PG 并发与连接池：8 goroutine × 25 轮成员/权益并发查询，随后 100 轮重复查询，断言
+  `InUse == 0` 且 `OpenConnections <= 8`。
+- PG Verifier E2E：`TestAPIKeyVerifierWorkspaceAccessE2EPG` 覆盖 §10.4 顺序表与错误语义，
+  并用记录型 wrapper 断言调用序列 `membership,entitlement`（personal/disabled/expired/header
+  不匹配为 0 次调用，成员失败只调用 membership 且无 last-used）。
+
+### 10.6 未实现（本包后续）
+
+- `SessionStore`、`TicketStore`、OIDC verifier 持久化/JWKS 用户状态
+- edge server / `cmd/lobe-core` / `main` 装配与注入（目前由后续装配层显式构造
+  `NewAPIKeyStore` 与 `NewWorkspaceAccess` 并注入 `authn.APIKeyVerifier`）
+- 按 workspace 的真实 API Key 权益/套餐开关（当前严格保持基线常量 true）
+- API Key 签发/管理读写与 ConnectRPC 变更

@@ -3,15 +3,235 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { CountAgentsRequest, CountAgentsResponse, CreateAgentAccountRequest, CreateAgentAccountResponse, CreateAgentRequest, CreateAgentResponse, DeleteAgentRequest, DeleteAgentResponse, GetAgentAccountRequest, GetAgentAccountResponse, GetAgentRequest, GetAgentResponse, ListAgentAccountsRequest, ListAgentAccountsResponse, ListAgentsRequest, ListAgentsResponse, ResolveAgentIdBySlugRequest, ResolveAgentIdBySlugResponse, RestoreAgentRequest, RestoreAgentResponse, RevokeAgentAccountRequest, RevokeAgentAccountResponse, SetAgentAccountCredentialRequest, SetAgentAccountCredentialResponse, SetAgentVisibilityRequest, SetAgentVisibilityResponse, UpdateAgentAccountRequest, UpdateAgentAccountResponse, UpdateAgentRequest, UpdateAgentResponse, UpdateAgentSlugRequest, UpdateAgentSlugResponse } from "./agent_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * AgentService is the top-level ConnectRPC contract for the agent bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * AgentService exposes the Agent and AgentAccount persistence surface backed
+ * by public.agents and public.agent_accounts. Every RPC derives the acting
+ * user and workspace scope exclusively from the verified kernel.ActorContext
+ * injected by the edge authn layer; request messages never carry a caller
+ * user id.
+ *
+ * Personal-mode calls are scoped to the caller's personal rows
+ * (workspace_id IS NULL). Workspace-mode calls are scoped to the actor's
+ * verified workspace, require an active workspace membership, and expose
+ * public rows plus the caller's own private rows. AgentAccount reads and
+ * writes additionally apply the owning agent's visibility and edit rules so
+ * an account never outlives the visibility of the agent that owns it.
  *
  * @generated from service lobehub.v1.agent.AgentService
  */
 export const AgentService = {
   typeName: "lobehub.v1.agent.AgentService",
   methods: {
+    /**
+     * Creates an agent in the acting user's personal or workspace scope
+     * (baseline AgentModel.create). The server generates the agent id and,
+     * when slug is omitted or reserved, a random slug.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.CreateAgent
+     */
+    createAgent: {
+      name: "CreateAgent",
+      I: CreateAgentRequest,
+      O: CreateAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one live agent by id in the caller's scope (baseline
+     * AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+     * hidden rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.GetAgent
+     */
+    getAgent: {
+      name: "GetAgent",
+      I: GetAgentRequest,
+      O: GetAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves a user-facing slug to its agent id scoped to the caller
+     * (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+     * both return found=false so the call cannot probe other scopes.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.ResolveAgentIdBySlug
+     */
+    resolveAgentIdBySlug: {
+      name: "ResolveAgentIdBySlug",
+      I: ResolveAgentIdBySlugRequest,
+      O: ResolveAgentIdBySlugResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists live agents in the caller's scope with optional keyword, tag,
+     * inbox and virtual filters plus limit/offset pagination (baseline
+     * AgentModel.queryAgents). The response carries the matching total.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.ListAgents
+     */
+    listAgents: {
+      name: "ListAgents",
+      I: ListAgentsRequest,
+      O: ListAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Counts live agents matching the same filters as ListAgents (baseline
+     * AgentModel.countAgents).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.CountAgents
+     */
+    countAgents: {
+      name: "CountAgents",
+      I: CountAgentsRequest,
+      O: CountAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Patches mutable agent configuration fields (baseline
+     * AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+     * replaced rather than deep-merged). Identity, scope, slug, visibility and
+     * soft-delete fields are immutable here.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.UpdateAgent
+     */
+    updateAgent: {
+      name: "UpdateAgent",
+      I: UpdateAgentRequest,
+      O: UpdateAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+     * builtin, reserved and taken targets return success=false with a reason.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.UpdateAgentSlug
+     */
+    updateAgentSlug: {
+      name: "UpdateAgentSlug",
+      I: UpdateAgentSlugRequest,
+      O: UpdateAgentSlugResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Publishes a private workspace agent or pulls a public one back to private
+     * (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+     * and the creator's ownership are required; builtin slugs cannot change.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.SetAgentVisibility
+     */
+    setAgentVisibility: {
+      name: "SetAgentVisibility",
+      I: SetAgentVisibilityRequest,
+      O: SetAgentVisibilityResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves a live agent to the recycle bin by stamping deleted_at and
+     * is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+     * deleted. Cascade to sessions/topics/messages is out of scope.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.DeleteAgent
+     */
+    deleteAgent: {
+      name: "DeleteAgent",
+      I: DeleteAgentRequest,
+      O: DeleteAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+     * AgentModel.restore).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.RestoreAgent
+     */
+    restoreAgent: {
+      name: "RestoreAgent",
+      I: RestoreAgentRequest,
+      O: RestoreAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Mounts an existing agent account handle (mail / wallet / service) in the
+     * caller's scope (baseline AgentAccountService.create). The account starts
+     * active; credentials enter only through SetAgentAccountCredential.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.CreateAgentAccount
+     */
+    createAgentAccount: {
+      name: "CreateAgentAccount",
+      I: CreateAgentAccountRequest,
+      O: CreateAgentAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one agent account by uuid scoped by account ownership and the
+     * owning agent's visibility (baseline AgentAccountModel.findById). The
+     * response never carries credentials, only has_credential.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.GetAgentAccount
+     */
+    getAgentAccount: {
+      name: "GetAgentAccount",
+      I: GetAgentAccountRequest,
+      O: GetAgentAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists agent accounts in the caller's scope with optional agent, kind,
+     * provider and live-only filters plus limit/offset pagination (baseline
+     * AgentAccountModel.query).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.ListAgentAccounts
+     */
+    listAgentAccounts: {
+      name: "ListAgentAccounts",
+      I: ListAgentAccountsRequest,
+      O: ListAgentAccountsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Patches non-secret account fields: display_name, capabilities, metadata
+     * and settings (baseline AgentAccountModel.update). Status and credentials
+     * are deliberately not patchable here.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.UpdateAgentAccount
+     */
+    updateAgentAccount: {
+      name: "UpdateAgentAccount",
+      I: UpdateAgentAccountRequest,
+      O: UpdateAgentAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Installs or rotates an account's credentials through the wired keyvault
+     * cipher and stamps credential_hint.rotated_at (baseline
+     * AgentAccountModel.setCredential). Credentials are write-only; responses
+     * report only has_credential and the non-secret hint.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.SetAgentAccountCredential
+     */
+    setAgentAccountCredential: {
+      name: "SetAgentAccountCredential",
+      I: SetAgentAccountCredentialRequest,
+      O: SetAgentAccountCredentialResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Revokes an agent account: status becomes revoked, revoked_at is stamped,
+     * and credentials are purged by default (baseline AgentAccountModel.revoke).
+     * Revoked rows release their partial unique routing key for reuse.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.RevokeAgentAccount
+     */
+    revokeAgentAccount: {
+      name: "RevokeAgentAccount",
+      I: RevokeAgentAccountRequest,
+      O: RevokeAgentAccountResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

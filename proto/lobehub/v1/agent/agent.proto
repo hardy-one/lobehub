@@ -2,8 +2,499 @@ syntax = "proto3";
 
 package lobehub.v1.agent;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1";
 
-// AgentService is the top-level ConnectRPC contract for the agent bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service AgentService {}
+// AgentService exposes the Agent and AgentAccount persistence surface backed
+// by public.agents and public.agent_accounts. Every RPC derives the acting
+// user and workspace scope exclusively from the verified kernel.ActorContext
+// injected by the edge authn layer; request messages never carry a caller
+// user id.
+//
+// Personal-mode calls are scoped to the caller's personal rows
+// (workspace_id IS NULL). Workspace-mode calls are scoped to the actor's
+// verified workspace, require an active workspace membership, and expose
+// public rows plus the caller's own private rows. AgentAccount reads and
+// writes additionally apply the owning agent's visibility and edit rules so
+// an account never outlives the visibility of the agent that owns it.
+service AgentService {
+  // Creates an agent in the acting user's personal or workspace scope
+  // (baseline AgentModel.create). The server generates the agent id and,
+  // when slug is omitted or reserved, a random slug.
+  rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse);
+
+  // Returns one live agent by id in the caller's scope (baseline
+  // AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+  // hidden rows return NotFound.
+  rpc GetAgent(GetAgentRequest) returns (GetAgentResponse);
+
+  // Resolves a user-facing slug to its agent id scoped to the caller
+  // (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+  // both return found=false so the call cannot probe other scopes.
+  rpc ResolveAgentIdBySlug(ResolveAgentIdBySlugRequest) returns (ResolveAgentIdBySlugResponse);
+
+  // Lists live agents in the caller's scope with optional keyword, tag,
+  // inbox and virtual filters plus limit/offset pagination (baseline
+  // AgentModel.queryAgents). The response carries the matching total.
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+
+  // Counts live agents matching the same filters as ListAgents (baseline
+  // AgentModel.countAgents).
+  rpc CountAgents(CountAgentsRequest) returns (CountAgentsResponse);
+
+  // Patches mutable agent configuration fields (baseline
+  // AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+  // replaced rather than deep-merged). Identity, scope, slug, visibility and
+  // soft-delete fields are immutable here.
+  rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
+
+  // Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+  // builtin, reserved and taken targets return success=false with a reason.
+  rpc UpdateAgentSlug(UpdateAgentSlugRequest) returns (UpdateAgentSlugResponse);
+
+  // Publishes a private workspace agent or pulls a public one back to private
+  // (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+  // and the creator's ownership are required; builtin slugs cannot change.
+  rpc SetAgentVisibility(SetAgentVisibilityRequest) returns (SetAgentVisibilityResponse);
+
+  // Moves a live agent to the recycle bin by stamping deleted_at and
+  // is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+  // deleted. Cascade to sessions/topics/messages is out of scope.
+  rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
+
+  // Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+  // AgentModel.restore).
+  rpc RestoreAgent(RestoreAgentRequest) returns (RestoreAgentResponse);
+
+  // Mounts an existing agent account handle (mail / wallet / service) in the
+  // caller's scope (baseline AgentAccountService.create). The account starts
+  // active; credentials enter only through SetAgentAccountCredential.
+  rpc CreateAgentAccount(CreateAgentAccountRequest) returns (CreateAgentAccountResponse);
+
+  // Returns one agent account by uuid scoped by account ownership and the
+  // owning agent's visibility (baseline AgentAccountModel.findById). The
+  // response never carries credentials, only has_credential.
+  rpc GetAgentAccount(GetAgentAccountRequest) returns (GetAgentAccountResponse);
+
+  // Lists agent accounts in the caller's scope with optional agent, kind,
+  // provider and live-only filters plus limit/offset pagination (baseline
+  // AgentAccountModel.query).
+  rpc ListAgentAccounts(ListAgentAccountsRequest) returns (ListAgentAccountsResponse);
+
+  // Patches non-secret account fields: display_name, capabilities, metadata
+  // and settings (baseline AgentAccountModel.update). Status and credentials
+  // are deliberately not patchable here.
+  rpc UpdateAgentAccount(UpdateAgentAccountRequest) returns (UpdateAgentAccountResponse);
+
+  // Installs or rotates an account's credentials through the wired keyvault
+  // cipher and stamps credential_hint.rotated_at (baseline
+  // AgentAccountModel.setCredential). Credentials are write-only; responses
+  // report only has_credential and the non-secret hint.
+  rpc SetAgentAccountCredential(SetAgentAccountCredentialRequest) returns (SetAgentAccountCredentialResponse);
+
+  // Revokes an agent account: status becomes revoked, revoked_at is stamped,
+  // and credentials are purged by default (baseline AgentAccountModel.revoke).
+  // Revoked rows release their partial unique routing key for reuse.
+  rpc RevokeAgentAccount(RevokeAgentAccountRequest) returns (RevokeAgentAccountResponse);
+}
+
+// AgentVisibility mirrors the baseline agents.visibility values
+// (`private` | `public`).
+enum AgentVisibility {
+  AGENT_VISIBILITY_UNSPECIFIED = 0;
+  AGENT_VISIBILITY_PRIVATE = 1;
+  AGENT_VISIBILITY_PUBLIC = 2;
+}
+
+// AgentAccountKind mirrors AGENT_ACCOUNT_KINDS plus the retired persisted
+// `phone` kind so legacy rows remain readable and revocable.
+enum AgentAccountKind {
+  AGENT_ACCOUNT_KIND_UNSPECIFIED = 0;
+  AGENT_ACCOUNT_KIND_MAIL = 1;
+  AGENT_ACCOUNT_KIND_WALLET = 2;
+  AGENT_ACCOUNT_KIND_SERVICE = 3;
+  AGENT_ACCOUNT_KIND_PHONE = 4;
+}
+
+// AgentAccountStatus mirrors AGENT_ACCOUNT_STATUSES.
+enum AgentAccountStatus {
+  AGENT_ACCOUNT_STATUS_UNSPECIFIED = 0;
+  AGENT_ACCOUNT_STATUS_PROVISIONING = 1;
+  AGENT_ACCOUNT_STATUS_ACTIVE = 2;
+  AGENT_ACCOUNT_STATUS_SUSPENDED = 3;
+  AGENT_ACCOUNT_STATUS_REVOKED = 4;
+}
+
+// AgentSlugUpdateReason explains a rejected slug rename (baseline
+// updateSlug result reasons).
+enum AgentSlugUpdateReason {
+  AGENT_SLUG_UPDATE_REASON_UNSPECIFIED = 0;
+  AGENT_SLUG_UPDATE_REASON_INVALID = 1;
+  AGENT_SLUG_UPDATE_REASON_BUILTIN = 2;
+  AGENT_SLUG_UPDATE_REASON_RESERVED = 3;
+  AGENT_SLUG_UPDATE_REASON_TAKEN = 4;
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it.
+message NullableString {
+  optional string value = 1;
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+message NullableBool {
+  optional bool value = 1;
+}
+
+// NullableStringList is a tri-state string list patch field: absent leaves
+// the column unchanged, present sets the list (an empty list writes an empty
+// array).
+message NullableStringList {
+  repeated string values = 1;
+}
+
+// NullableValue is the tri-state arbitrary JSON value counterpart. A present
+// wrapper with no value clears the column to SQL NULL.
+message NullableValue {
+  google.protobuf.Value value = 1;
+}
+
+// Agent mirrors one public.agents row (db/schema.sql:1278-1321). Nullable
+// columns use proto3 optional; arbitrary JSON columns use
+// google.protobuf.Value.
+message Agent {
+  string id = 1;
+  optional string slug = 2;
+  optional string title = 3;
+  optional string name = 4;
+  optional string description = 5;
+  repeated string tags = 6;
+  optional string avatar = 7;
+  optional string background_color = 8;
+  google.protobuf.Value plugins = 9;
+  string user_id = 10;
+  google.protobuf.Value chat_config = 11;
+  google.protobuf.Value few_shots = 12;
+  optional string model = 13;
+  google.protobuf.Value params = 14;
+  optional string provider = 15;
+  optional string system_role = 16;
+  google.protobuf.Value tts = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+  google.protobuf.Timestamp accessed_at = 20;
+  optional string client_id = 21;
+  optional string opening_message = 22;
+  repeated string opening_questions = 23;
+  bool virtual = 24;
+  optional string market_identifier = 25;
+  google.protobuf.Value editor_data = 26;
+  optional bool pinned = 27;
+  optional string session_group_id = 28;
+  google.protobuf.Value agency_config = 29;
+  optional string workspace_id = 30;
+  AgentVisibility visibility = 31;
+  google.protobuf.Value metadata = 32;
+  google.protobuf.Value profile = 33;
+  optional string society_id = 34;
+  optional google.protobuf.Timestamp deleted_at = 35;
+  optional bool is_deleted = 36;
+}
+
+// AgentAccountCapabilities mirrors AgentAccountCapabilities. login and sign
+// are optional because the baseline type omits them when false.
+message AgentAccountCapabilities {
+  optional bool login = 1;
+  bool receive = 2;
+  bool send = 3;
+  optional bool sign = 4;
+}
+
+// AgentAccountCredentialHint carries non-secret display facts about a stored
+// credential. rotated_at is stamped by the server on write.
+message AgentAccountCredentialHint {
+  optional string masked = 1;
+  optional string username = 2;
+  optional string expires_at = 3;
+  optional string rotated_at = 4;
+}
+
+// AgentAccount is the safe projection of one public.agent_accounts row
+// (db/schema.sql:354-373). The credentials column is intentionally absent;
+// has_credential reports presence and the credential hint carries only
+// non-secret display facts.
+message AgentAccount {
+  string id = 1;
+  string agent_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  AgentAccountKind kind = 5;
+  string identifier = 6;
+  optional string display_name = 7;
+  string provider = 8;
+  AgentAccountStatus status = 9;
+  AgentAccountCapabilities capabilities = 10;
+  bool has_credential = 11;
+  AgentAccountCredentialHint credential_hint = 12;
+  google.protobuf.Struct metadata = 13;
+  google.protobuf.Struct settings = 14;
+  optional google.protobuf.Timestamp revoked_at = 15;
+  google.protobuf.Timestamp accessed_at = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+// CreateAgentRequest is the create payload accepted by CreateAgent.
+message CreateAgentRequest {
+  optional string slug = 1;
+  optional string title = 2;
+  optional string name = 3;
+  optional string description = 4;
+  repeated string tags = 5;
+  optional string avatar = 6;
+  optional string background_color = 7;
+  google.protobuf.Value plugins = 8;
+  google.protobuf.Value chat_config = 9;
+  google.protobuf.Value few_shots = 10;
+  optional string model = 11;
+  google.protobuf.Value params = 12;
+  optional string provider = 13;
+  optional string system_role = 14;
+  google.protobuf.Value tts = 15;
+  optional string client_id = 16;
+  optional string opening_message = 17;
+  repeated string opening_questions = 18;
+  bool virtual = 19;
+  optional string market_identifier = 20;
+  google.protobuf.Value editor_data = 21;
+  optional bool pinned = 22;
+  optional string session_group_id = 23;
+  google.protobuf.Value agency_config = 24;
+  AgentVisibility visibility = 25;
+  google.protobuf.Value metadata = 26;
+  google.protobuf.Value profile = 27;
+  optional string society_id = 28;
+}
+
+// CreateAgentResponse returns the created agent row.
+message CreateAgentResponse {
+  Agent agent = 1;
+}
+
+// GetAgentRequest selects one live agent by id.
+message GetAgentRequest {
+  string agent_id = 1;
+}
+
+// GetAgentResponse returns the selected agent row.
+message GetAgentResponse {
+  Agent agent = 1;
+}
+
+// ResolveAgentIdBySlugRequest resolves a caller-scoped agent slug.
+message ResolveAgentIdBySlugRequest {
+  string slug = 1;
+}
+
+// ResolveAgentIdBySlugResponse reports the resolved agent id. found=false
+// means the slug is unknown or outside the caller's scope.
+message ResolveAgentIdBySlugResponse {
+  bool found = 1;
+  string agent_id = 2;
+}
+
+// ListAgentsRequest filters and paginates the caller-scoped agent list.
+message ListAgentsRequest {
+  optional string keyword = 1;
+  optional string tag = 2;
+  bool include_inbox = 3;
+  bool include_virtual = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+// ListAgentsResponse carries one page and the total matching count.
+message ListAgentsResponse {
+  repeated Agent items = 1;
+  int32 total = 2;
+}
+
+// CountAgentsRequest applies the same filters as ListAgentsRequest.
+message CountAgentsRequest {
+  optional string keyword = 1;
+  optional string tag = 2;
+  bool include_inbox = 3;
+  bool include_virtual = 4;
+}
+
+// CountAgentsResponse returns the matching live agent count.
+message CountAgentsResponse {
+  int32 total = 1;
+}
+
+// UpdateAgentRequest patches mutable agent configuration fields. Omitted
+// fields stay unchanged; scalar wrappers without a value clear to SQL NULL.
+message UpdateAgentRequest {
+  string agent_id = 1;
+  NullableString title = 2;
+  NullableString name = 3;
+  NullableString description = 4;
+  NullableStringList tags = 5;
+  NullableString avatar = 6;
+  NullableString background_color = 7;
+  NullableValue plugins = 8;
+  NullableValue chat_config = 9;
+  NullableValue few_shots = 10;
+  NullableString model = 11;
+  NullableValue params = 12;
+  NullableString provider = 13;
+  NullableString system_role = 14;
+  NullableValue tts = 15;
+  NullableString opening_message = 16;
+  NullableStringList opening_questions = 17;
+  NullableValue agency_config = 18;
+  NullableValue metadata = 19;
+  NullableValue profile = 20;
+  NullableValue editor_data = 21;
+}
+
+// UpdateAgentResponse returns the updated agent row.
+message UpdateAgentResponse {
+  Agent agent = 1;
+}
+
+// UpdateAgentSlugRequest renames one visible agent's slug.
+message UpdateAgentSlugRequest {
+  string agent_id = 1;
+  string slug = 2;
+}
+
+// UpdateAgentSlugResponse reports the rename outcome. On success slug is the
+// new slug; on failure it is the unchanged current slug.
+message UpdateAgentSlugResponse {
+  bool success = 1;
+  AgentSlugUpdateReason reason = 2;
+  string slug = 3;
+}
+
+// SetAgentVisibilityRequest toggles a workspace agent's visibility.
+message SetAgentVisibilityRequest {
+  string agent_id = 1;
+  AgentVisibility visibility = 2;
+}
+
+// SetAgentVisibilityResponse returns the updated agent row.
+message SetAgentVisibilityResponse {
+  Agent agent = 1;
+}
+
+// DeleteAgentRequest moves one visible live agent to the recycle bin.
+message DeleteAgentRequest {
+  string agent_id = 1;
+}
+
+// DeleteAgentResponse reports the soft-deleted agent.
+message DeleteAgentResponse {
+  bool deleted = 1;
+  string agent_id = 2;
+  optional google.protobuf.Timestamp deleted_at = 3;
+}
+
+// RestoreAgentRequest restores one trashed agent.
+message RestoreAgentRequest {
+  string agent_id = 1;
+}
+
+// RestoreAgentResponse returns the restored live agent row.
+message RestoreAgentResponse {
+  Agent agent = 1;
+}
+
+// CreateAgentAccountRequest mounts an existing account handle for an agent.
+// Capabilities are required because no provider registry is wired in this
+// layer; the account starts active.
+message CreateAgentAccountRequest {
+  string agent_id = 1;
+  AgentAccountKind kind = 2;
+  string provider = 3;
+  string identifier = 4;
+  optional string display_name = 5;
+  AgentAccountCapabilities capabilities = 6;
+  google.protobuf.Struct metadata = 7;
+  google.protobuf.Struct settings = 8;
+}
+
+// CreateAgentAccountResponse returns the created account projection.
+message CreateAgentAccountResponse {
+  AgentAccount account = 1;
+}
+
+// GetAgentAccountRequest selects one account by uuid.
+message GetAgentAccountRequest {
+  string id = 1;
+}
+
+// GetAgentAccountResponse returns the account projection.
+message GetAgentAccountResponse {
+  AgentAccount account = 1;
+}
+
+// ListAgentAccountsRequest filters and paginates accounts in caller scope.
+message ListAgentAccountsRequest {
+  optional string agent_id = 1;
+  AgentAccountKind kind = 2;
+  optional string provider = 3;
+  bool live_only = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+// ListAgentAccountsResponse carries one page and the total matching count.
+message ListAgentAccountsResponse {
+  repeated AgentAccount items = 1;
+  int32 total = 2;
+}
+
+// UpdateAgentAccountRequest patches non-secret account fields. Omitted fields
+// stay unchanged; present empty metadata/settings replace the JSON object.
+message UpdateAgentAccountRequest {
+  string id = 1;
+  NullableString display_name = 2;
+  AgentAccountCapabilities capabilities = 3;
+  google.protobuf.Struct metadata = 4;
+  google.protobuf.Struct settings = 5;
+}
+
+// UpdateAgentAccountResponse returns the updated account projection.
+message UpdateAgentAccountResponse {
+  AgentAccount account = 1;
+}
+
+// SetAgentAccountCredentialRequest writes encrypted credentials and an
+// optional non-secret hint. rotated_at is stamped by the server.
+message SetAgentAccountCredentialRequest {
+  string id = 1;
+  google.protobuf.Struct credentials = 2;
+  AgentAccountCredentialHint hint = 3;
+}
+
+// SetAgentAccountCredentialResponse returns the account projection reporting
+// has_credential=true and the stamped hint; it never returns the secret.
+message SetAgentAccountCredentialResponse {
+  AgentAccount account = 1;
+}
+
+// RevokeAgentAccountRequest revokes one account. Absent purge_credential
+// defaults to true, matching AgentAccountModel.revoke.
+message RevokeAgentAccountRequest {
+  string id = 1;
+  optional bool purge_credential = 2;
+}
+
+// RevokeAgentAccountResponse returns the revoked account projection.
+message RevokeAgentAccountResponse {
+  AgentAccount account = 1;
+}

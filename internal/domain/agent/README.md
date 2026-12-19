@@ -1,0 +1,165 @@
+# agent — Agent / AgentAccount（L3 agent 域 A，粗粒度）
+
+本目录交付 native agent 限界上下文的第一批基础能力：`public.agents` 与
+`public.agent_accounts` 的 PostgreSQL store、纯规则 core、应用编排 app、AgentService
+ConnectRPC handler 与真实 PG 测试。
+
+## 基线与范围
+
+- 主线 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`
+  （分支 `refactor/native-backend`），基线 SHA
+  `6fca2da28edb95bc89bcf98ca4ced27b75566607`。
+- 行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基准 `5270b46b30a`）。
+- 表：`public.agents`（`db/schema.sql:1278-1321`）、`public.agent_accounts`
+  （`db/schema.sql:354-373`）。
+- 关键唯一索引：
+  - `agents_slug_user_id_unique`（`db/schema.sql:10328`，personal slug 唯一）；
+  - `agents_slug_workspace_id_unique`（`:10335`，workspace slug 唯一）；
+  - `agent_accounts_agent_kind_provider_identifier_unique`（`:8806`，
+    `WHERE status <> 'revoked'`）；
+  - `agent_accounts_provider_identifier_unique`（`:8813`，`WHERE status <> 'revoked'`）。
+- 对照模型/路由：
+  - `packages/database/src/models/agent/{create,update,list,find,trash,context,index}.ts`、
+    `packages/database/src/models/agentAccount.ts`；
+  - `packages/database/src/utils/{workspace,agent-access}.ts`；
+  - `packages/database/src/schemas/{agent,agentAccount}.ts`；
+  - `apps/server/src/routers/lambda/agent/{lifecycle,config,visibility,routing}.ts`、
+    `apps/server/src/routers/lambda/agentAccount.ts`；
+  - `apps/server/src/services/agentIdentity/index.ts`。
+## 基线 file:line 映射摘要
+
+| 基线 | 语义 | 本层实现 |
+| --- | --- | --- |
+| `packages/database/src/models/agent/create.ts:21-68` | `stripReservedSlug` / `create` | `app.CreateAgent` + `store.AgentStore.Create` |
+| `packages/database/src/models/agent/update.ts:136-153` | `update` | `app.UpdateAgent` + `store.AgentStore.Update` |
+| `packages/database/src/models/agent/update.ts:244-292` | `setVisibility` 写侧 | `app.SetAgentVisibility` + `store.AgentStore.SetVisibility` |
+| `packages/database/src/models/agent/update.ts:582-616` | `updateSlug` 结果契约 | `app.UpdateAgentSlug` + `store.AgentStore.RenameSlug` |
+| `packages/database/src/models/agent/list.ts:159-300` | `queryAgents` / `countAgents` | `store.AgentStore.List/Count` + `app.ListAgents/CountAgents` |
+| `packages/database/src/models/agent/index.ts:166-186`、`find.ts:318-330` | `getAgentConfig*` / `resolveIdBySlug` | `app.GetAgent` / `ResolveAgentIdBySlug` |
+| `packages/database/src/models/agent/trash.ts:19-61` | `softDelete` / `restore` | `app.DeleteAgent/RestoreAgent` + `store.SoftDelete/GetTrashedByID/Restore` |
+| `packages/database/src/utils/workspace.ts:88-206`、`agent-access.ts:15-70` | workspace 作用域与 agent usable 谓词 | `store` scopeConditions / accountScopeConditions |
+| `packages/database/src/models/agentAccount.ts:128-340` | `create` / `update` / `setCredential` / `revoke` / `query` / `findById` / `getCredential` | `store.AgentAccountStore` + `app/account_service.go` + `api/account_handler.go`（解密仅密文读取） |
+| `packages/database/src/schemas/agent.ts:37-136`、`agentAccount.ts:37-114`、`db/schema.sql:354-373,1278-1321,8806,8813,10328,10335` | 表列与 partial unique indexes | `store/agent_store.go`、`store/agent_account_store.go`、`store/errors.go` |
+
+完整对照与验证输出见 `docs/development/native-layer3-agent-core-report.md`。
+
+
+## 目录结构
+
+| 层 | 内容 |
+| --- | --- |
+| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug 规则、内置/平台 slug、workspace 选择策略默认值、粗粒度编辑/删除/可见性权限、账号 kind/status/状态机、credential 记录与 hint 校验。 |
+| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`；作用域谓词、分页/过滤、软删与恢复、账号投影与密文读写、错误分类。 |
+| `app/` | 应用服务：`AgentService`；actor/scope、默认值、slug 生成、密码学端口接线（`KeyVaultCipher`）、校验与错误映射。 |
+| `api/` | ConnectRPC handler：`AgentHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
+| `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_agent_*`，退出时删除并检查残留。 |
+
+## Proto / RPC
+
+`proto/lobehub/v1/agent/agent.proto` 定义 `AgentService` 共 16 个 unary RPC：
+
+### Agent 核心生命周期（10）
+
+`CreateAgent`、`GetAgent`、`ResolveAgentIdBySlug`、`ListAgents`、`CountAgents`、
+`UpdateAgent`、`UpdateAgentSlug`、`SetAgentVisibility`、`DeleteAgent`（软删进入
+回收站）、`RestoreAgent`。
+
+### AgentAccount 关联/生命周期（6）
+
+`CreateAgentAccount`、`GetAgentAccount`、`ListAgentAccounts`、`UpdateAgentAccount`、
+`SetAgentAccountCredential`、`RevokeAgentAccount`。
+
+生成物：`gen/go`（含 `agentv1connect`）、`gen/ts`、`gen/rust` 一并提交；
+`make gen-check` 验证不漂移。
+
+## 作用域与访问规则
+
+- **身份来源**：仅从 edge authn 注入的 `kernel.ActorContext` 读取 user id 与
+  workspace id；请求消息不携带调用者身份。缺失、匿名或非法主体一律
+  `Unauthenticated("authentication required")`。
+- **personal / workspace**：actor 带 workspace 时进入 workspace 模式，要求
+  `workspace_members` 中存在活跃成员行（缺成员 → `PermissionDenied`），写操作拒绝
+  `viewer`；actor 不带 workspace 时进入 personal 模式，按
+  `user_id = caller AND workspace_id IS NULL` 隔离。
+- **Agents 读**：workspace 模式下可见 `visibility IS NULL OR visibility = 'public'`
+  或调用者自己的 `private`/遗留 `owner` 行；personal 模式按 user + `workspace_id IS NULL`。
+  普通读写都不返回软删行（`is_deleted IS NOT TRUE`）；`GetTrashedByID` 仅用于恢复前
+  的权限检查，仍遵守 visibility/workspace 作用域。
+- **Agents 写（粗粒度）**：创建/更新/软删/恢复/改 slug/账号写要求写权限成员；编辑
+  权限 = 创建者，或 workspace `owner`/`admin`（仅对可见行；他人 private 行在 store
+  层即 `NotFound`）。普通 `member` 不能编辑其他成员的行。
+- **可见性**：`SetAgentVisibility` 仅 workspace 模式；仅创建者可调用
+  （`CanChangeAgentVisibility`）；内置 slug（`inbox` 等 14 个）禁止改可见性、删除、
+  改 slug；个人模式返回 `InvalidArgument`。
+- **软删/恢复**：`DeleteAgent` 只 stamp `deleted_at` 与 `is_deleted=true`，不级联
+  sessions/topics/messages/tasks/agent spaces；`RestoreAgent` 清空两列并更新
+  `updated_at`。恢复前先查 trashed 行并做编辑权限校验。
+- **slug**：创建时省略/空/内置/`platform:` 前缀会被替换为随机 slug；重命名按
+  `^[a-z0-9]+(?:-[a-z0-9]+)*$` 校验并小写化，返回
+  `invalid` / `builtin` / `reserved` / `taken` / 成功结果；唯一冲突映射
+  `AlreadyExists`。
+- **workspace 策略默认值**：workspace 创建的 `agency_config` 补齐
+  `executionTargetSelectionPolicy` / `modelSelectionPolicy` / `topicSharePolicy = "member"`
+  （基线 `DEFAULT_WORKSPACE_AGENT_SELECTION_POLICIES`）。
+- **AgentAccounts 作用域**：账号读取同时套用账号作用域（personal:
+  `user_id = caller AND workspace_id IS NULL`；workspace: `workspace_id = ws`）与
+  所属 agent 的可见性/未软删谓词（基线 `agentUsableBy`）；他人 private agent 的账号
+  一律 `NotFound`，跨 workspace 不可见。账号写还要求对所属 agent 的粗粒度编辑权限。
+- **AgentAccounts 生命周期**：创建必填 `capabilities`（无 provider registry 接线），
+  初始 `status = active`；`UpdateAgentAccount` 只允许
+  `display_name`/`capabilities`/`metadata`/`settings`，不支持改 `status`/credentials；
+  `SetAgentAccountCredential` 要求注入 cipher（未注入返回 `FailedPrecondition`），
+  将 `map<string,string>` 序列化后经 keyvault 加密，仅写入密文列与
+  `credential_hint`（camelCase JSON 键，服务端 stamp `rotatedAt`），响应只暴露
+  `has_credential` 与 hint；`RevokeAgentAccount` 置 `status = revoked`、stamp
+  `revoked_at`，默认清除 credentials 与 hint（`purge_credential=false` 可保留），
+  撤销后 partial unique 索引释放 routing key，可被新账号复用。
+- **唯一/冲突**：slug 冲突 → `AlreadyExists("agent slug already exists in this scope")`；
+  账号同 agent+kind+provider+identifier 或全局 provider+identifier（live 行）冲突 →
+  `AlreadyExists`（routing-key 冲突消息 `agent account routing key already exists`）。
+
+## 验证命令
+
+```bash
+go test -p 1 -count=1 ./internal/domain/agent/...
+go vet ./internal/domain/agent/...
+golangci-lint run ./internal/domain/agent/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```
+
+真实 PG 测试临时库前缀 `lobe_native_agent_store_*` / `lobe_native_agent_api_*`，
+TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留；不会触碰
+`lobechat_test_hl`。
+
+## 差异与未实现范围
+
+- 不实现 AgentRuntime / 会话执行 / 消息编排 / Cron / Transfer Job / workflow；
+  不接 LLM、工具、MCP；不接 edge 路由与 `cmd` 装配。
+- 不实现 `TransferAgent`/`TransferAgents`/`transferAgentOwnership`（跨聚合
+  cascade + transfer job 超出本任务范围）、`DuplicateAgent`、`CreateAgentOnly`、
+  `AddPlatformAgent`/`ListPlatformAgents`、`GetBuiltinAgent` 自动建行、知识库/files
+  挂载、排序 `RankAgents`、设备绑定查询 `queryBoundToDevice`、`GetDeleteImpact`、
+  `GetGroupMembershipImpact`、编辑锁。
+- `UpdateAgent` 为粗粒度替换：JSON 字段直接替换而非基线 `updateConfig` 的深度
+  merge；不实现 params 的 undefined 删除语义、legacy chatConfig graph 迁移、
+  AgentBuilder 受保护字段拒绝、inbox 异构模型清理、设备绑定/固定执行目标校验、
+  `updateAgentPinned`、rename 通知/渠道 direct channel。
+- 权限为粗粒度规则而非资源 ACL：未接 `resource_permissions` / `agent:update` 等
+  workspace 权限码；未实现 admin 覆盖删除的双重确认、删除他人会话影响拦截、
+  `acknowledgeForeignContent`、team pin 释放与 `pinned` 更新、可见性切换时
+  session group visibility 重挂。
+- `ListAgents` 返回完整 Agent 行（基线 `queryAgents` 返回精简投影并做 inbox
+  normalization/heteroType/isInbox）；不支持 createdAt range 过滤与 `rankAgents`；
+  `include_virtual=true` 时当前实现不再按 inbox 单独过滤。
+- 软删只更新 `agents` 行，不级联 sessions/topics/messages/tasks/agent spaces；
+  不提供 purge/hard delete API；回收站列表 RPC 未实现。
+- AgentAccount 不实现 provider 注册表 `provision`（不会拒绝 managed provider /
+  自动推断 capabilities）；不实现 managed provider 的 metadata 写保护、wake
+  settings zod schema 校验；不实现 email/inbox RPC、provider send/release 调用、
+  inbound 路由无作用域查询（`findByRoutingKey` / `isRoutingKeyHeld` /
+  `findByIdUnscoped` / `findForInboundVerification`）；不暴露 `getCredential` 解密
+  API（store 仅保留 scoped `GetCredentialCiphertext` 供内部/测试）。
+- 未修改既有 Node 源码、`packages/**` 或数据库迁移。

@@ -6,8 +6,11 @@ package agentv1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent"
+	context "context"
+	errors "errors"
+	agent "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,8 +25,127 @@ const (
 	AgentServiceName = "lobehub.v1.agent.AgentService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// AgentServiceCreateAgentProcedure is the fully-qualified name of the AgentService's CreateAgent
+	// RPC.
+	AgentServiceCreateAgentProcedure = "/lobehub.v1.agent.AgentService/CreateAgent"
+	// AgentServiceGetAgentProcedure is the fully-qualified name of the AgentService's GetAgent RPC.
+	AgentServiceGetAgentProcedure = "/lobehub.v1.agent.AgentService/GetAgent"
+	// AgentServiceResolveAgentIdBySlugProcedure is the fully-qualified name of the AgentService's
+	// ResolveAgentIdBySlug RPC.
+	AgentServiceResolveAgentIdBySlugProcedure = "/lobehub.v1.agent.AgentService/ResolveAgentIdBySlug"
+	// AgentServiceListAgentsProcedure is the fully-qualified name of the AgentService's ListAgents RPC.
+	AgentServiceListAgentsProcedure = "/lobehub.v1.agent.AgentService/ListAgents"
+	// AgentServiceCountAgentsProcedure is the fully-qualified name of the AgentService's CountAgents
+	// RPC.
+	AgentServiceCountAgentsProcedure = "/lobehub.v1.agent.AgentService/CountAgents"
+	// AgentServiceUpdateAgentProcedure is the fully-qualified name of the AgentService's UpdateAgent
+	// RPC.
+	AgentServiceUpdateAgentProcedure = "/lobehub.v1.agent.AgentService/UpdateAgent"
+	// AgentServiceUpdateAgentSlugProcedure is the fully-qualified name of the AgentService's
+	// UpdateAgentSlug RPC.
+	AgentServiceUpdateAgentSlugProcedure = "/lobehub.v1.agent.AgentService/UpdateAgentSlug"
+	// AgentServiceSetAgentVisibilityProcedure is the fully-qualified name of the AgentService's
+	// SetAgentVisibility RPC.
+	AgentServiceSetAgentVisibilityProcedure = "/lobehub.v1.agent.AgentService/SetAgentVisibility"
+	// AgentServiceDeleteAgentProcedure is the fully-qualified name of the AgentService's DeleteAgent
+	// RPC.
+	AgentServiceDeleteAgentProcedure = "/lobehub.v1.agent.AgentService/DeleteAgent"
+	// AgentServiceRestoreAgentProcedure is the fully-qualified name of the AgentService's RestoreAgent
+	// RPC.
+	AgentServiceRestoreAgentProcedure = "/lobehub.v1.agent.AgentService/RestoreAgent"
+	// AgentServiceCreateAgentAccountProcedure is the fully-qualified name of the AgentService's
+	// CreateAgentAccount RPC.
+	AgentServiceCreateAgentAccountProcedure = "/lobehub.v1.agent.AgentService/CreateAgentAccount"
+	// AgentServiceGetAgentAccountProcedure is the fully-qualified name of the AgentService's
+	// GetAgentAccount RPC.
+	AgentServiceGetAgentAccountProcedure = "/lobehub.v1.agent.AgentService/GetAgentAccount"
+	// AgentServiceListAgentAccountsProcedure is the fully-qualified name of the AgentService's
+	// ListAgentAccounts RPC.
+	AgentServiceListAgentAccountsProcedure = "/lobehub.v1.agent.AgentService/ListAgentAccounts"
+	// AgentServiceUpdateAgentAccountProcedure is the fully-qualified name of the AgentService's
+	// UpdateAgentAccount RPC.
+	AgentServiceUpdateAgentAccountProcedure = "/lobehub.v1.agent.AgentService/UpdateAgentAccount"
+	// AgentServiceSetAgentAccountCredentialProcedure is the fully-qualified name of the AgentService's
+	// SetAgentAccountCredential RPC.
+	AgentServiceSetAgentAccountCredentialProcedure = "/lobehub.v1.agent.AgentService/SetAgentAccountCredential"
+	// AgentServiceRevokeAgentAccountProcedure is the fully-qualified name of the AgentService's
+	// RevokeAgentAccount RPC.
+	AgentServiceRevokeAgentAccountProcedure = "/lobehub.v1.agent.AgentService/RevokeAgentAccount"
+)
+
 // AgentServiceClient is a client for the lobehub.v1.agent.AgentService service.
 type AgentServiceClient interface {
+	// Creates an agent in the acting user's personal or workspace scope
+	// (baseline AgentModel.create). The server generates the agent id and,
+	// when slug is omitted or reserved, a random slug.
+	CreateAgent(context.Context, *connect.Request[agent.CreateAgentRequest]) (*connect.Response[agent.CreateAgentResponse], error)
+	// Returns one live agent by id in the caller's scope (baseline
+	// AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+	// hidden rows return NotFound.
+	GetAgent(context.Context, *connect.Request[agent.GetAgentRequest]) (*connect.Response[agent.GetAgentResponse], error)
+	// Resolves a user-facing slug to its agent id scoped to the caller
+	// (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+	// both return found=false so the call cannot probe other scopes.
+	ResolveAgentIdBySlug(context.Context, *connect.Request[agent.ResolveAgentIdBySlugRequest]) (*connect.Response[agent.ResolveAgentIdBySlugResponse], error)
+	// Lists live agents in the caller's scope with optional keyword, tag,
+	// inbox and virtual filters plus limit/offset pagination (baseline
+	// AgentModel.queryAgents). The response carries the matching total.
+	ListAgents(context.Context, *connect.Request[agent.ListAgentsRequest]) (*connect.Response[agent.ListAgentsResponse], error)
+	// Counts live agents matching the same filters as ListAgents (baseline
+	// AgentModel.countAgents).
+	CountAgents(context.Context, *connect.Request[agent.CountAgentsRequest]) (*connect.Response[agent.CountAgentsResponse], error)
+	// Patches mutable agent configuration fields (baseline
+	// AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+	// replaced rather than deep-merged). Identity, scope, slug, visibility and
+	// soft-delete fields are immutable here.
+	UpdateAgent(context.Context, *connect.Request[agent.UpdateAgentRequest]) (*connect.Response[agent.UpdateAgentResponse], error)
+	// Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+	// builtin, reserved and taken targets return success=false with a reason.
+	UpdateAgentSlug(context.Context, *connect.Request[agent.UpdateAgentSlugRequest]) (*connect.Response[agent.UpdateAgentSlugResponse], error)
+	// Publishes a private workspace agent or pulls a public one back to private
+	// (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+	// and the creator's ownership are required; builtin slugs cannot change.
+	SetAgentVisibility(context.Context, *connect.Request[agent.SetAgentVisibilityRequest]) (*connect.Response[agent.SetAgentVisibilityResponse], error)
+	// Moves a live agent to the recycle bin by stamping deleted_at and
+	// is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+	// deleted. Cascade to sessions/topics/messages is out of scope.
+	DeleteAgent(context.Context, *connect.Request[agent.DeleteAgentRequest]) (*connect.Response[agent.DeleteAgentResponse], error)
+	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+	// AgentModel.restore).
+	RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error)
+	// Mounts an existing agent account handle (mail / wallet / service) in the
+	// caller's scope (baseline AgentAccountService.create). The account starts
+	// active; credentials enter only through SetAgentAccountCredential.
+	CreateAgentAccount(context.Context, *connect.Request[agent.CreateAgentAccountRequest]) (*connect.Response[agent.CreateAgentAccountResponse], error)
+	// Returns one agent account by uuid scoped by account ownership and the
+	// owning agent's visibility (baseline AgentAccountModel.findById). The
+	// response never carries credentials, only has_credential.
+	GetAgentAccount(context.Context, *connect.Request[agent.GetAgentAccountRequest]) (*connect.Response[agent.GetAgentAccountResponse], error)
+	// Lists agent accounts in the caller's scope with optional agent, kind,
+	// provider and live-only filters plus limit/offset pagination (baseline
+	// AgentAccountModel.query).
+	ListAgentAccounts(context.Context, *connect.Request[agent.ListAgentAccountsRequest]) (*connect.Response[agent.ListAgentAccountsResponse], error)
+	// Patches non-secret account fields: display_name, capabilities, metadata
+	// and settings (baseline AgentAccountModel.update). Status and credentials
+	// are deliberately not patchable here.
+	UpdateAgentAccount(context.Context, *connect.Request[agent.UpdateAgentAccountRequest]) (*connect.Response[agent.UpdateAgentAccountResponse], error)
+	// Installs or rotates an account's credentials through the wired keyvault
+	// cipher and stamps credential_hint.rotated_at (baseline
+	// AgentAccountModel.setCredential). Credentials are write-only; responses
+	// report only has_credential and the non-secret hint.
+	SetAgentAccountCredential(context.Context, *connect.Request[agent.SetAgentAccountCredentialRequest]) (*connect.Response[agent.SetAgentAccountCredentialResponse], error)
+	// Revokes an agent account: status becomes revoked, revoked_at is stamped,
+	// and credentials are purged by default (baseline AgentAccountModel.revoke).
+	// Revoked rows release their partial unique routing key for reuse.
+	RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the lobehub.v1.agent.AgentService service. By
@@ -34,15 +156,273 @@ type AgentServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) AgentServiceClient {
-	return &agentServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	agentServiceMethods := agent.File_lobehub_v1_agent_agent_proto.Services().ByName("AgentService").Methods()
+	return &agentServiceClient{
+		createAgent: connect.NewClient[agent.CreateAgentRequest, agent.CreateAgentResponse](
+			httpClient,
+			baseURL+AgentServiceCreateAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("CreateAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		getAgent: connect.NewClient[agent.GetAgentRequest, agent.GetAgentResponse](
+			httpClient,
+			baseURL+AgentServiceGetAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveAgentIdBySlug: connect.NewClient[agent.ResolveAgentIdBySlugRequest, agent.ResolveAgentIdBySlugResponse](
+			httpClient,
+			baseURL+AgentServiceResolveAgentIdBySlugProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ResolveAgentIdBySlug")),
+			connect.WithClientOptions(opts...),
+		),
+		listAgents: connect.NewClient[agent.ListAgentsRequest, agent.ListAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceListAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		countAgents: connect.NewClient[agent.CountAgentsRequest, agent.CountAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceCountAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("CountAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAgent: connect.NewClient[agent.UpdateAgentRequest, agent.UpdateAgentResponse](
+			httpClient,
+			baseURL+AgentServiceUpdateAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("UpdateAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAgentSlug: connect.NewClient[agent.UpdateAgentSlugRequest, agent.UpdateAgentSlugResponse](
+			httpClient,
+			baseURL+AgentServiceUpdateAgentSlugProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("UpdateAgentSlug")),
+			connect.WithClientOptions(opts...),
+		),
+		setAgentVisibility: connect.NewClient[agent.SetAgentVisibilityRequest, agent.SetAgentVisibilityResponse](
+			httpClient,
+			baseURL+AgentServiceSetAgentVisibilityProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("SetAgentVisibility")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAgent: connect.NewClient[agent.DeleteAgentRequest, agent.DeleteAgentResponse](
+			httpClient,
+			baseURL+AgentServiceDeleteAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DeleteAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreAgent: connect.NewClient[agent.RestoreAgentRequest, agent.RestoreAgentResponse](
+			httpClient,
+			baseURL+AgentServiceRestoreAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("RestoreAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		createAgentAccount: connect.NewClient[agent.CreateAgentAccountRequest, agent.CreateAgentAccountResponse](
+			httpClient,
+			baseURL+AgentServiceCreateAgentAccountProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("CreateAgentAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		getAgentAccount: connect.NewClient[agent.GetAgentAccountRequest, agent.GetAgentAccountResponse](
+			httpClient,
+			baseURL+AgentServiceGetAgentAccountProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetAgentAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		listAgentAccounts: connect.NewClient[agent.ListAgentAccountsRequest, agent.ListAgentAccountsResponse](
+			httpClient,
+			baseURL+AgentServiceListAgentAccountsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListAgentAccounts")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAgentAccount: connect.NewClient[agent.UpdateAgentAccountRequest, agent.UpdateAgentAccountResponse](
+			httpClient,
+			baseURL+AgentServiceUpdateAgentAccountProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("UpdateAgentAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		setAgentAccountCredential: connect.NewClient[agent.SetAgentAccountCredentialRequest, agent.SetAgentAccountCredentialResponse](
+			httpClient,
+			baseURL+AgentServiceSetAgentAccountCredentialProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("SetAgentAccountCredential")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeAgentAccount: connect.NewClient[agent.RevokeAgentAccountRequest, agent.RevokeAgentAccountResponse](
+			httpClient,
+			baseURL+AgentServiceRevokeAgentAccountProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("RevokeAgentAccount")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // agentServiceClient implements AgentServiceClient.
 type agentServiceClient struct {
+	createAgent               *connect.Client[agent.CreateAgentRequest, agent.CreateAgentResponse]
+	getAgent                  *connect.Client[agent.GetAgentRequest, agent.GetAgentResponse]
+	resolveAgentIdBySlug      *connect.Client[agent.ResolveAgentIdBySlugRequest, agent.ResolveAgentIdBySlugResponse]
+	listAgents                *connect.Client[agent.ListAgentsRequest, agent.ListAgentsResponse]
+	countAgents               *connect.Client[agent.CountAgentsRequest, agent.CountAgentsResponse]
+	updateAgent               *connect.Client[agent.UpdateAgentRequest, agent.UpdateAgentResponse]
+	updateAgentSlug           *connect.Client[agent.UpdateAgentSlugRequest, agent.UpdateAgentSlugResponse]
+	setAgentVisibility        *connect.Client[agent.SetAgentVisibilityRequest, agent.SetAgentVisibilityResponse]
+	deleteAgent               *connect.Client[agent.DeleteAgentRequest, agent.DeleteAgentResponse]
+	restoreAgent              *connect.Client[agent.RestoreAgentRequest, agent.RestoreAgentResponse]
+	createAgentAccount        *connect.Client[agent.CreateAgentAccountRequest, agent.CreateAgentAccountResponse]
+	getAgentAccount           *connect.Client[agent.GetAgentAccountRequest, agent.GetAgentAccountResponse]
+	listAgentAccounts         *connect.Client[agent.ListAgentAccountsRequest, agent.ListAgentAccountsResponse]
+	updateAgentAccount        *connect.Client[agent.UpdateAgentAccountRequest, agent.UpdateAgentAccountResponse]
+	setAgentAccountCredential *connect.Client[agent.SetAgentAccountCredentialRequest, agent.SetAgentAccountCredentialResponse]
+	revokeAgentAccount        *connect.Client[agent.RevokeAgentAccountRequest, agent.RevokeAgentAccountResponse]
+}
+
+// CreateAgent calls lobehub.v1.agent.AgentService.CreateAgent.
+func (c *agentServiceClient) CreateAgent(ctx context.Context, req *connect.Request[agent.CreateAgentRequest]) (*connect.Response[agent.CreateAgentResponse], error) {
+	return c.createAgent.CallUnary(ctx, req)
+}
+
+// GetAgent calls lobehub.v1.agent.AgentService.GetAgent.
+func (c *agentServiceClient) GetAgent(ctx context.Context, req *connect.Request[agent.GetAgentRequest]) (*connect.Response[agent.GetAgentResponse], error) {
+	return c.getAgent.CallUnary(ctx, req)
+}
+
+// ResolveAgentIdBySlug calls lobehub.v1.agent.AgentService.ResolveAgentIdBySlug.
+func (c *agentServiceClient) ResolveAgentIdBySlug(ctx context.Context, req *connect.Request[agent.ResolveAgentIdBySlugRequest]) (*connect.Response[agent.ResolveAgentIdBySlugResponse], error) {
+	return c.resolveAgentIdBySlug.CallUnary(ctx, req)
+}
+
+// ListAgents calls lobehub.v1.agent.AgentService.ListAgents.
+func (c *agentServiceClient) ListAgents(ctx context.Context, req *connect.Request[agent.ListAgentsRequest]) (*connect.Response[agent.ListAgentsResponse], error) {
+	return c.listAgents.CallUnary(ctx, req)
+}
+
+// CountAgents calls lobehub.v1.agent.AgentService.CountAgents.
+func (c *agentServiceClient) CountAgents(ctx context.Context, req *connect.Request[agent.CountAgentsRequest]) (*connect.Response[agent.CountAgentsResponse], error) {
+	return c.countAgents.CallUnary(ctx, req)
+}
+
+// UpdateAgent calls lobehub.v1.agent.AgentService.UpdateAgent.
+func (c *agentServiceClient) UpdateAgent(ctx context.Context, req *connect.Request[agent.UpdateAgentRequest]) (*connect.Response[agent.UpdateAgentResponse], error) {
+	return c.updateAgent.CallUnary(ctx, req)
+}
+
+// UpdateAgentSlug calls lobehub.v1.agent.AgentService.UpdateAgentSlug.
+func (c *agentServiceClient) UpdateAgentSlug(ctx context.Context, req *connect.Request[agent.UpdateAgentSlugRequest]) (*connect.Response[agent.UpdateAgentSlugResponse], error) {
+	return c.updateAgentSlug.CallUnary(ctx, req)
+}
+
+// SetAgentVisibility calls lobehub.v1.agent.AgentService.SetAgentVisibility.
+func (c *agentServiceClient) SetAgentVisibility(ctx context.Context, req *connect.Request[agent.SetAgentVisibilityRequest]) (*connect.Response[agent.SetAgentVisibilityResponse], error) {
+	return c.setAgentVisibility.CallUnary(ctx, req)
+}
+
+// DeleteAgent calls lobehub.v1.agent.AgentService.DeleteAgent.
+func (c *agentServiceClient) DeleteAgent(ctx context.Context, req *connect.Request[agent.DeleteAgentRequest]) (*connect.Response[agent.DeleteAgentResponse], error) {
+	return c.deleteAgent.CallUnary(ctx, req)
+}
+
+// RestoreAgent calls lobehub.v1.agent.AgentService.RestoreAgent.
+func (c *agentServiceClient) RestoreAgent(ctx context.Context, req *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error) {
+	return c.restoreAgent.CallUnary(ctx, req)
+}
+
+// CreateAgentAccount calls lobehub.v1.agent.AgentService.CreateAgentAccount.
+func (c *agentServiceClient) CreateAgentAccount(ctx context.Context, req *connect.Request[agent.CreateAgentAccountRequest]) (*connect.Response[agent.CreateAgentAccountResponse], error) {
+	return c.createAgentAccount.CallUnary(ctx, req)
+}
+
+// GetAgentAccount calls lobehub.v1.agent.AgentService.GetAgentAccount.
+func (c *agentServiceClient) GetAgentAccount(ctx context.Context, req *connect.Request[agent.GetAgentAccountRequest]) (*connect.Response[agent.GetAgentAccountResponse], error) {
+	return c.getAgentAccount.CallUnary(ctx, req)
+}
+
+// ListAgentAccounts calls lobehub.v1.agent.AgentService.ListAgentAccounts.
+func (c *agentServiceClient) ListAgentAccounts(ctx context.Context, req *connect.Request[agent.ListAgentAccountsRequest]) (*connect.Response[agent.ListAgentAccountsResponse], error) {
+	return c.listAgentAccounts.CallUnary(ctx, req)
+}
+
+// UpdateAgentAccount calls lobehub.v1.agent.AgentService.UpdateAgentAccount.
+func (c *agentServiceClient) UpdateAgentAccount(ctx context.Context, req *connect.Request[agent.UpdateAgentAccountRequest]) (*connect.Response[agent.UpdateAgentAccountResponse], error) {
+	return c.updateAgentAccount.CallUnary(ctx, req)
+}
+
+// SetAgentAccountCredential calls lobehub.v1.agent.AgentService.SetAgentAccountCredential.
+func (c *agentServiceClient) SetAgentAccountCredential(ctx context.Context, req *connect.Request[agent.SetAgentAccountCredentialRequest]) (*connect.Response[agent.SetAgentAccountCredentialResponse], error) {
+	return c.setAgentAccountCredential.CallUnary(ctx, req)
+}
+
+// RevokeAgentAccount calls lobehub.v1.agent.AgentService.RevokeAgentAccount.
+func (c *agentServiceClient) RevokeAgentAccount(ctx context.Context, req *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error) {
+	return c.revokeAgentAccount.CallUnary(ctx, req)
 }
 
 // AgentServiceHandler is an implementation of the lobehub.v1.agent.AgentService service.
 type AgentServiceHandler interface {
+	// Creates an agent in the acting user's personal or workspace scope
+	// (baseline AgentModel.create). The server generates the agent id and,
+	// when slug is omitted or reserved, a random slug.
+	CreateAgent(context.Context, *connect.Request[agent.CreateAgentRequest]) (*connect.Response[agent.CreateAgentResponse], error)
+	// Returns one live agent by id in the caller's scope (baseline
+	// AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+	// hidden rows return NotFound.
+	GetAgent(context.Context, *connect.Request[agent.GetAgentRequest]) (*connect.Response[agent.GetAgentResponse], error)
+	// Resolves a user-facing slug to its agent id scoped to the caller
+	// (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+	// both return found=false so the call cannot probe other scopes.
+	ResolveAgentIdBySlug(context.Context, *connect.Request[agent.ResolveAgentIdBySlugRequest]) (*connect.Response[agent.ResolveAgentIdBySlugResponse], error)
+	// Lists live agents in the caller's scope with optional keyword, tag,
+	// inbox and virtual filters plus limit/offset pagination (baseline
+	// AgentModel.queryAgents). The response carries the matching total.
+	ListAgents(context.Context, *connect.Request[agent.ListAgentsRequest]) (*connect.Response[agent.ListAgentsResponse], error)
+	// Counts live agents matching the same filters as ListAgents (baseline
+	// AgentModel.countAgents).
+	CountAgents(context.Context, *connect.Request[agent.CountAgentsRequest]) (*connect.Response[agent.CountAgentsResponse], error)
+	// Patches mutable agent configuration fields (baseline
+	// AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+	// replaced rather than deep-merged). Identity, scope, slug, visibility and
+	// soft-delete fields are immutable here.
+	UpdateAgent(context.Context, *connect.Request[agent.UpdateAgentRequest]) (*connect.Response[agent.UpdateAgentResponse], error)
+	// Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+	// builtin, reserved and taken targets return success=false with a reason.
+	UpdateAgentSlug(context.Context, *connect.Request[agent.UpdateAgentSlugRequest]) (*connect.Response[agent.UpdateAgentSlugResponse], error)
+	// Publishes a private workspace agent or pulls a public one back to private
+	// (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+	// and the creator's ownership are required; builtin slugs cannot change.
+	SetAgentVisibility(context.Context, *connect.Request[agent.SetAgentVisibilityRequest]) (*connect.Response[agent.SetAgentVisibilityResponse], error)
+	// Moves a live agent to the recycle bin by stamping deleted_at and
+	// is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+	// deleted. Cascade to sessions/topics/messages is out of scope.
+	DeleteAgent(context.Context, *connect.Request[agent.DeleteAgentRequest]) (*connect.Response[agent.DeleteAgentResponse], error)
+	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+	// AgentModel.restore).
+	RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error)
+	// Mounts an existing agent account handle (mail / wallet / service) in the
+	// caller's scope (baseline AgentAccountService.create). The account starts
+	// active; credentials enter only through SetAgentAccountCredential.
+	CreateAgentAccount(context.Context, *connect.Request[agent.CreateAgentAccountRequest]) (*connect.Response[agent.CreateAgentAccountResponse], error)
+	// Returns one agent account by uuid scoped by account ownership and the
+	// owning agent's visibility (baseline AgentAccountModel.findById). The
+	// response never carries credentials, only has_credential.
+	GetAgentAccount(context.Context, *connect.Request[agent.GetAgentAccountRequest]) (*connect.Response[agent.GetAgentAccountResponse], error)
+	// Lists agent accounts in the caller's scope with optional agent, kind,
+	// provider and live-only filters plus limit/offset pagination (baseline
+	// AgentAccountModel.query).
+	ListAgentAccounts(context.Context, *connect.Request[agent.ListAgentAccountsRequest]) (*connect.Response[agent.ListAgentAccountsResponse], error)
+	// Patches non-secret account fields: display_name, capabilities, metadata
+	// and settings (baseline AgentAccountModel.update). Status and credentials
+	// are deliberately not patchable here.
+	UpdateAgentAccount(context.Context, *connect.Request[agent.UpdateAgentAccountRequest]) (*connect.Response[agent.UpdateAgentAccountResponse], error)
+	// Installs or rotates an account's credentials through the wired keyvault
+	// cipher and stamps credential_hint.rotated_at (baseline
+	// AgentAccountModel.setCredential). Credentials are write-only; responses
+	// report only has_credential and the non-secret hint.
+	SetAgentAccountCredential(context.Context, *connect.Request[agent.SetAgentAccountCredentialRequest]) (*connect.Response[agent.SetAgentAccountCredentialResponse], error)
+	// Revokes an agent account: status becomes revoked, revoked_at is stamped,
+	// and credentials are purged by default (baseline AgentAccountModel.revoke).
+	// Revoked rows release their partial unique routing key for reuse.
+	RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -51,8 +431,137 @@ type AgentServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	agentServiceMethods := agent.File_lobehub_v1_agent_agent_proto.Services().ByName("AgentService").Methods()
+	agentServiceCreateAgentHandler := connect.NewUnaryHandler(
+		AgentServiceCreateAgentProcedure,
+		svc.CreateAgent,
+		connect.WithSchema(agentServiceMethods.ByName("CreateAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceGetAgentHandler := connect.NewUnaryHandler(
+		AgentServiceGetAgentProcedure,
+		svc.GetAgent,
+		connect.WithSchema(agentServiceMethods.ByName("GetAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceResolveAgentIdBySlugHandler := connect.NewUnaryHandler(
+		AgentServiceResolveAgentIdBySlugProcedure,
+		svc.ResolveAgentIdBySlug,
+		connect.WithSchema(agentServiceMethods.ByName("ResolveAgentIdBySlug")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceListAgentsProcedure,
+		svc.ListAgents,
+		connect.WithSchema(agentServiceMethods.ByName("ListAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceCountAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceCountAgentsProcedure,
+		svc.CountAgents,
+		connect.WithSchema(agentServiceMethods.ByName("CountAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceUpdateAgentHandler := connect.NewUnaryHandler(
+		AgentServiceUpdateAgentProcedure,
+		svc.UpdateAgent,
+		connect.WithSchema(agentServiceMethods.ByName("UpdateAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceUpdateAgentSlugHandler := connect.NewUnaryHandler(
+		AgentServiceUpdateAgentSlugProcedure,
+		svc.UpdateAgentSlug,
+		connect.WithSchema(agentServiceMethods.ByName("UpdateAgentSlug")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceSetAgentVisibilityHandler := connect.NewUnaryHandler(
+		AgentServiceSetAgentVisibilityProcedure,
+		svc.SetAgentVisibility,
+		connect.WithSchema(agentServiceMethods.ByName("SetAgentVisibility")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDeleteAgentHandler := connect.NewUnaryHandler(
+		AgentServiceDeleteAgentProcedure,
+		svc.DeleteAgent,
+		connect.WithSchema(agentServiceMethods.ByName("DeleteAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceRestoreAgentHandler := connect.NewUnaryHandler(
+		AgentServiceRestoreAgentProcedure,
+		svc.RestoreAgent,
+		connect.WithSchema(agentServiceMethods.ByName("RestoreAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceCreateAgentAccountHandler := connect.NewUnaryHandler(
+		AgentServiceCreateAgentAccountProcedure,
+		svc.CreateAgentAccount,
+		connect.WithSchema(agentServiceMethods.ByName("CreateAgentAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceGetAgentAccountHandler := connect.NewUnaryHandler(
+		AgentServiceGetAgentAccountProcedure,
+		svc.GetAgentAccount,
+		connect.WithSchema(agentServiceMethods.ByName("GetAgentAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListAgentAccountsHandler := connect.NewUnaryHandler(
+		AgentServiceListAgentAccountsProcedure,
+		svc.ListAgentAccounts,
+		connect.WithSchema(agentServiceMethods.ByName("ListAgentAccounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceUpdateAgentAccountHandler := connect.NewUnaryHandler(
+		AgentServiceUpdateAgentAccountProcedure,
+		svc.UpdateAgentAccount,
+		connect.WithSchema(agentServiceMethods.ByName("UpdateAgentAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceSetAgentAccountCredentialHandler := connect.NewUnaryHandler(
+		AgentServiceSetAgentAccountCredentialProcedure,
+		svc.SetAgentAccountCredential,
+		connect.WithSchema(agentServiceMethods.ByName("SetAgentAccountCredential")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceRevokeAgentAccountHandler := connect.NewUnaryHandler(
+		AgentServiceRevokeAgentAccountProcedure,
+		svc.RevokeAgentAccount,
+		connect.WithSchema(agentServiceMethods.ByName("RevokeAgentAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.agent.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case AgentServiceCreateAgentProcedure:
+			agentServiceCreateAgentHandler.ServeHTTP(w, r)
+		case AgentServiceGetAgentProcedure:
+			agentServiceGetAgentHandler.ServeHTTP(w, r)
+		case AgentServiceResolveAgentIdBySlugProcedure:
+			agentServiceResolveAgentIdBySlugHandler.ServeHTTP(w, r)
+		case AgentServiceListAgentsProcedure:
+			agentServiceListAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceCountAgentsProcedure:
+			agentServiceCountAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceUpdateAgentProcedure:
+			agentServiceUpdateAgentHandler.ServeHTTP(w, r)
+		case AgentServiceUpdateAgentSlugProcedure:
+			agentServiceUpdateAgentSlugHandler.ServeHTTP(w, r)
+		case AgentServiceSetAgentVisibilityProcedure:
+			agentServiceSetAgentVisibilityHandler.ServeHTTP(w, r)
+		case AgentServiceDeleteAgentProcedure:
+			agentServiceDeleteAgentHandler.ServeHTTP(w, r)
+		case AgentServiceRestoreAgentProcedure:
+			agentServiceRestoreAgentHandler.ServeHTTP(w, r)
+		case AgentServiceCreateAgentAccountProcedure:
+			agentServiceCreateAgentAccountHandler.ServeHTTP(w, r)
+		case AgentServiceGetAgentAccountProcedure:
+			agentServiceGetAgentAccountHandler.ServeHTTP(w, r)
+		case AgentServiceListAgentAccountsProcedure:
+			agentServiceListAgentAccountsHandler.ServeHTTP(w, r)
+		case AgentServiceUpdateAgentAccountProcedure:
+			agentServiceUpdateAgentAccountHandler.ServeHTTP(w, r)
+		case AgentServiceSetAgentAccountCredentialProcedure:
+			agentServiceSetAgentAccountCredentialHandler.ServeHTTP(w, r)
+		case AgentServiceRevokeAgentAccountProcedure:
+			agentServiceRevokeAgentAccountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -61,3 +570,67 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedAgentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAgentServiceHandler struct{}
+
+func (UnimplementedAgentServiceHandler) CreateAgent(context.Context, *connect.Request[agent.CreateAgentRequest]) (*connect.Response[agent.CreateAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.CreateAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetAgent(context.Context, *connect.Request[agent.GetAgentRequest]) (*connect.Response[agent.GetAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.GetAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ResolveAgentIdBySlug(context.Context, *connect.Request[agent.ResolveAgentIdBySlugRequest]) (*connect.Response[agent.ResolveAgentIdBySlugResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.ResolveAgentIdBySlug is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListAgents(context.Context, *connect.Request[agent.ListAgentsRequest]) (*connect.Response[agent.ListAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.ListAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) CountAgents(context.Context, *connect.Request[agent.CountAgentsRequest]) (*connect.Response[agent.CountAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.CountAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) UpdateAgent(context.Context, *connect.Request[agent.UpdateAgentRequest]) (*connect.Response[agent.UpdateAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.UpdateAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) UpdateAgentSlug(context.Context, *connect.Request[agent.UpdateAgentSlugRequest]) (*connect.Response[agent.UpdateAgentSlugResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.UpdateAgentSlug is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) SetAgentVisibility(context.Context, *connect.Request[agent.SetAgentVisibilityRequest]) (*connect.Response[agent.SetAgentVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.SetAgentVisibility is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DeleteAgent(context.Context, *connect.Request[agent.DeleteAgentRequest]) (*connect.Response[agent.DeleteAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.DeleteAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.RestoreAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) CreateAgentAccount(context.Context, *connect.Request[agent.CreateAgentAccountRequest]) (*connect.Response[agent.CreateAgentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.CreateAgentAccount is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetAgentAccount(context.Context, *connect.Request[agent.GetAgentAccountRequest]) (*connect.Response[agent.GetAgentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.GetAgentAccount is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListAgentAccounts(context.Context, *connect.Request[agent.ListAgentAccountsRequest]) (*connect.Response[agent.ListAgentAccountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.ListAgentAccounts is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) UpdateAgentAccount(context.Context, *connect.Request[agent.UpdateAgentAccountRequest]) (*connect.Response[agent.UpdateAgentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.UpdateAgentAccount is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) SetAgentAccountCredential(context.Context, *connect.Request[agent.SetAgentAccountCredentialRequest]) (*connect.Response[agent.SetAgentAccountCredentialResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.SetAgentAccountCredential is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.RevokeAgentAccount is not implemented"))
+}

@@ -1,0 +1,200 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// ErrorKind classifies persistence failures without exposing SQL text or
+// bound values.
+type ErrorKind string
+
+const (
+	// ErrorKindInvalidInput marks NOT NULL, CHECK, type, length, and numeric
+	// conversion violations plus caller-side validation failures.
+	ErrorKindInvalidInput ErrorKind = "invalid input"
+	// ErrorKindConflict marks unique and exclusion constraint violations.
+	ErrorKindConflict ErrorKind = "conflict"
+	// ErrorKindReference marks foreign-key violations and missing referenced rows.
+	ErrorKindReference ErrorKind = "missing reference"
+	// ErrorKindNotFound marks scoped lookups that matched no row.
+	ErrorKindNotFound ErrorKind = "not found"
+	// ErrorKindDatabase marks any other database failure.
+	ErrorKindDatabase ErrorKind = "database failure"
+)
+
+var (
+	// ErrNilDB is returned when a store has no database handle.
+	ErrNilDB = errors.New("agent/store: nil database")
+	// ErrInvalidInput matches validation failures and invalid database input
+	// errors (NOT NULL, CHECK, type, length, numeric conversion).
+	ErrInvalidInput = errors.New("agent/store: invalid input")
+	// ErrConflict matches any unique/exclusion constraint violation.
+	ErrConflict = errors.New("agent/store: conflict")
+	// ErrAgentIDConflict matches the agents primary key.
+	ErrAgentIDConflict = errors.New("agent/store: agent id already exists")
+	// ErrAgentSlugConflict matches agents_slug_user_id_unique or
+	// agents_slug_workspace_id_unique.
+	ErrAgentSlugConflict = errors.New("agent/store: agent slug already exists in scope")
+	// ErrAccountRoutingConflict matches agent_accounts_provider_identifier_unique:
+	// a live account already holds this routing key.
+	ErrAccountRoutingConflict = errors.New("agent/store: agent account routing key already exists")
+	// ErrAccountAgentConflict matches
+	// agent_accounts_agent_kind_provider_identifier_unique: the same agent
+	// already holds this live kind/provider/identifier combination.
+	ErrAccountAgentConflict = errors.New("agent/store: agent already has a live account with this kind, provider and identifier")
+	// ErrReferenceViolation matches foreign-key violations and referenced rows
+	// missing or outside the caller's scope.
+	ErrReferenceViolation = errors.New("agent/store: missing reference")
+	// ErrNotFound matches a scoped lookup or mutation that matched no row.
+	ErrNotFound = errors.New("agent/store: not found")
+	// ErrScopeMismatch is returned when a workspace-only operation runs
+	// without a workspace scope.
+	ErrScopeMismatch = errors.New("agent/store: workspace scope required")
+	// ErrNotMember is returned when the actor holds no active workspace
+	// membership for the workspace.
+	ErrNotMember = errors.New("agent/store: not an active workspace member")
+	// ErrDatabase matches unclassified database errors.
+	ErrDatabase = errors.New("agent/store: database error")
+)
+
+// Error is the typed error returned by agent store operations. Error()
+// includes the operation, classification, SQLSTATE and constraint name only —
+// never SQL text, bound values, or raw driver messages.
+type Error struct {
+	Op         string
+	Kind       ErrorKind
+	SQLState   string
+	Constraint string
+	Sentinels  []error
+	cause      error
+}
+
+// Error implements error.
+func (e *Error) Error() string {
+	switch {
+	case e.Constraint != "":
+		return fmt.Sprintf("agent/store: %s: %s (constraint %s)", e.Op, e.Kind, e.Constraint)
+	case e.SQLState != "":
+		return fmt.Sprintf("agent/store: %s: %s (SQLSTATE %s)", e.Op, e.Kind, e.SQLState)
+	default:
+		return fmt.Sprintf("agent/store: %s: %s", e.Op, e.Kind)
+	}
+}
+
+// Is lets errors.Is match the classification and more specific sentinels.
+func (e *Error) Is(target error) bool {
+	for _, sentinel := range e.Sentinels {
+		if errors.Is(sentinel, target) {
+			return true
+		}
+	}
+	return false
+}
+
+// Unwrap exposes the sentinels for errors.Is/errors.As.
+func (e *Error) Unwrap() error {
+	switch len(e.Sentinels) {
+	case 0:
+		return e.cause
+	case 1:
+		return e.Sentinels[0]
+	default:
+		return errors.Join(e.Sentinels...)
+	}
+}
+
+// Cause returns the original driver error for diagnostics. Do not log it to
+// untrusted surfaces.
+func (e *Error) Cause() error {
+	return e.cause
+}
+
+func mapDBError(op string, ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("agent/store: %s: %w", op, err)
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return fmt.Errorf("agent/store: %s: %w", op, ctx.Err())
+	}
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		storeErr := &Error{
+			Op:         op,
+			SQLState:   pgErr.Code,
+			Constraint: pgErr.ConstraintName,
+			cause:      err,
+		}
+		switch pgErr.Code {
+		case "23505", "23P01":
+			storeErr.Kind = ErrorKindConflict
+			storeErr.Sentinels = conflictSentinels(pgErr.ConstraintName)
+		case "23503":
+			storeErr.Kind = ErrorKindReference
+			storeErr.Sentinels = []error{ErrReferenceViolation}
+		case "23502", "23514", "22001", "22003", "22P02", "22007", "22008", "22012":
+			storeErr.Kind = ErrorKindInvalidInput
+			storeErr.Sentinels = []error{ErrInvalidInput}
+		default:
+			storeErr.Kind = ErrorKindDatabase
+			storeErr.Sentinels = []error{ErrDatabase}
+		}
+		return storeErr
+	}
+
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindDatabase,
+		Sentinels: []error{ErrDatabase},
+		cause:     err,
+	}
+}
+
+func conflictSentinels(constraint string) []error {
+	sentinels := []error{ErrConflict}
+	switch constraint {
+	case "agents_pkey":
+		sentinels = append(sentinels, ErrAgentIDConflict)
+	case "agents_slug_user_id_unique", "agents_slug_workspace_id_unique":
+		sentinels = append(sentinels, ErrAgentSlugConflict)
+	case "agent_accounts_provider_identifier_unique":
+		sentinels = append(sentinels, ErrAccountRoutingConflict)
+	case "agent_accounts_agent_kind_provider_identifier_unique":
+		sentinels = append(sentinels, ErrAccountAgentConflict)
+	}
+	return sentinels
+}
+
+func invalidInputError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func notFoundError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindNotFound,
+		Sentinels: []error{ErrNotFound},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func referenceError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}

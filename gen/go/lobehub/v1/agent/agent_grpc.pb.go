@@ -7,7 +7,10 @@
 package agentv1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,105 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	AgentService_CreateAgent_FullMethodName               = "/lobehub.v1.agent.AgentService/CreateAgent"
+	AgentService_GetAgent_FullMethodName                  = "/lobehub.v1.agent.AgentService/GetAgent"
+	AgentService_ResolveAgentIdBySlug_FullMethodName      = "/lobehub.v1.agent.AgentService/ResolveAgentIdBySlug"
+	AgentService_ListAgents_FullMethodName                = "/lobehub.v1.agent.AgentService/ListAgents"
+	AgentService_CountAgents_FullMethodName               = "/lobehub.v1.agent.AgentService/CountAgents"
+	AgentService_UpdateAgent_FullMethodName               = "/lobehub.v1.agent.AgentService/UpdateAgent"
+	AgentService_UpdateAgentSlug_FullMethodName           = "/lobehub.v1.agent.AgentService/UpdateAgentSlug"
+	AgentService_SetAgentVisibility_FullMethodName        = "/lobehub.v1.agent.AgentService/SetAgentVisibility"
+	AgentService_DeleteAgent_FullMethodName               = "/lobehub.v1.agent.AgentService/DeleteAgent"
+	AgentService_RestoreAgent_FullMethodName              = "/lobehub.v1.agent.AgentService/RestoreAgent"
+	AgentService_CreateAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/CreateAgentAccount"
+	AgentService_GetAgentAccount_FullMethodName           = "/lobehub.v1.agent.AgentService/GetAgentAccount"
+	AgentService_ListAgentAccounts_FullMethodName         = "/lobehub.v1.agent.AgentService/ListAgentAccounts"
+	AgentService_UpdateAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/UpdateAgentAccount"
+	AgentService_SetAgentAccountCredential_FullMethodName = "/lobehub.v1.agent.AgentService/SetAgentAccountCredential"
+	AgentService_RevokeAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/RevokeAgentAccount"
+)
+
 // AgentServiceClient is the client API for AgentService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// AgentService is the top-level ConnectRPC contract for the agent bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// AgentService exposes the Agent and AgentAccount persistence surface backed
+// by public.agents and public.agent_accounts. Every RPC derives the acting
+// user and workspace scope exclusively from the verified kernel.ActorContext
+// injected by the edge authn layer; request messages never carry a caller
+// user id.
+//
+// Personal-mode calls are scoped to the caller's personal rows
+// (workspace_id IS NULL). Workspace-mode calls are scoped to the actor's
+// verified workspace, require an active workspace membership, and expose
+// public rows plus the caller's own private rows. AgentAccount reads and
+// writes additionally apply the owning agent's visibility and edit rules so
+// an account never outlives the visibility of the agent that owns it.
 type AgentServiceClient interface {
+	// Creates an agent in the acting user's personal or workspace scope
+	// (baseline AgentModel.create). The server generates the agent id and,
+	// when slug is omitted or reserved, a random slug.
+	CreateAgent(ctx context.Context, in *CreateAgentRequest, opts ...grpc.CallOption) (*CreateAgentResponse, error)
+	// Returns one live agent by id in the caller's scope (baseline
+	// AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+	// hidden rows return NotFound.
+	GetAgent(ctx context.Context, in *GetAgentRequest, opts ...grpc.CallOption) (*GetAgentResponse, error)
+	// Resolves a user-facing slug to its agent id scoped to the caller
+	// (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+	// both return found=false so the call cannot probe other scopes.
+	ResolveAgentIdBySlug(ctx context.Context, in *ResolveAgentIdBySlugRequest, opts ...grpc.CallOption) (*ResolveAgentIdBySlugResponse, error)
+	// Lists live agents in the caller's scope with optional keyword, tag,
+	// inbox and virtual filters plus limit/offset pagination (baseline
+	// AgentModel.queryAgents). The response carries the matching total.
+	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
+	// Counts live agents matching the same filters as ListAgents (baseline
+	// AgentModel.countAgents).
+	CountAgents(ctx context.Context, in *CountAgentsRequest, opts ...grpc.CallOption) (*CountAgentsResponse, error)
+	// Patches mutable agent configuration fields (baseline
+	// AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+	// replaced rather than deep-merged). Identity, scope, slug, visibility and
+	// soft-delete fields are immutable here.
+	UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error)
+	// Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+	// builtin, reserved and taken targets return success=false with a reason.
+	UpdateAgentSlug(ctx context.Context, in *UpdateAgentSlugRequest, opts ...grpc.CallOption) (*UpdateAgentSlugResponse, error)
+	// Publishes a private workspace agent or pulls a public one back to private
+	// (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+	// and the creator's ownership are required; builtin slugs cannot change.
+	SetAgentVisibility(ctx context.Context, in *SetAgentVisibilityRequest, opts ...grpc.CallOption) (*SetAgentVisibilityResponse, error)
+	// Moves a live agent to the recycle bin by stamping deleted_at and
+	// is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+	// deleted. Cascade to sessions/topics/messages is out of scope.
+	DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error)
+	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+	// AgentModel.restore).
+	RestoreAgent(ctx context.Context, in *RestoreAgentRequest, opts ...grpc.CallOption) (*RestoreAgentResponse, error)
+	// Mounts an existing agent account handle (mail / wallet / service) in the
+	// caller's scope (baseline AgentAccountService.create). The account starts
+	// active; credentials enter only through SetAgentAccountCredential.
+	CreateAgentAccount(ctx context.Context, in *CreateAgentAccountRequest, opts ...grpc.CallOption) (*CreateAgentAccountResponse, error)
+	// Returns one agent account by uuid scoped by account ownership and the
+	// owning agent's visibility (baseline AgentAccountModel.findById). The
+	// response never carries credentials, only has_credential.
+	GetAgentAccount(ctx context.Context, in *GetAgentAccountRequest, opts ...grpc.CallOption) (*GetAgentAccountResponse, error)
+	// Lists agent accounts in the caller's scope with optional agent, kind,
+	// provider and live-only filters plus limit/offset pagination (baseline
+	// AgentAccountModel.query).
+	ListAgentAccounts(ctx context.Context, in *ListAgentAccountsRequest, opts ...grpc.CallOption) (*ListAgentAccountsResponse, error)
+	// Patches non-secret account fields: display_name, capabilities, metadata
+	// and settings (baseline AgentAccountModel.update). Status and credentials
+	// are deliberately not patchable here.
+	UpdateAgentAccount(ctx context.Context, in *UpdateAgentAccountRequest, opts ...grpc.CallOption) (*UpdateAgentAccountResponse, error)
+	// Installs or rotates an account's credentials through the wired keyvault
+	// cipher and stamps credential_hint.rotated_at (baseline
+	// AgentAccountModel.setCredential). Credentials are write-only; responses
+	// report only has_credential and the non-secret hint.
+	SetAgentAccountCredential(ctx context.Context, in *SetAgentAccountCredentialRequest, opts ...grpc.CallOption) (*SetAgentAccountCredentialResponse, error)
+	// Revokes an agent account: status becomes revoked, revoked_at is stamped,
+	// and credentials are purged by default (baseline AgentAccountModel.revoke).
+	// Revoked rows release their partial unique routing key for reuse.
+	RevokeAgentAccount(ctx context.Context, in *RevokeAgentAccountRequest, opts ...grpc.CallOption) (*RevokeAgentAccountResponse, error)
 }
 
 type agentServiceClient struct {
@@ -32,13 +127,246 @@ func NewAgentServiceClient(cc grpc.ClientConnInterface) AgentServiceClient {
 	return &agentServiceClient{cc}
 }
 
+func (c *agentServiceClient) CreateAgent(ctx context.Context, in *CreateAgentRequest, opts ...grpc.CallOption) (*CreateAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetAgent(ctx context.Context, in *GetAgentRequest, opts ...grpc.CallOption) (*GetAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ResolveAgentIdBySlug(ctx context.Context, in *ResolveAgentIdBySlugRequest, opts ...grpc.CallOption) (*ResolveAgentIdBySlugResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveAgentIdBySlugResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResolveAgentIdBySlug_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CountAgents(ctx context.Context, in *CountAgentsRequest, opts ...grpc.CallOption) (*CountAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_CountAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_UpdateAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UpdateAgentSlug(ctx context.Context, in *UpdateAgentSlugRequest, opts ...grpc.CallOption) (*UpdateAgentSlugResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAgentSlugResponse)
+	err := c.cc.Invoke(ctx, AgentService_UpdateAgentSlug_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAgentVisibility(ctx context.Context, in *SetAgentVisibilityRequest, opts ...grpc.CallOption) (*SetAgentVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAgentVisibilityResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAgentVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreAgent(ctx context.Context, in *RestoreAgentRequest, opts ...grpc.CallOption) (*RestoreAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CreateAgentAccount(ctx context.Context, in *CreateAgentAccountRequest, opts ...grpc.CallOption) (*CreateAgentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateAgentAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateAgentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetAgentAccount(ctx context.Context, in *GetAgentAccountRequest, opts ...grpc.CallOption) (*GetAgentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAgentAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetAgentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListAgentAccounts(ctx context.Context, in *ListAgentAccountsRequest, opts ...grpc.CallOption) (*ListAgentAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAgentAccountsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListAgentAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UpdateAgentAccount(ctx context.Context, in *UpdateAgentAccountRequest, opts ...grpc.CallOption) (*UpdateAgentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAgentAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_UpdateAgentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAgentAccountCredential(ctx context.Context, in *SetAgentAccountCredentialRequest, opts ...grpc.CallOption) (*SetAgentAccountCredentialResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAgentAccountCredentialResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAgentAccountCredential_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RevokeAgentAccount(ctx context.Context, in *RevokeAgentAccountRequest, opts ...grpc.CallOption) (*RevokeAgentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAgentAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_RevokeAgentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
 //
-// AgentService is the top-level ConnectRPC contract for the agent bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// AgentService exposes the Agent and AgentAccount persistence surface backed
+// by public.agents and public.agent_accounts. Every RPC derives the acting
+// user and workspace scope exclusively from the verified kernel.ActorContext
+// injected by the edge authn layer; request messages never carry a caller
+// user id.
+//
+// Personal-mode calls are scoped to the caller's personal rows
+// (workspace_id IS NULL). Workspace-mode calls are scoped to the actor's
+// verified workspace, require an active workspace membership, and expose
+// public rows plus the caller's own private rows. AgentAccount reads and
+// writes additionally apply the owning agent's visibility and edit rules so
+// an account never outlives the visibility of the agent that owns it.
 type AgentServiceServer interface {
+	// Creates an agent in the acting user's personal or workspace scope
+	// (baseline AgentModel.create). The server generates the agent id and,
+	// when slug is omitted or reserved, a random slug.
+	CreateAgent(context.Context, *CreateAgentRequest) (*CreateAgentResponse, error)
+	// Returns one live agent by id in the caller's scope (baseline
+	// AgentModel.getAgentConfigById). Trashed, out-of-scope, and visibility-
+	// hidden rows return NotFound.
+	GetAgent(context.Context, *GetAgentRequest) (*GetAgentResponse, error)
+	// Resolves a user-facing slug to its agent id scoped to the caller
+	// (baseline AgentModel.resolveIdBySlug). Unknown and out-of-scope slugs
+	// both return found=false so the call cannot probe other scopes.
+	ResolveAgentIdBySlug(context.Context, *ResolveAgentIdBySlugRequest) (*ResolveAgentIdBySlugResponse, error)
+	// Lists live agents in the caller's scope with optional keyword, tag,
+	// inbox and virtual filters plus limit/offset pagination (baseline
+	// AgentModel.queryAgents). The response carries the matching total.
+	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
+	// Counts live agents matching the same filters as ListAgents (baseline
+	// AgentModel.countAgents).
+	CountAgents(context.Context, *CountAgentsRequest) (*CountAgentsResponse, error)
+	// Patches mutable agent configuration fields (baseline
+	// AgentModel.update/updateConfig, coarse-grained: provided JSON fields are
+	// replaced rather than deep-merged). Identity, scope, slug, visibility and
+	// soft-delete fields are immutable here.
+	UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error)
+	// Renames an agent's url slug (baseline AgentModel.updateSlug). Invalid,
+	// builtin, reserved and taken targets return success=false with a reason.
+	UpdateAgentSlug(context.Context, *UpdateAgentSlugRequest) (*UpdateAgentSlugResponse, error)
+	// Publishes a private workspace agent or pulls a public one back to private
+	// (baseline AgentModel.setVisibility / publishToWorkspace). Workspace scope
+	// and the creator's ownership are required; builtin slugs cannot change.
+	SetAgentVisibility(context.Context, *SetAgentVisibilityRequest) (*SetAgentVisibilityResponse, error)
+	// Moves a live agent to the recycle bin by stamping deleted_at and
+	// is_deleted=true (baseline AgentModel.softDelete). Builtin slugs cannot be
+	// deleted. Cascade to sessions/topics/messages is out of scope.
+	DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error)
+	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
+	// AgentModel.restore).
+	RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error)
+	// Mounts an existing agent account handle (mail / wallet / service) in the
+	// caller's scope (baseline AgentAccountService.create). The account starts
+	// active; credentials enter only through SetAgentAccountCredential.
+	CreateAgentAccount(context.Context, *CreateAgentAccountRequest) (*CreateAgentAccountResponse, error)
+	// Returns one agent account by uuid scoped by account ownership and the
+	// owning agent's visibility (baseline AgentAccountModel.findById). The
+	// response never carries credentials, only has_credential.
+	GetAgentAccount(context.Context, *GetAgentAccountRequest) (*GetAgentAccountResponse, error)
+	// Lists agent accounts in the caller's scope with optional agent, kind,
+	// provider and live-only filters plus limit/offset pagination (baseline
+	// AgentAccountModel.query).
+	ListAgentAccounts(context.Context, *ListAgentAccountsRequest) (*ListAgentAccountsResponse, error)
+	// Patches non-secret account fields: display_name, capabilities, metadata
+	// and settings (baseline AgentAccountModel.update). Status and credentials
+	// are deliberately not patchable here.
+	UpdateAgentAccount(context.Context, *UpdateAgentAccountRequest) (*UpdateAgentAccountResponse, error)
+	// Installs or rotates an account's credentials through the wired keyvault
+	// cipher and stamps credential_hint.rotated_at (baseline
+	// AgentAccountModel.setCredential). Credentials are write-only; responses
+	// report only has_credential and the non-secret hint.
+	SetAgentAccountCredential(context.Context, *SetAgentAccountCredentialRequest) (*SetAgentAccountCredentialResponse, error)
+	// Revokes an agent account: status becomes revoked, revoked_at is stamped,
+	// and credentials are purged by default (baseline AgentAccountModel.revoke).
+	// Revoked rows release their partial unique routing key for reuse.
+	RevokeAgentAccount(context.Context, *RevokeAgentAccountRequest) (*RevokeAgentAccountResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -49,6 +377,54 @@ type AgentServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAgentServiceServer struct{}
 
+func (UnimplementedAgentServiceServer) CreateAgent(context.Context, *CreateAgentRequest) (*CreateAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) GetAgent(context.Context, *GetAgentRequest) (*GetAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) ResolveAgentIdBySlug(context.Context, *ResolveAgentIdBySlugRequest) (*ResolveAgentIdBySlugResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveAgentIdBySlug not implemented")
+}
+func (UnimplementedAgentServiceServer) ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) CountAgents(context.Context, *CountAgentsRequest) (*CountAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) UpdateAgentSlug(context.Context, *UpdateAgentSlugRequest) (*UpdateAgentSlugResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateAgentSlug not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAgentVisibility(context.Context, *SetAgentVisibilityRequest) (*SetAgentVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAgentVisibility not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateAgentAccount(context.Context, *CreateAgentAccountRequest) (*CreateAgentAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateAgentAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) GetAgentAccount(context.Context, *GetAgentAccountRequest) (*GetAgentAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgentAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) ListAgentAccounts(context.Context, *ListAgentAccountsRequest) (*ListAgentAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAgentAccounts not implemented")
+}
+func (UnimplementedAgentServiceServer) UpdateAgentAccount(context.Context, *UpdateAgentAccountRequest) (*UpdateAgentAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateAgentAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAgentAccountCredential(context.Context, *SetAgentAccountCredentialRequest) (*SetAgentAccountCredentialResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAgentAccountCredential not implemented")
+}
+func (UnimplementedAgentServiceServer) RevokeAgentAccount(context.Context, *RevokeAgentAccountRequest) (*RevokeAgentAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeAgentAccount not implemented")
+}
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
 
@@ -70,13 +446,366 @@ func RegisterAgentServiceServer(s grpc.ServiceRegistrar, srv AgentServiceServer)
 	s.RegisterService(&AgentService_ServiceDesc, srv)
 }
 
+func _AgentService_CreateAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateAgent(ctx, req.(*CreateAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetAgent(ctx, req.(*GetAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ResolveAgentIdBySlug_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveAgentIdBySlugRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResolveAgentIdBySlug(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResolveAgentIdBySlug_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResolveAgentIdBySlug(ctx, req.(*ResolveAgentIdBySlugRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListAgents(ctx, req.(*ListAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CountAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CountAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CountAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CountAgents(ctx, req.(*CountAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UpdateAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UpdateAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UpdateAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UpdateAgent(ctx, req.(*UpdateAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UpdateAgentSlug_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAgentSlugRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UpdateAgentSlug(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UpdateAgentSlug_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UpdateAgentSlug(ctx, req.(*UpdateAgentSlugRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAgentVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAgentVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAgentVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAgentVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAgentVisibility(ctx, req.(*SetAgentVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteAgent(ctx, req.(*DeleteAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreAgent(ctx, req.(*RestoreAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CreateAgentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAgentAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateAgentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateAgentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateAgentAccount(ctx, req.(*CreateAgentAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetAgentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAgentAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetAgentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetAgentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetAgentAccount(ctx, req.(*GetAgentAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListAgentAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAgentAccountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListAgentAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListAgentAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListAgentAccounts(ctx, req.(*ListAgentAccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UpdateAgentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAgentAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UpdateAgentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UpdateAgentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UpdateAgentAccount(ctx, req.(*UpdateAgentAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAgentAccountCredential_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAgentAccountCredentialRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAgentAccountCredential(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAgentAccountCredential_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAgentAccountCredential(ctx, req.(*SetAgentAccountCredentialRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RevokeAgentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAgentAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RevokeAgentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RevokeAgentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RevokeAgentAccount(ctx, req.(*RevokeAgentAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var AgentService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.agent.AgentService",
 	HandlerType: (*AgentServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/agent/agent.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "CreateAgent",
+			Handler:    _AgentService_CreateAgent_Handler,
+		},
+		{
+			MethodName: "GetAgent",
+			Handler:    _AgentService_GetAgent_Handler,
+		},
+		{
+			MethodName: "ResolveAgentIdBySlug",
+			Handler:    _AgentService_ResolveAgentIdBySlug_Handler,
+		},
+		{
+			MethodName: "ListAgents",
+			Handler:    _AgentService_ListAgents_Handler,
+		},
+		{
+			MethodName: "CountAgents",
+			Handler:    _AgentService_CountAgents_Handler,
+		},
+		{
+			MethodName: "UpdateAgent",
+			Handler:    _AgentService_UpdateAgent_Handler,
+		},
+		{
+			MethodName: "UpdateAgentSlug",
+			Handler:    _AgentService_UpdateAgentSlug_Handler,
+		},
+		{
+			MethodName: "SetAgentVisibility",
+			Handler:    _AgentService_SetAgentVisibility_Handler,
+		},
+		{
+			MethodName: "DeleteAgent",
+			Handler:    _AgentService_DeleteAgent_Handler,
+		},
+		{
+			MethodName: "RestoreAgent",
+			Handler:    _AgentService_RestoreAgent_Handler,
+		},
+		{
+			MethodName: "CreateAgentAccount",
+			Handler:    _AgentService_CreateAgentAccount_Handler,
+		},
+		{
+			MethodName: "GetAgentAccount",
+			Handler:    _AgentService_GetAgentAccount_Handler,
+		},
+		{
+			MethodName: "ListAgentAccounts",
+			Handler:    _AgentService_ListAgentAccounts_Handler,
+		},
+		{
+			MethodName: "UpdateAgentAccount",
+			Handler:    _AgentService_UpdateAgentAccount_Handler,
+		},
+		{
+			MethodName: "SetAgentAccountCredential",
+			Handler:    _AgentService_SetAgentAccountCredential_Handler,
+		},
+		{
+			MethodName: "RevokeAgentAccount",
+			Handler:    _AgentService_RevokeAgentAccount_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/agent/agent.proto",
 }

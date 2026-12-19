@@ -1,39 +1,48 @@
-# knowledge API — `KnowledgeService` KnowledgeBase + Document 读/历史 ConnectRPC handler
+# knowledge API — `KnowledgeService` KnowledgeBase + Document 读写/删除 ConnectRPC handler
 
-本目录把 `lobehub.v1.knowledge.KnowledgeService` 中 12 个 unary RPC 接到
-Layer 3 已有的 PostgreSQL store `internal/domain/knowledge/store`（`NewKnowledgeBaseStore` /
-`NewDocumentStore` / `NewDocumentHistoryStore`）：
+本目录把 `lobehub.v1.knowledge.KnowledgeService` 中 17 个 unary RPC 接到
+Layer 3 的 PostgreSQL store `internal/domain/knowledge/store`（`NewKnowledgeBaseStore` /
+`NewDocumentStore` / `NewDocumentHistoryStore`）与 `../app` / `../wiring` 写流程：
 
 - 既有 8 个 KnowledgeBase RPC（行为不变）；
-- 新增 4 个 Document 读/历史 RPC：`GetDocument`、`ListDocumentHistory`、
-  `GetDocumentHistoryItem`、`CompareDocumentHistoryItems`。
+- 4 个 Document 读/历史 RPC：`GetDocument`、`ListDocumentHistory`、
+  `GetDocumentHistoryItem`、`CompareDocumentHistoryItems`；
+- 5 个 Document 写/删除 RPC：`CreateDocument`、`CreateDocuments`、`UpdateDocument`、
+  `DeleteDocument`、`DeleteDocuments`。
 
 业务规则（作用域谓词、软删除、`knowledge_base_files` 关联、文档 `knowledge_base_id`
-同步、workspace visibility 同步、历史游标/保留窗口、写错误分类）在 `../store`；本层只做
+同步、workspace visibility 同步、历史游标/保留窗口、写错误分类）在 `../store`；
+创建/更新编排与删除流程在 `../app`（`CreateDocumentFromInput`、`CreateDocumentsFromInput`、
+`UpdateDocumentFromInput`、`DeleteDocumentFromInput`、`DeleteDocumentsFromInput`）；
+生产级 `DocumentWriteContext` 装配在 `../wiring.NewDocumentWriteContext`。本层只做
 协议适配：生成接口实现、请求校验与映射、响应映射、错误码翻译、actor 注入消费与按请求
-构造 store。
+构造 store / write context。
 
-本任务只修改 `proto/lobehub/v1/knowledge/knowledge.proto` 与 `gen/**` 的
+本任务扩展 `proto/lobehub/v1/knowledge/knowledge.proto` 与 `gen/**` 的
 `KnowledgeService` 契约，并一并提交 Go（pb/gRPC/Connect）、Rust（prost/tonic）、TS
 （protobuf/connect-es）生成物。为支持 `GetDocument` 的完整内容读取，在
 `../store/document_store.go` 新增 `FindByIDFull`（不改变既有 `FindByID` 的 summary
-投影契约），并在 `../store/document_full_test.go` 用真实 PG 覆盖。
+投影契约）；为支持文件夹级联删除，在同一文件新增 `DeleteSubtree`。
 
 ## 1. 文件
 
 | 文件 | 职责 |
 | --- | --- |
-| `knowledge_base_handler.go` | `KnowledgeBaseHandler`：实现生成的 `KnowledgeServiceHandler` 接口（8 个 KnowledgeBase + 4 个 Document RPC）、`NewKnowledgeBaseHandler(db)`、`Handler`/`Mount` 挂载辅助、actor 解析与按请求构造 store 工厂 |
+| `knowledge_base_handler.go` | `KnowledgeBaseHandler`：实现生成的 `KnowledgeServiceHandler` 接口（17 个 RPC）、`NewKnowledgeBaseHandler(db)`、`Handler`/`Mount` 挂载辅助、actor 解析、按请求构造 store 工厂与 `newWriteContext` 工厂 |
 | `document_handler.go` | 4 个 Document RPC：`GetDocument`、`ListDocumentHistory`、`GetDocumentHistoryItem`、`CompareDocumentHistoryItems`；请求校验、`historySince` 30 天窗口、按 actor 构造 `DocumentStore` / `DocumentHistoryStore` |
+| `document_write_handler.go` | 5 个 Document 写/删除 RPC：`CreateDocument`、`CreateDocuments`、`UpdateDocument`、`DeleteDocument`、`DeleteDocuments`；请求校验、`DocumentVisibility` / `DocumentHistorySaveSource` 映射、调用 `app.*FromInput` 写流程、创建后按 `FindByIDFull` 回读完整 `Document` |
 | `mapping.go` | `KnowledgeBaseVisibility` 枚举 ↔ `private`/`public` 字符串；`store.KnowledgeBaseRecord` → `KnowledgeBase`（optional/Timestamp/Struct 映射）；`KnowledgeBaseFileRecord` → `KnowledgeBaseFile`；基线 `mergeKnowledgeBaseCover` |
 | `document_mapping.go` | `Document` / `DocumentHistoryListItem` / `DocumentHistoryItem` 映射；`DocumentVisibility` 与 `DocumentHistorySaveSource` 枚举映射；JSON object/array → `Struct` / `ListValue` |
-| `errors.go` | store `WriteError`/sentinel → `connect.Code` 映射；`ErrDocumentNotFound` / `ErrHistoryNotFound` → `NotFound`；Internal/未知错误固定通用消息，不携带 cause/SQL/绑定值 |
+| `errors.go` | app `*app.Error` 与 store `WriteError`/sentinel → `connect.Code` 映射；`ErrDocumentNotFound` / `ErrHistoryNotFound` → `NotFound`；Internal/未知错误固定通用消息，不携带 cause/SQL/绑定值 |
 | `doc.go` | 包注释 |
 | `knowledge_base_handler_internal_test.go` | 包内单元/fake store 测试：请求→store input/patch 映射、scope（personal `WorkspaceID=nil` / workspace 指针）、错误码映射与脱敏、NotFound、dedicated library 拒绝 |
 | `knowledge_base_handler_test.go` | 无 DB Connect 端到端测试：8 个 RPC actor 缺失/匿名 → `Unauthenticated`；参数校验 → `InvalidArgument`；nil DB 与伪造请求头 → 通用 `Internal` |
 | `document_handler_internal_test.go` | 包内单元/fake 测试：4 个 Document RPC 的 actor 缺失/匿名、请求校验、scope 构造、完整 Document/History 映射、30 天 `HistorySince` 默认窗口、错误码映射与脱敏 |
+| `document_write_handler_internal_test.go` | 包内单元/fake 测试：5 个写/删除 RPC 的 actor 缺失/匿名、请求校验（内容/editorData 长度、visibility、saveSource、Timestamp、id 空值）、请求→`app` input 映射（含 `parent_id` 三态、metadata presence）、响应映射、创建后 `FindByIDFull` 回读、`mapAppError` 错误码矩阵与脱敏 |
+| `document_write_handler_test.go` | 无 DB Connect 端到端测试：5 个写/删除 RPC 的 actor 缺失/匿名 → `Unauthenticated`，以及参数校验 → `InvalidArgument` |
 | `knowledge_base_pg_test.go`、`main_test.go` | 真实 PostgreSQL 17 集成测试（唯一临时库 + 全量 Goose 迁移，结束 `DROP DATABASE ... WITH (FORCE)` 且校验无残留）：8 个 KnowledgeBase RPC 生命周期、personal/workspace 作用域隔离、不可见资源 `NotFound`、workspace 文件/文档关联、DeleteAll 作用域与专用库保护 |
 | `document_handler_pg_test.go` | 真实 PG 集成测试：`GetDocument` 全字段（content/editorData/pages/metadata）与 scope 隔离；历史列表/head/游标分页/30 天窗口/compare；跨用户与跨 workspace 不可见、空列表、软删与 agentShare provenance 隐藏 |
+| `document_write_pg_test.go` | 真实 PG 集成测试（经生成的 ConnectRPC client 与生产 handler）：创建/批量创建/更新/删除/批量删除的 personal 与 workspace 成功路径、slug 父解析、非法父/环/非法 editorData 写前零写入、受限知识库/跨 scope/他人 private 拒绝、字符统计（UTF-16 与行数）、history/save_source 字段、批量部分失败语义、权限行清理、actor 缺失与参数错误 |
 
 ## 2. Proto 契约与 RPC ↔ 基线 procedure 映射
 
@@ -55,6 +64,12 @@ service KnowledgeService {
   rpc ListDocumentHistory(ListDocumentHistoryRequest) returns (ListDocumentHistoryResponse);
   rpc GetDocumentHistoryItem(GetDocumentHistoryItemRequest) returns (GetDocumentHistoryItemResponse);
   rpc CompareDocumentHistoryItems(CompareDocumentHistoryItemsRequest) returns (CompareDocumentHistoryItemsResponse);
+
+  rpc CreateDocument(CreateDocumentRequest) returns (CreateDocumentResponse);
+  rpc CreateDocuments(CreateDocumentsRequest) returns (CreateDocumentsResponse);
+  rpc UpdateDocument(UpdateDocumentRequest) returns (UpdateDocumentResponse);
+  rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
+  rpc DeleteDocuments(DeleteDocumentsRequest) returns (DeleteDocumentsResponse);
 }
 ```
 
@@ -110,7 +125,7 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
 
 #### 2.2.2 请求/响应字段说明
 
-- **身份绝不入请求**：所有 12 个请求都不带 `user_id` / `workspace_id`；actor 只从
+- **身份绝不入请求**：所有 17 个请求都不带 `user_id` / `workspace_id`；actor 只从
   `kernel.ActorContextFrom(ctx)` 获取。`X-User-Id`、`X-Workspace-Id` 等头对身份与
   作用域无影响（测试覆盖）。
 - **`Document`**：映射 `documents` 的全部列（`id`、`knowledge_base_id`、`parent_id`、
@@ -181,10 +196,143 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
   非 nil 空 map → 空 `Struct`）；时间戳为 `google.protobuf.Timestamp`。`visibility`
   使用枚举 `KnowledgeBaseVisibility`（`PRIVATE`/`PUBLIC`）。
 
+### 2.4 Document 写/删除 RPC 映射（新增 5 个）
+
+| Proto RPC | 基线 procedure / service | 基线写入路径 | 本层实现（handler → app / store） | 请求 → 响应 |
+| --- | --- | --- | --- | --- |
+| `CreateDocument` | `document.createDocument` → `createDocumentFromInput` → `DocumentService.createDocument` | `writeFlow.ts` + `DocumentModel.create` + `ResourcePermissionModel.setAccessLevel` | `CreateDocument` → `app.CreateDocumentFromInput`（生产 `wiring.NewDocumentWriteContext`）→ `FindByIDFull` 回读 | `CreateDocumentRequest{...}` → `{document}`（完整 `Document` 行） |
+| `CreateDocuments` | `document.createDocuments` → 批量 `DocumentService.createDocuments` | 逐条 `createDocument`（`Promise.all`，无跨条事务） | `CreateDocuments` → `app.CreateDocumentsFromInput` → 逐条 `FindByIDFull` 回读 | `{documents[]}` → `{documents[]}`（与输入同序） |
+| `UpdateDocument` | `document.updateDocument` → `updateDocumentFromInput` → `updateDocumentThroughRoom` → `DocumentService.updateDocument` | `writeFlow.ts` + scoped `DocumentModel` 更新 | `UpdateDocument` → `app.UpdateDocumentFromInput`（`RoomWriter` 外包写前存在性 + 写额度检查） | `UpdateDocumentRequest{...}` → `{added_mention_user_ids[], history_appended, id, saved_at?, updated_at}` |
+| `DeleteDocument` | `document.deleteDocument` → `DocumentService.deleteDocument` + `ResourcePermissionModel.removeAll` | `DocumentModel.delete`（`custom/folder` 递归子节点）+ 权限清理 | `DeleteDocument` → `app.DeleteDocumentFromInput` → `DocumentStore.DeleteSubtree` + `ResourcePermissionRemover` | `{id}` → `{deleted}`（被硬删除的 `documents` 行数，含可见文件夹子树） |
+| `DeleteDocuments` | `document.deleteDocuments` → 批量 `DocumentService.deleteDocuments` + `removeAll` | 去重 + `findByIds` 预检 + 逐个递归删除 | `DeleteDocuments` → `app.DeleteDocumentsFromInput` | `{ids[]}` → `{deleted}`（去重后各根节点及可见文件夹子树删除总数） |
+
+#### 2.4.1 请求字段与校验
+
+- **身份绝不入请求**：5 个写/删除请求都不带 `user_id` / `workspace_id`；handler 复用
+  `resolveActor(ctx)` 从 `kernel.ActorContext` 取 `UserID` / `WorkspaceID`，并传给
+  `wiring.NewDocumentWriteContext(db, app.Actor{...})`。`WorkspaceID == ""` 为 personal，
+  否则为 workspace。缺失/匿名/非法 principal → `Unauthenticated`（不构造 write context）。
+- **`CreateDocumentRequest`**：`content?`、`editor_data?`、`file_type?`、
+  `knowledge_base_id?`、`metadata?`（`google.protobuf.Struct`：未设置 = 不写，空对象 =
+  写 `{}`）、`parent_id?`（id 或 slug）、`slug?`、`title`、`visibility?`、
+  `operation_id?`。`title` 在基线 zod 中是必填 `z.string()`，但 proto3 标量无法区分
+  缺失与空串，因此本契约只承载值、不校验「是否存在」；`visibility` 未设置为 nil（由
+  schema 默认 / KB 可见性继承决定），显式 `UNSPECIFIED` 或未知值 → `InvalidArgument`。
+  `content` 上限 10,000,000 UTF-16 码元、`editor_data` 上限 50,000,000 UTF-16 码元
+  （对应 `DOCUMENT_CONTENT_MAX_LENGTH` / `DOCUMENT_EDITOR_DATA_MAX_LENGTH`），超限由
+  handler 在进入 app 前拒绝为 `InvalidArgument`。`operation_id` 为对齐基线 zod 入参而
+  接受，但 Work 归属（`registerRunDocumentWork`）不在本任务范围，当前忽略。
+- **`CreateDocumentInput` / `CreateDocumentsRequest`**：嵌套类型与 `CreateDocumentRequest`
+  相同但无 `operation_id`。空 `documents` 列表合法，返回空列表。
+- **`UpdateDocumentRequest`**：`id`（必填，空串 → `InvalidArgument`）、
+  `break_autosave_window?`、`content?`、`editor_data?`、`expected_updated_at?`、
+  `file_type?`、`lock_owner_id?`、`metadata?`、`parent_id?`、`restore_from_history_id?`、
+  `save_source?`、`title?`、`operation_id?`（忽略）。`expected_updated_at` 必须是合法
+  `Timestamp`，与当前 `documents.updated_at` 毫秒版本不一致时返回 `CodeAborted`
+  （`Document has been updated by another session`）。`save_source` 仅接受
+  `autosave` / `manual` / `restore` / `system` / `llm_call`，显式 `UNSPECIFIED` →
+  `InvalidArgument`。
+- **`parent_id` 三态编码**（proto3 无法同时表达「未设置」与「显式 null」）：
+  - `parent_id` 未设置 → 不修改父节点；
+  - `parent_id` 已设置但为空串 `""` → 显式解除父节点（写 SQL NULL，对应基线
+    `parentId: null`）；
+  - `parent_id` 为非空字符串 → 移动到该 id 之下。
+- **基线 `UpdateDocumentParams` 的 `history` / `origin` / `writeSource` / `lockOwnerId`
+  等字段**：tRPC zod schema 并不把 `history` / `origin` / `writeSource` 暴露给调用方，
+  handler 固定 `WriteSource = user`、无 history attribution / origin；`lock_owner_id`
+  与 `restore_from_history_id` 接收并透传到 `app.UpdateDocumentInput`，但当前直写
+  PostgreSQL 的 `RoomWriter` 不执行 edit lock / history restore（见 §6）。
+- **`DeleteDocumentRequest { id }`**：空 `id` → `InvalidArgument`。
+  **`DeleteDocumentsRequest { ids[] }`**：空列表合法（返回 `deleted: 0`）；任一空串元素 →
+  `InvalidArgument`（`document id is required`）。
+
+#### 2.4.2 写前校验顺序与响应字段
+
+- **创建（单条）**：`CreateDocument` 按基线 `createDocumentFromInput` 顺序执行：
+  1. `parent_id` 通过 scoped `DocumentLookup.FindBySlug` 解析（查不到则按 id 继续）；
+  2. workspace 下 `AssertCanCreateUnderParent`（父必须可见、同 workspace、非他人 private）
+     与 `AssertCanCreateInKnowledgeBase`（KB 可浏览）；
+  3. 解析 `editor_data` 序列化 JSON 并执行 `core.ResolveDocumentWrite`（HTML 丢弃
+     editorData；合法 Lexical 原样保留；Markdown 去掉与 title 重复的首个 H1 并生成
+     editorData；folder 不做 Markdown 转换）；
+  4. `core.AssertDocumentWriteWithinLimit`（UTF-16 字符数，前值 0，来源 user）；
+  5. 进入 `DocumentWriter.CreateDocument`：KB 存在性/可见性继承、父守卫
+     `core.AssertValidDocumentParent`、元数据 `agentShare` 剥离、写入 `documents`；
+  6. workspace 且创建结果 `visibility != private` 时写入默认 `edit` 权限行。
+  任一步失败都不会写入 `documents` 行。响应 `CreateDocumentResponse.document` 通过
+  scoped `FindByIDFull` 回读完整行（与基线返回 `DocumentItem` 对齐，而非只返回 app
+  层的精简 `CreateDocumentResult`）。
+- **批量创建**：`CreateDocumentsFromInput` 先对全部条目做只读预检（slug 解析 +
+  editorData 解析/`ResolveDocumentWrite` + 去重后的父与 KB 守卫 +
+  `core.AssertValidDocumentParent` + 写额度检查），预检失败零写入；预检通过后按输入顺序
+  逐条写入。与基线一致，批量没有跨条事务：写入阶段某条失败时（例如 personal 下第二条
+  引用不存在的 KB），之前的行已提交、不回滚；只有全部创建成功后才在 workspace 为
+  `visibility != private` 的行回填默认权限。
+- **更新**：`UpdateDocumentFromInput` 先执行 restricted-KB 内容守卫，再按需读取当前文档，
+  对真实父变更检查旧父、新父与 `core.AssertValidDocumentParent`（self / 存在 / 同库 /
+  folder / 环），随后解析 editorData / `ResolveDocumentWrite`。生产 `RoomWriter` 包装先
+  用 scoped `FindByIDFull` 确认文档存在（不可见/不存在 → `NotFound`），在写库前执行
+  基于当前行内容与 editorData 的写额度检查（`previousCharCount` vs `nextCharCount`），
+  然后才调用既有直写 PG 的 `wiring.RoomWriter`（字段更新 + `updated_at` 推进 +
+  `expectedUpdatedAt` 预检查）。`UpdateDocumentResponse` 映射
+  `UpdateDocumentResult`：`added_mention_user_ids`、`history_appended`、`id`、
+  `saved_at?`、`updated_at`。当前 `RoomWriter` 不追加 history，因此
+  `history_appended=false`、`saved_at == updated_at`、`added_mention_user_ids` 为空。
+- **删除（单条）**：`DeleteDocumentFromInput` 顺序：scoped `FindByID`（不可见/不存在 →
+  `NotFound "Document not found"`）→ workspace restricted-KB 内容守卫
+  （`Only knowledge base managers can view this document/file` → `PermissionDenied`）→
+  `DocumentDeleter.DeleteDocument`（`DocumentStore.DeleteSubtree` 硬删除根节点与可见
+  文件夹子树）→ workspace 删除该资源的全部 `resource_permissions` 行（workspace 级授权 +
+  成员协作授权）。`deleted` 为实际删除的 `documents` 行数（`custom/folder` 级联包含可见
+  子节点）。
+- **删除（批量）**：先去重（保留首次出现顺序）；空列表返回 0；`FindByIDs` 要求每个 id
+  均可见，否则在任何删除前返回 `NotFound "One or more documents were not found or are
+  not accessible"`；workspace restricted-KB 守卫对全部去重 id 预检，失败零删除；随后
+  逐个删除并累加计数（无跨条事务，写库阶段中途失败可能留下已删行，与基线
+  `Promise.all` 一致）；最后由 `ResourcePermissionRemover` 清理请求 id 的权限行。
+- **`DeleteSubtree`**：递归 CTE 按调用者 ownership 作用域（personal：`user_id = actor
+  AND workspace_id IS NULL`；workspace：同 workspace，且 public / 本人 private）与
+  `is_deleted IS NOT TRUE` 收集根节点与可见文件夹后代后一次性删除。与基线
+  `DocumentService.deleteDocument` 一致，只有 `custom/folder` 节点会继续向下递归：folder
+  的非 folder 子节点只删除自身，其子节点不会被递归删除，而由 `parent_id` 外键
+  `ON DELETE SET NULL` 提升为根节点。他人 private 子节点不会被删除（与基线子节点查询的
+  `buildWorkspaceWhere` 过滤一致）；软删行不参与。
+
+#### 2.4.3 `DocumentWriteContext` 生产装配用法
+
+`KnowledgeBaseHandler.newWriteContext` 默认调用
+`wiring.NewDocumentWriteContext(db, app.Actor{UserID, WorkspaceID})`，按请求构造一份不可变
+上下文（不跨请求复用）：
+
+```go
+wctx := wiring.NewDocumentWriteContext(db, app.Actor{
+    UserID:      actor.UserID(),
+    WorkspaceID: actor.WorkspaceID(), // "" = personal
+})
+created, err := app.CreateDocumentFromInput(ctx, wctx, input)
+```
+
+可选注入：`wiring.WithCharLimitChecker`、`wiring.WithSnapshotBuilder`、
+`wiring.WithAfterResponse`、`wiring.WithMentionNotifier`、
+`wiring.WithCallerAgentVisibility`。默认值：
+
+- `SnapshotBuilder`：`wiring.NewMarkdownSnapshotBuilder()`，把常见 Markdown 块（标题、
+  段落、围栏代码、引用、有序/无序列表）转换为 Lexical 形状的 JSON；它是确定性简化实现，
+  不追求基线 Node headless editor 的 CommonMark / 节点 id 完全等价；
+- `AfterResponse`：`ImmediateAfterResponse`（同步执行，对应无 `after()` host 时的基线
+  回退）；
+- `CharLimitChecker`：`core.UnlimitedDocumentCharLimitChecker`（基线默认不限额）；生产
+  可注入 plan 限额实现；
+- `MentionNotifier`：默认 nil（mention 通知为可选缺口，见 §6）。
+
+删除路径复用同一 `DocumentWriteContext` 的 `DocumentDeleter` 与
+`ResourcePermissionRemove` 端口；`wiring` 包另提供 `NewDocumentDeleter` 与
+`NewResourcePermissionRemover` 供高级调用方直接装配。
+
 ## 3. Actor 来源与中间件接线
 
 - `kernel.WithActorContext(ctx, actor)` 注入认证层产出的不可伪造
-  `*kernel.ActorContext`；12 个 RPC 每个都先 `resolveActor(ctx)`：
+  `*kernel.ActorContext`；17 个 RPC 每个都先 `resolveActor(ctx)`：
   - context 无 actor、actor 为 `anonymous` / `webhook`（无 UserID）或 principal
     非法/缺 UserID → `CodeUnauthenticated`（不构造 store、不调用 service）；
   - 否则取 `actor.UserID()` 与 `actor.WorkspaceID()`。
@@ -193,6 +341,10 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
   - `GetDocument`：`store.NewDocumentStore(db, DocumentStoreOptions{UserID, WorkspaceID})`，
     调用 `FindByIDFull`；
   - 3 个历史 RPC：`store.NewDocumentHistoryStore(db, DocumentHistoryStoreOptions{UserID, WorkspaceID})`。
+  - 5 个写/删除 RPC：按 actor 构造 `wiring.NewDocumentWriteContext(db, app.Actor{...})`，
+    再调用 `app.CreateDocumentFromInput` / `app.CreateDocumentsFromInput` /
+    `app.UpdateDocumentFromInput` / `app.DeleteDocumentFromInput` /
+    `app.DeleteDocumentsFromInput`。
   `actor.WorkspaceID()` 为空时 `WorkspaceID = nil`（personal 模式），非空时传指针拷贝
   （workspace 模式）。
 - 当前 edge 路由尚未挂载本服务；后续在边缘按认证结果注入 actor 即可：
@@ -210,29 +362,40 @@ next := func(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-API key scope、RBAC / resource-permission 校验属于 edge/后续任务，handler 当前不读
-`APIKeyScopes`，也不调用 `assertKnowledgeBaseBrowsable` / `assertKnowledgeItemsAccessible`
-/ `assertContentsNotInRestrictedKnowledgeBase` 等权限助手，也不校验 workspace 成员关系。
+API key scope 与 OSS/Cloud 的 `withScopedPermission` RBAC 中间件门（`document:create` /
+`document:update` / `document:delete`）属于 edge/后续任务，handler 当前不读
+`APIKeyScopes`，也未在 edge 做 scoped-permission 拒绝（OSS 基线本身是 no-op）。读 RPC
+仍只按 store scope 隔离，尚未接入受限知识库/成员校验；写与删除 RPC 已通过
+`DocumentWriteContext` 接入 `ResourceMeta`、`KnowledgeBaseAccess`（KB 可浏览 + 受限内容
+守卫）、`WorkspacePermissions` 与 `DocumentContentAccess` 等权限端口。
 
 ## 4. 错误码映射
 
 | 条件 | 来源 | ConnectRPC code | 消息 |
 | --- | --- | --- | --- |
-| 无 actor / 匿名 / 非法 principal | `resolveActor` | `CodeUnauthenticated` | `authentication required`（4 个 Document RPC 同样前置） |
+| 无 actor / 匿名 / 非法 principal | `resolveActor` | `CodeUnauthenticated` | `authentication required`（17 个 RPC 全部前置） |
 | nil 请求、缺 `id` / `knowledge_base_id` / `name`、缺 `value`、非法或 `UNSPECIFIED` visibility；Document 缺 `id`/`document_id`/`history_id`/`from_history_id`/`to_history_id`、`limit < 1`、`before_id` 与 `before_saved_at` 不成对、非法 `beforeSavedAt` | handler 校验 | `CodeInvalidArgument` | 固定安全消息（如 `id is required`、`beforeId and beforeSavedAt must be provided together`） |
+| 写/删除请求参数错误：`content` > 10,000,000 / `editor_data` > 50,000,000 UTF-16 码元、非法/`UNSPECIFIED` visibility 或 saveSource、非法 `expectedUpdatedAt`、空 `id`、`ids[]` 含空串 | handler 校验 | `CodeInvalidArgument` | 固定安全消息（如 `content is too long`、`visibility must be private or public`、`saveSource is invalid`、`id is required`） |
 | KnowledgeBase 资源缺失、软删除、跨 user/workspace、他人 private | `FindByID` 返回 nil | `CodeNotFound` | `knowledge base not found` |
 | `GetDocument` 缺失、软删除、跨 user/workspace、他人 private、agentShare provenance | `FindByIDFull` 返回 nil | `CodeNotFound` | `document not found` |
 | `GetDocumentHistoryItem` / `CompareDocumentHistoryItems` 文档缺失/不可见 | `DocumentHistoryStore` 返回 `ErrDocumentNotFound` | `CodeNotFound` | `document not found` |
 | 历史行缺失、属于其他文档、跨 user/workspace、超出 30 天 `historySince` 窗口 | `DocumentHistoryStore` 返回 `ErrHistoryNotFound` | `CodeNotFound` | `document history not found` |
+| 写/删除 app 层 `NotFound`：父文档不可见/不存在（workspace `Parent document not found` 或 `DOCUMENT_PARENT_NOT_FOUND`）、KB 不存在（`Knowledge base not found: <id>` / `Resource not found`）、待更新/删除文档不可见或不存在（`Document not found`）、批量删除任一 id 不可见（`One or more documents were not found or are not accessible`） | `mapAppError`（`ErrorKindNotFound`） | `CodeNotFound` | app 层调用方安全消息（含基线错误消息） |
+| 写/删除 app 层 `Forbidden`：受限知识库内容（`Only knowledge base managers can view this document/file`）、不可浏览知识库（`You do not have permission to view this resource`） | `mapAppError`（`ErrorKindForbidden`） | `CodePermissionDenied` | app 层消息 |
+| 写前非法输入：`Invalid editorData JSON`、父守卫 `DOCUMENT_PARENT_SELF/NOT_FOUND/NOT_FOLDER/OUTSIDE_KNOWLEDGE_BASE/CYCLE`、字符额度超限 | `mapAppError`（`ErrorKindBadRequest`） | `CodeInvalidArgument` | app 层安全消息 / 固定父守卫码 / 额度文案（不含 SQL 或绑定值） |
+| 更新乐观并发冲突：`expectedUpdatedAt` 不匹配 | `mapAppError`（`ErrorKindConflict`） | `CodeAborted` | `Document has been updated by another session` |
+| 预条件失败（`ErrorKindPreconditionFailed`） | `mapAppError` | `CodeFailedPrecondition` | app 层消息 |
 | `DeleteKnowledgeBase` 命中 `type=agent/project` | handler 守卫 | `CodePermissionDenied` | `knowledge base belongs to an agent or project` |
 | `store.ErrInvalidInput`（`WriteErrorInvalidInput` / 历史输入非法） | `mapStoreError` | `CodeInvalidArgument` | 固定安全消息（如 `invalid knowledge base input`） |
 | `store.ErrConflict`（`WriteErrorConflict`，如 `23505` 重复 link） | `mapStoreError` | `CodeAlreadyExists` | `knowledge base resource already exists` |
 | `store.ErrReferenceViolation`（`WriteErrorReference`，如 `23503` 缺失文件） | `mapStoreError` | `CodeNotFound` | `referenced resource not found` |
-| `store.ErrNilDB`、`WriteErrorDatabase`、历史/文档存储未知或驱动错误、响应映射失败（未知枚举/非法 JSON 形状） | `mapStoreError` / handler | `CodeInternal` | 固定 `"internal error"`，不携带 cause/SQL/绑定值 |
-| `context.Canceled` / `context.DeadlineExceeded` | `mapStoreError` | `CodeCanceled` / `CodeDeadlineExceeded` | `request canceled` / `request deadline exceeded` |
+| app `ErrorKindInternal`（配置缺失、端口/数据库错误等内部失败） | `mapAppError` | `CodeInternal` | 固定 `"internal error"`；app 结构化错误仅暴露安全消息，不暴露 cause |
+| `store.ErrNilDB`、`WriteErrorDatabase`、历史/文档存储未知或驱动错误、响应映射失败（未知枚举/非法 JSON 形状） | `mapAppError` fallback → `mapStoreError` / handler | `CodeInternal` | 固定 `"internal error"`，不携带 cause/SQL/绑定值 |
+| `context.Canceled` / `context.DeadlineExceeded` | `mapAppError` / `mapStoreError` | `CodeCanceled` / `CodeDeadlineExceeded` | `request canceled` / `request deadline exceeded` |
 
-`connect.NewError` 只包装 `errors.New(message)`，不附加 `WriteError.Cause()` 或 metadata
-details；测试断言消息中不含 SQLSTATE、约束名、SQL 片段或绑定值。
+`connect.NewError` 只包装 `errors.New(message)`，不附加 `WriteError.Cause()`、
+`app.Error.Unwrap()` 或 metadata details；测试断言消息中不含 SQLSTATE、约束名、SQL 片段
+或绑定值。`mapAppError` 对 `ErrorKindInternal` 一律折叠为 `"internal error"`。
 
 ## 5. 测试与运行
 
@@ -255,8 +418,15 @@ CGO_ENABLED=0 go build ./...
     scope 构造（workspace 指针 / personal nil）、完整 `Document` 与历史响应映射、
     固定时钟下 `HistorySince` = `now - 30*24h`、错误码映射与脱敏、非法枚举映射为
     通用 `Internal`。
+  - `document_write_handler_internal_test.go`（包 `api`）：5 个写/删除 RPC 的
+    actor 缺失/匿名、参数校验（长度上限、visibility / saveSource 非法值、Timestamp
+    非法、空 id / 空 ids 元素）、请求→`app` input 映射（`metadata` presence、
+    `parent_id` 三态、`expectedUpdatedAt`）、响应映射、创建后 `FindByIDFull` 回读、
+    `mapAppError` 错误码矩阵（含 `Conflict → Aborted`、`Internal` 脱敏）；
+    `document_write_handler_test.go`（包 `api_test`）覆盖无 DB 的 `Unauthenticated` /
+    `InvalidArgument`。
 - 真实 PostgreSQL 17 集成测试（`knowledge_base_pg_test.go` /
-  `document_handler_pg_test.go` + `main_test.go`）：不 skip；每次运行创建唯一临时库
+  `document_handler_pg_test.go` / `document_write_pg_test.go` + `main_test.go`）：不 skip；每次运行创建唯一临时库
   `lobe_native_knowledge_api_<pid>_<token>_main`，经 `internal/platform/postgres/migrate.Up`
   应用全部 Goose 迁移，结束时 `DROP DATABASE ... WITH (FORCE)` 并校验
   `lobe_native_knowledge_api_` 前缀无残留（不触碰既有 `lobechat_test_hl` 等其它库）。
@@ -278,39 +448,75 @@ CGO_ENABLED=0 go build ./...
       `NotFound`；
     - `CompareDocumentHistoryItems`：历史↔历史、历史↔head、任一端缺失/窗口外/
       跨 scoped `NotFound`；只返回 from/to 快照，不计算 diff（与基线一致）。
+    - Document 写/删除（`document_write_pg_test.go`，全部经生成的 ConnectRPC client
+      与生产 `api.NewKnowledgeBaseHandler(testDB)`）：
+      - `CreateDocument` personal：slug 父解析（id 父同样覆盖）、Markdown 首标题剥离、
+        默认 `custom/document` / `source=document` / `sourceType=api` / 生成 slug、
+        UTF-16 `total_char_count` 与 `total_line_count`、metadata 往返与 `agentShare`
+        剥离、空串 content 保留 vs 缺省 content 为 SQL NULL、editorData root 生成；
+      - `CreateDocument` workspace：KB 可见性继承（public/private KB）、未设 visibility
+        默认 public、public 文档回填 `document/edit` 权限行、private 文档不写权限行、
+        缺失父 / 他人 private 父 / 不存在 KB / 跨 workspace KB 均写前拒绝且零新增；
+      - `UpdateDocument`：content/editorData/title/metadata 更新与 UTF-16 / 行数重算、
+        HTML 清空 `editor_data`、合法 editorData 保留、`expectedUpdatedAt` 命中与
+        `CodeAborted` 冲突（行不变）、父节点移动 / 空串 detach / self-parent /
+        folder cycle / 库内非 folder 父拒绝且行不变、缺失 / 跨用户 / 跨 workspace /
+        他人 private `NotFound`、受限 KB 内容 `PermissionDenied`、workspace 成员可更新
+        public 文档；
+      - `DeleteDocument` / `DeleteDocuments`：personal 与 workspace 成功、去重计数、
+        空批量、缺失/跨用户/跨 workspace 预检 `NotFound` 且零删除、受限 KB
+        `PermissionDenied` 且零删除、workspace 删除清理 general access 与 collaborator
+        `resource_permissions` 行、文件夹级联删除可见文件夹子树（非 folder 子节点的后代
+        由 FK 置空 `parent_id`，他人 private 子节点保留并由 FK 置空 `parent_id`）；触发器
+        强制数据库错误时返回固定 `Internal`（不泄露驱动 / SQL 文本），且批量中先前已删的
+        行保持删除（无跨条回滚）；
+      - `CreateDocuments`：输入顺序与完整 Document 返回、slug/id 父解析、预检失败
+        （非法 editorData / 缺失父）零写入、personal 缺 KB 的中途失败部分提交（前一条
+        保留、无回滚）、workspace 权限回填只覆盖非 private、受限 KB 预检零写入；
+      - actor/参数：5 个 RPC 缺失/匿名 actor → `Unauthenticated`，非法 visibility /
+        saveSource / 空 id / 空批量元素 → `InvalidArgument`，`operation_id` 可接收但不
+        执行 Work 注册；
+      - 字符统计与 history 字段：emoji UTF-16 计数、行数、5 种 `save_source` 均可接受、
+        `history_appended=false`、`saved_at == updated_at`、`document_histories` 行数保持 0。
   - `document_full_test.go`（store 包）：`FindByIDFull` 真实 PG 测试，验证完整列读取与
     `FindByID` summary 契约不变、personal/workspace 隔离、软删、agentShare provenance、
-    `IncludeTrashed`、nil DB、SQL NULL vs 空串。
+    `IncludeTrashed`、nil DB、SQL NULL vs 空串；`document_delete_test.go` 覆盖
+    `DeleteSubtree` 的子树级联、作用域/软删隔离、跨用户零删除与 nil/空输入。
+  - `../wiring` 的 `write_context_integration_test.go` 覆盖生产 `NewDocumentWriteContext`
+    装配（Markdown 快照默认值、更新写额度 wrapper 在写前拒绝、缺失文档 `NotFound`、
+    删除与权限清理）。
   - 若并发测试导致 PostgreSQL `SQLSTATE 53200`（内存不足），使用 `-p 1` 串行复跑。
 
 ## 6. 已知缺口 / 不在范围
 
-任务范围仅为既有 8 个 KnowledgeBase RPC + 新增 4 个 Document 读/历史 RPC 与现有 store
-能力；以下基线能力未实现，**未用假实现伪装，也不声称与基线安全等价**：
+任务范围为既有 8 个 KnowledgeBase RPC + 4 个 Document 读/历史 RPC + 5 个 Document
+写/删除 RPC。以下基线能力未实现或存在明确差异，**未用假实现伪装，也不声称与基线安全
+等价**：
 
 1. **Document `source` 的 S3 / 对象存储签名未实现**：基线 `getDocumentById` 对 file-backed
    文档（`sourceType === 'file'` 或有 `fileId`）调用 `FileService.getFileAccessUrl`，为存储
    key 生成可访问 URL（绝对 http(s) URL 原样返回）。本层 `GetDocument` 直接返回数据库
    `documents.source` 原文，不调用 FileService、不生成 S3 预签名 URL、不校验文件对象是否
    存在；这是功能与安全缺口，调用方不能假设 `source` 可直接下载。
-2. **受限知识库内容守卫未实现**：基线 `getDocumentById` / `listDocumentHistory` /
+2. **Document 读 RPC 的受限知识库内容守卫未实现（写/删除路径已接入）**：基线 `getDocumentById` / `listDocumentHistory` /
    `getDocumentHistoryItem` / `compareDocumentHistoryItems` 均先调用
    `assertContentsNotInRestrictedKnowledgeBase(ctx, [documentId])`，阻止受限（member
    No-access）知识库文档被读取。本层完全未调用该守卫、未查询 workspace 成员在受限知识库
-   上的权限；知识库 → 文档的权限联动缺失。
-3. **workspace 成员 / 资源权限校验未实现**：基线 `getDocumentForViewer` 在 workspace 内对
+   上的权限；知识库 → 文档的读权限联动缺失。写/删除 RPC 已通过
+   `wiring.KnowledgeBaseAccess` 接入同一受限内容守卫。
+3. **Document 读 RPC 的 workspace 成员 / 资源权限校验未实现**：基线 `getDocumentForViewer` 在 workspace 内对
    "存在但无权查看"的成员私有文档通过 `canPerformResourceAction` / `getResourceMeta`
    区分并抛 `FORBIDDEN`；本层仅使用 `DocumentStore` / `DocumentHistoryStore` 的
    user/workspace/visibility scope 谓词，所有不可见（缺失、跨用户、跨 workspace、他人
    private）统一返回 `NotFound`，不校验 workspace 成员关系、不接入 RBAC/resource
    permission、不产生 `PermissionDenied`。`getDocumentById` 无 query 权限校验（基线
    `documentProcedure` 也仅依赖 scope + RBAC 中间件；这里连 RBAC 中间件也未接）。
-4. **Document 写入 / 删除 / 列表 query / 文件夹面包屑不在范围**：
-   `createDocument`、`createDocuments`、`deleteDocument(s)`、`updateDocument`、
-   `saveDocumentHistory`、`snapshotPageVersion`、`getFolderBreadcrumb`、`parseDocument`、
-   `parseFileContent`、`queryDocuments`、文档锁（acquire/get/release）以及
-   `DocumentStore` 的写方法/CDN/Work 归属等均未暴露 RPC、未接入 handler；Document 的
-   `source` 签名（见第 1 条）同样不在此任务。
+   写/删除路径对 `ResourceMeta`、`KnowledgeBaseAccess`、`WorkspacePermissions` 等端口
+   的使用见 §2.4。
+4. **其余 Document 基线能力不在范围**：`saveDocumentHistory`、`snapshotPageVersion`、
+   `getFolderBreadcrumb`、`parseDocument`、`parseFileContent`、`queryDocuments`、
+   文档锁（acquire/get/release）、文档分享 / transfer / visibility 切换仍未暴露 RPC；
+   Domain 写入自身的差异见第 16–22 条。
 5. **未暴露的基线 KnowledgeBase procedures**：`setKnowledgeBaseVisibility`、
    `publishKnowledgeBaseToWorkspace`、`transferKnowledgeBase`、
    `copyKnowledgeBaseToWorkspace`、`reorderKnowledgeItems`、`repairKnowledgeTree`、
@@ -359,3 +565,52 @@ CGO_ENABLED=0 go build ./...
 15. **集成测试口径**：当前 `KnowledgeBaseHandler` 直接接收 `*sql.DB` 并按请求构造
     `KnowledgeBaseStore` / `DocumentStore` / `DocumentHistoryStore`，尚未接入 edge authn
     中间件；测试通过 httptest 注入 `kernel.ActorContext` 驱动连接器到真实 PostgreSQL。
+16. **Mention 通知未接入**：`DocumentWriteContext.MentionNotifier` 默认 nil（可由
+    `wiring.WithMentionNotifier` 注入）。`notifyMentionBestEffort` 在端口齐全且处于
+    workspace、更新结果含 `addedMentionUserIds` 与 `savedAt` 时会做去重/权限复核/按
+    `AfterResponse` 投递，但当前 `wiring.RoomWriter` 不计算 mention diff
+    （`addedMentionUserIds` 恒为空），因此生产路径不会发送 mention 通知。
+17. **协同 room / edit lock / history / 副作用未实现**：`wiring.RoomWriter` 是直写
+    PostgreSQL 的适配器，不做 collab room 投影、`origin="room-projection"` 分支、edit
+    lock（`lockOwnerId` 仅透传）、`document_history` 追加、autosave window、mention
+    diff、files 行同步、resource events 或 Work 版本登记。因此 `UpdateDocument` 恒返回
+    `history_appended=false`、`saved_at == updated_at`、`added_mention_user_ids` 为空；
+    `break_autosave_window`、`restore_from_history_id`、`save_source` 可接收但不改变
+    持久化行为；`expectedUpdatedAt` 是写前读取的预检查（非事务内 `FOR UPDATE`），
+    并发下存在 TOCTOU 窗口。
+18. **Markdown → Lexical 快照为简化实现**：`wiring.MarkdownSnapshotBuilder` 是确定性
+    行级转换（标题、段落、围栏代码、引用、有序/无序列表），输出 Lexical 形状
+    `editorData`；不复刻基线 Node headless editor 的完整 CommonMark 解析、行内样式、
+    节点 id 与往返 markdown 导出。需要完全等价时可通过
+    `wiring.WithSnapshotBuilder` 注入真实 builder。
+19. **写额度默认不限额**：创建路径在 `app.CreateDocumentFromInput` 写前调用
+    `core.AssertDocumentWriteWithinLimit`；更新路径由 `wiring.NewDocumentWriteContext`
+    的 `charLimitRoomWriter` 在调用直写 `RoomWriter` 前按当前/新内容与 editorData 的
+    UTF-16 计数检查。默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
+    （基线 OSS 默认），生产需通过 `wiring.WithCharLimitChecker` 注入 plan 限额；
+    更新额度检查在原 `wiring.RoomWriter` 之外完成，未改变既有适配器行为。
+20. **删除路径未清理 files 行 / 对象存储 / page room**：基线
+    `DocumentService.deleteDocument` 会为文件夹内 `files.parent_id` 与文档
+    `file_id` 删除 `files` 行并调用存储 `deleteFile`，并在 workspace 调用
+    `dropPageRooms`。本层只删除 `documents` 行（含可见子树）并清理请求 id 的
+    `resource_permissions`；`files` 行、S3/对象存储对象与协同 room 保持原状。文件夹
+    级联只覆盖调用者 ownership/visibility 作用域内、未软删且沿 `custom/folder` 链可达的
+    后代（非 folder 子节点只删除自身，其子节点及他人 private 子节点保留并由 FK 置空
+    `parent_id`），且权限清理只针对请求的根 id（不级联子节点），与基线路由调用
+    `removeAll` 的范围一致。
+21. **批量无事务 / 部分失败语义**：与基线一致，`CreateDocuments` 与
+    `DeleteDocuments` 均无跨条事务。`CreateDocuments` 先完成全部只读预检，因此预检失败
+    （非法 editorData、父守卫、KB 可浏览性、写额度等）零写入；进入逐条写入后若某条失败
+    （例如 personal 下引用不存在的 KB），之前的行保留且不回滚、也不会回填后续权限。
+    `DeleteDocuments` 先完成全部可见性与受限 KB 预检，失败零删除；删除阶段中途失败可能
+    留下部分已删行。
+22. **契约编码与返回差异**：proto3 无法表达显式 `null`，因此 `UpdateDocument.parent_id`
+    约定「未设置 = 不改，present 空串 = detach，非空 = 移动」（基线是 `parentId: null`
+    detach）；`CreateDocument.title` 无法区分缺失与空串，不强制字段存在；`operation_id`
+    仅为入参对齐而接收，Work 登记未接；基线 `UpdateDocumentParams` 的 `history` /
+    `writeSource` / `origin` 未出现在 tRPC zod 入参中，本契约同样不暴露，handler 固定
+    `writeSource=user`；`DeleteDocument` 的基线返回是 Drizzle 执行结果（`deleteDocuments`
+    返回 `undefined`），本层统一返回实际删除的 `documents` 行数（含可见文件夹子树）；
+    `UpdateDocumentResponse.saved_at` 在无 history 时仍设为实际 `updated_at`，便于调用方
+    拿到真实保存时间（基线无 history 时为 `undefined`）；创建响应通过额外
+    `FindByIDFull` 回读返回完整 `Document`，比基线多一次 scoped SELECT。

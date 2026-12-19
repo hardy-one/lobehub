@@ -128,6 +128,7 @@ func (s *DocumentStore) Update(ctx context.Context, id string, patch DocumentUpd
 func (s *DocumentStore) SyncFromFile(ctx context.Context, fileID string, patch SyncFromFilePatch) ([]string, error)
 func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error)
 func (s *DocumentStore) DeleteAll(ctx context.Context) (int64, error)
+func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, error)
 func (s *DocumentStore) FindBySlug(ctx context.Context, slug string) (*DocumentRecord, error)
 func (s *DocumentStore) FindBySource(ctx context.Context, source, sourceType string) (*DocumentSourceRecord, error)
 func (s *DocumentStore) FindByFileID(ctx context.Context, fileID string) (*DocumentRecord, error)
@@ -157,13 +158,20 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
   仍生效；`IncludeTrashed: true` 让普通 `FindByID` 采用同样语义。
 - nil `*sql.DB` 返回 `ErrNilDB`；nil `*DocumentParentLookup` 或其 store 返回
   `ErrNilDocumentStore`。
-- 写方法（`Create` / `Update` / `SyncFromFile` / `Delete` / `DeleteAll` 及 `FindOrCreateFolder`）的
-  数据库错误映射为 `*WriteError`（`Kind`：invalid input / conflict / missing reference /
-  database failure，`SQLState` / `Constraint` 为结构化字段），`Error()` 不含 SQL 文本、绑定值或驱动原文；
-  `errors.Is` 可匹配 `ErrInvalidInput` / `ErrConflict` / `ErrReferenceViolation` / `ErrDatabase`。
-  `context.Canceled` / `context.DeadlineExceeded` 用 `%w` 传播，`errors.Is` 可直接判断。
-- `Update` 返回提交后的 `updated_at`；作用域内无匹配行返回 `(nil, nil)`。`Delete` / `DeleteAll` 返回
-  实际删除行数；`FindBySlug` / `FindBySource` / `FindByFileID` 无匹配返回 `(nil, nil)`。
+- 写方法（`Create` / `Update` / `SyncFromFile` / `Delete` / `DeleteAll` / `DeleteSubtree` 及
+  `FindOrCreateFolder`）的数据库错误映射为 `*WriteError`（`Kind`：invalid input / conflict /
+  missing reference / database failure，`SQLState` / `Constraint` 为结构化字段），`Error()` 不含
+  SQL 文本、绑定值或驱动原文；`errors.Is` 可匹配 `ErrInvalidInput` / `ErrConflict` /
+  `ErrReferenceViolation` / `ErrDatabase`。`context.Canceled` / `context.DeadlineExceeded` 用 `%w`
+  传播，`errors.Is` 可直接判断。
+- `Update` 返回提交后的 `updated_at`；作用域内无匹配行返回 `(nil, nil)`。`Delete` / `DeleteAll` /
+  `DeleteSubtree` 返回实际删除行数；`FindBySlug` / `FindBySource` / `FindByFileID` 无匹配返回
+  `(nil, nil)`。
+- `DeleteSubtree` 用递归 CTE 删除可见根节点及其可见 `custom/folder` 子树（根节点要求 ordinary
+  readScope；后代沿 `parent_id` 且只有 `custom/folder` 节点继续递归，过滤 `ownership` 作用域 +
+  `is_deleted IS NOT TRUE`，与基线 `deleteDocument` 的文件夹递归一致）。非 folder 子节点只删除
+  自身，其子节点与他人 private / 软删节点由 `parent_id` 外键 `ON DELETE SET NULL` 提升为根；
+  空 id 不查库返回 0，`UNION` 去重可终止环。
 - `SyncFromFile` 空 patch 不查库直接返回空切片；返回的 id 排序后输出（基线 `returning` 顺序未规定）。
 - `FindByIDs` 空输入**不查库**直接返回空切片；非空输入保持输入顺序、同一 id 重复出现只返回一行；
   不存在或不可见的 id 被省略。基线 `findByIds` 未规定顺序（由 PostgreSQL 决定），本实现按任务允许

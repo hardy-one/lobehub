@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 )
 
@@ -78,4 +79,38 @@ func mapStoreError(err error) error {
 	default:
 		return internalError()
 	}
+}
+
+// mapAppError maps knowledge app errors onto ConnectRPC codes without leaking
+// wrapped causes. Structured refusals keep their caller-safe message; internal
+// failures always collapse to the fixed generic message.
+func mapAppError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
+	}
+	if appErr, ok := app.AsError(err); ok {
+		switch appErr.Kind() {
+		case app.ErrorKindBadRequest:
+			return newConnectError(connect.CodeInvalidArgument, appErr.Message())
+		case app.ErrorKindNotFound:
+			return newConnectError(connect.CodeNotFound, appErr.Message())
+		case app.ErrorKindForbidden:
+			return newConnectError(connect.CodePermissionDenied, appErr.Message())
+		case app.ErrorKindUnauthenticated:
+			return unauthenticatedError()
+		case app.ErrorKindConflict:
+			return newConnectError(connect.CodeAborted, appErr.Message())
+		case app.ErrorKindPreconditionFailed:
+			return newConnectError(connect.CodeFailedPrecondition, appErr.Message())
+		default:
+			return internalError()
+		}
+	}
+	return mapStoreError(err)
 }

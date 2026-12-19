@@ -36,12 +36,15 @@ type fakeDocumentLookup struct {
 	bySlug        map[string]*app.DocumentRecord
 	ancestors     map[string]bool
 	findIDCalls   []string
+	findIDsCalls  [][]string
 	findSlugCalls []string
 	ancestorCalls [][2]string
 	findIDErr     error
+	findIDsErr    error
 	findSlugErr   error
 	ancestorErr   error
 	onFindID      func(context.Context, string)
+	onFindIDs     func(context.Context, []string)
 	onFindSlug    func(context.Context, string)
 }
 
@@ -66,6 +69,35 @@ func (f *fakeDocumentLookup) FindByID(ctx context.Context, id string) (*app.Docu
 		return nil, f.findIDErr
 	}
 	return f.byID[id], nil
+}
+
+func (f *fakeDocumentLookup) FindByIDs(ctx context.Context, ids []string) ([]*app.DocumentRecord, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	f.findIDsCalls = append(f.findIDsCalls, append([]string(nil), ids...))
+	hook := f.onFindIDs
+	rec := f.rec
+	f.mu.Unlock()
+	if rec != nil {
+		rec.add("FindByIDs:" + joinStrings(ids))
+	}
+	if hook != nil {
+		hook(ctx, ids)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.findIDsErr != nil {
+		return nil, f.findIDsErr
+	}
+	result := make([]*app.DocumentRecord, 0, len(ids))
+	for _, id := range ids {
+		if record, ok := f.byID[id]; ok && record != nil {
+			result = append(result, record)
+		}
+	}
+	return result, nil
 }
 
 func (f *fakeDocumentLookup) FindBySlug(ctx context.Context, slug string) (*app.DocumentRecord, error) {
@@ -181,6 +213,50 @@ func (f *fakeDocumentWriter) CreateDocument(
 		Title:      params.Title,
 		Visibility: "private",
 	}, nil
+}
+
+type fakeDocumentDeleter struct {
+	mu           sync.Mutex
+	rec          *callRecorder
+	calls        []string
+	counts       map[string]int64
+	defaultCount int64
+	err          error
+	errAt        string
+	fn           func(context.Context, string) (int64, error)
+}
+
+func (f *fakeDocumentDeleter) DeleteDocument(ctx context.Context, id string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	f.mu.Lock()
+	f.calls = append(f.calls, id)
+	counts := f.counts
+	defaultCount := f.defaultCount
+	err := f.err
+	errAt := f.errAt
+	fn := f.fn
+	rec := f.rec
+	f.mu.Unlock()
+	if rec != nil {
+		rec.add("DeleteDocument:" + id)
+	}
+	if fn != nil {
+		return fn(ctx, id)
+	}
+	if err != nil && (errAt == "" || errAt == id) {
+		return 0, err
+	}
+	if counts != nil {
+		if count, ok := counts[id]; ok {
+			return count, nil
+		}
+	}
+	if defaultCount != 0 {
+		return defaultCount, nil
+	}
+	return 1, nil
 }
 
 type roomWriteCall struct {
@@ -369,6 +445,43 @@ func (f *fakeResourcePermissionWriter) SetAccessLevel(
 	f.mu.Unlock()
 	if rec != nil {
 		rec.add("SetAccessLevel:" + params.ResourceID + ":" + params.AccessLevel + ":" + params.CreatedBy)
+	}
+	return err
+}
+
+type resourcePermissionRemoveCall struct {
+	WorkspaceID  string
+	ResourceType app.ResourceType
+	ResourceIDs  []string
+}
+
+type fakeResourcePermissionRemover struct {
+	mu    sync.Mutex
+	rec   *callRecorder
+	calls []resourcePermissionRemoveCall
+	err   error
+}
+
+func (f *fakeResourcePermissionRemover) RemoveAllResourcePermissions(
+	ctx context.Context,
+	workspaceID string,
+	resourceType app.ResourceType,
+	resourceIDs []string,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	f.calls = append(f.calls, resourcePermissionRemoveCall{
+		WorkspaceID:  workspaceID,
+		ResourceType: resourceType,
+		ResourceIDs:  append([]string(nil), resourceIDs...),
+	})
+	err := f.err
+	rec := f.rec
+	f.mu.Unlock()
+	if rec != nil {
+		rec.add("RemoveAllPermissions:" + joinStrings(resourceIDs))
 	}
 	return err
 }
@@ -567,9 +680,11 @@ type testEnv struct {
 	lookup               *fakeDocumentLookup
 	writer               *fakeDocumentWriter
 	room                 *fakeRoomWriter
+	deleter              *fakeDocumentDeleter
 	kb                   *fakeKnowledgeBaseAccess
 	meta                 *fakeResourceMetaReader
 	permissions          *fakeResourcePermissionWriter
+	permissionRemover    *fakeResourcePermissionRemover
 	workspacePermissions *fakeWorkspacePermissions
 	contentAccess        *fakeContentAccess
 	mentions             *fakeMentionNotifier
@@ -589,9 +704,11 @@ func newTestEnv(userID, workspaceID string) *testEnv {
 	}
 	env.writer = &fakeDocumentWriter{rec: rec}
 	env.room = &fakeRoomWriter{rec: rec}
+	env.deleter = &fakeDocumentDeleter{rec: rec}
 	env.kb = &fakeKnowledgeBaseAccess{rec: rec}
 	env.meta = &fakeResourceMetaReader{rec: rec, metas: map[string]*app.ResourceMeta{}}
 	env.permissions = &fakeResourcePermissionWriter{rec: rec}
+	env.permissionRemover = &fakeResourcePermissionRemover{rec: rec}
 	env.workspacePermissions = &fakeWorkspacePermissions{rec: rec, perms: map[string][]string{}}
 	env.contentAccess = &fakeContentAccess{rec: rec, canView: map[string]bool{}}
 	env.mentions = &fakeMentionNotifier{rec: rec}
@@ -602,18 +719,20 @@ func newTestEnv(userID, workspaceID string) *testEnv {
 	}
 	env.limit = &fakeCharLimitChecker{rec: rec, result: core.CheckDocumentCharLimitResult{Allowed: true}}
 	env.ctx = &app.DocumentWriteContext{
-		Actor:                 app.Actor{UserID: userID, WorkspaceID: workspaceID},
-		Documents:             env.lookup,
-		DocumentWriter:        env.writer,
-		RoomWriter:            env.room,
-		KnowledgeBaseAccess:   env.kb,
-		ResourceMeta:          env.meta,
-		ResourcePermissions:   env.permissions,
-		WorkspacePermissions:  env.workspacePermissions,
-		DocumentContentAccess: env.contentAccess,
-		MentionNotifier:       env.mentions,
-		SnapshotBuilder:       env.snapshot,
-		CharLimitChecker:      env.limit,
+		Actor:                    app.Actor{UserID: userID, WorkspaceID: workspaceID},
+		Documents:                env.lookup,
+		DocumentWriter:           env.writer,
+		RoomWriter:               env.room,
+		DocumentDeleter:          env.deleter,
+		KnowledgeBaseAccess:      env.kb,
+		ResourceMeta:             env.meta,
+		ResourcePermissions:      env.permissions,
+		ResourcePermissionRemove: env.permissionRemover,
+		WorkspacePermissions:     env.workspacePermissions,
+		DocumentContentAccess:    env.contentAccess,
+		MentionNotifier:          env.mentions,
+		SnapshotBuilder:          env.snapshot,
+		CharLimitChecker:         env.limit,
 	}
 	return env
 }

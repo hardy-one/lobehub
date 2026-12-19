@@ -352,6 +352,164 @@ pub struct CompareDocumentHistoryItemsResponse {
     #[prost(message, optional, tag="2")]
     pub to: ::core::option::Option<DocumentHistoryItem>,
 }
+/// CreateDocumentRequest mirrors the baseline tRPC createDocument input.
+/// Identity is never carried in the request.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDocumentRequest {
+    /// Markdown or HTML body. UTF-16 length is capped at 10,000,000 code units,
+    /// matching DOCUMENT_CONTENT_MAX_LENGTH.
+    #[prost(string, optional, tag="1")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    /// Serialized Lexical editor JSON. UTF-16 length is capped at 50,000,000
+    /// code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+    #[prost(string, optional, tag="2")]
+    pub editor_data: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to custom/document in the write flow.
+    #[prost(string, optional, tag="3")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    /// Knowledge base to create the document in. In workspace scope the caller
+    /// must be able to browse it.
+    #[prost(string, optional, tag="4")]
+    pub knowledge_base_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Arbitrary metadata object. agentShare provenance is stripped before write.
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    /// Parent folder id or slug.
+    #[prost(string, optional, tag="6")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    /// Required by the baseline schema. Proto3 cannot distinguish an omitted
+    /// scalar from an empty string, so only the value is carried.
+    #[prost(string, tag="8")]
+    pub title: ::prost::alloc::string::String,
+    /// Workspace-only knob; omitted lets the write flow default/inherit it.
+    #[prost(enumeration="DocumentVisibility", optional, tag="9")]
+    pub visibility: ::core::option::Option<i32>,
+    /// Accepted for baseline input parity. Work registration is outside this API
+    /// and is not performed.
+    #[prost(string, optional, tag="10")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDocumentResponse {
+    /// The complete created documents row.
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<Document>,
+}
+/// CreateDocumentInput mirrors one element of the baseline createDocuments
+/// input array (the createDocument input without operationId).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDocumentInput {
+    #[prost(string, optional, tag="1")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub editor_data: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub knowledge_base_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="6")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="8")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="DocumentVisibility", optional, tag="9")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDocumentsRequest {
+    /// Documents to create in input order. An empty list returns an empty list.
+    #[prost(message, repeated, tag="1")]
+    pub documents: ::prost::alloc::vec::Vec<CreateDocumentInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDocumentsResponse {
+    /// Created documents in the same order as the request.
+    #[prost(message, repeated, tag="1")]
+    pub documents: ::prost::alloc::vec::Vec<Document>,
+}
+/// UpdateDocumentRequest mirrors the baseline tRPC updateDocument input
+/// (updateDocumentInputSchema).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateDocumentRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="2")]
+    pub break_autosave_window: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optimistic-concurrency predicate; a mismatch returns Aborted.
+    #[prost(message, optional, tag="5")]
+    pub expected_updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="6")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub lock_owner_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    /// Tri-state parent: absent leaves the parent untouched; a present empty
+    /// string detaches the document (SQL NULL, the baseline parentId: null);
+    /// a present non-empty value moves it under that document id.
+    #[prost(string, optional, tag="9")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub restore_from_history_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="DocumentHistorySaveSource", optional, tag="11")]
+    pub save_source: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="12")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    /// Accepted for baseline input parity. Work registration is outside this API
+    /// and is not performed.
+    #[prost(string, optional, tag="13")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateDocumentResponse {
+    /// Workspace member ids newly mentioned in the saved body, when known.
+    #[prost(string, repeated, tag="1")]
+    pub added_mention_user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="2")]
+    pub history_appended: bool,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub saved_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDocumentRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDocumentResponse {
+    /// Number of documents rows hard-deleted, including visible descendants
+    /// removed by the baseline folder cascade.
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDocumentsRequest {
+    /// Document ids. Duplicates are deduplicated by the server.
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDocumentsResponse {
+    /// Number of documents rows hard-deleted across the requested roots,
+    /// including visible descendants removed by folder cascades.
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
 /// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
 /// database schema (`private` | `public`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]

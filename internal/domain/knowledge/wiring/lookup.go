@@ -88,6 +88,37 @@ func (l *DocumentLookup) FindBySlug(
 	return mapDocumentRecord(rec), nil
 }
 
+// FindByIDs returns the visible documents for ids in the caller's scope.
+// Missing, soft-deleted, out-of-scope or ordinary agent-share documents are
+// omitted; the underlying store preserves the deduplicated input order.
+func (l *DocumentLookup) FindByIDs(
+	ctx context.Context,
+	ids []string,
+) ([]*app.DocumentRecord, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if l == nil || l.db == nil {
+		return nil, store.ErrNilDB
+	}
+	if len(ids) == 0 {
+		return []*app.DocumentRecord{}, nil
+	}
+
+	records, err := newDocumentStore(l.db, l.scope, l.callerAgentVisibility).FindByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	mapped := make([]*app.DocumentRecord, 0, len(records))
+	for _, record := range records {
+		if converted := mapDocumentRecord(record); converted != nil {
+			mapped = append(mapped, converted)
+		}
+	}
+	return mapped, nil
+}
+
 // IsAncestorOf reports whether ancestorID sits on nodeID's parent chain,
 // including nodeID itself. The underlying store walk is the same depth-capped
 // recursive CTE as the baseline DocumentModel.isAncestorOf.

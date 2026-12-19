@@ -70,6 +70,38 @@ service KnowledgeService {
   // comparison (baseline compareDocumentHistoryItems). Computing the diff is
   // left to the caller.
   rpc CompareDocumentHistoryItems(CompareDocumentHistoryItemsRequest) returns (CompareDocumentHistoryItemsResponse);
+
+  // Creates one document through the shared write flow (baseline
+  // createDocument): slug parent resolution, parent/KB guards, Markdown ->
+  // editorData resolution, character-limit check, knowledge-base visibility
+  // inheritance and workspace default-access seeding all run before or around
+  // the insert.
+  rpc CreateDocument(CreateDocumentRequest) returns (CreateDocumentResponse);
+
+  // Creates several documents in input order using the baseline
+  // createDocuments batch semantics: every document's router-level guards run
+  // before any insert, then each document is written. The batch has no
+  // cross-document transaction, so a mid-batch write failure can leave earlier
+  // rows committed.
+  rpc CreateDocuments(CreateDocumentsRequest) returns (CreateDocumentsResponse);
+
+  // Updates one visible document (baseline updateDocument): restricted-KB
+  // content guard, parent move/cycle guard, Markdown -> editorData resolution,
+  // character-limit check and the scoped row update all run through the
+  // production document write context.
+  rpc UpdateDocument(UpdateDocumentRequest) returns (UpdateDocumentResponse);
+
+  // Hard-deletes one visible document and, for a folder, every visible
+  // descendant (baseline deleteDocument). In workspace scope the document must
+  // not be restricted knowledge-base content and its resource permission rows
+  // are removed after deletion.
+  rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
+
+  // Hard-deletes several documents by id (baseline deleteDocuments). The ids
+  // are deduplicated and checked for visibility and restricted-KB access as a
+  // batch before any row is deleted; a mid-batch database failure can leave
+  // earlier deletions committed because the baseline has no batch transaction.
+  rpc DeleteDocuments(DeleteDocumentsRequest) returns (DeleteDocumentsResponse);
 }
 
 // KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
@@ -345,4 +377,118 @@ message CompareDocumentHistoryItemsRequest {
 message CompareDocumentHistoryItemsResponse {
   DocumentHistoryItem from = 1;
   DocumentHistoryItem to = 2;
+}
+
+// CreateDocumentRequest mirrors the baseline tRPC createDocument input.
+// Identity is never carried in the request.
+message CreateDocumentRequest {
+  // Markdown or HTML body. UTF-16 length is capped at 10,000,000 code units,
+  // matching DOCUMENT_CONTENT_MAX_LENGTH.
+  optional string content = 1;
+  // Serialized Lexical editor JSON. UTF-16 length is capped at 50,000,000
+  // code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+  optional string editor_data = 2;
+  // Defaults to custom/document in the write flow.
+  optional string file_type = 3;
+  // Knowledge base to create the document in. In workspace scope the caller
+  // must be able to browse it.
+  optional string knowledge_base_id = 4;
+  // Arbitrary metadata object. agentShare provenance is stripped before write.
+  google.protobuf.Struct metadata = 5;
+  // Parent folder id or slug.
+  optional string parent_id = 6;
+  optional string slug = 7;
+  // Required by the baseline schema. Proto3 cannot distinguish an omitted
+  // scalar from an empty string, so only the value is carried.
+  string title = 8;
+  // Workspace-only knob; omitted lets the write flow default/inherit it.
+  optional DocumentVisibility visibility = 9;
+  // Accepted for baseline input parity. Work registration is outside this API
+  // and is not performed.
+  optional string operation_id = 10;
+}
+
+message CreateDocumentResponse {
+  // The complete created documents row.
+  Document document = 1;
+}
+
+// CreateDocumentInput mirrors one element of the baseline createDocuments
+// input array (the createDocument input without operationId).
+message CreateDocumentInput {
+  optional string content = 1;
+  optional string editor_data = 2;
+  optional string file_type = 3;
+  optional string knowledge_base_id = 4;
+  google.protobuf.Struct metadata = 5;
+  optional string parent_id = 6;
+  optional string slug = 7;
+  string title = 8;
+  optional DocumentVisibility visibility = 9;
+}
+
+message CreateDocumentsRequest {
+  // Documents to create in input order. An empty list returns an empty list.
+  repeated CreateDocumentInput documents = 1;
+}
+
+message CreateDocumentsResponse {
+  // Created documents in the same order as the request.
+  repeated Document documents = 1;
+}
+
+// UpdateDocumentRequest mirrors the baseline tRPC updateDocument input
+// (updateDocumentInputSchema).
+message UpdateDocumentRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  optional bool break_autosave_window = 2;
+  optional string content = 3;
+  optional string editor_data = 4;
+  // Optimistic-concurrency predicate; a mismatch returns Aborted.
+  optional google.protobuf.Timestamp expected_updated_at = 5;
+  optional string file_type = 6;
+  optional string lock_owner_id = 7;
+  google.protobuf.Struct metadata = 8;
+  // Tri-state parent: absent leaves the parent untouched; a present empty
+  // string detaches the document (SQL NULL, the baseline parentId: null);
+  // a present non-empty value moves it under that document id.
+  optional string parent_id = 9;
+  optional string restore_from_history_id = 10;
+  optional DocumentHistorySaveSource save_source = 11;
+  optional string title = 12;
+  // Accepted for baseline input parity. Work registration is outside this API
+  // and is not performed.
+  optional string operation_id = 13;
+}
+
+message UpdateDocumentResponse {
+  // Workspace member ids newly mentioned in the saved body, when known.
+  repeated string added_mention_user_ids = 1;
+  bool history_appended = 2;
+  string id = 3;
+  optional google.protobuf.Timestamp saved_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message DeleteDocumentRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message DeleteDocumentResponse {
+  // Number of documents rows hard-deleted, including visible descendants
+  // removed by the baseline folder cascade.
+  int64 deleted = 1;
+}
+
+message DeleteDocumentsRequest {
+  // Document ids. Duplicates are deduplicated by the server.
+  repeated string ids = 1;
+}
+
+message DeleteDocumentsResponse {
+  // Number of documents rows hard-deleted across the requested roots,
+  // including visible descendants removed by folder cascades.
+  int64 deleted = 1;
 }

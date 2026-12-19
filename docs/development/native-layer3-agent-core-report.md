@@ -10,8 +10,9 @@
   （`git rev-parse HEAD` 已确认并记录）
 - 本任务 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-agent-core`
 - 本任务分支：`refactor/native-layer3-agent-core`
-- 实现提交：worktree 内单一 gitmoji 提交，未 push（哈希在提交后回填到任务评论；
-  提交无法内嵌自身哈希）。
+- 功能交付提交 SHA：`f60dd46b1dbec97fb65ecadaefab15c50fdf9056`
+  （`✨ feat(agent): add Agent and AgentAccount PostgreSQL stores and ConnectRPC API (LOBE-738)`，
+  gitmoji，未 push；本报告由后续 docs 提交补充验证原始输出）。
 
 本任务交付 agent 限界上下文第一批真实能力：`public.agents` 与
 `public.agent_accounts` 的 PostgreSQL store、纯规则 core、app 编排、AgentService
@@ -110,4 +111,52 @@ make gen-check
 
 真实 PG 测试临时库前缀 `lobe_native_agent_store_*` / `lobe_native_agent_api_*`，
 TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查本 run 无残留，不触碰
-`lobechat_test_hl`。原始命令输出与提交 SHA 见 LOBE-738 任务评论/交付记录。
+`lobechat_test_hl`。功能提交 SHA 为 `f60dd46b1dbec97fb65ecadaefab15c50fdf9056`，原始输出见下。
+
+
+## 6. 验证原始输出
+
+```text
+$ go test -p 1 -count=1 ./internal/domain/agent/...
+?   	github.com/hardy-one/lobehub-native/internal/domain/agent	[no test files]
+ok  	github.com/hardy-one/lobehub-native/internal/domain/agent/api	6.678s
+ok  	github.com/hardy-one/lobehub-native/internal/domain/agent/app	0.003s
+ok  	github.com/hardy-one/lobehub-native/internal/domain/agent/core	0.002s
+?   	github.com/hardy-one/lobehub-native/internal/domain/agent/internal/pgtest	[no test files]
+ok  	github.com/hardy-one/lobehub-native/internal/domain/agent/store	6.338s
+
+$ go vet ./internal/domain/agent/...
+go vet exit 0
+
+$ golangci-lint run ./internal/domain/agent/...
+0 issues.
+golangci-lint exit 0
+
+$ go build ./...
+go build exit 0
+
+$ CGO_ENABLED=0 go build ./...
+CGO_ENABLED=0 go build exit 0
+
+$ make gen-check
+cd proto && buf generate
+sqlc generate
+make gen-check exit 0
+```
+
+临时库残留核对（临时库均由 TestMain `DROP DATABASE ... WITH (FORCE)` 清理）：
+
+```text
+$ docker exec lobe-postgres psql -U postgres -Atc \
+    "SELECT datname FROM pg_database WHERE datname LIKE 'lobe_native_agent_%' ORDER BY 1"
+(无输出，0 行)
+```
+
+工作区状态（docs 提交前功能提交）：
+
+```text
+$ git status --short
+(无输出)
+$ git rev-parse HEAD
+f60dd46b1dbec97fb65ecadaefab15c50fdf9056
+```

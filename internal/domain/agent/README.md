@@ -26,6 +26,23 @@ ConnectRPC handler 与真实 PG 测试。
   - `apps/server/src/routers/lambda/agent/{lifecycle,config,visibility,routing}.ts`、
     `apps/server/src/routers/lambda/agentAccount.ts`；
   - `apps/server/src/services/agentIdentity/index.ts`。
+## 基线 file:line 映射摘要
+
+| 基线 | 语义 | 本层实现 |
+| --- | --- | --- |
+| `packages/database/src/models/agent/create.ts:21-68` | `stripReservedSlug` / `create` | `app.CreateAgent` + `store.AgentStore.Create` |
+| `packages/database/src/models/agent/update.ts:136-153` | `update` | `app.UpdateAgent` + `store.AgentStore.Update` |
+| `packages/database/src/models/agent/update.ts:244-292` | `setVisibility` 写侧 | `app.SetAgentVisibility` + `store.AgentStore.SetVisibility` |
+| `packages/database/src/models/agent/update.ts:582-616` | `updateSlug` 结果契约 | `app.UpdateAgentSlug` + `store.AgentStore.RenameSlug` |
+| `packages/database/src/models/agent/list.ts:159-300` | `queryAgents` / `countAgents` | `store.AgentStore.List/Count` + `app.ListAgents/CountAgents` |
+| `packages/database/src/models/agent/index.ts:166-186`、`find.ts:318-330` | `getAgentConfig*` / `resolveIdBySlug` | `app.GetAgent` / `ResolveAgentIdBySlug` |
+| `packages/database/src/models/agent/trash.ts:19-61` | `softDelete` / `restore` | `app.DeleteAgent/RestoreAgent` + `store.SoftDelete/GetTrashedByID/Restore` |
+| `packages/database/src/utils/workspace.ts:88-206`、`agent-access.ts:15-70` | workspace 作用域与 agent usable 谓词 | `store` scopeConditions / accountScopeConditions |
+| `packages/database/src/models/agentAccount.ts:128-340` | `create` / `update` / `setCredential` / `revoke` / `query` / `findById` / `getCredential` | `store.AgentAccountStore` + `app/account_service.go` + `api/account_handler.go`（解密仅密文读取） |
+| `packages/database/src/schemas/agent.ts:37-136`、`agentAccount.ts:37-114`、`db/schema.sql:354-373,1278-1321,8806,8813,10328,10335` | 表列与 partial unique indexes | `store/agent_store.go`、`store/agent_account_store.go`、`store/errors.go` |
+
+完整对照与验证输出见 `docs/development/native-layer3-agent-core-report.md`。
+
 
 ## 目录结构
 

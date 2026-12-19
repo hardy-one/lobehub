@@ -4,7 +4,10 @@
 // baseline Drizzle DocumentModel, plus the knowledge base read queries
 // aligned with the baseline KnowledgeBaseModel, and the read-only FileStore
 // (FindByID / FindByIDs) plus the ordinary FileStoreAttachmentLookup adapter
-// for core.AttachmentFileLookup aligned with the baseline FileModel.
+// for core.AttachmentFileLookup aligned with the baseline FileModel, and the
+// DocumentHistoryStore for scoped document_histories creation, coalescing,
+// listing, reading and trimming aligned with the baseline
+// DocumentHistoryService and DocumentHistoryModel.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
 // knowledge base writes/permissions, file writes/uploads, S3 signing, document

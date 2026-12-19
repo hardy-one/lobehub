@@ -88,6 +88,109 @@ service WorkspaceService {
   // WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
   // touched. Requires Admin/Owner.
   rpc PurgeWorkspaceMember(PurgeWorkspaceMemberRequest) returns (PurgeWorkspaceMemberResponse);
+
+  // Lists the workspace's teams with member counts (baseline
+  // WorkspaceTeamModel.list). Requires an active workspace member.
+  rpc ListWorkspaceTeams(ListWorkspaceTeamsRequest) returns (ListWorkspaceTeamsResponse);
+
+  // Returns one team of the workspace (baseline WorkspaceTeamModel.findById).
+  // Missing or cross-workspace team ids return NotFound.
+  rpc GetWorkspaceTeam(GetWorkspaceTeamRequest) returns (GetWorkspaceTeamResponse);
+
+  // Creates a team with optional initial active members (baseline
+  // WorkspaceTeamModel.create). Requires Admin/Owner. The authenticated actor
+  // is recorded as created_by.
+  rpc CreateWorkspaceTeam(CreateWorkspaceTeamRequest) returns (CreateWorkspaceTeamResponse);
+
+  // Patches a team's name, identifier, description or avatar (baseline
+  // WorkspaceTeamModel.update). Requires Admin/Owner.
+  rpc UpdateWorkspaceTeam(UpdateWorkspaceTeamRequest) returns (UpdateWorkspaceTeamResponse);
+
+  // Deletes a team and cascades its team memberships (baseline
+  // WorkspaceTeamModel.delete). Requires Admin/Owner.
+  rpc DeleteWorkspaceTeam(DeleteWorkspaceTeamRequest) returns (DeleteWorkspaceTeamResponse);
+
+  // Reports whether a team identifier is free in the workspace (baseline
+  // WorkspaceTeamModel.isIdentifierTaken). Requires an active member.
+  rpc CheckWorkspaceTeamIdentifierAvailable(CheckWorkspaceTeamIdentifierAvailableRequest) returns (CheckWorkspaceTeamIdentifierAvailableResponse);
+
+  // Lists a team's memberships (baseline WorkspaceTeamModel.listMembers).
+  // Requires an active workspace member.
+  rpc ListWorkspaceTeamMembers(ListWorkspaceTeamMembersRequest) returns (ListWorkspaceTeamMembersResponse);
+
+  // Returns one team membership (baseline WorkspaceTeamModel.getMember).
+  // Requires an active workspace member.
+  rpc GetWorkspaceTeamMember(GetWorkspaceTeamMemberRequest) returns (GetWorkspaceTeamMemberResponse);
+
+  // Idempotently adds active workspace members to a team (baseline
+  // WorkspaceTeamModel.addMembers). Requires Admin/Owner.
+  rpc AddWorkspaceTeamMembers(AddWorkspaceTeamMembersRequest) returns (AddWorkspaceTeamMembersResponse);
+
+  // Removes one user from a team (baseline WorkspaceTeamModel.removeMember).
+  // Requires Admin/Owner.
+  rpc RemoveWorkspaceTeamMember(RemoveWorkspaceTeamMemberRequest) returns (RemoveWorkspaceTeamMemberResponse);
+
+  // Updates one team membership's reserved role column (native extension on
+  // workspace_team_members.role). Requires Admin/Owner.
+  rpc UpdateWorkspaceTeamMemberRole(UpdateWorkspaceTeamMemberRoleRequest) returns (UpdateWorkspaceTeamMemberRoleResponse);
+
+  // Returns the caller's effective preference bag for the workspace, falling
+  // back to an empty object when no row exists (baseline
+  // WorkspaceUserSettingsModel.getPreference).
+  rpc GetWorkspaceUserPreference(GetWorkspaceUserPreferenceRequest) returns (GetWorkspaceUserPreferenceResponse);
+
+  // Replaces the caller's workspace preference bag (baseline
+  // WorkspaceUserSettingsModel.upsert). The row is created lazily.
+  rpc UpsertWorkspaceUserPreference(UpsertWorkspaceUserPreferenceRequest) returns (UpsertWorkspaceUserPreferenceResponse);
+
+  // Merges a preference patch into the caller's stored bag (baseline
+  // WorkspaceUserSettingsModel.updatePreference).
+  rpc UpdateWorkspaceUserPreference(UpdateWorkspaceUserPreferenceRequest) returns (UpdateWorkspaceUserPreferenceResponse);
+
+  // Deletes the caller's workspace preference row. Requires an active member.
+  rpc DeleteWorkspaceUserSettings(DeleteWorkspaceUserSettingsRequest) returns (DeleteWorkspaceUserSettingsResponse);
+
+  // Creates a single-use invitation expiring after 7 days (baseline
+  // WorkspaceMemberModel.createInvitation). Requires Admin/Owner.
+  rpc CreateWorkspaceInvitation(CreateWorkspaceInvitationRequest) returns (CreateWorkspaceInvitationResponse);
+
+  // Creates a reusable share link; an absent expires_at never expires
+  // (baseline WorkspaceMemberModel.createLinkInvitation). Requires Admin/Owner.
+  rpc CreateWorkspaceLinkInvitation(CreateWorkspaceLinkInvitationRequest) returns (CreateWorkspaceLinkInvitationResponse);
+
+  // Resolves an invitation by its secret token without requiring membership
+  // (baseline WorkspaceMemberModel.findInvitationByToken).
+  rpc FindWorkspaceInvitationByToken(FindWorkspaceInvitationByTokenRequest) returns (FindWorkspaceInvitationByTokenResponse);
+
+  // Lists pending single-use invitations (baseline
+  // WorkspaceMemberModel.listPendingInvitations). Requires Admin/Owner.
+  rpc ListWorkspacePendingInvitations(ListWorkspacePendingInvitationsRequest) returns (ListWorkspacePendingInvitationsResponse);
+
+  // Lists live reusable share links (baseline
+  // WorkspaceMemberModel.listLinkInvitations). Requires Admin/Owner.
+  rpc ListWorkspaceLinkInvitations(ListWorkspaceLinkInvitationsRequest) returns (ListWorkspaceLinkInvitationsResponse);
+
+  // Counts live reusable share links (baseline
+  // WorkspaceMemberModel.countLinkInvitations). Requires Admin/Owner.
+  rpc CountWorkspaceLinkInvitations(CountWorkspaceLinkInvitationsRequest) returns (CountWorkspaceLinkInvitationsResponse);
+
+  // Revokes one invitation of the workspace (baseline
+  // WorkspaceMemberModel.revokeInvitation). Requires Admin/Owner.
+  rpc RevokeWorkspaceInvitation(RevokeWorkspaceInvitationRequest) returns (RevokeWorkspaceInvitationResponse);
+
+  // Revokes one live reusable share link (baseline
+  // WorkspaceMemberModel.revokeLinkInvitation). Requires Admin/Owner.
+  rpc RevokeWorkspaceLinkInvitation(RevokeWorkspaceLinkInvitationRequest) returns (RevokeWorkspaceLinkInvitationResponse);
+
+  // Transitions one invitation of the workspace to accepted, expired or
+  // revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
+  // Admin/Owner.
+  rpc UpdateWorkspaceInvitationStatus(UpdateWorkspaceInvitationStatusRequest) returns (UpdateWorkspaceInvitationStatusResponse);
+
+  // Accepts an invitation token: a pending single-use invitation becomes
+  // accepted, while a reusable link stays pending. Membership insertion is
+  // left to a later app-layer flow.
+  rpc AcceptWorkspaceInvitation(AcceptWorkspaceInvitationRequest) returns (AcceptWorkspaceInvitationResponse);
 }
 
 // WorkspaceMemberRole mirrors the built-in workspace_members.role values
@@ -331,4 +434,346 @@ message PurgeWorkspaceMemberRequest {
 
 message PurgeWorkspaceMemberResponse {
   bool purged = 1;
+}
+
+// WorkspaceTeam mirrors one public.workspace_teams row returned by
+// WorkspaceTeamModel/WorkspaceTeamStore. Nullable columns use proto3 optional.
+message WorkspaceTeam {
+  string id = 1;
+  string workspace_id = 2;
+  string name = 3;
+  string identifier = 4;
+  optional string description = 5;
+  optional string avatar = 6;
+  optional string created_by = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// WorkspaceTeamSummary is the list view of a team with its membership count.
+message WorkspaceTeamSummary {
+  WorkspaceTeam team = 1;
+  int64 member_count = 2;
+}
+
+// WorkspaceTeamMember mirrors one public.workspace_team_members row. The id is
+// the schema's UUID surrogate key; role mirrors the reserved role column.
+message WorkspaceTeamMember {
+  string id = 1;
+  string team_id = 2;
+  string workspace_id = 3;
+  string user_id = 4;
+  WorkspaceMemberRole role = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListWorkspaceTeamsRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message ListWorkspaceTeamsResponse {
+  repeated WorkspaceTeamSummary items = 1;
+}
+
+message GetWorkspaceTeamRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+}
+
+message GetWorkspaceTeamResponse {
+  WorkspaceTeam team = 1;
+}
+
+message CreateWorkspaceTeamRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string name = 2;
+  string identifier = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  // Filtered to active workspace members; blank, duplicate and inactive ids
+  // are ignored.
+  repeated string member_user_ids = 6;
+}
+
+message CreateWorkspaceTeamResponse {
+  WorkspaceTeam team = 1;
+}
+
+message UpdateWorkspaceTeamRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+  // Absent leaves the field unchanged; an empty value is rejected.
+  optional string name = 3;
+  // Absent leaves the field unchanged; an empty value is rejected.
+  optional string identifier = 4;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString description = 5;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString avatar = 6;
+}
+
+message UpdateWorkspaceTeamResponse {
+  WorkspaceTeam team = 1;
+}
+
+message DeleteWorkspaceTeamRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+}
+
+message DeleteWorkspaceTeamResponse {
+  bool deleted = 1;
+  string team_id = 2;
+}
+
+message CheckWorkspaceTeamIdentifierAvailableRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string identifier = 2;
+  // Optional team id excluded from the check, for update flows.
+  string exclude_team_id = 3;
+}
+
+message CheckWorkspaceTeamIdentifierAvailableResponse {
+  bool available = 1;
+}
+
+message ListWorkspaceTeamMembersRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+}
+
+message ListWorkspaceTeamMembersResponse {
+  repeated WorkspaceTeamMember items = 1;
+}
+
+message GetWorkspaceTeamMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+  string user_id = 3;
+}
+
+message GetWorkspaceTeamMemberResponse {
+  WorkspaceTeamMember member = 1;
+}
+
+message AddWorkspaceTeamMembersRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+  repeated string user_ids = 3;
+}
+
+message AddWorkspaceTeamMembersResponse {
+  repeated string added_user_ids = 1;
+}
+
+message RemoveWorkspaceTeamMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+  string user_id = 3;
+}
+
+message RemoveWorkspaceTeamMemberResponse {
+  bool removed = 1;
+}
+
+message UpdateWorkspaceTeamMemberRoleRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string team_id = 2;
+  string user_id = 3;
+  // Must be ADMIN, MEMBER or VIEWER.
+  WorkspaceMemberRole role = 4;
+}
+
+message UpdateWorkspaceTeamMemberRoleResponse {
+  bool updated = 1;
+  string workspace_id = 2;
+  string team_id = 3;
+  string user_id = 4;
+}
+
+// WorkspaceUserSettings mirrors one public.workspace_user_settings row.
+// Preference is decoded into Struct.
+message WorkspaceUserSettings {
+  string id = 1;
+  string workspace_id = 2;
+  string user_id = 3;
+  google.protobuf.Struct preference = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message GetWorkspaceUserPreferenceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message GetWorkspaceUserPreferenceResponse {
+  // Always present; an empty Struct when no row has been saved yet.
+  google.protobuf.Struct preference = 1;
+}
+
+message UpsertWorkspaceUserPreferenceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  // Absent or empty stores the default '{}'.
+  google.protobuf.Struct preference = 2;
+}
+
+message UpsertWorkspaceUserPreferenceResponse {
+  WorkspaceUserSettings settings = 1;
+}
+
+message UpdateWorkspaceUserPreferenceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  // Patch merged using the baseline preference merge rules.
+  google.protobuf.Struct patch = 2;
+}
+
+message UpdateWorkspaceUserPreferenceResponse {
+  WorkspaceUserSettings settings = 1;
+}
+
+message DeleteWorkspaceUserSettingsRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message DeleteWorkspaceUserSettingsResponse {
+  bool deleted = 1;
+}
+
+// WorkspaceInvitationStatus mirrors workspace_invitations.status values.
+enum WorkspaceInvitationStatus {
+  WORKSPACE_INVITATION_STATUS_UNSPECIFIED = 0;
+  WORKSPACE_INVITATION_STATUS_PENDING = 1;
+  WORKSPACE_INVITATION_STATUS_ACCEPTED = 2;
+  WORKSPACE_INVITATION_STATUS_EXPIRED = 3;
+  WORKSPACE_INVITATION_STATUS_REVOKED = 4;
+}
+
+// WorkspaceInvitation mirrors one public.workspace_invitations row.
+message WorkspaceInvitation {
+  string id = 1;
+  string workspace_id = 2;
+  string inviter_id = 3;
+  optional string email = 4;
+  WorkspaceMemberRole role = 5;
+  string token = 6;
+  WorkspaceInvitationStatus status = 7;
+  bool reusable = 8;
+  google.protobuf.Timestamp expires_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message CreateWorkspaceInvitationRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  optional string email = 2;
+  // Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+  WorkspaceMemberRole role = 3;
+}
+
+message CreateWorkspaceInvitationResponse {
+  WorkspaceInvitation invitation = 1;
+}
+
+message CreateWorkspaceLinkInvitationRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  // Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+  WorkspaceMemberRole role = 2;
+  // Absent means the link never expires.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message CreateWorkspaceLinkInvitationResponse {
+  WorkspaceInvitation invitation = 1;
+}
+
+message FindWorkspaceInvitationByTokenRequest {
+  string token = 1;
+}
+
+message FindWorkspaceInvitationByTokenResponse {
+  WorkspaceInvitation invitation = 1;
+}
+
+message ListWorkspacePendingInvitationsRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message ListWorkspacePendingInvitationsResponse {
+  repeated WorkspaceInvitation items = 1;
+}
+
+message ListWorkspaceLinkInvitationsRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message ListWorkspaceLinkInvitationsResponse {
+  repeated WorkspaceInvitation items = 1;
+}
+
+message CountWorkspaceLinkInvitationsRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message CountWorkspaceLinkInvitationsResponse {
+  int64 count = 1;
+}
+
+message RevokeWorkspaceInvitationRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string id = 2;
+}
+
+message RevokeWorkspaceInvitationResponse {
+  WorkspaceInvitation invitation = 1;
+}
+
+message RevokeWorkspaceLinkInvitationRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string id = 2;
+}
+
+message RevokeWorkspaceLinkInvitationResponse {
+  bool revoked = 1;
+}
+
+message UpdateWorkspaceInvitationStatusRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string id = 2;
+  // Must be ACCEPTED, EXPIRED or REVOKED.
+  WorkspaceInvitationStatus status = 3;
+}
+
+message UpdateWorkspaceInvitationStatusResponse {
+  WorkspaceInvitation invitation = 1;
+}
+
+message AcceptWorkspaceInvitationRequest {
+  string token = 1;
+}
+
+message AcceptWorkspaceInvitationResponse {
+  WorkspaceInvitation invitation = 1;
 }

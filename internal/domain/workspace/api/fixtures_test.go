@@ -11,6 +11,8 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		workspace_invitations,
+		workspace_user_settings,
 		workspace_team_members,
 		workspace_teams,
 		workspace_members,

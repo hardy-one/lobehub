@@ -116,6 +116,179 @@ func validWorkspaceRPCCalls(ctx context.Context, client workspacev1connect.Works
 			}))
 			return err
 		},
+		"ListWorkspaceTeams": func() error {
+			_, err := client.ListWorkspaceTeams(ctx, connect.NewRequest(&workspacev1.ListWorkspaceTeamsRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"GetWorkspaceTeam": func() error {
+			_, err := client.GetWorkspaceTeam(ctx, connect.NewRequest(&workspacev1.GetWorkspaceTeamRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+			}))
+			return err
+		},
+		"CreateWorkspaceTeam": func() error {
+			_, err := client.CreateWorkspaceTeam(ctx, connect.NewRequest(&workspacev1.CreateWorkspaceTeamRequest{
+				WorkspaceId: "ws_x",
+				Name:        "Engineering",
+				Identifier:  "ENG",
+			}))
+			return err
+		},
+		"UpdateWorkspaceTeam": func() error {
+			_, err := client.UpdateWorkspaceTeam(ctx, connect.NewRequest(&workspacev1.UpdateWorkspaceTeamRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+				Name:        strPtr("Engineering"),
+			}))
+			return err
+		},
+		"DeleteWorkspaceTeam": func() error {
+			_, err := client.DeleteWorkspaceTeam(ctx, connect.NewRequest(&workspacev1.DeleteWorkspaceTeamRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+			}))
+			return err
+		},
+		"CheckWorkspaceTeamIdentifierAvailable": func() error {
+			_, err := client.CheckWorkspaceTeamIdentifierAvailable(ctx, connect.NewRequest(&workspacev1.CheckWorkspaceTeamIdentifierAvailableRequest{
+				WorkspaceId: "ws_x",
+				Identifier:  "ENG",
+			}))
+			return err
+		},
+		"ListWorkspaceTeamMembers": func() error {
+			_, err := client.ListWorkspaceTeamMembers(ctx, connect.NewRequest(&workspacev1.ListWorkspaceTeamMembersRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+			}))
+			return err
+		},
+		"GetWorkspaceTeamMember": func() error {
+			_, err := client.GetWorkspaceTeamMember(ctx, connect.NewRequest(&workspacev1.GetWorkspaceTeamMemberRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+				UserId:      "u2",
+			}))
+			return err
+		},
+		"AddWorkspaceTeamMembers": func() error {
+			_, err := client.AddWorkspaceTeamMembers(ctx, connect.NewRequest(&workspacev1.AddWorkspaceTeamMembersRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+				UserIds:     []string{"u2"},
+			}))
+			return err
+		},
+		"RemoveWorkspaceTeamMember": func() error {
+			_, err := client.RemoveWorkspaceTeamMember(ctx, connect.NewRequest(&workspacev1.RemoveWorkspaceTeamMemberRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+				UserId:      "u2",
+			}))
+			return err
+		},
+		"UpdateWorkspaceTeamMemberRole": func() error {
+			_, err := client.UpdateWorkspaceTeamMemberRole(ctx, connect.NewRequest(&workspacev1.UpdateWorkspaceTeamMemberRoleRequest{
+				WorkspaceId: "ws_x",
+				TeamId:      "team_x",
+				UserId:      "u2",
+				Role:        workspacev1.WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_MEMBER,
+			}))
+			return err
+		},
+		"GetWorkspaceUserPreference": func() error {
+			_, err := client.GetWorkspaceUserPreference(ctx, connect.NewRequest(&workspacev1.GetWorkspaceUserPreferenceRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"UpsertWorkspaceUserPreference": func() error {
+			_, err := client.UpsertWorkspaceUserPreference(ctx, connect.NewRequest(&workspacev1.UpsertWorkspaceUserPreferenceRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"UpdateWorkspaceUserPreference": func() error {
+			_, err := client.UpdateWorkspaceUserPreference(ctx, connect.NewRequest(&workspacev1.UpdateWorkspaceUserPreferenceRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"DeleteWorkspaceUserSettings": func() error {
+			_, err := client.DeleteWorkspaceUserSettings(ctx, connect.NewRequest(&workspacev1.DeleteWorkspaceUserSettingsRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"CreateWorkspaceInvitation": func() error {
+			_, err := client.CreateWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.CreateWorkspaceInvitationRequest{
+				WorkspaceId: "ws_x",
+				Role:        workspacev1.WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_MEMBER,
+			}))
+			return err
+		},
+		"CreateWorkspaceLinkInvitation": func() error {
+			_, err := client.CreateWorkspaceLinkInvitation(ctx, connect.NewRequest(&workspacev1.CreateWorkspaceLinkInvitationRequest{
+				WorkspaceId: "ws_x",
+				Role:        workspacev1.WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_VIEWER,
+			}))
+			return err
+		},
+		"FindWorkspaceInvitationByToken": func() error {
+			_, err := client.FindWorkspaceInvitationByToken(ctx, connect.NewRequest(&workspacev1.FindWorkspaceInvitationByTokenRequest{
+				Token: "token_x",
+			}))
+			return err
+		},
+		"ListWorkspacePendingInvitations": func() error {
+			_, err := client.ListWorkspacePendingInvitations(ctx, connect.NewRequest(&workspacev1.ListWorkspacePendingInvitationsRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"ListWorkspaceLinkInvitations": func() error {
+			_, err := client.ListWorkspaceLinkInvitations(ctx, connect.NewRequest(&workspacev1.ListWorkspaceLinkInvitationsRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"CountWorkspaceLinkInvitations": func() error {
+			_, err := client.CountWorkspaceLinkInvitations(ctx, connect.NewRequest(&workspacev1.CountWorkspaceLinkInvitationsRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
+		"RevokeWorkspaceInvitation": func() error {
+			_, err := client.RevokeWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.RevokeWorkspaceInvitationRequest{
+				WorkspaceId: "ws_x",
+				Id:          "inv_x",
+			}))
+			return err
+		},
+		"RevokeWorkspaceLinkInvitation": func() error {
+			_, err := client.RevokeWorkspaceLinkInvitation(ctx, connect.NewRequest(&workspacev1.RevokeWorkspaceLinkInvitationRequest{
+				WorkspaceId: "ws_x",
+				Id:          "inv_x",
+			}))
+			return err
+		},
+		"UpdateWorkspaceInvitationStatus": func() error {
+			_, err := client.UpdateWorkspaceInvitationStatus(ctx, connect.NewRequest(&workspacev1.UpdateWorkspaceInvitationStatusRequest{
+				WorkspaceId: "ws_x",
+				Id:          "inv_x",
+				Status:      workspacev1.WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_ACCEPTED,
+			}))
+			return err
+		},
+		"AcceptWorkspaceInvitation": func() error {
+			_, err := client.AcceptWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.AcceptWorkspaceInvitationRequest{
+				Token: "token_x",
+			}))
+			return err
+		},
 	}
 }
 

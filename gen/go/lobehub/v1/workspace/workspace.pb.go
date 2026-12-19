@@ -81,6 +81,62 @@ func (WorkspaceMemberRole) EnumDescriptor() ([]byte, []int) {
 	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{0}
 }
 
+// WorkspaceInvitationStatus mirrors workspace_invitations.status values.
+type WorkspaceInvitationStatus int32
+
+const (
+	WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_UNSPECIFIED WorkspaceInvitationStatus = 0
+	WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_PENDING     WorkspaceInvitationStatus = 1
+	WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_ACCEPTED    WorkspaceInvitationStatus = 2
+	WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_EXPIRED     WorkspaceInvitationStatus = 3
+	WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_REVOKED     WorkspaceInvitationStatus = 4
+)
+
+// Enum value maps for WorkspaceInvitationStatus.
+var (
+	WorkspaceInvitationStatus_name = map[int32]string{
+		0: "WORKSPACE_INVITATION_STATUS_UNSPECIFIED",
+		1: "WORKSPACE_INVITATION_STATUS_PENDING",
+		2: "WORKSPACE_INVITATION_STATUS_ACCEPTED",
+		3: "WORKSPACE_INVITATION_STATUS_EXPIRED",
+		4: "WORKSPACE_INVITATION_STATUS_REVOKED",
+	}
+	WorkspaceInvitationStatus_value = map[string]int32{
+		"WORKSPACE_INVITATION_STATUS_UNSPECIFIED": 0,
+		"WORKSPACE_INVITATION_STATUS_PENDING":     1,
+		"WORKSPACE_INVITATION_STATUS_ACCEPTED":    2,
+		"WORKSPACE_INVITATION_STATUS_EXPIRED":     3,
+		"WORKSPACE_INVITATION_STATUS_REVOKED":     4,
+	}
+)
+
+func (x WorkspaceInvitationStatus) Enum() *WorkspaceInvitationStatus {
+	p := new(WorkspaceInvitationStatus)
+	*p = x
+	return p
+}
+
+func (x WorkspaceInvitationStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkspaceInvitationStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_workspace_workspace_proto_enumTypes[1].Descriptor()
+}
+
+func (WorkspaceInvitationStatus) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_workspace_workspace_proto_enumTypes[1]
+}
+
+func (x WorkspaceInvitationStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkspaceInvitationStatus.Descriptor instead.
+func (WorkspaceInvitationStatus) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{1}
+}
+
 // NullableString is a tri-state patch field: an absent message leaves the
 // column unchanged, a present message with unset value clears the nullable
 // column to SQL NULL, and a present value sets it (including the empty string).
@@ -2097,6 +2153,3008 @@ func (x *PurgeWorkspaceMemberResponse) GetPurged() bool {
 	return false
 }
 
+// WorkspaceTeam mirrors one public.workspace_teams row returned by
+// WorkspaceTeamModel/WorkspaceTeamStore. Nullable columns use proto3 optional.
+type WorkspaceTeam struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkspaceId   string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Identifier    string                 `protobuf:"bytes,4,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	Description   *string                `protobuf:"bytes,5,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar        *string                `protobuf:"bytes,6,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	CreatedBy     *string                `protobuf:"bytes,7,opt,name=created_by,json=createdBy,proto3,oneof" json:"created_by,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceTeam) Reset() {
+	*x = WorkspaceTeam{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceTeam) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceTeam) ProtoMessage() {}
+
+func (x *WorkspaceTeam) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceTeam.ProtoReflect.Descriptor instead.
+func (*WorkspaceTeam) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *WorkspaceTeam) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetCreatedBy() string {
+	if x != nil && x.CreatedBy != nil {
+		return *x.CreatedBy
+	}
+	return ""
+}
+
+func (x *WorkspaceTeam) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *WorkspaceTeam) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// WorkspaceTeamSummary is the list view of a team with its membership count.
+type WorkspaceTeamSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Team          *WorkspaceTeam         `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	MemberCount   int64                  `protobuf:"varint,2,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceTeamSummary) Reset() {
+	*x = WorkspaceTeamSummary{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceTeamSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceTeamSummary) ProtoMessage() {}
+
+func (x *WorkspaceTeamSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceTeamSummary.ProtoReflect.Descriptor instead.
+func (*WorkspaceTeamSummary) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *WorkspaceTeamSummary) GetTeam() *WorkspaceTeam {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+func (x *WorkspaceTeamSummary) GetMemberCount() int64 {
+	if x != nil {
+		return x.MemberCount
+	}
+	return 0
+}
+
+// WorkspaceTeamMember mirrors one public.workspace_team_members row. The id is
+// the schema's UUID surrogate key; role mirrors the reserved role column.
+type WorkspaceTeamMember struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TeamId        string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	WorkspaceId   string                 `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role          WorkspaceMemberRole    `protobuf:"varint,5,opt,name=role,proto3,enum=lobehub.v1.workspace.WorkspaceMemberRole" json:"role,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceTeamMember) Reset() {
+	*x = WorkspaceTeamMember{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceTeamMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceTeamMember) ProtoMessage() {}
+
+func (x *WorkspaceTeamMember) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceTeamMember.ProtoReflect.Descriptor instead.
+func (*WorkspaceTeamMember) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *WorkspaceTeamMember) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceTeamMember) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *WorkspaceTeamMember) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WorkspaceTeamMember) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *WorkspaceTeamMember) GetRole() WorkspaceMemberRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_UNSPECIFIED
+}
+
+func (x *WorkspaceTeamMember) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListWorkspaceTeamsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceTeamsRequest) Reset() {
+	*x = ListWorkspaceTeamsRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceTeamsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceTeamsRequest) ProtoMessage() {}
+
+func (x *ListWorkspaceTeamsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceTeamsRequest.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceTeamsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListWorkspaceTeamsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListWorkspaceTeamsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Items         []*WorkspaceTeamSummary `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceTeamsResponse) Reset() {
+	*x = ListWorkspaceTeamsResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceTeamsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceTeamsResponse) ProtoMessage() {}
+
+func (x *ListWorkspaceTeamsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceTeamsResponse.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceTeamsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListWorkspaceTeamsResponse) GetItems() []*WorkspaceTeamSummary {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type GetWorkspaceTeamRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceTeamRequest) Reset() {
+	*x = GetWorkspaceTeamRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceTeamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceTeamRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceTeamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceTeamRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceTeamRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *GetWorkspaceTeamRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetWorkspaceTeamRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type GetWorkspaceTeamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Team          *WorkspaceTeam         `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceTeamResponse) Reset() {
+	*x = GetWorkspaceTeamResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceTeamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceTeamResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceTeamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceTeamResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceTeamResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *GetWorkspaceTeamResponse) GetTeam() *WorkspaceTeam {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+type CreateWorkspaceTeamRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string  `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Name        string  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Identifier  string  `protobuf:"bytes,3,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	Description *string `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar      *string `protobuf:"bytes,5,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	// Filtered to active workspace members; blank, duplicate and inactive ids
+	// are ignored.
+	MemberUserIds []string `protobuf:"bytes,6,rep,name=member_user_ids,json=memberUserIds,proto3" json:"member_user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceTeamRequest) Reset() {
+	*x = CreateWorkspaceTeamRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceTeamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceTeamRequest) ProtoMessage() {}
+
+func (x *CreateWorkspaceTeamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceTeamRequest.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceTeamRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *CreateWorkspaceTeamRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceTeamRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceTeamRequest) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceTeamRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceTeamRequest) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceTeamRequest) GetMemberUserIds() []string {
+	if x != nil {
+		return x.MemberUserIds
+	}
+	return nil
+}
+
+type CreateWorkspaceTeamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Team          *WorkspaceTeam         `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceTeamResponse) Reset() {
+	*x = CreateWorkspaceTeamResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceTeamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceTeamResponse) ProtoMessage() {}
+
+func (x *CreateWorkspaceTeamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceTeamResponse.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceTeamResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *CreateWorkspaceTeamResponse) GetTeam() *WorkspaceTeam {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+type UpdateWorkspaceTeamRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId      string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// Absent leaves the field unchanged; an empty value is rejected.
+	Name *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Absent leaves the field unchanged; an empty value is rejected.
+	Identifier *string `protobuf:"bytes,4,opt,name=identifier,proto3,oneof" json:"identifier,omitempty"`
+	// Absent leaves the field unchanged; present without value clears to NULL.
+	Description *NullableString `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// Absent leaves the field unchanged; present without value clears to NULL.
+	Avatar        *NullableString `protobuf:"bytes,6,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceTeamRequest) Reset() {
+	*x = UpdateWorkspaceTeamRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceTeamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceTeamRequest) ProtoMessage() {}
+
+func (x *UpdateWorkspaceTeamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceTeamRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceTeamRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetIdentifier() string {
+	if x != nil && x.Identifier != nil {
+		return *x.Identifier
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetDescription() *NullableString {
+	if x != nil {
+		return x.Description
+	}
+	return nil
+}
+
+func (x *UpdateWorkspaceTeamRequest) GetAvatar() *NullableString {
+	if x != nil {
+		return x.Avatar
+	}
+	return nil
+}
+
+type UpdateWorkspaceTeamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Team          *WorkspaceTeam         `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceTeamResponse) Reset() {
+	*x = UpdateWorkspaceTeamResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceTeamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceTeamResponse) ProtoMessage() {}
+
+func (x *UpdateWorkspaceTeamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceTeamResponse.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceTeamResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *UpdateWorkspaceTeamResponse) GetTeam() *WorkspaceTeam {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+type DeleteWorkspaceTeamRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWorkspaceTeamRequest) Reset() {
+	*x = DeleteWorkspaceTeamRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWorkspaceTeamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWorkspaceTeamRequest) ProtoMessage() {}
+
+func (x *DeleteWorkspaceTeamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWorkspaceTeamRequest.ProtoReflect.Descriptor instead.
+func (*DeleteWorkspaceTeamRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DeleteWorkspaceTeamRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeleteWorkspaceTeamRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type DeleteWorkspaceTeamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	TeamId        string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWorkspaceTeamResponse) Reset() {
+	*x = DeleteWorkspaceTeamResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWorkspaceTeamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWorkspaceTeamResponse) ProtoMessage() {}
+
+func (x *DeleteWorkspaceTeamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWorkspaceTeamResponse.ProtoReflect.Descriptor instead.
+func (*DeleteWorkspaceTeamResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *DeleteWorkspaceTeamResponse) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+func (x *DeleteWorkspaceTeamResponse) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type CheckWorkspaceTeamIdentifierAvailableRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Identifier  string `protobuf:"bytes,2,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	// Optional team id excluded from the check, for update flows.
+	ExcludeTeamId string `protobuf:"bytes,3,opt,name=exclude_team_id,json=excludeTeamId,proto3" json:"exclude_team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) Reset() {
+	*x = CheckWorkspaceTeamIdentifierAvailableRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckWorkspaceTeamIdentifierAvailableRequest) ProtoMessage() {}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckWorkspaceTeamIdentifierAvailableRequest.ProtoReflect.Descriptor instead.
+func (*CheckWorkspaceTeamIdentifierAvailableRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableRequest) GetExcludeTeamId() string {
+	if x != nil {
+		return x.ExcludeTeamId
+	}
+	return ""
+}
+
+type CheckWorkspaceTeamIdentifierAvailableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Available     bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableResponse) Reset() {
+	*x = CheckWorkspaceTeamIdentifierAvailableResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckWorkspaceTeamIdentifierAvailableResponse) ProtoMessage() {}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckWorkspaceTeamIdentifierAvailableResponse.ProtoReflect.Descriptor instead.
+func (*CheckWorkspaceTeamIdentifierAvailableResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *CheckWorkspaceTeamIdentifierAvailableResponse) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+type ListWorkspaceTeamMembersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceTeamMembersRequest) Reset() {
+	*x = ListWorkspaceTeamMembersRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceTeamMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceTeamMembersRequest) ProtoMessage() {}
+
+func (x *ListWorkspaceTeamMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceTeamMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceTeamMembersRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ListWorkspaceTeamMembersRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListWorkspaceTeamMembersRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type ListWorkspaceTeamMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*WorkspaceTeamMember `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceTeamMembersResponse) Reset() {
+	*x = ListWorkspaceTeamMembersResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceTeamMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceTeamMembersResponse) ProtoMessage() {}
+
+func (x *ListWorkspaceTeamMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceTeamMembersResponse.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceTeamMembersResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ListWorkspaceTeamMembersResponse) GetItems() []*WorkspaceTeamMember {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type GetWorkspaceTeamMemberRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	UserId        string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceTeamMemberRequest) Reset() {
+	*x = GetWorkspaceTeamMemberRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceTeamMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceTeamMemberRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceTeamMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceTeamMemberRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceTeamMemberRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *GetWorkspaceTeamMemberRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetWorkspaceTeamMemberRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *GetWorkspaceTeamMemberRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type GetWorkspaceTeamMemberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Member        *WorkspaceTeamMember   `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceTeamMemberResponse) Reset() {
+	*x = GetWorkspaceTeamMemberResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceTeamMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceTeamMemberResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceTeamMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceTeamMemberResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceTeamMemberResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *GetWorkspaceTeamMemberResponse) GetMember() *WorkspaceTeamMember {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
+type AddWorkspaceTeamMembersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string   `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string   `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	UserIds       []string `protobuf:"bytes,3,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddWorkspaceTeamMembersRequest) Reset() {
+	*x = AddWorkspaceTeamMembersRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddWorkspaceTeamMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddWorkspaceTeamMembersRequest) ProtoMessage() {}
+
+func (x *AddWorkspaceTeamMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddWorkspaceTeamMembersRequest.ProtoReflect.Descriptor instead.
+func (*AddWorkspaceTeamMembersRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *AddWorkspaceTeamMembersRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *AddWorkspaceTeamMembersRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *AddWorkspaceTeamMembersRequest) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+type AddWorkspaceTeamMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AddedUserIds  []string               `protobuf:"bytes,1,rep,name=added_user_ids,json=addedUserIds,proto3" json:"added_user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddWorkspaceTeamMembersResponse) Reset() {
+	*x = AddWorkspaceTeamMembersResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddWorkspaceTeamMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddWorkspaceTeamMembersResponse) ProtoMessage() {}
+
+func (x *AddWorkspaceTeamMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddWorkspaceTeamMembersResponse.ProtoReflect.Descriptor instead.
+func (*AddWorkspaceTeamMembersResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *AddWorkspaceTeamMembersResponse) GetAddedUserIds() []string {
+	if x != nil {
+		return x.AddedUserIds
+	}
+	return nil
+}
+
+type RemoveWorkspaceTeamMemberRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	UserId        string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveWorkspaceTeamMemberRequest) Reset() {
+	*x = RemoveWorkspaceTeamMemberRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveWorkspaceTeamMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveWorkspaceTeamMemberRequest) ProtoMessage() {}
+
+func (x *RemoveWorkspaceTeamMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveWorkspaceTeamMemberRequest.ProtoReflect.Descriptor instead.
+func (*RemoveWorkspaceTeamMemberRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *RemoveWorkspaceTeamMemberRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RemoveWorkspaceTeamMemberRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *RemoveWorkspaceTeamMemberRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RemoveWorkspaceTeamMemberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Removed       bool                   `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveWorkspaceTeamMemberResponse) Reset() {
+	*x = RemoveWorkspaceTeamMemberResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveWorkspaceTeamMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveWorkspaceTeamMemberResponse) ProtoMessage() {}
+
+func (x *RemoveWorkspaceTeamMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveWorkspaceTeamMemberResponse.ProtoReflect.Descriptor instead.
+func (*RemoveWorkspaceTeamMemberResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *RemoveWorkspaceTeamMemberResponse) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
+type UpdateWorkspaceTeamMemberRoleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId      string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	UserId      string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Must be ADMIN, MEMBER or VIEWER.
+	Role          WorkspaceMemberRole `protobuf:"varint,4,opt,name=role,proto3,enum=lobehub.v1.workspace.WorkspaceMemberRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) Reset() {
+	*x = UpdateWorkspaceTeamMemberRoleRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceTeamMemberRoleRequest) ProtoMessage() {}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceTeamMemberRoleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceTeamMemberRoleRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleRequest) GetRole() WorkspaceMemberRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_UNSPECIFIED
+}
+
+type UpdateWorkspaceTeamMemberRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Updated       bool                   `protobuf:"varint,1,opt,name=updated,proto3" json:"updated,omitempty"`
+	WorkspaceId   string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	TeamId        string                 `protobuf:"bytes,3,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) Reset() {
+	*x = UpdateWorkspaceTeamMemberRoleResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceTeamMemberRoleResponse) ProtoMessage() {}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceTeamMemberRoleResponse.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceTeamMemberRoleResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceTeamMemberRoleResponse) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+// WorkspaceUserSettings mirrors one public.workspace_user_settings row.
+// Preference is decoded into Struct.
+type WorkspaceUserSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkspaceId   string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Preference    *structpb.Struct       `protobuf:"bytes,4,opt,name=preference,proto3" json:"preference,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceUserSettings) Reset() {
+	*x = WorkspaceUserSettings{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceUserSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceUserSettings) ProtoMessage() {}
+
+func (x *WorkspaceUserSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceUserSettings.ProtoReflect.Descriptor instead.
+func (*WorkspaceUserSettings) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *WorkspaceUserSettings) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceUserSettings) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WorkspaceUserSettings) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *WorkspaceUserSettings) GetPreference() *structpb.Struct {
+	if x != nil {
+		return x.Preference
+	}
+	return nil
+}
+
+func (x *WorkspaceUserSettings) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *WorkspaceUserSettings) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type GetWorkspaceUserPreferenceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceUserPreferenceRequest) Reset() {
+	*x = GetWorkspaceUserPreferenceRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceUserPreferenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceUserPreferenceRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceUserPreferenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceUserPreferenceRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceUserPreferenceRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetWorkspaceUserPreferenceRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type GetWorkspaceUserPreferenceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Always present; an empty Struct when no row has been saved yet.
+	Preference    *structpb.Struct `protobuf:"bytes,1,opt,name=preference,proto3" json:"preference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceUserPreferenceResponse) Reset() {
+	*x = GetWorkspaceUserPreferenceResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceUserPreferenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceUserPreferenceResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceUserPreferenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceUserPreferenceResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceUserPreferenceResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *GetWorkspaceUserPreferenceResponse) GetPreference() *structpb.Struct {
+	if x != nil {
+		return x.Preference
+	}
+	return nil
+}
+
+type UpsertWorkspaceUserPreferenceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// Absent or empty stores the default '{}'.
+	Preference    *structpb.Struct `protobuf:"bytes,2,opt,name=preference,proto3" json:"preference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertWorkspaceUserPreferenceRequest) Reset() {
+	*x = UpsertWorkspaceUserPreferenceRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertWorkspaceUserPreferenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertWorkspaceUserPreferenceRequest) ProtoMessage() {}
+
+func (x *UpsertWorkspaceUserPreferenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertWorkspaceUserPreferenceRequest.ProtoReflect.Descriptor instead.
+func (*UpsertWorkspaceUserPreferenceRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *UpsertWorkspaceUserPreferenceRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpsertWorkspaceUserPreferenceRequest) GetPreference() *structpb.Struct {
+	if x != nil {
+		return x.Preference
+	}
+	return nil
+}
+
+type UpsertWorkspaceUserPreferenceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *WorkspaceUserSettings `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertWorkspaceUserPreferenceResponse) Reset() {
+	*x = UpsertWorkspaceUserPreferenceResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertWorkspaceUserPreferenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertWorkspaceUserPreferenceResponse) ProtoMessage() {}
+
+func (x *UpsertWorkspaceUserPreferenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertWorkspaceUserPreferenceResponse.ProtoReflect.Descriptor instead.
+func (*UpsertWorkspaceUserPreferenceResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *UpsertWorkspaceUserPreferenceResponse) GetSettings() *WorkspaceUserSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type UpdateWorkspaceUserPreferenceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// Patch merged using the baseline preference merge rules.
+	Patch         *structpb.Struct `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceUserPreferenceRequest) Reset() {
+	*x = UpdateWorkspaceUserPreferenceRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceUserPreferenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceUserPreferenceRequest) ProtoMessage() {}
+
+func (x *UpdateWorkspaceUserPreferenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceUserPreferenceRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceUserPreferenceRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *UpdateWorkspaceUserPreferenceRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceUserPreferenceRequest) GetPatch() *structpb.Struct {
+	if x != nil {
+		return x.Patch
+	}
+	return nil
+}
+
+type UpdateWorkspaceUserPreferenceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *WorkspaceUserSettings `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceUserPreferenceResponse) Reset() {
+	*x = UpdateWorkspaceUserPreferenceResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceUserPreferenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceUserPreferenceResponse) ProtoMessage() {}
+
+func (x *UpdateWorkspaceUserPreferenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceUserPreferenceResponse.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceUserPreferenceResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *UpdateWorkspaceUserPreferenceResponse) GetSettings() *WorkspaceUserSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type DeleteWorkspaceUserSettingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWorkspaceUserSettingsRequest) Reset() {
+	*x = DeleteWorkspaceUserSettingsRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWorkspaceUserSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWorkspaceUserSettingsRequest) ProtoMessage() {}
+
+func (x *DeleteWorkspaceUserSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWorkspaceUserSettingsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteWorkspaceUserSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *DeleteWorkspaceUserSettingsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type DeleteWorkspaceUserSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWorkspaceUserSettingsResponse) Reset() {
+	*x = DeleteWorkspaceUserSettingsResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWorkspaceUserSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWorkspaceUserSettingsResponse) ProtoMessage() {}
+
+func (x *DeleteWorkspaceUserSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWorkspaceUserSettingsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteWorkspaceUserSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *DeleteWorkspaceUserSettingsResponse) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+// WorkspaceInvitation mirrors one public.workspace_invitations row.
+type WorkspaceInvitation struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Id            string                    `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkspaceId   string                    `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	InviterId     string                    `protobuf:"bytes,3,opt,name=inviter_id,json=inviterId,proto3" json:"inviter_id,omitempty"`
+	Email         *string                   `protobuf:"bytes,4,opt,name=email,proto3,oneof" json:"email,omitempty"`
+	Role          WorkspaceMemberRole       `protobuf:"varint,5,opt,name=role,proto3,enum=lobehub.v1.workspace.WorkspaceMemberRole" json:"role,omitempty"`
+	Token         string                    `protobuf:"bytes,6,opt,name=token,proto3" json:"token,omitempty"`
+	Status        WorkspaceInvitationStatus `protobuf:"varint,7,opt,name=status,proto3,enum=lobehub.v1.workspace.WorkspaceInvitationStatus" json:"status,omitempty"`
+	Reusable      bool                      `protobuf:"varint,8,opt,name=reusable,proto3" json:"reusable,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp    `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	CreatedAt     *timestamppb.Timestamp    `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp    `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceInvitation) Reset() {
+	*x = WorkspaceInvitation{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceInvitation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceInvitation) ProtoMessage() {}
+
+func (x *WorkspaceInvitation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceInvitation.ProtoReflect.Descriptor instead.
+func (*WorkspaceInvitation) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *WorkspaceInvitation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitation) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitation) GetInviterId() string {
+	if x != nil {
+		return x.InviterId
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitation) GetEmail() string {
+	if x != nil && x.Email != nil {
+		return *x.Email
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitation) GetRole() WorkspaceMemberRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_UNSPECIFIED
+}
+
+func (x *WorkspaceInvitation) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *WorkspaceInvitation) GetStatus() WorkspaceInvitationStatus {
+	if x != nil {
+		return x.Status
+	}
+	return WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_UNSPECIFIED
+}
+
+func (x *WorkspaceInvitation) GetReusable() bool {
+	if x != nil {
+		return x.Reusable
+	}
+	return false
+}
+
+func (x *WorkspaceInvitation) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *WorkspaceInvitation) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *WorkspaceInvitation) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type CreateWorkspaceInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string  `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Email       *string `protobuf:"bytes,2,opt,name=email,proto3,oneof" json:"email,omitempty"`
+	// Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+	Role          WorkspaceMemberRole `protobuf:"varint,3,opt,name=role,proto3,enum=lobehub.v1.workspace.WorkspaceMemberRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceInvitationRequest) Reset() {
+	*x = CreateWorkspaceInvitationRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceInvitationRequest) ProtoMessage() {}
+
+func (x *CreateWorkspaceInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceInvitationRequest.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *CreateWorkspaceInvitationRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceInvitationRequest) GetEmail() string {
+	if x != nil && x.Email != nil {
+		return *x.Email
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceInvitationRequest) GetRole() WorkspaceMemberRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_UNSPECIFIED
+}
+
+type CreateWorkspaceInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceInvitationResponse) Reset() {
+	*x = CreateWorkspaceInvitationResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceInvitationResponse) ProtoMessage() {}
+
+func (x *CreateWorkspaceInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceInvitationResponse.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *CreateWorkspaceInvitationResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type CreateWorkspaceLinkInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// Defaults to MEMBER when unspecified; ADMIN, MEMBER or VIEWER allowed.
+	Role WorkspaceMemberRole `protobuf:"varint,2,opt,name=role,proto3,enum=lobehub.v1.workspace.WorkspaceMemberRole" json:"role,omitempty"`
+	// Absent means the link never expires.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceLinkInvitationRequest) Reset() {
+	*x = CreateWorkspaceLinkInvitationRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceLinkInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceLinkInvitationRequest) ProtoMessage() {}
+
+func (x *CreateWorkspaceLinkInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceLinkInvitationRequest.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceLinkInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *CreateWorkspaceLinkInvitationRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceLinkInvitationRequest) GetRole() WorkspaceMemberRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceMemberRole_WORKSPACE_MEMBER_ROLE_UNSPECIFIED
+}
+
+func (x *CreateWorkspaceLinkInvitationRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type CreateWorkspaceLinkInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceLinkInvitationResponse) Reset() {
+	*x = CreateWorkspaceLinkInvitationResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceLinkInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceLinkInvitationResponse) ProtoMessage() {}
+
+func (x *CreateWorkspaceLinkInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceLinkInvitationResponse.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceLinkInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *CreateWorkspaceLinkInvitationResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type FindWorkspaceInvitationByTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindWorkspaceInvitationByTokenRequest) Reset() {
+	*x = FindWorkspaceInvitationByTokenRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindWorkspaceInvitationByTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindWorkspaceInvitationByTokenRequest) ProtoMessage() {}
+
+func (x *FindWorkspaceInvitationByTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindWorkspaceInvitationByTokenRequest.ProtoReflect.Descriptor instead.
+func (*FindWorkspaceInvitationByTokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *FindWorkspaceInvitationByTokenRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type FindWorkspaceInvitationByTokenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindWorkspaceInvitationByTokenResponse) Reset() {
+	*x = FindWorkspaceInvitationByTokenResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindWorkspaceInvitationByTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindWorkspaceInvitationByTokenResponse) ProtoMessage() {}
+
+func (x *FindWorkspaceInvitationByTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindWorkspaceInvitationByTokenResponse.ProtoReflect.Descriptor instead.
+func (*FindWorkspaceInvitationByTokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *FindWorkspaceInvitationByTokenResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type ListWorkspacePendingInvitationsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspacePendingInvitationsRequest) Reset() {
+	*x = ListWorkspacePendingInvitationsRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspacePendingInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspacePendingInvitationsRequest) ProtoMessage() {}
+
+func (x *ListWorkspacePendingInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspacePendingInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*ListWorkspacePendingInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *ListWorkspacePendingInvitationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListWorkspacePendingInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*WorkspaceInvitation `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspacePendingInvitationsResponse) Reset() {
+	*x = ListWorkspacePendingInvitationsResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspacePendingInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspacePendingInvitationsResponse) ProtoMessage() {}
+
+func (x *ListWorkspacePendingInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspacePendingInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*ListWorkspacePendingInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *ListWorkspacePendingInvitationsResponse) GetItems() []*WorkspaceInvitation {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ListWorkspaceLinkInvitationsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceLinkInvitationsRequest) Reset() {
+	*x = ListWorkspaceLinkInvitationsRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceLinkInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceLinkInvitationsRequest) ProtoMessage() {}
+
+func (x *ListWorkspaceLinkInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceLinkInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceLinkInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *ListWorkspaceLinkInvitationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListWorkspaceLinkInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*WorkspaceInvitation `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkspaceLinkInvitationsResponse) Reset() {
+	*x = ListWorkspaceLinkInvitationsResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkspaceLinkInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkspaceLinkInvitationsResponse) ProtoMessage() {}
+
+func (x *ListWorkspaceLinkInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkspaceLinkInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*ListWorkspaceLinkInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *ListWorkspaceLinkInvitationsResponse) GetItems() []*WorkspaceInvitation {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CountWorkspaceLinkInvitationsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountWorkspaceLinkInvitationsRequest) Reset() {
+	*x = CountWorkspaceLinkInvitationsRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountWorkspaceLinkInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountWorkspaceLinkInvitationsRequest) ProtoMessage() {}
+
+func (x *CountWorkspaceLinkInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountWorkspaceLinkInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*CountWorkspaceLinkInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *CountWorkspaceLinkInvitationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type CountWorkspaceLinkInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Count         int64                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountWorkspaceLinkInvitationsResponse) Reset() {
+	*x = CountWorkspaceLinkInvitationsResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountWorkspaceLinkInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountWorkspaceLinkInvitationsResponse) ProtoMessage() {}
+
+func (x *CountWorkspaceLinkInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountWorkspaceLinkInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*CountWorkspaceLinkInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *CountWorkspaceLinkInvitationsResponse) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type RevokeWorkspaceInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeWorkspaceInvitationRequest) Reset() {
+	*x = RevokeWorkspaceInvitationRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeWorkspaceInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeWorkspaceInvitationRequest) ProtoMessage() {}
+
+func (x *RevokeWorkspaceInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeWorkspaceInvitationRequest.ProtoReflect.Descriptor instead.
+func (*RevokeWorkspaceInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *RevokeWorkspaceInvitationRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RevokeWorkspaceInvitationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RevokeWorkspaceInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeWorkspaceInvitationResponse) Reset() {
+	*x = RevokeWorkspaceInvitationResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeWorkspaceInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeWorkspaceInvitationResponse) ProtoMessage() {}
+
+func (x *RevokeWorkspaceInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeWorkspaceInvitationResponse.ProtoReflect.Descriptor instead.
+func (*RevokeWorkspaceInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *RevokeWorkspaceInvitationResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type RevokeWorkspaceLinkInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId   string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeWorkspaceLinkInvitationRequest) Reset() {
+	*x = RevokeWorkspaceLinkInvitationRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeWorkspaceLinkInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeWorkspaceLinkInvitationRequest) ProtoMessage() {}
+
+func (x *RevokeWorkspaceLinkInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeWorkspaceLinkInvitationRequest.ProtoReflect.Descriptor instead.
+func (*RevokeWorkspaceLinkInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *RevokeWorkspaceLinkInvitationRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RevokeWorkspaceLinkInvitationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RevokeWorkspaceLinkInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revoked       bool                   `protobuf:"varint,1,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeWorkspaceLinkInvitationResponse) Reset() {
+	*x = RevokeWorkspaceLinkInvitationResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeWorkspaceLinkInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeWorkspaceLinkInvitationResponse) ProtoMessage() {}
+
+func (x *RevokeWorkspaceLinkInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeWorkspaceLinkInvitationResponse.ProtoReflect.Descriptor instead.
+func (*RevokeWorkspaceLinkInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *RevokeWorkspaceLinkInvitationResponse) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+type UpdateWorkspaceInvitationStatusRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace id. May be empty when the actor is scoped to a workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id          string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Must be ACCEPTED, EXPIRED or REVOKED.
+	Status        WorkspaceInvitationStatus `protobuf:"varint,3,opt,name=status,proto3,enum=lobehub.v1.workspace.WorkspaceInvitationStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) Reset() {
+	*x = UpdateWorkspaceInvitationStatusRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceInvitationStatusRequest) ProtoMessage() {}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceInvitationStatusRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceInvitationStatusRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateWorkspaceInvitationStatusRequest) GetStatus() WorkspaceInvitationStatus {
+	if x != nil {
+		return x.Status
+	}
+	return WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_UNSPECIFIED
+}
+
+type UpdateWorkspaceInvitationStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWorkspaceInvitationStatusResponse) Reset() {
+	*x = UpdateWorkspaceInvitationStatusResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWorkspaceInvitationStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWorkspaceInvitationStatusResponse) ProtoMessage() {}
+
+func (x *UpdateWorkspaceInvitationStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWorkspaceInvitationStatusResponse.ProtoReflect.Descriptor instead.
+func (*UpdateWorkspaceInvitationStatusResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *UpdateWorkspaceInvitationStatusResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type AcceptWorkspaceInvitationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptWorkspaceInvitationRequest) Reset() {
+	*x = AcceptWorkspaceInvitationRequest{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptWorkspaceInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptWorkspaceInvitationRequest) ProtoMessage() {}
+
+func (x *AcceptWorkspaceInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptWorkspaceInvitationRequest.ProtoReflect.Descriptor instead.
+func (*AcceptWorkspaceInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *AcceptWorkspaceInvitationRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type AcceptWorkspaceInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *WorkspaceInvitation   `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptWorkspaceInvitationResponse) Reset() {
+	*x = AcceptWorkspaceInvitationResponse{}
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[90]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptWorkspaceInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptWorkspaceInvitationResponse) ProtoMessage() {}
+
+func (x *AcceptWorkspaceInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_workspace_proto_msgTypes[90]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptWorkspaceInvitationResponse.ProtoReflect.Descriptor instead.
+func (*AcceptWorkspaceInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_workspace_proto_rawDescGZIP(), []int{90}
+}
+
+func (x *AcceptWorkspaceInvitationResponse) GetInvitation() *WorkspaceInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
 var File_lobehub_v1_workspace_workspace_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_workspace_workspace_proto_rawDesc = "" +
@@ -2239,13 +5297,243 @@ const file_lobehub_v1_workspace_workspace_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"6\n" +
 	"\x1cPurgeWorkspaceMemberResponse\x12\x16\n" +
-	"\x06purged\x18\x01 \x01(\bR\x06purged*\xc2\x01\n" +
+	"\x06purged\x18\x01 \x01(\bR\x06purged\"\xfe\x02\n" +
+	"\rWorkspaceTeam\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x04 \x01(\tR\n" +
+	"identifier\x12%\n" +
+	"\vdescription\x18\x05 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x06 \x01(\tH\x01R\x06avatar\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"created_by\x18\a \x01(\tH\x02R\tcreatedBy\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\r\n" +
+	"\v_created_by\"r\n" +
+	"\x14WorkspaceTeamSummary\x127\n" +
+	"\x04team\x18\x01 \x01(\v2#.lobehub.v1.workspace.WorkspaceTeamR\x04team\x12!\n" +
+	"\fmember_count\x18\x02 \x01(\x03R\vmemberCount\"\xf4\x01\n" +
+	"\x13WorkspaceTeamMember\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12!\n" +
+	"\fworkspace_id\x18\x03 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x12=\n" +
+	"\x04role\x18\x05 \x01(\x0e2).lobehub.v1.workspace.WorkspaceMemberRoleR\x04role\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\">\n" +
+	"\x19ListWorkspaceTeamsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"^\n" +
+	"\x1aListWorkspaceTeamsResponse\x12@\n" +
+	"\x05items\x18\x01 \x03(\v2*.lobehub.v1.workspace.WorkspaceTeamSummaryR\x05items\"U\n" +
+	"\x17GetWorkspaceTeamRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"S\n" +
+	"\x18GetWorkspaceTeamResponse\x127\n" +
+	"\x04team\x18\x01 \x01(\v2#.lobehub.v1.workspace.WorkspaceTeamR\x04team\"\xfa\x01\n" +
+	"\x1aCreateWorkspaceTeamRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x03 \x01(\tR\n" +
+	"identifier\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x05 \x01(\tH\x01R\x06avatar\x88\x01\x01\x12&\n" +
+	"\x0fmember_user_ids\x18\x06 \x03(\tR\rmemberUserIdsB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatar\"V\n" +
+	"\x1bCreateWorkspaceTeamResponse\x127\n" +
+	"\x04team\x18\x01 \x01(\v2#.lobehub.v1.workspace.WorkspaceTeamR\x04team\"\xb4\x02\n" +
+	"\x1aUpdateWorkspaceTeamRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x17\n" +
+	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12#\n" +
+	"\n" +
+	"identifier\x18\x04 \x01(\tH\x01R\n" +
+	"identifier\x88\x01\x01\x12F\n" +
+	"\vdescription\x18\x05 \x01(\v2$.lobehub.v1.workspace.NullableStringR\vdescription\x12<\n" +
+	"\x06avatar\x18\x06 \x01(\v2$.lobehub.v1.workspace.NullableStringR\x06avatarB\a\n" +
+	"\x05_nameB\r\n" +
+	"\v_identifier\"V\n" +
+	"\x1bUpdateWorkspaceTeamResponse\x127\n" +
+	"\x04team\x18\x01 \x01(\v2#.lobehub.v1.workspace.WorkspaceTeamR\x04team\"X\n" +
+	"\x1aDeleteWorkspaceTeamRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"P\n" +
+	"\x1bDeleteWorkspaceTeamResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"\x99\x01\n" +
+	",CheckWorkspaceTeamIdentifierAvailableRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x02 \x01(\tR\n" +
+	"identifier\x12&\n" +
+	"\x0fexclude_team_id\x18\x03 \x01(\tR\rexcludeTeamId\"M\n" +
+	"-CheckWorkspaceTeamIdentifierAvailableResponse\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\"]\n" +
+	"\x1fListWorkspaceTeamMembersRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"c\n" +
+	" ListWorkspaceTeamMembersResponse\x12?\n" +
+	"\x05items\x18\x01 \x03(\v2).lobehub.v1.workspace.WorkspaceTeamMemberR\x05items\"t\n" +
+	"\x1dGetWorkspaceTeamMemberRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\"c\n" +
+	"\x1eGetWorkspaceTeamMemberResponse\x12A\n" +
+	"\x06member\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceTeamMemberR\x06member\"w\n" +
+	"\x1eAddWorkspaceTeamMembersRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x19\n" +
+	"\buser_ids\x18\x03 \x03(\tR\auserIds\"G\n" +
+	"\x1fAddWorkspaceTeamMembersResponse\x12$\n" +
+	"\x0eadded_user_ids\x18\x01 \x03(\tR\faddedUserIds\"w\n" +
+	" RemoveWorkspaceTeamMemberRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\"=\n" +
+	"!RemoveWorkspaceTeamMemberResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\xba\x01\n" +
+	"$UpdateWorkspaceTeamMemberRoleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12=\n" +
+	"\x04role\x18\x04 \x01(\x0e2).lobehub.v1.workspace.WorkspaceMemberRoleR\x04role\"\x96\x01\n" +
+	"%UpdateWorkspaceTeamMemberRoleResponse\x12\x18\n" +
+	"\aupdated\x18\x01 \x01(\bR\aupdated\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\ateam_id\x18\x03 \x01(\tR\x06teamId\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\"\x92\x02\n" +
+	"\x15WorkspaceUserSettings\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x127\n" +
+	"\n" +
+	"preference\x18\x04 \x01(\v2\x17.google.protobuf.StructR\n" +
+	"preference\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"F\n" +
+	"!GetWorkspaceUserPreferenceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"]\n" +
+	"\"GetWorkspaceUserPreferenceResponse\x127\n" +
+	"\n" +
+	"preference\x18\x01 \x01(\v2\x17.google.protobuf.StructR\n" +
+	"preference\"\x82\x01\n" +
+	"$UpsertWorkspaceUserPreferenceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x127\n" +
+	"\n" +
+	"preference\x18\x02 \x01(\v2\x17.google.protobuf.StructR\n" +
+	"preference\"p\n" +
+	"%UpsertWorkspaceUserPreferenceResponse\x12G\n" +
+	"\bsettings\x18\x01 \x01(\v2+.lobehub.v1.workspace.WorkspaceUserSettingsR\bsettings\"x\n" +
+	"$UpdateWorkspaceUserPreferenceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12-\n" +
+	"\x05patch\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05patch\"p\n" +
+	"%UpdateWorkspaceUserPreferenceResponse\x12G\n" +
+	"\bsettings\x18\x01 \x01(\v2+.lobehub.v1.workspace.WorkspaceUserSettingsR\bsettings\"G\n" +
+	"\"DeleteWorkspaceUserSettingsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"?\n" +
+	"#DeleteWorkspaceUserSettingsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\"\xf7\x03\n" +
+	"\x13WorkspaceInvitation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"inviter_id\x18\x03 \x01(\tR\tinviterId\x12\x19\n" +
+	"\x05email\x18\x04 \x01(\tH\x00R\x05email\x88\x01\x01\x12=\n" +
+	"\x04role\x18\x05 \x01(\x0e2).lobehub.v1.workspace.WorkspaceMemberRoleR\x04role\x12\x14\n" +
+	"\x05token\x18\x06 \x01(\tR\x05token\x12G\n" +
+	"\x06status\x18\a \x01(\x0e2/.lobehub.v1.workspace.WorkspaceInvitationStatusR\x06status\x12\x1a\n" +
+	"\breusable\x18\b \x01(\bR\breusable\x129\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\b\n" +
+	"\x06_email\"\xa9\x01\n" +
+	" CreateWorkspaceInvitationRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
+	"\x05email\x18\x02 \x01(\tH\x00R\x05email\x88\x01\x01\x12=\n" +
+	"\x04role\x18\x03 \x01(\x0e2).lobehub.v1.workspace.WorkspaceMemberRoleR\x04roleB\b\n" +
+	"\x06_email\"n\n" +
+	"!CreateWorkspaceInvitationResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation\"\xc3\x01\n" +
+	"$CreateWorkspaceLinkInvitationRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12=\n" +
+	"\x04role\x18\x02 \x01(\x0e2).lobehub.v1.workspace.WorkspaceMemberRoleR\x04role\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"r\n" +
+	"%CreateWorkspaceLinkInvitationResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation\"=\n" +
+	"%FindWorkspaceInvitationByTokenRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"s\n" +
+	"&FindWorkspaceInvitationByTokenResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation\"K\n" +
+	"&ListWorkspacePendingInvitationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"j\n" +
+	"'ListWorkspacePendingInvitationsResponse\x12?\n" +
+	"\x05items\x18\x01 \x03(\v2).lobehub.v1.workspace.WorkspaceInvitationR\x05items\"H\n" +
+	"#ListWorkspaceLinkInvitationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"g\n" +
+	"$ListWorkspaceLinkInvitationsResponse\x12?\n" +
+	"\x05items\x18\x01 \x03(\v2).lobehub.v1.workspace.WorkspaceInvitationR\x05items\"I\n" +
+	"$CountWorkspaceLinkInvitationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"=\n" +
+	"%CountWorkspaceLinkInvitationsResponse\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\"U\n" +
+	" RevokeWorkspaceInvitationRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"n\n" +
+	"!RevokeWorkspaceInvitationResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation\"Y\n" +
+	"$RevokeWorkspaceLinkInvitationRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"A\n" +
+	"%RevokeWorkspaceLinkInvitationResponse\x12\x18\n" +
+	"\arevoked\x18\x01 \x01(\bR\arevoked\"\xa4\x01\n" +
+	"&UpdateWorkspaceInvitationStatusRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12G\n" +
+	"\x06status\x18\x03 \x01(\x0e2/.lobehub.v1.workspace.WorkspaceInvitationStatusR\x06status\"t\n" +
+	"'UpdateWorkspaceInvitationStatusResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation\"8\n" +
+	" AcceptWorkspaceInvitationRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"n\n" +
+	"!AcceptWorkspaceInvitationResponse\x12I\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2).lobehub.v1.workspace.WorkspaceInvitationR\n" +
+	"invitation*\xc2\x01\n" +
 	"\x13WorkspaceMemberRole\x12%\n" +
 	"!WORKSPACE_MEMBER_ROLE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bWORKSPACE_MEMBER_ROLE_OWNER\x10\x01\x12\x1f\n" +
 	"\x1bWORKSPACE_MEMBER_ROLE_ADMIN\x10\x02\x12 \n" +
 	"\x1cWORKSPACE_MEMBER_ROLE_MEMBER\x10\x03\x12 \n" +
-	"\x1cWORKSPACE_MEMBER_ROLE_VIEWER\x10\x042\xf6\x0f\n" +
+	"\x1cWORKSPACE_MEMBER_ROLE_VIEWER\x10\x04*\xed\x01\n" +
+	"\x19WorkspaceInvitationStatus\x12+\n" +
+	"'WORKSPACE_INVITATION_STATUS_UNSPECIFIED\x10\x00\x12'\n" +
+	"#WORKSPACE_INVITATION_STATUS_PENDING\x10\x01\x12(\n" +
+	"$WORKSPACE_INVITATION_STATUS_ACCEPTED\x10\x02\x12'\n" +
+	"#WORKSPACE_INVITATION_STATUS_EXPIRED\x10\x03\x12'\n" +
+	"#WORKSPACE_INVITATION_STATUS_REVOKED\x10\x042\xa1,\n" +
 	"\x10WorkspaceService\x12\x92\x01\n" +
 	"\x1bCheckWorkspaceSlugAvailable\x128.lobehub.v1.workspace.CheckWorkspaceSlugAvailableRequest\x1a9.lobehub.v1.workspace.CheckWorkspaceSlugAvailableResponse\x12n\n" +
 	"\x0fCreateWorkspace\x12,.lobehub.v1.workspace.CreateWorkspaceRequest\x1a-.lobehub.v1.workspace.CreateWorkspaceResponse\x12e\n" +
@@ -2262,7 +5550,32 @@ const file_lobehub_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x1cUpdateWorkspaceMemberProfile\x129.lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest\x1a:.lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse\x12\x80\x01\n" +
 	"\x15RemoveWorkspaceMember\x122.lobehub.v1.workspace.RemoveWorkspaceMemberRequest\x1a3.lobehub.v1.workspace.RemoveWorkspaceMemberResponse\x12\x83\x01\n" +
 	"\x16RestoreWorkspaceMember\x123.lobehub.v1.workspace.RestoreWorkspaceMemberRequest\x1a4.lobehub.v1.workspace.RestoreWorkspaceMemberResponse\x12}\n" +
-	"\x14PurgeWorkspaceMember\x121.lobehub.v1.workspace.PurgeWorkspaceMemberRequest\x1a2.lobehub.v1.workspace.PurgeWorkspaceMemberResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1b\x06proto3"
+	"\x14PurgeWorkspaceMember\x121.lobehub.v1.workspace.PurgeWorkspaceMemberRequest\x1a2.lobehub.v1.workspace.PurgeWorkspaceMemberResponse\x12w\n" +
+	"\x12ListWorkspaceTeams\x12/.lobehub.v1.workspace.ListWorkspaceTeamsRequest\x1a0.lobehub.v1.workspace.ListWorkspaceTeamsResponse\x12q\n" +
+	"\x10GetWorkspaceTeam\x12-.lobehub.v1.workspace.GetWorkspaceTeamRequest\x1a..lobehub.v1.workspace.GetWorkspaceTeamResponse\x12z\n" +
+	"\x13CreateWorkspaceTeam\x120.lobehub.v1.workspace.CreateWorkspaceTeamRequest\x1a1.lobehub.v1.workspace.CreateWorkspaceTeamResponse\x12z\n" +
+	"\x13UpdateWorkspaceTeam\x120.lobehub.v1.workspace.UpdateWorkspaceTeamRequest\x1a1.lobehub.v1.workspace.UpdateWorkspaceTeamResponse\x12z\n" +
+	"\x13DeleteWorkspaceTeam\x120.lobehub.v1.workspace.DeleteWorkspaceTeamRequest\x1a1.lobehub.v1.workspace.DeleteWorkspaceTeamResponse\x12\xb0\x01\n" +
+	"%CheckWorkspaceTeamIdentifierAvailable\x12B.lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableRequest\x1aC.lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableResponse\x12\x89\x01\n" +
+	"\x18ListWorkspaceTeamMembers\x125.lobehub.v1.workspace.ListWorkspaceTeamMembersRequest\x1a6.lobehub.v1.workspace.ListWorkspaceTeamMembersResponse\x12\x83\x01\n" +
+	"\x16GetWorkspaceTeamMember\x123.lobehub.v1.workspace.GetWorkspaceTeamMemberRequest\x1a4.lobehub.v1.workspace.GetWorkspaceTeamMemberResponse\x12\x86\x01\n" +
+	"\x17AddWorkspaceTeamMembers\x124.lobehub.v1.workspace.AddWorkspaceTeamMembersRequest\x1a5.lobehub.v1.workspace.AddWorkspaceTeamMembersResponse\x12\x8c\x01\n" +
+	"\x19RemoveWorkspaceTeamMember\x126.lobehub.v1.workspace.RemoveWorkspaceTeamMemberRequest\x1a7.lobehub.v1.workspace.RemoveWorkspaceTeamMemberResponse\x12\x98\x01\n" +
+	"\x1dUpdateWorkspaceTeamMemberRole\x12:.lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleRequest\x1a;.lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleResponse\x12\x8f\x01\n" +
+	"\x1aGetWorkspaceUserPreference\x127.lobehub.v1.workspace.GetWorkspaceUserPreferenceRequest\x1a8.lobehub.v1.workspace.GetWorkspaceUserPreferenceResponse\x12\x98\x01\n" +
+	"\x1dUpsertWorkspaceUserPreference\x12:.lobehub.v1.workspace.UpsertWorkspaceUserPreferenceRequest\x1a;.lobehub.v1.workspace.UpsertWorkspaceUserPreferenceResponse\x12\x98\x01\n" +
+	"\x1dUpdateWorkspaceUserPreference\x12:.lobehub.v1.workspace.UpdateWorkspaceUserPreferenceRequest\x1a;.lobehub.v1.workspace.UpdateWorkspaceUserPreferenceResponse\x12\x92\x01\n" +
+	"\x1bDeleteWorkspaceUserSettings\x128.lobehub.v1.workspace.DeleteWorkspaceUserSettingsRequest\x1a9.lobehub.v1.workspace.DeleteWorkspaceUserSettingsResponse\x12\x8c\x01\n" +
+	"\x19CreateWorkspaceInvitation\x126.lobehub.v1.workspace.CreateWorkspaceInvitationRequest\x1a7.lobehub.v1.workspace.CreateWorkspaceInvitationResponse\x12\x98\x01\n" +
+	"\x1dCreateWorkspaceLinkInvitation\x12:.lobehub.v1.workspace.CreateWorkspaceLinkInvitationRequest\x1a;.lobehub.v1.workspace.CreateWorkspaceLinkInvitationResponse\x12\x9b\x01\n" +
+	"\x1eFindWorkspaceInvitationByToken\x12;.lobehub.v1.workspace.FindWorkspaceInvitationByTokenRequest\x1a<.lobehub.v1.workspace.FindWorkspaceInvitationByTokenResponse\x12\x9e\x01\n" +
+	"\x1fListWorkspacePendingInvitations\x12<.lobehub.v1.workspace.ListWorkspacePendingInvitationsRequest\x1a=.lobehub.v1.workspace.ListWorkspacePendingInvitationsResponse\x12\x95\x01\n" +
+	"\x1cListWorkspaceLinkInvitations\x129.lobehub.v1.workspace.ListWorkspaceLinkInvitationsRequest\x1a:.lobehub.v1.workspace.ListWorkspaceLinkInvitationsResponse\x12\x98\x01\n" +
+	"\x1dCountWorkspaceLinkInvitations\x12:.lobehub.v1.workspace.CountWorkspaceLinkInvitationsRequest\x1a;.lobehub.v1.workspace.CountWorkspaceLinkInvitationsResponse\x12\x8c\x01\n" +
+	"\x19RevokeWorkspaceInvitation\x126.lobehub.v1.workspace.RevokeWorkspaceInvitationRequest\x1a7.lobehub.v1.workspace.RevokeWorkspaceInvitationResponse\x12\x98\x01\n" +
+	"\x1dRevokeWorkspaceLinkInvitation\x12:.lobehub.v1.workspace.RevokeWorkspaceLinkInvitationRequest\x1a;.lobehub.v1.workspace.RevokeWorkspaceLinkInvitationResponse\x12\x9e\x01\n" +
+	"\x1fUpdateWorkspaceInvitationStatus\x12<.lobehub.v1.workspace.UpdateWorkspaceInvitationStatusRequest\x1a=.lobehub.v1.workspace.UpdateWorkspaceInvitationStatusResponse\x12\x8c\x01\n" +
+	"\x19AcceptWorkspaceInvitation\x126.lobehub.v1.workspace.AcceptWorkspaceInvitationRequest\x1a7.lobehub.v1.workspace.AcceptWorkspaceInvitationResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1b\x06proto3"
 
 var (
 	file_lobehub_v1_workspace_workspace_proto_rawDescOnce sync.Once
@@ -2276,118 +5589,263 @@ func file_lobehub_v1_workspace_workspace_proto_rawDescGZIP() []byte {
 	return file_lobehub_v1_workspace_workspace_proto_rawDescData
 }
 
-var file_lobehub_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_lobehub_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_lobehub_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_lobehub_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
 var file_lobehub_v1_workspace_workspace_proto_goTypes = []any{
-	(WorkspaceMemberRole)(0),                     // 0: lobehub.v1.workspace.WorkspaceMemberRole
-	(*NullableString)(nil),                       // 1: lobehub.v1.workspace.NullableString
-	(*Workspace)(nil),                            // 2: lobehub.v1.workspace.Workspace
-	(*WorkspaceMembership)(nil),                  // 3: lobehub.v1.workspace.WorkspaceMembership
-	(*WorkspaceMember)(nil),                      // 4: lobehub.v1.workspace.WorkspaceMember
-	(*CheckWorkspaceSlugAvailableRequest)(nil),   // 5: lobehub.v1.workspace.CheckWorkspaceSlugAvailableRequest
-	(*CheckWorkspaceSlugAvailableResponse)(nil),  // 6: lobehub.v1.workspace.CheckWorkspaceSlugAvailableResponse
-	(*CreateWorkspaceRequest)(nil),               // 7: lobehub.v1.workspace.CreateWorkspaceRequest
-	(*CreateWorkspaceResponse)(nil),              // 8: lobehub.v1.workspace.CreateWorkspaceResponse
-	(*GetWorkspaceRequest)(nil),                  // 9: lobehub.v1.workspace.GetWorkspaceRequest
-	(*GetWorkspaceResponse)(nil),                 // 10: lobehub.v1.workspace.GetWorkspaceResponse
-	(*GetWorkspaceBySlugRequest)(nil),            // 11: lobehub.v1.workspace.GetWorkspaceBySlugRequest
-	(*GetWorkspaceBySlugResponse)(nil),           // 12: lobehub.v1.workspace.GetWorkspaceBySlugResponse
-	(*ListWorkspacesRequest)(nil),                // 13: lobehub.v1.workspace.ListWorkspacesRequest
-	(*ListWorkspacesResponse)(nil),               // 14: lobehub.v1.workspace.ListWorkspacesResponse
-	(*UpdateWorkspaceRequest)(nil),               // 15: lobehub.v1.workspace.UpdateWorkspaceRequest
-	(*UpdateWorkspaceResponse)(nil),              // 16: lobehub.v1.workspace.UpdateWorkspaceResponse
-	(*DeleteWorkspaceRequest)(nil),               // 17: lobehub.v1.workspace.DeleteWorkspaceRequest
-	(*DeleteWorkspaceResponse)(nil),              // 18: lobehub.v1.workspace.DeleteWorkspaceResponse
-	(*TransferWorkspaceOwnershipRequest)(nil),    // 19: lobehub.v1.workspace.TransferWorkspaceOwnershipRequest
-	(*TransferWorkspaceOwnershipResponse)(nil),   // 20: lobehub.v1.workspace.TransferWorkspaceOwnershipResponse
-	(*GetWorkspaceMemberRequest)(nil),            // 21: lobehub.v1.workspace.GetWorkspaceMemberRequest
-	(*GetWorkspaceMemberResponse)(nil),           // 22: lobehub.v1.workspace.GetWorkspaceMemberResponse
-	(*ListWorkspaceMembersRequest)(nil),          // 23: lobehub.v1.workspace.ListWorkspaceMembersRequest
-	(*ListWorkspaceMembersResponse)(nil),         // 24: lobehub.v1.workspace.ListWorkspaceMembersResponse
-	(*AddWorkspaceMemberRequest)(nil),            // 25: lobehub.v1.workspace.AddWorkspaceMemberRequest
-	(*AddWorkspaceMemberResponse)(nil),           // 26: lobehub.v1.workspace.AddWorkspaceMemberResponse
-	(*UpdateWorkspaceMemberRoleRequest)(nil),     // 27: lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest
-	(*UpdateWorkspaceMemberRoleResponse)(nil),    // 28: lobehub.v1.workspace.UpdateWorkspaceMemberRoleResponse
-	(*UpdateWorkspaceMemberProfileRequest)(nil),  // 29: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest
-	(*UpdateWorkspaceMemberProfileResponse)(nil), // 30: lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse
-	(*RemoveWorkspaceMemberRequest)(nil),         // 31: lobehub.v1.workspace.RemoveWorkspaceMemberRequest
-	(*RemoveWorkspaceMemberResponse)(nil),        // 32: lobehub.v1.workspace.RemoveWorkspaceMemberResponse
-	(*RestoreWorkspaceMemberRequest)(nil),        // 33: lobehub.v1.workspace.RestoreWorkspaceMemberRequest
-	(*RestoreWorkspaceMemberResponse)(nil),       // 34: lobehub.v1.workspace.RestoreWorkspaceMemberResponse
-	(*PurgeWorkspaceMemberRequest)(nil),          // 35: lobehub.v1.workspace.PurgeWorkspaceMemberRequest
-	(*PurgeWorkspaceMemberResponse)(nil),         // 36: lobehub.v1.workspace.PurgeWorkspaceMemberResponse
-	(*structpb.Struct)(nil),                      // 37: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                // 38: google.protobuf.Timestamp
+	(WorkspaceMemberRole)(0),                              // 0: lobehub.v1.workspace.WorkspaceMemberRole
+	(WorkspaceInvitationStatus)(0),                        // 1: lobehub.v1.workspace.WorkspaceInvitationStatus
+	(*NullableString)(nil),                                // 2: lobehub.v1.workspace.NullableString
+	(*Workspace)(nil),                                     // 3: lobehub.v1.workspace.Workspace
+	(*WorkspaceMembership)(nil),                           // 4: lobehub.v1.workspace.WorkspaceMembership
+	(*WorkspaceMember)(nil),                               // 5: lobehub.v1.workspace.WorkspaceMember
+	(*CheckWorkspaceSlugAvailableRequest)(nil),            // 6: lobehub.v1.workspace.CheckWorkspaceSlugAvailableRequest
+	(*CheckWorkspaceSlugAvailableResponse)(nil),           // 7: lobehub.v1.workspace.CheckWorkspaceSlugAvailableResponse
+	(*CreateWorkspaceRequest)(nil),                        // 8: lobehub.v1.workspace.CreateWorkspaceRequest
+	(*CreateWorkspaceResponse)(nil),                       // 9: lobehub.v1.workspace.CreateWorkspaceResponse
+	(*GetWorkspaceRequest)(nil),                           // 10: lobehub.v1.workspace.GetWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),                          // 11: lobehub.v1.workspace.GetWorkspaceResponse
+	(*GetWorkspaceBySlugRequest)(nil),                     // 12: lobehub.v1.workspace.GetWorkspaceBySlugRequest
+	(*GetWorkspaceBySlugResponse)(nil),                    // 13: lobehub.v1.workspace.GetWorkspaceBySlugResponse
+	(*ListWorkspacesRequest)(nil),                         // 14: lobehub.v1.workspace.ListWorkspacesRequest
+	(*ListWorkspacesResponse)(nil),                        // 15: lobehub.v1.workspace.ListWorkspacesResponse
+	(*UpdateWorkspaceRequest)(nil),                        // 16: lobehub.v1.workspace.UpdateWorkspaceRequest
+	(*UpdateWorkspaceResponse)(nil),                       // 17: lobehub.v1.workspace.UpdateWorkspaceResponse
+	(*DeleteWorkspaceRequest)(nil),                        // 18: lobehub.v1.workspace.DeleteWorkspaceRequest
+	(*DeleteWorkspaceResponse)(nil),                       // 19: lobehub.v1.workspace.DeleteWorkspaceResponse
+	(*TransferWorkspaceOwnershipRequest)(nil),             // 20: lobehub.v1.workspace.TransferWorkspaceOwnershipRequest
+	(*TransferWorkspaceOwnershipResponse)(nil),            // 21: lobehub.v1.workspace.TransferWorkspaceOwnershipResponse
+	(*GetWorkspaceMemberRequest)(nil),                     // 22: lobehub.v1.workspace.GetWorkspaceMemberRequest
+	(*GetWorkspaceMemberResponse)(nil),                    // 23: lobehub.v1.workspace.GetWorkspaceMemberResponse
+	(*ListWorkspaceMembersRequest)(nil),                   // 24: lobehub.v1.workspace.ListWorkspaceMembersRequest
+	(*ListWorkspaceMembersResponse)(nil),                  // 25: lobehub.v1.workspace.ListWorkspaceMembersResponse
+	(*AddWorkspaceMemberRequest)(nil),                     // 26: lobehub.v1.workspace.AddWorkspaceMemberRequest
+	(*AddWorkspaceMemberResponse)(nil),                    // 27: lobehub.v1.workspace.AddWorkspaceMemberResponse
+	(*UpdateWorkspaceMemberRoleRequest)(nil),              // 28: lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest
+	(*UpdateWorkspaceMemberRoleResponse)(nil),             // 29: lobehub.v1.workspace.UpdateWorkspaceMemberRoleResponse
+	(*UpdateWorkspaceMemberProfileRequest)(nil),           // 30: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest
+	(*UpdateWorkspaceMemberProfileResponse)(nil),          // 31: lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse
+	(*RemoveWorkspaceMemberRequest)(nil),                  // 32: lobehub.v1.workspace.RemoveWorkspaceMemberRequest
+	(*RemoveWorkspaceMemberResponse)(nil),                 // 33: lobehub.v1.workspace.RemoveWorkspaceMemberResponse
+	(*RestoreWorkspaceMemberRequest)(nil),                 // 34: lobehub.v1.workspace.RestoreWorkspaceMemberRequest
+	(*RestoreWorkspaceMemberResponse)(nil),                // 35: lobehub.v1.workspace.RestoreWorkspaceMemberResponse
+	(*PurgeWorkspaceMemberRequest)(nil),                   // 36: lobehub.v1.workspace.PurgeWorkspaceMemberRequest
+	(*PurgeWorkspaceMemberResponse)(nil),                  // 37: lobehub.v1.workspace.PurgeWorkspaceMemberResponse
+	(*WorkspaceTeam)(nil),                                 // 38: lobehub.v1.workspace.WorkspaceTeam
+	(*WorkspaceTeamSummary)(nil),                          // 39: lobehub.v1.workspace.WorkspaceTeamSummary
+	(*WorkspaceTeamMember)(nil),                           // 40: lobehub.v1.workspace.WorkspaceTeamMember
+	(*ListWorkspaceTeamsRequest)(nil),                     // 41: lobehub.v1.workspace.ListWorkspaceTeamsRequest
+	(*ListWorkspaceTeamsResponse)(nil),                    // 42: lobehub.v1.workspace.ListWorkspaceTeamsResponse
+	(*GetWorkspaceTeamRequest)(nil),                       // 43: lobehub.v1.workspace.GetWorkspaceTeamRequest
+	(*GetWorkspaceTeamResponse)(nil),                      // 44: lobehub.v1.workspace.GetWorkspaceTeamResponse
+	(*CreateWorkspaceTeamRequest)(nil),                    // 45: lobehub.v1.workspace.CreateWorkspaceTeamRequest
+	(*CreateWorkspaceTeamResponse)(nil),                   // 46: lobehub.v1.workspace.CreateWorkspaceTeamResponse
+	(*UpdateWorkspaceTeamRequest)(nil),                    // 47: lobehub.v1.workspace.UpdateWorkspaceTeamRequest
+	(*UpdateWorkspaceTeamResponse)(nil),                   // 48: lobehub.v1.workspace.UpdateWorkspaceTeamResponse
+	(*DeleteWorkspaceTeamRequest)(nil),                    // 49: lobehub.v1.workspace.DeleteWorkspaceTeamRequest
+	(*DeleteWorkspaceTeamResponse)(nil),                   // 50: lobehub.v1.workspace.DeleteWorkspaceTeamResponse
+	(*CheckWorkspaceTeamIdentifierAvailableRequest)(nil),  // 51: lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableRequest
+	(*CheckWorkspaceTeamIdentifierAvailableResponse)(nil), // 52: lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableResponse
+	(*ListWorkspaceTeamMembersRequest)(nil),               // 53: lobehub.v1.workspace.ListWorkspaceTeamMembersRequest
+	(*ListWorkspaceTeamMembersResponse)(nil),              // 54: lobehub.v1.workspace.ListWorkspaceTeamMembersResponse
+	(*GetWorkspaceTeamMemberRequest)(nil),                 // 55: lobehub.v1.workspace.GetWorkspaceTeamMemberRequest
+	(*GetWorkspaceTeamMemberResponse)(nil),                // 56: lobehub.v1.workspace.GetWorkspaceTeamMemberResponse
+	(*AddWorkspaceTeamMembersRequest)(nil),                // 57: lobehub.v1.workspace.AddWorkspaceTeamMembersRequest
+	(*AddWorkspaceTeamMembersResponse)(nil),               // 58: lobehub.v1.workspace.AddWorkspaceTeamMembersResponse
+	(*RemoveWorkspaceTeamMemberRequest)(nil),              // 59: lobehub.v1.workspace.RemoveWorkspaceTeamMemberRequest
+	(*RemoveWorkspaceTeamMemberResponse)(nil),             // 60: lobehub.v1.workspace.RemoveWorkspaceTeamMemberResponse
+	(*UpdateWorkspaceTeamMemberRoleRequest)(nil),          // 61: lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleRequest
+	(*UpdateWorkspaceTeamMemberRoleResponse)(nil),         // 62: lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleResponse
+	(*WorkspaceUserSettings)(nil),                         // 63: lobehub.v1.workspace.WorkspaceUserSettings
+	(*GetWorkspaceUserPreferenceRequest)(nil),             // 64: lobehub.v1.workspace.GetWorkspaceUserPreferenceRequest
+	(*GetWorkspaceUserPreferenceResponse)(nil),            // 65: lobehub.v1.workspace.GetWorkspaceUserPreferenceResponse
+	(*UpsertWorkspaceUserPreferenceRequest)(nil),          // 66: lobehub.v1.workspace.UpsertWorkspaceUserPreferenceRequest
+	(*UpsertWorkspaceUserPreferenceResponse)(nil),         // 67: lobehub.v1.workspace.UpsertWorkspaceUserPreferenceResponse
+	(*UpdateWorkspaceUserPreferenceRequest)(nil),          // 68: lobehub.v1.workspace.UpdateWorkspaceUserPreferenceRequest
+	(*UpdateWorkspaceUserPreferenceResponse)(nil),         // 69: lobehub.v1.workspace.UpdateWorkspaceUserPreferenceResponse
+	(*DeleteWorkspaceUserSettingsRequest)(nil),            // 70: lobehub.v1.workspace.DeleteWorkspaceUserSettingsRequest
+	(*DeleteWorkspaceUserSettingsResponse)(nil),           // 71: lobehub.v1.workspace.DeleteWorkspaceUserSettingsResponse
+	(*WorkspaceInvitation)(nil),                           // 72: lobehub.v1.workspace.WorkspaceInvitation
+	(*CreateWorkspaceInvitationRequest)(nil),              // 73: lobehub.v1.workspace.CreateWorkspaceInvitationRequest
+	(*CreateWorkspaceInvitationResponse)(nil),             // 74: lobehub.v1.workspace.CreateWorkspaceInvitationResponse
+	(*CreateWorkspaceLinkInvitationRequest)(nil),          // 75: lobehub.v1.workspace.CreateWorkspaceLinkInvitationRequest
+	(*CreateWorkspaceLinkInvitationResponse)(nil),         // 76: lobehub.v1.workspace.CreateWorkspaceLinkInvitationResponse
+	(*FindWorkspaceInvitationByTokenRequest)(nil),         // 77: lobehub.v1.workspace.FindWorkspaceInvitationByTokenRequest
+	(*FindWorkspaceInvitationByTokenResponse)(nil),        // 78: lobehub.v1.workspace.FindWorkspaceInvitationByTokenResponse
+	(*ListWorkspacePendingInvitationsRequest)(nil),        // 79: lobehub.v1.workspace.ListWorkspacePendingInvitationsRequest
+	(*ListWorkspacePendingInvitationsResponse)(nil),       // 80: lobehub.v1.workspace.ListWorkspacePendingInvitationsResponse
+	(*ListWorkspaceLinkInvitationsRequest)(nil),           // 81: lobehub.v1.workspace.ListWorkspaceLinkInvitationsRequest
+	(*ListWorkspaceLinkInvitationsResponse)(nil),          // 82: lobehub.v1.workspace.ListWorkspaceLinkInvitationsResponse
+	(*CountWorkspaceLinkInvitationsRequest)(nil),          // 83: lobehub.v1.workspace.CountWorkspaceLinkInvitationsRequest
+	(*CountWorkspaceLinkInvitationsResponse)(nil),         // 84: lobehub.v1.workspace.CountWorkspaceLinkInvitationsResponse
+	(*RevokeWorkspaceInvitationRequest)(nil),              // 85: lobehub.v1.workspace.RevokeWorkspaceInvitationRequest
+	(*RevokeWorkspaceInvitationResponse)(nil),             // 86: lobehub.v1.workspace.RevokeWorkspaceInvitationResponse
+	(*RevokeWorkspaceLinkInvitationRequest)(nil),          // 87: lobehub.v1.workspace.RevokeWorkspaceLinkInvitationRequest
+	(*RevokeWorkspaceLinkInvitationResponse)(nil),         // 88: lobehub.v1.workspace.RevokeWorkspaceLinkInvitationResponse
+	(*UpdateWorkspaceInvitationStatusRequest)(nil),        // 89: lobehub.v1.workspace.UpdateWorkspaceInvitationStatusRequest
+	(*UpdateWorkspaceInvitationStatusResponse)(nil),       // 90: lobehub.v1.workspace.UpdateWorkspaceInvitationStatusResponse
+	(*AcceptWorkspaceInvitationRequest)(nil),              // 91: lobehub.v1.workspace.AcceptWorkspaceInvitationRequest
+	(*AcceptWorkspaceInvitationResponse)(nil),             // 92: lobehub.v1.workspace.AcceptWorkspaceInvitationResponse
+	(*structpb.Struct)(nil),                               // 93: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                         // 94: google.protobuf.Timestamp
 }
 var file_lobehub_v1_workspace_workspace_proto_depIdxs = []int32{
-	37, // 0: lobehub.v1.workspace.Workspace.settings:type_name -> google.protobuf.Struct
-	38, // 1: lobehub.v1.workspace.Workspace.frozen_at:type_name -> google.protobuf.Timestamp
-	38, // 2: lobehub.v1.workspace.Workspace.created_at:type_name -> google.protobuf.Timestamp
-	38, // 3: lobehub.v1.workspace.Workspace.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 4: lobehub.v1.workspace.WorkspaceMembership.workspace:type_name -> lobehub.v1.workspace.Workspace
-	0,  // 5: lobehub.v1.workspace.WorkspaceMembership.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
-	0,  // 6: lobehub.v1.workspace.WorkspaceMember.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
-	37, // 7: lobehub.v1.workspace.WorkspaceMember.config:type_name -> google.protobuf.Struct
-	38, // 8: lobehub.v1.workspace.WorkspaceMember.joined_at:type_name -> google.protobuf.Timestamp
-	38, // 9: lobehub.v1.workspace.WorkspaceMember.updated_at:type_name -> google.protobuf.Timestamp
-	38, // 10: lobehub.v1.workspace.WorkspaceMember.deleted_at:type_name -> google.protobuf.Timestamp
-	2,  // 11: lobehub.v1.workspace.CreateWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
-	2,  // 12: lobehub.v1.workspace.GetWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
-	2,  // 13: lobehub.v1.workspace.GetWorkspaceBySlugResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
-	3,  // 14: lobehub.v1.workspace.ListWorkspacesResponse.items:type_name -> lobehub.v1.workspace.WorkspaceMembership
-	1,  // 15: lobehub.v1.workspace.UpdateWorkspaceRequest.description:type_name -> lobehub.v1.workspace.NullableString
-	1,  // 16: lobehub.v1.workspace.UpdateWorkspaceRequest.avatar:type_name -> lobehub.v1.workspace.NullableString
-	2,  // 17: lobehub.v1.workspace.UpdateWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
-	38, // 18: lobehub.v1.workspace.TransferWorkspaceOwnershipResponse.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 19: lobehub.v1.workspace.GetWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
-	4,  // 20: lobehub.v1.workspace.ListWorkspaceMembersResponse.items:type_name -> lobehub.v1.workspace.WorkspaceMember
-	0,  // 21: lobehub.v1.workspace.AddWorkspaceMemberRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
-	4,  // 22: lobehub.v1.workspace.AddWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
-	0,  // 23: lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
-	1,  // 24: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.title:type_name -> lobehub.v1.workspace.NullableString
-	1,  // 25: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.responsibilities:type_name -> lobehub.v1.workspace.NullableString
-	1,  // 26: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.nickname:type_name -> lobehub.v1.workspace.NullableString
-	1,  // 27: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.badge_color:type_name -> lobehub.v1.workspace.NullableString
-	4,  // 28: lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
-	0,  // 29: lobehub.v1.workspace.RestoreWorkspaceMemberRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
-	4,  // 30: lobehub.v1.workspace.RestoreWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
-	5,  // 31: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable:input_type -> lobehub.v1.workspace.CheckWorkspaceSlugAvailableRequest
-	7,  // 32: lobehub.v1.workspace.WorkspaceService.CreateWorkspace:input_type -> lobehub.v1.workspace.CreateWorkspaceRequest
-	9,  // 33: lobehub.v1.workspace.WorkspaceService.GetWorkspace:input_type -> lobehub.v1.workspace.GetWorkspaceRequest
-	11, // 34: lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug:input_type -> lobehub.v1.workspace.GetWorkspaceBySlugRequest
-	13, // 35: lobehub.v1.workspace.WorkspaceService.ListWorkspaces:input_type -> lobehub.v1.workspace.ListWorkspacesRequest
-	15, // 36: lobehub.v1.workspace.WorkspaceService.UpdateWorkspace:input_type -> lobehub.v1.workspace.UpdateWorkspaceRequest
-	17, // 37: lobehub.v1.workspace.WorkspaceService.DeleteWorkspace:input_type -> lobehub.v1.workspace.DeleteWorkspaceRequest
-	19, // 38: lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership:input_type -> lobehub.v1.workspace.TransferWorkspaceOwnershipRequest
-	21, // 39: lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember:input_type -> lobehub.v1.workspace.GetWorkspaceMemberRequest
-	23, // 40: lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers:input_type -> lobehub.v1.workspace.ListWorkspaceMembersRequest
-	25, // 41: lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember:input_type -> lobehub.v1.workspace.AddWorkspaceMemberRequest
-	27, // 42: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole:input_type -> lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest
-	29, // 43: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile:input_type -> lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest
-	31, // 44: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember:input_type -> lobehub.v1.workspace.RemoveWorkspaceMemberRequest
-	33, // 45: lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember:input_type -> lobehub.v1.workspace.RestoreWorkspaceMemberRequest
-	35, // 46: lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember:input_type -> lobehub.v1.workspace.PurgeWorkspaceMemberRequest
-	6,  // 47: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable:output_type -> lobehub.v1.workspace.CheckWorkspaceSlugAvailableResponse
-	8,  // 48: lobehub.v1.workspace.WorkspaceService.CreateWorkspace:output_type -> lobehub.v1.workspace.CreateWorkspaceResponse
-	10, // 49: lobehub.v1.workspace.WorkspaceService.GetWorkspace:output_type -> lobehub.v1.workspace.GetWorkspaceResponse
-	12, // 50: lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug:output_type -> lobehub.v1.workspace.GetWorkspaceBySlugResponse
-	14, // 51: lobehub.v1.workspace.WorkspaceService.ListWorkspaces:output_type -> lobehub.v1.workspace.ListWorkspacesResponse
-	16, // 52: lobehub.v1.workspace.WorkspaceService.UpdateWorkspace:output_type -> lobehub.v1.workspace.UpdateWorkspaceResponse
-	18, // 53: lobehub.v1.workspace.WorkspaceService.DeleteWorkspace:output_type -> lobehub.v1.workspace.DeleteWorkspaceResponse
-	20, // 54: lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership:output_type -> lobehub.v1.workspace.TransferWorkspaceOwnershipResponse
-	22, // 55: lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember:output_type -> lobehub.v1.workspace.GetWorkspaceMemberResponse
-	24, // 56: lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers:output_type -> lobehub.v1.workspace.ListWorkspaceMembersResponse
-	26, // 57: lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember:output_type -> lobehub.v1.workspace.AddWorkspaceMemberResponse
-	28, // 58: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole:output_type -> lobehub.v1.workspace.UpdateWorkspaceMemberRoleResponse
-	30, // 59: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile:output_type -> lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse
-	32, // 60: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember:output_type -> lobehub.v1.workspace.RemoveWorkspaceMemberResponse
-	34, // 61: lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember:output_type -> lobehub.v1.workspace.RestoreWorkspaceMemberResponse
-	36, // 62: lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember:output_type -> lobehub.v1.workspace.PurgeWorkspaceMemberResponse
-	47, // [47:63] is the sub-list for method output_type
-	31, // [31:47] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	93,  // 0: lobehub.v1.workspace.Workspace.settings:type_name -> google.protobuf.Struct
+	94,  // 1: lobehub.v1.workspace.Workspace.frozen_at:type_name -> google.protobuf.Timestamp
+	94,  // 2: lobehub.v1.workspace.Workspace.created_at:type_name -> google.protobuf.Timestamp
+	94,  // 3: lobehub.v1.workspace.Workspace.updated_at:type_name -> google.protobuf.Timestamp
+	3,   // 4: lobehub.v1.workspace.WorkspaceMembership.workspace:type_name -> lobehub.v1.workspace.Workspace
+	0,   // 5: lobehub.v1.workspace.WorkspaceMembership.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	0,   // 6: lobehub.v1.workspace.WorkspaceMember.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	93,  // 7: lobehub.v1.workspace.WorkspaceMember.config:type_name -> google.protobuf.Struct
+	94,  // 8: lobehub.v1.workspace.WorkspaceMember.joined_at:type_name -> google.protobuf.Timestamp
+	94,  // 9: lobehub.v1.workspace.WorkspaceMember.updated_at:type_name -> google.protobuf.Timestamp
+	94,  // 10: lobehub.v1.workspace.WorkspaceMember.deleted_at:type_name -> google.protobuf.Timestamp
+	3,   // 11: lobehub.v1.workspace.CreateWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
+	3,   // 12: lobehub.v1.workspace.GetWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
+	3,   // 13: lobehub.v1.workspace.GetWorkspaceBySlugResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
+	4,   // 14: lobehub.v1.workspace.ListWorkspacesResponse.items:type_name -> lobehub.v1.workspace.WorkspaceMembership
+	2,   // 15: lobehub.v1.workspace.UpdateWorkspaceRequest.description:type_name -> lobehub.v1.workspace.NullableString
+	2,   // 16: lobehub.v1.workspace.UpdateWorkspaceRequest.avatar:type_name -> lobehub.v1.workspace.NullableString
+	3,   // 17: lobehub.v1.workspace.UpdateWorkspaceResponse.workspace:type_name -> lobehub.v1.workspace.Workspace
+	94,  // 18: lobehub.v1.workspace.TransferWorkspaceOwnershipResponse.updated_at:type_name -> google.protobuf.Timestamp
+	5,   // 19: lobehub.v1.workspace.GetWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
+	5,   // 20: lobehub.v1.workspace.ListWorkspaceMembersResponse.items:type_name -> lobehub.v1.workspace.WorkspaceMember
+	0,   // 21: lobehub.v1.workspace.AddWorkspaceMemberRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	5,   // 22: lobehub.v1.workspace.AddWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
+	0,   // 23: lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	2,   // 24: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.title:type_name -> lobehub.v1.workspace.NullableString
+	2,   // 25: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.responsibilities:type_name -> lobehub.v1.workspace.NullableString
+	2,   // 26: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.nickname:type_name -> lobehub.v1.workspace.NullableString
+	2,   // 27: lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest.badge_color:type_name -> lobehub.v1.workspace.NullableString
+	5,   // 28: lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
+	0,   // 29: lobehub.v1.workspace.RestoreWorkspaceMemberRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	5,   // 30: lobehub.v1.workspace.RestoreWorkspaceMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceMember
+	94,  // 31: lobehub.v1.workspace.WorkspaceTeam.created_at:type_name -> google.protobuf.Timestamp
+	94,  // 32: lobehub.v1.workspace.WorkspaceTeam.updated_at:type_name -> google.protobuf.Timestamp
+	38,  // 33: lobehub.v1.workspace.WorkspaceTeamSummary.team:type_name -> lobehub.v1.workspace.WorkspaceTeam
+	0,   // 34: lobehub.v1.workspace.WorkspaceTeamMember.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	94,  // 35: lobehub.v1.workspace.WorkspaceTeamMember.created_at:type_name -> google.protobuf.Timestamp
+	39,  // 36: lobehub.v1.workspace.ListWorkspaceTeamsResponse.items:type_name -> lobehub.v1.workspace.WorkspaceTeamSummary
+	38,  // 37: lobehub.v1.workspace.GetWorkspaceTeamResponse.team:type_name -> lobehub.v1.workspace.WorkspaceTeam
+	38,  // 38: lobehub.v1.workspace.CreateWorkspaceTeamResponse.team:type_name -> lobehub.v1.workspace.WorkspaceTeam
+	2,   // 39: lobehub.v1.workspace.UpdateWorkspaceTeamRequest.description:type_name -> lobehub.v1.workspace.NullableString
+	2,   // 40: lobehub.v1.workspace.UpdateWorkspaceTeamRequest.avatar:type_name -> lobehub.v1.workspace.NullableString
+	38,  // 41: lobehub.v1.workspace.UpdateWorkspaceTeamResponse.team:type_name -> lobehub.v1.workspace.WorkspaceTeam
+	40,  // 42: lobehub.v1.workspace.ListWorkspaceTeamMembersResponse.items:type_name -> lobehub.v1.workspace.WorkspaceTeamMember
+	40,  // 43: lobehub.v1.workspace.GetWorkspaceTeamMemberResponse.member:type_name -> lobehub.v1.workspace.WorkspaceTeamMember
+	0,   // 44: lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	93,  // 45: lobehub.v1.workspace.WorkspaceUserSettings.preference:type_name -> google.protobuf.Struct
+	94,  // 46: lobehub.v1.workspace.WorkspaceUserSettings.created_at:type_name -> google.protobuf.Timestamp
+	94,  // 47: lobehub.v1.workspace.WorkspaceUserSettings.updated_at:type_name -> google.protobuf.Timestamp
+	93,  // 48: lobehub.v1.workspace.GetWorkspaceUserPreferenceResponse.preference:type_name -> google.protobuf.Struct
+	93,  // 49: lobehub.v1.workspace.UpsertWorkspaceUserPreferenceRequest.preference:type_name -> google.protobuf.Struct
+	63,  // 50: lobehub.v1.workspace.UpsertWorkspaceUserPreferenceResponse.settings:type_name -> lobehub.v1.workspace.WorkspaceUserSettings
+	93,  // 51: lobehub.v1.workspace.UpdateWorkspaceUserPreferenceRequest.patch:type_name -> google.protobuf.Struct
+	63,  // 52: lobehub.v1.workspace.UpdateWorkspaceUserPreferenceResponse.settings:type_name -> lobehub.v1.workspace.WorkspaceUserSettings
+	0,   // 53: lobehub.v1.workspace.WorkspaceInvitation.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	1,   // 54: lobehub.v1.workspace.WorkspaceInvitation.status:type_name -> lobehub.v1.workspace.WorkspaceInvitationStatus
+	94,  // 55: lobehub.v1.workspace.WorkspaceInvitation.expires_at:type_name -> google.protobuf.Timestamp
+	94,  // 56: lobehub.v1.workspace.WorkspaceInvitation.created_at:type_name -> google.protobuf.Timestamp
+	94,  // 57: lobehub.v1.workspace.WorkspaceInvitation.updated_at:type_name -> google.protobuf.Timestamp
+	0,   // 58: lobehub.v1.workspace.CreateWorkspaceInvitationRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	72,  // 59: lobehub.v1.workspace.CreateWorkspaceInvitationResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	0,   // 60: lobehub.v1.workspace.CreateWorkspaceLinkInvitationRequest.role:type_name -> lobehub.v1.workspace.WorkspaceMemberRole
+	94,  // 61: lobehub.v1.workspace.CreateWorkspaceLinkInvitationRequest.expires_at:type_name -> google.protobuf.Timestamp
+	72,  // 62: lobehub.v1.workspace.CreateWorkspaceLinkInvitationResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	72,  // 63: lobehub.v1.workspace.FindWorkspaceInvitationByTokenResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	72,  // 64: lobehub.v1.workspace.ListWorkspacePendingInvitationsResponse.items:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	72,  // 65: lobehub.v1.workspace.ListWorkspaceLinkInvitationsResponse.items:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	72,  // 66: lobehub.v1.workspace.RevokeWorkspaceInvitationResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	1,   // 67: lobehub.v1.workspace.UpdateWorkspaceInvitationStatusRequest.status:type_name -> lobehub.v1.workspace.WorkspaceInvitationStatus
+	72,  // 68: lobehub.v1.workspace.UpdateWorkspaceInvitationStatusResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	72,  // 69: lobehub.v1.workspace.AcceptWorkspaceInvitationResponse.invitation:type_name -> lobehub.v1.workspace.WorkspaceInvitation
+	6,   // 70: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable:input_type -> lobehub.v1.workspace.CheckWorkspaceSlugAvailableRequest
+	8,   // 71: lobehub.v1.workspace.WorkspaceService.CreateWorkspace:input_type -> lobehub.v1.workspace.CreateWorkspaceRequest
+	10,  // 72: lobehub.v1.workspace.WorkspaceService.GetWorkspace:input_type -> lobehub.v1.workspace.GetWorkspaceRequest
+	12,  // 73: lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug:input_type -> lobehub.v1.workspace.GetWorkspaceBySlugRequest
+	14,  // 74: lobehub.v1.workspace.WorkspaceService.ListWorkspaces:input_type -> lobehub.v1.workspace.ListWorkspacesRequest
+	16,  // 75: lobehub.v1.workspace.WorkspaceService.UpdateWorkspace:input_type -> lobehub.v1.workspace.UpdateWorkspaceRequest
+	18,  // 76: lobehub.v1.workspace.WorkspaceService.DeleteWorkspace:input_type -> lobehub.v1.workspace.DeleteWorkspaceRequest
+	20,  // 77: lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership:input_type -> lobehub.v1.workspace.TransferWorkspaceOwnershipRequest
+	22,  // 78: lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember:input_type -> lobehub.v1.workspace.GetWorkspaceMemberRequest
+	24,  // 79: lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers:input_type -> lobehub.v1.workspace.ListWorkspaceMembersRequest
+	26,  // 80: lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember:input_type -> lobehub.v1.workspace.AddWorkspaceMemberRequest
+	28,  // 81: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole:input_type -> lobehub.v1.workspace.UpdateWorkspaceMemberRoleRequest
+	30,  // 82: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile:input_type -> lobehub.v1.workspace.UpdateWorkspaceMemberProfileRequest
+	32,  // 83: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember:input_type -> lobehub.v1.workspace.RemoveWorkspaceMemberRequest
+	34,  // 84: lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember:input_type -> lobehub.v1.workspace.RestoreWorkspaceMemberRequest
+	36,  // 85: lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember:input_type -> lobehub.v1.workspace.PurgeWorkspaceMemberRequest
+	41,  // 86: lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeams:input_type -> lobehub.v1.workspace.ListWorkspaceTeamsRequest
+	43,  // 87: lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeam:input_type -> lobehub.v1.workspace.GetWorkspaceTeamRequest
+	45,  // 88: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceTeam:input_type -> lobehub.v1.workspace.CreateWorkspaceTeamRequest
+	47,  // 89: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeam:input_type -> lobehub.v1.workspace.UpdateWorkspaceTeamRequest
+	49,  // 90: lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceTeam:input_type -> lobehub.v1.workspace.DeleteWorkspaceTeamRequest
+	51,  // 91: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceTeamIdentifierAvailable:input_type -> lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableRequest
+	53,  // 92: lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeamMembers:input_type -> lobehub.v1.workspace.ListWorkspaceTeamMembersRequest
+	55,  // 93: lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeamMember:input_type -> lobehub.v1.workspace.GetWorkspaceTeamMemberRequest
+	57,  // 94: lobehub.v1.workspace.WorkspaceService.AddWorkspaceTeamMembers:input_type -> lobehub.v1.workspace.AddWorkspaceTeamMembersRequest
+	59,  // 95: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceTeamMember:input_type -> lobehub.v1.workspace.RemoveWorkspaceTeamMemberRequest
+	61,  // 96: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeamMemberRole:input_type -> lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleRequest
+	64,  // 97: lobehub.v1.workspace.WorkspaceService.GetWorkspaceUserPreference:input_type -> lobehub.v1.workspace.GetWorkspaceUserPreferenceRequest
+	66,  // 98: lobehub.v1.workspace.WorkspaceService.UpsertWorkspaceUserPreference:input_type -> lobehub.v1.workspace.UpsertWorkspaceUserPreferenceRequest
+	68,  // 99: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceUserPreference:input_type -> lobehub.v1.workspace.UpdateWorkspaceUserPreferenceRequest
+	70,  // 100: lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceUserSettings:input_type -> lobehub.v1.workspace.DeleteWorkspaceUserSettingsRequest
+	73,  // 101: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceInvitation:input_type -> lobehub.v1.workspace.CreateWorkspaceInvitationRequest
+	75,  // 102: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceLinkInvitation:input_type -> lobehub.v1.workspace.CreateWorkspaceLinkInvitationRequest
+	77,  // 103: lobehub.v1.workspace.WorkspaceService.FindWorkspaceInvitationByToken:input_type -> lobehub.v1.workspace.FindWorkspaceInvitationByTokenRequest
+	79,  // 104: lobehub.v1.workspace.WorkspaceService.ListWorkspacePendingInvitations:input_type -> lobehub.v1.workspace.ListWorkspacePendingInvitationsRequest
+	81,  // 105: lobehub.v1.workspace.WorkspaceService.ListWorkspaceLinkInvitations:input_type -> lobehub.v1.workspace.ListWorkspaceLinkInvitationsRequest
+	83,  // 106: lobehub.v1.workspace.WorkspaceService.CountWorkspaceLinkInvitations:input_type -> lobehub.v1.workspace.CountWorkspaceLinkInvitationsRequest
+	85,  // 107: lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceInvitation:input_type -> lobehub.v1.workspace.RevokeWorkspaceInvitationRequest
+	87,  // 108: lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceLinkInvitation:input_type -> lobehub.v1.workspace.RevokeWorkspaceLinkInvitationRequest
+	89,  // 109: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceInvitationStatus:input_type -> lobehub.v1.workspace.UpdateWorkspaceInvitationStatusRequest
+	91,  // 110: lobehub.v1.workspace.WorkspaceService.AcceptWorkspaceInvitation:input_type -> lobehub.v1.workspace.AcceptWorkspaceInvitationRequest
+	7,   // 111: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable:output_type -> lobehub.v1.workspace.CheckWorkspaceSlugAvailableResponse
+	9,   // 112: lobehub.v1.workspace.WorkspaceService.CreateWorkspace:output_type -> lobehub.v1.workspace.CreateWorkspaceResponse
+	11,  // 113: lobehub.v1.workspace.WorkspaceService.GetWorkspace:output_type -> lobehub.v1.workspace.GetWorkspaceResponse
+	13,  // 114: lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug:output_type -> lobehub.v1.workspace.GetWorkspaceBySlugResponse
+	15,  // 115: lobehub.v1.workspace.WorkspaceService.ListWorkspaces:output_type -> lobehub.v1.workspace.ListWorkspacesResponse
+	17,  // 116: lobehub.v1.workspace.WorkspaceService.UpdateWorkspace:output_type -> lobehub.v1.workspace.UpdateWorkspaceResponse
+	19,  // 117: lobehub.v1.workspace.WorkspaceService.DeleteWorkspace:output_type -> lobehub.v1.workspace.DeleteWorkspaceResponse
+	21,  // 118: lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership:output_type -> lobehub.v1.workspace.TransferWorkspaceOwnershipResponse
+	23,  // 119: lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember:output_type -> lobehub.v1.workspace.GetWorkspaceMemberResponse
+	25,  // 120: lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers:output_type -> lobehub.v1.workspace.ListWorkspaceMembersResponse
+	27,  // 121: lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember:output_type -> lobehub.v1.workspace.AddWorkspaceMemberResponse
+	29,  // 122: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole:output_type -> lobehub.v1.workspace.UpdateWorkspaceMemberRoleResponse
+	31,  // 123: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile:output_type -> lobehub.v1.workspace.UpdateWorkspaceMemberProfileResponse
+	33,  // 124: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember:output_type -> lobehub.v1.workspace.RemoveWorkspaceMemberResponse
+	35,  // 125: lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember:output_type -> lobehub.v1.workspace.RestoreWorkspaceMemberResponse
+	37,  // 126: lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember:output_type -> lobehub.v1.workspace.PurgeWorkspaceMemberResponse
+	42,  // 127: lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeams:output_type -> lobehub.v1.workspace.ListWorkspaceTeamsResponse
+	44,  // 128: lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeam:output_type -> lobehub.v1.workspace.GetWorkspaceTeamResponse
+	46,  // 129: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceTeam:output_type -> lobehub.v1.workspace.CreateWorkspaceTeamResponse
+	48,  // 130: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeam:output_type -> lobehub.v1.workspace.UpdateWorkspaceTeamResponse
+	50,  // 131: lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceTeam:output_type -> lobehub.v1.workspace.DeleteWorkspaceTeamResponse
+	52,  // 132: lobehub.v1.workspace.WorkspaceService.CheckWorkspaceTeamIdentifierAvailable:output_type -> lobehub.v1.workspace.CheckWorkspaceTeamIdentifierAvailableResponse
+	54,  // 133: lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeamMembers:output_type -> lobehub.v1.workspace.ListWorkspaceTeamMembersResponse
+	56,  // 134: lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeamMember:output_type -> lobehub.v1.workspace.GetWorkspaceTeamMemberResponse
+	58,  // 135: lobehub.v1.workspace.WorkspaceService.AddWorkspaceTeamMembers:output_type -> lobehub.v1.workspace.AddWorkspaceTeamMembersResponse
+	60,  // 136: lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceTeamMember:output_type -> lobehub.v1.workspace.RemoveWorkspaceTeamMemberResponse
+	62,  // 137: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeamMemberRole:output_type -> lobehub.v1.workspace.UpdateWorkspaceTeamMemberRoleResponse
+	65,  // 138: lobehub.v1.workspace.WorkspaceService.GetWorkspaceUserPreference:output_type -> lobehub.v1.workspace.GetWorkspaceUserPreferenceResponse
+	67,  // 139: lobehub.v1.workspace.WorkspaceService.UpsertWorkspaceUserPreference:output_type -> lobehub.v1.workspace.UpsertWorkspaceUserPreferenceResponse
+	69,  // 140: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceUserPreference:output_type -> lobehub.v1.workspace.UpdateWorkspaceUserPreferenceResponse
+	71,  // 141: lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceUserSettings:output_type -> lobehub.v1.workspace.DeleteWorkspaceUserSettingsResponse
+	74,  // 142: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceInvitation:output_type -> lobehub.v1.workspace.CreateWorkspaceInvitationResponse
+	76,  // 143: lobehub.v1.workspace.WorkspaceService.CreateWorkspaceLinkInvitation:output_type -> lobehub.v1.workspace.CreateWorkspaceLinkInvitationResponse
+	78,  // 144: lobehub.v1.workspace.WorkspaceService.FindWorkspaceInvitationByToken:output_type -> lobehub.v1.workspace.FindWorkspaceInvitationByTokenResponse
+	80,  // 145: lobehub.v1.workspace.WorkspaceService.ListWorkspacePendingInvitations:output_type -> lobehub.v1.workspace.ListWorkspacePendingInvitationsResponse
+	82,  // 146: lobehub.v1.workspace.WorkspaceService.ListWorkspaceLinkInvitations:output_type -> lobehub.v1.workspace.ListWorkspaceLinkInvitationsResponse
+	84,  // 147: lobehub.v1.workspace.WorkspaceService.CountWorkspaceLinkInvitations:output_type -> lobehub.v1.workspace.CountWorkspaceLinkInvitationsResponse
+	86,  // 148: lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceInvitation:output_type -> lobehub.v1.workspace.RevokeWorkspaceInvitationResponse
+	88,  // 149: lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceLinkInvitation:output_type -> lobehub.v1.workspace.RevokeWorkspaceLinkInvitationResponse
+	90,  // 150: lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceInvitationStatus:output_type -> lobehub.v1.workspace.UpdateWorkspaceInvitationStatusResponse
+	92,  // 151: lobehub.v1.workspace.WorkspaceService.AcceptWorkspaceInvitation:output_type -> lobehub.v1.workspace.AcceptWorkspaceInvitationResponse
+	111, // [111:152] is the sub-list for method output_type
+	70,  // [70:111] is the sub-list for method input_type
+	70,  // [70:70] is the sub-list for extension type_name
+	70,  // [70:70] is the sub-list for extension extendee
+	0,   // [0:70] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_workspace_workspace_proto_init() }
@@ -2400,13 +5858,18 @@ func file_lobehub_v1_workspace_workspace_proto_init() {
 	file_lobehub_v1_workspace_workspace_proto_msgTypes[3].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_workspace_proto_msgTypes[6].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_workspace_proto_msgTypes[14].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_workspace_proto_msgTypes[36].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_workspace_proto_msgTypes[43].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_workspace_proto_msgTypes[45].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_workspace_proto_msgTypes[70].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_workspace_proto_msgTypes[71].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_workspace_workspace_proto_rawDesc), len(file_lobehub_v1_workspace_workspace_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   36,
+			NumEnums:      2,
+			NumMessages:   91,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

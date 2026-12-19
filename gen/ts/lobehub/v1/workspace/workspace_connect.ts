@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddWorkspaceMemberRequest, AddWorkspaceMemberResponse, CheckWorkspaceSlugAvailableRequest, CheckWorkspaceSlugAvailableResponse, CreateWorkspaceRequest, CreateWorkspaceResponse, DeleteWorkspaceRequest, DeleteWorkspaceResponse, GetWorkspaceBySlugRequest, GetWorkspaceBySlugResponse, GetWorkspaceMemberRequest, GetWorkspaceMemberResponse, GetWorkspaceRequest, GetWorkspaceResponse, ListWorkspaceMembersRequest, ListWorkspaceMembersResponse, ListWorkspacesRequest, ListWorkspacesResponse, PurgeWorkspaceMemberRequest, PurgeWorkspaceMemberResponse, RemoveWorkspaceMemberRequest, RemoveWorkspaceMemberResponse, RestoreWorkspaceMemberRequest, RestoreWorkspaceMemberResponse, TransferWorkspaceOwnershipRequest, TransferWorkspaceOwnershipResponse, UpdateWorkspaceMemberProfileRequest, UpdateWorkspaceMemberProfileResponse, UpdateWorkspaceMemberRoleRequest, UpdateWorkspaceMemberRoleResponse, UpdateWorkspaceRequest, UpdateWorkspaceResponse } from "./workspace_pb.js";
+import { AcceptWorkspaceInvitationRequest, AcceptWorkspaceInvitationResponse, AddWorkspaceMemberRequest, AddWorkspaceMemberResponse, AddWorkspaceTeamMembersRequest, AddWorkspaceTeamMembersResponse, CheckWorkspaceSlugAvailableRequest, CheckWorkspaceSlugAvailableResponse, CheckWorkspaceTeamIdentifierAvailableRequest, CheckWorkspaceTeamIdentifierAvailableResponse, CountWorkspaceLinkInvitationsRequest, CountWorkspaceLinkInvitationsResponse, CreateWorkspaceInvitationRequest, CreateWorkspaceInvitationResponse, CreateWorkspaceLinkInvitationRequest, CreateWorkspaceLinkInvitationResponse, CreateWorkspaceRequest, CreateWorkspaceResponse, CreateWorkspaceTeamRequest, CreateWorkspaceTeamResponse, DeleteWorkspaceRequest, DeleteWorkspaceResponse, DeleteWorkspaceTeamRequest, DeleteWorkspaceTeamResponse, DeleteWorkspaceUserSettingsRequest, DeleteWorkspaceUserSettingsResponse, FindWorkspaceInvitationByTokenRequest, FindWorkspaceInvitationByTokenResponse, GetWorkspaceBySlugRequest, GetWorkspaceBySlugResponse, GetWorkspaceMemberRequest, GetWorkspaceMemberResponse, GetWorkspaceRequest, GetWorkspaceResponse, GetWorkspaceTeamMemberRequest, GetWorkspaceTeamMemberResponse, GetWorkspaceTeamRequest, GetWorkspaceTeamResponse, GetWorkspaceUserPreferenceRequest, GetWorkspaceUserPreferenceResponse, ListWorkspaceLinkInvitationsRequest, ListWorkspaceLinkInvitationsResponse, ListWorkspaceMembersRequest, ListWorkspaceMembersResponse, ListWorkspacePendingInvitationsRequest, ListWorkspacePendingInvitationsResponse, ListWorkspacesRequest, ListWorkspacesResponse, ListWorkspaceTeamMembersRequest, ListWorkspaceTeamMembersResponse, ListWorkspaceTeamsRequest, ListWorkspaceTeamsResponse, PurgeWorkspaceMemberRequest, PurgeWorkspaceMemberResponse, RemoveWorkspaceMemberRequest, RemoveWorkspaceMemberResponse, RemoveWorkspaceTeamMemberRequest, RemoveWorkspaceTeamMemberResponse, RestoreWorkspaceMemberRequest, RestoreWorkspaceMemberResponse, RevokeWorkspaceInvitationRequest, RevokeWorkspaceInvitationResponse, RevokeWorkspaceLinkInvitationRequest, RevokeWorkspaceLinkInvitationResponse, TransferWorkspaceOwnershipRequest, TransferWorkspaceOwnershipResponse, UpdateWorkspaceInvitationStatusRequest, UpdateWorkspaceInvitationStatusResponse, UpdateWorkspaceMemberProfileRequest, UpdateWorkspaceMemberProfileResponse, UpdateWorkspaceMemberRoleRequest, UpdateWorkspaceMemberRoleResponse, UpdateWorkspaceRequest, UpdateWorkspaceResponse, UpdateWorkspaceTeamMemberRoleRequest, UpdateWorkspaceTeamMemberRoleResponse, UpdateWorkspaceTeamRequest, UpdateWorkspaceTeamResponse, UpdateWorkspaceUserPreferenceRequest, UpdateWorkspaceUserPreferenceResponse, UpsertWorkspaceUserPreferenceRequest, UpsertWorkspaceUserPreferenceResponse } from "./workspace_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -220,6 +220,309 @@ export const WorkspaceService = {
       name: "PurgeWorkspaceMember",
       I: PurgeWorkspaceMemberRequest,
       O: PurgeWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the workspace's teams with member counts (baseline
+     * WorkspaceTeamModel.list). Requires an active workspace member.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeams
+     */
+    listWorkspaceTeams: {
+      name: "ListWorkspaceTeams",
+      I: ListWorkspaceTeamsRequest,
+      O: ListWorkspaceTeamsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one team of the workspace (baseline WorkspaceTeamModel.findById).
+     * Missing or cross-workspace team ids return NotFound.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeam
+     */
+    getWorkspaceTeam: {
+      name: "GetWorkspaceTeam",
+      I: GetWorkspaceTeamRequest,
+      O: GetWorkspaceTeamResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a team with optional initial active members (baseline
+     * WorkspaceTeamModel.create). Requires Admin/Owner. The authenticated actor
+     * is recorded as created_by.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CreateWorkspaceTeam
+     */
+    createWorkspaceTeam: {
+      name: "CreateWorkspaceTeam",
+      I: CreateWorkspaceTeamRequest,
+      O: CreateWorkspaceTeamResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Patches a team's name, identifier, description or avatar (baseline
+     * WorkspaceTeamModel.update). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeam
+     */
+    updateWorkspaceTeam: {
+      name: "UpdateWorkspaceTeam",
+      I: UpdateWorkspaceTeamRequest,
+      O: UpdateWorkspaceTeamResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes a team and cascades its team memberships (baseline
+     * WorkspaceTeamModel.delete). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceTeam
+     */
+    deleteWorkspaceTeam: {
+      name: "DeleteWorkspaceTeam",
+      I: DeleteWorkspaceTeamRequest,
+      O: DeleteWorkspaceTeamResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports whether a team identifier is free in the workspace (baseline
+     * WorkspaceTeamModel.isIdentifierTaken). Requires an active member.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CheckWorkspaceTeamIdentifierAvailable
+     */
+    checkWorkspaceTeamIdentifierAvailable: {
+      name: "CheckWorkspaceTeamIdentifierAvailable",
+      I: CheckWorkspaceTeamIdentifierAvailableRequest,
+      O: CheckWorkspaceTeamIdentifierAvailableResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists a team's memberships (baseline WorkspaceTeamModel.listMembers).
+     * Requires an active workspace member.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeamMembers
+     */
+    listWorkspaceTeamMembers: {
+      name: "ListWorkspaceTeamMembers",
+      I: ListWorkspaceTeamMembersRequest,
+      O: ListWorkspaceTeamMembersResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one team membership (baseline WorkspaceTeamModel.getMember).
+     * Requires an active workspace member.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspaceTeamMember
+     */
+    getWorkspaceTeamMember: {
+      name: "GetWorkspaceTeamMember",
+      I: GetWorkspaceTeamMemberRequest,
+      O: GetWorkspaceTeamMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Idempotently adds active workspace members to a team (baseline
+     * WorkspaceTeamModel.addMembers). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.AddWorkspaceTeamMembers
+     */
+    addWorkspaceTeamMembers: {
+      name: "AddWorkspaceTeamMembers",
+      I: AddWorkspaceTeamMembersRequest,
+      O: AddWorkspaceTeamMembersResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Removes one user from a team (baseline WorkspaceTeamModel.removeMember).
+     * Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceTeamMember
+     */
+    removeWorkspaceTeamMember: {
+      name: "RemoveWorkspaceTeamMember",
+      I: RemoveWorkspaceTeamMemberRequest,
+      O: RemoveWorkspaceTeamMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates one team membership's reserved role column (native extension on
+     * workspace_team_members.role). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceTeamMemberRole
+     */
+    updateWorkspaceTeamMemberRole: {
+      name: "UpdateWorkspaceTeamMemberRole",
+      I: UpdateWorkspaceTeamMemberRoleRequest,
+      O: UpdateWorkspaceTeamMemberRoleResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the caller's effective preference bag for the workspace, falling
+     * back to an empty object when no row exists (baseline
+     * WorkspaceUserSettingsModel.getPreference).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspaceUserPreference
+     */
+    getWorkspaceUserPreference: {
+      name: "GetWorkspaceUserPreference",
+      I: GetWorkspaceUserPreferenceRequest,
+      O: GetWorkspaceUserPreferenceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Replaces the caller's workspace preference bag (baseline
+     * WorkspaceUserSettingsModel.upsert). The row is created lazily.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpsertWorkspaceUserPreference
+     */
+    upsertWorkspaceUserPreference: {
+      name: "UpsertWorkspaceUserPreference",
+      I: UpsertWorkspaceUserPreferenceRequest,
+      O: UpsertWorkspaceUserPreferenceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Merges a preference patch into the caller's stored bag (baseline
+     * WorkspaceUserSettingsModel.updatePreference).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceUserPreference
+     */
+    updateWorkspaceUserPreference: {
+      name: "UpdateWorkspaceUserPreference",
+      I: UpdateWorkspaceUserPreferenceRequest,
+      O: UpdateWorkspaceUserPreferenceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes the caller's workspace preference row. Requires an active member.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.DeleteWorkspaceUserSettings
+     */
+    deleteWorkspaceUserSettings: {
+      name: "DeleteWorkspaceUserSettings",
+      I: DeleteWorkspaceUserSettingsRequest,
+      O: DeleteWorkspaceUserSettingsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a single-use invitation expiring after 7 days (baseline
+     * WorkspaceMemberModel.createInvitation). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CreateWorkspaceInvitation
+     */
+    createWorkspaceInvitation: {
+      name: "CreateWorkspaceInvitation",
+      I: CreateWorkspaceInvitationRequest,
+      O: CreateWorkspaceInvitationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a reusable share link; an absent expires_at never expires
+     * (baseline WorkspaceMemberModel.createLinkInvitation). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CreateWorkspaceLinkInvitation
+     */
+    createWorkspaceLinkInvitation: {
+      name: "CreateWorkspaceLinkInvitation",
+      I: CreateWorkspaceLinkInvitationRequest,
+      O: CreateWorkspaceLinkInvitationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves an invitation by its secret token without requiring membership
+     * (baseline WorkspaceMemberModel.findInvitationByToken).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.FindWorkspaceInvitationByToken
+     */
+    findWorkspaceInvitationByToken: {
+      name: "FindWorkspaceInvitationByToken",
+      I: FindWorkspaceInvitationByTokenRequest,
+      O: FindWorkspaceInvitationByTokenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists pending single-use invitations (baseline
+     * WorkspaceMemberModel.listPendingInvitations). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspacePendingInvitations
+     */
+    listWorkspacePendingInvitations: {
+      name: "ListWorkspacePendingInvitations",
+      I: ListWorkspacePendingInvitationsRequest,
+      O: ListWorkspacePendingInvitationsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists live reusable share links (baseline
+     * WorkspaceMemberModel.listLinkInvitations). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspaceLinkInvitations
+     */
+    listWorkspaceLinkInvitations: {
+      name: "ListWorkspaceLinkInvitations",
+      I: ListWorkspaceLinkInvitationsRequest,
+      O: ListWorkspaceLinkInvitationsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Counts live reusable share links (baseline
+     * WorkspaceMemberModel.countLinkInvitations). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CountWorkspaceLinkInvitations
+     */
+    countWorkspaceLinkInvitations: {
+      name: "CountWorkspaceLinkInvitations",
+      I: CountWorkspaceLinkInvitationsRequest,
+      O: CountWorkspaceLinkInvitationsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Revokes one invitation of the workspace (baseline
+     * WorkspaceMemberModel.revokeInvitation). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceInvitation
+     */
+    revokeWorkspaceInvitation: {
+      name: "RevokeWorkspaceInvitation",
+      I: RevokeWorkspaceInvitationRequest,
+      O: RevokeWorkspaceInvitationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Revokes one live reusable share link (baseline
+     * WorkspaceMemberModel.revokeLinkInvitation). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.RevokeWorkspaceLinkInvitation
+     */
+    revokeWorkspaceLinkInvitation: {
+      name: "RevokeWorkspaceLinkInvitation",
+      I: RevokeWorkspaceLinkInvitationRequest,
+      O: RevokeWorkspaceLinkInvitationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Transitions one invitation of the workspace to accepted, expired or
+     * revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
+     * Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceInvitationStatus
+     */
+    updateWorkspaceInvitationStatus: {
+      name: "UpdateWorkspaceInvitationStatus",
+      I: UpdateWorkspaceInvitationStatusRequest,
+      O: UpdateWorkspaceInvitationStatusResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Accepts an invitation token: a pending single-use invitation becomes
+     * accepted, while a reusable link stays pending. Membership insertion is
+     * left to a later app-layer flow.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.AcceptWorkspaceInvitation
+     */
+    acceptWorkspaceInvitation: {
+      name: "AcceptWorkspaceInvitation",
+      I: AcceptWorkspaceInvitationRequest,
+      O: AcceptWorkspaceInvitationResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -88,6 +88,37 @@ func (h *WorkspaceHandler) memberStore(actor *kernel.ActorContext) *store.Worksp
 	})
 }
 
+func (h *WorkspaceHandler) teamStore(actor *kernel.ActorContext) *store.WorkspaceTeamStore {
+	return store.NewWorkspaceTeamStore(h.db, store.WorkspaceTeamStoreOptions{
+		UserID:      actor.UserID(),
+		WorkspaceID: workspaceIDOption(actor),
+	})
+}
+
+func (h *WorkspaceHandler) userSettingsStore(actor *kernel.ActorContext) *store.WorkspaceUserSettingsStore {
+	return store.NewWorkspaceUserSettingsStore(h.db, store.WorkspaceUserSettingsStoreOptions{
+		UserID:      actor.UserID(),
+		WorkspaceID: workspaceIDOption(actor),
+	})
+}
+
+func (h *WorkspaceHandler) invitationStore(actor *kernel.ActorContext) *store.WorkspaceInvitationStore {
+	return store.NewWorkspaceInvitationStore(h.db, store.WorkspaceInvitationStoreOptions{
+		UserID:      actor.UserID(),
+		WorkspaceID: workspaceIDOption(actor),
+	})
+}
+
+// invitationTokenStore intentionally leaves WorkspaceID unpinned. Invitation
+// tokens are global capabilities and the invitee is not a member yet, so an
+// actor currently scoped to another workspace must still be able to inspect
+// and accept an invitation addressed to them.
+func (h *WorkspaceHandler) invitationTokenStore(actor *kernel.ActorContext) *store.WorkspaceInvitationStore {
+	return store.NewWorkspaceInvitationStore(h.db, store.WorkspaceInvitationStoreOptions{
+		UserID: actor.UserID(),
+	})
+}
+
 // effectiveWorkspaceID resolves the target workspace: an explicit request id
 // wins (the store validates it against the actor's scope), and an empty id
 // falls back to the actor's workspace when present.

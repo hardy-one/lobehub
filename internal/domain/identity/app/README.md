@@ -161,3 +161,55 @@ sqlc generate && git diff --exit-code -- internal/domain/identity/store
 - **`AddCollaborators` 批量写入实现**：按目标逐条同事务 upsert（最多 100 条）而非单条多值 INSERT；语义（冲突更新、事务回滚）与基线一致。
 - **workspace 自定义 RBAC 角色**：沿用 core/读侧口径，workspace 模式只读取内置角色矩阵 + `rbac_user_roles.workspace_id IS NULL` 全局授权；不读取 per-workspace 自定义角色行。
 - **并发竞态范围**：仅对 addCollaborators × 成员移除做 `FOR UPDATE` 串行化；资源元数据加载与写操作之间、setGeneralAccess 与资源删除之间没有额外锁（同基线）。
+
+## 5. API Key app 层（L3 identity API Key）
+
+新增 `api_key_service.go`：`APIKeyService` 把 `store.APIKeyStore` 生命周期与基线 `apps/server/src/routers/lambda/apiKey.ts` 的 actor/scope 业务规则收拢到 app 层，API handler 只做协议映射。
+
+### 5.1 导出 API
+
+```go
+svc := app.NewAPIKeyService(db,
+    app.WithAPIKeyClock(now),
+    app.WithAPIKeyPrefix(prefix),                 // 可选
+    app.WithAPIKeyHashSecrets(active, fallback),  // 可选，默认读 env
+    app.WithAPIKeyGateKeeper(gateKeeper),         // 可选，默认 env KeyVaults
+    app.WithAPIKeyKeyGenerator(fn),               // 测试 seam
+    app.WithAPIKeyIDGenerator(fn),                // 测试 seam
+)
+
+actor := app.APIKeyActor{UserID, WorkspaceID, PrincipalType, APIKeyScopes}
+created, err := svc.CreateAPIKey(ctx, actor, app.CreateAPIKeyInput{Name, ExpiresAt, Scopes})
+items, err := svc.ListAPIKeys(ctx, actor)
+rec, err := svc.GetAPIKeyByKey(ctx, actor, key)
+rec, err := svc.GetAPIKeyByID(ctx, actor, id)
+updated, err := svc.UpdateAPIKey(ctx, actor, id, app.UpdateAPIKeyInput{Name, Enabled, ExpiresAtSet, ExpiresAt, ScopesSet, Scopes})
+deleted, err := svc.DeleteAPIKey(ctx, actor, id)
+removed, err := svc.DeleteAllAPIKeys(ctx, actor)
+valid, err := svc.ValidateAPIKey(ctx, actor, key)
+inbox, err := svc.CreateAgentInboxKey(ctx, actor, agentID, expiresInDays)
+```
+
+### 5.2 规则与基线对照
+
+| 规则 | 实现 | 基线依据 |
+| --- | --- | --- |
+| actor 必须有有效 principal 与 user id；anonymous/webhook/空 user → UNAUTHENTICATED | `authorizeActor` | `authedProcedure` 前置；`apiKeyProcedure` |
+| 受限 API key 调用者不能管理 API key；仅 full access API key（nil 或含 `*`）可继续 | `authorizeActor`：`APIKeyScopes` 非 full access → FORBIDDEN `"API keys cannot manage API keys"` | `packages/const/src/apiKeyScope.ts` `TRPC_NAMESPACE_API_KEY_RULES.apiKey = 'blocked'`（restricted key 全 blocked，full access key 仍可） |
+| 显式 scope 授权限制：API key 调用者（含 full access）不能授予自己未持有的 explicit scope；session/OIDC 调用者无此限制 | `checkExplicitScopesBeyondIssuer` → FORBIDDEN `"An API key cannot grant a scope it does not hold: ..."` | `apiKey.ts:23-39` `explicitScopesBeyondIssuer`；`API_KEY_EXPLICIT_SCOPES = ['device:operate']` |
+| scope 白名单与归一化：未知 scope / 空 scope 字符串拒绝；含 `*` 时折叠为 `['*', ...explicit scopes]`；不需要 full access 时保留原列表；创建空列表 = SQL NULL full access | `apiKeyScopeCatalog` / `NormalizeAPIKeyScopes` | `packages/const/src/apiKeyScope.ts` `API_KEY_SCOPES` / `normalizeApiKeyScopes`；`apiKey.ts` `apiKeyScopesSchema` |
+| 名称必填、trim 后非空、≤256 字符；update 提供 name 时同样非空/≤256；expiresAt/scope 校验在写库前完成 | `CreateAPIKey` / `UpdateAPIKey` | DB `varchar(256) NOT NULL`；基线 zod `name: z.string()`（本实现额外拒绝空白名/超长，提前返回 BAD_REQUEST 而不是 DB 错误） |
+| workspace manage-all：workspace owner/admin（活跃成员且 role owner/admin）可见/读/删全部同 workspace key；普通成员仅本人；personal 仅本人 | `storeFor` 调 `store.HasWorkspaceAdminAccess` → `APIKeyStoreOptions.CanManageAll`；scope 过滤在 store | `apiKey.ts` `isWorkspaceAdmin(ctx)` + `ApiKeyModel({canManageAll})` |
+| 仅创建者能编辑 key：先按 manageable 查 existing；不存在/不可见 → NOT_FOUND `"API key not found"`；存在但 `userId != actor` → FORBIDDEN `"Only the API Key creator can edit this key"` | `UpdateAPIKey` | `apiKey.ts:177-203`（相同消息） |
+| update 的 `scopes` / `expiresAt` 三态 patch；value 至少一个字段；scopes patch 空列表清为 NULL（full access） | `UpdateAPIKeyInput` + `APIKeyStore.Update` | `apiKey.ts` z.object; `normalizeApiKeyScopes(null)=null` |
+| DeleteAll 永远只删本人（mine），即使 workspace admin 可见他人 key；返回删除的 `{id,name,scopes}` | `DeleteAllAPIKeys` → store `DeleteAll` | `apiKey.ts:112-132` `deleteAllApiKeys` / `ApiKeyModel.deleteAll`（`mine()` 注释） |
+| GetApiKey / ValidateApiKey 走 manageable 作用域；Validate 要求 enabled 且 `now <= expiresAt` | `GetAPIKeyByKey` / `ValidateAPIKey` | `apiKey.ts:157-176,218-223` / `ApiKeyModel.findByKey` / `validateKey` |
+| Agent 收件箱 key：agent 必须存在且 user_id 与 workspace 作用域和 actor 完全一致（否则 NOT_FOUND `"Agent not found"`）；`agency_config.heterogeneousProvider.type ∈ {openclaw,hermes,external}` 且 `delivery='inbox'`（否则 FAILED_PRECONDITION `"Only a hosted External Agent has an inbox"`）；`expires_in_days` 默认 30 并 clamp 到 `[1,365]`；name `${title || 'Agent'} inbox`；scopes 仅 `agent-inbox:<agentId>`；到期时间 `now + days*24h` | `CreateAgentInboxKey` / `isInboxAgentConfig` | `apps/server/src/services/agentInbox/key.ts:13-55`、`entry.ts:19-22`、`packages/types/src/agent/heterogeneousAgent.ts:645-651` |
+| 错误映射：参数/未知 scope → BAD_REQUEST；缺失/越权读 → NOT_FOUND；scope/creator/actor 拒绝 → FORBIDDEN；未认证 → UNAUTHENTICATED；agent 非 inbox → FAILED_PRECONDITION；store/DB 故障统一 INTERNAL（message `"internal error"`，cause 仅 Unwrap） | `mapAPIKeyStoreError` + `app.Error` | — |
+
+### 5.3 缺口（如实记录）
+
+- 未实现 `workspace_audit_logs` 写入（基线 `recordApiKeyAudit` 的 created/updated/revoked 审计）；未读取 `workspaces.settings.apiKey.memberCreation`（`admins_only` 创建限制）与 `canUseWorkspaceApiKeys`（当前基线实现为常量 true；edge authn workspace access 端口已有同名方法）。
+- 未接入 `withScopedPermission('api_key:*')` RBAC 能力校验：当前只做 actor 类型、scope 限制与 key 作用域隔离；workspace 管理权通过 `HasWorkspaceAdminAccess` 解析，未复用 `ResourcePermissionService` 的 RBAC evaluator。
+- `CreateApiKey` 的 scopes 空列表映射为 SQL NULL（full access，对齐 tRPC `null/undefined`）；RPC 无法发出受限空 scope 列表（基线 zod `min(1)` 同样不接受空数组，但可直接传 `[]` 到 model 层；此差异只影响直接 app/store 调用方，store 保留 `&[]string{}` 语义）。
+- 明文 key 只在创建响应返回一次，列表/详情不提供解密后的历史明文（基线 `getApiKeys` 会为本人的 key 解密）。

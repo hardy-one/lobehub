@@ -7,11 +7,12 @@ import "errors"
 type ErrorKind string
 
 const (
-	ErrorKindBadRequest      ErrorKind = "BAD_REQUEST"
-	ErrorKindNotFound        ErrorKind = "NOT_FOUND"
-	ErrorKindForbidden       ErrorKind = "FORBIDDEN"
-	ErrorKindUnauthenticated ErrorKind = "UNAUTHENTICATED"
-	ErrorKindInternal        ErrorKind = "INTERNAL"
+	ErrorKindBadRequest         ErrorKind = "BAD_REQUEST"
+	ErrorKindNotFound           ErrorKind = "NOT_FOUND"
+	ErrorKindForbidden          ErrorKind = "FORBIDDEN"
+	ErrorKindUnauthenticated    ErrorKind = "UNAUTHENTICATED"
+	ErrorKindFailedPrecondition ErrorKind = "FAILED_PRECONDITION"
+	ErrorKindInternal           ErrorKind = "INTERNAL"
 )
 
 // Error is the typed error returned by the resource permission service.
@@ -94,6 +95,14 @@ func badRequest(message string) *Error {
 
 func notFound() *Error {
 	return &Error{kind: ErrorKindNotFound, message: "Resource not found"}
+}
+
+func notFoundMessage(message string) *Error {
+	return &Error{kind: ErrorKindNotFound, message: message}
+}
+
+func failedPrecondition(message string) *Error {
+	return &Error{kind: ErrorKindFailedPrecondition, message: message}
 }
 
 func forbidden(message string) *Error {

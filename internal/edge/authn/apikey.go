@@ -127,6 +127,34 @@ func RequireAPIKeyScope(scopes []string, required string) error {
 	return fmt.Errorf("%w: API key is missing required scope %q", ErrForbidden, required)
 }
 
+// RequireAPIKeyScopes checks every required scope against an API key scope list.
+func RequireAPIKeyScopes(scopes []string, required ...string) error {
+	for _, scope := range required {
+		if err := RequireAPIKeyScope(scopes, scope); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RequireScopes checks this verified API key result against required scopes.
+// It is the hook an edge middleware uses after APIKeyVerifier.Verify succeeds.
+func (r *APIKeyResult) RequireScopes(required ...string) error {
+	if r == nil {
+		return fmt.Errorf("%w: API key result is missing", ErrForbidden)
+	}
+	return RequireAPIKeyScopes(r.Scopes, required...)
+}
+
+// RequireAPIKeyScopes enforces required scopes on an authn outcome after the
+// unified Authenticator pipeline. Non-API-key outcomes are refused.
+func (o *AuthOutcome) RequireAPIKeyScopes(required ...string) error {
+	if o == nil || o.APIKey == nil {
+		return fmt.Errorf("%w: API key authentication is required", ErrForbidden)
+	}
+	return o.APIKey.RequireScopes(required...)
+}
+
 // ResolveAgentInboxAgentID mirrors resolveAgentInboxAgentId: returns the agent
 // id from the first "agent-inbox:<agentId>" scope, or "" when absent/empty.
 func ResolveAgentInboxAgentID(scopes []string) string {

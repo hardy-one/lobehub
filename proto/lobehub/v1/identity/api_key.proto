@@ -1,0 +1,217 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// ApiKeyService is the ConnectRPC contract for the identity bounded context
+// API key lifecycle. It mirrors the nine `apiKey` procedures of the baseline
+// tRPC router (apps/server/src/routers/lambda/apiKey.ts) and ApiKeyModel
+// (packages/database/src/models/apiKey.ts).
+//
+// Every RPC derives its actor and scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id; an absent workspace on the actor
+// selects personal mode.
+//
+// Keys are hashed with HMAC-SHA-256 using KEY_VAULTS_SECRET (with the optional
+// KEY_VAULTS_FALLBACK_SECRET for rotation lookups) and stored encrypted with the
+// KeyVaults gatekeeper. List/detail responses never expose the plaintext key,
+// the encrypted key column or the key hash; CreateApiKey / CreateAgentInboxKey
+// return the plaintext exactly once.
+service ApiKeyService {
+  // Creates an API key in caller scope and returns the plaintext key once
+  // (baseline apiKey.createApiKey / ApiKeyModel.createWithPlaintext). An empty
+  // scopes list stores SQL NULL (full access); non-empty lists must use the
+  // baseline API_KEY_SCOPES catalog.
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyResponse);
+
+  // Mints an inbox-only key for a hosted External Agent owned by the caller
+  // (baseline apiKey.createAgentInboxKey / createAgentInboxKey). The key holds
+  // only the agent-inbox:<agentId> scope and expires.
+  rpc CreateAgentInboxKey(CreateAgentInboxKeyRequest) returns (CreateAgentInboxKeyResponse);
+
+  // Lists API keys visible in caller scope ordered by updated_at DESC
+  // (baseline apiKey.getApiKeys / ApiKeyModel.query). Metadata only.
+  rpc GetApiKeys(GetApiKeysRequest) returns (GetApiKeysResponse);
+
+  // Looks up a visible API key by its plaintext value and returns metadata
+  // only (baseline apiKey.getApiKey / ApiKeyModel.findByKey). Missing or
+  // out-of-scope keys return NotFound.
+  rpc GetApiKey(GetApiKeyRequest) returns (GetApiKeyResponse);
+
+  // Returns one visible API key by id, metadata only (baseline
+  // apiKey.getApiKeyById / ApiKeyModel.findById). Missing or out-of-scope keys
+  // return NotFound.
+  rpc GetApiKeyById(GetApiKeyByIdRequest) returns (GetApiKeyByIdResponse);
+
+  // Applies a partial update to a visible key (baseline apiKey.updateApiKey /
+  // ApiKeyModel.update). Only the key creator may edit it; workspace admins who
+  // can see other members' keys still cannot edit them.
+  rpc UpdateApiKey(UpdateApiKeyRequest) returns (UpdateApiKeyResponse);
+
+  // Permanently deletes/revokes one visible key (baseline apiKey.deleteApiKey).
+  // Missing or out-of-scope keys return deleted=false.
+  rpc DeleteApiKey(DeleteApiKeyRequest) returns (DeleteApiKeyResponse);
+
+  // Permanently deletes every key owned by the caller in caller scope
+  // (baseline apiKey.deleteAllApiKeys) and returns the removed rows' metadata.
+  rpc DeleteAllApiKeys(DeleteAllApiKeysRequest) returns (DeleteAllApiKeysResponse);
+
+  // Reports whether a plaintext key is visible in caller scope, enabled and
+  // not expired (baseline apiKey.validateApiKey / ApiKeyModel.validateKey).
+  rpc ValidateApiKey(ValidateApiKeyRequest) returns (ValidateApiKeyResponse);
+}
+
+// ApiKey mirrors one public.api_keys metadata row. Stored `key` (encrypted
+// plaintext) and `key_hash` are never exposed. Scopes nil (SQL NULL) and ['*']
+// both mean full access and are reflected by full_access; a restricted key
+// with an empty scope list has full_access=false and an empty scopes list.
+message ApiKey {
+  string id = 1;
+  string name = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  bool enabled = 5;
+  repeated string scopes = 6;
+  bool full_access = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  google.protobuf.Timestamp last_used_at = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  optional string creator = 13;
+  bool is_mine = 14;
+}
+
+// ApiKeyTimestampPatch is a tri-state patch for the nullable expires_at
+// column: absent message leaves it unchanged, present message with unset value
+// clears it to SQL NULL, and a present value sets it.
+message ApiKeyTimestampPatch {
+  optional google.protobuf.Timestamp value = 1;
+}
+
+// ApiKeyScopesPatch is a tri-state patch for the nullable scopes column:
+// absent message leaves it unchanged, present message with an empty values list
+// clears it to SQL NULL (full access), and non-empty values replace the list
+// after baseline scope validation/normalization.
+message ApiKeyScopesPatch {
+  repeated string values = 1;
+}
+
+// CreateApiKeyRequest mirrors apiKey.createApiKey input. `scopes` empty means
+// full access (SQL NULL); non-empty entries must come from API_KEY_SCOPES.
+message CreateApiKeyRequest {
+  string name = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  repeated string scopes = 3;
+}
+
+// CreateApiKeyResponse returns the created metadata row and the plaintext key
+// exactly once.
+message CreateApiKeyResponse {
+  ApiKey api_key = 1;
+  string key = 2;
+}
+
+// CreateAgentInboxKeyRequest mirrors apiKey.createAgentInboxKey input.
+// expires_in_days defaults to 30 and is clamped to [1, 365].
+message CreateAgentInboxKeyRequest {
+  string agent_id = 1;
+  optional int32 expires_in_days = 2;
+}
+
+// CreateAgentInboxKeyResponse mirrors the baseline response shape.
+message CreateAgentInboxKeyResponse {
+  string id = 1;
+  string name = 2;
+  string key = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+// GetApiKeysRequest is empty; scope comes from the verified actor.
+message GetApiKeysRequest {}
+
+// GetApiKeysResponse lists metadata rows in caller scope.
+message GetApiKeysResponse {
+  repeated ApiKey items = 1;
+}
+
+// GetApiKeyRequest looks up a key by its plaintext value.
+message GetApiKeyRequest {
+  string key = 1;
+}
+
+// GetApiKeyByIdRequest looks up one key by id.
+message GetApiKeyByIdRequest {
+  string id = 1;
+}
+
+// GetApiKeyResponse carries one metadata row (never plaintext or hash).
+message GetApiKeyResponse {
+  ApiKey api_key = 1;
+}
+
+// GetApiKeyByIdResponse carries one metadata row (never plaintext or hash).
+message GetApiKeyByIdResponse {
+  ApiKey api_key = 1;
+}
+
+// UpdateApiKeyValue mirrors apiKey.updateApiKey `value`. At least one field
+// must be present; scopes/expires_at use tri-state patch messages.
+message UpdateApiKeyValue {
+  optional string name = 1;
+  optional bool enabled = 2;
+  ApiKeyTimestampPatch expires_at = 3;
+  ApiKeyScopesPatch scopes = 4;
+}
+
+// UpdateApiKeyRequest applies a partial update to one visible key.
+message UpdateApiKeyRequest {
+  string id = 1;
+  UpdateApiKeyValue value = 2;
+}
+
+// UpdateApiKeyResponse returns the updated metadata row.
+message UpdateApiKeyResponse {
+  ApiKey api_key = 1;
+}
+
+// DeleteApiKeyRequest deletes/revokes one key by id.
+message DeleteApiKeyRequest {
+  string id = 1;
+}
+
+// DeleteApiKeyResponse reports whether a row was removed.
+message DeleteApiKeyResponse {
+  bool deleted = 1;
+}
+
+// DeleteAllApiKeysRequest is empty; scope comes from the verified actor.
+message DeleteAllApiKeysRequest {}
+
+// DeletedApiKey mirrors the baseline deleteAllApiKeys returned {id,name,scopes}
+// rows.
+message DeletedApiKey {
+  string id = 1;
+  string name = 2;
+  repeated string scopes = 3;
+  bool full_access = 4;
+}
+
+// DeleteAllApiKeysResponse lists the caller's keys removed by the call.
+message DeleteAllApiKeysResponse {
+  repeated DeletedApiKey items = 1;
+}
+
+// ValidateApiKeyRequest validates a plaintext key in caller scope.
+message ValidateApiKeyRequest {
+  string key = 1;
+}
+
+// ValidateApiKeyResponse mirrors apiKey.validateApiKey boolean result.
+message ValidateApiKeyResponse {
+  bool valid = 1;
+}

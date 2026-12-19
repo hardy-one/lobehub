@@ -11,6 +11,7 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		api_keys,
 		agent_share_grants,
 		agent_shares,
 		document_shares,

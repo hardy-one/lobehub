@@ -289,3 +289,94 @@ golangci-lint run ./internal/domain/identity/...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## 7. API Key 持久化（L3 identity API Key）
+
+在 identity store 同目录新增 `api_key_hash.go`、`api_key_records.go`、`api_key_store.go` 与真实 PG 测试 `api_key_store_test.go` / `api_key_hash_test.go`。不改既有 loader/writer/session 查询。基线依据为冻结基线 `5270b46b30a` 的 `packages/database/src/models/apiKey.ts`、`packages/utils/src/apiKey.ts`、`packages/utils/src/server/apiKeyHash.ts`、`packages/const/src/apiKeyScope.ts` 与 `docs/development/native-migration-keyvaults.md`。
+
+### 7.1 导出 API
+
+```go
+store := store.NewAPIKeyStore(db, store.APIKeyStoreOptions{
+    UserID:       "user_1",
+    WorkspaceID:  &wsID,        // nil/空白 = personal
+    CanManageAll: false,        // app 层对 workspace owner/admin 置 true
+    Clock:        func() time.Time { return now },
+    // 测试/装配可选注入：Prefix、HashSecrets、GateKeeper、KeyGenerator、IDGenerator
+})
+
+created, err := store.Create(ctx, store.CreateAPIKeyParams{Name, ExpiresAt, Scopes}) // 一次性返回明文 Key
+records, err := store.List(ctx)             // []APIKeyRecord（updated_at DESC，LEFT JOIN users creator）
+rec, err := store.FindByID(ctx, id)         // 不可见/缺失 = (nil, nil)
+rec, err := store.FindByKey(ctx, plaintext) // 格式非法 = (nil, nil)；按 key_hash 候选查可见行
+valid, err := store.ValidateKey(ctx, plaintext) // 可见 && enabled && 未过期
+updated, err := store.Update(ctx, id, store.UpdateAPIKeyParams{Name, Enabled, ExpiresAt, Scopes})
+affected, err := store.Delete(ctx, id)
+deleted, err := store.DeleteAll(ctx)        // 仅 mine（scope + user_id=caller）
+agent, err := store.FindAgentForInboxKey(ctx, agentID)
+
+admin, err := store.HasWorkspaceAdminAccess(ctx, db, userID, workspaceID)
+```
+
+哈希/格式辅助：
+
+```go
+const APIKeyPrefix = "sk-lh-" // API_KEY_PREFIX 默认值
+const EnvKeyVaultsSecret = "KEY_VAULTS_SECRET"
+const EnvKeyVaultsFallbackSecret = "KEY_VAULTS_FALLBACK_SECRET"
+var ErrMissingKeyVaultsSecret = errors.New("identity/store: `KEY_VAULTS_SECRET` is required for API key hash calculation")
+
+func HashSecretsFromEnv() HashSecrets
+func HashAPIKeyWithSecret(apiKey, secret string) string
+func APIKeyHash(apiKey string, secrets HashSecrets) (string, error)
+func APIKeyHashCandidates(apiKey string, secrets HashSecrets) ([]string, error)
+func APIKeySuffixLength(prefix string) int
+func ValidateAPIKeyFormat(key, prefix string) bool
+func GenerateAPIKey(prefix string) (string, error)
+```
+
+`UpdateAPIKeyParams` 复用 `Optional[T]` 三态：ExpiresAt/Scopes 未 Set 不改；Set 且 Value=nil 写 SQL NULL；Set 且非 nil 写入值。`Scopes` 指针 nil 表示 SQL NULL（full access），指向非 nil 空 slice 表示受限且无 scope。
+
+### 7.2 基线与 schema 映射
+
+| 项 | 真实 schema / 基线 | 本实现 |
+| --- | --- | --- |
+| 表 | `public.api_keys`（`db/schema.sql:1422-1436`：name/key/key_hash/enabled/scopes/expires_at/last_used_at/user_id/workspace_id/accessed_at/created_at/updated_at；唯一 `id`、`key`、`key_hash`，索引 user_id/workspace_id，FK users/workspaces ON DELETE CASCADE） | 只读/写元数据列；`key` 列只写加密值，`key_hash` 只写哈希，二者都不进入 `APIKeyRecord` 或错误文本 |
+| 哈希 | `hashApiKeyWithSecret` = `HMAC-SHA-256(secret, apiKey)` 小写 hex（`packages/utils/src/server/apiKeyHash.ts:7-8`，HMAC-SHA256） | `HashAPIKeyWithSecret`；固定 Node 向量测试 `api_key_hash_test.go` |
+| 哈希 secret 规则 | active 必填（空串抛错）；fallback `trim()` 非空且 `!== active` 才加入，顺序 `[active, fallback]`，使用未 trim 的原始 fallback；仅空白 active 按 JS truthy 保留原值，无 plain SHA-256 兜底（`apiKeyHash.ts:20-33`） | `APIKeyHash` 只用 active；`APIKeyHashCandidates` 完全同规则；缺失 active 返回 `ErrMissingKeyVaultsSecret`（不含值） |
+| key 格式/生成 | `API_KEY_PREFIX` 默认 `sk-lh-`；目标总长 64，suffix 至少 32、最多 99-prefixBytes；legacy suffix 16 仍合法；suffix 仅 `[0-9a-z]`；拒绝采样均匀分布（`packages/utils/src/apiKey.ts`） | `GenerateAPIKey` / `ValidateAPIKeyFormat` / `APIKeySuffixLength` 逐项对齐；`sk-lh-` 下 suffix 58（总长 64） |
+| 明文存储列 | `ApiKeyModel.createRecord` 用 KeyVaultsGateKeeper AES-GCM 加密后写 `key`（`apiKey.ts:60-79`） | `Create` 用 `internal/platform/crypto.KeyVaultsGateKeeper` 加密（默认从 env 构建，可注入），仅返回一次明文 |
+| create | `ApiKeyModel.createWithPlaintext`：生成 key、active HMAC、加密、buildWorkspacePayload（userId + normalized workspaceId） | 同顺序；id 用 `kernel.NewNanoID(16)`（基线 `createNanoId(16)`），时间戳用注入时钟 UTC |
+| 作用域 | `buildWorkspaceWhere`：personal `user_id=caller AND workspace_id IS NULL`；workspace `workspace_id=ws`；`manageable` 非管理员再加 `user_id=caller`；`mine` 永远 pin `user_id=caller`（`models/apiKey.ts:48-70`） | `manageablePredicate` / `minePredicate` 同口径；`CanManageAll` 对应 router 的 `canManageAll`（workspace owner/admin 由 app 层查询并注入） |
+| list | `query` LEFT JOIN users 取 creator、按 updated_at DESC；`getApiKeys` 返回完整行（含解密后的 key） | `List` LEFT JOIN users 用 `COALESCE(NULLIF(full_name,''), NULLIF(username,''), NULLIF(email,''))` 作为 `Creator`，按 `updated_at DESC`；元数据响应不含明文/密文/哈希 |
+| findByKey / validateKey | `findByKey` 先 `validateApiKeyFormat`（非法不查库），再按候选 hash 查 manageable 范围；`validateKey` 再检查 enabled 与 `now > expiresAt`（`apiKey.ts:13-25,173-190`） | `FindByKey` / `ValidateKey` 同语义；`expires_at` 等于 now 不算过期；无效格式返回 `(nil,nil)` 且不读 secret |
+| update | `ApiKeyModel.update` SET 值并 `updatedAt = new Date()`，manageable 作用域（`apiKey.ts:192-205`） | `Update` 动态参数化 SET + `updated_at=clock().UTC()` + manageable 条件，RETURNING 元数据；空 patch 返回 `ErrEmptyAPIKeyUpdate` |
+| delete / deleteAll | `delete` 按 id+manageable；`deleteAll` 按 mine 并 returning `{id,name,scopes}`（`apiKey.ts:93-115`） | `Delete` 返回 affected；`DeleteAll` 同 mine + returning id/name/scopes（无 key/hash） |
+| `last_used_at` | verifier 异步调用 `updateLastUsed(id)`；本表已有列 | 该写入仍由 `internal/edge/authn/store.APIKeyStore.UpdateLastUsed` 承担；identity store 不重复实现，`List`/`Find` 读回 `LastUsedAt` |
+| `scopes` 值语义 | NULL=full access（legacy），`['*']`=显式 full access，`[]`=受限无 scope | `decodeAPIKeyScopes` 保留 NULL→nil、`[]`→非 nil 空 slice、`null` JSON→nil；`encodeAPIKeyScopes` 对称 |
+
+### 7.3 错误与安全边界
+
+- `APIKeyRecord` / `CreatedAPIKey` 不包含 `key` 密文或 `key_hash`；store 日志为空，错误文本不拼接任何 key/secret/hash/绑定值。
+- `apiKeyOperationError` 对底层数据库错误仅保留操作名和可选 SQLSTATE（如 `create api key failed (SQLSTATE 23505)`），不转发 pgx 的 Detail（唯一约束 Detail 可能含 `key_hash`）；`Unwrap()` 仍保留 cause 链供 `errors.Is`（`context.Canceled`/`DeadlineExceeded` 直接包装以保持可判定）。
+- `ErrMissingKeyVaultsSecret` 只点名环境变量，不回显 secret；非法格式在读取 secret / 访问 DB 前短路。
+- 所有 SQL 使用 `$n` 绑定参数；表名/列名/占位符仅为固定片段与整数。
+
+### 7.4 与基线差异 / 缺口
+
+1. **列表/详情不回传明文 key**：基线 `ApiKeyModel.query` 会为本人的行解密并返回 `key` 与 `keyDecryptionFailed`；本 store 的 `List`/`FindByKey`/`FindByID` 全部只返回元数据，明文只在 `Create` 返回一次。RPC 层同样如此；如 UI 需要「查看已存 key」需后续以显式权限与独立 RPC 再评估。
+2. **Update 返回值**：基线 update 不 returning；本 store 返回更新后的元数据行（RPC 映射更完整），但仍有 manageable 与 app 层 creator 校验。
+3. **时间戳来源**：create/update 显式写入注入时钟（UTC），基线 create 走 DB default/JS now()；列语义相同，便于确定性测试。
+4. **没有 audit log / workspace settings 校验**：基线 router 会写 `workspace_audit_logs` 并读取 `workspaces.settings.apiKey.memberCreation`、`canUseWorkspaceApiKeys`；本层/store 不访问这两项，缺口记录在 `../app/README.md` 与 `../api/README.md`。
+5. **没有 key 轮换写路径**：仅查询侧支持 active+fallback 双候选；新建 key 只用 active secret（与基线 `hashApiKey` 一致）；轮换旧 secret 无需改表。
+6. **`HasWorkspaceAdminAccess`**：按 `workspace_members.deleted_at IS NULL` + join `workspaces` 判断原始 role 为 `owner`/`admin`（与基线 router 注入的 `workspaceRole` 管理权口径相同），不读取 per-workspace 自定义 RBAC 角色。
+
+### 7.5 真实 PG 测试
+
+复用 `main_test.go` 临时库（`lobe_native_identity_store_<pid>_<token>_main`，`migrate.Up`，结束 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`）：
+
+- `api_key_hash_test.go`（离线）：Node/HMAC 固定向量（当前 58 suffix、legacy 16 suffix、fallback secret）、候选顺序/空白/去重/原始值/空白 active、无 SHA-256 兜底、env 读取、格式与生成长度边界与注入形状拒绝、超长 prefix 报错。
+- `api_key_store_test.go`（真实 PG）：
+  - `TestAPIKeyStorePersonalLifecycleAndHashes`：创建（明文一次性、DB 存密文与 HMAC hash、NULL/受限/`[]` scopes 映射、时间戳）、列表排序与 creator profile、FindByID/FindByKey/ValidateKey、malformed/unknown、跨用户隔离、fallback 轮换命中、过期/禁用/重新启用、Update 设置与清 NULL、空 patch、Delete、DeleteAll 仅删本人且保留他人、删除后校验失败。
+  - `TestAPIKeyStoreErrorRedactionAndNilDB`：唯一 key_hash 冲突错误不含 plaintext/hash/secret；nil DB 全部 `ErrNilDB`；取消 context 传播。
+  - `TestAPIKeyStoreWorkspaceScopeAndAdmin`：workspace 成员仅见本人、admin/owner `CanManageAll` 见全部同 workspace、跨 workspace 与 personal 隔离、DeleteAll mine-only、`HasWorkspaceAdminAccess` 活跃/角色/被移除/不存在矩阵。

@@ -61,6 +61,12 @@ type Credential struct {
 	// BaseURL is the user/channel base URL override. It takes precedence over
 	// provider defaults according to the documented baseURL priority.
 	BaseURL string
+	// AccessToken is the legacy provider Access Token secret (currently
+	// Doubao Speech's legacy console credential). Never logged or traced.
+	AccessToken string
+	// AppID is the legacy provider App ID paired with AccessToken (Doubao
+	// Speech). It is not a secret on its own but is only sent with its token.
+	AppID string
 }
 
 // CredentialResolver is the injectable cross-domain port used to resolve a

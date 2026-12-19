@@ -19,34 +19,9 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
-// ttsOverrideGapProviders lists providers whose baseline textToSpeech is a
-// dedicated provider override instead of the generic OpenAI-compatible path.
-// Baseline sources: providers/doubaospeech/createSpeech.ts,
-// providers/elevenlabs/createSpeech.ts, providers/fishaudio/createSpeech.ts,
-// providers/google/createSpeech.ts, providers/minimax/createSpeech.ts, and
-// providers/xiaomimimo/createSpeech.ts.
-var ttsOverrideGapProviders = map[string]string{
-	"doubaospeech": "doubaospeech/createSpeech.ts",
-	"elevenlabs":   "elevenlabs/createSpeech.ts",
-	"fishaudio":    "fishaudio/createSpeech.ts",
-	"google":       "google/createSpeech.ts (Gemini native speech)",
-	"minimax":      "minimax/createSpeech.ts (t2a_v2)",
-	"xiaomimimo":   "xiaomimimo/createSpeech.ts (chat completions audio)",
-}
-
-// asrOverrideGapProviders lists providers whose baseline transcribe path is a
-// dedicated override rather than the generic OpenAI-compatible upload.
-// Baseline sources: providers/google/transcribe.ts,
-// providers/xiaomimimo/createTranscription.ts, and
-// providers/azureOpenai/index.ts getTranscriptionClient (Azure deployment
-// path + api-version). The task's six speech override providers include
-// google and xiaomimimo for ASR; azure is listed here because its transcript
-// endpoint is not the generic /audio/transcriptions path.
-var asrOverrideGapProviders = map[string]string{
-	"azure":      "azureOpenai/index.ts transcription client (/deployments/{model}/audio/transcriptions)",
-	"google":     "google/transcribe.ts (Gemini native multimodal transcribe)",
-	"xiaomimimo": "xiaomimimo/createTranscription.ts (chat completions input_audio)",
-}
+// Dedicated speech provider overrides (six TTS + three ASR) are dispatched in
+// speech_override_dispatch.go; all other OpenAI-family providers use the
+// generic /audio/speech and /audio/transcriptions paths below.
 
 // SpeechRuntime implements the OpenAI-compatible speech runtime surface:
 // text-to-speech (POST /audio/speech with binary or SSE responses) and

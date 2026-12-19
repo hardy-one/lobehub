@@ -9,7 +9,10 @@ package integrationv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +23,286 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+type NullableString struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *string                `protobuf:"bytes,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableString) Reset() {
+	*x = NullableString{}
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableString) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableString) ProtoMessage() {}
+
+func (x *NullableString) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableString.ProtoReflect.Descriptor instead.
+func (*NullableString) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_integration_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *NullableString) GetValue() string {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return ""
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+type NullableBool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *bool                  `protobuf:"varint,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableBool) Reset() {
+	*x = NullableBool{}
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableBool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableBool) ProtoMessage() {}
+
+func (x *NullableBool) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableBool.ProtoReflect.Descriptor instead.
+func (*NullableBool) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_integration_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *NullableBool) GetValue() bool {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return false
+}
+
+// NullableStruct is the tri-state JSON object counterpart. A present wrapper
+// with no value clears the column to SQL NULL.
+type NullableStruct struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *structpb.Struct       `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableStruct) Reset() {
+	*x = NullableStruct{}
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableStruct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableStruct) ProtoMessage() {}
+
+func (x *NullableStruct) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableStruct.ProtoReflect.Descriptor instead.
+func (*NullableStruct) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_integration_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *NullableStruct) GetValue() *structpb.Struct {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// NullableValue is the tri-state arbitrary JSON value counterpart. A present
+// wrapper with no value clears the column to SQL NULL.
+type NullableValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *structpb.Value        `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableValue) Reset() {
+	*x = NullableValue{}
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableValue) ProtoMessage() {}
+
+func (x *NullableValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableValue.ProtoReflect.Descriptor instead.
+func (*NullableValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_integration_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NullableValue) GetValue() *structpb.Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// NullableTimestamp is the tri-state timestamp counterpart.
+type NullableTimestamp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableTimestamp) Reset() {
+	*x = NullableTimestamp{}
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableTimestamp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableTimestamp) ProtoMessage() {}
+
+func (x *NullableTimestamp) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_integration_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableTimestamp.ProtoReflect.Descriptor instead.
+func (*NullableTimestamp) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_integration_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *NullableTimestamp) GetValue() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
 var File_lobehub_v1_integration_integration_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_integration_proto_rawDesc = "" +
 	"\n" +
-	"(lobehub/v1/integration/integration.proto\x12\x16lobehub.v1.integration2\x14\n" +
+	"(lobehub/v1/integration/integration.proto\x12\x16lobehub.v1.integration\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
+	"\x0eNullableString\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"3\n" +
+	"\fNullableBool\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\bH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"?\n" +
+	"\x0eNullableStruct\x12-\n" +
+	"\x05value\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x05value\"=\n" +
+	"\rNullableValue\x12,\n" +
+	"\x05value\x18\x01 \x01(\v2\x16.google.protobuf.ValueR\x05value\"E\n" +
+	"\x11NullableTimestamp\x120\n" +
+	"\x05value\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05value2\x14\n" +
 	"\x12IntegrationServiceBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
-var file_lobehub_v1_integration_integration_proto_goTypes = []any{}
+var (
+	file_lobehub_v1_integration_integration_proto_rawDescOnce sync.Once
+	file_lobehub_v1_integration_integration_proto_rawDescData []byte
+)
+
+func file_lobehub_v1_integration_integration_proto_rawDescGZIP() []byte {
+	file_lobehub_v1_integration_integration_proto_rawDescOnce.Do(func() {
+		file_lobehub_v1_integration_integration_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_integration_proto_rawDesc), len(file_lobehub_v1_integration_integration_proto_rawDesc)))
+	})
+	return file_lobehub_v1_integration_integration_proto_rawDescData
+}
+
+var file_lobehub_v1_integration_integration_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_lobehub_v1_integration_integration_proto_goTypes = []any{
+	(*NullableString)(nil),        // 0: lobehub.v1.integration.NullableString
+	(*NullableBool)(nil),          // 1: lobehub.v1.integration.NullableBool
+	(*NullableStruct)(nil),        // 2: lobehub.v1.integration.NullableStruct
+	(*NullableValue)(nil),         // 3: lobehub.v1.integration.NullableValue
+	(*NullableTimestamp)(nil),     // 4: lobehub.v1.integration.NullableTimestamp
+	(*structpb.Struct)(nil),       // 5: google.protobuf.Struct
+	(*structpb.Value)(nil),        // 6: google.protobuf.Value
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+}
 var file_lobehub_v1_integration_integration_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	5, // 0: lobehub.v1.integration.NullableStruct.value:type_name -> google.protobuf.Struct
+	6, // 1: lobehub.v1.integration.NullableValue.value:type_name -> google.protobuf.Value
+	7, // 2: lobehub.v1.integration.NullableTimestamp.value:type_name -> google.protobuf.Timestamp
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_integration_proto_init() }
@@ -41,18 +310,21 @@ func file_lobehub_v1_integration_integration_proto_init() {
 	if File_lobehub_v1_integration_integration_proto != nil {
 		return
 	}
+	file_lobehub_v1_integration_integration_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_integration_integration_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_integration_proto_rawDesc), len(file_lobehub_v1_integration_integration_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   0,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_v1_integration_integration_proto_goTypes,
 		DependencyIndexes: file_lobehub_v1_integration_integration_proto_depIdxs,
+		MessageInfos:      file_lobehub_v1_integration_integration_proto_msgTypes,
 	}.Build()
 	File_lobehub_v1_integration_integration_proto = out.File
 	file_lobehub_v1_integration_integration_proto_goTypes = nil

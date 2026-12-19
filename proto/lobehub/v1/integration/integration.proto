@@ -2,8 +2,40 @@ syntax = "proto3";
 
 package lobehub.v1.integration;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
 
 // IntegrationService is the top-level ConnectRPC contract for the integration bounded context.
 // Layer 0 placeholder: RPCs are added by the contract inventory tasks.
 service IntegrationService {}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+message NullableString {
+  optional string value = 1;
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+message NullableBool {
+  optional bool value = 1;
+}
+
+// NullableStruct is the tri-state JSON object counterpart. A present wrapper
+// with no value clears the column to SQL NULL.
+message NullableStruct {
+  google.protobuf.Struct value = 1;
+}
+
+// NullableValue is the tri-state arbitrary JSON value counterpart. A present
+// wrapper with no value clears the column to SQL NULL.
+message NullableValue {
+  google.protobuf.Value value = 1;
+}
+
+// NullableTimestamp is the tri-state timestamp counterpart.
+message NullableTimestamp {
+  google.protobuf.Timestamp value = 1;
+}

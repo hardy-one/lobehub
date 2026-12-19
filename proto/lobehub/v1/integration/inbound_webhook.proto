@@ -1,0 +1,175 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// InboundWebhookService exposes the public.inbound_webhooks lifecycle
+// (create, get, list, update, delete, find-by-id and secret rotation) for the
+// integration context. Actor and workspace scope come from the verified
+// kernel.ActorContext. Personal rows are scoped to their creator; workspace
+// reads return the workspace's rows and workspace writes require an active
+// member, owner or admin role (viewers are rejected).
+//
+// Secrets are encrypted through the keyvault port before reaching the store
+// and are never returned by Get, List or Update. The plaintext token appears
+// only in the Create and RotateInboundWebhookSecret responses, mirroring the
+// baseline "shown once" contract; records expose only has_secret. HTTP
+// receiver routes, gateway delivery, messenger dispatch, agent permission
+// checks and per-kind Zod schema validation are out of scope for this revision.
+service InboundWebhookService {
+  // Creates one inbound webhook with a fresh key when secret is omitted; the
+  // plaintext key is returned only in this response. Workspace writes require
+  // an active member or higher role.
+  rpc CreateInboundWebhook(CreateInboundWebhookRequest) returns (CreateInboundWebhookResponse);
+
+  // Returns one scoped webhook by id without its secret.
+  rpc GetInboundWebhook(GetInboundWebhookRequest) returns (GetInboundWebhookResponse);
+
+  // Lists scoped webhooks, optionally filtered by agent, kind, connector or
+  // topic. Pending and deleting rows are hidden unless include_hidden is set.
+  rpc ListInboundWebhooks(ListInboundWebhooksRequest) returns (ListInboundWebhooksResponse);
+
+  // Patches name, instructions, config and status. In a workspace changing
+  // what the webhook runs requires the creator; pausing/resuming or changing
+  // status is also allowed to workspace owners/admins.
+  rpc UpdateInboundWebhook(UpdateInboundWebhookRequest) returns (UpdateInboundWebhookResponse);
+
+  // Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
+  rpc DeleteInboundWebhook(DeleteInboundWebhookRequest) returns (DeleteInboundWebhookResponse);
+
+  // Replaces the webhook secret with a fresh generated token (or the supplied
+  // secret) and returns the plaintext once. The previous token stops
+  // authenticating immediately.
+  rpc RotateInboundWebhookSecret(RotateInboundWebhookSecretRequest) returns (RotateInboundWebhookSecretResponse);
+}
+
+// InboundWebhookKind mirrors INBOUND_WEBHOOK_KINDS.
+enum InboundWebhookKind {
+  INBOUND_WEBHOOK_KIND_UNSPECIFIED = 0;
+  INBOUND_WEBHOOK_KIND_GENERIC = 1;
+  INBOUND_WEBHOOK_KIND_MCP_EVENTS = 2;
+}
+
+// InboundWebhookStatus mirrors INBOUND_WEBHOOK_STATUSES.
+enum InboundWebhookStatus {
+  INBOUND_WEBHOOK_STATUS_UNSPECIFIED = 0;
+  INBOUND_WEBHOOK_STATUS_PENDING = 1;
+  INBOUND_WEBHOOK_STATUS_ACTIVE = 2;
+  INBOUND_WEBHOOK_STATUS_ERROR = 3;
+  INBOUND_WEBHOOK_STATUS_TERMINATED = 4;
+  INBOUND_WEBHOOK_STATUS_DELETING = 5;
+  INBOUND_WEBHOOK_STATUS_PAUSED = 6;
+}
+
+message NullableInboundWebhookStatus {
+  optional InboundWebhookStatus value = 1;
+}
+
+// InboundWebhook is the public view of one inbound_webhooks row. The
+// encrypted secret column is intentionally absent; has_secret reports whether
+// a key is stored.
+message InboundWebhook {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  InboundWebhookKind kind = 4;
+  optional string name = 5;
+  InboundWebhookStatus status = 6;
+  string agent_id = 7;
+  optional string topic_id = 8;
+  optional string instructions = 9;
+  bool has_secret = 10;
+  google.protobuf.Struct verification = 11;
+  google.protobuf.Struct config = 12;
+  google.protobuf.Struct state = 13;
+  optional string connector_id = 14;
+  optional string dedupe_key = 15;
+  google.protobuf.Timestamp next_maintenance_at = 16;
+  int32 maintenance_failures = 17;
+  google.protobuf.Timestamp last_delivery_at = 18;
+  optional string last_error = 19;
+  int32 wake_count = 20;
+  google.protobuf.Timestamp wake_window_started_at = 21;
+  google.protobuf.Timestamp accessed_at = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+message CreateInboundWebhookRequest {
+  string agent_id = 1;
+  InboundWebhookKind kind = 2;
+  optional string name = 3;
+  // Optional explicit status; unset defaults to ACTIVE for GENERIC webhooks
+  // and PENDING for MCP_EVENTS (matching the baseline create flows).
+  InboundWebhookStatus status = 4;
+  optional string topic_id = 5;
+  optional string instructions = 6;
+  // Optional explicit key; empty generates a fresh 256-bit token.
+  optional string secret = 7;
+  google.protobuf.Struct verification = 8;
+  google.protobuf.Struct config = 9;
+  optional string connector_id = 10;
+  optional string dedupe_key = 11;
+}
+
+message CreateInboundWebhookResponse {
+  InboundWebhook webhook = 1;
+  string secret = 2;
+}
+
+message GetInboundWebhookRequest {
+  string id = 1;
+}
+
+message GetInboundWebhookResponse {
+  InboundWebhook webhook = 1;
+}
+
+message ListInboundWebhooksRequest {
+  optional string agent_id = 1;
+  InboundWebhookKind kind = 2;
+  optional string connector_id = 3;
+  optional string topic_id = 4;
+  bool include_hidden = 5;
+}
+
+message ListInboundWebhooksResponse {
+  repeated InboundWebhook items = 1;
+}
+
+message UpdateInboundWebhookRequest {
+  string id = 1;
+  NullableString name = 2;
+  NullableString instructions = 3;
+  NullableInboundWebhookStatus status = 4;
+  NullableStruct config = 5;
+  NullableString topic_id = 6;
+}
+
+message UpdateInboundWebhookResponse {
+  InboundWebhook webhook = 1;
+}
+
+message DeleteInboundWebhookRequest {
+  string id = 1;
+}
+
+message DeleteInboundWebhookResponse {
+  bool deleted = 1;
+}
+
+message RotateInboundWebhookSecretRequest {
+  string id = 1;
+  // Optional explicit key; empty generates a fresh 256-bit token.
+  optional string secret = 2;
+}
+
+message RotateInboundWebhookSecretResponse {
+  InboundWebhook webhook = 1;
+  string secret = 2;
+}

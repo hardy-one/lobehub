@@ -1,0 +1,17 @@
+: multiline SSE data boundary
+
+event: message_start
+data: {"type":"message_start",
+data: "message":{"id":"msg_multi","usage":{"input_tokens":4,"output_tokens":0}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,
+data: "delta":{"type":"text_delta","text":"multi-line"}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},
+data: "usage":{"output_tokens":3}}
+
+event: message_stop
+data: {"type":"message_stop"}
+

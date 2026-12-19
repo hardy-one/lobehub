@@ -301,18 +301,14 @@ func TestDecodeChatStreamErrorStopsStream(t *testing.T) {
 	}
 
 	events := collectEvents(t, ollama.New(protocol.ClientConfig{}), bytes.NewReader(data))
-	if len(events) != 1 {
-		t.Fatalf("expected only the error event, got %d: %#v", len(events), events)
+	want := []protocol.Event{
+		protocol.Error{
+			Category: protocol.ErrorCategoryStream,
+			Message:  "model 'missing' not found",
+		},
 	}
-	normalized, ok := events[0].(protocol.Error)
-	if !ok {
-		t.Fatalf("expected protocol.Error, got %T", events[0])
-	}
-	if normalized.Category != protocol.ErrorCategoryStream {
-		t.Fatalf("category: got %q, want stream", normalized.Category)
-	}
-	if normalized.Message != "model 'missing' not found" {
-		t.Fatalf("message: got %q", normalized.Message)
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events:\n got: %#v\nwant: %#v", events, want)
 	}
 }
 

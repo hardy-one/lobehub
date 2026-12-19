@@ -294,25 +294,16 @@ func TestDecodeConverseStreamErrorStopsStream(t *testing.T) {
 	}
 
 	events := collectEvents(t, bedrock.New(protocol.ClientConfig{}), bytes.NewReader(data))
-	if len(events) != 1 {
-		t.Fatalf("expected only the error event, got %d: %#v", len(events), events)
+	want := []protocol.Event{
+		protocol.Error{
+			Category: protocol.ErrorCategoryRateLimit,
+			Code:     "throttlingException",
+			Type:     "exception",
+			Message:  "Too many requests",
+		},
 	}
-
-	normalized, ok := events[0].(protocol.Error)
-	if !ok {
-		t.Fatalf("expected protocol.Error, got %T", events[0])
-	}
-	if normalized.Category != protocol.ErrorCategoryRateLimit {
-		t.Fatalf("category: got %q, want rate_limit", normalized.Category)
-	}
-	if normalized.Code != "throttlingException" {
-		t.Fatalf("code: got %q", normalized.Code)
-	}
-	if normalized.Type != "exception" {
-		t.Fatalf("type: got %q", normalized.Type)
-	}
-	if normalized.Message != "Too many requests" {
-		t.Fatalf("message: got %q", normalized.Message)
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events:\n got: %#v\nwant: %#v", events, want)
 	}
 }
 

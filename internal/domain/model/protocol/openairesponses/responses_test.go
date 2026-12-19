@@ -373,6 +373,75 @@ func TestDecodeFailureAndIncompleteStreams(t *testing.T) {
 	}
 }
 
+func TestDecodeStreamMultiLineSSEBoundary(t *testing.T) {
+	data, err := os.ReadFile("testdata/responses_multiline.sse")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	want := []protocol.Event{
+		protocol.TextDelta{Text: "multi-line"},
+		protocol.Usage{
+			PromptTokens:     4,
+			CompletionTokens: 3,
+			TotalTokens:      7,
+		},
+		protocol.Done{FinishReason: "stop"},
+	}
+
+	adapter := openairesponses.New(protocol.ClientConfig{})
+	if got := collectEvents(t, adapter, strings.NewReader(string(data))); !reflect.DeepEqual(got, want) {
+		t.Fatalf("whole stream:\n got: %#v\nwant: %#v", got, want)
+	}
+	for chunkSize := 1; chunkSize <= 7; chunkSize++ {
+		got := collectEvents(t, adapter, &chunkedReader{data: data, size: chunkSize})
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("chunk size %d:\n got: %#v\nwant: %#v", chunkSize, got, want)
+		}
+	}
+}
+
+func TestDecodeMalformedEventsAndNilGuards(t *testing.T) {
+	adapter := openairesponses.New(protocol.ClientConfig{})
+
+	for _, tt := range []struct {
+		name  string
+		input string
+	}{
+		{
+			name:  "malformed JSON event",
+			input: "data: {\"type\":\"response.output_text.delta\",\n\n",
+		},
+		{
+			name:  "truncated JSON event",
+			input: "data: {\"type\":\"response.completed\"",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := adapter.Decode(
+				context.Background(),
+				strings.NewReader(tt.input),
+				func(protocol.Event) error {
+					t.Fatal("event sink must not be called for malformed input")
+					return nil
+				},
+			)
+			if err == nil || !strings.Contains(err.Error(), "openairesponses: decode stream event") {
+				t.Fatalf("error: got %v, want decode stream event failure", err)
+			}
+		})
+	}
+
+	var normalized *protocol.Error
+	if err := adapter.Decode(context.Background(), nil, func(protocol.Event) error { return nil }); !errors.As(err, &normalized) {
+		t.Fatalf("expected *protocol.Error for nil stream, got %T: %v", err, err)
+	}
+	normalized = nil
+	if err := adapter.Decode(context.Background(), strings.NewReader(""), nil); !errors.As(err, &normalized) {
+		t.Fatalf("expected *protocol.Error for nil sink, got %T: %v", err, err)
+	}
+}
+
 func TestDecodeResponseMapsHTTPError(t *testing.T) {
 	body, err := os.ReadFile("testdata/http_error.json")
 	if err != nil {

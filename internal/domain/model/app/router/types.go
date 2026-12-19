@@ -14,6 +14,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/model"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/model/app/auth"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/protocol"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/providers"
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
@@ -368,6 +369,7 @@ type Options struct {
 	StageHook          func(app.Stage)
 	UsageRecordTimeout time.Duration
 	Now                func() time.Time
+	Auth               *auth.Manager
 	NewID              func() string
 
 	// Routing and fallback policies. Their error behavior mirrors the baseline

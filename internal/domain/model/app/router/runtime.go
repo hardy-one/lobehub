@@ -73,6 +73,7 @@ func New(options Options) (*Runtime, error) {
 			StageHook:          options.StageHook,
 			UsageRecordTimeout: options.UsageRecordTimeout,
 			Now:                options.Now,
+			Auth:               options.Auth,
 		})
 		if err != nil {
 			return nil, newConfigError("failed to initialize model runtime", err)

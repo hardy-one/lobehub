@@ -70,6 +70,8 @@ func mapStoreError(err error) error {
 		return documentNotFoundError()
 	case errors.Is(err, store.ErrHistoryNotFound):
 		return documentHistoryNotFoundError()
+	case errors.Is(err, store.ErrNotFound):
+		return newConnectError(connect.CodeNotFound, "resource not found")
 	case errors.Is(err, store.ErrInvalidInput):
 		return invalidArgument("invalid knowledge base input")
 	case errors.Is(err, store.ErrConflict):

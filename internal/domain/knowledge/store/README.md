@@ -1989,3 +1989,76 @@ make gen-check
 ```
 
 本层未修改 `sqlc.yaml` / `db/queries/**` / 生成物，因此 `make gen-check` 保持零差异。
+
+## 9. Expertise 存储层（LOBE-735）
+
+本层在既有 knowledge store 上新增 expertise 域的真实 PostgreSQL 存储（不修改既有
+Document / KnowledgeBase / File / History / Chunk / AsyncTask 行为）：
+
+| 文件 | 职责 |
+| --- | --- |
+| `expertise_records.go` | `ExpertiseStoreOptions`、scope 谓词（domain/workspace/insight/owner binding）、全部 record / input 类型、scan 解码与校验辅助 |
+| `expertise_domain_store.go` | `ExpertiseDomainStore`：domains（`FindDomain` / `ListDomainsForAgent|Project|Owner` / `CreateDomain`（domain+binding 同事务）/ `CreateRuleGroup` / `UpdateDomain` / `DeleteDomain` 级联）、bindings（`ListBindings` / `CreateBinding` / `UpdateBinding` / `DeleteBinding`）、insights（`ListInsights` / `CreateInsight` / `DismissInsight`） |
+| `expertise_lesson_store.go` | `ExpertiseLessonStore` 读与状态：`FindLesson`、`ListLessons`（hit 数排序+core/niche/unused tier）、`ListLessonHits`、`TeachLesson`、`ReviseLesson`、`ListLessonRevisions`（`salvaged_from_id` 链）、`RestoreLesson`、`RetireLesson`、lineage + `ListLessonSources` |
+| `expertise_rule_write_store.go` | rules 写入：`CreateRule`（领域行锁 + P-nn 编号 + sortOrder min-1）、`UpdateRule`（wording versioned / switch 不 versioned）、`ReorderRule`、`MoveRule`（有 hits 时以 `salvaged_from_id` 重建）、`MergeRules`（计数汇总 + generalize revision + lineage hitRunCount）、`InsertMaterialRun` / `InsertMaterialHit`、`CommitDistilled`（单事务） |
+| `expertise_rules_store.go` | `ListRules`（绑定 owner/scope/lessons/lineage 计数）与 `CountUndistilledRejectionRounds` |
+| `expertise_metrics_store.go` | runs / hits / snapshots：`CreateRun`（max+1 或显式 index）、`CreateHit`、`SetHitDecision`、`CreateSnapshot`、`UpdateSnapshotFit`、`ListSnapshots` / `LatestSnapshots` / `SeriesForDomains` / `ReliabilitySeries` / `ListRuns` / `CountRuns` / `RunHumanFlags` / `LessonStats` / `LayerCounts` / `CanonAnchorCounts` |
+| `expertise_portrait_store.go` | `ListLessonsWithRecent`（L0 portrait active lessons + 最近 outcome，排除 material run，topic title 左连接） |
+
+### 9.1 基线 file:line 映射
+
+基线 checkout：`/home/hardy/Workspace/LobeHub/lobehub`（冻结 `5270b46b30a`）。
+
+| 基线对象 | 基线位置 | 本层实现 |
+| --- | --- | --- |
+| `expertise_domains` / `expertise_bindings` 等 8 表 schema | `packages/database/src/schemas/expertise.ts:123-835`；迁移 `0142_expertise_domain_tables.sql:1-322`、`0165`、`0171`、`0172`；native `db/schema.sql:2414-2630` | `expertise_records.go` 列常量/record/scan |
+| domain scope（personal/workspace/private） | `packages/database/src/models/expertise/context.ts:27-28` | `expertise_domain_store.go` `FindDomain` 等使用 `domainPredicate` |
+| `listDomainsBoundTo` / `ListDomainsForAgent/Project/Owner` | `domains.ts:41-109`；`index.ts:65-96` | `listDomainsBoundToQuery` 与公开方法（agent 先验证调用者可见性） |
+| `findDomain` / `createDomain` / `deleteDomain` | `domains.ts:111-224` | `FindDomain` / `createDomainTx` / `DeleteDomain` |
+| `createRuleGroup` / `updateRuleGroup` | `domains.ts:230-269` | `CreateRuleGroup` / `createRuleGroupTx` / `UpdateDomain` |
+| `reachOf` / `sameReach` | `domains.ts:99-107`；`core/expertise.go` `ExpertiseReachKey` | `sameReachTx`（Move/Merge 守卫） |
+| `teachLesson` / `reviseLesson` / `listLessonRevisions` / `restoreLesson` / `retireLesson` | `lessons.ts:22-214` | 同名 store 方法（revision/lineage 语义一致） |
+| `createRule` / `insertMaterialRun` / `insertMaterialHit` / `reorderRule` / `moveRule` | `filing.ts:19-277` | `insertRuleTx` / `InsertMaterialRun` / `InsertMaterialHit` / `ReorderRule` / `MoveRule` |
+| `listRules` / `countUndistilledRejectionRounds` | `rules.ts:43-259` | `ListRules` / `CountUndistilledRejectionRounds` |
+| `listLessonSources` / `countHitsBySource` / `countLineageRuns` | `lineage.ts:29-230` | `ListLessonSources` / `hitsBySource` / `MergeRules` 内 lineage run 计数 |
+| `updateRule` / `commitDistilled` / `mergeRules` | `packages/database/src/repositories/expertiseRules/index.ts:72-261` | `UpdateRule`（core.ApplyExpertiseRuleUpdate 计划）/ `CommitDistilled` / `MergeRules` |
+| `ExpertiseModel` 指标查询 | `index.ts`（`latestSnapshots` / `seriesForDomains` / `reliabilitySeries` / `listLessonsWithRecent` / `lessonStats` / `layerCounts` / `canonAnchorCounts` / `setHitDecision` / `listInsights` / `dismissInsight`） | `expertise_metrics_store.go` + `expertise_portrait_store.go` + `expertise_domain_store.go` |
+
+### 9.2 语义、错误与测试
+
+- scope 与基线 `buildWorkspaceWhere` 一致：personal 为 `user_id = caller AND workspace_id IS NULL`；
+  workspace 为 `workspace_id = ws AND (visibility IS NULL OR public OR (private/owner AND user_id = caller))`；
+  topics/documents/agents 额外附加 `is_deleted IS NOT TRUE`；insights 表无 visibility 列，按
+  `user_id + workspace_id IS NULL` 或 `workspace_id = ws` 过滤。
+- 所有查询/写入均为参数绑定；写约束错误经 `mapWriteError` 分类为 `WriteError`
+  （`ErrInvalidInput` / `ErrConflict` / `ErrReferenceViolation` / `ErrDatabase`），不携带 SQL
+  文本或绑定值；`ErrExpertise*` 包装 `ErrNotFound`。
+- 事务边界：`CreateDomain`（domain + binding）、`CreateRule` / `TeachLesson` / `UpdateRule` /
+  `ReviseLesson` / `ReorderRule` / `MoveRule` / `MergeRules` / `InsertMaterialRun` /
+  `InsertMaterialHit` / `CommitDistilled` / `CreateRun` / `CreateHit` / `CreateSnapshot` 均原子。
+  domain/lesson 行锁用于编号、排序与合并并发安全（对齐基线 `FOR UPDATE`）。
+- 真实 PG 测试：
+  - `expertise_store_test.go`：domain 创建/作用域/绑定 CRUD/rule group/update/delete 级联、
+    insights 排序与 dismiss、workspace 隔离、约束错误、nil DB/canceled ctx；
+    metrics 的 run/hit/snapshot CRUD、冲突、跨 scope、`SetHitDecision`、统计、
+    `ReliabilitySeries` 排除 material run、portrait recent outcome。
+  - `expertise_lesson_store_test.go`：teach/revise/revision 链、create/update rule
+    （wording versioned、switch 不 versioned）、reorder、move（零 hit 迁移与有 hit 重建 +
+    `salvaged_from_id` 链）、reach 守卫、merge 计数/revision/lineage/hitRunCount、retire/restore、
+    `ListRules` + undistilled rejection backlog、`CommitDistilled`（create/merge/new group、
+    material run/hit、lineage sources）、错误与取消。
+
+### 9.3 差异与缺口
+
+- 未实现真实 LLM 抽取/拒绝/历史生成后台 workflow、River job、`retireStaleLessons` 定时任务
+  与 `fillLessonDirections`（模型辅助分类）；`ExpertiseRun` 的 seed/反射调度编排也不在本层。
+- 未实现 `expertise_lessons.compiled_criterion_id` 的编译连接（verify 编译由后续任务承接）。
+- 文本长度/UTF-16 切分差异：`NormalizeExpertiseDomainSlug` 标题截断、`ExpertiseLessonTitleFromText`
+  按 Go rune 而非 JS UTF-16 code unit 截断（ASCII 行为一致，含代理对字符时长度可能相差 1）。
+- `tags` 在 Go record 中保留 `nil` 与空 slice 区别，proto 层映射为 repeated string，空/NULL
+  在协议层不可区分。
+- 基线 `teachLesson` 不锁 domain 行；本层统一锁 domain 行以避免并发 P-nn 编号冲突（语义增强）。
+- 基线 `dismissInsight` / `updateRuleGroup` 对任意匹配行重复写；本层 `DismissInsight` 二次调用
+  仍返回 true（幂等更新），`UpdateDomain` 无字段 patch 时仅刷新 `updated_at`。
+- 删除 domain 依赖数据库外键级联（bindings/lessons/runs/hits/snapshots/insights 以及 lessons
+  级联 revisions）；不执行额外的应用层清理。

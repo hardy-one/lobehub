@@ -7,9 +7,12 @@
 // for core.AttachmentFileLookup aligned with the baseline FileModel, and the
 // DocumentHistoryStore for scoped document_histories creation, coalescing,
 // listing, reading and trimming aligned with the baseline
-// DocumentHistoryService and DocumentHistoryModel.
+// DocumentHistoryService and DocumentHistoryModel, and the AsyncTaskStore plus
+// FileStore.UpdateTaskIDs primitives for chunk orchestration aligned with the
+// baseline AsyncTaskModel and FileModel.update.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
-// knowledge base writes/permissions, file writes/uploads, S3 signing, document
-// parsers, agentShare file access scope, RAG and APIs are outside this package.
+// knowledge base writes/permissions, full file writes/uploads, S3 signing,
+// document parsers, agentShare file access scope, RAG and APIs are outside this
+// package.
 package store

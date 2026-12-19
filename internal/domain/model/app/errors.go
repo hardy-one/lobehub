@@ -123,7 +123,12 @@ type Error struct {
 	// TaskID carries the asynchronous provider task id for music polling
 	// failures (baseline error payload `taskId`).
 	TaskID string
-	Body   []byte
+	// ProviderReason and ReasonCode carry the Google image diagnostic context
+	// from the baseline ProviderContentPolicyViolation / ProviderNoImageGenerated
+	// error payloads.
+	ProviderReason string
+	ReasonCode     string
+	Body           []byte
 
 	Err error
 }

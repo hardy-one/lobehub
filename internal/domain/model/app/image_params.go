@@ -91,6 +91,7 @@ func buildImageUserInput(params ImageParams) map[string]any {
 		}
 	}
 
+	putString("negativePrompt", params.NegativePrompt)
 	putInt("width", params.Width)
 	putInt("height", params.Height)
 	putString("size", params.Size)

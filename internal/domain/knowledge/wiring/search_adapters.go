@@ -191,6 +191,14 @@ func (s *DocumentSearcher) SearchKnowledgeBaseDocuments(
 	if err != nil {
 		return nil, err
 	}
+	return mapDocumentSearchHits(rows), nil
+}
+
+// mapDocumentSearchHits mirrors buildResponse(item => ...) in
+// packages/database/src/repositories/ftsSearch/postgres/documents.ts together
+// with mapScoresToRelevance/truncate in postgres/results.ts. Both the pg_like
+// and pg_search adapters share this mapping.
+func mapDocumentSearchHits(rows []store.DocumentSearchHit) []app.FtsSearchKnowledgeBaseDocumentHit {
 	maxScore := 0.0
 	for _, row := range rows {
 		if row.Score > maxScore {
@@ -220,7 +228,7 @@ func (s *DocumentSearcher) SearchKnowledgeBaseDocuments(
 			UpdatedAt:       row.UpdatedAt,
 		})
 	}
-	return result, nil
+	return result
 }
 
 // DocumentSearchStore adapts scoped store.DocumentStore reads to

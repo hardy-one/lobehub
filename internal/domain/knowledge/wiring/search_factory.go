@@ -12,17 +12,19 @@ import (
 // baseline KnowledgeBaseSearchService constructor.
 //
 // Every port field is optional: nil selects the real PostgreSQL adapter in this
-// package (or the env/OSS defaults). Embedding has no default PostgreSQL
-// implementation because no external embedding provider is wired; callers must
-// inject a provider (for example a fake in tests or an adapter around the
-// model runtime elsewhere) for the vector path to run.
+// package (or the env/OSS defaults). Embedding can be injected directly (fake
+// providers in tests or a custom runtime); alternatively EmbeddingConfig builds
+// the real OpenAI-compatible HTTP adapter against ai_providers KeyVaults and
+// deployment environment config. With neither, the vector path stays
+// unconfigured and app records it as a per-path error (the legacy behavior).
 type KnowledgeSearchConfig struct {
 	UserID                string
 	WorkspaceID           string
 	CallerAgentVisibility string
 	AskerID               string
 
-	Embedding EmbeddingProvider
+	Embedding       EmbeddingProvider
+	EmbeddingConfig *EmbeddingProviderConfig
 
 	KnowledgeBaseFiles    app.SearchKnowledgeBaseFileStore
 	Chunks                app.SemanticChunkSearcher
@@ -35,6 +37,13 @@ type KnowledgeSearchConfig struct {
 	UserSettings          app.UserSettingsReader
 	DeploymentFilesConfig app.DeploymentFilesConfigReader
 
+	// FTSProvider optionally selects the default FTS adapter when
+	// FTSDocuments is nil. Empty resolves FTS_SEARCH_PROVIDER from the
+	// environment; when that env var is also unset the legacy pg_like default
+	// is kept. Explicit elasticsearch resolves to an unavailable-provider
+	// error on the BM25 path (never a silent fallback).
+	FTSProvider FtsSearchProvider
+
 	// Now optionally overrides the clock used by the default search access
 	// checker (default time.Now).
 	Now func() time.Time
@@ -46,7 +55,8 @@ type KnowledgeSearchConfig struct {
 // Defaults:
 //   - KnowledgeBaseFiles: NewKnowledgeBaseFileSearchStore(db)
 //   - Chunks: NewChunkSemanticSearcher(db)
-//   - FTSDocuments: NewDocumentSearcher(db) (pg_like semantics)
+//   - FTSDocuments: selected by config.FTSProvider / FTS_SEARCH_PROVIDER; the
+//     unset default remains NewDocumentSearcher(db) (pg_like semantics)
 //   - Documents: NewDocumentSearchStore(db)
 //   - Files: NewFileSearchStore(db)
 //   - FileParser: NewFileSearchParser(db) (parsed-document cache only)
@@ -56,8 +66,8 @@ type KnowledgeSearchConfig struct {
 //   - DeploymentFilesConfig: NewEnvDeploymentFilesConfigReader()
 //
 // A nil db still returns a service; adapter calls then surface
-// store.ErrNilDB. A nil Embedding leaves the vector path unconfigured, which
-// the app orchestration records as a per-path error.
+// store.ErrNilDB. A nil Embedding/EmbeddingConfig leaves the vector path
+// unconfigured, which the app orchestration records as a per-path error.
 func NewKnowledgeBaseSearchService(
 	db *sql.DB,
 	config KnowledgeSearchConfig,
@@ -72,7 +82,23 @@ func NewKnowledgeBaseSearchService(
 	}
 	ftsDocuments := config.FTSDocuments
 	if ftsDocuments == nil {
-		ftsDocuments = NewDocumentSearcher(db)
+		provider := config.FTSProvider
+		if provider == "" {
+			resolved, err := ResolveFtsSearchProvider(LegacyDefaultFtsSearchProvider)
+			if err != nil {
+				ftsDocuments = &unavailableDocumentSearcher{err: err}
+			} else {
+				provider = resolved
+			}
+		}
+		if ftsDocuments == nil {
+			searcher, err := NewFtsDocumentSearcher(db, provider)
+			if err != nil {
+				ftsDocuments = &unavailableDocumentSearcher{err: err}
+			} else {
+				ftsDocuments = searcher
+			}
+		}
 	}
 	documents := config.Documents
 	if documents == nil {
@@ -102,6 +128,10 @@ func NewKnowledgeBaseSearchService(
 	if deploymentConfig == nil {
 		deploymentConfig = NewEnvDeploymentFilesConfigReader()
 	}
+	embedding := config.Embedding
+	if embedding == nil && config.EmbeddingConfig != nil {
+		embedding = NewOpenAICompatibleEmbeddingProvider(db, *config.EmbeddingConfig)
+	}
 
 	return app.NewKnowledgeBaseSearchService(app.KnowledgeBaseSearchServiceConfig{
 		UserID:                config.UserID,
@@ -116,7 +146,7 @@ func NewKnowledgeBaseSearchService(
 		FileParser:            fileParser,
 		SearchAccess:          searchAccess,
 		EnterpriseScopes:      enterpriseScopes,
-		Embeddings:            embeddingGenerator(config.Embedding),
+		Embeddings:            embeddingGenerator(embedding),
 		UserSettings:          userSettings,
 		DeploymentFilesConfig: deploymentConfig,
 	})

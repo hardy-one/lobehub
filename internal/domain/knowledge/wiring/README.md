@@ -622,6 +622,7 @@ make gen-check
 | `ChunkStore.SemanticSearchForChat(ctx, embedding, fileIDs, topK)` | `packages/database/src/models/chunk.ts:207-253` `ChunkModel.semanticSearchForChat` | `chunks LEFT JOIN embeddings LEFT JOIN file_chunks LEFT JOIN files`，`1 - (embeddings <=> $query::vector)` 作 similarity，`ORDER BY similarity DESC, chunks.id ASC`，`LIMIT topK`；`chunks` 与 `file_chunks` 应用 personal/workspace scope（与 `buildWorkspaceWhere` 一致），`files` 仅取名与 id 不做 scope 过滤（与基线左连接一致）；`Table` chunk 按 `ChunkModel.mapChunkText` 拼接 `text_as_html`；空 fileIDs / `topK <= 0` 返回空切片且不查询；nil embedding / 非 1024 维 / NaN / Inf 返回 `*store.WriteError` invalid input |
 | `KnowledgeBaseStore.FindFileIDsByKnowledgeBaseIDs(ctx, kbIDs)` | `packages/database/src/server/services/knowledgeBase/index.ts:169-179` `knowledgeBaseFiles.findMany` + `buildWorkspaceWhere({userId, workspaceId}, knowledgeBaseFiles)` | personal：`user_id = userId AND workspace_id IS NULL`；workspace：`workspace_id = ws`；无 visibility / soft-delete 列；保留重复 file id，稳定按 `knowledge_base_id, file_id` 排序；空输入不查询 |
 | `DocumentStore.SearchKnowledgeBaseDocuments(ctx, query, kbIDs, limit)` | `packages/database/src/repositories/ftsSearch/postgres/documents.ts:238-352` `searchKnowledgeBaseDocuments` + `pgLike/dialect.ts` | 仅实现 `pg_like`（无扩展 `ILIKE`）方言：`title` 权重 4、`slug` 3、`content` 1；字段命中 exact/prefix/contains/all-terms 分别计 `weight*4/3/2/1`；inline 文档按 `documents.knowledge_base_id`，file-backed 文档按 `documents.file_id → knowledge_base_files.file_id` 两条查询各自 `LIMIT limit` 后按 document id 去重取最高分、`score DESC` 稳定排序并 `LIMIT limit`；排除 `file_type = 'custom/folder'`、软删、跨 scope、`documents.metadata` 与引用 `files.metadata` 的 `agentShare`；空白 query / 空 kbIDs 返回空切片；`limit <= 0` 返回 invalid input |
+| `DocumentStore.SearchKnowledgeBaseDocumentsPgSearch(ctx, query, kbIDs, limit)` | `packages/database/src/repositories/ftsSearch/postgres/documents.ts:238-352` + `pgSearch/dialect.ts` + `utils/bm25.ts` | ParadeDB `pg_search` 方言：`title/slug/content @@@ $q`（`sanitizeBm25Query` 去 boolean/hyphen→空格/48 词上限/Tantivy 转义）、`paradedb.score(documents.id)`、inline + file-backed 两条单表 BM25 扫描；personal 候选池 `max(limit*5,500)`、workspace 用 `limit`；合并同 document id 取最高分、`score DESC` 稳定排序与 `limit`；过滤条件与 pg_like 一致；空白 query/空 kbIDs 返回空，`limit <= 0`/纯 boolean query 为 invalid input |
 | `DocumentStore.ListRevokedFromAllAgents(ctx, documentIDs)` | `packages/database/src/models/agentDocuments/agentDocument/queries.ts:419-445` `listRevokedFromAllAgents` + `:379-403` `listKnowledgeBaseMemberIds` | 过滤空串 / 合法 UUID（与 `isUuid` 一致）并去重；按 `agent_documents` 的 personal/workspace scope 且 backing document 非 `agentShare` 读取 bindings；`deleted_at IS NULL` 且 `access_self & 2 == 2` 视为 live；候选再减去仍是 KB 成员（inline user KB：`knowledge_bases.type` 为 NULL 或不在 `agent/project`；或经 `knowledge_base_files` 关联）的文档 |
 
 对应 store 层真实 PG 测试在 `store/search_extensions_test.go`：
@@ -632,15 +633,49 @@ workspace/他人隔离、顺序与重复保留）、`TestDocumentStoreSearchKnow
 `%`/`_` 通配转义）、`TestDocumentStoreListRevokedFromAllAgentsWithRealPG`（live/disabled/deleted/
 KB 成员豁免、UUID 过滤、scope 隔离）。
 
+LOBE-740 补充（`store/document_search_pg_search_test.go` / `..._internal_test.go`）：
+`TestDocumentStoreSearchKnowledgeBaseDocumentsPgSearchWithRealPG` 先检查
+`pg_extension` 是否安装 `pg_search`：未安装时明确 `t.Skip` 并依赖 `TestSanitizeBm25Query` +
+`TestBuildPgSearchQueries`（SQL 片段/占位符/参数/scope 单元测试）；安装时执行真实 ParadeDB
+BM25 查询（inline + file-backed 合并、评分排序、limit、多词 AND、workspace 可见性、
+agentShare/软删/folder 过滤、纯 boolean/limit 校验）。当前 ParadeDB PostgreSQL 17 环境已安装
+`pg_search`，真实查询已执行通过。
+
 ### 10.2 新增 wiring 导出 API
 
 ```go
-// 可注入的 embedding 端口（无真实外部 provider；结构等价于
-// app.SearchEmbeddingGenerator，另提供函数适配器）
+// 可注入的 embedding 端口（结构等价于 app.SearchEmbeddingGenerator，另提供函数适配器）
 type EmbeddingProvider interface {
     Embed(ctx context.Context, params app.EmbeddingParams) (app.EmbeddingResponse, error)
 }
 type EmbeddingProviderFunc func(context.Context, app.EmbeddingParams) (app.EmbeddingResponse, error)
+
+// LOBE-740 真实 OpenAI-compatible Embedding 适配器（可注入 HTTP client/配置/KeyVaults）
+type EmbeddingProviderConfig struct {
+    BaseURL string
+    Endpoint string
+    APIKey string
+    HTTPClient *http.Client
+    Getenv func(string) string
+    ProviderConfigs EmbeddingProviderConfigReader
+    KeyVaultsDecryptor EmbeddingKeyVaultsDecryptor
+    OnRequest EmbeddingObserver
+}
+func NewOpenAICompatibleEmbeddingProvider(db *sql.DB, config EmbeddingProviderConfig) *OpenAICompatibleEmbeddingProvider
+func NewSQLEmbeddingProviderConfigReader(db *sql.DB) *SQLEmbeddingProviderConfigReader
+// EmbeddingProviderConfigReader / SQL reader 读取 ai_providers（personal/workspace scope），
+// KeyVaultsGateKeeper 解密 key_vaults；错误类型 ErrEmbeddingProviderUnsupported /
+// ErrEmbeddingProviderConfigRequired / EmbeddingProviderError。
+
+// LOBE-740 FTS provider 选择与 pg_search 适配器
+type FtsSearchProvider string // pg_like / pg_search / elasticsearch
+type FtsSearchConfig struct { Provider FtsSearchProvider; Elasticsearch *ElasticsearchFtsSearchConfig }
+func LoadFtsSearchConfig(getenv ...Getenv) (FtsSearchConfig, error) // 基线默认 pg_search
+func LoadFtsSearchConfigWithOptions(options FtsSearchConfigOptions, getenv ...Getenv) (FtsSearchConfig, error)
+func ResolveFtsSearchProvider(defaultProvider FtsSearchProvider, getenv ...Getenv) (FtsSearchProvider, error)
+func NewFtsDocumentSearcher(db *sql.DB, provider FtsSearchProvider) (app.KnowledgeBaseDocumentSearcher, error)
+func NewPgSearchDocumentSearcher(db *sql.DB) *PgSearchDocumentSearcher
+// FtsSearchBackendUnavailableError；ElasticsearchFtsSearchClient 为未实现的接口槽位
 
 // 真实 PG/环境适配器（单请求构造、并发安全）
 func NewKnowledgeBaseFileSearchStore(db *sql.DB) *KnowledgeBaseFileSearchStore
@@ -673,9 +708,11 @@ func NewEnvDeploymentFilesConfigReader(getenv ...func(string) string) *EnvDeploy
 type KnowledgeSearchConfig struct {
     UserID, WorkspaceID, CallerAgentVisibility, AskerID string
     Embedding EmbeddingProvider
+    EmbeddingConfig *EmbeddingProviderConfig // 与 Embedding 皆 nil 时保持旧 vector 未配置语义
     KnowledgeBaseFiles    app.SearchKnowledgeBaseFileStore
     Chunks                app.SemanticChunkSearcher
     FTSDocuments          app.KnowledgeBaseDocumentSearcher
+    FTSProvider           FtsSearchProvider // 空值解析 FTS_SEARCH_PROVIDER；未设置保留 pg_like 默认
     Documents             app.SearchDocumentStore
     Files                 app.SearchFileStore
     FileParser            app.SearchFileParser
@@ -695,6 +732,10 @@ func NewKnowledgeBaseSearchService(db *sql.DB, config KnowledgeSearchConfig) *ap
 | `KnowledgeBaseFileSearchStore.FindFileIDsByKnowledgeBaseIDs` | `apps/server/src/services/knowledgeBase/index.ts:167-179` | actor.UserID/WorkspaceID 决定 scope，不含 callerAgentVisibility；返回顺序 fileIds（保留重复） |
 | `ChunkSemanticSearcher.SemanticSearchForChat` | `packages/database/src/models/chunk.ts:207-253` | 委托 `ChunkStore.SemanticSearchForChat`；scope 取 `SearchScope.UserID/WorkspaceID`，忽略 `CallerAgentVisibility`（ChunkModel 基线无该参数）；`Query` 不参与 SQL；空 fileIds 直接返回空 |
 | `DocumentSearcher.SearchKnowledgeBaseDocuments` | `apps/server/src/repositories/ftsSearch/index.ts:273-289` + `postgres/documents.ts:238-352` | 委托 `DocumentStore.SearchKnowledgeBaseDocuments`；scope 消费 `CallerAgentVisibility`；空白 query/空 kbIDs 返回空；`relevance = 1 + 2*(1 - score/maxScore)`（maxScore 为 0 时 3）；`snippet` 截断至 300 UTF-16 码元并补 `...`；`title = title || filename || "Untitled"`；`Usage` 忽略 |
+| `PgSearchDocumentSearcher.SearchKnowledgeBaseDocuments` | `apps/server/src/repositories/ftsSearch/index.ts:273-289` + `pgSearch/dialect.ts` + `postgres/documents.ts:238-352` | 委托 `DocumentStore.SearchKnowledgeBaseDocumentsPgSearch`；scope 消费 `CallerAgentVisibility`；空白 query/空 kbIDs 返回空；与 pg_like 共用 `mapDocumentSearchHits`（relevance/title/snippet/UpdatedAt/FileID/KBID 映射）；`Usage` 忽略 |
+| `OpenAICompatibleEmbeddingProvider.Embed` | `apps/server/src/services/knowledgeBase/index.ts:147-185` + `apps/server/src/modules/ModelRuntime/index.ts:585-710` + `packages/model-runtime/src/core/openaiCompatible/index.ts:529-557` | `POST {baseURL}/embeddings`，body `{model,input,dimensions,encoding_format:"float",user}`；`ai_providers.settings.sdkType` 解析 custom openai；KeyVaults/env 凭据与 baseURL 顺序对齐 `getParamsFromPayload`（含 canUseServerProviderConfig 限制）；`trigger` 通过 `OnRequest` 观测；错误脱敏 |
+| `SQLEmbeddingProviderConfigReader.GetEmbeddingProvider` | `packages/database/src/models/aiProvider.ts` `getAiProviderById` + `packages/database/src/utils/workspace.ts` `buildWorkspaceWhere` | personal：`id=$1 AND user_id=$2 AND workspace_id IS NULL`；workspace：`id=$1 AND workspace_id=$2`（ai_providers 无 visibility）；读取 `key_vaults`/`settings`，无行 `(nil,nil)` |
+| `LoadFtsSearchConfig` / `ResolveFtsSearchProvider` / `NewFtsDocumentSearcher` | `apps/server/src/services/ftsSearch/index.ts:31-175` + `packages/env/src/ftsSearch.ts` | 解析 `FTS_SEARCH_PROVIDER`(default pg_search)/`ES_URL`/`ES_API_KEY`/`ES_INDEX_NAMESPACE`(NODE_ENV=development 时 lobehub-dev)/`ES_ALLOW_INSECURE_HTTP`；非法值报错；elasticsearch 配置条件与基线一致；工厂 pg_like/pg_search 返回对应适配器，elasticsearch 显式 `FtsSearchBackendUnavailableError` 不 fallback |
 | `DocumentSearchStore.FindByID` | `packages/database/src/models/document.ts:373-380` + `readScope` | 使用 `DocumentStore.FindByIDFull`，带 callerAgentVisibility、visibility、软删、普通 provenance 与 file reference provenance 过滤；映射 id/title/filename/content/metadata/sourceType/fileId/fileType；缺失 `(nil,nil)` |
 | `DocumentSearchStore.FindByFileID` | `packages/database/src/models/document.ts:494-516` | 使用 `DocumentStore.FindByFileID`（非 placeholder、按 `created_at, id` 取最老、普通 file 引用 provenance、callerAgentVisibility） |
 | `DocumentSearchStore.ListRevokedFromAllAgents` | `packages/database/src/models/agentDocuments/agentDocument/queries.ts:419-445` | 按基线构造标准（不带 callerAgentVisibility）scope 调用 `DocumentStore.ListRevokedFromAllAgents` |
@@ -704,7 +745,7 @@ func NewKnowledgeBaseSearchService(db *sql.DB, config KnowledgeSearchConfig) *ap
 | `EnterpriseContentScopes.ResolveEnterpriseContentScopes` | `apps/server/src/services/enterpriseKnowledge/contentAccess.ts:154-159` | OSS `isEnterpriseKnowledgeEnabled() === false`，恒返回空 map |
 | `UserSettingsStore.GetUserSettings` | `packages/database/src/models/user.ts:263-265` + `fileEmbeddingModel.ts:18-27` | 读取 `user_settings.system_agent` jsonb 的 `fileEmbedding.{model,provider}`；无行 `(nil,nil)`；部分 pick 保留空字符串由 app 回退；只消费该字段 |
 | `EnvDeploymentFilesConfigReader.GetServerDefaultFilesConfig` | `apps/server/src/server/globalConfig/index.ts:262-264` + `parseFilesConfig.ts:11-64` | 解析 `DEFAULT_FILES_CONFIG`：空 env 返回 `DefaultFileEmbeddingModelItem`；支持全角逗号；`embedding_model=provider/model` 取首个 `/` 前为 provider、其余为 model；缺失 `=`/空 key/value 抛 `Invalid environment variable format.`；`embedding_model`/`reranker_model` 格式不完整抛 `Invalid environment variable format.  expected of the form embedding_model=provider/model`；未知 key 忽略；`query_mode`/`reranker_model` 解析但不消费；仅 `embedding_model` 写入 `EmbeddingModel`，其余保持 nil 由 app 回退代码默认 |
-| `NewKnowledgeBaseSearchService` | `apps/server/src/services/knowledgeBase/index.ts:102-135` 构造器 | 组装 `app.KnowledgeBaseSearchServiceConfig`，默认全部接真实 PG/环境适配器；`Embedding` 由调用方注入（nil 时 vector 路径按 app 配置错误捕获） |
+| `NewKnowledgeBaseSearchService` | `apps/server/src/services/knowledgeBase/index.ts:102-135` 构造器 | 组装 `app.KnowledgeBaseSearchServiceConfig`，默认全部接真实 PG/环境适配器；`EmbeddingConfig` 可装配真实 OpenAI-compatible adapter（`Embedding` 注入优先，两者 nil 时 vector 路径按 app 配置错误捕获）；`FTSDocuments` 注入优先，否则 `FTSProvider` / `FTS_SEARCH_PROVIDER` 选择，未配置保留 pg_like 默认；ES 显式不可用 |
 
 ### 10.4 真实 PG 测试与覆盖矩阵
 
@@ -732,6 +773,7 @@ DROP 自己的临时库，不创建/读取/删除 `lobechat_test_hl`），fake e
   写入 `Errors` 而不使方法失败；BM25 `topK=0` 的 invalid input 作为 BM25 路径错误隔离且不丢其他路径。
 - `TestEnvDeploymentFilesConfigReader`：空 env 默认、`embedding_model`、仅 `query_mode`、全角逗号、
   格式错误与缺失值错误消息。
+- LOBE-740 新增：`embedding_provider_test.go`（httptest 成功/错误脱敏/取消/空响应/非法 JSON/协议不支持/env 与 custom KeyVaults）、`fts_provider_test.go`（配置解析、provider 选择、ES 显式 unavailable、服务不 fallback）、`search_providers_internal_test.go`（统一 relevance/title/snippet 映射）、`search_providers_integration_test.go`（真实 PG `ai_providers` 加密 KeyVaults + httptest embedding server + 真实 pgvector + env `FTS_SEARCH_PROVIDER` 的 pg_like / 条件 pg_search 服务路径、embedding HTTP 失败隔离为 `Errors.Vector`、空 embedding 映射 app `ErrEmptyEmbeddingResponse`）。
 
 门禁命令（真实 PG 测试统一串行 `-p 1`；若遇 `SQLSTATE 53200` 按同命令重跑）：
 
@@ -746,13 +788,21 @@ make gen-check
 
 ### 10.5 与基线的差异 / 已知缺口
 
-1. **Embedding provider**：不接入真实外部 embedding API、KeyVaults 或 `initModelRuntimeFromDB`；
-   `EmbeddingProvider` 必须由调用方注入，测试使用 fake provider。未提供 provider 时 `SemanticSearchForChat`
-   的 vector 路径以 app 配置错误写入 `Errors/Rejections`，不影响 BM25 路径。
-2. **FTS/BM25 provider**：只实现基线 `pg_like`（`ILIKE` 子串/词项评分、`title/slug/content` 权重、
-   无扩展）；未实现 `pg_search` ParadeDB BM25 索引查询、Elasticsearch 客户端与 provider 选择/观测
-   （`Usage` 仅透传类型但适配器忽略）；`pg_like` 的 UTF-16 截断与词项切分使用 Go `strings.Fields`
-   近似 JS `split(/\s+/)`，极端 Unicode 空白边界可能有差异。
+1. **Embedding provider**：LOBE-740 已实现 OpenAI-compatible HTTP 适配器（`ai_providers`
+   KeyVaults 解密 + 部署 env `{PROVIDER}_API_KEY`/`{PROVIDER}_PROXY_URL` + manifest 默认
+   baseURL + 可注入 `HTTPClient`/配置），支持 `DEFAULT_FILES_CONFIG` 选出的 openai/custom
+   `sdkType=openai` 与 azure OpenAI-compatible；非 OpenAI 协议（Anthropic/Gemini/Bedrock/
+   Vertex/Ollama 等）显式返回 `ErrEmbeddingProviderUnsupported`；未接入 tracing/billing/
+   usage hooks（`trigger` 仅 `OnRequest` 可观测）。未提供 `Embedding`/`EmbeddingConfig` 时
+   vector 路径仍按 app 配置错误写入 `Errors/Rejections`，不影响 BM25 路径。
+2. **FTS/BM25 provider**：LOBE-740 已实现基线 `pg_like` 与 ParadeDB `pg_search` 适配器、
+   `LoadFtsSearchConfig` / `ResolveFtsSearchProvider` 选择与显式失败语义；Elasticsearch
+   只提供配置解析与 `ElasticsearchFtsSearchClient` 接口槽位，工厂显式返回
+   `FtsSearchBackendUnavailableError` 且不 fallback（无 Elasticsearch HTTP 客户端/集群运维）。
+   `NewKnowledgeBaseSearchService` 未配置 env/config 时保留 L3-34 `pg_like` 默认（默认行为
+   不倒退），`FTS_SEARCH_PROVIDER=pg_search` 切换 ParadeDB BM25；`Usage` 仍只透传端口参数；
+   `pg_like` UTF-16 截断与词项切分使用 Go `strings.Fields` 近似 JS `split(/\s+/)`，极端
+   Unicode 空白边界可能有差异。
 3. **文件解析 / S3**：不下载 S3 对象、不调用 Rust parser worker、不落解析文档；默认
    `FileSearchParser` 只做幂等解析缓存读取，缓存 miss 返回 `ErrSearchFileParserUnavailable`，由 app
    转为 `Failed to parse file: <message>` 结果条目。需要真实解析时通过
@@ -783,3 +833,49 @@ make gen-check
     无缓存；未实现多租户/运行时动态配置热更新。
 11. **未改 API/生成物**：不新增 ConnectRPC/tRPC/HTTP 路由、proto、`cmd/lobe-core` 装配或后台搜索
     任务；不修改既有 `app/search_*.go`、`api/**`、`store` 既有方法行为（仅新增方法/测试）。
+
+
+## 11. LOBE-740：搜索生产 provider（真实 Embedding 适配器 + FTS provider 选择 / pg_search）
+
+本节记录在 L3-34/LOBE-729 基础上收口的生产 provider，详细交付报告另见
+`internal/domain/knowledge/SEARCH_PROVIDERS_DELIVERY.md`。
+
+### 11.1 新增文件与映射
+
+| 文件 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `wiring/embedding_provider.go` | `services/knowledgeBase/index.ts:147-185`、`modules/ModelRuntime/index.ts:585-710`、`core/openaiCompatible/index.ts:529-557`、`envs/llm.ts`、`modules/ModelRuntime/apiKeyManager.ts`、`models/aiProvider.ts` | `OpenAICompatibleEmbeddingProvider`（`app.SearchEmbeddingGenerator`）：POST `{baseURL}/embeddings`，body `model/input/dimensions/encoding_format=float/user`；provider/model/dimensions/trigger 来自 `EmbeddingParams`，trigger 经 `OnRequest` 观测；凭据顺序显式 `APIKey` → `ai_providers.key_vaults`（KeyVaultsGateKeeper AES-GCM，兼容 fallback secret）→ `{PROVIDER}_API_KEY`（仅 builtin 且无用户 baseURL）；baseURL 顺序 `Endpoint` → `BaseURL` → key_vaults.baseURL/`endpoint`(azure) → `{PROVIDER}_PROXY_URL`/`AZURE_ENDPOINT` → manifest `default_base_url`；azure baseURL 归一化 `/openai/v1`；HTTP 错误脱敏（redact key/截断 message），空 data 返回空响应由 app 转 `ErrEmptyEmbeddingResponse`；非 OpenAI-compatible manifest 协议显式 `ErrEmbeddingProviderUnsupported` |
+| `wiring/fts_provider.go` | `services/ftsSearch/index.ts:31-175`、`envs/ftsSearch.ts:24-69`、`repositories/ftsSearch/pgSearch/dialect.ts` | `FtsSearchProvider`、`LoadFtsSearchConfig` / `LoadFtsSearchConfigWithOptions`、`ResolveFtsSearchProvider`、`NewFtsDocumentSearcher`、`PgSearchDocumentSearcher`、`unavailableDocumentSearcher`、`ElasticsearchFtsSearchConfig`/`ElasticsearchFtsSearchClient` 接口槽位；基线默认配置 pg_search、ES 条件解析、显式 `FtsSearchBackendUnavailableError` 不 fallback |
+| `store/document_search_pg_search.go` | `repositories/ftsSearch/postgres/documents.ts:238-352`、`pgSearch/dialect.ts`、`utils/bm25.ts` | `DocumentStore.SearchKnowledgeBaseDocumentsPgSearch`：sanitizeBm25Query、`@@@` 三字段 match、`paradedb.score(documents.id)`、inline/file-backed 两条单表扫描与合并、scope/visibility/软删/folder/agentShare 过滤、personal 候选池 `max(limit*5,500)`、`score DESC` + id tie-break、limit |
+| `wiring/search_adapters.go` | `postgres/documents.ts:238-352` + `postgres/results.ts` | 抽取共享 `mapDocumentSearchHits`（pg_like 与 pg_search 共用 relevance/title/snippet/UpdatedAt 映射，行为不变） |
+| `wiring/search_factory.go` | `services/knowledgeBase/index.ts:102-135`、`services/ftsSearch/index.ts:145-175` | `KnowledgeSearchConfig` 新增 `EmbeddingConfig *EmbeddingProviderConfig` 与 `FTSProvider FtsSearchProvider`；注入端口优先；`FTS_SEARCH_PROVIDER` 空时保留 pg_like 默认；ES/非法 provider 以 `unavailableDocumentSearcher` 在 BM25 路径报错 |
+
+### 11.2 配置方式
+
+| 目标 | 配置 |
+| --- | --- |
+| Embedding provider/model | `DEFAULT_FILES_CONFIG=embedding_model=<provider>/<model>` 或 `user_settings.system_agent.fileEmbedding`（app `ResolveFileEmbeddingModel`） |
+| Embedding endpoint | `EmbeddingProviderConfig.Endpoint` / `BaseURL`；或 `ai_providers.key_vaults.baseURL`（azure 兼容 `endpoint` 并归一化 `/openai/v1`）；或 `{PROVIDER}_PROXY_URL` / `AZURE_ENDPOINT`；或 manifest `default_base_url` |
+| Embedding 凭据 | `EmbeddingProviderConfig.APIKey`；或 `ai_providers.key_vaults`（`KEY_VAULTS_SECRET`/`KEY_VAULTS_FALLBACK_SECRET`）；或 env `{PROVIDER}_API_KEY`（仅 `canUseServerProviderConfig` 成立：builtin、无用户 baseURL、runtimeProvider 一致） |
+| Embedding HTTP 注入 | `EmbeddingProviderConfig.HTTPClient` / `Getenv` / `ProviderConfigs` / `KeyVaultsDecryptor` / `OnRequest` |
+| FTS provider | `FTS_SEARCH_PROVIDER=pg_like|pg_search|elasticsearch` 或 `KnowledgeSearchConfig.FTSProvider`（显式 config 优先） |
+| Elasticsearch 配置（后端未实现） | `ES_URL`、`ES_API_KEY`、`ES_INDEX_NAMESPACE`（`NODE_ENV=development` 默认 `lobehub-dev`）、`ES_ALLOW_INSECURE_HTTP=true`（允许省略 key） |
+
+### 11.3 真实测试与门禁
+
+- `store/document_search_pg_search_internal_test.go`：sanitizer 与 SQL builder（SQL 片段、占位符、参数、scope）单元测试，始终运行。
+- `store/document_search_pg_search_test.go`：`TestDocumentStoreSearchKnowledgeBaseDocumentsPgSearchWithRealPG` 先探测 `pg_extension`；无扩展明确 skip 原因，有扩展执行真实 ParadeDB BM25 查询（合并/排序/limit/多词 AND/scope/可见性/agentShare/软删/folder/invalid input/nil store）。
+- `wiring/embedding_provider_test.go`：`httptest` 成功（路径/headers/body/维度/user/trigger）、env 与 custom provider KeyVaults、HTTP 401 脱敏、空响应、非法 JSON、协议不支持不联网、缺凭据、pre-cancel 与 in-flight cancel。
+- `wiring/fts_provider_test.go`：配置解析（默认 pg_search、pg_like、ES 条件/开发 namespace/非法值）、provider 解析、工厂选择（elasticsearch 显式 unavailable 不 fallback）、服务在 ES 不可用时 BM25 路径报错且不切换。
+- `wiring/search_providers_internal_test.go`：`mapDocumentSearchHits` relevance/title/snippet 映射单元。
+- `wiring/search_providers_integration_test.go`：真实 PG `ai_providers` 行 + `KeyVaultsGateKeeper` 加密/解密 + `httptest` embedding 服务 + pgvector + env `FTS_SEARCH_PROVIDER` 的 pg_like / 条件 pg_search 服务端到端；embedding HTTP 失败隔离为 `Errors.Vector`（脱敏且 BM25 仍返回）、空 embedding 映射 app `ErrEmptyEmbeddingResponse`。
+
+### 11.4 明确缺口
+
+1. Elasticsearch 仅有配置解析与接口槽位，无真实 HTTP 客户端/索引同步/集群运维/重建 CLI；工厂显式报错不冒充支持。
+2. Embedding 仅实现 OpenAI-compatible 协议（含 custom `sdkType=openai`、azure v1 路径）；Anthropic/Gemini/Bedrock/Vertex/Ollama 等返回显式 unsupported。
+3. Embedding 未接入 tracing/billing/usage 落库；trigger 仅 `OnRequest` 观测。
+4. `ai_providers` 与 keyvaults 每次请求按需读取（无缓存）；未接多租户/热更新配置。
+5. `LoadFtsSearchConfig` 独立默认按基线为 `pg_search`；`NewKnowledgeBaseSearchService` 未收到任何 provider 配置/env 时保留旧 `pg_like` 默认以避免默认行为倒退/无扩展部署报错；设置 `FTS_SEARCH_PROVIDER=pg_search` 即基线默认。
+6. `pg_search` SQL 在基线 shape 基础上追加 id tie-break 以稳定测试排序；未接 OTel/metrics 观测 hook；`Usage` 仍仅作为端口参数。
+7. 未改动 729 的 `app`/`api` 语义与既有 `pg_like` 方法行为；不接真实外部 embedding/FTS 网络服务，不实现后台搜索任务或 ANN。

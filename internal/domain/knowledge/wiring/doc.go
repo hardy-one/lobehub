@@ -8,9 +8,15 @@
 // semantic chunk search, knowledge-base document search, document/file
 // content reads, restricted access checks, user settings and deployment
 // embedding config) to the knowledge store, workerclient and PostgreSQL.
-// Embedding generation stays an injectable port; real external embedding
-// providers, S3, parser workers, enterprise content policies, collaboration
-// rooms, edit locks, document history, chunk persistence, async trigger
-// execution, mention notifications and API transport are not implemented
-// here; callers inject or defer those separately.
+// Embedding generation includes an OpenAI-compatible HTTP adapter
+// (NewOpenAICompatibleEmbeddingProvider) that reads ai_providers KeyVaults /
+// deployment env credentials and accepts injected HTTP client/config, while
+// the Embedding port remains injectable. FTS document search selects between
+// pg_like and ParadeDB pg_search through LoadFtsSearchConfig /
+// FTS_SEARCH_PROVIDER; Elasticsearch has an explicit config/client interface
+// but no native HTTP backend. S3, parser workers, enterprise content
+// policies, collaboration rooms, edit locks, document history, chunk
+// persistence, async trigger execution, mention notifications and API
+// transport are not implemented here; callers inject or defer those
+// separately.
 package wiring

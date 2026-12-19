@@ -1,0 +1,207 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// ConnectorService exposes the base (agent_id IS NULL) user_connectors
+// metadata and credential lifecycle. Actor and workspace scope come from the
+// verified kernel.ActorContext; workspace reads return public connectors plus
+// the caller's private rows, and workspace writes require an active member,
+// owner or admin role (viewers are rejected).
+//
+// Credentials (static bearer/api-key/header JSON) are encrypted through the
+// platform keyvault port before reaching the store and are never returned by
+// any RPC. OIDC client secrets are stripped from every response; token_expires_at
+// and has_credentials expose only non-sensitive state. OAuth callback HTTP
+// routes, tool sync, Composio accounts, agent bindings and runtime resolution
+// are out of scope for this revision.
+service ConnectorService {
+  // Creates a base connector or idempotently updates the existing base row
+  // with the same identifier and visibility in caller scope (baseline
+  // connector.create). Status resets to DISCONNECTED when credentials or OIDC
+  // configuration change.
+  rpc CreateConnector(CreateConnectorRequest) returns (CreateConnectorResponse);
+
+  // Returns one visible base connector by id without credentials. Missing,
+  // out-of-scope or visibility-hidden rows return NotFound.
+  rpc GetConnector(GetConnectorRequest) returns (GetConnectorResponse);
+
+  // Lists visible base connectors in caller scope, metadata only.
+  rpc ListConnectors(ListConnectorsRequest) returns (ListConnectorsResponse);
+
+  // Patches connector metadata, MCP configuration, OIDC configuration and
+  // encrypted credentials (baseline connector.update). Changing credentials or
+  // connection endpoints requires the creator or a workspace owner/admin.
+  rpc UpdateConnector(UpdateConnectorRequest) returns (UpdateConnectorResponse);
+
+  // Updates the connection status (`connected` | `disconnected` | `error`).
+  rpc UpdateConnectorStatus(UpdateConnectorStatusRequest) returns (UpdateConnectorStatusResponse);
+
+  // Hard-deletes one visible base connector (baseline connector.delete).
+  rpc DeleteConnector(DeleteConnectorRequest) returns (DeleteConnectorResponse);
+}
+
+// ConnectorSourceType mirrors ConnectorSourceType in the baseline schema.
+enum ConnectorSourceType {
+  CONNECTOR_SOURCE_TYPE_UNSPECIFIED = 0;
+  CONNECTOR_SOURCE_TYPE_BUILTIN = 1;
+  CONNECTOR_SOURCE_TYPE_CUSTOM = 2;
+  CONNECTOR_SOURCE_TYPE_MARKETPLACE = 3;
+}
+
+// ConnectorStatus mirrors ConnectorStatus in the baseline schema.
+enum ConnectorStatus {
+  CONNECTOR_STATUS_UNSPECIFIED = 0;
+  CONNECTOR_STATUS_CONNECTED = 1;
+  CONNECTOR_STATUS_DISCONNECTED = 2;
+  CONNECTOR_STATUS_ERROR = 3;
+}
+
+// ConnectorMcpConnectionType mirrors ConnectorMcpConnectionType.
+enum ConnectorMcpConnectionType {
+  CONNECTOR_MCP_CONNECTION_TYPE_UNSPECIFIED = 0;
+  CONNECTOR_MCP_CONNECTION_TYPE_HTTP = 1;
+  CONNECTOR_MCP_CONNECTION_TYPE_STDIO = 2;
+  CONNECTOR_MCP_CONNECTION_TYPE_CLOUD = 3;
+}
+
+// ConnectorVisibility mirrors CONNECTOR_VISIBILITIES (`private` | `public`).
+enum ConnectorVisibility {
+  CONNECTOR_VISIBILITY_UNSPECIFIED = 0;
+  CONNECTOR_VISIBILITY_PRIVATE = 1;
+  CONNECTOR_VISIBILITY_PUBLIC = 2;
+}
+
+message NullableConnectorVisibility {
+  optional ConnectorVisibility value = 1;
+}
+
+message NullableConnectorMcpConnectionType {
+  optional ConnectorMcpConnectionType value = 1;
+}
+
+message NullableConnectorStatus {
+  optional ConnectorStatus value = 1;
+}
+
+// ConnectorHeaders wraps the header credential map (maps cannot appear inside
+// a oneof directly).
+message ConnectorHeaders {
+  map<string, string> headers = 1;
+}
+
+// ConnectorCredentials is the writable non-OAuth credential input accepted on
+// create/update. The server serialises the selected variant as canonical JSON,
+// encrypts it through the keyvault port and stores only the ciphertext.
+message ConnectorCredentials {
+  oneof kind {
+    string bearer_token = 1;
+    string api_key = 2;
+    ConnectorHeaders header = 3;
+  }
+}
+
+message NullableConnectorCredentials {
+  ConnectorCredentials value = 1;
+}
+
+// Connector is the public view of one user_connectors row. Credentials are
+// represented only by has_credentials; oidc_config has client_secret removed.
+message Connector {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  optional string agent_id = 4;
+  string identifier = 5;
+  string name = 6;
+  ConnectorSourceType source_type = 7;
+  optional string mcp_server_url = 8;
+  optional ConnectorMcpConnectionType mcp_connection_type = 9;
+  google.protobuf.Struct mcp_stdio_config = 10;
+  ConnectorStatus status = 11;
+  bool is_enabled = 12;
+  google.protobuf.Struct oidc_config = 13;
+  bool has_credentials = 14;
+  google.protobuf.Timestamp token_expires_at = 15;
+  google.protobuf.Struct metadata = 16;
+  ConnectorVisibility visibility = 17;
+  google.protobuf.Timestamp accessed_at = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+}
+
+message CreateConnectorRequest {
+  string identifier = 1;
+  string name = 2;
+  ConnectorSourceType source_type = 3;
+  optional string mcp_server_url = 4;
+  ConnectorMcpConnectionType mcp_connection_type = 5;
+  google.protobuf.Struct mcp_stdio_config = 6;
+  google.protobuf.Struct oidc_config = 7;
+  ConnectorCredentials credentials = 8;
+  google.protobuf.Struct metadata = 9;
+  ConnectorVisibility visibility = 10;
+  optional bool is_enabled = 11;
+}
+
+message CreateConnectorResponse {
+  Connector connector = 1;
+  // True when a new row was inserted, false when an existing row was updated.
+  bool created = 2;
+}
+
+message GetConnectorRequest {
+  string id = 1;
+}
+
+message GetConnectorResponse {
+  Connector connector = 1;
+}
+
+message ListConnectorsRequest {}
+
+message ListConnectorsResponse {
+  repeated Connector items = 1;
+}
+
+message UpdateConnectorRequest {
+  string id = 1;
+  NullableString name = 2;
+  NullableString mcp_server_url = 3;
+  NullableConnectorMcpConnectionType mcp_connection_type = 4;
+  NullableStruct mcp_stdio_config = 5;
+  NullableStruct oidc_config = 6;
+  // Absent leaves credentials unchanged; present without value clears them.
+  NullableConnectorCredentials credentials = 7;
+  NullableBool is_enabled = 8;
+  NullableStruct metadata = 9;
+  NullableConnectorVisibility visibility = 10;
+  // Optional status change applied atomically with the patch.
+  NullableConnectorStatus status = 11;
+}
+
+message UpdateConnectorResponse {
+  Connector connector = 1;
+}
+
+message UpdateConnectorStatusRequest {
+  string id = 1;
+  ConnectorStatus status = 2;
+}
+
+message UpdateConnectorStatusResponse {
+  Connector connector = 1;
+}
+
+message DeleteConnectorRequest {
+  string id = 1;
+}
+
+message DeleteConnectorResponse {
+  bool deleted = 1;
+}

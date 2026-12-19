@@ -1,0 +1,297 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// DeviceService exposes the Device and DeviceExecGrant persistence surface
+// backed by public.devices and public.device_exec_grants. Every RPC derives
+// the acting user and workspace scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer; request messages never
+// carry a caller user id. Personal-device calls are scoped to the caller's
+// personal rows (workspace_id IS NULL); workspace-device calls are scoped to
+// the actor's verified workspace, enforce active workspace membership, and
+// only expose public devices plus the caller's own private enrollments.
+//
+// DeviceExecGrant RPCs apply to workspace devices only. Managing grants
+// (grant, revoke, list) requires the same right as editing the device's
+// registration (enrolling member, workspace owner, or admin for a public
+// device). CheckDeviceExecAccess additionally recognizes an active, unexpired
+// grant held by the caller. HTTP callbacks and live gateway tunnels are out of
+// scope for this revision.
+service DeviceService {
+  // Personal auto-registration for the desktop app / CLI (baseline
+  // DeviceModel.register). Upserts on (user_id, device_id) where
+  // workspace_id IS NULL, refreshes machine-reported fields and merges
+  // metadata, and never overwrites user-owned fields. A collision with a
+  // managed cloud device returns AlreadyExists.
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse);
+
+  // Workspace enrollment (baseline DeviceModel.registerWorkspaceDevice).
+  // Requires an active member or higher role. Upserts on
+  // (workspace_id, device_id), preserves the enroller and stored visibility
+  // except that an explicit PUBLIC always publishes. A collision with another
+  // member's private enrollment or a managed cloud device returns
+  // AlreadyExists.
+  rpc RegisterWorkspaceDevice(RegisterWorkspaceDeviceRequest) returns (RegisterWorkspaceDeviceResponse);
+
+  // Lists devices in the selected scope: personal rows for PERSONAL, or
+  // workspace-visible rows for WORKSPACE (UNSPECIFIED selects workspace when
+  // the actor is workspace-scoped and personal otherwise).
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+
+  // Returns one device by device_id in the selected scope. Missing,
+  // out-of-scope or visibility-hidden rows return NotFound.
+  rpc GetDevice(GetDeviceRequest) returns (GetDeviceResponse);
+
+  // Patches user-owned device fields (friendly_name, default_cwd,
+  // working_dirs). Workspace updates require the device registration edit
+  // right.
+  rpc UpdateDevice(UpdateDeviceRequest) returns (UpdateDeviceResponse);
+
+  // Hard-deletes one device in the selected scope. Workspace deletes require
+  // the device registration edit right.
+  rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse);
+
+  // Publishes a private workspace device or pulls a public one back to
+  // private (baseline DeviceModel.setWorkspaceDeviceVisibility). Requires the
+  // device registration edit right.
+  rpc SetWorkspaceDeviceVisibility(SetWorkspaceDeviceVisibilityRequest) returns (SetWorkspaceDeviceVisibilityResponse);
+
+  // Verifies whether the caller may run commands on a device. A workspace
+  // device's managers (enroller, owner, or admin for public devices) are
+  // always allowed; other members are allowed only while an active,
+  // unexpired grant exists. An invisible or missing device returns NotFound;
+  // a visible device without a grant returns allowed=false.
+  rpc CheckDeviceExecAccess(CheckDeviceExecAccessRequest) returns (CheckDeviceExecAccessResponse);
+
+  // Grants (or replaces) a workspace member's exec grant on a workspace
+  // device (baseline DeviceExecGrantModel.grant). The grantee must be an
+  // active non-viewer workspace member and expires_at, when present, must be
+  // in the future. Re-granting revokes the previous active grant.
+  rpc GrantDeviceExec(GrantDeviceExecRequest) returns (GrantDeviceExecResponse);
+
+  // Revokes a member's active grant on a workspace device by stamping
+  // revoked_at / revoked_by (baseline DeviceExecGrantModel.revoke).
+  rpc RevokeDeviceExec(RevokeDeviceExecRequest) returns (RevokeDeviceExecResponse);
+
+  // Lists active, unexpired grants on one workspace device, newest first.
+  rpc ListDeviceExecGrants(ListDeviceExecGrantsRequest) returns (ListDeviceExecGrantsResponse);
+
+  // Lists active grants across every workspace device the caller may edit,
+  // enriched with the device and user display context (baseline
+  // DeviceExecGrantModel.listActiveWithContext).
+  rpc ListManagedDeviceExecGrants(ListManagedDeviceExecGrantsRequest) returns (ListManagedDeviceExecGrantsResponse);
+}
+
+// DeviceVisibility mirrors the baseline `devices.visibility` values
+// (`private` | `public`).
+enum DeviceVisibility {
+  DEVICE_VISIBILITY_UNSPECIFIED = 0;
+  DEVICE_VISIBILITY_PRIVATE = 1;
+  DEVICE_VISIBILITY_PUBLIC = 2;
+}
+
+// DeviceScope selects the personal or workspace dimension. UNSPECIFIED uses
+// workspace mode when the actor carries a verified workspace_id, and personal
+// mode otherwise.
+enum DeviceScope {
+  DEVICE_SCOPE_UNSPECIFIED = 0;
+  DEVICE_SCOPE_PERSONAL = 1;
+  DEVICE_SCOPE_WORKSPACE = 2;
+}
+
+// Device mirrors one public.devices row (db/schema.sql:2155-2174). Nullable
+// columns use proto3 optional; working_dirs is an arbitrary JSON value
+// (normally an array of working-dir entries) and metadata decodes into Struct.
+message Device {
+  string id = 1;
+  string user_id = 2;
+  string device_id = 3;
+  string identity_source = 4;
+  optional string hostname = 5;
+  optional string platform = 6;
+  optional string friendly_name = 7;
+  optional string default_cwd = 8;
+  repeated string recent_cwds = 9;
+  google.protobuf.Timestamp first_seen_at = 10;
+  google.protobuf.Timestamp last_seen_at = 11;
+  google.protobuf.Timestamp accessed_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  optional string workspace_id = 15;
+  google.protobuf.Value working_dirs = 16;
+  optional DeviceVisibility visibility = 17;
+  optional string shared_from_device_id = 18;
+  optional string architecture = 19;
+  google.protobuf.Struct metadata = 20;
+}
+
+message RegisterDeviceRequest {
+  string device_id = 1;
+  // Client-claimable identity source (`machine-id` | `fallback`). The managed
+  // cloud device source is server-owned and rejected here.
+  string identity_source = 2;
+  optional string hostname = 3;
+  optional string platform = 4;
+  optional string architecture = 5;
+  google.protobuf.Struct metadata = 6;
+}
+
+message RegisterDeviceResponse {
+  Device device = 1;
+}
+
+message RegisterWorkspaceDeviceRequest {
+  string device_id = 1;
+  string identity_source = 2;
+  optional string hostname = 3;
+  optional string platform = 4;
+  optional string architecture = 5;
+  google.protobuf.Struct metadata = 6;
+  optional string shared_from_device_id = 7;
+  // Defaults to PRIVATE on insert; an existing enrollment keeps its stored
+  // visibility unless PUBLIC is explicitly requested.
+  DeviceVisibility visibility = 8;
+}
+
+message RegisterWorkspaceDeviceResponse {
+  Device device = 1;
+}
+
+message ListDevicesRequest {
+  DeviceScope scope = 1;
+}
+
+message ListDevicesResponse {
+  repeated Device items = 1;
+}
+
+message GetDeviceRequest {
+  string device_id = 1;
+  DeviceScope scope = 2;
+}
+
+message GetDeviceResponse {
+  Device device = 1;
+}
+
+message UpdateDeviceRequest {
+  string device_id = 1;
+  DeviceScope scope = 2;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString friendly_name = 3;
+  NullableString default_cwd = 4;
+  // Absent leaves the field unchanged; present sets the JSON value (a JSON
+  // array of working-dir entries, or SQL NULL when unset).
+  NullableValue working_dirs = 5;
+}
+
+message UpdateDeviceResponse {
+  Device device = 1;
+}
+
+message DeleteDeviceRequest {
+  string device_id = 1;
+  DeviceScope scope = 2;
+}
+
+message DeleteDeviceResponse {
+  bool deleted = 1;
+  string device_id = 2;
+}
+
+message SetWorkspaceDeviceVisibilityRequest {
+  string device_id = 1;
+  DeviceVisibility visibility = 2;
+}
+
+message SetWorkspaceDeviceVisibilityResponse {
+  Device device = 1;
+}
+
+// DeviceExecGrant mirrors one public.device_exec_grants row. Revocation
+// stamps revoked_at/revoked_by and never deletes the history row.
+message DeviceExecGrant {
+  string id = 1;
+  string workspace_id = 2;
+  string device_id = 3;
+  string grantee_id = 4;
+  string granted_by = 5;
+  optional string note = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  google.protobuf.Timestamp revoked_at = 8;
+  optional string revoked_by = 9;
+  google.protobuf.Timestamp last_used_at = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message CheckDeviceExecAccessRequest {
+  string device_id = 1;
+}
+
+message CheckDeviceExecAccessResponse {
+  bool allowed = 1;
+  bool is_manager = 2;
+  string grant_id = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message GrantDeviceExecRequest {
+  string device_id = 1;
+  string grantee_id = 2;
+  optional string note = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message GrantDeviceExecResponse {
+  DeviceExecGrant grant = 1;
+}
+
+message RevokeDeviceExecRequest {
+  string device_id = 1;
+  string grantee_id = 2;
+}
+
+message RevokeDeviceExecResponse {
+  bool revoked = 1;
+}
+
+message ListDeviceExecGrantsRequest {
+  string device_id = 1;
+}
+
+message ListDeviceExecGrantsResponse {
+  repeated DeviceExecGrant items = 1;
+}
+
+message ListManagedDeviceExecGrantsRequest {}
+
+message DeviceExecGrantUser {
+  string id = 1;
+  optional string username = 2;
+  optional string full_name = 3;
+  optional string avatar = 4;
+}
+
+// ManagedDeviceExecGrant carries one active grant with the device and display
+// context needed by the cross-device settings list.
+message ManagedDeviceExecGrant {
+  DeviceExecGrant grant = 1;
+  string enroller_user_id = 2;
+  optional string device_friendly_name = 3;
+  optional string device_hostname = 4;
+  DeviceVisibility device_visibility = 5;
+  DeviceExecGrantUser grantee = 6;
+  DeviceExecGrantUser granter = 7;
+}
+
+message ListManagedDeviceExecGrantsResponse {
+  repeated ManagedDeviceExecGrant items = 1;
+}

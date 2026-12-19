@@ -72,6 +72,15 @@ auth_scheme = "none"
 [capabilities]
 image_generation = true
 `,
+		"fal": `id = "fal"
+name = "Fal"
+protocol = "openai_chat"
+default_base_url = "https://fal.example.test/v1"
+auth_scheme = "bearer"
+
+[capabilities]
+image_generation = true
+`,
 		"gem": `id = "gem"
 name = "Gemini"
 protocol = "gemini"

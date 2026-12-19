@@ -90,6 +90,8 @@ type googleGenerateContentResponse struct {
 	PromptFeedback *googlePromptFeedback `json:"promptFeedback"`
 	Candidates     []googleCandidate     `json:"candidates"`
 	UsageMetadata  *googleUsageMetadata  `json:"usageMetadata"`
+	ResponseID     string                `json:"responseId"`
+	ModelVersion   string                `json:"modelVersion"`
 }
 
 func normalizeGoogleBaseURL(baseURL string) string {

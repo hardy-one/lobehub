@@ -23,26 +23,16 @@ import (
 )
 
 // imageOverrideGapProviders lists providers whose baseline createImage is a
-// dedicated provider override rather than the generic OpenAI-compatible path.
-// They are reported with ErrorKindImageUnsupported until their override is
-// implemented in a later layer (see README.md for the baseline file map).
+// dedicated provider override that is not implemented yet. The eleven
+// dedicated createImage.ts overrides are dispatched before this check; the
+// remaining five inline implementations (azure/fal/replicate/vertexai/comfyui)
+// still return ErrorKindImageUnsupported (see README.md for the baseline map).
 var imageOverrideGapProviders = map[string]string{
-	"azure":        "azureOpenai/index.ts createImage",
-	"bfl":          "bfl/createImage.ts",
-	"comfyui":      "comfyui/index.ts createImage",
-	"fal":          "fal/index.ts createImage",
-	"google":       "google/createImage.ts",
-	"hunyuan":      "hunyuan/createImage.ts",
-	"minimax":      "minimax/createImage.ts",
-	"qwen":         "qwen/createImage.ts",
-	"replicate":    "replicate/index.ts createImage",
-	"siliconcloud": "siliconcloud/createImage.ts",
-	"stepfun":      "stepfun/createImage.ts",
-	"vertexai":     "google/createImage.ts (Vertex AI)",
-	"volcengine":   "volcengine/createImage.ts",
-	"wenxin":       "wenxin/createImage.ts",
-	"xai":          "xai/createImage.ts",
-	"zhipu":        "zhipu/createImage.ts",
+	"azure":     "azureOpenai/index.ts createImage",
+	"comfyui":   "comfyui/index.ts createImage",
+	"fal":       "fal/index.ts createImage",
+	"replicate": "replicate/index.ts createImage",
+	"vertexai":  "google/createImage.ts (Vertex AI)",
 }
 
 // ImageGenerator is the OpenAI-compatible image generation runtime surface.
@@ -50,14 +40,17 @@ var imageOverrideGapProviders = map[string]string{
 // overrides, auth headers, base URL priority, SSRF guard, tracing) and adds
 // Images API (generations/edits) plus chat-completions image modes.
 type ImageGenerator struct {
-	assembler   Assembler
-	registry    *providers.Registry
-	credentials model.CredentialResolver
-	tracer      trace.Tracer
-	httpClient  *http.Client
-	ssrfClient  *ssrf.Client
-	logger      *slog.Logger
-	limits      ImageReferenceLimits
+	assembler        Assembler
+	registry         *providers.Registry
+	credentials      model.CredentialResolver
+	modelIDMapping   map[string]string
+	tracer           trace.Tracer
+	httpClient       *http.Client
+	ssrfClient       *ssrf.Client
+	logger           *slog.Logger
+	limits           ImageReferenceLimits
+	polling          ImagePollingOptions
+	maxResponseBytes int64
 }
 
 // NewImageGenerator constructs an ImageGenerator. A nil Registry loads the
@@ -105,15 +98,22 @@ func NewImageGenerator(options ImageOptions) (*ImageGenerator, error) {
 		logger = slog.Default()
 	}
 
+	maxResponseBytes := options.MaxResponseBytes
+	if maxResponseBytes <= 0 {
+		maxResponseBytes = maxImageResponseBytes
+	}
 	return &ImageGenerator{
-		assembler:   Assembler{Registry: registry},
-		registry:    registry,
-		credentials: options.CredentialResolver,
-		tracer:      tracer,
-		httpClient:  options.HTTPClient,
-		ssrfClient:  ssrfClient,
-		logger:      logger,
-		limits:      options.ReferenceLimits.withDefaults(),
+		assembler:        Assembler{Registry: registry},
+		registry:         registry,
+		credentials:      options.CredentialResolver,
+		modelIDMapping:   cloneModelIDMapping(options.ModelIDMapping),
+		tracer:           tracer,
+		httpClient:       options.HTTPClient,
+		ssrfClient:       ssrfClient,
+		logger:           logger,
+		limits:           options.ReferenceLimits.withDefaults(),
+		polling:          options.Polling.withDefaults(),
+		maxResponseBytes: maxResponseBytes,
 	}, nil
 }
 
@@ -270,6 +270,16 @@ func (g *ImageGenerator) createImage(
 	}
 	info.provider = manifest.ID
 	info.authScheme = manifest.AuthScheme
+
+	if result, handled, dispatchErr := g.dispatchImageOverride(
+		ctx,
+		req,
+		manifest,
+		span,
+		secrets,
+	); handled {
+		return result, dispatchErr
+	}
 
 	if gap, exists := imageOverrideGapProviders[manifest.ID]; exists {
 		return nil, info.err(
@@ -490,7 +500,7 @@ func (g *ImageGenerator) generateChatImage(
 		protoErr := protocol.DecodeHTTPError(response)
 		return nil, mapProviderUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
 	}
-	payload, typedErr := readImageResponseBody(ctx, response, info)
+	payload, typedErr := readImageResponseBodyLimit(ctx, response, info, g.maxResponseBytes)
 	if typedErr != nil {
 		return nil, typedErr
 	}
@@ -615,7 +625,7 @@ func (g *ImageGenerator) generateImagesImage(
 		protoErr := protocol.DecodeHTTPError(response)
 		return nil, mapProviderUpstreamError(manifest, resolution, info, protoErr, ErrorKindUpstreamHTTP)
 	}
-	payload, typedErr := readImageResponseBody(ctx, response, info)
+	payload, typedErr := readImageResponseBodyLimit(ctx, response, info, g.maxResponseBytes)
 	if typedErr != nil {
 		return nil, typedErr
 	}
@@ -725,6 +735,15 @@ func readImageResponseBody(
 	response *http.Response,
 	info runtimeErrorInfo,
 ) ([]byte, *Error) {
+	return readImageResponseBodyLimit(ctx, response, info, maxImageResponseBytes)
+}
+
+func readImageResponseBodyLimit(
+	ctx context.Context,
+	response *http.Response,
+	info runtimeErrorInfo,
+	limit int64,
+) ([]byte, *Error) {
 	if response.Body == nil {
 		return nil, info.err(
 			ErrorKindImageResponseInvalid,
@@ -732,14 +751,14 @@ func readImageResponseBody(
 			nil,
 		)
 	}
-	payload, err := io.ReadAll(io.LimitReader(response.Body, maxImageResponseBytes+1))
+	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		if isCanceled(ctx, err) || (ctx != nil && ctx.Err() != nil) {
 			return nil, canceledRequestError(info, ctxErrOrSelf(ctx, err))
 		}
 		return nil, info.err(ErrorKindUpstreamNetwork, "failed to read image response", err)
 	}
-	if int64(len(payload)) > maxImageResponseBytes {
+	if int64(len(payload)) > limit {
 		return nil, info.err(
 			ErrorKindImageResponseInvalid,
 			"Invalid image response: response body exceeds limit",

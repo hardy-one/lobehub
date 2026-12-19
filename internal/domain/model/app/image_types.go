@@ -97,6 +97,11 @@ type ImageParams struct {
 	ImageURL  *string  `json:"imageUrl,omitempty"`
 	ImageURLs []string `json:"imageUrls,omitempty"`
 
+	// NegativePrompt is a baseline defensive parameter (siliconcloud maps it
+	// to negative_prompt). It is not in the frozen RuntimeImageGenParams
+	// schema but is carried so providers that accept it can forward it.
+	NegativePrompt *string `json:"negativePrompt,omitempty"`
+
 	Width       *int     `json:"width,omitempty"`
 	Height      *int     `json:"height,omitempty"`
 	Size        *string  `json:"size,omitempty"`
@@ -172,16 +177,56 @@ type CreateImageResponse struct {
 	Layers     []ImageLayer `json:"layers,omitempty"`
 }
 
+// ImagePollingOptions bounds the provider-override async task polling loops
+// (bfl, hunyuan, qwen, zhipu). Zero values select the baseline defaults from
+// packages/model-runtime/src/utils/asyncifyPolling.ts.
+type ImagePollingOptions struct {
+	// InitialInterval is the delay before the first poll retry (default 500ms).
+	InitialInterval time.Duration
+	// MaxInterval caps the backoff interval (default 5s).
+	MaxInterval time.Duration
+	// BackoffMultiplier grows the interval after each pending poll (default 1.5).
+	BackoffMultiplier float64
+	// MaxConsecutiveFailures stops polling after this many consecutive query
+	// errors (default 3).
+	MaxConsecutiveFailures int
+	// MaxRetries caps total poll attempts; 0 keeps the baseline unlimited
+	// behavior (the caller context bounds the loop).
+	MaxRetries int
+}
+
+func (o ImagePollingOptions) withDefaults() ImagePollingOptions {
+	if o.InitialInterval <= 0 {
+		o.InitialInterval = 500 * time.Millisecond
+	}
+	if o.MaxInterval <= 0 {
+		o.MaxInterval = 5 * time.Second
+	}
+	if o.BackoffMultiplier <= 0 {
+		o.BackoffMultiplier = 1.5
+	}
+	if o.MaxConsecutiveFailures <= 0 {
+		o.MaxConsecutiveFailures = 3
+	}
+	return o
+}
+
 // ImageOptions wires the injectable dependencies of an ImageGenerator. It
 // mirrors Options from the chat runtime so both surfaces share registry,
 // credential, SSRF, HTTP, tracing, and logging configuration.
 type ImageOptions struct {
 	Registry           *providers.Registry
 	CredentialResolver model.CredentialResolver
-	Tracer             trace.Tracer
-	HTTPClient         *http.Client
-	SSRFClient         *ssrf.Client
-	SSRFConfig         *ssrf.Config
-	Logger             *slog.Logger
-	ReferenceLimits    ImageReferenceLimits
+	// ModelIDMapping mirrors the baseline channel-level modelIdMapping option
+	// used by resolveMappedModelId (utils/modelIdMapping.ts:1-6).
+	ModelIDMapping  map[string]string
+	Tracer          trace.Tracer
+	HTTPClient      *http.Client
+	SSRFClient      *ssrf.Client
+	SSRFConfig      *ssrf.Config
+	Logger          *slog.Logger
+	ReferenceLimits ImageReferenceLimits
+	Polling         ImagePollingOptions
+	// MaxResponseBytes caps one upstream image response body (default 64 MiB).
+	MaxResponseBytes int64
 }

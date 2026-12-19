@@ -1,12 +1,19 @@
-# workspace/store — Workspace + WorkspaceMember 持久化（L3-27）
+# workspace/store — Workspace / Member / Team / UserSettings / Invitation 持久化（L3-27 + L3-33）
 
 本目录是 `workspace` 限界上下文的 PostgreSQL 存储层，基于主线
-`9b42fe3fc5a0e6f09f4a85f378b53c15ace3ee9f` 实现粗粒度基础能力：
+`c95004a08d3`（既有能力由 L3-27 基于 `9b42fe3fc5a0e6f09f4a85f378b53c15ace3ee9f` 合入）实现粗粒度基础能力：
 
 - `WorkspaceStore`：`public.workspaces` 的创建、按 id/slug 读取、列表、更新、删除、主 owner
   转移，以及创建时同步写入的 owner membership、默认 team /team member。
 - `WorkspaceMemberStore`：`public.workspace_members` 的成员列表 / 查询、添加 / 重复 upsert / 复活、
   角色更新、profile/config 更新、移除、`deleted_at` 墓碑恢复 / 清理、活跃成员角色读取与权限边界。
+- `WorkspaceTeamStore`（L3-33）：`public.workspace_teams` / `public.workspace_team_members` 的
+  团队 CRUD、标识符唯一、成员添加 / 移除 / 角色、成员计数列表、workspace 作用域隔离与级联清理。
+- `WorkspaceUserSettingsStore`（L3-33）：`public.workspace_user_settings` 按
+  `(workspace_id, user_id)` 作用域的读取、默认值回落、upsert、基线语义的 read→merge→write
+  更新（含 JSONB 深层合并）、删除与 `joined_at` 查询。
+- `WorkspaceInvitationStore`（L3-33）：`public.workspace_invitations` 的邀请 / 分享链接创建、
+  token 查询、待处理列表、live 链接列表与计数、撤销、状态流转与接受时的状态变更。
 - `core/`：不接触 I/O 的纯规则（角色校验 / 归一化、slug 格式、默认 team identifier 推导）。
 
 未新增 proto、API、RPC、路由或数据库迁移；未修改 identity 现有权限表查询或既有页面。
@@ -109,6 +116,116 @@ func (s *WorkspaceMemberStore) PurgeRemovedMember(ctx, workspaceID, userID strin
 func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwnerID string) (*TransferOwnershipResult, error)
 ```
 
+L3-33 新增导出 API：
+
+```go
+// store/workspace_team_store.go
+type WorkspaceTeamStoreOptions struct {
+    UserID      string      // 调用者；读需活跃成员，写需活跃 Admin/Owner；Create 的默认 created_by
+    WorkspaceID *string     // 可选；非空时所有操作只允许该 workspace
+    Clock       func() time.Time
+}
+type WorkspaceTeamRecord struct {
+    ID, WorkspaceID, Name, Identifier string
+    Description, Avatar, CreatedBy    *string
+    CreatedAt, UpdatedAt              time.Time
+}
+type WorkspaceTeamWithMemberCount struct { WorkspaceTeamRecord; MemberCount int64 }
+type WorkspaceTeamMemberRecord struct {
+    ID, TeamID, WorkspaceID, UserID, Role string
+    CreatedAt                             time.Time
+}
+type CreateWorkspaceTeamInput struct {
+    ID, WorkspaceID, Name, Identifier string
+    Description, Avatar               *string
+    CreatedBy                         string   // 空则取 store UserID
+    MemberUserIDs                     []string // 仅保留活跃 workspace 成员
+}
+type WorkspaceTeamUpdate struct {
+    Avatar, Description Optional[*string]
+    Identifier, Name    Optional[string]
+}
+
+func NewWorkspaceTeamStore(db *sql.DB, opts WorkspaceTeamStoreOptions) *WorkspaceTeamStore
+func (s *WorkspaceTeamStore) List(ctx, workspaceID string) ([]WorkspaceTeamWithMemberCount, error)
+func (s *WorkspaceTeamStore) FindByID(ctx, workspaceID, teamID string) (*WorkspaceTeamRecord, error)
+func (s *WorkspaceTeamStore) FindByIDs(ctx, workspaceID string, teamIDs []string) ([]WorkspaceTeamRecord, error)
+func (s *WorkspaceTeamStore) IsIdentifierTaken(ctx, workspaceID, identifier, excludeTeamID string) (bool, error)
+func (s *WorkspaceTeamStore) Create(ctx, input CreateWorkspaceTeamInput) (*WorkspaceTeamRecord, error)
+func (s *WorkspaceTeamStore) Update(ctx, workspaceID, teamID string, patch WorkspaceTeamUpdate) (*WorkspaceTeamRecord, error)
+func (s *WorkspaceTeamStore) Delete(ctx, workspaceID, teamID string) (*WorkspaceTeamRecord, error)
+func (s *WorkspaceTeamStore) ListMembers(ctx, workspaceID, teamID string) ([]WorkspaceTeamMemberRecord, error)
+func (s *WorkspaceTeamStore) ListMemberUserIDs(ctx, workspaceID, teamID string) ([]string, error)
+func (s *WorkspaceTeamStore) GetMember(ctx, workspaceID, teamID, userID string) (*WorkspaceTeamMemberRecord, error)
+func (s *WorkspaceTeamStore) AddMembers(ctx, workspaceID, teamID string, userIDs []string) ([]string, error)
+func (s *WorkspaceTeamStore) RemoveMember(ctx, workspaceID, teamID, userID string) (bool, error)
+func (s *WorkspaceTeamStore) UpdateMemberRole(ctx, workspaceID, teamID, userID, role string) (int64, error)
+
+// store/workspace_user_settings_store.go
+type WorkspaceUserSettingsStoreOptions struct {
+    UserID      string      // 调用者；必须是 workspace 活跃成员
+    WorkspaceID *string
+    Clock       func() time.Time
+}
+type WorkspaceUserSettingsRecord struct {
+    ID, WorkspaceID, UserID string
+    Preference              map[string]any
+    CreatedAt, UpdatedAt    time.Time
+}
+
+func NewWorkspaceUserSettingsStore(db *sql.DB, opts WorkspaceUserSettingsStoreOptions) *WorkspaceUserSettingsStore
+func (s *WorkspaceUserSettingsStore) Get(ctx, workspaceID string) (*WorkspaceUserSettingsRecord, error)
+func (s *WorkspaceUserSettingsStore) GetPreference(ctx, workspaceID string) (map[string]any, error)
+func (s *WorkspaceUserSettingsStore) Upsert(ctx, workspaceID string, preference map[string]any) (*WorkspaceUserSettingsRecord, error)
+func (s *WorkspaceUserSettingsStore) UpdatePreference(ctx, workspaceID string, patch map[string]any) (*WorkspaceUserSettingsRecord, error)
+func (s *WorkspaceUserSettingsStore) Delete(ctx, workspaceID string) (bool, error)
+func (s *WorkspaceUserSettingsStore) GetJoinedAt(ctx, workspaceID string) (*time.Time, error)
+
+// store/workspace_invitation_store.go
+const InvitationStatusPending, InvitationStatusAccepted, InvitationStatusExpired, InvitationStatusRevoked
+const InvitationExpiryDays = 7
+const InvitationTokenLength = 32
+func IsInvitationStatus(status string) bool
+func IsInvitationTransitionStatus(status string) bool
+
+type WorkspaceInvitationStoreOptions struct {
+    UserID      string      // 调用者 / inviter_id；管理类操作需活跃 Admin/Owner
+    WorkspaceID *string
+    Clock       func() time.Time
+}
+type WorkspaceInvitationRecord struct {
+    ID, WorkspaceID, InviterID string
+    Email                      *string
+    Role, Token, Status        string
+    Reusable                   bool
+    ExpiresAt                  *time.Time
+    CreatedAt, UpdatedAt       time.Time
+}
+type CreateInvitationInput struct {
+    ID, WorkspaceID string
+    Email           *string
+    Role, Token     string
+    ExpiresAt       *time.Time // nil 默认 Clock + 7 天
+}
+type CreateLinkInvitationInput struct {
+    ID, WorkspaceID string
+    Role, Token     string
+    ExpiresAt       *time.Time // nil 表示永不过期（仅 reusable 允许）
+}
+
+func NewWorkspaceInvitationStore(db *sql.DB, opts WorkspaceInvitationStoreOptions) *WorkspaceInvitationStore
+func (s *WorkspaceInvitationStore) CreateInvitation(ctx, input CreateInvitationInput) (*WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) CreateLinkInvitation(ctx, input CreateLinkInvitationInput) (*WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) FindByToken(ctx, token string) (*WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) ListPendingInvitations(ctx, workspaceID string) ([]WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) ListLinkInvitations(ctx, workspaceID string) ([]WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) CountLinkInvitations(ctx, workspaceID string) (int64, error)
+func (s *WorkspaceInvitationStore) RevokeLinkInvitation(ctx, workspaceID, id string) (bool, error)
+func (s *WorkspaceInvitationStore) RevokeInvitation(ctx, workspaceID, id string) (*WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) UpdateInvitationStatus(ctx, workspaceID, id, status string) (*WorkspaceInvitationRecord, error)
+func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*WorkspaceInvitationRecord, error)
+```
+
 `Optional[T]` 与 `knowledge/store`、`identity/store` 的 patch 约定一致：`SetOptional(v)` 写入值，
 `ClearOptional[*string]()` 显式写 SQL NULL，未设置字段不进入 `UPDATE`。所有 store 构造后不可变，
 可并发使用；按请求构造，避免 `UserID`/`WorkspaceID` 跨请求泄漏。
@@ -121,11 +238,13 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workspaces`             | `db/schema.sql:6068-6081`（`slug varchar(100)`、`name varchar(255)`、`description`、`avatar`、`primary_owner_id`、`settings jsonb`、`frozen*`）；`workspaces_pkey` `:8445-8449`；`workspaces_slug_idx` `:16952-16955` | `packages/database/src/schemas/workspace.ts:22-52`；`WorkspaceModel` `packages/database/src/models/workspace.ts:101-401`（create `110-155`、delete `157-169`、find `171-186`、owned/list/count `188-233`、update `235-243`、transfer `289-348`）                                                    |
 | `workspace_members`      | `db/schema.sql:6006-6016`（`role`、`joined_at`、`updated_at`、`deleted_at`、`title`、`responsibilities`、`config jsonb`）；复合 PK `:8408-8409`；活跃 owner 唯一部分索引 `:16878`；FK `:23938,23946`                  | `packages/database/src/schemas/workspace.ts:58-95`；`WorkspaceMemberModel` `packages/database/src/models/workspaceMember.ts:45-622`（add/get/roles/nicknames/list `56-156`、restore/purge/search `236-344`、remove `346-419`、role/profile `421-490`）；活跃角色 helper `models/workspace.ts:20-73` |
-| `workspace_teams`        | `db/schema.sql:6037-6047`；`workspace_teams_workspace_identifier_unique` `:16927`；FK `:23978,23986`                                                                                                                  | `packages/database/src/schemas/workspace.ts:229-256`；创建种子 `models/workspace.ts:136-151`；`deriveTeamIdentifier` `models/workspaceTeam.ts:21-42`                                                                                                                                                |
-| `workspace_team_members` | `db/schema.sql:6023-6030`；复合 FK `workspace_team_members_team_workspace_fk` `:23953-23954`；`workspace_team_members_team_user_unique` `:16892`                                                                      | `packages/database/src/schemas/workspace.ts:268-295`；成员移除级联 `models/workspaceMember.ts:399-406`                                                                                                                                                                                              |
+| `workspace_teams`        | `db/schema.sql:6037-6047`；`workspace_teams_pkey` `:8429-8433`；`workspace_teams_id_workspace_unique` `:8421-8425`；`workspace_teams_workspace_identifier_unique` `:16924-16927`；FK `created_by`→`users` `SET NULL` `:23974-23978`、`workspace_id` `CASCADE` `:23982-23986` | `packages/database/src/schemas/workspace.ts:229-257`；创建种子 `models/workspace.ts:136-151`；`deriveTeamIdentifier` `models/workspaceTeam.ts:21-42`；`WorkspaceTeamModel` `models/workspaceTeam.ts:48-269`                                                                                          |
+| `workspace_team_members` | `db/schema.sql:6023-6030`；`workspace_team_members_pkey` `:8413-8417`；复合 FK `workspace_team_members_team_workspace_fk` `:23950-23954`；`user_id` FK `:23958-23962`；`workspace_id` FK `:23966-23970`；`workspace_team_members_team_user_unique` `:16889-16892` | `packages/database/src/schemas/workspace.ts:268-297`；`WorkspaceTeamModel` 成员方法 `models/workspaceTeam.ts:204-269`；成员移除级联 `models/workspaceMember.ts:399-406`                                                                                                                         |
+| `workspace_user_settings` | `db/schema.sql:6054-6061`（`id uuid default gen_random_uuid()`、`preference jsonb NOT NULL DEFAULT '{}'`）；`workspace_user_settings_pkey` `:8437-8441`；`workspace_user_settings_workspace_id_user_id_unique` `:16938-16941`；FK `user_id`/`workspace_id` `CASCADE` `:23990-24002` | `packages/database/src/schemas/workspace.ts:186-216`；`WorkspaceUserSettingsModel` `models/workspaceUserSettings.ts:108-300`（`get` `125`、`getPreference` `139`、`updatePreference` `156`、`getJoinedAt` `204`、`mutatePreference` `269`）；`mergePreferencePatch` `:20-80`；通知合并 `packages/utils/src/mergeNotificationSettings.ts:12-109` |
+| `workspace_invitations`  | `db/schema.sql:5986-5999`（`reusable boolean DEFAULT false`、`expires_at timestamptz`、`status DEFAULT 'pending'`）；`workspace_invitations_pkey` `:8389-8393`；`workspace_invitations_token_unique` `:8397-8401`；`workspace_invitations_expiry_required` CHECK `:5998`；索引 `:16847-16871`；FK `inviter_id`/`workspace_id` `CASCADE` `:23918-23930` | `packages/database/src/schemas/workspace.ts:99-137`；`WorkspaceMemberModel` 邀请方法 `models/workspaceMember.ts:493-621`（create `495`、findByToken `513`、listPending `520`、listLink `536`、countLink `549`、createLink `568`、revokeLink `593`、revoke `609`、updateStatus `616`）；`INVITATION_EXPIRY_DAYS = 7` `packages/const/src/workspace.ts:10` |
 | `users`                  | `db/schema.sql:5569-5597`（`users_pkey` `:8253-8257`）                                                                                                                                                                | `packages/database/src/schemas/user.ts:8-64`；`workspaces.primary_owner_id`/`workspace_members.user_id` FK                                                                                                                                                                                          |
 | slug 规则                | 数据库仅约束 `varchar(100)`；API 合约 `packages/const/src/workspace.ts:20-33` 定义 3–32 位、`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`                                                                                         | `packages/business-server/src/lambda-routers/workspace.ts:34-40,64-73`                                                                                                                                                                                                                              |
-| id 生成                  | schema 默认 `createNanoId(16)`；team/workspace 均为未加前缀的 16 位字母数字                                                                                                                                           | `packages/database/src/utils/idGenerator.ts:5-6`；`WorkspaceModel.create` 未传 id；team/team member 同理由 schema 默认生成                                                                                                                                                                          |
+| id 生成                  | schema 默认 `createNanoId(16)`；workspace/team/invitation 均生成未加前缀的 16 位字母数字；`workspace_user_settings.id` / `workspace_team_members.id` 为 `uuid DEFAULT gen_random_uuid()`；邀请 token 为 32 位 NanoID | `packages/database/src/utils/idGenerator.ts:5-6`；`WorkspaceModel.create` 未传 id；team/invitation 同理由 schema 默认生成；token `workspaceMember.ts:502,581`                                                                                                                                      |
 | nickname                 | `NULLIF(trim(config ->> 'nickname'), '')`                                                                                                                                                                             | `packages/database/src/utils/workspaceMemberNickname.ts:10-11`；`WorkspaceMemberModel.getNicknames` `:114-132`                                                                                                                                                                                      |
 
 与元数据表相关的**关键事实**：
@@ -138,6 +257,18 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
   同一 name 可重复，只有 team 的 `(workspace_id, identifier)` 在单 workspace 内唯一。
 - `workspace_members_unique_active_owner_idx` 仅允许每个 workspace 一条活跃 `role='owner'`；
   `primary_owner_id` 才是唯一 Owner 的归属锚点，未收敛的旧 `owner` 标签按 Admin 处理。
+- `workspace_teams` 的 `identifier` 仅在单 workspace 内唯一（`(workspace_id, identifier)`），
+  `(id, workspace_id)` 唯一供 `workspace_team_members` 的复合 FK 使用；`created_by` 指向 `users`
+  且 `ON DELETE SET NULL`。`workspace_team_members` 的 `(team_id, workspace_id)` 复合 FK 钉住
+  成员的 workspace 必须等于 team 的 workspace，删除 team 或 workspace 级联删除团队关系；
+  `(team_id, user_id)` 唯一。
+- `workspace_user_settings` 业务唯一性是 `(workspace_id, user_id)` 唯一索引（不是复合主键），
+  `preference` 为 `NOT NULL DEFAULT '{}'` 的整个 JSONB 偏好包；FK 分别级联到 `workspaces` 与
+  `users`，**不**依赖 `workspace_members` 行，因此成员离开后旧偏好仍在，由成员校验在读路径拦截。
+- `workspace_invitations` 的 `token` 全局唯一；普通邀请 `reusable=false` 且必须有 `expires_at`
+  （CHECK `workspace_invitations_expiry_required`），分享链接 `reusable=true` 允许
+  `expires_at IS NULL` 表示永不过期；`status` 默认 `'pending'`，接受过的普通邀请为
+  `'accepted'`，链接接受后保持 `'pending'`。
 
 ## 3. Scope、归属与权限语义
 
@@ -194,7 +325,79 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
 - 活跃成员 / 角色查询使用 inner join `workspaces`，避免孤儿 membership 泄漏；`GetNicknames` 使用
   与基线相同的 `NULLIF(trim(config ->> 'nickname'), '')` 语义，空 / 空白昵称不出现在 map。
 
-### 3.3 与基线模型的刻意差异 / 边界
+### 3.3 `WorkspaceTeamStore`
+
+- 读操作（`List`/`FindByID`/`FindByIDs`/`IsIdentifierTaken`/`ListMembers`/`ListMemberUserIDs`/
+  `GetMember`）要求 `UserID` 是目标 workspace 的活跃成员；写操作（`Create`/`Update`/`Delete`/
+  `AddMembers`/`RemoveMember`/`UpdateMemberRole`）要求活跃 Admin 或 Owner，未成员 / 越权返回
+  `ErrPermissionDenied`。
+- 所有方法先经 `WorkspaceID` pin 解析：pin 非空时显式传入其他 workspace 返回
+  `ErrScopeMismatch`，传空串则使用 pin；未 pin 且 workspace id 为空返回 `ErrInvalidInput`。
+- `List` 与基线一致返回每个团队及成员计数，按 `name ASC`；追加 `id ASC` 作为同名的确定性
+  tie-break。`FindByIDs` 去重并按 `id ASC` 返回；`ListMembers` 按 `created_at ASC`，追加
+  `user_id ASC` tie-break。跨 workspace 的 team id 在 `FindByID`/`Update`/`Delete`/
+  `GetMember` 返回 `(nil, nil)`，在 `ListMembers`/`AddMembers`/`RemoveMember`/`UpdateMemberRole`
+  返回空结果 / 0 行，不泄漏存在性。
+- `Create` 在一个事务内插入团队并批量加入 `MemberUserIDs`：先对 `workspace_members` 活跃行
+  加 `FOR SHARE` 锁，过滤空值 / 重复 / 非活跃 / 非成员（与基线 `lockActiveMemberIds` 一致），再
+  `ON CONFLICT (team_id, user_id) DO NOTHING` 插入，role 默认 `'member'`。`CreatedBy` 为空时
+  取 store `UserID`；若显式 `CreatedBy` 指向不存在的 user，FK 映射为 `ErrReferenceViolation`。
+- `Update` 为部分更新并始终刷新 `updated_at`（基线 `update` 同样写 `updatedAt`）；`Description`/
+  `Avatar` 支持 `ClearOptional[*string]()` 写 SQL NULL。`Delete` 返回被删除行并由
+  `workspace_team_members_team_workspace_fk` 级联清理团队关系；workspace 删除级联团队与成员。
+- `AddMembers` 保持输入顺序返回“本次新插入”的 user id（幂等）；先验证 team 属于该 workspace，
+  再锁活跃成员。`RemoveMember` 返回是否真的删除了行。`UpdateMemberRole` 是 native 扩展：基线
+  schema 预留 `role` 列但无写 API（默认均为 `'member'`），本层接受可分配的
+  `admin`/`member`/`viewer`（非法返回 `ErrInvalidRole`）并返回影响行数。
+
+### 3.4 `WorkspaceUserSettingsStore`
+
+- 作用域固定为 store 的 `UserID` + 目标 `WorkspaceID` 的 `(workspace_id, user_id)` 对，查询永不带
+  其他用户 / 其他 workspace 的行。除 `GetJoinedAt` 外，所有读写都要求调用者是该 workspace 的
+  活跃成员（与 schema 注释的“离开后孤儿行由成员守卫拦截”一致）；`GetJoinedAt` 只读自身活跃
+  membership，非成员 / 已移除 / 其他 workspace 返回 `(nil, nil)`。
+- `Get` 在无行或已删除时返回 `(nil, nil)`；`GetPreference` 对齐基线 `row?.preference ?? {}`，
+  miss / JSON null / 非对象值统一回落为非 nil 空 map `{}`。`Upsert` 整包替换（`nil` 写 `{}`），
+  创建时 `created_at = updated_at = Clock`，冲突更新只改 `preference` 与 `updated_at`，保留
+  `created_at`。
+- `UpdatePreference` 复刻基线 `mutatePreference` 的事务语义：先
+  `INSERT ... ON CONFLICT DO NOTHING` 懒建行，再 `SELECT ... FOR UPDATE` 锁行，读→合并→写，
+  因此首次并发写不会互相覆盖。合并规则与 `mergePreferencePatch` 一致：顶层 key 替换；
+  `agentDeviceOverrides`、`agentModelOverrides`、`agentModeOverrides`、
+  `sidebarAgentVisibilityOverrides`、`sidebarGroupAssignments`、`sidebarPinnedOverrides` 深一层合并；
+  `notification` 按 channel / `items[category]` / `im.platforms[platform]` 逐层合并（对齐
+  `mergeNotificationSettings`）；显式 `nil` 值按 JSON null 写入。
+- `Delete` 硬删调用者自己的偏好行，返回是否删除了行；workspace / user 删除均由 FK
+  `ON DELETE CASCADE` 清理。`GetJoinedAt` 返回 `workspace_members.joined_at`。
+
+### 3.5 `WorkspaceInvitationStore`
+
+- 管理类操作（`CreateInvitation`/`CreateLinkInvitation`/`ListPendingInvitations`/
+  `ListLinkInvitations`/`CountLinkInvitations`/`RevokeLinkInvitation`/`RevokeInvitation`/
+  `UpdateInvitationStatus`）要求 `UserID` 是目标 workspace 的活跃 Admin 或 Owner（对齐基线
+  `wsCompatAdminProcedure`）。`FindByToken` 与 `AcceptInvitation` 不要求成员身份（受邀人尚未加入），
+  但 `token` 是全局 secret：未 pin 时按 token 全局查找，pin 非空时其他 workspace 的 token 返回
+  `(nil, nil)`。
+- `CreateInvitation` 写 `reusable=false`、`status='pending'`、`inviter_id=UserID`，role 默认
+  `'member'`（仅允许 `admin`/`member`/`viewer`），`expires_at` 默认 `Clock + 7*24h`
+  （`INVITATION_EXPIRY_DAYS = 7`），生成 16 位 id 与 32 位 token。`CreateLinkInvitation` 写
+  `reusable=true`、`email=NULL`，`ExpiresAt == nil` 表示永不过期（满足
+  `workspace_invitations_expiry_required`）。`ID`/`Token` 为可选 native 扩展字段，用于确定性
+  调用与冲突测试；留空时按 schema 默认生成。
+- `ListPendingInvitations` 仅返回 `status='pending' AND reusable=false` 的单次邀请（按
+  `created_at ASC, id ASC`）；`ListLinkInvitations` / `CountLinkInvitations` 只认
+  `reusable=true AND status='pending' AND (expires_at IS NULL OR expires_at > Clock)`，列表按
+  `created_at DESC, id ASC`。`RevokeLinkInvitation` 只撤销本 workspace 的 pending reusable 链接
+  并刷新 `updated_at`，返回是否命中；`RevokeInvitation` 按 workspace 作用域把任意邀请置为
+  `revoked`；`UpdateInvitationStatus` 仅接受 `accepted`/`expired`/`revoked`。后两者与基线
+  `revokeInvitation`/`updateInvitationStatus` 一致，只改 `status` 不改 `updated_at`。
+- `AcceptInvitation` 在事务中按 token 锁定行：`status != 'pending'` 返回
+  `ErrInvitationNotPending`（覆盖重复接受、已撤销、已过期状态）；`expires_at != nil && now >=
+  expires_at` 返回 `ErrInvitationExpired`（与 SQL 的 `expires_at > now` 严格边界一致）；
+  单次邀请原子置为 `accepted`，可复用链接保持 `pending` 并可被多次接受；未知 token 返回
+  `(nil, nil)`。失败路径不改变状态。加入成员、审计日志与邮件发送不在 store 内，见 §6。
+
+### 3.6 与基线模型的刻意差异 / 边界
 
 1. **Store 级权限**：基线 `WorkspaceMemberModel`/`WorkspaceModel.update` 本身不做调用者角色
    检查，权限由 cloud router middleware 完成；本 store 在数据层前移了活跃成员 / Admin/Owner 与
@@ -231,6 +434,27 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
 8. **结果顺序**：`ListMembers` 按 `user_id ASC` 提供确定性顺序（基线未规定）；`ListUserWorkspaces`
    保留 `updated_at DESC`；`ListOwnedWorkspaceIDs` 按 `created_at ASC, id ASC`。基线未规定排序处
    只增加确定 tie-break，不改变过滤集合。
+9. **Team / Settings / Invitation 权限前移**：基线 `WorkspaceTeamModel`、
+   `WorkspaceUserSettingsModel` 与邀请方法本身不做角色或成员检查（由 cloud router 负责）；本层
+   store 统一在数据层前移活跃成员 / Admin-Owner 守卫，防止绕过 API 直接越权。基线
+   `revokeInvitation(id)` / `updateInvitationStatus(id, status)` 不限定 workspace，本层改为按
+   workspace 作用域更新并返回更新后的行（`(nil, nil)` 表示不存在或不在该 workspace）。
+10. **Invitation 接受语义**：基线 `WorkspaceMemberModel` 只提供状态写方法，没有接受流程；本层
+    `AcceptInvitation` 把 schema 注释的“单次邀请接受后 `accepted`、分享链接保持 `pending`”与
+    过期边界固化为单个事务。`CreateInvitation` 使用 crypto/rand 的 `kernel.NewNanoID(32)` 生成
+    token（基线普通邀请用非安全 `nanoid(32)`、链接用安全 `secureNanoid(32)`）；`expiresAt` 用
+    精确 `+7*24h` 而非 JS `setDate(getDate()+7)` 的本地日历日。基线 `revokeInvitation` /
+    `updateInvitationStatus` / 接受状态写均不改 `updated_at`；本层保持该行为，仅
+    `RevokeLinkInvitation` 写 `updated_at`（与基线一致）。
+11. **UserSettings 合并与默认值**：`UpdatePreference` 逐层复刻基线合并（顶层替换、override map
+    深一层、notification 逐 channel/category/platform 合并），但 Go 的 `map[string]any` 无
+    JS `undefined`，因此“key 不存在”与“显式 nil（JSON null）”由调用方区分；`GetPreference` 对
+    非对象 JSON（数组 / 标量 / null）统一返回 `{}`，基线在运行时会原样返回非对象值（TS 类型
+    假定 object）。`Delete` 是 native 扩展（基线仅靠 FK 级联）。
+12. **Team native 扩展**：`CreateWorkspaceTeamInput.ID`、`GetMember`、`UpdateMemberRole` 为
+    native 扩展；基线 `WorkspaceTeamModel` 的 `create` 始终由 schema 默认生成 id，且没有成员
+    角色写方法（schema 预留 `role` 列，默认 `'member'`）。团队标识符的 `varchar(16)` / 团队名
+    `varchar(255)` 长度约束由数据库报错映射为 `ErrInvalidInput`，本层不额外强制大写或格式。
 
 ## 4. 错误语义
 
@@ -241,13 +465,22 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
   - `ErrConflict` → `ErrSlugConflict`（`workspaces_slug_idx`）、`ErrWorkspaceIDConflict`
     （`workspaces_pkey`）、`ErrActiveOwnerConflict`（`workspace_members_unique_active_owner_idx`）、
     `ErrMemberConflict`（`workspace_members_workspace_id_user_id_pk`）、
-    `ErrTeamIdentifierConflict`（`workspace_teams_workspace_identifier_unique`）。
+    `ErrTeamIdentifierConflict`（`workspace_teams_workspace_identifier_unique`）、
+    `ErrTeamIDConflict`（`workspace_teams_pkey`、`workspace_teams_id_workspace_unique`）、
+    `ErrTeamMemberConflict`（`workspace_team_members_pkey`、
+    `workspace_team_members_team_user_unique`）、`ErrInvitationIDConflict`
+    （`workspace_invitations_pkey`）、`ErrInvitationTokenConflict`
+    （`workspace_invitations_token_unique`）、`ErrUserSettingsIDConflict`
+    （`workspace_user_settings_pkey`）、`ErrUserSettingsConflict`
+    （`workspace_user_settings_workspace_id_user_id_unique`）。
   - `ErrReferenceViolation`（SQLSTATE `23503`，如缺失 user/workspace FK）。
-  - `ErrInvalidInput`（`23502`/`23514`/`22001` 等数据形状 / 长度 / 类型错误）。
+  - `ErrInvalidInput`（`23502`/`23514`/`22001` 等数据形状 / 长度 / 类型错误，含
+    `workspace_invitations_expiry_required` CHECK）。
   - `ErrDatabase`（其他数据库错误；`SQLState` 仍保留在 typed error 字段中）。
 - 业务哨兵：`ErrNilDB`、`ErrInvalidInput`、`ErrNotFound`、`ErrPermissionDenied`、
   `ErrScopeMismatch`、`ErrInvalidRole`、`ErrSamePrimaryOwner`、`ErrTargetNotMember`、
-  `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotBeDemoted`。
+  `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotBeDemoted`、
+  `ErrInvitationNotPending`、`ErrInvitationExpired`、`ErrInvalidInvitationStatus`。
 - `context.Canceled` / `context.DeadlineExceeded` 以 `%w` 原样传播（`errors.Is(err, context.Canceled)`
   为 true），不会伪装成 not-found 或 database failure。`nil *sql.DB`（或 nil store）在全部
   导出操作返回 `ErrNilDB`。
@@ -287,9 +520,45 @@ func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwn
   - `TestWorkspaceMemberStoreScopePermissionAndNormalization`：store `WorkspaceID` 隔离、
     跨 workspace 读 / 写拒绝、member/outsider 权限边界、legacy owner label→admin 归一化与
     HasOwner/HasAdmin 判定。
+- `workspace_team_store_test.go`（L3-33）
+  - `TestWorkspaceTeamStoreCreateListFindAndScope`：默认 / 显式字段与 NULL 映射、初始成员过滤
+    （只留活跃成员、去重）、成员计数列表与排序、按 id/ids 查询、identifier 查重 / 排除、
+    跨 workspace 隔离与 `WorkspaceID` pin 的 `ErrScopeMismatch`。
+  - `TestWorkspaceTeamStoreUpdateDeleteCleanupAndConstraints`：部分更新 / 清 NULL / 空 patch
+    刷新 `updated_at`、缺失与跨 workspace no-op、重名与重复 id / 超长字段 / 缺失 creator 的约束
+    映射、删除 team 级联 team members、creator user 删除置空 `created_by`、workspace 删除级联。
+  - `TestWorkspaceTeamStoreMembersPermissionsAndCleanup`：member/viewer/outsider 读权限与写拒绝、
+    admin 幂等添加成员（忽略非成员 / 跨 workspace）、成员角色更新、移除成员、workspace 成员
+    移除时清理全部 team memberships。
+  - `TestWorkspaceTeamStoreNilDBAndCanceledContext`：全部导出方法 nil DB 哨兵、context cancel
+    传播、未 pin 空 workspace 的 `ErrInvalidInput`。
+- `workspace_user_settings_store_test.go`（L3-33）
+  - `TestWorkspaceUserSettingsStoreReadUpsertDefaultsAndScope`：缺行默认值、upsert 往返 /
+    整包替换、schema 默认 `'{}'`、JSON null / 数组 / 标量 / 空对象的 JSONB 映射、user+workspace
+    双向隔离、删除只影响自身行、非成员权限拒绝、`GetJoinedAt` 与移除成员、workspace 删除级联、
+    `WorkspaceID` pin。
+  - `TestWorkspaceUserSettingsStoreUpdatePreferenceMerge`：懒建行、六个 override map 的一层深合并、
+    notification 的 channel / items category / im platform 逐层合并、顶层替换与显式 null、
+    空 patch 刷新 `updated_at`、两个 store 串行与 6 个并发 `UpdatePreference` 不丢 key。
+  - `TestWorkspaceUserSettingsStoreNilDBAndCanceledContext`：nil DB、context cancel、未 pin 空
+    workspace。
+- `workspace_invitation_store_test.go`（L3-33）
+  - `TestWorkspaceInvitationStoreCreateAndFind`：默认 invite 字段（16 位 id、32 位 token、
+    7 天过期）、显式字段、token / id 唯一冲突与角色校验、manager 权限、token 查询（全局 /
+    pin 隔离）、admin 创建。
+  - `TestWorkspaceInvitationStoreLinkLifecycle`：永不过期 / 带过期链接创建、live 列表排序与计数、
+    过期与边界（`expires_at == now`）排除、跨 workspace / 单次邀请隔离、撤销链接（作用域 / 幂等 /
+    `updated_at` 刷新）、pending 单次邀请列表排序与过滤、非 manager 权限、workspace 删除级联。
+  - `TestWorkspaceInvitationStoreStatusTransitionsAndAccept`：`UpdateInvitationStatus` 合法状态 /
+    非法状态 / 缺失 / 跨 workspace、`RevokeInvitation` 作用域与幂等、单次邀请首次接受与重复接受
+    `ErrInvitationNotPending`、reusable 链接多次接受保持 pending、过期边界 `ErrInvitationExpired`
+    （单次与链接、`expires_at == now`）、已撤销 / 已过期状态接受拒绝、pin 跨 workspace 不泄漏。
+  - `TestWorkspaceInvitationStoreNilDBAndCanceledContext`：全部导出方法 nil DB、context cancel、
+    未 pin 空 workspace、pin 冲突、`workspace_invitations_expiry_required` 真实 CHECK 23514。
 - `errors_internal_test.go`：SQLSTATE / 约束名到 typed error 与哨兵的映射（无需 DB），及错误
   消息不包含驱动值 / SQL。
-- `fixtures_test.go`：表清理、user seed、固定 clock、membership/row 计数 helper。
+- `fixtures_test.go`：表清理（含 settings / invitations）、user seed、直接 workspace/member
+  seed、固定 clock、membership/row 计数 helper。
 
 运行门禁（真实 PG，串行）：
 
@@ -302,15 +571,28 @@ CGO_ENABLED=0 go build ./...
 make gen-check
 ```
 
+若并发压力下出现 `SQLSTATE 53200`（out of memory，测试库连接竞争常见），使用上面的
+`go test -p 1 -count=1` 串行复跑确认。
+
 ## 6. 未覆盖 / 后续任务
 
-- proto/ConnectRPC/tRPC/OpenAPI handler、鉴权中间件与 API 路由（不在 L3-27 范围）。
-- 团队完整模型（`workspaceTeam` list/find/create/update/delete/members）与邀请 / 分享链接、
-  workspace audit log、workspace user settings、ownership 转移后的跨域资源处理。
-- `searchAssignableMembers` 的 users + `messengerAccountLinks` 目录搜索；`listRemovedMembers` 的
-  users join + `workspace_audit_logs` 归因（audit 域依赖）。
+- proto/ConnectRPC/tRPC/OpenAPI handler、鉴权中间件与 API 路由接线（不在 store 任务范围；
+  L3-33 未新增 proto/RPC）。
+- **邀请跨域编排缺口**：`AcceptInvitation` 只做邀请行的状态流转（单次→`accepted`、链接保持
+  `pending`）；邀请接受时实际调用 `WorkspaceMemberStore.AddMember` 加入 workspace、写入
+  `workspace_audit_logs`（`member.joined` / `invitation.revoked` 等）、发送/重发邀请邮件、
+  通知与限流均在 app/wiring 层实现。`listPendingInvitations` 的邀请人展示、链接接受次数统计
+  （`countJoinsByInvitation` 依赖 audit log）同样未在 store 内实现。
+- **UserSettings 缺口**：基线中的便捷写 helper（`setWorktreeModeDir`、
+  `setHeteroPlanModeDir`、`setHeteroPermissionModeDir`、`initializeSidebar`）未单独暴露，调用方可
+  通过 `UpdatePreference` 传入已合并的键值实现；settings 页面 / 读取缓存接线不在本层。
+- **Team 缺口**：团队仍无 proto/API/路由；`workspace_team_members.role` 的权限语义尚未在
+  其他域消费（schema 注释仍为预留列）；团队 / 成员操作未写审计日志。
+- `workspace_audit_log` 模型、`searchAssignableMembers` 的 users + `messengerAccountLinks` 目录
+  搜索、`listRemovedMembers` 的 users join + audit log 归因（audit 域依赖）未实现。
 - `removeMember` 的跨域设备 / 权限 grant/project member/task assignee 清理，及 workspace 删除的
   pending agent-transfer 守卫；由 app/wiring 或后续领域任务编排。
 - `WorkspaceStore` 的 `workspace.settings` 完整写操作（`updateSettings`、API-key/connector
   member policy、`downgradeToFree`、`setGracePeriod`）；本层已完整读映射 `settings` 并在创建时
   支持可选初始 JSON。
+- ownership 转移后的跨域资源处理（订阅 / 支付 / 资源归属）不在 store 范围。

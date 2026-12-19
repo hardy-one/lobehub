@@ -41,6 +41,19 @@ var (
 	ErrMemberConflict = errors.New("workspace/store: workspace member already exists")
 	// ErrTeamIdentifierConflict matches workspace_teams_workspace_identifier_unique.
 	ErrTeamIdentifierConflict = errors.New("workspace/store: team identifier already exists")
+	// ErrTeamIDConflict matches a duplicate workspace_teams primary key or
+	// (id, workspace_id) pair.
+	ErrTeamIDConflict = errors.New("workspace/store: workspace team id already exists")
+	// ErrTeamMemberConflict matches a duplicate workspace_team_members row.
+	ErrTeamMemberConflict = errors.New("workspace/store: workspace team member already exists")
+	// ErrInvitationIDConflict matches a duplicate workspace_invitations primary key.
+	ErrInvitationIDConflict = errors.New("workspace/store: workspace invitation id already exists")
+	// ErrInvitationTokenConflict matches workspace_invitations_token_unique.
+	ErrInvitationTokenConflict = errors.New("workspace/store: workspace invitation token already exists")
+	// ErrUserSettingsIDConflict matches a duplicate workspace_user_settings id.
+	ErrUserSettingsIDConflict = errors.New("workspace/store: workspace user settings id already exists")
+	// ErrUserSettingsConflict matches workspace_user_settings_workspace_id_user_id_unique.
+	ErrUserSettingsConflict = errors.New("workspace/store: workspace user settings already exist")
 	// ErrReferenceViolation matches foreign-key violations.
 	ErrReferenceViolation = errors.New("workspace/store: missing reference")
 	// ErrDatabase matches unclassified database errors.
@@ -71,6 +84,15 @@ var (
 	// ErrOwnerCannotBeDemoted is returned when a role update targets the
 	// primary owner.
 	ErrOwnerCannotBeDemoted = errors.New("workspace/store: primary owner role changes only through ownership transfer")
+	// ErrInvitationNotPending is returned when accepting an invitation whose
+	// status is no longer pending.
+	ErrInvitationNotPending = errors.New("workspace/store: workspace invitation is not pending")
+	// ErrInvitationExpired is returned when accepting an invitation past its
+	// expires_at instant.
+	ErrInvitationExpired = errors.New("workspace/store: workspace invitation has expired")
+	// ErrInvalidInvitationStatus is returned for unsupported invitation status
+	// transitions.
+	ErrInvalidInvitationStatus = errors.New("workspace/store: invalid workspace invitation status")
 )
 
 // Error is the typed error returned by store operations. Error() includes the
@@ -192,6 +214,18 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrActiveOwnerConflict)
 	case "workspace_teams_workspace_identifier_unique":
 		sentinels = append(sentinels, ErrTeamIdentifierConflict)
+	case "workspace_teams_pkey", "workspace_teams_id_workspace_unique":
+		sentinels = append(sentinels, ErrTeamIDConflict)
+	case "workspace_team_members_pkey", "workspace_team_members_team_user_unique":
+		sentinels = append(sentinels, ErrTeamMemberConflict)
+	case "workspace_invitations_pkey":
+		sentinels = append(sentinels, ErrInvitationIDConflict)
+	case "workspace_invitations_token_unique":
+		sentinels = append(sentinels, ErrInvitationTokenConflict)
+	case "workspace_user_settings_pkey":
+		sentinels = append(sentinels, ErrUserSettingsIDConflict)
+	case "workspace_user_settings_workspace_id_user_id_unique":
+		sentinels = append(sentinels, ErrUserSettingsConflict)
 	}
 	return sentinels
 }

@@ -2,10 +2,11 @@
 // context. It implements scoped document reads and writes, depth-capped parent
 // chain walks, and supplementary slug/source/file lookups aligned with the
 // baseline Drizzle DocumentModel, plus the knowledge base read queries
-// (findById, query, countFileUsage, hasForeignLinkedRows, findExclusiveFileIds)
-// aligned with the baseline KnowledgeBaseModel.
+// aligned with the baseline KnowledgeBaseModel, and the read-only FileStore
+// (FindByID / FindByIDs) plus the ordinary FileStoreAttachmentLookup adapter
+// for core.AttachmentFileLookup aligned with the baseline FileModel.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
-// knowledge base writes/permissions, attachment parsing, files, RAG and APIs
-// are outside this package.
+// knowledge base writes/permissions, file writes/uploads, S3 signing, document
+// parsers, agentShare file access scope, RAG and APIs are outside this package.
 package store

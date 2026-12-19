@@ -1,23 +1,29 @@
 # conversation — conversation 限界上下文
 
-当前交付 L3-32：`ConversationService` Topic ConnectRPC API（粗粒度能力），基于主线
-`c95004a08d3cca220a94592aebab859fd84fc223`；底层存储为 L3-31 合入的 `TopicStore`
-真实 PostgreSQL 持久化。详细 API/RPC 映射、错误码、测试矩阵与缺口见
-[`api/README.md`](./api/README.md)；store 的 schema/基线 file:line、作用域/错误语义、
-测试矩阵与缺口见 [`store/README.md`](./store/README.md)。
+当前交付：L3-32 `ConversationService` Topic ConnectRPC API（粗粒度）与 L3
+conversation Message（真实 PG `MessageStore` + `MessageService` + ConnectRPC API，粗粒度），
+基于主线 `a3f7da6488d`（已含 Topic store/API 与 Workspace/Identity/Knowledge 批次集成）。
+详细 API/RPC 映射、错误码、测试矩阵与缺口见 [`api/README.md`](./api/README.md)；store 的
+schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
+[`store/README.md`](./store/README.md)。
 
 ## 当前结构
 
 - `core/`：无 I/O 纯规则（`TopicStatus` / `TopicVisibility` 校验、`TopicQuerySortBy`
-  归一化、`MergeTopicMetadata`）。
-- `store/`：`public.topics` 的 PostgreSQL 存储（`TopicStore`），实现创建 / 批量创建、
-  读取、更新、`UpdateMetadata`、`MarkRead`、列表 Query（排序 / 分页 / 过滤）、硬删 /
-  批量删除 / deleteAll、软删（含按 session/group/all）、restore、findTrashedByIds、
-  purge，以及真实 PG 集成测试。
-- `api/`：`ConversationService` 21 个 Topic unary RPC handler（`TopicHandler`），从
-  `kernel.ActorContext` 取 actor 并构造 per-request scoped `TopicStore`，含 proto 映射、
+  归一化、`MergeTopicMetadata`；Message 角色校验、`SanitizeNullBytes`、
+  `PrepareCreateMessageUsage`、`MergeMessageMetadata`、`MergeMessageMetadataWithUsage`、
+  `ExtractMessageToolCallIDs`）。
+- `store/`：`public.topics` 的 `TopicStore` 与 `public.messages` 的 `MessageStore`。
+  Message 覆盖创建/批量创建、按 id/ids/clientId 读取、Query（topic/session/group/agent/
+  thread 分支、parent/role/分组过滤、分页/Before/total）、session 查询、topic 消息树、
+  children、递归 descendant、更新/UpdateMetadata、硬删/批量删/deleteAll（含工具伴随与树
+  重挂）、软删/restore/findTrashed/purge，以及真实 PG 集成测试。
+- `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）与
+  19 个 Message RPC（`MessageHandler`），由 `ConversationHandler` 组合挂载；从
+  `kernel.ActorContext` 取 actor 并构造 per-request scoped store，含 proto 映射、
   Connect 错误码翻译与真实 PG 测试。
-- `app/`、`ports.go`：保持占位；后续 message / conversation 工作流再接入。
+- `app/`：`MessageService` + `MessageRepository` 端口编排 Message 写入纯规则归一化与
+  存储调用；`ports.go` 保持顶层跨域占位。
 
 ## 基线与范围摘要
 
@@ -50,6 +56,23 @@
   分支，无 `withDetails` 子查询；metadata 的 model/provider 副作用（清 `reasoningConfig`、
   `runStartedAt`、保留 ownedWorktrees 等）未复制。完整差异清单见 `api/README.md` §6 与
   `store/README.md` §4。
+
+## Message 交付（L3 conversation Message 粗粒度）
+
+- 本轮新增 `core/message.go`、`store/message_{records,scope,store,query,update,delete}.go`、
+  `app/message_{ports,service}.go`、`api/message_{handler,mapping,errors}.go` 与
+  `api/conversation_handler.go`；`proto/lobehub/v1/conversation/conversation.proto` 的
+  `ConversationService` 追加 19 个 Message RPC（GetMessageDetail/GetMessagesByIds/
+  GetMessages/GetMessagesBySessionId/GetMessageByClientId/GetTopicMessageTree/
+  GetMessageChildren/CheckMessageDescendant/CreateMessage/BatchCreateMessages/UpdateMessage/
+  UpdateMessageMetadata/DeleteMessage/DeleteMessages/DeleteAllMessages/SoftDeleteMessages/
+  RestoreMessages/ListTrashedMessages/PurgeMessages），Go/Rust/TS 生成物随提交。
+- 范围、基线映射、差异与未实现清单见 `store/README.md` §6 与 `api/README.md` §7；
+  未实现（不在本轮范围）：LLM 消息生成/AgentRuntime/工作流、topic auto-summary、
+  export/import/share、IM 渠道消息、branch snapshot、message_plugins/files/translates/tts
+  写入与关系装配、message_groups 压缩/并行编排、topic usage 重算、TrashService 编排等。
+- 真实 PG 修复/新增测试位于 `store/message_*_test.go`、`api/message_*_test.go`，复用既有
+  `lobe_native_conversation_*` 临时库 harness（结束 DROP 并检查残留）。
 
 ## 门禁
 

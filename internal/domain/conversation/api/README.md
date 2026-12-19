@@ -181,3 +181,72 @@ make gen-check
   失败 → 通用 `Internal`；写入枚举由 handler 与 store 双重校验。
 - **未挂载 edge**：尚未在 edge Connect mux/AuthN 链路上挂载本服务，也未接入 API key scope/
   限流/tracing 中间件。
+
+
+## 7. Message ConnectRPC（L3 conversation Message 粗粒度）
+
+### 7.1 文件与挂载
+
+- `message_handler.go`：`MessageHandler` 实现 19 个 Message unary RPC，经 `app.MessageService`
+  调用 per-request scoped `store.MessageStore`；`resolveActor` 只接受已验证
+  `kernel.ActorContext`（缺失/匿名/非法 principal → Unauthenticated）。
+- `message_mapping.go`：proto ↔ store 映射（Message 全列、MessageCreateInput、
+  tri-state MessageUpdateValue、MessageCursor/Before、MessageTreeNode、SoftDeletedMessage、
+  RestoreMessageEntry；timestamp 校验、JSONB Struct/Value 映射、pageSize clamp 1..1000）。
+- `message_errors.go`：store 错误 → Connect 码，固定安全文案，不转发存储错误/原因。
+- `conversation_handler.go`：`ConversationHandler` 组合 `TopicHandler` + `MessageHandler`
+  满足生成的 `ConversationServiceHandler`；`NewConversationHandler(db)` 提供完整挂载。
+  既有 `NewTopicHandler(db).Mount(mux)` 继续挂载完整服务（Topic RPC 行为不变，额外暴露
+  Message RPC）；`NewMessageHandler(db)` 可单独构造 Message half。
+
+RPC 与基线映射：
+
+| RPC | 请求 → store | 说明 |
+| --- | --- | --- |
+| `GetMessageDetail` | `id` → `FindByID` | 不可见/不存在/已软删 → NotFound |
+| `GetMessagesByIds` | `ids` → `FindByIDs` | 首见顺序去重，缺失/不可见省略 |
+| `GetMessages` | filters/before/current/pageSize → `Query` | topic/session/group/agent/thread 分支、parent/role/messageGroup 过滤、分页与 total；pageSize 现出时 clamp 1..1000，current<0/非法游标 → InvalidArgument |
+| `GetMessagesBySessionId` | `session_id` → `QueryBySessionID` | 仅按 session 匹配（`inbox`/空等同 NULL），oldest first |
+| `GetMessageByClientId` | `client_id` → `FindByClientID` | 缺失/越权 → NotFound |
+| `GetTopicMessageTree` | `topic_id` + `thread_id` → `QueryTopicMessageTree` | 轻量 id/parent/messageGroup 节点，含分组行 |
+| `GetMessageChildren` | `parent_id` → `Children` | live 直接子消息，oldest first |
+| `CheckMessageDescendant` | `topic_id/ancestor_id/descendant_id` → `IsDescendantOf` | 递归 CTE 判定 |
+| `CreateMessage` | `MessageCreateInput` → `Create` | 服务端 id/ownership/timestamps；角色/引用/JSON 校验；冲突 AlreadyExists，缺失引用 NotFound |
+| `BatchCreateMessages` | `inputs` → `BatchCreate` | 单事务，失败整体回滚 |
+| `UpdateMessage` | `id` + tri-state value → `Update` | 不推进 updated_at；空 value 返回当前行；不可见 → NotFound |
+| `UpdateMessageMetadata` | `id` + metadata → `UpdateMetadata` | 行锁合并 + usage 提升，不推进 updated_at |
+| `DeleteMessage` | `id` → `Delete` | 含工具伴随与子消息重挂；affected 0 → NotFound |
+| `DeleteMessages` | `ids` → `DeleteMany` | 可见 live 行重挂后删除，返回影响数 |
+| `DeleteAllMessages` | — → `DeleteAll` | ownership 范围 live 行硬删 |
+| `SoftDeleteMessages` | `ids` → `SoftDelete` | 返回 SoftDeletedMessage（含 companion/childIds/projectId） |
+| `RestoreMessages` | entries(id,child_ids) → `Restore` | 清两列并重挂 child_ids 返回恢复行 |
+| `ListTrashedMessages` | `ids` → `FindTrashedByIDs` | 输入顺序去重的 trashed 行 |
+| `PurgeMessages` | `ids` → `Purge` | 仅删 trashed 行，返回 removed_ids |
+
+### 7.2 错误码
+
+沿用 Topic handler 约定：`ErrMessageClientIDConflict` → AlreadyExists
+"message client id already exists for user"；`ErrMessageIDConflict` → AlreadyExists
+"message id already exists"；`ErrConflict` → AlreadyExists "message already exists"；
+`ErrReferenceViolation` → NotFound "referenced record not found"；`ErrInvalidInput` →
+InvalidArgument "invalid message input"；context canceled/deadline → Canceled/
+DeadlineExceeded；`ErrNilDB`/`ErrDatabase`/未知 → Internal "internal error"。handler 参数
+错误固定安全文案；不附加 store cause/SQL。
+
+### 7.3 测试与缺口
+
+`message_handler_auth_test.go`（19 RPC 缺失 actor/匿名 Unauthenticated、nil DB 通用
+Internal、非法参数列表）、`message_handler_pg_test.go`（全字段 CRUD、usage/metadata 合并、
+树/children/descendant、更新/清 NULL、空 patch、clientId/id 冲突、引用缺失、角色非法、
+批创建回滚、personal/workspace/private topic/visitor/trashed/跨用户隔离、伪造
+`X-User-Id`/`X-Workspace-Id` 无效）、`message_handler_query_pg_test.go`（默认/topic/
+session/group/thread 分支、分页/Before/pageSize clamp、角色/分组过滤、树/children/
+descendant 与越权隐藏）、`message_handler_delete_pg_test.go`（软删/trash/restore/purge、
+硬删/批量删重挂、deleteAll personal/workspace、空输入）。
+
+缺口：未实现 MessageService 其余 45 RPC 中的压缩/并行组、分支快照、search/analytics/
+heatmap/rank、RAG/translate/TTS/plugin/tool 更新、BatchMutate、tool payload 投影、
+export/import/share、IM 渠道消息等；`GetMessages` 返回整行而非关系装配后的
+UIChatMessage（无 files/plugins/translates/works/group nodes）；未做 workspace 成员/角色
+RBAC 与 topic/agent target guard、未挂载 edge authn/限流；未实现 `allowShareVisitor`
+请求级 opt-in 或 visitor 投影；未实现 topic usage 重算/TrashService 回收站注册编排。

@@ -3,13 +3,14 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteTopicRequest, DeleteTopicResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicsRequest, GetTopicsResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeTopicsRequest, PurgeTopicsResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse } from "./conversation_pb.js";
+import { BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteTopicRequest, DeleteTopicResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicsRequest, GetTopicsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse } from "./conversation_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
  * ConversationService is the top-level ConnectRPC contract for the
  * conversation bounded context. This revision exposes the Topic surface backed
- * by the native conversation TopicStore (public.topics); Message, Thread,
+ * by the native conversation TopicStore (public.topics) and Message surface
+ * backed by the native conversation MessageStore (public.messages); Thread,
  * TopicShare and other conversation resources are added by later tasks.
  *
  * Every RPC derives its actor and workspace scope exclusively from the
@@ -278,6 +279,239 @@ export const ConversationService = {
       name: "PurgeTopics",
       I: PurgeTopicsRequest,
       O: PurgeTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one visible live message by id (baseline
+     * MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessageDetail
+     */
+    getMessageDetail: {
+      name: "GetMessageDetail",
+      I: GetMessageDetailRequest,
+      O: GetMessageDetailResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the visible live messages among ids, preserving first-seen input
+     * order and deduplicating ids (MessageStore.FindByIDs native extension).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessagesByIds
+     */
+    getMessagesByIds: {
+      name: "GetMessagesByIds",
+      I: GetMessagesByIdsRequest,
+      O: GetMessagesByIdsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists visible live messages through the baseline MessageModel.query
+     * filters (topic/session/group/agent/parent/role/thread), newest-first page
+     * ordering returned ascending inside the page, and pagination.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessages
+     */
+    getMessages: {
+      name: "GetMessages",
+      I: GetMessagesRequest,
+      O: GetMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns all visible live messages attached to a session, oldest first
+     * (baseline MessageModel.queryBySessionId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessagesBySessionId
+     */
+    getMessagesBySessionId: {
+      name: "GetMessagesBySessionId",
+      I: GetMessagesBySessionIdRequest,
+      O: GetMessagesBySessionIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the visible live message matching a client id in caller scope
+     * (baseline MessageModel.findByClientId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessageByClientId
+     */
+    getMessageByClientId: {
+      name: "GetMessageByClientId",
+      I: GetMessageByClientIdRequest,
+      O: GetMessageByClientIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns lightweight id/parentId/messageGroupId links for a topic's
+     * message tree (baseline MessageModel.queryTopicMessageTree).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicMessageTree
+     */
+    getTopicMessageTree: {
+      name: "GetTopicMessageTree",
+      I: GetTopicMessageTreeRequest,
+      O: GetTopicMessageTreeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the visible live direct children of a message, ordered oldest
+     * first.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMessageChildren
+     */
+    getMessageChildren: {
+      name: "GetMessageChildren",
+      I: GetMessageChildrenRequest,
+      O: GetMessageChildrenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports whether descendant_id belongs to the branch rooted at
+     * ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CheckMessageDescendant
+     */
+    checkMessageDescendant: {
+      name: "CheckMessageDescendant",
+      I: CheckMessageDescendantRequest,
+      O: CheckMessageDescendantResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one message in caller scope (baseline MessageModel.create).
+     * Topic/session/agent/group/thread/parent references must exist in caller
+     * scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CreateMessage
+     */
+    createMessage: {
+      name: "CreateMessage",
+      I: CreateMessageRequest,
+      O: CreateMessageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates several messages atomically in input order.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchCreateMessages
+     */
+    batchCreateMessages: {
+      name: "BatchCreateMessages",
+      I: BatchCreateMessagesRequest,
+      O: BatchCreateMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update to one visible live message (baseline
+     * MessageModel.update). Omitted fields stay unchanged; tri-state fields
+     * support explicit SQL NULL clearing.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateMessage
+     */
+    updateMessage: {
+      name: "UpdateMessage",
+      I: UpdateMessageRequest,
+      O: UpdateMessageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Merges a metadata patch into one visible live message under a row lock
+     * (baseline MessageModel.updateMetadata) without advancing updated_at.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateMessageMetadata
+     */
+    updateMessageMetadata: {
+      name: "UpdateMessageMetadata",
+      I: UpdateMessageMetadataRequest,
+      O: UpdateMessageMetadataResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible live message, re-parents its children and pulls
+     * in its tool-result companion rows (baseline MessageModel.deleteMessage).
+     * Missing, already-deleted or invisible ids return NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteMessage
+     */
+    deleteMessage: {
+      name: "DeleteMessage",
+      I: DeleteMessageRequest,
+      O: DeleteMessageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes the visible live messages among ids and re-parents children
+     * to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteMessages
+     */
+    deleteMessages: {
+      name: "DeleteMessages",
+      I: DeleteMessagesRequest,
+      O: DeleteMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes every live message visible in caller scope (baseline
+     * MessageModel.deleteAllMessages).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteAllMessages
+     */
+    deleteAllMessages: {
+      name: "DeleteAllMessages",
+      I: DeleteAllMessagesRequest,
+      O: DeleteAllMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes the visible live messages among ids, pulling in tool-result
+     * companions and re-parenting children (baseline
+     * MessageModel.softDeleteMessages), and returns the stamped entries.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SoftDeleteMessages
+     */
+    softDeleteMessages: {
+      name: "SoftDeleteMessages",
+      I: SoftDeleteMessagesRequest,
+      O: SoftDeleteMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores trashed messages in caller scope and re-parents recorded child
+     * ids (baseline MessageModel.restoreMessages).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RestoreMessages
+     */
+    restoreMessages: {
+      name: "RestoreMessages",
+      I: RestoreMessagesRequest,
+      O: RestoreMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns trashed messages in caller scope by id, preserving input order
+     * and deduplicating ids.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListTrashedMessages
+     */
+    listTrashedMessages: {
+      name: "ListTrashedMessages",
+      I: ListTrashedMessagesRequest,
+      O: ListTrashedMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently deletes trashed messages in caller scope and returns removed
+     * ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.PurgeMessages
+     */
+    purgeMessages: {
+      name: "PurgeMessages",
+      I: PurgeMessagesRequest,
+      O: PurgeMessagesResponse,
       kind: MethodKind.Unary,
     },
   }

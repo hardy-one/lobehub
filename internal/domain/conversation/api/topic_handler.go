@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 
 	conversationv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
-	conversationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation/conversationv1connect"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
@@ -25,25 +24,27 @@ type TopicHandler struct {
 	db *sql.DB
 }
 
-var _ conversationv1connect.ConversationServiceHandler = (*TopicHandler)(nil)
-
 // NewTopicHandler builds a handler over the PostgreSQL pool.
 func NewTopicHandler(db *sql.DB) *TopicHandler {
 	return &TopicHandler{db: db}
 }
 
-// Handler returns the ConnectRPC mount path and HTTP handler for this service.
+// Handler returns the ConnectRPC mount path and HTTP handler for the
+// combined ConversationService (Topic + Message RPCs).
 func (h *TopicHandler) Handler(opts ...connect.HandlerOption) (string, http.Handler) {
-	return conversationv1connect.NewConversationServiceHandler(h, opts...)
+	if h == nil {
+		return NewConversationHandler(nil).Handler(opts...)
+	}
+	return NewConversationHandler(h.db).Handler(opts...)
 }
 
-// Mount registers the service on mux at the generated ConnectRPC path.
+// Mount registers the combined ConversationService on mux at the generated
+// ConnectRPC path.
 func (h *TopicHandler) Mount(mux *http.ServeMux, opts ...connect.HandlerOption) {
 	if h == nil || mux == nil {
 		return
 	}
-	path, handler := h.Handler(opts...)
-	mux.Handle(path, handler)
+	NewConversationHandler(h.db).Mount(mux, opts...)
 }
 
 // resolveActor obtains the verified actor from the authn-injected context.

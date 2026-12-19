@@ -361,3 +361,135 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+
+## 6. Message 持久化（L3 conversation Message 粗粒度）
+
+本轮新增 `MessageStore`（`public.messages`，schema `db/schema.sql:3462-3501`，PK `:7401`，
+FK `:21178-21290`，索引 `messages_user_id_idx`/`messages_topic_id_created_at_idx`/
+`messages_client_id_user_unique` 等）与 `core/message.go` 无 I/O 规则；未新增迁移、未改动
+Topic 存储。
+
+### 6.1 导出 API
+
+```go
+// core/message.go
+type MessageRole string
+func IsValidMessageRole(value string) bool
+func SanitizeNullBytes(value string) string
+func PrepareCreateMessageUsage(usage, metadata map[string]any) (metadataOut, usageOut map[string]any)
+func MergeMessageMetadata(existing, patch map[string]any) map[string]any
+func MergeMessageMetadataWithUsage(existing, patch, explicitUsage map[string]any) (merged, usage map[string]any)
+func ExtractMessageToolCallIDs(tools any) []string
+
+// store/message_records.go
+type MessageStoreOptions struct { UserID string; WorkspaceID *string; IncludeShareVisitor bool; Clock func() time.Time }
+type MessageRecord struct { /* public.messages 全部列，可空列指针；metadata/usage map；其余 jsonb any */ }
+func (r *MessageRecord) SoftDeleted() bool
+type CreateMessageInput struct { /* 可写列 + 可选显式 id/CreatedAt/UpdatedAt */ }
+type MessageUpdate struct { /* tri-state Optional; Role/Content/EditorData/Summary/Reasoning/Search/Metadata/Usage/Model/Provider/Error/Tools/TraceID/ObservationID */ }
+type MessageCursor struct { CreatedAt time.Time; ID string }
+type QueryMessagesParams struct { TopicID, SessionID, GroupID, ThreadID, AgentID, ParentID, Role, MessageGroupID *string; Before *MessageCursor; Current, PageSize int }
+type QueryMessagesResult struct { Items []*MessageRecord; Total int64 }
+type MessageTreeNode struct { ID string; ParentID, MessageGroupID *string }
+type MessageSoftDeleteOptions struct { DeletedAt time.Time }
+type SoftDeletedMessage struct { ID string; ParentID, TopicID, ProjectID *string; Role string; Content *string; OwnerID *string; IsCompanion bool; ChildIDs []string }
+type RestoreMessageEntry struct { ID string; ChildIDs []string }
+const DefaultMessageQueryPageSize = 1000
+
+// store
+func NewMessageStore(db *sql.DB, opts MessageStoreOptions) *MessageStore
+func (s *MessageStore) Create(ctx, CreateMessageInput) (*MessageRecord, error)
+func (s *MessageStore) BatchCreate(ctx, []CreateMessageInput) ([]*MessageRecord, error)
+func (s *MessageStore) FindByID(ctx, id string) (*MessageRecord, error)
+func (s *MessageStore) FindByIDs(ctx, ids []string) ([]*MessageRecord, error)
+func (s *MessageStore) FindByClientID(ctx, clientID string) (*MessageRecord, error)
+func (s *MessageStore) Query(ctx, QueryMessagesParams) (QueryMessagesResult, error)
+func (s *MessageStore) QueryBySessionID(ctx, sessionID *string) ([]*MessageRecord, error)
+func (s *MessageStore) QueryTopicMessageTree(ctx, topicID string, threadID *string) ([]MessageTreeNode, error)
+func (s *MessageStore) Children(ctx, parentID string) ([]*MessageRecord, error)
+func (s *MessageStore) IsDescendantOf(ctx, topicID, ancestorID, descendantID string) (bool, error)
+func (s *MessageStore) Update(ctx, id string, MessageUpdate) (*MessageRecord, error)
+func (s *MessageStore) UpdateMetadata(ctx, id string, patch map[string]any) (*MessageRecord, error)
+func (s *MessageStore) Delete(ctx, id string) (int64, error)
+func (s *MessageStore) DeleteMany(ctx, ids []string) (int64, error)
+func (s *MessageStore) DeleteAll(ctx) (int64, error)
+func (s *MessageStore) SoftDelete(ctx, ids []string, MessageSoftDeleteOptions) ([]*SoftDeletedMessage, error)
+func (s *MessageStore) Restore(ctx, entries []RestoreMessageEntry) ([]*MessageRecord, error)
+func (s *MessageStore) FindTrashedByIDs(ctx, ids []string) ([]*MessageRecord, error)
+func (s *MessageStore) Purge(ctx, ids []string) ([]string, error)
+```
+
+### 6.2 基线映射、作用域与语义
+
+- 基线：`packages/database/src/models/message/{index,scope,write,update,query,queryWithWhere,
+  lookup,delete,trash,spine}.ts`、`apps/server/src/routers/lambda/message.ts`、类型
+  `packages/types/src/message/**`、工具 `utils/workspace.ts` / `utils/softDelete.ts` /
+  `utils/shareVisitor.ts`、`packages/utils/src/sanitizeNullBytes.ts`、
+  `packages/const/src/utils/merge.ts`。
+- **作用域**：personal `messages.user_id=caller AND messages.workspace_id IS NULL`；workspace
+  `messages.workspace_id=ws`（messages 无 visibility 列，与基线一致；成员资格/角色由上层
+  保证）。`messageWorkspaceScope` 额外要求 `topic_id IS NULL` 或父 topic 在调用者范围可见
+  （live + workspace visibility）；`ownership` 再排除父 topic `sender_id IS NOT NULL` 的
+  agent-share visitor 消息（`IncludeShareVisitor` 可 opt-in）。`trashScope` 按基线**不含**
+  topic fence，只按 user/workspace + visitor 过滤。
+- **创建**：验证角色在 8 个基线值（user/system/assistant/tool/task/supervisor/verify/
+  taskCallback）；缺省 `msg_<18>`（`kernel.NewPrefixedIDSize(NamespaceMessages,18)`）；默认
+  favorite=false；content 做 NUL/双重转义清洗；`metadata.usage` 提升到独立 `usage` 列并从
+  metadata 移除（显式 usage 优先）；非空 `group_id` 清空 `session_id`；引用
+  topic/session/agent/group/thread/parent/quota/message_group 必须在调用者范围存在，否则
+  `ErrReferenceViolation`；`created_at/updated_at` 取 Clock 或输入，`accessed_at=Clock`。
+- **更新**：`Update` 不推进 `updated_at`（基线 MessageModel.update 不写 updated_at）；空
+  patch 返回当前行；metadata 深度合并（数组替换）、`metadata.usage` 提升并清理、usage 可
+  显式清 NULL；`UpdateMetadata` 在 `FOR UPDATE` 行锁下合并且不推进 `updated_at`。
+- **Query**：分支顺序 thread > group > 标准（topic/session/agent）；默认四类容器列均按
+  `IS NULL` 匹配（`session_id='inbox'` 等同 NULL）；agent 条件支持 `agents_to_sessions`
+  关联 session 与 inbox-slug legacy 根消息；thread 条件按 thread.type（continuation 取
+  主线截至 source、standalone 只取 source、isolation 不取父级）；原生过滤 ParentID/Role/
+  MessageGroupID；默认排除 `message_group_id IS NOT NULL`（指定 MessageGroupID 时返回该组）；
+  分页按 newest-first 取 `LIMIT/OFFSET` 再反转为页内 created_at ascending，并做 topic 页
+  首轮 user 对齐；Total 是 LIMIT/OFFSET 前计数（含 Before）。`Before` 为
+  `(created_at,id)` 严格小于游标。
+- **树/父子**：`QueryTopicMessageTree` 返回 `id/parent_id/message_group_id`（含分组消息、
+  默认主线 thread_id IS NULL）；`Children` 返回 live 直接子消息；`IsDescendantOf` 使用与
+  基线 `isMessageDescendantOf` 相同的递归 CTE。
+- **硬删/批量删/deleteAll**：`Delete` 按 `deleteMessage` 把目标子消息重挂到目标 parent，
+  并按 `messages.tools[].id` 查 `message_plugins.tool_call_id` 拉取工具伴随消息一起删除；
+  `DeleteMany` 按 `deleteMessages` 仅对可见 id 计算最终祖先并重挂子消息后再删；`DeleteAll`
+  按 `deleteAllMessages` 删除 ownership 范围内 live 行（workspace 模式覆盖可见 workspace
+  行，与基线一致）。FK 级联清理 message_plugins/translates/tts/files 等子表。
+- **软删/恢复/purge**：`SoftDelete` 写 `deleted_at` + `is_deleted=true`（共用 stamp），拉
+  工具伴随、重挂子消息并返回 `SoftDeletedMessage`（含 ChildIDs/OwnerID/ProjectID/
+  IsCompanion）；`Restore` 清两列为 NULL 并按 entries.child_ids 重挂子消息；`FindTrashedByIDs`
+  仅返回 trashScope 内 `is_deleted IS TRUE` 且保持输入顺序去重；`Purge` 仅硬删 trashed 行。
+- **错误映射**：`ErrNilDB`、`ErrInvalidInput`（角色非法/JSON 编码/PG 22xxx/23502/23514/
+  23514/22001）、`ErrConflict`（含 `ErrMessageClientIDConflict` =
+  `message_client_id_user_unique`、`ErrMessageIDConflict` = `messages_pkey`）、
+  `ErrReferenceViolation`（引用缺失/越权或 23503）、`ErrDatabase`；`Error()` 只输出
+  op/分类/SQLSTATE/约束名，不含 SQL 或绑定值；context 取消/超时包装可 `errors.Is`。
+
+### 6.3 测试与缺口
+
+真实 PG 测试（复用 `lobe_native_conversation_store_*` 临时库 harness）：
+`TestMessageStoreCreateFindUpdateRoundTrip`（全字段/默认/usage 提升/深度合并/显式清 NULL/
+updated_at 不变/空 patch）、`TestMessageStoreCreateValidationConflictsAndBatch`（角色/越权
+引用/visitor opt-in/唯一冲突/长值 invalid/批量顺序与回滚）、
+`TestMessageStoreScopeVisibilityAndContext`（personal/workspace/private topic/visitor/
+trashed topic/trashed 消息/FindByIDs 顺序/取消）、
+`TestMessageStoreQueryPaginationAndBefore`、`TestMessageStoreQueryTopicSessionGroupAndThread`、
+`TestMessageStoreQueryRoundAlignment`、`TestMessageStoreQueryAgentBranch`、
+`TestMessageStoreQueryTreeChildrenAndDescendant`、`TestMessageStoreDeleteSingleAndBatch`、
+`TestMessageStoreDeleteAll`、`TestMessageStoreSoftDeleteRestoreAndPurge`、
+`TestMessageStoreNilDBClosedAndCanceled`。
+
+未实现（按基线/任务范围）：`message_plugins`/`messages_files`/`message_translates`/
+`message_tts`/`message_queries`/`message_query_chunks`/`message_chunks`/`message_groups`
+的关系写入与读取装配（只在删除/软删时读 `message_plugins` 找工具伴随）；`create` 的
+plugin/files/fileChunks 参数；`update` 的 imageList/toolCalls/RAG 写入；`queryWithWhere` 的
+MessageGroup 合成节点、relations（files/images/videos/audio/documents/chunks/works/线程
+taskDetail）与 `skipWorks`/`stableHeadChunkSize`/`queryTopicMessagesByCursor`/搜索/统计；
+`query` 的 `allowShareVisitor` 跨路径 opt-in、`queryForVisitor` 投影；`batchMutate` 的
+server-owned metadata 清理；`MessagePluginStore`/`MessageToolMutations`/`MessageApprovalRepo`/
+分支快照；topic usage 重算（deleted/usage update 触发）；`softDeleteTopicless`；按
+session/group/agent 的批量硬删/软删（`deleteMessagesBySession`/`batchDeleteByAgentId`）。
+完整缺口与 API 限制见 `api/README.md` §7。

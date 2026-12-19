@@ -96,6 +96,63 @@ const (
 	// ConversationServicePurgeTopicsProcedure is the fully-qualified name of the ConversationService's
 	// PurgeTopics RPC.
 	ConversationServicePurgeTopicsProcedure = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+	// ConversationServiceGetMessageDetailProcedure is the fully-qualified name of the
+	// ConversationService's GetMessageDetail RPC.
+	ConversationServiceGetMessageDetailProcedure = "/lobehub.v1.conversation.ConversationService/GetMessageDetail"
+	// ConversationServiceGetMessagesByIdsProcedure is the fully-qualified name of the
+	// ConversationService's GetMessagesByIds RPC.
+	ConversationServiceGetMessagesByIdsProcedure = "/lobehub.v1.conversation.ConversationService/GetMessagesByIds"
+	// ConversationServiceGetMessagesProcedure is the fully-qualified name of the ConversationService's
+	// GetMessages RPC.
+	ConversationServiceGetMessagesProcedure = "/lobehub.v1.conversation.ConversationService/GetMessages"
+	// ConversationServiceGetMessagesBySessionIdProcedure is the fully-qualified name of the
+	// ConversationService's GetMessagesBySessionId RPC.
+	ConversationServiceGetMessagesBySessionIdProcedure = "/lobehub.v1.conversation.ConversationService/GetMessagesBySessionId"
+	// ConversationServiceGetMessageByClientIdProcedure is the fully-qualified name of the
+	// ConversationService's GetMessageByClientId RPC.
+	ConversationServiceGetMessageByClientIdProcedure = "/lobehub.v1.conversation.ConversationService/GetMessageByClientId"
+	// ConversationServiceGetTopicMessageTreeProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicMessageTree RPC.
+	ConversationServiceGetTopicMessageTreeProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicMessageTree"
+	// ConversationServiceGetMessageChildrenProcedure is the fully-qualified name of the
+	// ConversationService's GetMessageChildren RPC.
+	ConversationServiceGetMessageChildrenProcedure = "/lobehub.v1.conversation.ConversationService/GetMessageChildren"
+	// ConversationServiceCheckMessageDescendantProcedure is the fully-qualified name of the
+	// ConversationService's CheckMessageDescendant RPC.
+	ConversationServiceCheckMessageDescendantProcedure = "/lobehub.v1.conversation.ConversationService/CheckMessageDescendant"
+	// ConversationServiceCreateMessageProcedure is the fully-qualified name of the
+	// ConversationService's CreateMessage RPC.
+	ConversationServiceCreateMessageProcedure = "/lobehub.v1.conversation.ConversationService/CreateMessage"
+	// ConversationServiceBatchCreateMessagesProcedure is the fully-qualified name of the
+	// ConversationService's BatchCreateMessages RPC.
+	ConversationServiceBatchCreateMessagesProcedure = "/lobehub.v1.conversation.ConversationService/BatchCreateMessages"
+	// ConversationServiceUpdateMessageProcedure is the fully-qualified name of the
+	// ConversationService's UpdateMessage RPC.
+	ConversationServiceUpdateMessageProcedure = "/lobehub.v1.conversation.ConversationService/UpdateMessage"
+	// ConversationServiceUpdateMessageMetadataProcedure is the fully-qualified name of the
+	// ConversationService's UpdateMessageMetadata RPC.
+	ConversationServiceUpdateMessageMetadataProcedure = "/lobehub.v1.conversation.ConversationService/UpdateMessageMetadata"
+	// ConversationServiceDeleteMessageProcedure is the fully-qualified name of the
+	// ConversationService's DeleteMessage RPC.
+	ConversationServiceDeleteMessageProcedure = "/lobehub.v1.conversation.ConversationService/DeleteMessage"
+	// ConversationServiceDeleteMessagesProcedure is the fully-qualified name of the
+	// ConversationService's DeleteMessages RPC.
+	ConversationServiceDeleteMessagesProcedure = "/lobehub.v1.conversation.ConversationService/DeleteMessages"
+	// ConversationServiceDeleteAllMessagesProcedure is the fully-qualified name of the
+	// ConversationService's DeleteAllMessages RPC.
+	ConversationServiceDeleteAllMessagesProcedure = "/lobehub.v1.conversation.ConversationService/DeleteAllMessages"
+	// ConversationServiceSoftDeleteMessagesProcedure is the fully-qualified name of the
+	// ConversationService's SoftDeleteMessages RPC.
+	ConversationServiceSoftDeleteMessagesProcedure = "/lobehub.v1.conversation.ConversationService/SoftDeleteMessages"
+	// ConversationServiceRestoreMessagesProcedure is the fully-qualified name of the
+	// ConversationService's RestoreMessages RPC.
+	ConversationServiceRestoreMessagesProcedure = "/lobehub.v1.conversation.ConversationService/RestoreMessages"
+	// ConversationServiceListTrashedMessagesProcedure is the fully-qualified name of the
+	// ConversationService's ListTrashedMessages RPC.
+	ConversationServiceListTrashedMessagesProcedure = "/lobehub.v1.conversation.ConversationService/ListTrashedMessages"
+	// ConversationServicePurgeMessagesProcedure is the fully-qualified name of the
+	// ConversationService's PurgeMessages RPC.
+	ConversationServicePurgeMessagesProcedure = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
 )
 
 // ConversationServiceClient is a client for the lobehub.v1.conversation.ConversationService
@@ -171,6 +228,68 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
+	// Returns one visible live message by id (baseline
+	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetMessageDetail(context.Context, *connect.Request[conversation.GetMessageDetailRequest]) (*connect.Response[conversation.GetMessageDetailResponse], error)
+	// Returns the visible live messages among ids, preserving first-seen input
+	// order and deduplicating ids (MessageStore.FindByIDs native extension).
+	GetMessagesByIds(context.Context, *connect.Request[conversation.GetMessagesByIdsRequest]) (*connect.Response[conversation.GetMessagesByIdsResponse], error)
+	// Lists visible live messages through the baseline MessageModel.query
+	// filters (topic/session/group/agent/parent/role/thread), newest-first page
+	// ordering returned ascending inside the page, and pagination.
+	GetMessages(context.Context, *connect.Request[conversation.GetMessagesRequest]) (*connect.Response[conversation.GetMessagesResponse], error)
+	// Returns all visible live messages attached to a session, oldest first
+	// (baseline MessageModel.queryBySessionId).
+	GetMessagesBySessionId(context.Context, *connect.Request[conversation.GetMessagesBySessionIdRequest]) (*connect.Response[conversation.GetMessagesBySessionIdResponse], error)
+	// Returns the visible live message matching a client id in caller scope
+	// (baseline MessageModel.findByClientId).
+	GetMessageByClientId(context.Context, *connect.Request[conversation.GetMessageByClientIdRequest]) (*connect.Response[conversation.GetMessageByClientIdResponse], error)
+	// Returns lightweight id/parentId/messageGroupId links for a topic's
+	// message tree (baseline MessageModel.queryTopicMessageTree).
+	GetTopicMessageTree(context.Context, *connect.Request[conversation.GetTopicMessageTreeRequest]) (*connect.Response[conversation.GetTopicMessageTreeResponse], error)
+	// Returns the visible live direct children of a message, ordered oldest
+	// first.
+	GetMessageChildren(context.Context, *connect.Request[conversation.GetMessageChildrenRequest]) (*connect.Response[conversation.GetMessageChildrenResponse], error)
+	// Reports whether descendant_id belongs to the branch rooted at
+	// ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+	CheckMessageDescendant(context.Context, *connect.Request[conversation.CheckMessageDescendantRequest]) (*connect.Response[conversation.CheckMessageDescendantResponse], error)
+	// Creates one message in caller scope (baseline MessageModel.create).
+	// Topic/session/agent/group/thread/parent references must exist in caller
+	// scope.
+	CreateMessage(context.Context, *connect.Request[conversation.CreateMessageRequest]) (*connect.Response[conversation.CreateMessageResponse], error)
+	// Creates several messages atomically in input order.
+	BatchCreateMessages(context.Context, *connect.Request[conversation.BatchCreateMessagesRequest]) (*connect.Response[conversation.BatchCreateMessagesResponse], error)
+	// Applies a partial update to one visible live message (baseline
+	// MessageModel.update). Omitted fields stay unchanged; tri-state fields
+	// support explicit SQL NULL clearing.
+	UpdateMessage(context.Context, *connect.Request[conversation.UpdateMessageRequest]) (*connect.Response[conversation.UpdateMessageResponse], error)
+	// Merges a metadata patch into one visible live message under a row lock
+	// (baseline MessageModel.updateMetadata) without advancing updated_at.
+	UpdateMessageMetadata(context.Context, *connect.Request[conversation.UpdateMessageMetadataRequest]) (*connect.Response[conversation.UpdateMessageMetadataResponse], error)
+	// Hard-deletes one visible live message, re-parents its children and pulls
+	// in its tool-result companion rows (baseline MessageModel.deleteMessage).
+	// Missing, already-deleted or invisible ids return NotFound.
+	DeleteMessage(context.Context, *connect.Request[conversation.DeleteMessageRequest]) (*connect.Response[conversation.DeleteMessageResponse], error)
+	// Hard-deletes the visible live messages among ids and re-parents children
+	// to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+	DeleteMessages(context.Context, *connect.Request[conversation.DeleteMessagesRequest]) (*connect.Response[conversation.DeleteMessagesResponse], error)
+	// Hard-deletes every live message visible in caller scope (baseline
+	// MessageModel.deleteAllMessages).
+	DeleteAllMessages(context.Context, *connect.Request[conversation.DeleteAllMessagesRequest]) (*connect.Response[conversation.DeleteAllMessagesResponse], error)
+	// Soft-deletes the visible live messages among ids, pulling in tool-result
+	// companions and re-parenting children (baseline
+	// MessageModel.softDeleteMessages), and returns the stamped entries.
+	SoftDeleteMessages(context.Context, *connect.Request[conversation.SoftDeleteMessagesRequest]) (*connect.Response[conversation.SoftDeleteMessagesResponse], error)
+	// Restores trashed messages in caller scope and re-parents recorded child
+	// ids (baseline MessageModel.restoreMessages).
+	RestoreMessages(context.Context, *connect.Request[conversation.RestoreMessagesRequest]) (*connect.Response[conversation.RestoreMessagesResponse], error)
+	// Returns trashed messages in caller scope by id, preserving input order
+	// and deduplicating ids.
+	ListTrashedMessages(context.Context, *connect.Request[conversation.ListTrashedMessagesRequest]) (*connect.Response[conversation.ListTrashedMessagesResponse], error)
+	// Permanently deletes trashed messages in caller scope and returns removed
+	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
 }
 
 // NewConversationServiceClient constructs a client for the
@@ -311,6 +430,120 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
 			connect.WithClientOptions(opts...),
 		),
+		getMessageDetail: connect.NewClient[conversation.GetMessageDetailRequest, conversation.GetMessageDetailResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessageDetailProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessageDetail")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessagesByIds: connect.NewClient[conversation.GetMessagesByIdsRequest, conversation.GetMessagesByIdsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessagesByIdsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessagesByIds")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessages: connect.NewClient[conversation.GetMessagesRequest, conversation.GetMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessagesBySessionId: connect.NewClient[conversation.GetMessagesBySessionIdRequest, conversation.GetMessagesBySessionIdResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessagesBySessionIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessagesBySessionId")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageByClientId: connect.NewClient[conversation.GetMessageByClientIdRequest, conversation.GetMessageByClientIdResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessageByClientIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessageByClientId")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicMessageTree: connect.NewClient[conversation.GetTopicMessageTreeRequest, conversation.GetTopicMessageTreeResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicMessageTreeProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicMessageTree")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageChildren: connect.NewClient[conversation.GetMessageChildrenRequest, conversation.GetMessageChildrenResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessageChildrenProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessageChildren")),
+			connect.WithClientOptions(opts...),
+		),
+		checkMessageDescendant: connect.NewClient[conversation.CheckMessageDescendantRequest, conversation.CheckMessageDescendantResponse](
+			httpClient,
+			baseURL+ConversationServiceCheckMessageDescendantProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CheckMessageDescendant")),
+			connect.WithClientOptions(opts...),
+		),
+		createMessage: connect.NewClient[conversation.CreateMessageRequest, conversation.CreateMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceCreateMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CreateMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		batchCreateMessages: connect.NewClient[conversation.BatchCreateMessagesRequest, conversation.BatchCreateMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchCreateMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchCreateMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessage: connect.NewClient[conversation.UpdateMessageRequest, conversation.UpdateMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessageMetadata: connect.NewClient[conversation.UpdateMessageMetadataRequest, conversation.UpdateMessageMetadataResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateMessageMetadataProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageMetadata")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMessage: connect.NewClient[conversation.DeleteMessageRequest, conversation.DeleteMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMessages: connect.NewClient[conversation.DeleteMessagesRequest, conversation.DeleteMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllMessages: connect.NewClient[conversation.DeleteAllMessagesRequest, conversation.DeleteAllMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteAllMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteAllMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		softDeleteMessages: connect.NewClient[conversation.SoftDeleteMessagesRequest, conversation.SoftDeleteMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceSoftDeleteMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreMessages: connect.NewClient[conversation.RestoreMessagesRequest, conversation.RestoreMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceRestoreMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RestoreMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		listTrashedMessages: connect.NewClient[conversation.ListTrashedMessagesRequest, conversation.ListTrashedMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceListTrashedMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ListTrashedMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeMessages: connect.NewClient[conversation.PurgeMessagesRequest, conversation.PurgeMessagesResponse](
+			httpClient,
+			baseURL+ConversationServicePurgeMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -337,6 +570,25 @@ type conversationServiceClient struct {
 	restoreTopics                *connect.Client[conversation.RestoreTopicsRequest, conversation.RestoreTopicsResponse]
 	listTrashedTopics            *connect.Client[conversation.ListTrashedTopicsRequest, conversation.ListTrashedTopicsResponse]
 	purgeTopics                  *connect.Client[conversation.PurgeTopicsRequest, conversation.PurgeTopicsResponse]
+	getMessageDetail             *connect.Client[conversation.GetMessageDetailRequest, conversation.GetMessageDetailResponse]
+	getMessagesByIds             *connect.Client[conversation.GetMessagesByIdsRequest, conversation.GetMessagesByIdsResponse]
+	getMessages                  *connect.Client[conversation.GetMessagesRequest, conversation.GetMessagesResponse]
+	getMessagesBySessionId       *connect.Client[conversation.GetMessagesBySessionIdRequest, conversation.GetMessagesBySessionIdResponse]
+	getMessageByClientId         *connect.Client[conversation.GetMessageByClientIdRequest, conversation.GetMessageByClientIdResponse]
+	getTopicMessageTree          *connect.Client[conversation.GetTopicMessageTreeRequest, conversation.GetTopicMessageTreeResponse]
+	getMessageChildren           *connect.Client[conversation.GetMessageChildrenRequest, conversation.GetMessageChildrenResponse]
+	checkMessageDescendant       *connect.Client[conversation.CheckMessageDescendantRequest, conversation.CheckMessageDescendantResponse]
+	createMessage                *connect.Client[conversation.CreateMessageRequest, conversation.CreateMessageResponse]
+	batchCreateMessages          *connect.Client[conversation.BatchCreateMessagesRequest, conversation.BatchCreateMessagesResponse]
+	updateMessage                *connect.Client[conversation.UpdateMessageRequest, conversation.UpdateMessageResponse]
+	updateMessageMetadata        *connect.Client[conversation.UpdateMessageMetadataRequest, conversation.UpdateMessageMetadataResponse]
+	deleteMessage                *connect.Client[conversation.DeleteMessageRequest, conversation.DeleteMessageResponse]
+	deleteMessages               *connect.Client[conversation.DeleteMessagesRequest, conversation.DeleteMessagesResponse]
+	deleteAllMessages            *connect.Client[conversation.DeleteAllMessagesRequest, conversation.DeleteAllMessagesResponse]
+	softDeleteMessages           *connect.Client[conversation.SoftDeleteMessagesRequest, conversation.SoftDeleteMessagesResponse]
+	restoreMessages              *connect.Client[conversation.RestoreMessagesRequest, conversation.RestoreMessagesResponse]
+	listTrashedMessages          *connect.Client[conversation.ListTrashedMessagesRequest, conversation.ListTrashedMessagesResponse]
+	purgeMessages                *connect.Client[conversation.PurgeMessagesRequest, conversation.PurgeMessagesResponse]
 }
 
 // GetTopicDetail calls lobehub.v1.conversation.ConversationService.GetTopicDetail.
@@ -449,6 +701,101 @@ func (c *conversationServiceClient) PurgeTopics(ctx context.Context, req *connec
 	return c.purgeTopics.CallUnary(ctx, req)
 }
 
+// GetMessageDetail calls lobehub.v1.conversation.ConversationService.GetMessageDetail.
+func (c *conversationServiceClient) GetMessageDetail(ctx context.Context, req *connect.Request[conversation.GetMessageDetailRequest]) (*connect.Response[conversation.GetMessageDetailResponse], error) {
+	return c.getMessageDetail.CallUnary(ctx, req)
+}
+
+// GetMessagesByIds calls lobehub.v1.conversation.ConversationService.GetMessagesByIds.
+func (c *conversationServiceClient) GetMessagesByIds(ctx context.Context, req *connect.Request[conversation.GetMessagesByIdsRequest]) (*connect.Response[conversation.GetMessagesByIdsResponse], error) {
+	return c.getMessagesByIds.CallUnary(ctx, req)
+}
+
+// GetMessages calls lobehub.v1.conversation.ConversationService.GetMessages.
+func (c *conversationServiceClient) GetMessages(ctx context.Context, req *connect.Request[conversation.GetMessagesRequest]) (*connect.Response[conversation.GetMessagesResponse], error) {
+	return c.getMessages.CallUnary(ctx, req)
+}
+
+// GetMessagesBySessionId calls lobehub.v1.conversation.ConversationService.GetMessagesBySessionId.
+func (c *conversationServiceClient) GetMessagesBySessionId(ctx context.Context, req *connect.Request[conversation.GetMessagesBySessionIdRequest]) (*connect.Response[conversation.GetMessagesBySessionIdResponse], error) {
+	return c.getMessagesBySessionId.CallUnary(ctx, req)
+}
+
+// GetMessageByClientId calls lobehub.v1.conversation.ConversationService.GetMessageByClientId.
+func (c *conversationServiceClient) GetMessageByClientId(ctx context.Context, req *connect.Request[conversation.GetMessageByClientIdRequest]) (*connect.Response[conversation.GetMessageByClientIdResponse], error) {
+	return c.getMessageByClientId.CallUnary(ctx, req)
+}
+
+// GetTopicMessageTree calls lobehub.v1.conversation.ConversationService.GetTopicMessageTree.
+func (c *conversationServiceClient) GetTopicMessageTree(ctx context.Context, req *connect.Request[conversation.GetTopicMessageTreeRequest]) (*connect.Response[conversation.GetTopicMessageTreeResponse], error) {
+	return c.getTopicMessageTree.CallUnary(ctx, req)
+}
+
+// GetMessageChildren calls lobehub.v1.conversation.ConversationService.GetMessageChildren.
+func (c *conversationServiceClient) GetMessageChildren(ctx context.Context, req *connect.Request[conversation.GetMessageChildrenRequest]) (*connect.Response[conversation.GetMessageChildrenResponse], error) {
+	return c.getMessageChildren.CallUnary(ctx, req)
+}
+
+// CheckMessageDescendant calls lobehub.v1.conversation.ConversationService.CheckMessageDescendant.
+func (c *conversationServiceClient) CheckMessageDescendant(ctx context.Context, req *connect.Request[conversation.CheckMessageDescendantRequest]) (*connect.Response[conversation.CheckMessageDescendantResponse], error) {
+	return c.checkMessageDescendant.CallUnary(ctx, req)
+}
+
+// CreateMessage calls lobehub.v1.conversation.ConversationService.CreateMessage.
+func (c *conversationServiceClient) CreateMessage(ctx context.Context, req *connect.Request[conversation.CreateMessageRequest]) (*connect.Response[conversation.CreateMessageResponse], error) {
+	return c.createMessage.CallUnary(ctx, req)
+}
+
+// BatchCreateMessages calls lobehub.v1.conversation.ConversationService.BatchCreateMessages.
+func (c *conversationServiceClient) BatchCreateMessages(ctx context.Context, req *connect.Request[conversation.BatchCreateMessagesRequest]) (*connect.Response[conversation.BatchCreateMessagesResponse], error) {
+	return c.batchCreateMessages.CallUnary(ctx, req)
+}
+
+// UpdateMessage calls lobehub.v1.conversation.ConversationService.UpdateMessage.
+func (c *conversationServiceClient) UpdateMessage(ctx context.Context, req *connect.Request[conversation.UpdateMessageRequest]) (*connect.Response[conversation.UpdateMessageResponse], error) {
+	return c.updateMessage.CallUnary(ctx, req)
+}
+
+// UpdateMessageMetadata calls lobehub.v1.conversation.ConversationService.UpdateMessageMetadata.
+func (c *conversationServiceClient) UpdateMessageMetadata(ctx context.Context, req *connect.Request[conversation.UpdateMessageMetadataRequest]) (*connect.Response[conversation.UpdateMessageMetadataResponse], error) {
+	return c.updateMessageMetadata.CallUnary(ctx, req)
+}
+
+// DeleteMessage calls lobehub.v1.conversation.ConversationService.DeleteMessage.
+func (c *conversationServiceClient) DeleteMessage(ctx context.Context, req *connect.Request[conversation.DeleteMessageRequest]) (*connect.Response[conversation.DeleteMessageResponse], error) {
+	return c.deleteMessage.CallUnary(ctx, req)
+}
+
+// DeleteMessages calls lobehub.v1.conversation.ConversationService.DeleteMessages.
+func (c *conversationServiceClient) DeleteMessages(ctx context.Context, req *connect.Request[conversation.DeleteMessagesRequest]) (*connect.Response[conversation.DeleteMessagesResponse], error) {
+	return c.deleteMessages.CallUnary(ctx, req)
+}
+
+// DeleteAllMessages calls lobehub.v1.conversation.ConversationService.DeleteAllMessages.
+func (c *conversationServiceClient) DeleteAllMessages(ctx context.Context, req *connect.Request[conversation.DeleteAllMessagesRequest]) (*connect.Response[conversation.DeleteAllMessagesResponse], error) {
+	return c.deleteAllMessages.CallUnary(ctx, req)
+}
+
+// SoftDeleteMessages calls lobehub.v1.conversation.ConversationService.SoftDeleteMessages.
+func (c *conversationServiceClient) SoftDeleteMessages(ctx context.Context, req *connect.Request[conversation.SoftDeleteMessagesRequest]) (*connect.Response[conversation.SoftDeleteMessagesResponse], error) {
+	return c.softDeleteMessages.CallUnary(ctx, req)
+}
+
+// RestoreMessages calls lobehub.v1.conversation.ConversationService.RestoreMessages.
+func (c *conversationServiceClient) RestoreMessages(ctx context.Context, req *connect.Request[conversation.RestoreMessagesRequest]) (*connect.Response[conversation.RestoreMessagesResponse], error) {
+	return c.restoreMessages.CallUnary(ctx, req)
+}
+
+// ListTrashedMessages calls lobehub.v1.conversation.ConversationService.ListTrashedMessages.
+func (c *conversationServiceClient) ListTrashedMessages(ctx context.Context, req *connect.Request[conversation.ListTrashedMessagesRequest]) (*connect.Response[conversation.ListTrashedMessagesResponse], error) {
+	return c.listTrashedMessages.CallUnary(ctx, req)
+}
+
+// PurgeMessages calls lobehub.v1.conversation.ConversationService.PurgeMessages.
+func (c *conversationServiceClient) PurgeMessages(ctx context.Context, req *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error) {
+	return c.purgeMessages.CallUnary(ctx, req)
+}
+
 // ConversationServiceHandler is an implementation of the
 // lobehub.v1.conversation.ConversationService service.
 type ConversationServiceHandler interface {
@@ -522,6 +869,68 @@ type ConversationServiceHandler interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
+	// Returns one visible live message by id (baseline
+	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetMessageDetail(context.Context, *connect.Request[conversation.GetMessageDetailRequest]) (*connect.Response[conversation.GetMessageDetailResponse], error)
+	// Returns the visible live messages among ids, preserving first-seen input
+	// order and deduplicating ids (MessageStore.FindByIDs native extension).
+	GetMessagesByIds(context.Context, *connect.Request[conversation.GetMessagesByIdsRequest]) (*connect.Response[conversation.GetMessagesByIdsResponse], error)
+	// Lists visible live messages through the baseline MessageModel.query
+	// filters (topic/session/group/agent/parent/role/thread), newest-first page
+	// ordering returned ascending inside the page, and pagination.
+	GetMessages(context.Context, *connect.Request[conversation.GetMessagesRequest]) (*connect.Response[conversation.GetMessagesResponse], error)
+	// Returns all visible live messages attached to a session, oldest first
+	// (baseline MessageModel.queryBySessionId).
+	GetMessagesBySessionId(context.Context, *connect.Request[conversation.GetMessagesBySessionIdRequest]) (*connect.Response[conversation.GetMessagesBySessionIdResponse], error)
+	// Returns the visible live message matching a client id in caller scope
+	// (baseline MessageModel.findByClientId).
+	GetMessageByClientId(context.Context, *connect.Request[conversation.GetMessageByClientIdRequest]) (*connect.Response[conversation.GetMessageByClientIdResponse], error)
+	// Returns lightweight id/parentId/messageGroupId links for a topic's
+	// message tree (baseline MessageModel.queryTopicMessageTree).
+	GetTopicMessageTree(context.Context, *connect.Request[conversation.GetTopicMessageTreeRequest]) (*connect.Response[conversation.GetTopicMessageTreeResponse], error)
+	// Returns the visible live direct children of a message, ordered oldest
+	// first.
+	GetMessageChildren(context.Context, *connect.Request[conversation.GetMessageChildrenRequest]) (*connect.Response[conversation.GetMessageChildrenResponse], error)
+	// Reports whether descendant_id belongs to the branch rooted at
+	// ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+	CheckMessageDescendant(context.Context, *connect.Request[conversation.CheckMessageDescendantRequest]) (*connect.Response[conversation.CheckMessageDescendantResponse], error)
+	// Creates one message in caller scope (baseline MessageModel.create).
+	// Topic/session/agent/group/thread/parent references must exist in caller
+	// scope.
+	CreateMessage(context.Context, *connect.Request[conversation.CreateMessageRequest]) (*connect.Response[conversation.CreateMessageResponse], error)
+	// Creates several messages atomically in input order.
+	BatchCreateMessages(context.Context, *connect.Request[conversation.BatchCreateMessagesRequest]) (*connect.Response[conversation.BatchCreateMessagesResponse], error)
+	// Applies a partial update to one visible live message (baseline
+	// MessageModel.update). Omitted fields stay unchanged; tri-state fields
+	// support explicit SQL NULL clearing.
+	UpdateMessage(context.Context, *connect.Request[conversation.UpdateMessageRequest]) (*connect.Response[conversation.UpdateMessageResponse], error)
+	// Merges a metadata patch into one visible live message under a row lock
+	// (baseline MessageModel.updateMetadata) without advancing updated_at.
+	UpdateMessageMetadata(context.Context, *connect.Request[conversation.UpdateMessageMetadataRequest]) (*connect.Response[conversation.UpdateMessageMetadataResponse], error)
+	// Hard-deletes one visible live message, re-parents its children and pulls
+	// in its tool-result companion rows (baseline MessageModel.deleteMessage).
+	// Missing, already-deleted or invisible ids return NotFound.
+	DeleteMessage(context.Context, *connect.Request[conversation.DeleteMessageRequest]) (*connect.Response[conversation.DeleteMessageResponse], error)
+	// Hard-deletes the visible live messages among ids and re-parents children
+	// to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+	DeleteMessages(context.Context, *connect.Request[conversation.DeleteMessagesRequest]) (*connect.Response[conversation.DeleteMessagesResponse], error)
+	// Hard-deletes every live message visible in caller scope (baseline
+	// MessageModel.deleteAllMessages).
+	DeleteAllMessages(context.Context, *connect.Request[conversation.DeleteAllMessagesRequest]) (*connect.Response[conversation.DeleteAllMessagesResponse], error)
+	// Soft-deletes the visible live messages among ids, pulling in tool-result
+	// companions and re-parenting children (baseline
+	// MessageModel.softDeleteMessages), and returns the stamped entries.
+	SoftDeleteMessages(context.Context, *connect.Request[conversation.SoftDeleteMessagesRequest]) (*connect.Response[conversation.SoftDeleteMessagesResponse], error)
+	// Restores trashed messages in caller scope and re-parents recorded child
+	// ids (baseline MessageModel.restoreMessages).
+	RestoreMessages(context.Context, *connect.Request[conversation.RestoreMessagesRequest]) (*connect.Response[conversation.RestoreMessagesResponse], error)
+	// Returns trashed messages in caller scope by id, preserving input order
+	// and deduplicating ids.
+	ListTrashedMessages(context.Context, *connect.Request[conversation.ListTrashedMessagesRequest]) (*connect.Response[conversation.ListTrashedMessagesResponse], error)
+	// Permanently deletes trashed messages in caller scope and returns removed
+	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
 }
 
 // NewConversationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -657,6 +1066,120 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conversationServiceGetMessageDetailHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessageDetailProcedure,
+		svc.GetMessageDetail,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessageDetail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessagesByIdsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessagesByIdsProcedure,
+		svc.GetMessagesByIds,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessagesByIds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessagesProcedure,
+		svc.GetMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessagesBySessionIdHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessagesBySessionIdProcedure,
+		svc.GetMessagesBySessionId,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessagesBySessionId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessageByClientIdHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessageByClientIdProcedure,
+		svc.GetMessageByClientId,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessageByClientId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicMessageTreeHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicMessageTreeProcedure,
+		svc.GetTopicMessageTree,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicMessageTree")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessageChildrenHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessageChildrenProcedure,
+		svc.GetMessageChildren,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessageChildren")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCheckMessageDescendantHandler := connect.NewUnaryHandler(
+		ConversationServiceCheckMessageDescendantProcedure,
+		svc.CheckMessageDescendant,
+		connect.WithSchema(conversationServiceMethods.ByName("CheckMessageDescendant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCreateMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceCreateMessageProcedure,
+		svc.CreateMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("CreateMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchCreateMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchCreateMessagesProcedure,
+		svc.BatchCreateMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchCreateMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateMessageProcedure,
+		svc.UpdateMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateMessageMetadataHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateMessageMetadataProcedure,
+		svc.UpdateMessageMetadata,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageMetadata")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteMessageProcedure,
+		svc.DeleteMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteMessagesProcedure,
+		svc.DeleteMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteAllMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteAllMessagesProcedure,
+		svc.DeleteAllMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteAllMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSoftDeleteMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceSoftDeleteMessagesProcedure,
+		svc.SoftDeleteMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRestoreMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceRestoreMessagesProcedure,
+		svc.RestoreMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("RestoreMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceListTrashedMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceListTrashedMessagesProcedure,
+		svc.ListTrashedMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("ListTrashedMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServicePurgeMessagesHandler := connect.NewUnaryHandler(
+		ConversationServicePurgeMessagesProcedure,
+		svc.PurgeMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.conversation.ConversationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConversationServiceGetTopicDetailProcedure:
@@ -701,6 +1224,44 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceListTrashedTopicsHandler.ServeHTTP(w, r)
 		case ConversationServicePurgeTopicsProcedure:
 			conversationServicePurgeTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessageDetailProcedure:
+			conversationServiceGetMessageDetailHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessagesByIdsProcedure:
+			conversationServiceGetMessagesByIdsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessagesProcedure:
+			conversationServiceGetMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessagesBySessionIdProcedure:
+			conversationServiceGetMessagesBySessionIdHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessageByClientIdProcedure:
+			conversationServiceGetMessageByClientIdHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicMessageTreeProcedure:
+			conversationServiceGetTopicMessageTreeHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessageChildrenProcedure:
+			conversationServiceGetMessageChildrenHandler.ServeHTTP(w, r)
+		case ConversationServiceCheckMessageDescendantProcedure:
+			conversationServiceCheckMessageDescendantHandler.ServeHTTP(w, r)
+		case ConversationServiceCreateMessageProcedure:
+			conversationServiceCreateMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchCreateMessagesProcedure:
+			conversationServiceBatchCreateMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateMessageProcedure:
+			conversationServiceUpdateMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateMessageMetadataProcedure:
+			conversationServiceUpdateMessageMetadataHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteMessageProcedure:
+			conversationServiceDeleteMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteMessagesProcedure:
+			conversationServiceDeleteMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteAllMessagesProcedure:
+			conversationServiceDeleteAllMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceSoftDeleteMessagesProcedure:
+			conversationServiceSoftDeleteMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceRestoreMessagesProcedure:
+			conversationServiceRestoreMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceListTrashedMessagesProcedure:
+			conversationServiceListTrashedMessagesHandler.ServeHTTP(w, r)
+		case ConversationServicePurgeMessagesProcedure:
+			conversationServicePurgeMessagesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -792,4 +1353,80 @@ func (UnimplementedConversationServiceHandler) ListTrashedTopics(context.Context
 
 func (UnimplementedConversationServiceHandler) PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessageDetail(context.Context, *connect.Request[conversation.GetMessageDetailRequest]) (*connect.Response[conversation.GetMessageDetailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessageDetail is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessagesByIds(context.Context, *connect.Request[conversation.GetMessagesByIdsRequest]) (*connect.Response[conversation.GetMessagesByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessagesByIds is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessages(context.Context, *connect.Request[conversation.GetMessagesRequest]) (*connect.Response[conversation.GetMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessagesBySessionId(context.Context, *connect.Request[conversation.GetMessagesBySessionIdRequest]) (*connect.Response[conversation.GetMessagesBySessionIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessagesBySessionId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessageByClientId(context.Context, *connect.Request[conversation.GetMessageByClientIdRequest]) (*connect.Response[conversation.GetMessageByClientIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessageByClientId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicMessageTree(context.Context, *connect.Request[conversation.GetTopicMessageTreeRequest]) (*connect.Response[conversation.GetTopicMessageTreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicMessageTree is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessageChildren(context.Context, *connect.Request[conversation.GetMessageChildrenRequest]) (*connect.Response[conversation.GetMessageChildrenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessageChildren is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CheckMessageDescendant(context.Context, *connect.Request[conversation.CheckMessageDescendantRequest]) (*connect.Response[conversation.CheckMessageDescendantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CheckMessageDescendant is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CreateMessage(context.Context, *connect.Request[conversation.CreateMessageRequest]) (*connect.Response[conversation.CreateMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CreateMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchCreateMessages(context.Context, *connect.Request[conversation.BatchCreateMessagesRequest]) (*connect.Response[conversation.BatchCreateMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchCreateMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateMessage(context.Context, *connect.Request[conversation.UpdateMessageRequest]) (*connect.Response[conversation.UpdateMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateMessageMetadata(context.Context, *connect.Request[conversation.UpdateMessageMetadataRequest]) (*connect.Response[conversation.UpdateMessageMetadataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateMessageMetadata is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteMessage(context.Context, *connect.Request[conversation.DeleteMessageRequest]) (*connect.Response[conversation.DeleteMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteMessages(context.Context, *connect.Request[conversation.DeleteMessagesRequest]) (*connect.Response[conversation.DeleteMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteAllMessages(context.Context, *connect.Request[conversation.DeleteAllMessagesRequest]) (*connect.Response[conversation.DeleteAllMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteAllMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SoftDeleteMessages(context.Context, *connect.Request[conversation.SoftDeleteMessagesRequest]) (*connect.Response[conversation.SoftDeleteMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SoftDeleteMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RestoreMessages(context.Context, *connect.Request[conversation.RestoreMessagesRequest]) (*connect.Response[conversation.RestoreMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RestoreMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ListTrashedMessages(context.Context, *connect.Request[conversation.ListTrashedMessagesRequest]) (*connect.Response[conversation.ListTrashedMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ListTrashedMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeMessages is not implemented"))
 }

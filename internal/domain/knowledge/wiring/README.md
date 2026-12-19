@@ -607,3 +607,179 @@ make gen-check
 7. **错误类型范围**：只保留 `workerclient` 的 typed/sentinel/context 语义；未将 worker gRPC
    错误转换为 `core.FileParseError` / `FileParseBudgetError`（共享限制短路逻辑不受影响，因为
    当前真实 RPC 错误不携带这些 core 类型）。
+
+## 10. L3-34 knowledge wiring E：KnowledgeBaseSearchService 真实存储适配器
+
+本任务不改 `app/search_*.go`、`proto/`、`api/` 或既有适配器行为，把 L3-28 预留的
+`app.KnowledgeBaseSearchService` 端口接到真实 PostgreSQL store：在 `knowledge/store` 补
+4 个只读查询方法，在 `knowledge/wiring` 新增 `search_adapters.go` /
+`search_factory.go`，并用真实 PG + fake embedding provider 验证端到端流程。
+
+### 10.1 新增 store 查询方法与 PG 测试
+
+| store 方法 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `ChunkStore.SemanticSearchForChat(ctx, embedding, fileIDs, topK)` | `packages/database/src/models/chunk.ts:207-253` `ChunkModel.semanticSearchForChat` | `chunks LEFT JOIN embeddings LEFT JOIN file_chunks LEFT JOIN files`，`1 - (embeddings <=> $query::vector)` 作 similarity，`ORDER BY similarity DESC, chunks.id ASC`，`LIMIT topK`；`chunks` 与 `file_chunks` 应用 personal/workspace scope（与 `buildWorkspaceWhere` 一致），`files` 仅取名与 id 不做 scope 过滤（与基线左连接一致）；`Table` chunk 按 `ChunkModel.mapChunkText` 拼接 `text_as_html`；空 fileIDs / `topK <= 0` 返回空切片且不查询；nil embedding / 非 1024 维 / NaN / Inf 返回 `*store.WriteError` invalid input |
+| `KnowledgeBaseStore.FindFileIDsByKnowledgeBaseIDs(ctx, kbIDs)` | `packages/database/src/server/services/knowledgeBase/index.ts:169-179` `knowledgeBaseFiles.findMany` + `buildWorkspaceWhere({userId, workspaceId}, knowledgeBaseFiles)` | personal：`user_id = userId AND workspace_id IS NULL`；workspace：`workspace_id = ws`；无 visibility / soft-delete 列；保留重复 file id，稳定按 `knowledge_base_id, file_id` 排序；空输入不查询 |
+| `DocumentStore.SearchKnowledgeBaseDocuments(ctx, query, kbIDs, limit)` | `packages/database/src/repositories/ftsSearch/postgres/documents.ts:238-352` `searchKnowledgeBaseDocuments` + `pgLike/dialect.ts` | 仅实现 `pg_like`（无扩展 `ILIKE`）方言：`title` 权重 4、`slug` 3、`content` 1；字段命中 exact/prefix/contains/all-terms 分别计 `weight*4/3/2/1`；inline 文档按 `documents.knowledge_base_id`，file-backed 文档按 `documents.file_id → knowledge_base_files.file_id` 两条查询各自 `LIMIT limit` 后按 document id 去重取最高分、`score DESC` 稳定排序并 `LIMIT limit`；排除 `file_type = 'custom/folder'`、软删、跨 scope、`documents.metadata` 与引用 `files.metadata` 的 `agentShare`；空白 query / 空 kbIDs 返回空切片；`limit <= 0` 返回 invalid input |
+| `DocumentStore.ListRevokedFromAllAgents(ctx, documentIDs)` | `packages/database/src/models/agentDocuments/agentDocument/queries.ts:419-445` `listRevokedFromAllAgents` + `:379-403` `listKnowledgeBaseMemberIds` | 过滤空串 / 合法 UUID（与 `isUuid` 一致）并去重；按 `agent_documents` 的 personal/workspace scope 且 backing document 非 `agentShare` 读取 bindings；`deleted_at IS NULL` 且 `access_self & 2 == 2` 视为 live；候选再减去仍是 KB 成员（inline user KB：`knowledge_bases.type` 为 NULL 或不在 `agent/project`；或经 `knowledge_base_files` 关联）的文档 |
+
+对应 store 层真实 PG 测试在 `store/search_extensions_test.go`：
+`TestChunkStoreSemanticSearchForChatWithRealPG`（排序、limit、Table 文本、scope 隔离、空输入/
+维度校验/取消）、`TestKnowledgeBaseStoreFindFileIDsByKnowledgeBaseIDsWithRealPG`（personal/
+workspace/他人隔离、顺序与重复保留）、`TestDocumentStoreSearchKnowledgeBaseDocumentsWithRealPG`
+（inline/file-backed 合并、权重排序、limit、多词 AND、workspace 可见性、agentShare/软删/folder 过滤、
+`%`/`_` 通配转义）、`TestDocumentStoreListRevokedFromAllAgentsWithRealPG`（live/disabled/deleted/
+KB 成员豁免、UUID 过滤、scope 隔离）。
+
+### 10.2 新增 wiring 导出 API
+
+```go
+// 可注入的 embedding 端口（无真实外部 provider；结构等价于
+// app.SearchEmbeddingGenerator，另提供函数适配器）
+type EmbeddingProvider interface {
+    Embed(ctx context.Context, params app.EmbeddingParams) (app.EmbeddingResponse, error)
+}
+type EmbeddingProviderFunc func(context.Context, app.EmbeddingParams) (app.EmbeddingResponse, error)
+
+// 真实 PG/环境适配器（单请求构造、并发安全）
+func NewKnowledgeBaseFileSearchStore(db *sql.DB) *KnowledgeBaseFileSearchStore
+func (s *KnowledgeBaseFileSearchStore) FindFileIDsByKnowledgeBaseIDs(ctx, actor, knowledgeBaseIDs) ([]string, error)
+
+func NewChunkSemanticSearcher(db *sql.DB) *ChunkSemanticSearcher
+func (s *ChunkSemanticSearcher) SemanticSearchForChat(ctx, scope, params) ([]app.ChatSemanticSearchChunk, error)
+
+func NewDocumentSearcher(db *sql.DB) *DocumentSearcher
+func (s *DocumentSearcher) SearchKnowledgeBaseDocuments(ctx, scope, params) ([]app.FtsSearchKnowledgeBaseDocumentHit, error)
+
+func NewDocumentSearchStore(db *sql.DB) *DocumentSearchStore
+func (s *DocumentSearchStore) FindByID/FindByFileID/ListRevokedFromAllAgents(ctx, scope, ...) (...)
+
+func NewFileSearchStore(db *sql.DB) *FileSearchStore
+func (s *FileSearchStore) FindByID(ctx, scope, fileID) (*app.SearchFileRecord, error)
+
+func NewFileSearchParser(db *sql.DB, opts ...FileSearchParserOption) *FileSearchParser
+func WithFileSearchParserFunc(fn SearchFileParserFunc) FileSearchParserOption
+var ErrSearchFileParserUnavailable = errors.New(...)
+
+func NewSearchAccessChecker(db *sql.DB, opts ...SearchAccessOption) *SearchAccessChecker
+func WithSearchAccessClock(now func() time.Time) SearchAccessOption
+
+func NewEnterpriseContentScopes() *EnterpriseContentScopes // OSS 恒空
+func NewUserSettingsStore(db *sql.DB) *UserSettingsStore
+func NewEnvDeploymentFilesConfigReader(getenv ...func(string) string) *EnvDeploymentFilesConfigReader
+
+// 装配工厂：nil 端口自动选择上面的真实适配器
+type KnowledgeSearchConfig struct {
+    UserID, WorkspaceID, CallerAgentVisibility, AskerID string
+    Embedding EmbeddingProvider
+    KnowledgeBaseFiles    app.SearchKnowledgeBaseFileStore
+    Chunks                app.SemanticChunkSearcher
+    FTSDocuments          app.KnowledgeBaseDocumentSearcher
+    Documents             app.SearchDocumentStore
+    Files                 app.SearchFileStore
+    FileParser            app.SearchFileParser
+    SearchAccess          app.SearchAccessChecker
+    EnterpriseScopes      app.EnterpriseContentScopeResolver
+    UserSettings          app.UserSettingsReader
+    DeploymentFilesConfig app.DeploymentFilesConfigReader
+    Now                   func() time.Time
+}
+func NewKnowledgeBaseSearchService(db *sql.DB, config KnowledgeSearchConfig) *app.KnowledgeBaseSearchService
+```
+
+### 10.3 基线 file:line 映射
+
+| 本包实现 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `KnowledgeBaseFileSearchStore.FindFileIDsByKnowledgeBaseIDs` | `apps/server/src/services/knowledgeBase/index.ts:167-179` | actor.UserID/WorkspaceID 决定 scope，不含 callerAgentVisibility；返回顺序 fileIds（保留重复） |
+| `ChunkSemanticSearcher.SemanticSearchForChat` | `packages/database/src/models/chunk.ts:207-253` | 委托 `ChunkStore.SemanticSearchForChat`；scope 取 `SearchScope.UserID/WorkspaceID`，忽略 `CallerAgentVisibility`（ChunkModel 基线无该参数）；`Query` 不参与 SQL；空 fileIds 直接返回空 |
+| `DocumentSearcher.SearchKnowledgeBaseDocuments` | `apps/server/src/repositories/ftsSearch/index.ts:273-289` + `postgres/documents.ts:238-352` | 委托 `DocumentStore.SearchKnowledgeBaseDocuments`；scope 消费 `CallerAgentVisibility`；空白 query/空 kbIDs 返回空；`relevance = 1 + 2*(1 - score/maxScore)`（maxScore 为 0 时 3）；`snippet` 截断至 300 UTF-16 码元并补 `...`；`title = title || filename || "Untitled"`；`Usage` 忽略 |
+| `DocumentSearchStore.FindByID` | `packages/database/src/models/document.ts:373-380` + `readScope` | 使用 `DocumentStore.FindByIDFull`，带 callerAgentVisibility、visibility、软删、普通 provenance 与 file reference provenance 过滤；映射 id/title/filename/content/metadata/sourceType/fileId/fileType；缺失 `(nil,nil)` |
+| `DocumentSearchStore.FindByFileID` | `packages/database/src/models/document.ts:494-516` | 使用 `DocumentStore.FindByFileID`（非 placeholder、按 `created_at, id` 取最老、普通 file 引用 provenance、callerAgentVisibility） |
+| `DocumentSearchStore.ListRevokedFromAllAgents` | `packages/database/src/models/agentDocuments/agentDocument/queries.ts:419-445` | 按基线构造标准（不带 callerAgentVisibility）scope 调用 `DocumentStore.ListRevokedFromAllAgents` |
+| `FileSearchStore.FindByID` | `packages/database/src/models/file.ts:556-569` | 使用 `store.FileStore.FindByID`：scope、软删、普通 `agentShare` provenance 过滤 |
+| `FileSearchParser.ParseFile` | `apps/server/src/services/document/index.ts:976-1057` | 幂等重查 `FindByFileID` 命中直接返回 `{content, metadata}`；未命中调用可选注入 hook，否则返回 `ErrSearchFileParserUnavailable` |
+| `SearchAccessChecker.AssertContentsNotInRestrictedKnowledgeBase` | `apps/server/src/services/knowledgeBaseAccess/index.ts:298-374` | 复用既有 `restrictedKnowledgeBaseIDs` 规则；restricted 非空且提供 resolver 时先调用 `resolveUsable(ctx, copy(restricted))` 扣除 usable 集合；再按 `docs_`/file 分类分别报 `Only knowledge base managers can view this document/file`；resolver 与 DB 错误原样传播；既有 3 参数 `KnowledgeBaseAccess` 行为不变 |
+| `EnterpriseContentScopes.ResolveEnterpriseContentScopes` | `apps/server/src/services/enterpriseKnowledge/contentAccess.ts:154-159` | OSS `isEnterpriseKnowledgeEnabled() === false`，恒返回空 map |
+| `UserSettingsStore.GetUserSettings` | `packages/database/src/models/user.ts:263-265` + `fileEmbeddingModel.ts:18-27` | 读取 `user_settings.system_agent` jsonb 的 `fileEmbedding.{model,provider}`；无行 `(nil,nil)`；部分 pick 保留空字符串由 app 回退；只消费该字段 |
+| `EnvDeploymentFilesConfigReader.GetServerDefaultFilesConfig` | `apps/server/src/server/globalConfig/index.ts:262-264` + `parseFilesConfig.ts:11-64` | 解析 `DEFAULT_FILES_CONFIG`：空 env 返回 `DefaultFileEmbeddingModelItem`；支持全角逗号；`embedding_model=provider/model` 取首个 `/` 前为 provider、其余为 model；缺失 `=`/空 key/value 抛 `Invalid environment variable format.`；`embedding_model`/`reranker_model` 格式不完整抛 `Invalid environment variable format.  expected of the form embedding_model=provider/model`；未知 key 忽略；`query_mode`/`reranker_model` 解析但不消费；仅 `embedding_model` 写入 `EmbeddingModel`，其余保持 nil 由 app 回退代码默认 |
+| `NewKnowledgeBaseSearchService` | `apps/server/src/services/knowledgeBase/index.ts:102-135` 构造器 | 组装 `app.KnowledgeBaseSearchServiceConfig`，默认全部接真实 PG/环境适配器；`Embedding` 由调用方注入（nil 时 vector 路径按 app 配置错误捕获） |
+
+### 10.4 真实 PG 测试与覆盖矩阵
+
+`search_integration_test.go` 复用既有临时库 harness（`lobe_native_knowledge_wiring_*`，结束只
+DROP 自己的临时库，不创建/读取/删除 `lobechat_test_hl`），fake embedding provider 不联网：
+
+- `TestKnowledgeBaseSearchServicePersonalAndWorkspaceWithRealPG`：
+  - personal `SemanticSearchForChat`：fake embedding 参数（provider/model/input/1024/semantic_search）、
+    KB→file 展开、pgvector 相似度排序、limit、chunks/fileResults 聚合排序、BM25 文档命中与
+    relevance/snippet/title、TotalResults；多 KB（kb_a + kb_b）过滤、空 KB 空结果（非 nil 空切片）、
+    输入 FileIDs 过滤、topK=1 截断；
+  - personal `GetFileContents`：直接文档内容/metadata/originalCharCount/UTF-16 计数/预览/行数；
+    file-backed placeholder 改读 backing file 的解析缓存并保留 `docs_*` 结果 id 与 title 覆盖；file
+    直接读取解析缓存；缺失文档/文件错误条目；agent revoked 文档返回 `Document not found`；无解析缓存
+    且无外部解析器返回 `Failed to parse file: ... file parsing is not wired ...`；空 ids 非 nil 空切片；
+  - workspace `SemanticSearchForChat`：workspace chunk/文档 scope、callerAgentVisibility 透传、
+    private 文档仅创建者可见、`kb_ws` 受限 KB 仍按基线排序检索；
+  - workspace `GetFileContents`：restricted KB 对普通成员返回 FORBIDDEN 文件/文档文案；可选
+    `ResolveUsableKnowledgeBaseIDs` 收到 restricted 列表并豁免后成功读取；resolver 错误传播；
+    KB creator 豁免；private 文档仅本人可读、他人返回 `Document not found`。
+- `TestKnowledgeBaseSearchServiceEmbeddingResolutionAndCancellationWithRealPG`：
+  personal `user_settings.system_agent.fileEmbedding` 完整 pick 覆盖部署默认且不调用部署读取；
+  workspace 忽略个人 pick 统一用 `DEFAULT_FILES_CONFIG`；pre-cancel 不调用 provider / 端口；
+  embedding 期间取消返回 `context.Canceled`；nil provider 与空 embedding 响应作为 vector 路径错误
+  写入 `Errors` 而不使方法失败；BM25 `topK=0` 的 invalid input 作为 BM25 路径错误隔离且不丢其他路径。
+- `TestEnvDeploymentFilesConfigReader`：空 env 默认、`embedding_model`、仅 `query_mode`、全角逗号、
+  格式错误与缺失值错误消息。
+
+门禁命令（真实 PG 测试统一串行 `-p 1`；若遇 `SQLSTATE 53200` 按同命令重跑）：
+
+```bash
+go test -p 1 -timeout 300s -count=1 ./internal/domain/knowledge/...
+go vet ./internal/domain/knowledge/...
+golangci-lint run ./internal/domain/knowledge/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```
+
+### 10.5 与基线的差异 / 已知缺口
+
+1. **Embedding provider**：不接入真实外部 embedding API、KeyVaults 或 `initModelRuntimeFromDB`；
+   `EmbeddingProvider` 必须由调用方注入，测试使用 fake provider。未提供 provider 时 `SemanticSearchForChat`
+   的 vector 路径以 app 配置错误写入 `Errors/Rejections`，不影响 BM25 路径。
+2. **FTS/BM25 provider**：只实现基线 `pg_like`（`ILIKE` 子串/词项评分、`title/slug/content` 权重、
+   无扩展）；未实现 `pg_search` ParadeDB BM25 索引查询、Elasticsearch 客户端与 provider 选择/观测
+   （`Usage` 仅透传类型但适配器忽略）；`pg_like` 的 UTF-16 截断与词项切分使用 Go `strings.Fields`
+   近似 JS `split(/\s+/)`，极端 Unicode 空白边界可能有差异。
+3. **文件解析 / S3**：不下载 S3 对象、不调用 Rust parser worker、不落解析文档；默认
+   `FileSearchParser` 只做幂等解析缓存读取，缓存 miss 返回 `ErrSearchFileParserUnavailable`，由 app
+   转为 `Failed to parse file: <message>` 结果条目。需要真实解析时通过
+   `WithFileSearchParserFunc` / `KnowledgeSearchConfig.FileParser` 注入。
+4. **企业知识库 content scopes**：OSS `isEnterpriseKnowledgeEnabled()` 恒为 false；未实现
+   `enterprise_knowledge` 表/节点策略/用户树与业务包查询，`EnterpriseContentScopes` 恒返回空 map；
+   需要企业能力时通过 `KnowledgeSearchConfig.EnterpriseScopes` 注入。
+5. **向量检索形态**：使用精确 pgvector cosine 距离 `1 - (embeddings <=> $1::vector)` 与
+   `ORDER BY similarity DESC`，与基线 SQL 一致；未新增/使用 ANN 索引参数，不做 ANN 索引重建、
+   后台搜索任务、相似度阈值或跨 chunk 去重；无 embedding 的 chunk 在 PostgreSQL `DESC` 默认
+   `NULLS FIRST` 下可能排前，Go `ChunkSemanticSearchRecord.Similarity` 为 `float64` 将 SQL NULL
+   相似度映射为 `0`（基线 JS 为 `null`）。
+6. **排序 tie-break**：向量查询追加 `chunks.id ASC`；KB 文件展开按 `knowledge_base_id, file_id`
+   排序；文档 search 两路追加 `documents.id`/`hits.id ASC`；基线未显式排序（依赖数据库计划）。
+   相似度/分数主排序、去重和 limit 语义相同。
+7. **文档搜索执行形态**：inline 与 file-backed 两条 SQL 串行执行（基线 `Promise.all`）；结果合并、
+   最高分保留、`relevance` 映射与 300 码元 snippet 截断一致；`limit <= 0` 返回 store invalid input
+   错误（基线 backend 抛 `requires a positive limit`），由 app 路径捕获进 `Errors.BM25`。
+8. **`GetFileContents` 读取**：沿用既有 app 层逐项串行读取（基线 `pMap` concurrency 3）；文档内容
+   只来自 `documents.content` / 解析缓存行，`FileSearchRecord` 只映射 `ID/Name`（与 app 端口一致），
+   不返回 S3 URL、不签名、不做文件字段扩展；错误条目文案与顺序保持 app 类型约定。
+9. **Access resolver**：`SearchAccessChecker` 支持把 `UsableKnowledgeBaseResolver` 透传到 restricted
+   集合扣除；本包不实现 agent/project 挂载查询 `getKnowledgeBaseIdsMountedByBrowsers`，调用方需注入
+   resolver（与 `KnowledgeBaseAccess` 既有缺口一致）；既有 3 参数 `KnowledgeBaseAccess` 方法保留
+   不变以兼容写流。
+10. **配置读取**：`DEFAULT_FILES_CONFIG` 每次调用从 env 读取（基线模块加载时读取）；解析规则与
+    错误消息对齐 `parseFilesConfig`，只消费 `embedding_model`；用户设置按请求查询 `user_settings`
+    无缓存；未实现多租户/运行时动态配置热更新。
+11. **未改 API/生成物**：不新增 ConnectRPC/tRPC/HTTP 路由、proto、`cmd/lobe-core` 装配或后台搜索
+    任务；不修改既有 `app/search_*.go`、`api/**`、`store` 既有方法行为（仅新增方法/测试）。

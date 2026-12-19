@@ -202,6 +202,17 @@ func assertContentsNotInRestrictedKB(
 	actor app.Actor,
 	ids []string,
 ) error {
+	return assertContentsNotInRestrictedKBResolved(ctx, db, now, actor, ids, nil)
+}
+
+func assertContentsNotInRestrictedKBResolved(
+	ctx context.Context,
+	db *sql.DB,
+	now func() time.Time,
+	actor app.Actor,
+	ids []string,
+	resolveUsable app.UsableKnowledgeBaseResolver,
+) error {
 	workspaceID := strings.TrimSpace(actor.WorkspaceID)
 	if workspaceID == "" || len(ids) == 0 {
 		return nil
@@ -210,6 +221,24 @@ func assertContentsNotInRestrictedKB(
 	restricted, err := restrictedKnowledgeBaseIDs(ctx, db, now, workspaceID, actor.UserID)
 	if err != nil {
 		return err
+	}
+	if len(restricted) > 0 && resolveUsable != nil {
+		usableIDs, resolveErr := resolveUsable(ctx, append([]string(nil), restricted...))
+		if resolveErr != nil {
+			return resolveErr
+		}
+		usable := make(map[string]struct{}, len(usableIDs))
+		for _, id := range usableIDs {
+			usable[id] = struct{}{}
+		}
+		filtered := make([]string, 0, len(restricted))
+		for _, id := range restricted {
+			if _, ok := usable[id]; ok {
+				continue
+			}
+			filtered = append(filtered, id)
+		}
+		restricted = filtered
 	}
 	if len(restricted) == 0 {
 		return nil

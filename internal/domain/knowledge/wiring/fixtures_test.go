@@ -26,6 +26,10 @@ func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
 		agent_documents,
+		embeddings,
+		document_chunks,
+		file_chunks,
+		chunks,
 		knowledge_base_files,
 		documents,
 		files,
@@ -39,6 +43,7 @@ func resetDatabase(t *testing.T) {
 		rbac_roles,
 		rbac_permissions,
 		workspace_members,
+		user_settings,
 		users
 		RESTART IDENTITY CASCADE`)
 }

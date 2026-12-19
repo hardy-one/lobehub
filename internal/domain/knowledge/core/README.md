@@ -1,4 +1,4 @@
-# knowledge/core — 文档与文件纯规则核心（L3-7 knowledge core A + L3-9 附件解析核心 B）
+# knowledge/core — 文档与文件纯规则核心（L3-7 knowledge core A + L3-9 附件解析核心 B + L3-14 chunking 纯规则）
 
 本目录把基线 `knowledge` 域中**文档 / 文件纯规则切片**移植为无 I/O 的 Go 核心包：文档编辑数据规则、文档 JSON diff、父子关系守卫、写入额度规则、文件引用提取、内联图片提取 / 解析，解析文档截断规则，以及附件解析纯编排（`resolveAttachmentsByFileIds` / `resolveAttachmentMetadata` 等价流程、音频 / 原文长度元数据读取与 `/f/{id}` 代理 URL 生成）。所有基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，按 LOBE-608 冻结 `5270b46b30a`），行号即该 commit。
 
@@ -218,3 +218,16 @@ make gen-check
 7. **顶层 `knowledge/ports.go`**：当前仅原样保留骨架注释，未 re-export core 类型；按任务约束只改 `internal/domain/knowledge/core/**`（以及为 `doc.go` 增加包说明），后续需要跨域消费时再在顶层统一导出。
 8. **附件解析的异步 I/O/ 签名实现**：core 中的 `FileURLAccessor` 返回字符串而非内部签名细节；`internal://` 等存储特例、dev/prod 分支（`getFileAccessUrl` 在 dev 走存储 URL）与并行度控制由 app/store 实现决定；core 只保证调用顺序语义、URL 优先级（accessor 返回值非空否则 `file.url`）与并发顺序。`FileProxyURLBuilder` 无内置默认 origin（不读 env），调用方需注入 `APP_URL`/`LOBEHUB_URL`；base 为空时按表达式得到 `/f/{id}`。
 9. **Metadata 形状**：`AttachmentFileRecord.Metadata` / `AttachmentParsedDocument.Metadata` 使用 `map[string]any`（JSON object 解码形态）；`ReadAudioDurationMs`/`GetAudioMetadata`/`ReadOriginalCharCount` 对非 map（nil、数组、字符串等）返回空 / 回退，数字识别覆盖 Go 数值类型与 `json.Number`，不把数字字符串当 number。`ChatAudioItem.mimeType` 等可选字符串空值在 JSON 中折叠为省略（resolver 正常路径非空；仅在 metadata.mimeType="" 边界与 JS 对象保留空串有序列化差异）。
+
+## 7. L3-14 chunking 纯规则（`chunking.go`）
+
+| 导出 API | 基线位置 | 语义 |
+| --- | --- | --- |
+| `ParseChunkingRules` / `ChunkingRules` / `ChunkingService` | `apps/server/src/modules/ContentChunk/rules.ts:1-23` | `;` 分规则、`=` 取前两段、fileType 小写、service trim+小写+白名单过滤，保留重复与空列表 |
+| `ResolveChunkingServices` | `apps/server/src/modules/ContentChunk/index.ts:28-31` | 取 fileType 最后一个 `/` 段小写查表，未知 key fallback `['default']`，命中空列表返回空 |
+| `ChunkingLoaderType` / `IsChunkingSupported` / `IsChunkingUnsupported` | `src/libs/document-loaders/loaderType.ts:12-60`；`packages/utils/src/isChunkingUnsupported.ts` | 文件名最后段扩展名注册表（`SUPPORTED_LANGUAGES` 优先 `code`，`SUPPORT_TEXT_LIST` 为 `text`），MIME 前缀兜底 |
+| `MapDocumentChunks` / `DocumentChunk` / `NewChunkItem` / `ChunkResult` | `apps/server/src/modules/ContentChunk/index.ts:67-81` | worker 结果映射 `{id,index,metadata,text,type:'DocumentChunk'}`，保序 |
+| `FileParseError` / `FileParseBudgetError` / `IsSharedLimitFailure` | `apps/server/src/services/fileParse/{failure,errors}.ts`；`packages/file-loaders/src/fileParseBudget.ts` | cause 深度 5 查找首个 parse 错误；共享限制 = `INPUT_TOO_LARGE` 或 budget `sheet-xml/zip-entries/zip-expansion/zip-input` |
+| `MaxFileParseSize` / `FileParseSizeLimitErrorMessage` | `packages/const/src/file.ts:26-28` | `64*1024*1024` 与逐字错误消息 |
+
+边界差异：`FileParseError` / `FileParseBudgetError` 目前只以指针实现 `error`（值类型不实现 error，因此不参与类型断言）；`NewChunkItem.ID` 为空时 JSON 省略；`IsChunkingSupported(fileType, name)` 用 `name == nil || *name == ""` 等价基线 falsy 文件名；`strings.TrimSpace` 与 JS `trim` 的极少数 Unicode 空白码点差异同 §6。测试见 `chunking_test.go` 与外部包测试 `exported_api_test.go`。

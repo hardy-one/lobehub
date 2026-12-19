@@ -1,4 +1,4 @@
-# knowledge/app — 文档写入编排（L3-11 knowledge app A）
+# knowledge/app — 文档写入与分块编排（L3-11 knowledge app A + L3-14 knowledge app chunk）
 
 本目录把基线 `apps/server/src/services/document/writeFlow.ts` 的文档创建 / 更新编排移植为 Go app 层。所有 DB、权限、知识库访问、协同 room、mention 通知依赖都通过本包端口注入，app 层自身不访问数据库、HTTP、Redis 或 store 实现。
 
@@ -205,3 +205,92 @@ make gen-check
 - **字符串 trim**：`AssertCanCreateInKnowledgeBase` 使用 Go `strings.TrimSpace`，与 JS `String.prototype.trim` 的 Unicode 空白集合存在极少数码点差异（如 BOM U+FEFF）。
 - **`CreateDocumentResult` 字段子集**：未包含完整 `DocumentItem`（如 createdAt/updatedAt 之外的时间戳由 writer 填充；结果类型已有 `CreatedAt/UpdatedAt` 字段但允许零值）。
 - **顶层 `knowledge/ports.go`**：本任务只改 `internal/domain/knowledge/app/**`，未在顶层做跨域 re-export；后续需要跨域调用时再统一导出。
+
+
+## 7. L3-14 knowledge app chunk（ContentChunk 规则与 ChunkService 编排）
+
+本任务在不修改 `write_flow.go` 行为的前提下，把基线 `apps/server/src/modules/ContentChunk` 与 `apps/server/src/services/chunk/index.ts` 移植为纯逻辑 + 可注入端口编排。
+
+### 7.1 文件与导出 API
+
+| 本仓库文件 | 导出 API | 职责 |
+| --- | --- | --- |
+| `core/chunking.go` | `ChunkingService`（`unstructured` / `doc2x` / `default`）、`ChunkingRules`、`ParseChunkingRules`、`ResolveChunkingServices` | `FILE_TYPE_CHUNKING_RULES` 解析与 MIME→扩展名路由（纯逻辑） |
+| `core/chunking.go` | `ChunkingLoaderType`、`IsChunkingSupported`、`IsChunkingUnsupported`、`ChunkingLoaderType*` 常量 | `getChunkingLoaderType` 的格式判断（扩展名注册表）与 MIME 兜底 |
+| `core/chunking.go` | `MaxFileParseSize`、`FileParseSizeLimitErrorMessage`、`DocumentChunk`、`NewChunkItem`、`UnstructuredChunkItem`、`ChunkResult`、`ChunkItemTypeDocumentChunk`、`MapDocumentChunks` | 基线常量、worker 分块映射 `{id,index,metadata,text,type:'DocumentChunk'}` |
+| `core/chunking.go` | `FileParseErrorCode` + 常量、`FileParseError`、`FileParseBudgetReason` + 常量、`FileParseBudgetError`、`IsSharedLimitFailure` | 解析错误类型与 `isSharedLimitFailure`（cause 深度 5、共享限制判定） |
+| `app/chunk_content.go` | `ContentChunk`、`NewContentChunk(rulesStr, worker)`、`(*ContentChunk).ChunkContent` | 规则解析、doc2x 占位、default/unstructured 路由、共享限制短路、最后服务比较、fallback default |
+| `app/chunk_service.go` | `ChunkService`、`NewChunkService(config)`、`(*ChunkService).ChunkContent`、`AsyncEmbeddingFileChunks`、`AsyncParseFileToChunks` | 文件/异步任务读写编排 + 触发语义 |
+| `app/chunk_types.go` | `AsyncTaskStatus` / `AsyncTaskType` / `AsyncTaskErrorType` 枚举、`AsyncTaskError`、`NewAsyncTaskError`、`AsyncTaskRecord`、`AsyncTaskCreateParams`、`AsyncTaskUpdateParams`、`ChunkFileRecord`、`ChunkFileUpdate`、`ChunkContentParams`、触发参数、`ChunkServiceConfig`、`TaskTriggerErrorMessage`、`ChunkResult`/`NewChunkItem` 别名 | 与基线 asyncTask / file / chunk 类型对齐的导出类型 |
+| `app/chunk_ports.go` | `ChunkFileStore`、`AsyncTaskStore`、`AsyncTaskTrigger`、`ContentChunkWorker`（+ Func）、`ContentChunker`（+ Func） | 全部 I/O 端口 |
+| `app/chunk_errors.go` | `ErrChunkFileStoreRequired`、`ErrAsyncTaskStoreRequired`、`ErrAsyncTaskTriggerRequired`、`ErrContentChunkerRequired`、`ErrContentChunkWorkerRequired` | 缺依赖哨兵错误（包在 INTERNAL `*app.Error` 中，`errors.Is` 可检测） |
+
+`NewChunkService` 接收 `ChunkServiceConfig{UserID, WorkspaceID, Files, AsyncTasks, Chunker, Trigger}`；`NewContentChunk` 接收 `FILE_TYPE_CHUNKING_RULES` 字符串（等价基线构造时读取 `knowledgeEnv.FILE_TYPE_CHUNKING_RULES || ''`）和 worker 端口。调用方需在配置构造实现时按基线 `FileModel/AsyncTaskModel(serverDB, userId, workspaceId)` 的 scope 绑定端口；`UserID` / `WorkspaceID` 同时原样进入触发参数（对应 `createAsyncCaller({ userId })` 与 `{ fileId, taskId, workspaceId }`）。
+
+### 7.2 基线 file:line 对照
+
+| 本仓库 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `core/chunking.go` `ParseChunkingRules` | `apps/server/src/modules/ContentChunk/rules.ts:3-23` | `;` 分规则、`=` 取前两段、跳过空 fileType/services、fileType 小写、service trim+小写+白名单过滤、保留重复与空结果 |
+| `core/chunking.go` `ResolveChunkingServices` | `apps/server/src/modules/ContentChunk/index.ts:28-31` | 取 MIME 最后一个 `/` 段小写查表；未知 key fallback `['default']`；命中空列表返回空（JS 空数组为 truthy） |
+| `core/chunking.go` `ChunkingLoaderType` | `src/libs/document-loaders/loaderType.ts:12-44` | 取 `/` 或 `\` 最后段；`lastIndexOf('.') <= 0` 无 loader；switch 映射 + `SUPPORTED_LANGUAGES` → `code` + `SUPPORT_TEXT_LIST` → `text` |
+| `core/chunking.go` `IsChunkingSupported` / `IsChunkingUnsupported` | `src/libs/document-loaders/loaderType.ts:50-60`；`packages/utils/src/isChunkingUnsupported.ts:1-6` | 有非空文件名时只看扩展名注册表，否则按 `image`/`video`/`audio` MIME 前缀 |
+| `core/chunking.go` `MapDocumentChunks` | `apps/server/src/modules/ContentChunk/index.ts:67-81` | worker 输出映射为 `{id,index,metadata,text,type:'DocumentChunk'}`，顺序保序、index 为位置 |
+| `core/chunking.go` `IsSharedLimitFailure` / 错误类型 | `apps/server/src/services/fileParse/failure.ts:8-14,48-67`；`errors.ts`；`packages/file-loaders/src/fileParseBudget.ts` | 沿 cause 最多 5 层找首个 parse 错误；budget `sheet-xml/zip-entries/zip-expansion/zip-input` 与 `INPUT_TOO_LARGE` 为共享限制；`sheet-cells` 及其他 code 不是 |
+| `core/chunking.go` 常量 | `packages/const/src/file.ts:26-28` | `MAX_FILE_PARSE_SIZE = 64*1024*1024`；错误消息逐字一致 |
+| `app/chunk_content.go` `ContentChunk.ChunkContent` | `apps/server/src/modules/ContentChunk/index.ts:33-61` | 按服务列表顺序：`doc2x` 占位继续；其余走 default；共享限制立即抛出；`service === services.at(-1)`（按值比较）抛错；否则下一服务；循环结束 fallback default |
+| `app/chunk_service.go` `ChunkContent` | `apps/server/src/services/chunk/index.ts:33-35` | 委托 ContentChunk 端口，错误原样透传 |
+| `app/chunk_service.go` `AsyncEmbeddingFileChunks` | `apps/server/src/services/chunk/index.ts:37-83` | 文件缺失返回无任务；创建 `Pending/embedding` task → 更新 `embeddingTaskId` → 触发 `file.embeddingChunks`；触发失败先查 task，`status===error` 保留原错误，否则更新为 `TaskTriggerError` + 基线提示；返回 task id |
+| `app/chunk_service.go` `AsyncParseFileToChunks` | `apps/server/src/services/chunk/index.ts:88-144` | 文件缺失返回无任务；`skipExist && chunkTaskId` 跳过；无 chunking loader 不建任务；创建 `Error/Processing + chunk` task → 更新 `chunkTaskId`；`size > MAX` 更新 `FileTooLargeToParse` + 消息并返回；否则触发 `file.parseFileToChunks`，触发失败更新 `TaskTriggerError` + 基线提示；返回 task id |
+| `app/chunk_types.go` 枚举/错误结构 | `packages/types/src/asyncTask.ts`；`packages/database/src/schemas/asyncTask.ts`；`packages/database/src/models/file.ts:556-570,718-722` | `AsyncTaskError{name, body:{detail}}`、状态/类型枚举、`ChunkFileRecord` 投影（chunkTaskId/embeddingTaskId 的 NULL 用 `""`） |
+
+### 7.3 端口语义
+
+| 端口 | 替代基线依赖 | 语义 |
+| --- | --- | --- |
+| `ChunkFileStore.FindByID` | `FileModel.findById(fileId)` | 返回调用方 scope 内的文件；不存在/不可见返回 `(nil, nil)`（基线 `undefined`）；错误原样传播 |
+| `ChunkFileStore.Update` | `FileModel.update(fileId, value)` | 非 nil 指针字段写入：`EmbeddingTaskID` 或 `ChunkTaskID`；实现负责 updatedAt 与 scope |
+| `AsyncTaskStore.Create` | `AsyncTaskModel.create({type,status,...})` | 返回新 task id；实现按 userId/workspaceId 写入并生成 uuid；本服务只传 `Status/Type`，其余字段为零值 |
+| `AsyncTaskStore.FindByID` | `AsyncTaskModel.findById(taskId)` | 仅 embedding 触发失败分支调用；不存在返回 `(nil, nil)` |
+| `AsyncTaskStore.Update` | `AsyncTaskModel.update(taskId, partial)` | 非 nil 的 `Status`/`Error` 写入；`Error` 序列化为 `{name, body:{detail}}` |
+| `AsyncTaskTrigger.TriggerEmbeddingChunks` / `TriggerParseFileToChunks` | 动态 `createAsyncCaller({userId})` + `file.embeddingChunks` / `file.parseFileToChunks` | 返回 nil 表示 procedure 接受；返回 error 表示基线被 catch 的 rejection（含异步 procedure 内业务中间件已把 task 标为 Error 后 reject 的情况）。实现绑定调用者 user scope，参数携带 `FileID/TaskID/WorkspaceID/UserID` |
+| `ContentChunkWorker.ChunkContentInWorker` | `chunkContentInWorker(filename, content)` | 返回 worker 分块结果；错误可为 `core.FileParseError` / `core.FileParseBudgetError`（或包装它们）触发共享限制短路 |
+| `ContentChunker.ChunkContent` | `ContentChunk.chunkContent(params)` | `*app.ContentChunk` 已实现；测试或上层可直接注入 fake；`ChunkService.ChunkContent` 原样委托并保留错误身份 |
+
+### 7.4 执行顺序、短路与错误语义
+
+- `AsyncEmbeddingFileChunks`: `FindByID` → (`nil` 直接返回 `(nil,nil)`) → `AsyncTaskStore.Create(Pending, embedding)` → `Files.Update(embeddingTaskId)` → `TriggerEmbeddingChunks` → 成功返回 task id；失败 → `AsyncTasks.FindByID`（若返回 nil 或 status 非 error 则 `Update(status=error, error=TaskTriggerError + TaskTriggerErrorMessage)`；若 status=error 则保留错误并直接返回 task id），全程端口错误原样返回。
+- `AsyncParseFileToChunks`: `FindByID` → (`nil` 返回 `(nil,nil)`) → `skipExist && ChunkTaskID!=""` 返回 `(nil,nil)` → `core.ChunkingLoaderType(Name)==""` 返回 `(nil,nil)` → `Create(size>limit ? Error : Processing, chunk)` → `Files.Update(chunkTaskId)` → 若 `size > MaxFileParseSize`：`Update(Error, FileTooLargeToParse + FileParseSizeLimitErrorMessage)` 并返回 task id（不触发）→ 否则 `TriggerParseFileToChunks`，失败则 `Update(Error, TaskTriggerError + TaskTriggerErrorMessage)`（不查 task、即使已是 Error 也覆盖，基线 catch 语义）→ 返回 task id。边界 `size == MaxFileParseSize` 仍走 Processing。
+- 端口错误与 `context.Context` 取消错误均原样传播（与基线未捕获异常一致），不包装为 `*app.Error`；仅缺失依赖/配置错误返回包着哨兵的 INTERNAL `*app.Error`。`ctx == nil` 视为 `context.Background()`；进入端口前检查 `ctx.Err()`。
+- `ContentChunk.ChunkContent`: 规则列表为空（如命中全非法 service 的规则）时循环不执行并走 fallback default；`doc2x` 是占位，不调用 worker；`unstructured` 与 `default` 都走 worker-backed default 路径；错误时先判 `core.IsSharedLimitFailure` 立即抛出，再按 `service == services[len-1]` 的值比较决定抛出或继续；循环结束仍 fallback default。
+
+### 7.5 与基线的差异 / 未实现项
+
+1. **parse 触发失败的处理时机**：基线 `asyncParseFileToChunks` 对 `parseFileToChunks` 是 fire-and-forget（`.catch()` 不 await，立即返回 task id）。Go 端口 `TriggerParseFileToChunks` 同步返回 error，app 在更新 task 后返回 task id；最终状态一致（TaskTriggerError），差异是调用返回前 task 更新已完成（便于确定性测试）。embedding 触发基线本来 await，行为一致。
+2. **日志**：基线两个 catch 分支调用 `console.error`；app 层无日志端口，不输出日志（由上层在端口实现或调用方记录）。
+3. **`AsyncTaskError` body 字段子集**：只建模 `detail`；`AsyncTaskErrorBody` 的 `extractErrors/persistErrors/...` 未建模（本流程只写 `detail`）。枚举值完整保留。
+4. **`ContentChunk` 规则来源**：基线构造时读 `knowledgeEnv.FILE_TYPE_CHUNKING_RULES`；Go 通过 `NewContentChunk(rulesStr, worker)` 显式注入，app 层不读 env。`canUseUnstructured()` 与 `mode` 字段在基线当前实现中未被使用，Go 保留 `Mode` 字段但不参与路由。
+5. **worker 结果类型**：`core.DocumentChunk` 的 `ID` 为 `string`（基线 `id?: string`）；缺省空串在 JSON 输出中因 `NewChunkItem.ID` 的 `omitempty` 省略。`metadata` 原样透传（nil 不补空对象）。
+6. **未实现真实装配**：不包含 DB/Postgres FileModel/AsyncTaskModel、真实 async router / queue / worker 调用、`ContentChunkWorker` 的 Rust lobe-parse worker 适配、embedding 向量存储/检索、`ChunkModel` 写 chunks、HTTP/tRPC/ConnectRPC 路由、proto/生成代码；本包只提供端口与编排。
+7. **`AsyncTaskUpdateParams` 为部分更新**：只支持 `Status`/`Error` 指针字段（本流程所需）；基线 `Partial<AsyncTaskSelectItem>` 的其他列（metadata/duration 等）未建模。
+8. **`ChunkServiceConfig.UserID` / `WorkspaceID`**：端口实现需自行按 scope 构造；`UserID` 仅透传到触发参数（对应 `createAsyncCaller({userId})`），File/AsyncTask 端口的 userId/workspaceId 过滤由适配器负责。`WorkspaceID == ""` 代表基线 `undefined`（personal scope）。
+
+### 7.6 测试覆盖与门禁
+
+离线 fake 测试（无 sleep/网络/DB）：
+
+- `core/chunking_test.go`：基线 `rules.test.ts` 全部 8 组 + 额外畸形规则；`ResolveChunkingServices` 大小写/多斜杠/空规则/不修改输入；`ChunkingLoaderType` 基线用例 + 路径/大小写/语言与文本优先级；`IsChunkingSupported` 基线用例；`MapDocumentChunks` 顺序/index/type/metadata/空结果；`IsSharedLimitFailure` 共享与非共享 code、budget reason、包装链与 5 层深度上限、首个识别错误决定；常量与错误消息/retryable。
+- `core/exported_api_test.go`（`package core_test`）：从外部包调用导出 API。
+- `app/chunk_content_test.go`：默认路由与映射、顺序/metadata、空结果、扩展名/多斜杠/空规则/doc2x 占位/fallback、单服务抛错、共享限制短路（INPUT_TOO_LARGE、zip-expansion）、非共享错误重试下一服务、末服务抛错、`service === at(-1)` 按值比较、default+doc2x fallback、context 取消、nil ctx、nil worker 配置错误。
+- `app/chunk_service_test.go`：`chunkContent` 委托与错误透传；embedding 缺失文件/成功顺序与参数/workspace 透传/触发失败 TaskTriggerError/业务已标 Error 保留/查询或更新失败/端口错误/缺依赖/context 取消与 nil ctx；parse 缺失文件/无 loader（dwg、png）/skipExist 命中与未命中/skipExist=false 强制重建/超大文件 Error task + 文件 taskId + FileTooLargeToParse/边界等于上限仍 Processing/成功顺序与参数/workspace 透传/触发失败 TaskTriggerError（即使 task 已 Error 也覆盖）/端口与更新错误/缺依赖/context 取消与 nil ctx。
+
+验证命令：
+
+```bash
+go test -count=1 ./internal/domain/knowledge/...
+go vet ./internal/domain/knowledge/...
+golangci-lint run ./internal/domain/knowledge/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

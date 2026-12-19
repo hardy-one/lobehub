@@ -626,28 +626,86 @@ Baseline source: `packages/model-runtime/src/core/openaiCompatible/index.ts:582-
   errors reuse `upstream_network`, `canceled`, and `upstream_http`/`upstream_biz`
   with the `model.speech.transcribe` span.
 
-### Provider coverage and override gaps
+### Provider coverage and override dispatch
 
-- Generic TTS path: providers whose manifest has `capabilities.tts = true`
-  and an OpenAI-family protocol, excluding the dedicated overrides below.
-  Embedded manifest coverage: `openai`.
-- Dedicated TTS override gaps (return `speech_unsupported` until implemented):
-  `doubaospeech` (`createSpeech.ts`), `elevenlabs` (`createSpeech.ts`),
-  `fishaudio` (`createSpeech.ts`), `google` (`createSpeech.ts`, Gemini native
-  speech), `minimax` (`createSpeech.ts`, `t2a_v2`), `xiaomimimo`
-  (`createSpeech.ts`, chat completions audio).
-  Gateway Fish Audio/MiniMax *models* routed through generic providers still
-  follow the common-path validation/billing rules above.
+- Generic TTS path: providers whose manifest has `capabilities.tts = true` and
+  an OpenAI-family protocol, excluding the dedicated overrides below. Embedded
+  manifest coverage: `openai` (and any custom OpenAI-compatible provider).
 - Generic ASR path: providers with `capabilities.stt = true` and an
   OpenAI-family protocol, excluding dedicated overrides. Embedded manifest
   coverage: `openai`.
-- Dedicated ASR override gaps: `google` (`providers/google/transcribe.ts`),
-  `xiaomimimo` (`providers/xiaomimimo/createTranscription.ts`), and `azure`
-  (`providers/azureOpenai/index.ts` deployment transcription client with
-  `/deployments/{model}/audio/transcriptions` + `api-version`; listed because
-  it is not the generic upload path).
-- Dedicated adapter providers (`protocol = adapter`) are rejected with
-  `speech_unsupported`.
+- Six dedicated TTS overrides and three dedicated ASR overrides are dispatched
+  in `speech_override_dispatch.go` after provider/model lookup and the
+  manifest capability check, but before the generic adapter/protocol gate:
+  `doubaospeech`, `elevenlabs`, `fishaudio`, `google`, `minimax`, `xiaomimimo`
+  for TTS; `google`, `xiaomimimo`, `azure` for ASR. Non-override adapter and
+  non-OpenAI manifests still return `speech_unsupported`.
+- ASR common input validation (`responseFormat`, `temperature`, one audio
+  source) runs before dispatch. Every override resolves audio through the
+  shared `resolveASRAudio` helper (file bytes, data URI, or SSRF-protected
+  HTTP fetch).
+- Azure TTS: the baseline `LobeAzureOpenAI` (`providers/azureOpenai/index.ts:242`)
+  inherits the generic OpenAI-compatible `textToSpeech` method
+  (`core/openaiCompatible/index.ts:565-568`); there is no dedicated Azure TTS
+  override. However the frozen `azure` manifest advertises
+  `capabilities.tts = false` (`internal/domain/model/providers/azure.toml:25`)
+  and Azure's deployment surface has no text-to-speech models. The Go runtime
+  therefore keeps returning `speech_unsupported` (`does not support
+  text-to-speech`) for Azure TTS; only Azure transcription is a dedicated
+  override (`providers/azureOpenai/index.ts:263-301`).
+- Gateway Fish Audio/MiniMax *models* routed through generic providers still
+  follow the common-path validation/billing rules above.
+
+### Dedicated speech override matrix
+
+| Provider / modality | Endpoint and auth | Special semantics | Baseline source |
+| --- | --- | --- | --- |
+| `doubaospeech` TTS | `POST {base}/api/v3/tts/unidirectional`; `X-Api-Key`, or legacy `X-Api-App-Id` + `X-Api-Access-Key`; `X-Api-Resource-Id`, `X-Api-Request-Id` (UUID), `X-Control-Require-Usage-Tokens-Return: text_words` | Base URL strips trailing `/api/v3`; default model/voice substitution (`zh_female_vv_uranus_bigtts`), `seed-tts-2.0` card validation, 4096-codepoint cap, opus forced to 48 kHz `ogg_opus`, `speech_rate`/`loudness_rate`/`post_process.pitch` mapping, `S_*` voice clones use `seed-icl-*`; V3 newline/back-to-back JSON frames, base64 audio chunks, done frame `20000000`, `usage.text_words` or local character fallback; frame error classification (`rate_limit`, quota, permission, invalid key) with actionable hints | `providers/doubaospeech/createSpeech.ts:85-197,206-374,377-507` |
+| `elevenlabs` TTS | `POST {base}/v1/text-to-speech/{voice}?output_format=...`; `xi-api-key` | Base URL strips `/v1`; voice path segment percent-encoded; `output_format` map (mp3/opus/pcm/wav defaults and sample-rate variants), `voice_settings.speed` only when set; 4096-codepoint cap; service-filled default voice replaced with `CwhRBWXzGAHq8TQ4Fs17`; default voice fallback looks up account voices via `GET /v2/voices?voice_type=personal&page_size=2` then `category=premade&page_size=2`, caches per host+key (SHA-256 key) for 1 h (500 entries), drops stale/unavailable entries; paid-voice/quota classification and hints; error `detail` string/array/object mapping; character usage | `providers/elevenlabs/createSpeech.ts:91-176,215-317,351-389,399-536` |
+| `fishaudio` TTS | `POST {base}/v1/tts`; `Authorization: Bearer`; `model` header always sent | Base URL strips `/v1`; model allow-list (`s1`, `s2-pro`, `s2.1-pro`, `s2.1-pro-free`, `drama-3`), per-card param validation, 4096-codepoint cap, 32-hex voice id validation/default omission, per-format sample rates, directed instructions `[sanitized] ` (brackets flattened, 200 UTF-16 unit cap, rejected on S1), UTF-8 byte usage; raw audio response with JSON-200/empty guards and voice-rejected hints | `providers/fishaudio/createSpeech.ts:101-202,243-379` |
+| `google` TTS | `POST {base}/v1beta/models/{model}:generateContent`; `x-goog-api-key` | Gemini native speech (`responseModalities: ["AUDIO"]`, `speechConfig.prebuiltVoiceConfig.voiceName`); `params.instructions` -> `speechMetadata.style` on current models or `"<style>: <text>"` prompt prefix on Gemini 2.5/3.1 TTS; formats mp3/wav/pcm only; decodes `audio/L16` / WAV PCM parts, checks encoding consistency, wraps WAV or encodes MP3 at 40 kbps; prompt/candidate token usage with AUDIO modality detail | `providers/google/createSpeech.ts:40-203,218-313,328-385`; `providers/google/speechAudio.ts:9-221` |
+| `minimax` TTS | `POST {base}/t2a_v2`; `Authorization: Bearer` | Base URL rewrites `/anthropic[/v1/messages]` to `/v1`; `t2a_v2` body with `audio_setting` (`channel:1`, format, optional sample rate), `voice_setting` (voice_id, speed/vol/pitch/emotion when set), `output_format:"hex"`, `stream:false`; hex audio decode; HTTP status map and `base_resp.status_code` map (1002/1004/1008/1045/2045/2049/2053/2056/2062/2067); `extra_info.usage_characters` or Han=2 character counting | `providers/minimax/createSpeech.ts:26-169,177-304`; `providers/minimax/index.ts` speech router |
+| `xiaomimimo` TTS | `POST {base}/chat/completions`; `Authorization: Bearer` | Chat-completions audio shape (`audio:{format:"wav",voice}`, assistant text, optional user style message); voice design requires `instructions` and omits voice, voice clone requires audio data URL with 10 MiB base64 cap, preset models default `mimo_default`; returns base64 WAV, no usage | `providers/xiaomimimo/createSpeech.ts:17-150`; `providers/xiaomimimo/audioLimits.ts:1-24` |
+| `google` ASR | `POST {base}/v1beta/models/{model}:generateContent`; `x-goog-api-key` | Native multimodal transcription: inline base64 audio up to 14 MiB, otherwise Files API resumable upload (`POST /upload/v1beta/files`, binary `POST <x-goog-upload-url>`, poll `GET /v1beta/files/{id}` every 1 s up to 60 s); default transcription prompt plus language hint; reads text parts or `audioTranscription` parts; Google usage normalization | `providers/google/transcribe.ts:1-137`; `providers/google/index.ts` transcribe |
+| `xiaomimimo` ASR | `POST {base}/chat/completions`; `Authorization: Bearer` | `messages[0].content[0]` = `{type:"input_audio", input_audio:{data:"data:<mime>;base64,..."}}`; wav/mp3 (incl. `audio/mp3`, `audio/wave`, `audio/x-wav`) only, 10 MiB base64 input cap; language pinned only for `zh`/`en`, otherwise `auto`; reads string or multipart transcript, empty transcript error; no usage | `providers/xiaomimimo/createTranscription.ts:11-123` |
+| `azure` ASR | `POST {base}/openai/deployments/{model}/audio/transcriptions?api-version=2025-03-01-preview`; `api-key` header | Base normalized to `.../openai/v1`, transcription base strips trailing `/v1`; deployment path uses mapped `RequestModel`; generic multipart body/file/language/prompt/response_format/temperature and response parsing/usage; upstream error keeps `code` (e.g. `DeploymentNotFound`) and redacts secrets | `providers/azureOpenai/index.ts:87-109,263-340` |
+
+### Speech override shared helpers
+
+- `setupSpeechOverride` reuses the Layer 2B credential resolver / KeyVaults
+  decryption (including additive `Credential.AccessToken`/`Credential.AppID`
+  and keyVaults fields `accessToken`/`appId` for Doubao legacy console
+  credentials), manifest/model base URL priority, manifest/model extra
+  headers, validated caller headers, base URL validation, and the initial
+  SSRF check. It bypasses only the OpenAI-family protocol/adapter gate for the
+  nine dedicated providers; the shared `Assembler` is still used by all other
+  providers.
+- `speechOverrideConfig.requestHeaders` applies manifest/model headers, then
+  provider auth headers, then caller `ExtraHeaders`.
+- `executeSpeechMethod` + `readSpeechAttempt` validate every outbound URL with
+  `platform/ssrf`, send via the injected HTTP client or SSRF client, map
+  cancellation (`context.Canceled`/`DeadlineExceeded`), network errors, and
+  SSRF blocks, and enforce `Limits.MaxResponseBytes`. `executeGoogleGenerateContent`
+  and `executeXiaomiMiMoChat` build on the same helpers.
+- `resolveASRAudio` (shared with the generic path) handles file bytes, data
+  URIs, SSRF-protected remote audio fetch, MIME sniffing, and input byte
+  guardrails.
+- `newSpeechOverrideError` / `mapOverrideHTTPError` / `decodeSpeechHTTPError`
+  build typed `*Error` values with redacted messages/bodies/causes, preserving
+  provider error codes, status, request id, and normalized `ErrorType`.
+- Google audio helpers (`google_audio.go`) decode L16/WAV PCM and encode
+  WAV/MP3; Google MP3 output uses a small cgo `dlopen` binding to the system
+  `libmp3lame.so.0` (40 kbps, matching the baseline's 40 kbps LAME encoder).
+
+### Override streaming behavior
+
+All nine dedicated overrides mirror baseline non-streaming request shapes: the
+providers return one binary/JSON/multipart body (Doubao's V3 endpoint returns a
+multi-frame chunked body read in full; MiniMax and Xiaomi MiMo explicitly send
+`stream: false`; ElevenLabs/Fish/Google return the audio/transcript in one
+response). The generic OpenAI-compatible `/audio/speech` path keeps its
+binary-vs-SSE (`speech.audio.delta` / `speech.audio.done`) coverage, including
+SSE parsing under arbitrary network chunking, in the existing speech tests.
 
 ### Speech limits and typed error kinds
 
@@ -657,6 +715,11 @@ Baseline source: `packages/model-runtime/src/core/openaiCompatible/index.ts:582-
 | ASR audio input | 25 MiB | `Limits.MaxAudioBytes` |
 | Remote ASR audio fetch timeout | 30 s | `Limits.FetchTimeout` |
 
+Provider-specific input caps: Doubao/ElevenLabs 4096 input code points; Fish
+Audio 4096 code points and 200 UTF-16 instruction units; MiniMax speech
+formats exclude `aac`; Xiaomi MiMo voice-clone sample and ASR input are capped
+at 10 MiB base64; Google ASR uses inline audio up to 14 MiB, otherwise the
+Files API with a 60 s processing timeout and 1 s polling interval.
 New kinds: `speech_unsupported`, `speech_response_invalid`,
 `audio_reference_blocked`, `audio_reference_failed`. Existing kinds
 (`invalid_input`, `unknown_provider`, `credentials_missing`,
@@ -685,13 +748,25 @@ redacted from error messages, bodies, stream error events, and causes.
 
 ### Not implemented in the speech runtime
 
-- The six dedicated speech overrides above (and Azure deployment
-  transcription), provider-specific request shapes/error codes, and
-  model-ID mapping aliases beyond `RequestModel`.
-- Pricing lookup and cost calculation (`Cost` stays unset), async generation
-  jobs, DB persistence, API endpoints, and Video/Music/ComfyUI modalities.
-- OpenAI/MiniMax model-card parameter validation (only the Fish gateway path
-  runs `validateTTSParams` in the baseline common path).
+- Pricing lookup and cost calculation (`Cost` stays unset) for all speech
+  overrides; usage reports provider-reported or locally counted characters/bytes
+  and normalized token counts.
+- Webhook delivery, async speech jobs, speech service/API endpoints
+  (ConnectRPC/HTTP), DB persistence, and Video/Music/ComfyUI modalities.
+- Model-ID mapping aliases beyond the caller-supplied `RequestModel` overrides
+  (Go does not load the JS `modelIdMapping` tables).
+- ElevenLabs account-voice fallback cache is per process (matching the
+  baseline's in-memory map), not shared across replicas.
+- Azure transcription error payload fields `deployId`/`endpoint` are not
+  separate `Error` fields; the deployment code is preserved in `Error.Code`
+  and the endpoint is omitted from the message to avoid leaking base URLs.
+- Google TTS MP3 encoding requires a cgo build with `libmp3lame.so.0`
+  available at runtime (loaded via `dlopen`); non-cgo or missing-library builds
+  return a typed `speech_response_invalid` error for MP3 while WAV/PCM still
+  work.
+- `validateTTSParams` model-card validation is applied to the dedicated
+  Doubao/Fish overrides and the generic Fish gateway route; OpenAI/MiniMax
+  card validation beyond the accepted format/range mapping is not applied.
 
 ## Music generation runtime (fal)
 

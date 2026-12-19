@@ -107,16 +107,15 @@ func (s *SpeechRuntime) textToSpeech(
 	info.authScheme = manifest.AuthScheme
 	info.protocol = manifest.Protocol
 
-	if gap, exists := ttsOverrideGapProviders[manifest.ID]; exists {
+	if !manifest.Capabilities.TTS {
 		return nil, info.err(
 			ErrorKindSpeechUnsupported,
-			fmt.Sprintf(
-				"provider %q text-to-speech path requires a dedicated override (%s) that is not implemented",
-				manifest.ID,
-				gap,
-			),
+			fmt.Sprintf("provider %q does not support text-to-speech", manifest.ID),
 			nil,
 		)
+	}
+	if result, handled, dispatchErr := s.dispatchTextToSpeechOverride(ctx, payload, manifest, span, secrets); handled {
+		return result, dispatchErr
 	}
 	if manifest.Protocol == providers.ProtocolAdapter {
 		return nil, info.err(
@@ -137,13 +136,6 @@ func (s *SpeechRuntime) textToSpeech(
 				manifest.ID,
 				manifest.Protocol,
 			),
-			nil,
-		)
-	}
-	if !manifest.Capabilities.TTS {
-		return nil, info.err(
-			ErrorKindSpeechUnsupported,
-			fmt.Sprintf("provider %q does not support text-to-speech", manifest.ID),
 			nil,
 		)
 	}

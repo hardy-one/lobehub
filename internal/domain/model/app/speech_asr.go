@@ -535,39 +535,6 @@ func (s *SpeechRuntime) transcribe(
 	info.authScheme = manifest.AuthScheme
 	info.protocol = manifest.Protocol
 
-	if gap, exists := asrOverrideGapProviders[manifest.ID]; exists {
-		return nil, info.err(
-			ErrorKindSpeechUnsupported,
-			fmt.Sprintf(
-				"provider %q transcription path requires a dedicated override (%s) that is not implemented",
-				manifest.ID,
-				gap,
-			),
-			nil,
-		)
-	}
-	if manifest.Protocol == providers.ProtocolAdapter {
-		return nil, info.err(
-			ErrorKindSpeechUnsupported,
-			fmt.Sprintf(
-				"provider %q requires dedicated adapter %q, which is not implemented",
-				manifest.ID,
-				manifest.Adapter,
-			),
-			nil,
-		)
-	}
-	if !isOpenAIFamily(manifest.Protocol) {
-		return nil, info.err(
-			ErrorKindSpeechUnsupported,
-			fmt.Sprintf(
-				"provider %q protocol %q is not OpenAI-compatible for speech",
-				manifest.ID,
-				manifest.Protocol,
-			),
-			nil,
-		)
-	}
 	if !manifest.Capabilities.STT {
 		return nil, info.err(
 			ErrorKindSpeechUnsupported,
@@ -603,7 +570,31 @@ func (s *SpeechRuntime) transcribe(
 	if !hasBytes && !hasURL {
 		return nil, info.err(ErrorKindInvalidInput, "audio file is required", nil)
 	}
-
+	if result, handled, dispatchErr := s.dispatchTranscribeOverride(ctx, payload, manifest, span, secrets); handled {
+		return result, dispatchErr
+	}
+	if manifest.Protocol == providers.ProtocolAdapter {
+		return nil, info.err(
+			ErrorKindSpeechUnsupported,
+			fmt.Sprintf(
+				"provider %q requires dedicated adapter %q, which is not implemented",
+				manifest.ID,
+				manifest.Adapter,
+			),
+			nil,
+		)
+	}
+	if !isOpenAIFamily(manifest.Protocol) {
+		return nil, info.err(
+			ErrorKindSpeechUnsupported,
+			fmt.Sprintf(
+				"provider %q protocol %q is not OpenAI-compatible for speech",
+				manifest.ID,
+				manifest.Protocol,
+			),
+			nil,
+		)
+	}
 	requestModel := strings.TrimSpace(payload.RequestModel)
 	if requestModel == "" {
 		requestModel = modelID

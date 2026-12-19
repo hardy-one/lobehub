@@ -889,7 +889,7 @@ func TestTranscribeErrorsAndCapabilities(t *testing.T) {
 		}
 	})
 
-	t.Run("embedded registry ASR override gaps", func(t *testing.T) {
+	t.Run("embedded registry ASR overrides dispatch without gap rejection", func(t *testing.T) {
 		registry, err := providers.Load()
 		if err != nil {
 			t.Fatalf("load embedded manifests: %v", err)
@@ -899,11 +899,12 @@ func TestTranscribeErrorsAndCapabilities(t *testing.T) {
 			t.Run(providerID, func(t *testing.T) {
 				_, err := runtime.Transcribe(context.Background(), app.ASRPayload{
 					Provider: providerID, Model: "asr-model", File: testMP3Bytes,
-					Credentials: model.Credential{APIKey: testAPIKey},
 				})
-				typed := requireErrorKind(t, err, app.ErrorKindSpeechUnsupported)
-				if !strings.Contains(typed.Message, "dedicated override") ||
-					!strings.Contains(typed.Message, "not implemented") {
+				typed := requireErrorKind(t, err, app.ErrorKindCredentialsMissing)
+				if typed.Provider != providerID {
+					t.Fatalf("provider = %q", typed.Provider)
+				}
+				if !strings.Contains(typed.Message, "missing") {
 					t.Fatalf("message = %q", typed.Message)
 				}
 			})

@@ -371,6 +371,8 @@ func resolveCredentialValues(
 			return model.Credential{}, err, "key vaults decryption failed"
 		}
 		cred.APIKey = stringFromVaults(vaults, "apiKey")
+		cred.AccessToken = stringFromVaults(vaults, "accessToken")
+		cred.AppID = stringFromVaults(vaults, "appId")
 		cred.BaseURL = firstNonEmptyString(
 			stringFromVaults(vaults, "baseURL"),
 			stringFromVaults(vaults, "endpoint"),
@@ -379,6 +381,12 @@ func resolveCredentialValues(
 
 	if inline.APIKey != "" {
 		cred.APIKey = inline.APIKey
+	}
+	if inline.AccessToken != "" {
+		cred.AccessToken = inline.AccessToken
+	}
+	if inline.AppID != "" {
+		cred.AppID = inline.AppID
 	}
 	if inline.BaseURL != "" {
 		cred.BaseURL = inline.BaseURL

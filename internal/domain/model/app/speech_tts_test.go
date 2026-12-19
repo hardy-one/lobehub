@@ -1065,7 +1065,7 @@ func TestTextToSpeechProviderCapabilitiesAndOverrideGaps(t *testing.T) {
 		})
 	}
 
-	t.Run("embedded registry override gaps", func(t *testing.T) {
+	t.Run("embedded registry overrides dispatch without gap rejection", func(t *testing.T) {
 		registry, err := providers.Load()
 		if err != nil {
 			t.Fatalf("load embedded manifests: %v", err)
@@ -1077,11 +1077,13 @@ func TestTextToSpeechProviderCapabilitiesAndOverrideGaps(t *testing.T) {
 			t.Run(providerID, func(t *testing.T) {
 				_, err := rt.TextToSpeech(context.Background(), app.TextToSpeechPayload{
 					Provider: providerID, Model: "tts-model", Input: "hi",
-					Credentials: model.Credential{APIKey: testAPIKey},
 				})
-				typed := requireErrorKind(t, err, app.ErrorKindSpeechUnsupported)
-				if !strings.Contains(typed.Message, "dedicated override") ||
-					!strings.Contains(typed.Message, "not implemented") {
+				typed := requireErrorKind(t, err, app.ErrorKindCredentialsMissing)
+				if typed.Provider != providerID {
+					t.Fatalf("provider = %q", typed.Provider)
+				}
+				if !strings.Contains(typed.Message, "missing") &&
+					!strings.Contains(typed.Message, "needs an API Key") {
 					t.Fatalf("message = %q", typed.Message)
 				}
 			})

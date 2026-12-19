@@ -1,6 +1,6 @@
-# knowledge/store — Document 读写模型与 KnowledgeBase 读模型（L3-8 / L3-10 / L3-12）
+# knowledge/store — Document 读写模型与 KnowledgeBase 读写模型（L3-8 / L3-10 / L3-12 / L3-13）
 
-本目录是 `knowledge` 限界上下文的存储层，包含三部分：
+本目录是 `knowledge` 限界上下文的存储层，包含四部分：
 
 - **L3-8（store A）**：从真实 PostgreSQL `public.documents` / `public.files` 读取调用者作用域内的
   文档，并实现基线 `DocumentModel.isAncestorOf` / `isFileOnParentChain` 的递归 CTE。
@@ -10,11 +10,16 @@
 - **L3-12（store C）**：在 `DocumentStore` 上补充 Document 写入（`findOrCreateFolder` / `create` /
   `update` / `syncFromFile` / `delete` / `deleteAll`）与补充查找（`findBySlug` / `findBySource` /
   `findByFileId`），对齐基线 `DocumentModel` 的 ordinary 访问作用域语义。
+- **L3-13（store D）**：在 `KnowledgeBaseStore` 上补充 KnowledgeBase 写入与文件关联
+  （`create` / `update` / `delete` / `deleteAll` / `addFilesToKnowledgeBase` /
+  `removeFilesFromKnowledgeBase`），对齐基线 `KnowledgeBaseModel` 的 ownership/readScope、
+  字段剥离、硬删除与 link 合并语义。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
-`5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、KnowledgeBase 写侧 /
-成员权限、文件上传 / 附件解析、RAG、API/ConnectRPC，也不在 store 里实现 app 层权限 / 父节点校验。
-核心规则仍在 `internal/domain/knowledge/core`；store 不 import core。
+`5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
+`setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
+`deleteAllWithFiles`、成员权限、文件上传 / 附件解析、RAG、API/ConnectRPC，也不在 store 里实现
+app 层权限 / 父节点校验。核心规则仍在 `internal/domain/knowledge/core`；store 不 import core。
 
 ## 1. 导出 API
 
@@ -209,6 +214,98 @@ func (s *KnowledgeBaseStore) FindExclusiveFileIDs(ctx context.Context, knowledge
 - `CountFileUsage`、`HasForeignLinkedRows`、`FindExclusiveFileIDs` 对 nil store /nil db 返回
   `ErrNilDB`；`CountFileUsage` 返回 `int64`，空集合 / 不存在返回 0。
 - `KnowledgeBaseStore` 构造后不可变并可并发使用；调用方按请求构造实例，避免 scope 跨请求泄漏。
+
+### KnowledgeBaseStore 写入与文件关联（L3-13）导出 API
+
+```go
+type CreateKnowledgeBaseInput struct {
+    ID          string // 空 → kb_<12>（idGenerator('knowledgeBases')）
+    Name        string
+    Description *string
+    Avatar      *string
+    Type        *string
+    ClientID    *string
+    IsPublic    *bool // nil → schema 默认 false
+    Settings    map[string]any
+    Visibility  *string // nil → schema 默认 'public'
+    AccessedAt  *time.Time // nil → now()
+    CreatedAt   *time.Time // nil → now()
+    UpdatedAt   *time.Time // nil → now()
+    IsDeleted   *bool
+    DeletedAt   *time.Time
+}
+
+type KnowledgeBaseUpdate struct {
+    Name        Optional[string]
+    Description Optional[*string]
+    Avatar      Optional[*string]
+    ClientID    Optional[*string]
+    IsPublic    Optional[*bool]
+    Settings    Optional[map[string]any]
+    IsDeleted   Optional[*bool]
+    DeletedAt   Optional[*time.Time]
+    AccessedAt  Optional[*time.Time]
+    CreatedAt   Optional[*time.Time]
+    // 为对齐 Partial<KnowledgeBaseItem> 接受但始终剥离：
+    ID          Optional[string]
+    Type        Optional[*string]
+    UserID      Optional[string]
+    Visibility  Optional[string]
+    WorkspaceID Optional[*string]
+    UpdatedAt   Optional[time.Time]
+}
+
+type KnowledgeBaseFileRecord struct {
+    KnowledgeBaseID string
+    FileID          string
+    UserID          string
+    WorkspaceID     string // SQL NULL → ""
+    CreatedAt       time.Time
+}
+
+func (s *KnowledgeBaseStore) Create(ctx context.Context, input CreateKnowledgeBaseInput) (*KnowledgeBaseRecord, error)
+func (s *KnowledgeBaseStore) Update(ctx context.Context, id string, patch KnowledgeBaseUpdate) (int64, error)
+func (s *KnowledgeBaseStore) Delete(ctx context.Context, id string) (int64, error)
+func (s *KnowledgeBaseStore) DeleteAll(ctx context.Context) (int64, error)
+func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(ctx context.Context, knowledgeBaseID string, fileIDs []string) ([]KnowledgeBaseFileRecord, error)
+func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(ctx context.Context, knowledgeBaseID string, ids []string) (int64, error)
+```
+
+约定：
+
+- `Create` 复用 store scope：`user_id` 恒取 `UserID`，personal 模式写 `workspace_id = NULL`，workspace
+  模式写 trim 后的 `WorkspaceID`；`visibility` 未提供时写 `'public'`（显式 `'private'` 原样写入）；
+  `is_public` 未提供时写 `false`；`id` 为空生成 `kb_<12>`；时间戳空值用 `now()`；`settings` 编码为
+  jsonb（nil → SQL NULL）；`RETURNING` 返回完整 `KnowledgeBaseRecord`。
+- `Update` 仅在标准 ownership scope 内生效：personal 为 `user_id = caller AND workspace_id IS NULL`；
+  workspace 为标准可见性（`public`/NULL + 自己的 `private`/`owner`）；并附带
+  `is_deleted IS NOT TRUE`。`ID` / `Type` / `UserID` / `Visibility` / `WorkspaceID` / `UpdatedAt`
+  始终剥离；`updated_at` 每次写为当前时间（空 patch 也刷新，命中返回 1）。未命中（不存在、跨 user、
+  跨 workspace、他人 private、已软删）返回 `0, nil`。
+- `Delete` / `DeleteAll` 是基线 `.delete()` 的**硬删除**，使用同一标准 ownership scope 与
+  `is_deleted IS NOT TRUE`；外键 `knowledge_base_files` 级联删除、`documents.knowledge_base_id`
+  置 NULL 由 PostgreSQL 执行。返回实际删除行数。
+- `AddFilesToKnowledgeBase` 先在 ownership scope 内查 KB 的 `visibility`；不存在 / 不可见 / 已软删
+  返回 `([], nil)`。以 `docs_` 前缀区分文档与直接文件 id：文档经 scope + `is_deleted IS NOT TRUE`
+  解析 `file_id` 并把可见文档的 `knowledge_base_id` 置为目标 KB（即使没有解析出任何文件也先更新）；
+  直接文件 id 不做 scope 校验。`resolvedFileIds` 为空返回 `([], nil)`。workspace 模式同步
+  `user_id = caller` 的 files（`updated_at now()` + `visibility = kb.visibility`）与匹配文档
+  （`id IN documentIds OR file_id IN resolvedFileIds`）的 `visibility`，不修改其他成员行。最后批量
+  `INSERT ... RETURNING` 全部 links（`user_id = caller`、`workspace_id` 取自 scope）；**不去重、不跳过
+  已存在 link**，重复 / 已链接由主键返回 `WriteErrorConflict`（23505），不存在文件返回
+  `WriteErrorReference`（23503）。
+- `RemoveFilesFromKnowledgeBase` 与基线一样**不先校验 KB ownership/存在**：文档在同一标准 scope 内
+  解析 `file_id` 并清除匹配目标 KB 的 `knowledge_base_id`；随后在 `knowledge_base_files` scope 内删除
+  匹配 KB 与 resolved file id 的 links（personal：`user_id = caller AND workspace_id IS NULL`；
+  workspace：仅 `workspace_id = scope`，任意成员可移除该 workspace 内 link）。ids 为空或解析后为空
+  返回 `0, nil`；重复 id 由 SQL `IN` 自然去重；返回删除的 link 行数。
+- 所有写方法对 nil store / nil `*sql.DB` 返回 `ErrNilDB`；数据库错误经 `mapWriteError` 转为
+  `*WriteError`（`Kind` + `SQLState` + `Constraint`，`Error()` 不含 SQL 文本、绑定值或驱动原文，
+  `Cause()` 供诊断）；`context.Canceled` / `context.DeadlineExceeded` 以 `%w` 传播；SQL 全部参数化，
+  未新增 sqlc 生成物。
+- 写方法使用标准 ownership（`writeScope`），**不套用** store 的 `CallerAgentVisibility` 读默认，
+  与基线写路径调用 `this.ownership()` / `buildWorkspaceWhere({ userId, workspaceId }, ...)`
+  不传 `callerAgentVisibility` 一致。
 
 ## 2. 作用域 / 可见性 / 软删除映射
 
@@ -418,6 +515,55 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `FindByFileID` 的多候选按 `created_at ASC, id ASC` 取最旧；占位行跳过，`custom/document` 的空结果
   仍视为有效解析缓存。
 
+## 5.3 KnowledgeBase 写入与文件关联基线映射（L3-13）
+
+基线：`packages/database/src/models/knowledgeBase.ts`（`KnowledgeBaseModel`）、
+`packages/database/src/schemas/file.ts:350-433`（`knowledgeBases` / `knowledgeBaseFiles` schema）、
+`packages/database/src/utils/workspace.ts:88-207`（`buildWorkspaceWhere` / `buildScopeWhere` /
+`normalizeWorkspaceId` / `buildWorkspacePayload`）、
+`packages/database/src/utils/idGenerator.ts:62-71`（`idGenerator` 默认 size 12）。
+
+| 方法（本层）                     | 基线（file:line）                        | 等价语义                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Create`                         | `knowledgeBase.ts:30-42`                 | `buildWorkspacePayload({userId, workspaceId}, params)`：`userId` 取 store，`workspace_id` personal 为 NULL / workspace 为 trim 后的值；`visibility` 空→`'public'`（显式 private 原样）；`is_public` 空→schema 默认 false；`id` 空→`kb_<12>`（`idGenerator('knowledgeBases')`，`idGenerator.ts:62-71`）；`created_at`/`updated_at`/`accessed_at` 空→`now()`；`settings` jsonb；`.returning()` 返回完整行。                                                                                                                                                                                                                                                   |
+| `Update`                         | `knowledgeBase.ts:260-284`               | `{ id, type, userId, visibility, workspaceId, ...safe }` 剥离五个字段，权限/作用域列不能被通用更新绕过；`{...safe, updatedAt: new Date()}` 总是刷新 `updated_at`（空 patch 也刷新）；允许 `name`/`description`/`avatar`/`clientId`/`isPublic`/`settings`/`isDeleted`/`deletedAt`/`accessedAt`/`createdAt`；`where id AND ownership()`。                                                                                                                                                                                                                                                                                                                       |
+| `Delete` / `DeleteAll`           | `knowledgeBase.ts:140-146`               | Drizzle `.delete()`：**硬删除**，不写 `is_deleted`；作用域 `ownership()` 含 `is_deleted IS NOT TRUE`，已软删行不会被此路径删除；`knowledge_base_files` FK `ON DELETE CASCADE`，`documents.knowledge_base_id` FK `ON DELETE SET NULL`（`db/schema.sql:20750-20766,19806-19810`）。返回受影响行数。                                                                                                                                                                                                                                                                                                                                                                |
+| `AddFilesToKnowledgeBase`        | `knowledgeBase.ts:44-137`                | ① `findFirst(id AND ownership())` 不存在返回 `[]`；② `docs_` 前缀分出 documentIds / directFileIds；③ 文档按 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE` 解析 `file_id`，并先把这些文档的 `knowledge_base_id` 设为 KB（即使解析结果为空）；④ `resolvedFileIds = directFileIds + mirrorFileIds`，为空返回 `[]`；⑤ workspace 模式：对 creator-owned files 设 `updated_at=now()`、`visibility=kb.visibility`，对 `id IN documentIds OR file_id IN resolvedFileIds` 且 creator-owned 的文档设 `visibility=kb.visibility`；⑥ 批量 insert `knowledge_base_files`（`user_id=caller`、`workspace_id=scope`），`.returning()` 返回行。**不去重、不跳过已存在 link、不校验直接 file scope**；重复 → 23505，缺失文件 → 23503；无跨语句事务。 |
+| `RemoveFilesFromKnowledgeBase`   | `knowledgeBase.ts:148-200`               | 不查 KB ownership/存在；`docs_` 前缀分出 documentIds / directFileIds；文档按 `buildWorkspaceWhere` + `is_deleted` 解析 `file_id` 并清除 `knowledge_base_id`（仅当 `knowledge_base_id = 目标 KB`）；resolved 为空直接返回；删除 `knowledge_base_files` 时作用域谓词作用于 link 表（`user_id/workspace_id`；workspace 仅按 `workspace_id`），条件为 `knowledge_base_id` + `file_id IN resolved`。空输入 / 全部解析为空不写库；返回删除行数。                                                                                                                                                                                                                      |
+| `ownership`                      | `knowledgeBase.ts:22-25` + `workspace.ts:88-176` | 写路径复用标准 `buildWorkspaceWhere`：personal `user_id = caller AND workspace_id IS NULL`；workspace `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`knowledge_bases`/`documents`/`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`；`knowledge_base_files` 无 visibility / 软删列，只按 `user_id`/`workspace_id`。 |
+
+补充说明：
+
+- **`docs_` 前缀判定**：与基线一样只按字符串前缀 `docs_` 区分文档 id 与直接文件 id，不查库判断是否存在。
+- **逐行核对结论（对照任务提示中的假设）**：
+  - **去重 / 跳过已存在 link：基线没有**。`addFilesToKnowledgeBase`（`knowledgeBase.ts:44-137`）既没有数组去重，
+    也没有 `onConflictDoNothing`；`resolvedFileIds` 原样批量 insert（`126-136`），重复 id 或已存在
+    `(knowledge_base_id, file_id)` 触发复合主键 `23505` → `WriteErrorConflict`，整条 INSERT 不落行。
+  - **直接 file id 的 scope 过滤：基线没有**。`directFileIds`（`52-53, 56`）不经 `files` 表查询，也不校验
+    user/workspace；只要文件存在即可插入 link（缺失文件由 FK `23503` 拒绝）。workspace 的 visibility
+    同步只对 `eq(files.userId, this.userId)` 的行生效（`98-107`）。
+  - **`docs_*` 文档过滤：存在但仅 `buildWorkspaceWhere`**。按 `documents.id IN (...)` +
+    `buildWorkspaceWhere`（`58-66`；含 workspace/visibility 与 `is_deleted IS NOT TRUE`）解析
+    `file_id` 并更新 `knowledge_base_id`（`74-82`）；不套 ordinary `agentShare` provenance 过滤。
+  - **KB 归属校验：存在**。`findFirst(id AND ownership())`（`46-49`），不存在 / 不可见 / 已软删返回 `[]`；
+    不校验 `isUserKnowledgeBase`。
+  - **多 KB 共享：允许**。主键是 `(knowledge_base_id, file_id)`，同一文件可在多个 KB 各有一条 link。
+  - **归属字段与返回**：每条 link 用 caller `user_id` + store `workspace_id`（`129-134`），`.returning()`
+    返回完整行（`136`）；空 `resolvedFileIds` 返回 `[]`（`86-88`）。
+  - **`removeFilesFromKnowledgeBase`**：空 ids / 解析为空时在 `185-187` 提前返回；删除谓词只作用在
+    `knowledge_base_files` 的 `buildWorkspaceWhere`（`193-196`），**不**先查 KB 归属；文档清理仅对
+    `buildWorkspaceWhere` 可见且 `knowledge_base_id = 目标 KB` 的文档（`176-180`）。
+- **`docs_*` 的空 `file_id`**：文档 `knowledge_base_id` 更新发生在 `resolvedFileIds` 空判断之前，因此仅关联
+  `file_id IS NULL` 的文档时返回 `[]` 但文档已指向目标 KB（基线 `knowledgeBase.ts:74-88` 顺序）。
+- **workspace 可见性同步只改 creator-owned 行**：`eq(files.userId, this.userId)` /
+  `eq(documents.userId, this.userId)`（基线 `knowledgeBase.ts:98-123`）；成员可以向共享 public 库添加内容，
+  但不会重写他人文件/文档的 visibility；他人 public 文档的 `knowledge_base_id` 仍可被赋值（基线行为）。
+- **无事务**：基线的 `addFilesToKnowledgeBase` 没有 `db.transaction`，本层也不发明事务；link INSERT
+  失败时前面的文档更新 / 可见性同步已提交，与基线一致。
+- **写路径错误**：统一经 `mapWriteError` 分类（`23505`/`23P01` → `WriteErrorConflict`、`23503` →
+  `WriteErrorReference`、`23502`/`23514`/`220xx` → `WriteErrorInvalidInput`、其它 →
+  `WriteErrorDatabase`），不泄露 SQL / 绑定值。
+
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
 测试 harness（`main_test.go`）与 `identity/store` 相同：优先 `LOBE_NATIVE_TEST_POSTGRES_DSN`，否则
@@ -490,6 +636,26 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `TestDocumentStoreWriteContextCancellation`                     | 已取消 context 在 9 个新方法（SyncFromFile 非空 patch）返回 `context.Canceled`；空 patch SyncFromFile 不查库返回空切片                                                                                                                                                                                                                                                                                                                                                                     |
 | `TestDocumentStoreWriteContextTimeoutUnblocksLockedTable`       | 另一事务 `LOCK TABLE documents IN ACCESS EXCLUSIVE MODE`；150ms 超时的 Create / FindOrCreateFolder / Update / SyncFromFile / Delete / DeleteAll / FindBySlug / FindBySource / FindByFileID 全部及时取消；解锁后恢复并归还连接                                                                                                                                                                                                                                                              |
 
+## 6.3 KnowledgeBase 写入 / 文件关联真实 PG 测试矩阵（L3-13）
+
+全部用例在真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
+`DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip、不并行重入同一测试库。
+
+| 测试                                                            | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestKnowledgeBaseStoreCreateDefaultsAndScopes`                 | personal 默认 `workspace_id NULL`、`visibility='public'`、`is_public=false`、`kb_<12>`、三时间戳；显式 id/字段/settings/private/时间戳/`is_public=true` 完整回读；workspace 写入（含 workspace trim）默认 public 与显式 private；public-agent 读默认不影响写；空白 workspace 归一 personal；personal 忽略 visibility 仅读取侧。                                                                                                                                                                                    |
+| `TestKnowledgeBaseStoreCreateTypedErrors`                       | 重复主键 → `WriteErrorConflict`（23505，`knowledge_bases_pkey`），错误文本无 id / SQL；缺失 user / workspace → `WriteErrorReference`（23503，FK 约束名）；nil store / nil db → `ErrNilDB`；含引号 / `DROP TABLE` 的名称与 settings 原样落库且表完整。                                                                                                                                                                                                                                                                  |
+| `TestKnowledgeBaseStoreUpdateSemantics`                         | 全部允许列更新并回读；`ID`/`Type`/`UserID`/`Visibility`/`WorkspaceID`/`UpdatedAt` 被剥离；`updated_at` 刷新；空 patch 命中 1 且刷新时间；`ClearOptional` 清空 description/settings 为 NULL；不存在 / 已软删 → 0；`created_at` 显式 NULL → `WriteErrorInvalidInput`（23502）；跨 user / 跨 workspace / 他人 private → 0；workspace 成员可更新他人 public 且 scope 列仍被剥离；agent 类型库可更新；`IsDeleted` 更新后不可见；nil db/store。 |
+| `TestKnowledgeBaseStoreDeleteAndDeleteAll`                      | `Delete` 硬删（表行消失）、cascade 删除 `knowledge_base_files`、`documents.knowledge_base_id` 置 NULL、重复删除 0；跨 user / 跨 workspace / 他人 private / personal 删 workspace / 已软删 → 0；workspace 成员删他人 public → 1；`DeleteAll` personal 仅删本人 personal 可见行、保留 trashed / workspace / 他人；workspace 仅删 public（含他人）+ 自己 private/owner、保留他人 private / trashed / 跨空间 / personal；nil db/store。 |
+| `TestKnowledgeBaseStoreAddFilesToKnowledgeBase`                 | 直接文件批量插入与返回 `KnowledgeBaseFileRecord`、personal `workspace_id NULL`；`docs_` 解析 mirror file 并更新 `documents.knowledge_base_id`；空 `file_id` 文档返回空但先更新文档指针；混合 doc+file；空 ids → 空；重复 link / 单次重复 id → `WriteErrorConflict`（23505，复合主键）且不落行；不存在文件 → `WriteErrorReference`（23503）；跨 scope / trashed / 不存在 / 注入 KB → 空；跨 user 文档不解析不更新；直接 file scope 不被过滤（基线）；nil db/store。 |
+| `TestKnowledgeBaseStoreAddFilesWorkspaceVisibility`             | workspace 添加时 creator-owned file 的 `visibility` 同步为 KB 可见性并推进 `updated_at`；他人 file 不改；trashed file 不被同步但仍可 link；文档 `knowledge_base_id` 与 visibility 同步（含通过 `file_id IN resolved` 命中的未传入文档）；他人 public 文档仅改 `knowledge_base_id`、不改 visibility；KB private 时 creator 内容转 private；成员可向共享 public KB 添加（link 归属 caller）；跨 workspace / personal→workspace / 他人 private KB 拒绝；nil db/store 由其他用例覆盖。 |
+| `TestKnowledgeBaseStoreRemoveFilesFromKnowledgeBase`            | 直接 file link 移除；`docs_` 清除匹配 KB 的 `knowledge_base_id` 并删除 mirror link；空 `file_id` 文档清指针返回 0；不同 KB 文档指针不清（link 仍按 resolved id 删）；空 ids / 不存在 ids / 注入 ids → 0；重复 ids 只删一次；跨 user personal / 跨 workspace 拒绝；workspace 成员可移除 workspace link 并清除可见 public 文档指针，但不改他人 private 文档；personal 不能删 workspace link；nil db/store。 |
+| `TestKnowledgeBaseStoreFilesSharedReadModelRegression`          | 共享文件关联两个 KB 后 685 读模型：`FindExclusiveFileIDs` 只返回独占文件（共享文件不在两者中），`CountFileUsage` 按各 KB 的 link 求和；从 KB A 移除共享 link 后 KB B 的该文件变为 exclusive；证明 685 读行为未变。                                                                                                                                                                                                                                                                                                    |
+| `TestKnowledgeBaseStoreWriteSQLInjectionAndSpecialCharacters`   | 注入样式的 KB id / file id 用于 Update / Delete / AddFiles / RemoveFiles 不扩大作用域、不破坏表与既有 link；含 `' OR`、`DROP TABLE`、`$1`、`%`、`_`、换行、Unicode 的名称原样存储。                                                                                                                                                                                                                                                                                                                                         |
+| `TestKnowledgeBaseStoreWriteConcurrentIsolationAndPoolCleanup`  | 8 路并发 AddFiles 同一 `(kb, file)`：恰好 1 成功、7 `ErrConflict`、仅 1 条 link；8 路并发 Update 同一 KB 全部命中且最终名合法；5 种 scope 并发 10 轮 Update 可见 / 拒绝隐藏 / Create+Delete 临时 KB 且不劫持隐藏行；8 路共享 store 并发 Create+Update；结束后 `InUse == 0`、`OpenConnections <= 8`。                                                                                                                                                                                                               |
+| `TestKnowledgeBaseStoreWriteContextCancellation`                | 已取消 context 在 Create / Update / Delete / DeleteAll / AddFiles / RemoveFiles（非空 ids）返回 `context.Canceled`；RemoveFiles 空 ids 不查库返回 `0, nil`；取消路径不改动既有 KB 与 link。                                                                                                                                                                                                                                                                                                                                    |
+| `TestKnowledgeBaseStoreWriteContextTimeoutUnblocksLockedTable`  | 另一事务锁 `knowledge_bases IN ACCESS EXCLUSIVE MODE`：150ms 超时的 Create / Update / Delete / DeleteAll / AddFiles KB lookup 及时取消（deadline/query_canceled）；锁 `knowledge_base_files`：AddFiles insert / RemoveFiles 取消；锁 `files`：workspace AddFiles visibility sync 取消；解锁后各自恢复且连接归还（`InUse == 0`）。                                                                                                                                                                                            |
+
 ## 7. 明确未做 / 已知差异与限制
 
 **未做（后续任务）**：
@@ -498,10 +664,12 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `setVisibility` / `publishToWorkspace`、`query` / `findByIds` 之外的列表过滤。
 - 写入 **app 层**：权限 / 父节点校验 / `writeFlow` 编排、内容编辑器转换（`resolveDocumentWrite`）、
   写额度 / 附件限制、mention 通知、live room；这些属于后续 `knowledge/app` 任务，不在 store 实现。
-- KnowledgeBase 写侧与权限读写：`create` / `update` / `delete` / `deleteAll` / `setVisibility` /
-  `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` / `deleteAllWithFiles` /
-  `addFilesToKnowledgeBase` / `removeFilesFromKnowledgeBase` / 成员权限。
-- `files` 模型与文件上传 / 附件解析；`resolveAttachments`、RAG/chunk/embedding。
+- **KnowledgeBase 写侧未做（后续任务）**：`setVisibility` / `publishToWorkspace` / `transferTo` /
+  `copyToWorkspace` / `deleteWithFiles` / `deleteAllWithFiles`、`resolveAvailableName` 重名处理；
+  `FileModel.deleteMany` 与文件记录/对象存储删除（含 `deleteWithFiles` 的 exclusive file 清理）；
+  成员权限 / 资源权限校验。本任务已交付 `create` / `update` / `delete` / `deleteAll` /
+  `addFilesToKnowledgeBase` / `removeFilesFromKnowledgeBase`（L3-13）。
+- `files` 模型（读写/上传）与附件解析；`resolveAttachments`、RAG/chunk/embedding。
 - API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索。
 - `agentShare` 访问作用域（按 share/topic/visitor 匹配 provenance 的 `DocumentAccessScope` 变体）。
 
@@ -568,6 +736,55 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
     的 `knowledge_bases` 没有 `slug` 列，因此记录不含该字段。
 14. **`FindByID` 逐次 `callerAgentVisibility`**：除 store 默认外，调用可传 `public` 收紧或 `private`
     强制标准过滤；personal 模式始终忽略该参数（与基线一致）。
+
+**KnowledgeBase 写入 / 文件关联已知差异 / 限制（L3-13）**：
+
+24. **`Update` / `Delete` / `DeleteAll` 返回 `int64` 受影响行数**：基线 Drizzle `update`/`delete`
+    返回驱动结果对象（`rowCount`）且不 `.returning()`；本层返回行数，未命中为 `0, nil`。`Create`
+    保持 `.returning()`，返回完整 `KnowledgeBaseRecord`。
+25. **`Create` 不能显式写 `is_public = NULL`**：`IsPublic *bool` 为 nil 时写 schema 默认 `false`；
+    `Update` 使用 `Optional[*bool]`，可通过 `SetOptional[*bool](nil)` / `ClearOptional` 写 SQL NULL。
+    基线 `NewKnowledgeBase` 允许显式 null。
+26. **`Settings` 只接受 JSON 对象**：`map[string]any` 不能表达 jsonb 数组 / 标量；`nil` 写 SQL NULL、
+    空 map 写 `{}`。读取侧同样只把 jsonb 对象解码为 map。基线 `settings` 列类型为任意 jsonb。
+27. **`AddFilesToKnowledgeBase` 完整保留基线的校验缺口与顺序**：
+    - 不校验/过滤直接 file id 的 user/workspace scope；只要文件存在，任意 `file_id` 都会插入 link
+      （仅受 FK 约束），workspace 可见性同步也只改 caller 自己的行。
+    - 不自动去重输入、不跳过已存在 link：重复 id 或已链接文件触发 PostgreSQL `23505`，整条 INSERT
+      回滚并返回 `WriteErrorConflict`（基线同样是直接 `.insert(...).returning()`，无 `onConflict`）。
+    - 不按 `isUserKnowledgeBase()` 排除 `type='agent'` / `'project'` 的 KB；KB 只受 ownership scope 约束。
+    - 文档解析/更新只套 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE`，不套 ordinary
+      `agentShare` provenance 过滤（基线此处未用 `readScope`）。
+    - 无跨语句事务：KB 查找、文档解析/更新、workspace 可见性同步、link 插入是独立语句；link 插入
+      失败时之前的更新已提交（与基线一致）。
+    - `documents.knowledge_base_id` 在 `resolvedFileIds` 空判断之前更新：仅传 `file_id IS NULL` 的
+      `docs_*` 返回 `[]` 但文档已指向 KB（基线 `knowledgeBase.ts:74-88`）。
+    - workspace 模式仅对 `user_id = caller` 的 files / documents 同步 `visibility`（files 还更新
+      `updated_at`）；他人 public 文档的 `knowledge_base_id` 可被赋值（基线 `buildWorkspaceWhere`
+      允许），但其 visibility 不被改写。
+28. **`RemoveFilesFromKnowledgeBase` 完整保留基线的宽松归属**：
+    - 不先校验 KB 是否存在/属于 caller；删除仅由 `knowledge_base_files` 的 scope 谓词约束。
+    - workspace 模式下任意成员可删除该 workspace 内任何 KB 的 link（scope 只有 `workspace_id`）；
+      personal 模式要求 `user_id = caller AND workspace_id IS NULL`。
+    - 文档 `knowledge_base_id` 仅在文档在 caller 可见 scope 且现值等于目标 KB 时清除；若文档
+      `file_id` 非空，仍会按 resolved file id 删除 link（即使文档指向别的 KB）。
+    - 空 ids 或全部文档解析不到 `file_id` 时不清文档、不删 link，返回 `0, nil`（基线提前 return）。
+29. **写路径不使用读侧 `CallerAgentVisibility` 默认**：基线写方法调用 `this.ownership()` /
+    `buildWorkspaceWhere({ userId, workspaceId }, ...)` 时不传 `callerAgentVisibility`；本层
+    `writeScope()` 显式回退到标准 workspace 过滤，`KnowledgeBaseStoreOptions.CallerAgentVisibility`
+    仅影响 `FindByID` / `Query`。
+30. **删除为硬删且忽略已软删行**：`Delete` / `DeleteAll` 不写 `is_deleted`；`is_deleted IS TRUE`
+    的行因 scope 的 `is_deleted IS NOT TRUE` 不被触碰。`Update` 允许 `IsDeleted` / `DeletedAt`
+    是因为基线 destructuring 未剥离它们（通用更新可软删 KB）；需要回收站专用路径时另行实现。
+31. **并发语义**：不引入基线之外的事务 / 行锁 / upsert / 重试；同一 `(knowledge_base_id, file_id)`
+    并发 add 时 PostgreSQL 主键保证恰好一个成功，其余返回 `ErrConflict`；不同 scope 写并发互不
+    影响（测试已覆盖）。
+32. **写错误映射**：写 SQL 错误统一为 `*WriteError`（`23505`/`23P01` → conflict、`23503` →
+    missing reference、`23502`/`23514`/`220xx` → invalid input、其它 → database failure）；
+    `Error()` 只含操作、分类、SQLSTATE、约束名，不含 SQL / 绑定值 / 驱动原文；`Cause()` 供诊断；
+    context 取消/超时 `%w` 传播；nil store / nil db → `ErrNilDB`。
+33. **`AddFilesToKnowledgeBase` 的 link 返回顺序**：PostgreSQL `RETURNING` 不保证顺序；`CountFileUsage`
+    / `FindExclusiveFileIDs` 的既有顺序语义不受本层影响（685 读 API 未改）。
 
 ## 8. 质量门禁
 

@@ -834,7 +834,6 @@ make gen-check
 11. **未改 API/生成物**：不新增 ConnectRPC/tRPC/HTTP 路由、proto、`cmd/lobe-core` 装配或后台搜索
     任务；不修改既有 `app/search_*.go`、`api/**`、`store` 既有方法行为（仅新增方法/测试）。
 
-
 ## 11. LOBE-740：搜索生产 provider（真实 Embedding 适配器 + FTS provider 选择 / pg_search）
 
 本节记录在 L3-34/LOBE-729 基础上收口的生产 provider，详细交付报告另见
@@ -879,3 +878,60 @@ make gen-check
 5. `LoadFtsSearchConfig` 独立默认按基线为 `pg_search`；`NewKnowledgeBaseSearchService` 未收到任何 provider 配置/env 时保留旧 `pg_like` 默认以避免默认行为倒退/无扩展部署报错；设置 `FTS_SEARCH_PROVIDER=pg_search` 即基线默认。
 6. `pg_search` SQL 在基线 shape 基础上追加 id tie-break 以稳定测试排序；未接 OTel/metrics 观测 hook；`Usage` 仍仅作为端口参数。
 7. 未改动 729 的 `app`/`api` 语义与既有 `pg_like` 方法行为；不接真实外部 embedding/FTS 网络服务，不实现后台搜索任务或 ANN。
+## 12. FTS 同步 Outbox 接线与 River Drain Worker（LOBE-741）
+### 12.1 Document outbox 生产接线
+
+`DocumentWriter` / `RoomWriter` / `DocumentDeleter` 复用 `store.DocumentStore` 的
+创建/更新/删除方法，store 已在业务事务内原子写入
+`fts_search_sync_outbox`（详见 `internal/domain/knowledge/store/README.md` §11）。
+wiring 侧无需重复入队；`RoomWriter` 的空 patch（`hasPatch=false`）不调用存储更新，
+因此也不会产生 outbox 行。真实 PG 集成测试
+`document_fts_outbox_integration_test.go` 覆盖：
+
+- `DocumentWriter.CreateDocument` → 优先级 10；`RoomWriter.UpdateDocumentThroughRoom`
+  更新 → 同 row 合并、revision 递增；空 patch → 无变更、无新 revision；缺失 KB /
+  `expectedUpdatedAt` 冲突 → 不入队；`DocumentDeleter.DeleteDocument` → 优先级 0
+  且重复删除不入队。
+- outbox 故障触发器下，三个适配器分别回滚 create/update/delete，文档与 outbox
+  均无残留。
+
+### 12.2 Worker 客户端与 River 任务
+- `internal/platform/workerclient` 新增 `Client.FtsSyncDrain` 与
+  `Client.FtsSyncStatus`（请求/响应别名补充在 `gen/go/lobehub/internalv1/alias.go`），
+  沿用现有超时、metadata/trace 传播、`*Error` 状态码映射与 `Retryable()` 语义；
+  `sanitizeMessage` 额外剥离 URL userinfo、裸 `user:pass@host`、Authorization 头与
+  `pwd/secret/token/api_key=...` 等敏感片段，连接错误不泄露凭据。
+- `fts_sync_worker.go` 提供：
+  - `FtsSyncDrainArgs`（`ClaimLimit` 1..100、`RequestTimeoutMS` > 0，均可选）；
+    `Kind() = "knowledge_fts_sync_drain"`，`Validate()` / `Request()` 在 RPC 前校验。
+  - `FtsSyncDrainWorker`（`Timeout()` 默认 2 分钟、`NextRetry()` 指数退避
+    15s~15m 可配置）：`Unavailable` / `DeadlineExceeded` / `ResourceExhausted` /
+    `Aborted` 返回错误交由 River 重试；`InvalidArgument` / `FailedPrecondition` /
+    `Unimplemented` / `Canceled` / `Internal` / `Unknown` 与无效参数用
+    `queue.JobCancel` 立即取消，不消耗重试预算。
+  - `FtsSyncDrainError` 只暴露 code、retryable 与脱敏后的 message；日志同样只写
+    脱敏文本与计数器，不记录请求 payload / 地址 / 凭据。
+  - `RegisterFtsSyncDrainWorker`、`EnqueueFtsSyncDrain`、`FtsSyncDrainInsertOpts`
+    （默认 `MaxAttempts=8`）供后续 `cmd/lobe-core` 装配调用；`HasMore` 记录在完成
+    日志中，下一次 drain 的调度由调用方负责。
+- 测试：
+  - `workerclient/fts_sync_test.go` 用 h2c + `connect.NewUnaryHandler` 搭本地 fake
+    Connect 服务，覆盖请求 round-trip、`FtsSyncStatus` 嵌套统计、nil 请求、默认/
+    单次超时、状态码映射、`WithTimeout` 与连接错误凭据脱敏。
+  - `wiring/fts_sync_worker_test.go` 覆盖参数校验、timeout/backoff、错误映射表、
+    上下文超时/取消、nil drainer 与错误/日志脱敏。
+  - `wiring/fts_sync_worker_river_integration_test.go` 用真实临时 PG + River +
+    本地 fake Connect：成功请求透传（claim_limit/timeout_ms）、`Unavailable`
+    重试后成功、80ms 尝试超时后重试成功、`FailedPrecondition` 首次即 cancelled
+    且 secret 在 `river_job.errors`/日志中脱敏、非法参数零 RPC cancelled、重试
+    预算耗尽后 `discarded`。
+
+### 12.3 范围外与缺口
+
+- 不实现 Rust `lobe-fts-sync` drain/Elasticsearch 索引与 `FtsReindexStatus` 客户端
+  包装，不接真实 Rust worker/ES；`FtsSyncStatus` 仅提供客户端调用。
+- 不新增后台周期任务/自动 reschedule（`HasMore` 由调用方驱动后续入队），不接
+  `cmd/lobe-core` 生命周期；不在本层实现全量重索引、dead-letter 运维 CLI。
+- 仅 `documents` 实体接入 outbox；`files` / `knowledgeBases` / `messages` /
+  `topics` / `userMemories` 等其它基线触发器和 KB 写入引发的 documents 间接更新
+  仍为缺口。

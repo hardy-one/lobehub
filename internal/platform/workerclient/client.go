@@ -25,6 +25,8 @@ const (
 	opProbeMedia     = "ProbeMedia"
 	opExtractFrames  = "ExtractFrames"
 	opTranscodeMedia = "TranscodeMedia"
+	opFtsSyncDrain   = "FtsSyncDrain"
+	opFtsSyncStatus  = "FtsSyncStatus"
 )
 
 // Client is a gRPC client for lobe-worker's WorkerService. It is safe for
@@ -355,5 +357,38 @@ func (c *Client) TranscodeMedia(ctx context.Context, req *internalv1.TranscodeMe
 			return nil, closedError(opTranscodeMedia)
 		}
 		return c.rpc.TranscodeMedia(callCtx, req)
+	})
+}
+
+// FtsSyncDrain asks the Rust worker to run one bounded fts_search_sync_outbox
+// drain. The request's ClaimLimit is passed through unchanged (nil uses the
+// worker default of 100; out-of-range values are rejected by the worker with
+// InvalidArgument). Transport, timeout and cancellation errors follow the
+// package-wide error mapping and never include request payloads.
+func (c *Client) FtsSyncDrain(ctx context.Context, req *internalv1.FtsSyncDrainRequest, opts ...CallOption) (*internalv1.FtsSyncDrainResponse, error) {
+	if req == nil {
+		return nil, invalidArgumentError(opFtsSyncDrain, "request must not be nil")
+	}
+	return invoke(c, ctx, opFtsSyncDrain, opts, func(callCtx context.Context) (*internalv1.FtsSyncDrainResponse, error) {
+		if c == nil || c.rpc == nil {
+			return nil, closedError(opFtsSyncDrain)
+		}
+		return c.rpc.FtsSyncDrain(callCtx, req)
+	})
+}
+
+// FtsSyncStatus reports incremental FTS sync readiness, dead-letter presence
+// and outbox counters from the Rust worker. Readiness failures are returned
+// in-band on the response; transport and outbox-query failures are mapped to
+// *Error like every other RPC.
+func (c *Client) FtsSyncStatus(ctx context.Context, req *internalv1.FtsSyncStatusRequest, opts ...CallOption) (*internalv1.FtsSyncStatusResponse, error) {
+	if req == nil {
+		return nil, invalidArgumentError(opFtsSyncStatus, "request must not be nil")
+	}
+	return invoke(c, ctx, opFtsSyncStatus, opts, func(callCtx context.Context) (*internalv1.FtsSyncStatusResponse, error) {
+		if c == nil || c.rpc == nil {
+			return nil, closedError(opFtsSyncStatus)
+		}
+		return c.rpc.FtsSyncStatus(callCtx, req)
 	})
 }

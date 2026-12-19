@@ -379,6 +379,10 @@ func resolveCredentialValues(
 		)
 		cred.Project = stringFromVaults(vaults, "project")
 		cred.Region = stringFromVaults(vaults, "region")
+		cred.AuthType = stringFromVaults(vaults, "authType")
+		cred.Username = stringFromVaults(vaults, "username")
+		cred.Password = stringFromVaults(vaults, "password")
+		cred.CustomHeaders = stringMapFromVaults(vaults, "customHeaders")
 	}
 
 	if inline.APIKey != "" {
@@ -398,6 +402,22 @@ func resolveCredentialValues(
 	}
 	if inline.Region != "" {
 		cred.Region = inline.Region
+	}
+	if inline.AuthType != "" {
+		cred.AuthType = inline.AuthType
+	}
+	if inline.Username != "" {
+		cred.Username = inline.Username
+	}
+	if inline.Password != "" {
+		cred.Password = inline.Password
+	}
+	if len(inline.CustomHeaders) > 0 {
+		copied := make(map[string]string, len(inline.CustomHeaders))
+		for name, value := range inline.CustomHeaders {
+			copied[name] = value
+		}
+		cred.CustomHeaders = copied
 	}
 	return cred, nil, ""
 }
@@ -1008,6 +1028,33 @@ func stringFromVaults(values map[string]any, key string) string {
 		return ""
 	}
 	return text
+}
+
+// stringMapFromVaults extracts a map[string]string field (for example the
+// ComfyUI keyVaults `customHeaders`) from decrypted KeyVaults. Non-string
+// entries are ignored rather than stringified so malformed vault payloads
+// cannot inject unintended header values.
+func stringMapFromVaults(values map[string]any, key string) map[string]string {
+	raw, ok := values[key]
+	if !ok || raw == nil {
+		return nil
+	}
+	source, ok := raw.(map[string]any)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string, len(source))
+	for name, item := range source {
+		value, isString := item.(string)
+		if !isString {
+			continue
+		}
+		out[name] = value
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func firstNonEmptyString(values ...string) string {

@@ -53,8 +53,8 @@ const (
 
 	// ErrorKindImageUnsupported reports a provider or model that cannot serve
 	// image generation through the generic OpenAI-compatible runtime: missing
-	// manifest capability, a non-OpenAI-compatible protocol, or a provider
-	// whose baseline image path is a dedicated override not implemented here.
+	// manifest capability, a non-OpenAI-compatible protocol, or an adapter-only
+	// provider without a dedicated override.
 	ErrorKindImageUnsupported ErrorKind = "image_unsupported"
 	// ErrorKindImageReferenceBlocked reports a reference image URL rejected by
 	// the SSRF policy before any download is attempted.

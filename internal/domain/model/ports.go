@@ -74,6 +74,16 @@ type Credential struct {
 	// Region is an optional provider region/location (Vertex AI keyVaults
 	// `region`). It is not a secret and defaults to `global` for Vertex AI.
 	Region string
+	// AuthType is the ComfyUI keyVaults authentication mode
+	// (`none`/`basic`/`bearer`/`custom`). It is not a secret.
+	AuthType string
+	// Username is the ComfyUI basic-auth username. It is not a secret.
+	Username string
+	// Password is the ComfyUI basic-auth password secret. Never log or trace it.
+	Password string
+	// CustomHeaders are the ComfyUI custom-auth headers. Their values are
+	// secrets and are never logged or traced.
+	CustomHeaders map[string]string
 }
 
 // CredentialResolver is the injectable cross-domain port used to resolve a

@@ -10,7 +10,8 @@ import (
 
 // dispatchImageOverride routes the fifteen providers whose baseline
 // createImage is a dedicated createImage.ts override instead of the generic
-// OpenAI-compatible Images/chat path.
+// OpenAI-compatible Images/chat path, plus ComfyUI's dedicated workflow
+// adapter.
 func (g *ImageGenerator) dispatchImageOverride(
 	ctx context.Context,
 	req CreateImageRequest,
@@ -24,6 +25,9 @@ func (g *ImageGenerator) dispatchImageOverride(
 		return result, true, err
 	case "bfl":
 		result, err := g.createBFLImage(ctx, req, manifest, span, secrets)
+		return result, true, err
+	case "comfyui":
+		result, err := g.createComfyUIImage(ctx, req, manifest, span, secrets)
 		return result, true, err
 	case "fal":
 		result, err := g.createFalImage(ctx, req, manifest, span, secrets)

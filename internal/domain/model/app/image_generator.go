@@ -23,15 +23,6 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
-// imageOverrideGapProviders lists providers whose baseline createImage is a
-// dedicated provider override that is not implemented yet. The fifteen
-// implemented dedicated createImage overrides are dispatched before this
-// check; comfyui remains a dedicated adapter/workflow engine outside the
-// standard image runtime and returns ErrorKindImageUnsupported (see README.md).
-var imageOverrideGapProviders = map[string]string{
-	"comfyui": "comfyui/index.ts createImage",
-}
-
 // ImageGenerator is the OpenAI-compatible image generation runtime surface.
 // It reuses the Layer 2B provider assembly (registry manifests, model
 // overrides, auth headers, base URL priority, SSRF guard, tracing) and adds
@@ -304,17 +295,6 @@ func (g *ImageGenerator) createImage(
 		return result, dispatchErr
 	}
 
-	if gap, exists := imageOverrideGapProviders[manifest.ID]; exists {
-		return nil, info.err(
-			ErrorKindImageUnsupported,
-			fmt.Sprintf(
-				"provider %q image generation path requires a dedicated override (%s) that is not implemented",
-				manifest.ID,
-				gap,
-			),
-			nil,
-		)
-	}
 	if manifest.Protocol == providers.ProtocolAdapter {
 		return nil, info.err(
 			ErrorKindImageUnsupported,

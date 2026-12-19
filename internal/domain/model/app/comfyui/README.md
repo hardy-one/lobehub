@@ -1,16 +1,21 @@
-# ComfyUI 核心 A + 服务层 B（`internal/domain/model/app/comfyui`）
+# ComfyUI 核心 A + 服务层 B + 接线 C（`internal/domain/model/app/comfyui`）
 
-本包包含 Layer 2B 的 ComfyUI 两个切片：
+本包包含 Layer 2B 的 ComfyUI 两个切片；接线 C（LOBE-674）在包外
+`internal/domain/model/app/image_override_comfyui.go` 中把本包接入
+`ImageGenerator`：
 
 - **核心 A（LOBE-665）**：纯配置 / 注册表 / 工作流图构建 / 工具，只依赖 Go 标准库
   与 `ModelResolver` 端口，不发起网络请求、不读写存储。
 - **服务层 B（LOBE-669）**：`AuthService`、`Client`、`ConnectionService`、`ErrorHandler`、
   `ModelResolverService`、`ImageService`、`TTLCacheManager`、`ImageResizer`，以及
   `WorkflowBuilderService` 与 A 的 builder registry 对接。
+- **接线 C（LOBE-674，`app/image_override_comfyui.go`）**：`ImageGenerator` 的
+  `comfyui` 分发、keyVaults/凭证解析、参数与响应映射、错误映射、SSRF/追踪与
+  端到端 `httptest` 测试；不再经过基线内部 `/webapi/create-image/comfyui`。
 
 服务层 B 通过 `internal/platform/ssrf` 发起受保护 HTTP（不使用 `http.DefaultClient` /
-`http.Get` / `http.Post`），不读取任意本地路径，并**不接线** `ImageGenerator` dispatch /
-runtime、HTTP/Connect 路由或 UI/DB/ 异步任务。
+`http.Get` / `http.Post`），不读取任意本地路径。HTTP/Connect 路由、`cmd/lobe-core`
+装配与 UI/DB/异步任务仍不在本包范围（见 §12）。
 
 基线来源：`/home/hardy/Workspace/LobeHub/lobehub`
 （冻结基线 `e1535651fc60d23ce9a7b228a90ee39d54792797`，
@@ -620,7 +625,7 @@ func (s *ImageService) CreateImage(
 | WorkflowBuilder 对接      | `apps/server/src/services/comfyui/core/workflowBuilderService.ts:1-79`                                         | `workflow_builder_service.go`（保留 A 的路由 API，由 `ModelResolverService` 实现 `ModelResolver` 端口）                                                  |
 | TTL 缓存                  | `apps/server/src/services/comfyui/utils/cacheManager.ts:1-92`                                                  | `cache_manager.go`（`TTLCacheManager`，兼容基线 TTL 语义并增加可选 LRU 与 mutex）                                                                        |
 | 图片缩放                  | `apps/server/src/services/comfyui/utils/imageResizer.ts:1-173`                                                 | `image_resizer.go`、`image_codec.go`（`ImageResizer`、标准库编解码、双线性缩放）                                                                         |
-| 图片 Runtime 入口（参考） | `packages/model-runtime/src/providers/comfyui/index.ts:1-145`                                                  | 未接线；`ImageService` 提供后续 dispatch 所需的 `CreateImagePayload`/`CreateImageResponse` 形状                                                          |
+| 图片 Runtime 入口 | `packages/model-runtime/src/providers/comfyui/index.ts:15-145` | 接线 C：`internal/domain/model/app/image_override_comfyui.go`（`ImageGenerator` 的 `comfyui` 分支调用 `ImageService.CreateImage`，见 §11）                                      |
 
 ### 7.2 `ImageService.CreateImage` 调用流
 
@@ -878,32 +883,150 @@ func (s *ImageService) CreateImage(
 10. **`WorkflowContext`**：保持 A 的纯图构建上下文（`ModelResolver`/`Variant`/
     `SeedGenerator`），不把 HTTP Client 放进 builder；执行阶段由 `Client` 负责。
 
-## 11. 明确未做
+## 11. 接线 C（LOBE-674）：ImageGenerator dispatch
+
+`internal/domain/model/app/image_override_comfyui.go` 在
+`dispatchImageOverride` 中注册 `comfyui` 分支，先于 adapter/protocol 门禁执行；
+`ImageGenerator` 已移除 `imageOverrideGapProviders`（没有剩余图像 override 缺口），
+`comfyui` 不再返回 `ErrorKindImageUnsupported`。
+
+### 11.1 调用流与并发策略
+
+`createComfyUIImage` → `resolveCredentialValues` → 自定义头/SSRF 校验 →
+`comfyui.NewClient`（透传 `g.ssrfClient`、`g.httpClient`、`g.maxResponseBytes`、
+`g.polling.InitialInterval`、带全部秘密的 `ErrorHandler`）→
+`NewModelResolverService` → `NewWorkflowBuilderService` → `NewImageService` →
+`ImageService.CreateImage`，直接调用 B 层而非基线内部
+`/webapi/create-image/comfyui`。每次请求构造独立服务（无共享可变状态，天然并发安全）；
+代价是每请求执行一次 `GET /system_stats` 与 `/object_info`，B 的 5 分钟连接缓存 /
+60 秒模型解析缓存仅在该请求内有效。后续可按规范化配置 + 凭证指纹实现有界客户端缓存
+（当前未实现）。
+
+B 层为接线 C 增加的最小扩展：`ClientOptions.ExtraHeaders`（`FetchAPI` 在 auth 之后
+应用，`/system_stats` 经 `ConnectionService.validateConnection` 同样透传；
+`FetchProtected` 不携带，避免向参考图主机泄漏凭据）与
+`http_transport.go` 中请求上下文取消从 `do()` 的 `defer` 改为响应 body `Close` 时触发
+（修复大响应体在 `do()` 返回后被 `context.Canceled` 截断）。
+
+### 11.2 凭证 / baseURL 解析
+
+`model.Credential` 新增 `AuthType`、`Username`、`Password`、`CustomHeaders`；
+`resolveCredentialValues` 从解密后的 keyVaults 读取 `authType`、`username`、
+`password`、`customHeaders`（仅接受 `map[string]any` 中的字符串值），
+inline `Credentials` 逐字段覆盖（非空字符串 / 非空 map）。其余 provider 解析语义不变。
+
+baseURL 优先级：manifest model override → keyVaults/inline `BaseURL` →
+`COMFYUI_DEFAULT_URL` → manifest `default_base_url`（`http://localhost:8188`）→
+`ComfyUIDefaults.BaseURL`；经 `comfyui.NormalizeBaseURL` 与 `g.ssrfClient.ValidateURL`
+校验后使用。
+
+| authType | 必填 | 发出的头 |
+| --- | --- | --- |
+| `none`/空/未知 | — | 无 |
+| `basic` | `username` + `password` | `Authorization: Basic base64(user:password)` |
+| `bearer` | `apiKey` | `Authorization: Bearer <apiKey>` |
+| `custom` | 非空 `customHeaders` | 自定义头（大小写/CRLF/NUL 校验；≤64 个、≤16 KiB） |
+
+缺失 basic/bearer 凭据 → `credentials_missing`（`ErrorType=invalid_api_key`）；
+custom 头为空/非法/超限 → `invalid_input`。`ComfyUIAuthHeaders` 暴露与基线
+`getAuthHeaders()` 等价的纯解析（无网络 I/O），供下载返回的 `/view` URL 使用。
+`ExtraHeaders`（校验同其他 override）与 `traceparent` 在 auth 之后应用于
+`/system_stats`、`/prompt`、`/history`、`/view` 与上传；参考图下载不携带。
+
+### 11.3 参数 / 响应映射
+
+`ImageParams` → `comfyui.WorkflowBuildParams`：`Prompt`、`NegativePrompt`
+（接收；基线 SD builder 忽略）、`Width`/`Height`、`Steps`、`CFG`、`Seed`、
+`Strength`、`ImageURL`/`ImageURLs`（首张有效参考图经 B 抓取/缩放/上传并替换为
+ComfyUI 文件名）、`SamplerName`、`Scheduler`、`AspectRatio`（接收但不注入，与基线
+builder 一致），以及仅 B 支持的 `cfgScale`/`denoise`/`inputImage`（经
+`Params.Extra`）。`Model` 原样作为 `CreateImagePayload.Model`（B 去除一次
+`comfyui/` 前缀）；`RequestModel`/`ModelIDMapping` 不应用（基线 ComfyUI 无
+modelIdMapping）。`Size`/`Quality`/`OutputFormat`/`N`/`ResponseFormat`/
+`InputFidelity` 等未映射字段按基线忽略。参考图 20 MiB / 输出与响应 64 MiB 默认沿用
+`g.limits` 与 `g.maxResponseBytes`；取消/超时贯穿 B 传输与轮询循环。
+
+响应映射：`CreateImageResponse.ImageURL` 取 B 的 `{baseURL}/view?...`；若 B 只有
+`ImageData` 无 URL 则转为受 `maxResponseBytes` 限制的 data URI；
+`Width`/`Height` 取解码后的输出尺寸；`ModelUsage`/`Layers` 按 B 值转换（ComfyUI
+通常为 nil/空）；B 的内部 `PromptID`/`Usage` 不在基线 `CreateImageResponse` 形状内。
+
+### 11.4 错误映射
+
+| `comfyui.RuntimeErrorType` | `app.ErrorKind` | `providers.ErrorType` |
+| --- | --- | --- |
+| `InvalidProviderAPIKey`（有 status） | `upstream_http` | `invalid_api_key` |
+| `PermissionDenied`（有 status） | `upstream_http` | `permission_denied` |
+| `ModelNotFound` / `ComfyUIModelError` | `upstream_biz` | `model_not_found` |
+| `InvalidComfyUIArgs` | `invalid_input` | `provider_biz_error` |
+| `ProviderContentPolicyViolation` | `upstream_biz` | `provider_content_policy_violation` |
+| `ComfyUIServiceUnavailable`（网络） | `upstream_network` | `provider_network_error` |
+| `ComfyUIServiceUnavailable`（HTTP ≥500） | `upstream_http` | `provider_biz_error` |
+| `ComfyUIWorkflowError` / `ComfyUIUploadFailed` / `ComfyUIBizError`（HTTP） | `upstream_http` | `provider_biz_error` |
+| `EMPTY_RESULT` / `IMAGE_TOO_LARGE` / `RESPONSE_TOO_LARGE` / 输出图 `INVALID_RESPONSE` | `image_response_invalid` | `provider_biz_error` |
+| 其余 `ComfyUIBizError`/工作流/上传错误 | `upstream_biz` | `provider_biz_error` |
+| 参考图直连 URL 被 SSRF 拒绝 | `image_reference_blocked` | `provider_biz_error` |
+| baseURL/重定向被 SSRF 拒绝 | `ssrf_blocked` | `provider_biz_error` |
+| 参考图抓取/解码失败 | `image_reference_failed` | `provider_biz_error` |
+| `context.Canceled`/`DeadlineExceeded` | `canceled` | — |
+
+保留 `StatusCode`/`Code`/`Message`/`UpstreamType`（`error.type`）、`ProviderReason`
+（精确 `ComfyUI…` 类型）与 `ReasonCode`（B 内部 reason，如 `EMPTY_RESULT`/
+`MODEL_NOT_FOUND`），全部脱敏。取消/超时优先；其后为 SSRF/参考图分类；再按 B 类型。
+基线行为说明：`ConnectionService` 对 `/system_stats` 非 2xx 统一产生
+`CONNECTION_FAILED` → `InvalidProviderAPIKey`（403/500 亦然）；`/prompt`、
+`/history`、`/view` 响应体走 `ParseResponse` 状态分类（403 → `PermissionDenied`，
+5xx → `ComfyUIServiceUnavailable`）。API key、password、custom header 值、
+Basic/Bearer 头值以及 baseURL/参考图 URL/host 均加入脱敏列表，错误消息、cause 与
+`model.image.generate` span 均不泄漏；baseURL/参考图先于客户端构造做 SSRF 校验，
+B 层对每跳请求/重定向再次校验。span 额外记录 `protocol=adapter`、`comfyui.auth_type`，
+`traceparent` 传播到全部 ComfyUI 请求。
+
+基线对照：`packages/model-runtime/src/providers/comfyui/index.ts:15-67,71-145`、
+`packages/model-runtime/src/utils/comfyuiErrorParser.ts:1-292`、
+`apps/server/src/routers/lambda/comfyui.ts:29-66`、
+`apps/server/src/services/comfyui/core/imageService.ts:42-160`、
+`packages/types/src/user/settings/keyVaults.ts:52-59`、
+`apps/server/src/services/comfyui/core/comfyUIAuthService.ts:27-145`、
+`apps/server/src/services/comfyui/core/comfyUIClientService.ts:98-199`。
+
+### 11.5 测试
+
+`internal/domain/model/app/image_override_comfyui*_test.go`（全部离线 `httptest`，
+无 skip、带超时）：e2e t2i（`/system_stats`→`/object_info`→`/prompt`→
+`/history` 轮询→`/view` 解码）、参数/Extra 映射、参考图抓取/上传（`imageUrl`/
+`imageUrls`/已有文件名、多 `imageUrls`、上传不泄漏凭据/extra header）、
+none/basic/bearer/custom/未知 auth、额外头、缺失/非法/超限凭据、keyVaults
+basic/custom/baseURL 与 inline 覆盖、注入 `CredentialResolver`/`HTTPClient`/
+`Tracer`/Polling、并发请求、错误映射（不可达/401/403/500/非 JSON/校验错误/
+模型缺失/工作流/空输出/输出非法/输出超限/上传）、SSRF（私网 baseURL、私网参考图、
+`file://`、重定向到 metadata）、取消/超时、错误与 span 脱敏、traceparent 与 span 属性、
+`ComfyUIAuthHeaders` 与“无剩余 gap/未知 provider 仍为类型化错误”的回归。
+
+## 12. 明确未做
 
 以下职责**不在本任务范围**，未移植、未接线：
 
-- **ImageGenerator dispatch / runtime wiring**：未修改
-  `internal/domain/model/app/image_*.go`，未在 `ImageGenerator`/`RouterRuntime` 注册
-  ComfyUI provider，也未接入 `CreateImageRequest`/`ImageParams` 适配层。
 - **HTTP/Connect 路由 / API**：未新增 `webapi/create-image/comfyui` 等价路由、tRPC /
   ConnectRPC handler、proto / 生成代码或 auth middleware。
+- **`cmd/lobe-core` 装配**：未把 `ImageGenerator` 的 `comfyui` 分支挂到可执行入口。
 - **UI / DB / 异步任务**：未接入任何前端 UI、数据库表 / 仓储、generation 存储、
   async task 队列、计费或任务回执。
 - **WebSocket 实时事件**：未实现 SDK 的 WebSocket preview/progress/reconnect；
   工作流执行使用 HTTP 轮询。
 - **model-bank / i18n**：未新增参数 schema、模型清单或文案 key。
 - **外部图片格式依赖**：未引入 `sharp`/libvips/WebP 解码库，也未改变 `go.mod`。
-- 未修改 `internal/domain/model/app/comfyui/**` 之外的任何文件（包括
-  `internal/domain/model/app/README.md` 与根 `README.md`）。
 
-## 12. 验证命令
+## 13. 验证命令
 
 ```bash
 go test -timeout 300s -count=1 ./internal/domain/model/... ./internal/kernel/...
-gofmt -l internal/domain/model/app/comfyui
-go vet ./internal/domain/model/...
+gofmt -l internal/domain/model/app/comfyui internal/domain/model/app
+go vet ./internal/domain/model/... ./internal/kernel/...
 golangci-lint run ./internal/domain/model/...
 go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
 CGO_ENABLED=0 go build ./...
 ```
 

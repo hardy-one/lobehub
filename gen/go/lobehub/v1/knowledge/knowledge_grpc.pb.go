@@ -27,6 +27,10 @@ const (
 	KnowledgeService_DeleteAllKnowledgeBases_FullMethodName      = "/lobehub.v1.knowledge.KnowledgeService/DeleteAllKnowledgeBases"
 	KnowledgeService_AddFilesToKnowledgeBase_FullMethodName      = "/lobehub.v1.knowledge.KnowledgeService/AddFilesToKnowledgeBase"
 	KnowledgeService_RemoveFilesFromKnowledgeBase_FullMethodName = "/lobehub.v1.knowledge.KnowledgeService/RemoveFilesFromKnowledgeBase"
+	KnowledgeService_GetDocument_FullMethodName                  = "/lobehub.v1.knowledge.KnowledgeService/GetDocument"
+	KnowledgeService_ListDocumentHistory_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/ListDocumentHistory"
+	KnowledgeService_GetDocumentHistoryItem_FullMethodName       = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentHistoryItem"
+	KnowledgeService_CompareDocumentHistoryItems_FullMethodName  = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
 )
 
 // KnowledgeServiceClient is the client API for KnowledgeService service.
@@ -68,6 +72,23 @@ type KnowledgeServiceClient interface {
 	// Unlinks files and documents from a visible knowledge base (baseline
 	// removeFilesFromKnowledgeBase).
 	RemoveFilesFromKnowledgeBase(ctx context.Context, in *RemoveFilesFromKnowledgeBaseRequest, opts ...grpc.CallOption) (*RemoveFilesFromKnowledgeBaseResponse, error)
+	// Returns one document visible in the caller's scope with its complete
+	// content and editor state (baseline getDocumentById). Missing,
+	// soft-deleted or out-of-scope rows return NotFound.
+	GetDocument(ctx context.Context, in *GetDocumentRequest, opts ...grpc.CallOption) (*GetDocumentResponse, error)
+	// Lists reverse-chronological history versions for a visible document
+	// (baseline listDocumentHistory), optionally including the synthetic head.
+	// A missing or out-of-scope document returns an empty list, matching the
+	// baseline.
+	ListDocumentHistory(ctx context.Context, in *ListDocumentHistoryRequest, opts ...grpc.CallOption) (*ListDocumentHistoryResponse, error)
+	// Returns one history version (or the synthetic "head" snapshot) for a
+	// visible document (baseline getDocumentHistoryItem). Missing documents or
+	// history rows outside the caller's scope/window return NotFound.
+	GetDocumentHistoryItem(ctx context.Context, in *GetDocumentHistoryItemRequest, opts ...grpc.CallOption) (*GetDocumentHistoryItemResponse, error)
+	// Reads two history versions (or "head") of a visible document for
+	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
+	// left to the caller.
+	CompareDocumentHistoryItems(ctx context.Context, in *CompareDocumentHistoryItemsRequest, opts ...grpc.CallOption) (*CompareDocumentHistoryItemsResponse, error)
 }
 
 type knowledgeServiceClient struct {
@@ -158,6 +179,46 @@ func (c *knowledgeServiceClient) RemoveFilesFromKnowledgeBase(ctx context.Contex
 	return out, nil
 }
 
+func (c *knowledgeServiceClient) GetDocument(ctx context.Context, in *GetDocumentRequest, opts ...grpc.CallOption) (*GetDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_GetDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) ListDocumentHistory(ctx context.Context, in *ListDocumentHistoryRequest, opts ...grpc.CallOption) (*ListDocumentHistoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDocumentHistoryResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_ListDocumentHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) GetDocumentHistoryItem(ctx context.Context, in *GetDocumentHistoryItemRequest, opts ...grpc.CallOption) (*GetDocumentHistoryItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDocumentHistoryItemResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_GetDocumentHistoryItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context, in *CompareDocumentHistoryItemsRequest, opts ...grpc.CallOption) (*CompareDocumentHistoryItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompareDocumentHistoryItemsResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_CompareDocumentHistoryItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // KnowledgeServiceServer is the server API for KnowledgeService service.
 // All implementations must embed UnimplementedKnowledgeServiceServer
 // for forward compatibility.
@@ -197,6 +258,23 @@ type KnowledgeServiceServer interface {
 	// Unlinks files and documents from a visible knowledge base (baseline
 	// removeFilesFromKnowledgeBase).
 	RemoveFilesFromKnowledgeBase(context.Context, *RemoveFilesFromKnowledgeBaseRequest) (*RemoveFilesFromKnowledgeBaseResponse, error)
+	// Returns one document visible in the caller's scope with its complete
+	// content and editor state (baseline getDocumentById). Missing,
+	// soft-deleted or out-of-scope rows return NotFound.
+	GetDocument(context.Context, *GetDocumentRequest) (*GetDocumentResponse, error)
+	// Lists reverse-chronological history versions for a visible document
+	// (baseline listDocumentHistory), optionally including the synthetic head.
+	// A missing or out-of-scope document returns an empty list, matching the
+	// baseline.
+	ListDocumentHistory(context.Context, *ListDocumentHistoryRequest) (*ListDocumentHistoryResponse, error)
+	// Returns one history version (or the synthetic "head" snapshot) for a
+	// visible document (baseline getDocumentHistoryItem). Missing documents or
+	// history rows outside the caller's scope/window return NotFound.
+	GetDocumentHistoryItem(context.Context, *GetDocumentHistoryItemRequest) (*GetDocumentHistoryItemResponse, error)
+	// Reads two history versions (or "head") of a visible document for
+	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
+	// left to the caller.
+	CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error)
 	mustEmbedUnimplementedKnowledgeServiceServer()
 }
 
@@ -230,6 +308,18 @@ func (UnimplementedKnowledgeServiceServer) AddFilesToKnowledgeBase(context.Conte
 }
 func (UnimplementedKnowledgeServiceServer) RemoveFilesFromKnowledgeBase(context.Context, *RemoveFilesFromKnowledgeBaseRequest) (*RemoveFilesFromKnowledgeBaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveFilesFromKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) GetDocument(context.Context, *GetDocumentRequest) (*GetDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDocument not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) ListDocumentHistory(context.Context, *ListDocumentHistoryRequest) (*ListDocumentHistoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDocumentHistory not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) GetDocumentHistoryItem(context.Context, *GetDocumentHistoryItemRequest) (*GetDocumentHistoryItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDocumentHistoryItem not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompareDocumentHistoryItems not implemented")
 }
 func (UnimplementedKnowledgeServiceServer) mustEmbedUnimplementedKnowledgeServiceServer() {}
 func (UnimplementedKnowledgeServiceServer) testEmbeddedByValue()                          {}
@@ -396,6 +486,78 @@ func _KnowledgeService_RemoveFilesFromKnowledgeBase_Handler(srv interface{}, ctx
 	return interceptor(ctx, in, info, handler)
 }
 
+func _KnowledgeService_GetDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).GetDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_GetDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).GetDocument(ctx, req.(*GetDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_ListDocumentHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDocumentHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).ListDocumentHistory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_ListDocumentHistory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).ListDocumentHistory(ctx, req.(*ListDocumentHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_GetDocumentHistoryItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDocumentHistoryItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).GetDocumentHistoryItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_GetDocumentHistoryItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).GetDocumentHistoryItem(ctx, req.(*GetDocumentHistoryItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_CompareDocumentHistoryItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompareDocumentHistoryItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).CompareDocumentHistoryItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_CompareDocumentHistoryItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).CompareDocumentHistoryItems(ctx, req.(*CompareDocumentHistoryItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // KnowledgeService_ServiceDesc is the grpc.ServiceDesc for KnowledgeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -434,6 +596,22 @@ var KnowledgeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveFilesFromKnowledgeBase",
 			Handler:    _KnowledgeService_RemoveFilesFromKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "GetDocument",
+			Handler:    _KnowledgeService_GetDocument_Handler,
+		},
+		{
+			MethodName: "ListDocumentHistory",
+			Handler:    _KnowledgeService_ListDocumentHistory_Handler,
+		},
+		{
+			MethodName: "GetDocumentHistoryItem",
+			Handler:    _KnowledgeService_GetDocumentHistoryItem_Handler,
+		},
+		{
+			MethodName: "CompareDocumentHistoryItems",
+			Handler:    _KnowledgeService_CompareDocumentHistoryItems_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

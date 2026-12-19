@@ -188,6 +188,42 @@ func (s *DocumentStore) FindByID(ctx context.Context, id string) (*DocumentRecor
 	return s.findByID(ctx, id, s.includeTrashed)
 }
 
+// FindByIDFull returns the complete document row (including content,
+// editor_data and pages) in the caller's read scope, applying the same
+// visibility, soft-delete and agent-share provenance gates as FindByID. It
+// returns (nil, nil) when no visible row exists, leaving FindByID's summary
+// projection contract unchanged for existing callers.
+func (s *DocumentStore) FindByIDFull(ctx context.Context, id string) (*DocumentRecord, error) {
+	if s == nil {
+		return nil, ErrNilDB
+	}
+	if s.db == nil {
+		return nil, ErrNilDB
+	}
+	scopeSQL, scopeArgs := s.scope.predicate(2)
+	trashPlaceholder := len(scopeArgs) + 2
+	query := fmt.Sprintf(
+		`SELECT %s
+		 FROM documents
+		 WHERE id = $1
+			AND (%s)
+			AND ($%d::boolean OR is_deleted IS NOT TRUE)
+			AND %s
+		 LIMIT 1`,
+		documentFullColumns, scopeSQL, trashPlaceholder, ordinaryAccessPredicate,
+	)
+	args := make([]any, 0, len(scopeArgs)+2)
+	args = append(args, id)
+	args = append(args, scopeArgs...)
+	args = append(args, s.includeTrashed)
+
+	rec, err := scanDocumentFull(s.db.QueryRowContext(ctx, query, args...))
+	if err != nil {
+		return nil, fmt.Errorf("knowledge/store: find document by id full: %w", err)
+	}
+	return rec, nil
+}
+
 // FindByIDWithTrashed is FindByID without the is_deleted IS NOT TRUE filter.
 // Ownership, visibility and agent-share provenance still apply, so a trashed
 // row outside the caller's scope is still not visible.

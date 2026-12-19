@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
+import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -117,6 +117,59 @@ export const KnowledgeService = {
       name: "RemoveFilesFromKnowledgeBase",
       I: RemoveFilesFromKnowledgeBaseRequest,
       O: RemoveFilesFromKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one document visible in the caller's scope with its complete
+     * content and editor state (baseline getDocumentById). Missing,
+     * soft-deleted or out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetDocument
+     */
+    getDocument: {
+      name: "GetDocument",
+      I: GetDocumentRequest,
+      O: GetDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists reverse-chronological history versions for a visible document
+     * (baseline listDocumentHistory), optionally including the synthetic head.
+     * A missing or out-of-scope document returns an empty list, matching the
+     * baseline.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory
+     */
+    listDocumentHistory: {
+      name: "ListDocumentHistory",
+      I: ListDocumentHistoryRequest,
+      O: ListDocumentHistoryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one history version (or the synthetic "head" snapshot) for a
+     * visible document (baseline getDocumentHistoryItem). Missing documents or
+     * history rows outside the caller's scope/window return NotFound.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem
+     */
+    getDocumentHistoryItem: {
+      name: "GetDocumentHistoryItem",
+      I: GetDocumentHistoryItemRequest,
+      O: GetDocumentHistoryItemResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reads two history versions (or "head") of a visible document for
+     * comparison (baseline compareDocumentHistoryItems). Computing the diff is
+     * left to the caller.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems
+     */
+    compareDocumentHistoryItems: {
+      name: "CompareDocumentHistoryItems",
+      I: CompareDocumentHistoryItemsRequest,
+      O: CompareDocumentHistoryItemsResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -57,6 +57,18 @@ const (
 	// KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure is the fully-qualified name of the
 	// KnowledgeService's RemoveFilesFromKnowledgeBase RPC.
 	KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/RemoveFilesFromKnowledgeBase"
+	// KnowledgeServiceGetDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// GetDocument RPC.
+	KnowledgeServiceGetDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/GetDocument"
+	// KnowledgeServiceListDocumentHistoryProcedure is the fully-qualified name of the
+	// KnowledgeService's ListDocumentHistory RPC.
+	KnowledgeServiceListDocumentHistoryProcedure = "/lobehub.v1.knowledge.KnowledgeService/ListDocumentHistory"
+	// KnowledgeServiceGetDocumentHistoryItemProcedure is the fully-qualified name of the
+	// KnowledgeService's GetDocumentHistoryItem RPC.
+	KnowledgeServiceGetDocumentHistoryItemProcedure = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentHistoryItem"
+	// KnowledgeServiceCompareDocumentHistoryItemsProcedure is the fully-qualified name of the
+	// KnowledgeService's CompareDocumentHistoryItems RPC.
+	KnowledgeServiceCompareDocumentHistoryItemsProcedure = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
 )
 
 // KnowledgeServiceClient is a client for the lobehub.v1.knowledge.KnowledgeService service.
@@ -88,6 +100,23 @@ type KnowledgeServiceClient interface {
 	// Unlinks files and documents from a visible knowledge base (baseline
 	// removeFilesFromKnowledgeBase).
 	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
+	// Returns one document visible in the caller's scope with its complete
+	// content and editor state (baseline getDocumentById). Missing,
+	// soft-deleted or out-of-scope rows return NotFound.
+	GetDocument(context.Context, *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error)
+	// Lists reverse-chronological history versions for a visible document
+	// (baseline listDocumentHistory), optionally including the synthetic head.
+	// A missing or out-of-scope document returns an empty list, matching the
+	// baseline.
+	ListDocumentHistory(context.Context, *connect.Request[knowledge.ListDocumentHistoryRequest]) (*connect.Response[knowledge.ListDocumentHistoryResponse], error)
+	// Returns one history version (or the synthetic "head" snapshot) for a
+	// visible document (baseline getDocumentHistoryItem). Missing documents or
+	// history rows outside the caller's scope/window return NotFound.
+	GetDocumentHistoryItem(context.Context, *connect.Request[knowledge.GetDocumentHistoryItemRequest]) (*connect.Response[knowledge.GetDocumentHistoryItemResponse], error)
+	// Reads two history versions (or "head") of a visible document for
+	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
+	// left to the caller.
+	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
 }
 
 // NewKnowledgeServiceClient constructs a client for the lobehub.v1.knowledge.KnowledgeService
@@ -149,6 +178,30 @@ func NewKnowledgeServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(knowledgeServiceMethods.ByName("RemoveFilesFromKnowledgeBase")),
 			connect.WithClientOptions(opts...),
 		),
+		getDocument: connect.NewClient[knowledge.GetDocumentRequest, knowledge.GetDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceGetDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("GetDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		listDocumentHistory: connect.NewClient[knowledge.ListDocumentHistoryRequest, knowledge.ListDocumentHistoryResponse](
+			httpClient,
+			baseURL+KnowledgeServiceListDocumentHistoryProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("ListDocumentHistory")),
+			connect.WithClientOptions(opts...),
+		),
+		getDocumentHistoryItem: connect.NewClient[knowledge.GetDocumentHistoryItemRequest, knowledge.GetDocumentHistoryItemResponse](
+			httpClient,
+			baseURL+KnowledgeServiceGetDocumentHistoryItemProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("GetDocumentHistoryItem")),
+			connect.WithClientOptions(opts...),
+		),
+		compareDocumentHistoryItems: connect.NewClient[knowledge.CompareDocumentHistoryItemsRequest, knowledge.CompareDocumentHistoryItemsResponse](
+			httpClient,
+			baseURL+KnowledgeServiceCompareDocumentHistoryItemsProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -162,6 +215,10 @@ type knowledgeServiceClient struct {
 	deleteAllKnowledgeBases      *connect.Client[knowledge.DeleteAllKnowledgeBasesRequest, knowledge.DeleteAllKnowledgeBasesResponse]
 	addFilesToKnowledgeBase      *connect.Client[knowledge.AddFilesToKnowledgeBaseRequest, knowledge.AddFilesToKnowledgeBaseResponse]
 	removeFilesFromKnowledgeBase *connect.Client[knowledge.RemoveFilesFromKnowledgeBaseRequest, knowledge.RemoveFilesFromKnowledgeBaseResponse]
+	getDocument                  *connect.Client[knowledge.GetDocumentRequest, knowledge.GetDocumentResponse]
+	listDocumentHistory          *connect.Client[knowledge.ListDocumentHistoryRequest, knowledge.ListDocumentHistoryResponse]
+	getDocumentHistoryItem       *connect.Client[knowledge.GetDocumentHistoryItemRequest, knowledge.GetDocumentHistoryItemResponse]
+	compareDocumentHistoryItems  *connect.Client[knowledge.CompareDocumentHistoryItemsRequest, knowledge.CompareDocumentHistoryItemsResponse]
 }
 
 // CreateKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase.
@@ -205,6 +262,27 @@ func (c *knowledgeServiceClient) RemoveFilesFromKnowledgeBase(ctx context.Contex
 	return c.removeFilesFromKnowledgeBase.CallUnary(ctx, req)
 }
 
+// GetDocument calls lobehub.v1.knowledge.KnowledgeService.GetDocument.
+func (c *knowledgeServiceClient) GetDocument(ctx context.Context, req *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error) {
+	return c.getDocument.CallUnary(ctx, req)
+}
+
+// ListDocumentHistory calls lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory.
+func (c *knowledgeServiceClient) ListDocumentHistory(ctx context.Context, req *connect.Request[knowledge.ListDocumentHistoryRequest]) (*connect.Response[knowledge.ListDocumentHistoryResponse], error) {
+	return c.listDocumentHistory.CallUnary(ctx, req)
+}
+
+// GetDocumentHistoryItem calls lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem.
+func (c *knowledgeServiceClient) GetDocumentHistoryItem(ctx context.Context, req *connect.Request[knowledge.GetDocumentHistoryItemRequest]) (*connect.Response[knowledge.GetDocumentHistoryItemResponse], error) {
+	return c.getDocumentHistoryItem.CallUnary(ctx, req)
+}
+
+// CompareDocumentHistoryItems calls
+// lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems.
+func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context, req *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error) {
+	return c.compareDocumentHistoryItems.CallUnary(ctx, req)
+}
+
 // KnowledgeServiceHandler is an implementation of the lobehub.v1.knowledge.KnowledgeService
 // service.
 type KnowledgeServiceHandler interface {
@@ -235,6 +313,23 @@ type KnowledgeServiceHandler interface {
 	// Unlinks files and documents from a visible knowledge base (baseline
 	// removeFilesFromKnowledgeBase).
 	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
+	// Returns one document visible in the caller's scope with its complete
+	// content and editor state (baseline getDocumentById). Missing,
+	// soft-deleted or out-of-scope rows return NotFound.
+	GetDocument(context.Context, *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error)
+	// Lists reverse-chronological history versions for a visible document
+	// (baseline listDocumentHistory), optionally including the synthetic head.
+	// A missing or out-of-scope document returns an empty list, matching the
+	// baseline.
+	ListDocumentHistory(context.Context, *connect.Request[knowledge.ListDocumentHistoryRequest]) (*connect.Response[knowledge.ListDocumentHistoryResponse], error)
+	// Returns one history version (or the synthetic "head" snapshot) for a
+	// visible document (baseline getDocumentHistoryItem). Missing documents or
+	// history rows outside the caller's scope/window return NotFound.
+	GetDocumentHistoryItem(context.Context, *connect.Request[knowledge.GetDocumentHistoryItemRequest]) (*connect.Response[knowledge.GetDocumentHistoryItemResponse], error)
+	// Reads two history versions (or "head") of a visible document for
+	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
+	// left to the caller.
+	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
 }
 
 // NewKnowledgeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -292,6 +387,30 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 		connect.WithSchema(knowledgeServiceMethods.ByName("RemoveFilesFromKnowledgeBase")),
 		connect.WithHandlerOptions(opts...),
 	)
+	knowledgeServiceGetDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceGetDocumentProcedure,
+		svc.GetDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("GetDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceListDocumentHistoryHandler := connect.NewUnaryHandler(
+		KnowledgeServiceListDocumentHistoryProcedure,
+		svc.ListDocumentHistory,
+		connect.WithSchema(knowledgeServiceMethods.ByName("ListDocumentHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceGetDocumentHistoryItemHandler := connect.NewUnaryHandler(
+		KnowledgeServiceGetDocumentHistoryItemProcedure,
+		svc.GetDocumentHistoryItem,
+		connect.WithSchema(knowledgeServiceMethods.ByName("GetDocumentHistoryItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceCompareDocumentHistoryItemsHandler := connect.NewUnaryHandler(
+		KnowledgeServiceCompareDocumentHistoryItemsProcedure,
+		svc.CompareDocumentHistoryItems,
+		connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.knowledge.KnowledgeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KnowledgeServiceCreateKnowledgeBaseProcedure:
@@ -310,6 +429,14 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 			knowledgeServiceAddFilesToKnowledgeBaseHandler.ServeHTTP(w, r)
 		case KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure:
 			knowledgeServiceRemoveFilesFromKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceGetDocumentProcedure:
+			knowledgeServiceGetDocumentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceListDocumentHistoryProcedure:
+			knowledgeServiceListDocumentHistoryHandler.ServeHTTP(w, r)
+		case KnowledgeServiceGetDocumentHistoryItemProcedure:
+			knowledgeServiceGetDocumentHistoryItemHandler.ServeHTTP(w, r)
+		case KnowledgeServiceCompareDocumentHistoryItemsProcedure:
+			knowledgeServiceCompareDocumentHistoryItemsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -349,4 +476,20 @@ func (UnimplementedKnowledgeServiceHandler) AddFilesToKnowledgeBase(context.Cont
 
 func (UnimplementedKnowledgeServiceHandler) RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) GetDocument(context.Context, *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.GetDocument is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) ListDocumentHistory(context.Context, *connect.Request[knowledge.ListDocumentHistoryRequest]) (*connect.Response[knowledge.ListDocumentHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) GetDocumentHistoryItem(context.Context, *connect.Request[knowledge.GetDocumentHistoryItemRequest]) (*connect.Response[knowledge.GetDocumentHistoryItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems is not implemented"))
 }

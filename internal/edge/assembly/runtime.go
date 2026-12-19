@@ -1,0 +1,410 @@
+package assembly
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/stdlib"
+
+	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
+	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
+	identityapp "github.com/hardy-one/lobehub-native/internal/domain/identity/app"
+	integration "github.com/hardy-one/lobehub-native/internal/domain/integration"
+	integrationapi "github.com/hardy-one/lobehub-native/internal/domain/integration/api"
+	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
+	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
+	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
+	tracing "github.com/hardy-one/lobehub-native/internal/domain/model/app/tracing"
+	modelstore "github.com/hardy-one/lobehub-native/internal/domain/model/store"
+	workspaceapi "github.com/hardy-one/lobehub-native/internal/domain/workspace/api"
+	edgeapp "github.com/hardy-one/lobehub-native/internal/edge/app"
+	"github.com/hardy-one/lobehub-native/internal/edge/authn"
+	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
+	edgeserver "github.com/hardy-one/lobehub-native/internal/edge/server"
+	"github.com/hardy-one/lobehub-native/internal/edge/webapi/createimagecomfyui"
+	"github.com/hardy-one/lobehub-native/internal/platform/crypto"
+	"github.com/hardy-one/lobehub-native/internal/platform/postgres"
+)
+
+type options struct {
+	logger      *slog.Logger
+	now         func() time.Time
+	extraRoutes []edgeapp.Route
+}
+
+// Option customizes New.
+type Option func(*options)
+
+// WithLogger sets the startup/operational logger. A nil logger keeps
+// slog.Default().
+func WithLogger(logger *slog.Logger) Option {
+	return func(o *options) {
+		if logger != nil {
+			o.logger = logger
+		}
+	}
+}
+
+// WithClock injects the clock used by API key expiry/last-used and service
+// timestamps.
+func WithClock(now func() time.Time) Option {
+	return func(o *options) {
+		if now != nil {
+			o.now = now
+		}
+	}
+}
+
+// WithExtraRoutes mounts additional exact-path handlers through edge/app.
+// Production passes none; the option keeps the app layer's extension point
+// wired without claiming any delivered REST route.
+func WithExtraRoutes(routes ...edgeapp.Route) Option {
+	copied := append([]edgeapp.Route(nil), routes...)
+	return func(o *options) {
+		o.extraRoutes = copied
+	}
+}
+
+// Runtime is an assembled lobe-core process. It owns the PostgreSQL pool and
+// database/sql handle created by New and is safe for concurrent HTTP use.
+type Runtime struct {
+	cfg     Config
+	handler http.Handler
+	sqlDB   *sql.DB
+	pool    *postgres.Pool
+
+	closeOnce sync.Once
+	closeErr  error
+}
+
+// New validates cfg, connects to PostgreSQL, wires authn and every delivered
+// ConnectRPC service, and composes the edge HTTP app.
+func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
+	resolved := options{logger: slog.Default(), now: time.Now}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&resolved)
+		}
+	}
+	if resolved.logger == nil {
+		resolved.logger = slog.Default()
+	}
+	if resolved.now == nil {
+		resolved.now = time.Now
+	}
+
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+
+	pool, err := postgres.NewPool(ctx, postgres.Config{DSN: cfg.databaseURL})
+	if err != nil {
+		return nil, fmt.Errorf("assembly: connect PostgreSQL: %w", err)
+	}
+	sqlDB := stdlib.OpenDBFromPool(pool.Pool)
+	cleanup := func() {
+		_ = sqlDB.Close()
+		pool.Close()
+	}
+
+	gateKeeper, err := newKeyVaultsGateKeeper(cfg)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+
+	authenticator, resolver, err := buildAuthenticator(cfg, sqlDB, resolved.now)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+
+	tracingStore, err := newTracingStore(cfg)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	tracingService, err := tracing.NewService(
+		modelstore.NewTracingRepository(pool.Pool),
+		tracingStore,
+		resolved.logger,
+	)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("assembly: create LLM tracing service: %w", err)
+	}
+
+	cipher, err := integrationapp.NewKeyVaultCipher(gateKeeper)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("assembly: create integration secret cipher: %w", err)
+	}
+
+	edgeServer, err := buildEdgeServer(
+		sqlDB,
+		cfg,
+		gateKeeper,
+		authenticator,
+		resolver,
+		tracingService,
+		cipher,
+		resolved.now,
+	)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+
+	keyVaults := crypto.KeyVaultsSecrets{
+		Active:   cfg.keyVaultsSecret,
+		Fallback: cfg.keyVaultsFallbackSecret,
+	}
+	comfyUIHandler, err := createimagecomfyui.New(createimagecomfyui.Options{
+		Authenticator:    authenticator,
+		EdgeResolver:     resolver,
+		KeyVaultsSecrets: &keyVaults,
+		Now:              resolved.now,
+		Logger:           resolved.logger,
+	})
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("assembly: build ComfyUI webapi handler: %w", err)
+	}
+
+	edgeApp, err := edgeapp.New(edgeapp.Options{
+		ConnectHandler: edgeServer.Handler(),
+		ComfyUIWebAPI:  comfyUIHandler,
+		ExtraRoutes:    resolved.extraRoutes,
+	})
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("assembly: build edge HTTP app: %w", err)
+	}
+
+	resolved.logger.Info("lobe-core runtime assembled",
+		"addr", cfg.Addr,
+		"tracing_store", cfg.TracingStoreMode,
+		"authn", "api_key",
+		"browser_session", "disabled",
+		"oidc", "disabled",
+		"key_vaults", "enabled",
+		"comfyui_webapi", true,
+		"extra_routes", len(resolved.extraRoutes),
+		"shutdown_timeout", cfg.ShutdownTimeout.String(),
+	)
+
+	return &Runtime{
+		cfg:     cfg,
+		handler: edgeApp.Handler(),
+		sqlDB:   sqlDB,
+		pool:    pool,
+	}, nil
+}
+
+// Handler returns the composed edge HTTP handler.
+func (r *Runtime) Handler() http.Handler {
+	if r == nil || r.handler == nil {
+		return http.NotFoundHandler()
+	}
+	return r.handler
+}
+
+// TracingStoreMode reports the selected LLM tracing payload store mode.
+func (r *Runtime) TracingStoreMode() string {
+	if r == nil {
+		return ""
+	}
+	return r.cfg.TracingStoreMode
+}
+
+// HTTPServer builds the edge HTTP server for addr with the app timeouts.
+func (r *Runtime) HTTPServer(addr string) *http.Server {
+	return edgeapp.NewHTTPServer(addr, r.Handler())
+}
+
+// Serve serves on ln until ctx is canceled or the server fails. Cancellation
+// triggers graceful HTTP shutdown bounded by Config.ShutdownTimeout, then
+// closes PostgreSQL resources.
+func (r *Runtime) Serve(ctx context.Context, ln net.Listener) error {
+	if r == nil || ln == nil {
+		return errors.New("assembly: runtime and listener are required")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	srv := r.HTTPServer(ln.Addr().String())
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- srv.Serve(ln)
+	}()
+
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), r.cfg.ShutdownTimeout)
+		defer cancel()
+
+		shutdownFailure := srv.Shutdown(shutdownCtx)
+		if shutdownFailure != nil {
+			_ = srv.Close()
+		}
+		_ = ln.Close()
+		if err := <-serveErr; err != nil &&
+			!errors.Is(err, http.ErrServerClosed) &&
+			!errors.Is(err, net.ErrClosed) {
+			shutdownFailure = errors.Join(shutdownFailure, err)
+		}
+		return errors.Join(shutdownFailure, r.Close())
+	case err := <-serveErr:
+		closeErr := r.Close()
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
+			return closeErr
+		}
+		return errors.Join(err, closeErr)
+	}
+}
+
+// Close closes the database/sql handle and underlying pgx pool. It is
+// idempotent; closing the derived *sql.DB does not close the pool, so both are
+// closed explicitly.
+func (r *Runtime) Close() error {
+	if r == nil {
+		return nil
+	}
+	r.closeOnce.Do(func() {
+		var errs []error
+		if r.sqlDB != nil {
+			if err := r.sqlDB.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("assembly: close database/sql handle: %w", err))
+			}
+		}
+		if r.pool != nil {
+			r.pool.Close()
+		}
+		r.closeErr = errors.Join(errs...)
+	})
+	return r.closeErr
+}
+
+func buildAuthenticator(
+	cfg Config,
+	db *sql.DB,
+	now func() time.Time,
+) (*authn.Authenticator, *authn.EdgeResolver, error) {
+	apiKeyStore, err := authnstore.NewAPIKeyStore(
+		db,
+		authnstore.WithClock(now),
+		authnstore.WithHashSecrets(cfg.keyVaultsSecret, cfg.keyVaultsFallbackSecret),
+	)
+	if err != nil {
+		return nil, nil, fmt.Errorf("assembly: create API key store: %w", err)
+	}
+	workspaceAccess, err := authnstore.NewWorkspaceAccess(db)
+	if err != nil {
+		return nil, nil, fmt.Errorf("assembly: create workspace access store: %w", err)
+	}
+	proxyConfig, err := authn.NewTrustedProxyConfig(cfg.TrustedProxies...)
+	if err != nil {
+		return nil, nil, configError(
+			EnvTrustedProxies,
+			"must be a comma-separated list of IP addresses or CIDR ranges",
+		)
+	}
+
+	authenticator := &authn.Authenticator{
+		APIKeys: &authn.APIKeyVerifier{
+			Store:     apiKeyStore,
+			LastUsed:  apiKeyStore,
+			Workspace: workspaceAccess,
+			Clock:     now,
+		},
+	}
+	return authenticator, &authn.EdgeResolver{Proxies: proxyConfig}, nil
+}
+
+func newTracingStore(cfg Config) (tracing.TracingStore, error) {
+	switch cfg.TracingStoreMode {
+	case TracingStoreS3:
+		store, err := tracing.NewS3TracingStoreFromEnv()
+		if err != nil {
+			return nil, fmt.Errorf("assembly: configure S3 tracing payload store: %w", err)
+		}
+		return store, nil
+	case TracingStoreFile:
+		store, err := tracing.NewFileTracingStore(cfg.TracingDir)
+		if err != nil {
+			return nil, fmt.Errorf("assembly: configure file tracing payload store: %w", err)
+		}
+		return store, nil
+	case TracingStoreDisabled:
+		return nil, nil
+	default:
+		return nil, configError("TracingStoreMode", "must be s3, file, or disabled")
+	}
+}
+
+type connectHandler interface {
+	Handler(opts ...connect.HandlerOption) (string, http.Handler)
+}
+
+func serviceFactory(handler connectHandler) edgeserver.ServiceFactory {
+	return func(opts ...connect.HandlerOption) (string, http.Handler) {
+		return handler.Handler(opts...)
+	}
+}
+
+func buildEdgeServer(
+	db *sql.DB,
+	cfg Config,
+	gateKeeper *crypto.KeyVaultsGateKeeper,
+	authenticator edgeserver.Authenticator,
+	resolver edgeserver.EdgeResolver,
+	tracingService modelapi.Service,
+	cipher integration.SecretCipher,
+	now func() time.Time,
+) (*edgeserver.Server, error) {
+	identityService := identityapp.NewResourcePermissionService(db, identityapp.WithClock(now))
+	apiKeyService := identityapp.NewAPIKeyService(
+		db,
+		identityapp.WithAPIKeyHashSecrets(cfg.keyVaultsSecret, cfg.keyVaultsFallbackSecret),
+		identityapp.WithAPIKeyGateKeeper(gateKeeper),
+		identityapp.WithAPIKeyClock(now),
+	)
+	integrationOpts := []integrationapi.HandlerOption{
+		integrationapi.WithClock(now),
+		integrationapi.WithSecretCipher(cipher),
+	}
+
+	services := []edgeserver.ServiceFactory{
+		serviceFactory(identityapi.NewSessionHandler(db)),
+		serviceFactory(identityapi.NewApiKeyHandlerWithService(apiKeyService)),
+		serviceFactory(conversationapi.NewConversationHandler(db)),
+		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
+		serviceFactory(knowledgeapi.NewKnowledgeBaseHandler(db)),
+		serviceFactory(knowledgeapi.NewUserMemoryHandler(db)),
+		serviceFactory(knowledgeapi.NewExpertiseHandler(db)),
+		serviceFactory(integrationapi.NewDeviceHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewConnectorHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewInboundWebhookHandler(db, integrationOpts...)),
+	}
+
+	edgeServer, err := edgeserver.New(edgeserver.Options{
+		IdentityService: identityService,
+		ModelService:    tracingService,
+		Authenticator:   authenticator,
+		EdgeResolver:    resolver,
+		Services:        services,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("assembly: build edge ConnectRPC server: %w", err)
+	}
+	return edgeServer, nil
+}

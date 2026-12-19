@@ -1,6 +1,6 @@
-# knowledge/store — Document / KnowledgeBase / File 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E）
+# knowledge/store — Document / KnowledgeBase / File / DocumentHistory 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15）
 
-本目录是 `knowledge` 限界上下文的存储层，包含五部分：
+本目录是 `knowledge` 限界上下文的存储层，包含六部分：
 
 - **L3-8（store A）**：从真实 PostgreSQL `public.documents` / `public.files` 读取调用者作用域内的
   文档，并实现基线 `DocumentModel.isAncestorOf` / `isFileOnParentChain` 的递归 CTE。
@@ -17,13 +17,18 @@
 - **store E**：`FileStore` 只读模型（`FindByID` / `FindByIDs`）与 `FileStoreAttachmentLookup`
   （实现 `core.AttachmentFileLookup` 的 ordinary 作用域适配器），对齐基线 `FileModel.findById` /
   `findByIds`。
+- **L3-15（store F）**：`DocumentHistoryStore` 读写 `public.document_histories`，覆盖基线
+  `DocumentHistoryService` 的创建 / 合并（llm_call 与 autosave 窗口）/ 列表分页 / 读取 / 比较读取 /
+  裁剪，以及与 `DocumentHistoryModel.findLatestByDocumentId` 对应的 latest 读取。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
 `setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
 `deleteAllWithFiles`、成员权限、文件写入 / 上传与 S3 签名、文档解析器、RAG、API/ConnectRPC，
 也不在 store 里实现 app 层权限 / 父节点校验。核心规则仍在 `internal/domain/knowledge/core`；
-除 `FileStoreAttachmentLookup` 为适配 `core.AttachmentFileLookup` 而 import core 外，store 不 import core。
+`store` 仅在 `FileStoreAttachmentLookup` 适配 `core.AttachmentFileLookup` 与
+`DocumentHistoryStore` 复用 `core.IsValidEditorData` 时 import core（比较 diff 复用
+`core.CreateJSONPatch` / `core.ApplyJSONPatch`，不在 store 重写）。
 
 ## 1. 导出 API
 
@@ -368,6 +373,161 @@ var _ core.AttachmentFileLookup = (*FileStoreAttachmentLookup)(nil)
   并映射为 `core.AttachmentFileRecord`（`Size` 非 nil，指向行内 size）；`agentShare` scope 返回
   `ErrAgentShareScopeUnsupported`，绝不静默退回 ordinary；nil lookup / nil store 返回 `ErrNilDB`。
 
+### DocumentHistoryStore（L3-15）导出 API
+
+```go
+const (
+    DocumentHistoryQueryListLimit     = 50        // DOCUMENT_HISTORY_QUERY_LIST_LIMIT
+    DocumentHistoryAutosaveWindowMS   = 600000    // DOCUMENT_HISTORY_AUTOSAVE_WINDOW_MS
+    DocumentHistoryAutosaveWindow     = 10 * time.Minute
+)
+
+type DocumentHistorySaveSource string
+const (
+    DocumentHistorySaveSourceAutosave DocumentHistorySaveSource = "autosave"
+    DocumentHistorySaveSourceManual   DocumentHistorySaveSource = "manual"
+    DocumentHistorySaveSourceRestore  DocumentHistorySaveSource = "restore"
+    DocumentHistorySaveSourceSystem   DocumentHistorySaveSource = "system"
+    DocumentHistorySaveSourceLLMCall  DocumentHistorySaveSource = "llm_call"
+)
+func DocumentHistorySourceLimit(source DocumentHistorySaveSource) (int, bool)
+
+var (
+    ErrNotFound         = errors.New("knowledge/store: not found")
+    ErrDocumentNotFound = fmt.Errorf("%w: document", ErrNotFound)
+    ErrHistoryNotFound  = fmt.Errorf("%w: document history", ErrNotFound)
+)
+
+type DocumentHistoryStoreOptions struct {
+    UserID                string
+    WorkspaceID           *string // nil 或空白 = personal；非空按基线 trim
+    CallerAgentVisibility CallerAgentVisibility // 可选，只收紧 documents 可见性
+    Now                   func() time.Time      // 可选时钟；SavedAt 为零时使用
+}
+
+type DocumentHistoryRecord struct {
+    ID, DocumentID, UserID string
+    WorkspaceID            *string
+    EditorData             any
+    SaveSource             DocumentHistorySaveSource
+    SavedAt                time.Time
+    EditorIDs              []string
+    OperationID, AgentID   *string
+}
+
+type DocumentHistoryItem struct {
+    EditorData any
+    ID         string
+    IsCurrent  bool
+    SaveSource DocumentHistorySaveSource
+    SavedAt    time.Time
+}
+
+type DocumentHistoryListItem struct {
+    AgentID    *string
+    EditorIDs  []string
+    ID         string
+    IsCurrent  bool
+    SaveSource DocumentHistorySaveSource
+    SavedAt    time.Time
+    UserID     string
+}
+
+type CompareDocumentHistoryItemsResult struct { From, To DocumentHistoryItem }
+type DocumentHistoryAttribution struct {
+    AgentID     *string
+    EditorIDs   []string
+    OperationID *string
+}
+type CreateDocumentHistoryInput struct {
+    DocumentHistoryAttribution
+    DocumentID          string
+    EditorData          any
+    SaveSource          DocumentHistorySaveSource
+    SavedAt             time.Time
+    BreakAutosaveWindow bool
+}
+type DocumentHistorySaveResult struct { ID string; SavedAt time.Time }
+type ListDocumentHistoryInput struct {
+    DocumentID     string
+    BeforeID       *string
+    BeforeSavedAt  *time.Time
+    IncludeCurrent *bool
+    Limit          *int
+}
+type ListDocumentHistoryResult struct {
+    Items             []DocumentHistoryListItem
+    NextBeforeID      *string
+    NextBeforeSavedAt *time.Time
+}
+type DocumentHistoryAccessOptions struct { HistorySince *time.Time }
+
+func NewDocumentHistoryStore(db *sql.DB, opts DocumentHistoryStoreOptions) *DocumentHistoryStore
+
+func (s *DocumentHistoryStore) CreateHistory(
+    ctx context.Context, input CreateDocumentHistoryInput,
+) (*DocumentHistorySaveResult, error)
+func (s *DocumentHistoryStore) GetHistory(
+    ctx context.Context, documentID, historyID string,
+    options ...DocumentHistoryAccessOptions,
+) (*DocumentHistoryItem, error)
+func (s *DocumentHistoryStore) GetHistoryItems(
+    ctx context.Context, documentID, fromHistoryID, toHistoryID string,
+    options ...DocumentHistoryAccessOptions,
+) (CompareDocumentHistoryItemsResult, error)
+func (s *DocumentHistoryStore) ListHistory(
+    ctx context.Context, input ListDocumentHistoryInput,
+    options ...DocumentHistoryAccessOptions,
+) (ListDocumentHistoryResult, error)
+func (s *DocumentHistoryStore) GetLatestHistory(
+    ctx context.Context, documentID string,
+) (*DocumentHistoryRecord, error)
+func (s *DocumentHistoryStore) TrimHistoryBySource(
+    ctx context.Context, documentID string, saveSource DocumentHistorySaveSource,
+) (int64, error)
+```
+
+约定：
+
+- scope 只来自 `DocumentHistoryStoreOptions`，输入结构不接收 `UserID` / `WorkspaceID`。`documents`
+  入口统一套 `buildWorkspaceWhere` 语义：personal 为 `user_id = caller AND workspace_id IS NULL`；
+  workspace 为 `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN
+  ('private','owner') AND user_id = caller))`；documents 属于 `TRASH_AWARE_TABLES`，因此再附加
+  `is_deleted IS NOT TRUE`（与基线 `history.ts:49-50` 一致，**不**套 ordinary agentShare provenance）。
+  `document_histories` 没有 `visibility` / `is_deleted` 列：personal 读 `user_id = caller AND
+  workspace_id IS NULL`；workspace 读 `workspace_id = ws`（成员共享，与基线 `history.ts:52-53` 一致）。
+- `CallerAgentVisibility == "public"` 只收紧 documents 入口（隐藏 creator-private 文档）；它是 Go 侧
+  可选扩展，基线 `DocumentHistoryService` 没有该参数，默认行为与基线一致。空白 `WorkspaceID` 归为
+  personal 并在写入时落 `workspace_id = NULL`。
+- 错误语义：`ErrNotFound` 为 sentinel，`ErrDocumentNotFound` / `ErrHistoryNotFound` 用 `%w` 包装它，
+  `errors.Is` 可同时匹配两者。documents 不存在、不可见或已软删：`CreateHistory` / `GetHistory` /
+  `GetHistoryItems` / `TrimHistoryBySource` 返回 `ErrDocumentNotFound`；`GetHistory` 的 history id
+  不存在、跨 document、不在 scope 或早于 `historySince` 返回 `ErrHistoryNotFound`；
+  `ListHistory` 缺文档返回非 nil 空 `Items` + `nil`（基线 `{ items: [] }`）；
+  `GetLatestHistory` 缺文档或无历史返回 `(nil, nil)`（基线 model 返回 `undefined`）。
+  数据库 / context 错误一律 `fmt.Errorf("...: %w", err)` 原样包装，绝不转成 not-found；
+  nil store / nil `*sql.DB` 返回 `ErrNilDB`；未知 `save_source` 或负 `limit` 返回 `ErrInvalidInput`。
+- NULL / 空数组映射：`WorkspaceID` / `OperationID` / `AgentID` 的 SQL NULL → nil 指针，空字符串原样保留；
+  `EditorData` 为 jsonb，对象 → `map[string]any`、数组 → `[]any`、JSON `null` / SQL NULL → `nil`；写入
+  `nil` 编码成 JSON `null`（NOT NULL jsonb，区别于 SQL NULL）；不可 JSON 序列化的值返回 `ErrInvalidInput`。
+  `EditorIDs` 的 SQL NULL → nil slice，空 PostgreSQL 数组 `{}` → 非 nil 空 slice（两者在 autosave 合并时
+  分别对应 `[userId]` 回退与“空集合”）；输入统一去重并保持首见顺序，空输入写 SQL NULL。
+- `CreateHistory` 对齐 `history.ts:55-148`：先校验 documents 入口；`llm_call` + 非空 `OperationID` 合并到
+  同一 run 的首个版本并合并 `editor_ids`（不更新 snapshot / savedAt）；`autosave` 且
+  `BreakAutosaveWindow == false` 时，若最新一行（跨 source）仍是 autosave 且与 `savedAt` 落在同一
+  `floor(ms / 600000)` 10 分钟桶，则覆盖该行 `editor_data` / `editor_ids` / `saved_at`；否则插入新行，
+  `id` 为 18 位 nanoid，`user_id = editorIDs[0] ?? caller`，`workspace_id` 取 store scope，随后按 source
+  裁剪。`SavedAt` 为零值时用 `Now()`。
+- `ListHistory` 对齐 `history.ts:211-299`：`includeCurrent` 默认 true，仅 `BeforeSavedAt == nil` 时插入
+  `id="head"`（`saveSource="system"`、`savedAt` 取 document.updated_at）；limit 默认 50、上限 100，
+  含 head 时提升到至少 2；按 `(saved_at DESC, id DESC)` 排序，游标为 `(BeforeSavedAt, BeforeID)` 排他
+  条件；`historySince` 只过滤历史行，不影响 head；返回项不含 `editor_data`（基线列表不取 body）。
+- `GetHistory` 对齐 `history.ts:168-209`：`historyID == "head"` 返回当前文档状态，`EditorData` 仅在
+  `core.IsValidEditorData` 通过时非 nil（`history.ts:32-36`）；其余按 id + document_id + scope +
+  `historySince` 查询。`GetHistoryItems` 只做 `compareDocumentHistoryItems` 所需两次读取，不做 diff。
+- `TrimHistoryBySource` 对齐 `history.ts:307-341`：按 `(saved_at DESC, id DESC)` 跳过 retention limit
+  （autosave/manual=20，restore/system/llm_call=5），每次最多删一批 100 行，返回实际删除行数。
+
 ## 2. 作用域 / 可见性 / 软删除映射
 
 基线：`DocumentModel.ownership` / `readScope`（`packages/database/src/models/document.ts:139-153`）、
@@ -625,6 +785,21 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `WriteErrorReference`、`23502`/`23514`/`220xx` → `WriteErrorInvalidInput`、其它 →
   `WriteErrorDatabase`），不泄露 SQL / 绑定值。
 
+## 5.4 DocumentHistory 基线映射（L3-15）
+
+基线：`packages/database/src/schemas/documentHistory.ts:9-44`、`db/schema.sql:2239-2250`。
+
+| 本层（`document_history.go`） | 基线（file:line） | 语义 |
+| --- | --- | --- |
+| `DocumentHistoryStoreOptions` / scope | `DocumentHistoryService` constructor `apps/server/src/services/document/history.ts:43-47`、`documentsOwnership` `:49-50`、`historiesOwnership` `:52-53`、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId` `packages/database/src/utils/workspace.ts:88-176` | 身份只来自 options；documents 入口按 workspace/visibility + `is_deleted IS NOT TRUE`；histories 无 visibility 列，personal 按 user + workspace NULL，workspace 仅按 workspace 匹配 |
+| `CreateHistory` | `createHistory` `history.ts:55-148`；常量 `src/const/documentHistory.ts:3,7,9-15`；id `packages/database/src/schemas/documentHistory.ts:12-14`、`packages/database/src/utils/idGenerator.ts:5-6` | 文档校验 `:64-72`；`mergeEditorIds` `:27-30`；llm_call run 合并 `:76-96`；10 分钟 autosave 窗口 `:98-128`；插入字段 `:130-143`（`user_id = editorIds[0] ?? caller`、`workspace_id`、`editor_data`、`editor_ids`、`operation_id`、`agent_id`）；随后裁剪 `:145` |
+| `GetHistory` | `getDocumentHistoryItem` `history.ts:168-209`；`getDocumentEditorData` `:32-36`、`isValidEditorData` `src/libs/editor/isValidEditorData.ts:1-11`（复用 `core.IsValidEditorData`） | 先查可见文档 `:172-176`；`head` 返回当前文档 `:179-187`；历史行按 id + document + ownership + `historySince` 查 `:189-208` |
+| `GetHistoryItems` | `compareDocumentHistoryItems` `history.ts:150-166` | 只执行 from/to 两次 scoped 读取；返回 `{from,to}`，不计算 diff（diff 复用 `core.CreateJSONPatch` / `core.ApplyJSONPatch`） |
+| `ListHistory` | `listDocumentHistory` `history.ts:211-299`；`findHeadDocument` `:301-305` | limit 默认 50 / 上限 100 `:215`；head 合成项 `:222-263`；`saved_at DESC, id DESC` + 游标 `:233-252`；slice/`hasMore`/cursor `:266-298` |
+| `GetLatestHistory` | `DocumentHistoryModel.findLatestByDocumentId` `packages/database/src/models/documentHistory.ts:84-93`；service 内联 latest `history.ts:104-107` | 按 `saved_at DESC, id DESC LIMIT 1`，本层先校验 documents 可见性 |
+| `TrimHistoryBySource` | `trimHistoryBySource` `history.ts:307-341` | 按 source 取 offset=limit、batch=100 的 id，再按同一 ownership + source 删除 |
+| schema / 列映射 | `packages/database/src/schemas/documentHistory.ts:11-34`、`db/schema.sql:2239-2250` | 10 列全覆盖；`editor_data` jsonb、`editor_ids text[]`、`workspace_id` / `operation_id` / `agent_id` 可空 |
+
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
 测试 harness（`main_test.go`）与 `identity/store` 相同：优先 `LOBE_NATIVE_TEST_POSTGRES_DSN`，否则
@@ -745,6 +920,26 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 实现、文档解析器、`agentShare` 文件作用域（无 schema/权限，显式报错）、RAG/chunk/embedding、proto/API
 与前端均不在本层。`FileStore` 只实现只读 `FindByID` / `FindByIDs`，未实现 `findMeetingAudio` /
 `findKnowledgeBaseIds` / 列表过滤等其它 `FileModel` 方法。
+## 6.5 DocumentHistoryStore 真实 PG 测试矩阵（L3-15）
+
+全部用例在真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
+`DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip，不触碰 `lobechat_test_hl`。若并发环境
+出现 `SQLSTATE 53200`，以 `-p 1` 串行复跑并记录。
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestDocumentHistoryPersonalScopeCreateGetList` | personal 写入 `user_id=caller` / `workspace_id NULL`；18 位 id；`editor_data` / `editor_ids` / `operation_id` / `agent_id` / `saved_at` 落库与回读；head 返回当前文档与 updated_at；列表排序 + head；跨用户 / 跨 document / 不存在 id 的 not-found 与空列表语义 |
+| `TestDocumentHistoryWorkspaceScope` | ws1/ws2：public 文档历史成员互相可见、private 仅创建者可见；跨 user / 跨 workspace / workspace↔personal 拒绝；`CallerAgentVisibilityPublic` 收紧 own-private；空白 workspace 归 personal 且写 NULL |
+| `TestDocumentHistoryAttributionAndJSONRoundTrip` | `user_id = editorIds[0]` 与 editorIds 去重；复杂 jsonb（嵌套对象/数组/布尔/nil/Unicode/换行）往返；JSON `null` 写入与 nil 解码 |
+| `TestDocumentHistoryNullAndEmptyEditorIDs` | SQL NULL vs 空数组 `{}` 的读取区分；autosave 合并时 NULL 用 `[userId]` 回退、空数组不回退；推演 latest 与 list 的 nil/空 slice 映射 |
+| `TestDocumentHistoryLLMCallCoalescing` | 同一 operationId 多次保存只留首个 snapshot；editorIds 依次合并；不同 operationId 新行；空 operationId 不合并；跨用户不合并 |
+| `TestDocumentHistoryAutosaveCoalescing` | 10 分钟桶内覆盖 editorData/savedAt/editorIds；跨桶新行；`breakAutosaveWindow` 新行；中间非 autosave 关闭窗口；合并后 next autosave 再入新行 |
+| `TestDocumentHistoryTrimBySourceLimits` | 5 种 source 独立上限（20/20/5/5/5）；保留最新行；不触碰其他 source 与其他 document |
+| `TestDocumentHistoryTrimBatchAndScope` | 每次最多删 100 行的分批语义；二次裁剪收敛至 limit；跨用户文档范围拒绝；未知 source → `ErrInvalidInput` |
+| `TestDocumentHistoryPaginationAndHistorySince` | 同 savedAt 的 `(saved_at DESC, id DESC)` 稳定排序与三页游标；head 不重复；limit=1 含 head 提升到 2；默认 50 / 上限 100；负 limit；`historySince` 过滤历史但保留 head；`beforeSavedAt` 单独严格 `<` |
+| `TestDocumentHistoryGetHistoryItems` | from/to 两个历史快照读取；与 head 组合；与 `core.CreateJSONPatch` 衔接（store 不求 diff）；无效 head editor_data → nil；缺失 id / 文档 |
+| `TestDocumentHistoryNilDBAndErrors` | nil store / nil db 全方法 `ErrNilDB`；取消 context 返回 `context.Canceled` 且不伪装 not-found；关闭连接池返回真实 DB 错误；注入样式 id 参数化不扩权 |
+
 ## 7. 明确未做 / 已知差异与限制
 
 **未做（后续任务）**：
@@ -893,6 +1088,44 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 37. **数据库与上下文错误**：`FindByID` / `FindByIDs` 用 `fmt.Errorf("%w")` 保留底层错误（`errors.Is`
     可匹配 `context.Canceled` / `context.DeadlineExceeded`），不转成 not-found；nil store / nil db 统一
     返回 `ErrNilDB`；空 ids 不查库（但在 nil db 上仍先返回 `ErrNilDB`，与 `DocumentStore` 一致）。
+
+**DocumentHistory 已知差异 / 限制（L3-15）**：
+
+38. **比较本身不在 store**：`GetHistoryItems` 只做 `compareDocumentHistoryItems` 所需的两次 scoped
+    读取（顺序执行而非 `Promise.all`，错误优先级 from→to 确定），返回 `{From, To}`；JSON diff /
+    patch 复用 `core.CreateJSONPatch` / `core.ApplyJSONPatch`，不在 store 重复实现。
+39. **18 位 id 的字母表顺序**：`kernel.NewNanoID(18)` 与基线 `createNanoId(18)` 同为 62 字符、18 位、
+    无前缀且均匀随机；`kernel.NanoIDAlphabet` 的常量排列与 `idGenerator.ts` 的字符串排列不同，但对
+    相同字符集合均匀采样，格式与碰撞概率等价。
+40. **空白 workspace 归一 personal**：基线 `history.ts:141` 写入原始 `this.workspaceId ?? null`，而其
+    ownership 会经 `normalizeWorkspaceId` 把空白视为 personal；本层与 `DocumentStore` 一致，把空白
+    workspace 统一视为 personal 并写 `workspace_id = NULL`（避免写入空串触发 FK 失败）。
+41. **`CallerAgentVisibility` 是 Go 扩展**：基线 `DocumentHistoryService` constructor 无此参数；
+    本层默认（空 / `"private"`）完全沿用基线的标准 workspace + visibility 过滤，仅 `"public"` 时收紧
+    documents 入口（隐藏 creator-private 文档）；histories 表无 visibility 列，按 workspace 匹配。
+42. **未知 `save_source` / 负 limit 显式拒绝**：baseline 的 TS 枚举在编译期阻止非法 source，数据库列
+    无 CHECK；Go 侧对枚举外 source 返回 `ErrInvalidInput`，负 `limit` 也返回 `ErrInvalidInput`
+    （基线会把非法 LIMIT 交给 PostgreSQL 报错）。`limit = 0` 保留基线的 effective-limit 计算。
+43. **llm_call 操作查找的确定性排序**：基线 `findFirst`（`history.ts:79-85`）没有 `ORDER BY`；本层按
+    `saved_at DESC, id DESC LIMIT 1` 选择，避免运行内出现重复 operationId 行时结果不确定。列表与裁剪
+    本来就按 `(saved_at DESC, id DESC)` 排序。
+44. **`TrimHistoryBySource` 额外校验文档可见性**：基线私有 helper 只按 histories ownership 删除，调用前
+    由 `createHistory` 已校验文档；本层导出的 `TrimHistoryBySource` 先做同一 documents 入口校验，
+    不存在 / 不可见返回 `ErrDocumentNotFound`。每次仍只删一批 100 行（多出的行留给下一次调用）。
+45. **personal 归属与可见性的基线特性**：`CreateHistory` 按 `history.ts:140` 写
+    `user_id = editorIDs[0] ?? caller`。personal 模式下一次带非本人 `editorIDs` 的保存会把 `user_id`
+    记为第一位 editor，从而该行在调用者的 personal scope 下不可见——这是基线的可观察行为，测试锁定；
+    store 不从输入接收调用者身份，scope 谓词始终取构造 options。
+46. **`GetLatestHistory` 先校验文档**：基线 `DocumentHistoryModel.findLatestByDocumentId` 只套
+    histories ownership；service 只在 `createHistory` 已校验 documents 后内联查询 latest。本层导出的
+    latest 读取额外要求 documents 可见，避免 workspace 成员跨过 private 文档直接读到历史。
+47. **`GetHistory` 的 head 校验与 `EditorData` 形状**：head 复用 `core.IsValidEditorData`（镜像
+    `isValidEditorData.ts:4-11`）；仅当 `root.type === "root"` 且 `root.children` 为非空数组时返回
+    `editor_data`，否则 nil。其他 JSON 形状（标量、空 children、缺 root）均按无效处理。
+48. **不实现权限 / 删除 / 清理**：free-window `historySince` 由调用方/API 传入（基线
+    `routers/lambda/document.ts:57,303-329` 的 30 天窗口不在 store）；restricted-KB、资源权限 /
+    RBAC、`delete` / `deleteByDocumentId` / `deleteAll`（`DocumentHistoryModel` 的删除方法）与
+    RESTORE 后的历史清理均不在本层范围。
 ## 8. 质量门禁
 
 ```bash

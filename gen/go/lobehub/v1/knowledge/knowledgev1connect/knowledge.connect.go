@@ -6,8 +6,11 @@ package knowledgev1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
+	context "context"
+	errors "errors"
+	knowledge "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,8 +25,69 @@ const (
 	KnowledgeServiceName = "lobehub.v1.knowledge.KnowledgeService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// KnowledgeServiceCreateKnowledgeBaseProcedure is the fully-qualified name of the
+	// KnowledgeService's CreateKnowledgeBase RPC.
+	KnowledgeServiceCreateKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/CreateKnowledgeBase"
+	// KnowledgeServiceGetKnowledgeBaseProcedure is the fully-qualified name of the KnowledgeService's
+	// GetKnowledgeBase RPC.
+	KnowledgeServiceGetKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/GetKnowledgeBase"
+	// KnowledgeServiceListKnowledgeBasesProcedure is the fully-qualified name of the KnowledgeService's
+	// ListKnowledgeBases RPC.
+	KnowledgeServiceListKnowledgeBasesProcedure = "/lobehub.v1.knowledge.KnowledgeService/ListKnowledgeBases"
+	// KnowledgeServiceUpdateKnowledgeBaseProcedure is the fully-qualified name of the
+	// KnowledgeService's UpdateKnowledgeBase RPC.
+	KnowledgeServiceUpdateKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/UpdateKnowledgeBase"
+	// KnowledgeServiceDeleteKnowledgeBaseProcedure is the fully-qualified name of the
+	// KnowledgeService's DeleteKnowledgeBase RPC.
+	KnowledgeServiceDeleteKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/DeleteKnowledgeBase"
+	// KnowledgeServiceDeleteAllKnowledgeBasesProcedure is the fully-qualified name of the
+	// KnowledgeService's DeleteAllKnowledgeBases RPC.
+	KnowledgeServiceDeleteAllKnowledgeBasesProcedure = "/lobehub.v1.knowledge.KnowledgeService/DeleteAllKnowledgeBases"
+	// KnowledgeServiceAddFilesToKnowledgeBaseProcedure is the fully-qualified name of the
+	// KnowledgeService's AddFilesToKnowledgeBase RPC.
+	KnowledgeServiceAddFilesToKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/AddFilesToKnowledgeBase"
+	// KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure is the fully-qualified name of the
+	// KnowledgeService's RemoveFilesFromKnowledgeBase RPC.
+	KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure = "/lobehub.v1.knowledge.KnowledgeService/RemoveFilesFromKnowledgeBase"
+)
+
 // KnowledgeServiceClient is a client for the lobehub.v1.knowledge.KnowledgeService service.
 type KnowledgeServiceClient interface {
+	// Creates a knowledge base in the caller's personal or workspace scope and
+	// returns its generated id (baseline createKnowledgeBase).
+	CreateKnowledgeBase(context.Context, *connect.Request[knowledge.CreateKnowledgeBaseRequest]) (*connect.Response[knowledge.CreateKnowledgeBaseResponse], error)
+	// Returns one knowledge base visible in the caller's scope (baseline
+	// getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+	// NotFound.
+	GetKnowledgeBase(context.Context, *connect.Request[knowledge.GetKnowledgeBaseRequest]) (*connect.Response[knowledge.GetKnowledgeBaseResponse], error)
+	// Lists user knowledge bases visible in the caller's scope ordered by
+	// updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+	// libraries are excluded.
+	ListKnowledgeBases(context.Context, *connect.Request[knowledge.ListKnowledgeBasesRequest]) (*connect.Response[knowledge.ListKnowledgeBasesResponse], error)
+	// Updates the presentation fields of a visible knowledge base (baseline
+	// updateKnowledgeBase).
+	UpdateKnowledgeBase(context.Context, *connect.Request[knowledge.UpdateKnowledgeBaseRequest]) (*connect.Response[knowledge.UpdateKnowledgeBaseResponse], error)
+	// Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+	// database delete; linked file/database cascade is left to PostgreSQL).
+	DeleteKnowledgeBase(context.Context, *connect.Request[knowledge.DeleteKnowledgeBaseRequest]) (*connect.Response[knowledge.DeleteKnowledgeBaseResponse], error)
+	// Hard-deletes every live knowledge base in the caller's scope (baseline
+	// removeAllKnowledgeBases; see the API README for the file-storage and
+	// permission-filtering gaps).
+	DeleteAllKnowledgeBases(context.Context, *connect.Request[knowledge.DeleteAllKnowledgeBasesRequest]) (*connect.Response[knowledge.DeleteAllKnowledgeBasesResponse], error)
+	// Links files and documents to a visible knowledge base (baseline
+	// addFilesToKnowledgeBase).
+	AddFilesToKnowledgeBase(context.Context, *connect.Request[knowledge.AddFilesToKnowledgeBaseRequest]) (*connect.Response[knowledge.AddFilesToKnowledgeBaseResponse], error)
+	// Unlinks files and documents from a visible knowledge base (baseline
+	// removeFilesFromKnowledgeBase).
+	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
 }
 
 // NewKnowledgeServiceClient constructs a client for the lobehub.v1.knowledge.KnowledgeService
@@ -34,16 +98,143 @@ type KnowledgeServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewKnowledgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) KnowledgeServiceClient {
-	return &knowledgeServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	knowledgeServiceMethods := knowledge.File_lobehub_v1_knowledge_knowledge_proto.Services().ByName("KnowledgeService").Methods()
+	return &knowledgeServiceClient{
+		createKnowledgeBase: connect.NewClient[knowledge.CreateKnowledgeBaseRequest, knowledge.CreateKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceCreateKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("CreateKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+		getKnowledgeBase: connect.NewClient[knowledge.GetKnowledgeBaseRequest, knowledge.GetKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceGetKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("GetKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+		listKnowledgeBases: connect.NewClient[knowledge.ListKnowledgeBasesRequest, knowledge.ListKnowledgeBasesResponse](
+			httpClient,
+			baseURL+KnowledgeServiceListKnowledgeBasesProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("ListKnowledgeBases")),
+			connect.WithClientOptions(opts...),
+		),
+		updateKnowledgeBase: connect.NewClient[knowledge.UpdateKnowledgeBaseRequest, knowledge.UpdateKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceUpdateKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("UpdateKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteKnowledgeBase: connect.NewClient[knowledge.DeleteKnowledgeBaseRequest, knowledge.DeleteKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceDeleteKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("DeleteKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllKnowledgeBases: connect.NewClient[knowledge.DeleteAllKnowledgeBasesRequest, knowledge.DeleteAllKnowledgeBasesResponse](
+			httpClient,
+			baseURL+KnowledgeServiceDeleteAllKnowledgeBasesProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("DeleteAllKnowledgeBases")),
+			connect.WithClientOptions(opts...),
+		),
+		addFilesToKnowledgeBase: connect.NewClient[knowledge.AddFilesToKnowledgeBaseRequest, knowledge.AddFilesToKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceAddFilesToKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("AddFilesToKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+		removeFilesFromKnowledgeBase: connect.NewClient[knowledge.RemoveFilesFromKnowledgeBaseRequest, knowledge.RemoveFilesFromKnowledgeBaseResponse](
+			httpClient,
+			baseURL+KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("RemoveFilesFromKnowledgeBase")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // knowledgeServiceClient implements KnowledgeServiceClient.
 type knowledgeServiceClient struct {
+	createKnowledgeBase          *connect.Client[knowledge.CreateKnowledgeBaseRequest, knowledge.CreateKnowledgeBaseResponse]
+	getKnowledgeBase             *connect.Client[knowledge.GetKnowledgeBaseRequest, knowledge.GetKnowledgeBaseResponse]
+	listKnowledgeBases           *connect.Client[knowledge.ListKnowledgeBasesRequest, knowledge.ListKnowledgeBasesResponse]
+	updateKnowledgeBase          *connect.Client[knowledge.UpdateKnowledgeBaseRequest, knowledge.UpdateKnowledgeBaseResponse]
+	deleteKnowledgeBase          *connect.Client[knowledge.DeleteKnowledgeBaseRequest, knowledge.DeleteKnowledgeBaseResponse]
+	deleteAllKnowledgeBases      *connect.Client[knowledge.DeleteAllKnowledgeBasesRequest, knowledge.DeleteAllKnowledgeBasesResponse]
+	addFilesToKnowledgeBase      *connect.Client[knowledge.AddFilesToKnowledgeBaseRequest, knowledge.AddFilesToKnowledgeBaseResponse]
+	removeFilesFromKnowledgeBase *connect.Client[knowledge.RemoveFilesFromKnowledgeBaseRequest, knowledge.RemoveFilesFromKnowledgeBaseResponse]
+}
+
+// CreateKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase.
+func (c *knowledgeServiceClient) CreateKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.CreateKnowledgeBaseRequest]) (*connect.Response[knowledge.CreateKnowledgeBaseResponse], error) {
+	return c.createKnowledgeBase.CallUnary(ctx, req)
+}
+
+// GetKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase.
+func (c *knowledgeServiceClient) GetKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.GetKnowledgeBaseRequest]) (*connect.Response[knowledge.GetKnowledgeBaseResponse], error) {
+	return c.getKnowledgeBase.CallUnary(ctx, req)
+}
+
+// ListKnowledgeBases calls lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases.
+func (c *knowledgeServiceClient) ListKnowledgeBases(ctx context.Context, req *connect.Request[knowledge.ListKnowledgeBasesRequest]) (*connect.Response[knowledge.ListKnowledgeBasesResponse], error) {
+	return c.listKnowledgeBases.CallUnary(ctx, req)
+}
+
+// UpdateKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase.
+func (c *knowledgeServiceClient) UpdateKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.UpdateKnowledgeBaseRequest]) (*connect.Response[knowledge.UpdateKnowledgeBaseResponse], error) {
+	return c.updateKnowledgeBase.CallUnary(ctx, req)
+}
+
+// DeleteKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase.
+func (c *knowledgeServiceClient) DeleteKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.DeleteKnowledgeBaseRequest]) (*connect.Response[knowledge.DeleteKnowledgeBaseResponse], error) {
+	return c.deleteKnowledgeBase.CallUnary(ctx, req)
+}
+
+// DeleteAllKnowledgeBases calls lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases.
+func (c *knowledgeServiceClient) DeleteAllKnowledgeBases(ctx context.Context, req *connect.Request[knowledge.DeleteAllKnowledgeBasesRequest]) (*connect.Response[knowledge.DeleteAllKnowledgeBasesResponse], error) {
+	return c.deleteAllKnowledgeBases.CallUnary(ctx, req)
+}
+
+// AddFilesToKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase.
+func (c *knowledgeServiceClient) AddFilesToKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.AddFilesToKnowledgeBaseRequest]) (*connect.Response[knowledge.AddFilesToKnowledgeBaseResponse], error) {
+	return c.addFilesToKnowledgeBase.CallUnary(ctx, req)
+}
+
+// RemoveFilesFromKnowledgeBase calls
+// lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase.
+func (c *knowledgeServiceClient) RemoveFilesFromKnowledgeBase(ctx context.Context, req *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error) {
+	return c.removeFilesFromKnowledgeBase.CallUnary(ctx, req)
 }
 
 // KnowledgeServiceHandler is an implementation of the lobehub.v1.knowledge.KnowledgeService
 // service.
 type KnowledgeServiceHandler interface {
+	// Creates a knowledge base in the caller's personal or workspace scope and
+	// returns its generated id (baseline createKnowledgeBase).
+	CreateKnowledgeBase(context.Context, *connect.Request[knowledge.CreateKnowledgeBaseRequest]) (*connect.Response[knowledge.CreateKnowledgeBaseResponse], error)
+	// Returns one knowledge base visible in the caller's scope (baseline
+	// getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+	// NotFound.
+	GetKnowledgeBase(context.Context, *connect.Request[knowledge.GetKnowledgeBaseRequest]) (*connect.Response[knowledge.GetKnowledgeBaseResponse], error)
+	// Lists user knowledge bases visible in the caller's scope ordered by
+	// updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+	// libraries are excluded.
+	ListKnowledgeBases(context.Context, *connect.Request[knowledge.ListKnowledgeBasesRequest]) (*connect.Response[knowledge.ListKnowledgeBasesResponse], error)
+	// Updates the presentation fields of a visible knowledge base (baseline
+	// updateKnowledgeBase).
+	UpdateKnowledgeBase(context.Context, *connect.Request[knowledge.UpdateKnowledgeBaseRequest]) (*connect.Response[knowledge.UpdateKnowledgeBaseResponse], error)
+	// Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+	// database delete; linked file/database cascade is left to PostgreSQL).
+	DeleteKnowledgeBase(context.Context, *connect.Request[knowledge.DeleteKnowledgeBaseRequest]) (*connect.Response[knowledge.DeleteKnowledgeBaseResponse], error)
+	// Hard-deletes every live knowledge base in the caller's scope (baseline
+	// removeAllKnowledgeBases; see the API README for the file-storage and
+	// permission-filtering gaps).
+	DeleteAllKnowledgeBases(context.Context, *connect.Request[knowledge.DeleteAllKnowledgeBasesRequest]) (*connect.Response[knowledge.DeleteAllKnowledgeBasesResponse], error)
+	// Links files and documents to a visible knowledge base (baseline
+	// addFilesToKnowledgeBase).
+	AddFilesToKnowledgeBase(context.Context, *connect.Request[knowledge.AddFilesToKnowledgeBaseRequest]) (*connect.Response[knowledge.AddFilesToKnowledgeBaseResponse], error)
+	// Unlinks files and documents from a visible knowledge base (baseline
+	// removeFilesFromKnowledgeBase).
+	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
 }
 
 // NewKnowledgeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -52,8 +243,73 @@ type KnowledgeServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	knowledgeServiceMethods := knowledge.File_lobehub_v1_knowledge_knowledge_proto.Services().ByName("KnowledgeService").Methods()
+	knowledgeServiceCreateKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceCreateKnowledgeBaseProcedure,
+		svc.CreateKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("CreateKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceGetKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceGetKnowledgeBaseProcedure,
+		svc.GetKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("GetKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceListKnowledgeBasesHandler := connect.NewUnaryHandler(
+		KnowledgeServiceListKnowledgeBasesProcedure,
+		svc.ListKnowledgeBases,
+		connect.WithSchema(knowledgeServiceMethods.ByName("ListKnowledgeBases")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceUpdateKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceUpdateKnowledgeBaseProcedure,
+		svc.UpdateKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("UpdateKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceDeleteKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceDeleteKnowledgeBaseProcedure,
+		svc.DeleteKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("DeleteKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceDeleteAllKnowledgeBasesHandler := connect.NewUnaryHandler(
+		KnowledgeServiceDeleteAllKnowledgeBasesProcedure,
+		svc.DeleteAllKnowledgeBases,
+		connect.WithSchema(knowledgeServiceMethods.ByName("DeleteAllKnowledgeBases")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceAddFilesToKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceAddFilesToKnowledgeBaseProcedure,
+		svc.AddFilesToKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("AddFilesToKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceRemoveFilesFromKnowledgeBaseHandler := connect.NewUnaryHandler(
+		KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure,
+		svc.RemoveFilesFromKnowledgeBase,
+		connect.WithSchema(knowledgeServiceMethods.ByName("RemoveFilesFromKnowledgeBase")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.knowledge.KnowledgeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case KnowledgeServiceCreateKnowledgeBaseProcedure:
+			knowledgeServiceCreateKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceGetKnowledgeBaseProcedure:
+			knowledgeServiceGetKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceListKnowledgeBasesProcedure:
+			knowledgeServiceListKnowledgeBasesHandler.ServeHTTP(w, r)
+		case KnowledgeServiceUpdateKnowledgeBaseProcedure:
+			knowledgeServiceUpdateKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceDeleteKnowledgeBaseProcedure:
+			knowledgeServiceDeleteKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceDeleteAllKnowledgeBasesProcedure:
+			knowledgeServiceDeleteAllKnowledgeBasesHandler.ServeHTTP(w, r)
+		case KnowledgeServiceAddFilesToKnowledgeBaseProcedure:
+			knowledgeServiceAddFilesToKnowledgeBaseHandler.ServeHTTP(w, r)
+		case KnowledgeServiceRemoveFilesFromKnowledgeBaseProcedure:
+			knowledgeServiceRemoveFilesFromKnowledgeBaseHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -62,3 +318,35 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 
 // UnimplementedKnowledgeServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedKnowledgeServiceHandler struct{}
+
+func (UnimplementedKnowledgeServiceHandler) CreateKnowledgeBase(context.Context, *connect.Request[knowledge.CreateKnowledgeBaseRequest]) (*connect.Response[knowledge.CreateKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) GetKnowledgeBase(context.Context, *connect.Request[knowledge.GetKnowledgeBaseRequest]) (*connect.Response[knowledge.GetKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) ListKnowledgeBases(context.Context, *connect.Request[knowledge.ListKnowledgeBasesRequest]) (*connect.Response[knowledge.ListKnowledgeBasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) UpdateKnowledgeBase(context.Context, *connect.Request[knowledge.UpdateKnowledgeBaseRequest]) (*connect.Response[knowledge.UpdateKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) DeleteKnowledgeBase(context.Context, *connect.Request[knowledge.DeleteKnowledgeBaseRequest]) (*connect.Response[knowledge.DeleteKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) DeleteAllKnowledgeBases(context.Context, *connect.Request[knowledge.DeleteAllKnowledgeBasesRequest]) (*connect.Response[knowledge.DeleteAllKnowledgeBasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) AddFilesToKnowledgeBase(context.Context, *connect.Request[knowledge.AddFilesToKnowledgeBaseRequest]) (*connect.Response[knowledge.AddFilesToKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase is not implemented"))
+}

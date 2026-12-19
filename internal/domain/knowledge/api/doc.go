@@ -1,2 +1,2 @@
-// Package api contains the api layer of the knowledge bounded context.
+// Package api contains the ConnectRPC adapters of the knowledge bounded context.
 package api

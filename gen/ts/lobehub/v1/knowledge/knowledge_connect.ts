@@ -3,15 +3,122 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * KnowledgeService is the top-level ConnectRPC contract for the knowledge bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * KnowledgeService is the top-level ConnectRPC contract for the knowledge
+ * bounded context. The KnowledgeBase surface mirrors the baseline tRPC
+ * `knowledgeBase` router procedures backed by KnowledgeBaseModel.
+ *
+ * Every RPC derives its actor and workspace exclusively from the verified
+ * kernel.ActorContext injected by the edge authn layer. Request messages never
+ * carry a caller user id or workspace id.
  *
  * @generated from service lobehub.v1.knowledge.KnowledgeService
  */
 export const KnowledgeService = {
   typeName: "lobehub.v1.knowledge.KnowledgeService",
   methods: {
+    /**
+     * Creates a knowledge base in the caller's personal or workspace scope and
+     * returns its generated id (baseline createKnowledgeBase).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase
+     */
+    createKnowledgeBase: {
+      name: "CreateKnowledgeBase",
+      I: CreateKnowledgeBaseRequest,
+      O: CreateKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one knowledge base visible in the caller's scope (baseline
+     * getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase
+     */
+    getKnowledgeBase: {
+      name: "GetKnowledgeBase",
+      I: GetKnowledgeBaseRequest,
+      O: GetKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists user knowledge bases visible in the caller's scope ordered by
+     * updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+     * libraries are excluded.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases
+     */
+    listKnowledgeBases: {
+      name: "ListKnowledgeBases",
+      I: ListKnowledgeBasesRequest,
+      O: ListKnowledgeBasesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates the presentation fields of a visible knowledge base (baseline
+     * updateKnowledgeBase).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase
+     */
+    updateKnowledgeBase: {
+      name: "UpdateKnowledgeBase",
+      I: UpdateKnowledgeBaseRequest,
+      O: UpdateKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+     * database delete; linked file/database cascade is left to PostgreSQL).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase
+     */
+    deleteKnowledgeBase: {
+      name: "DeleteKnowledgeBase",
+      I: DeleteKnowledgeBaseRequest,
+      O: DeleteKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes every live knowledge base in the caller's scope (baseline
+     * removeAllKnowledgeBases; see the API README for the file-storage and
+     * permission-filtering gaps).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases
+     */
+    deleteAllKnowledgeBases: {
+      name: "DeleteAllKnowledgeBases",
+      I: DeleteAllKnowledgeBasesRequest,
+      O: DeleteAllKnowledgeBasesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Links files and documents to a visible knowledge base (baseline
+     * addFilesToKnowledgeBase).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase
+     */
+    addFilesToKnowledgeBase: {
+      name: "AddFilesToKnowledgeBase",
+      I: AddFilesToKnowledgeBaseRequest,
+      O: AddFilesToKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Unlinks files and documents from a visible knowledge base (baseline
+     * removeFilesFromKnowledgeBase).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase
+     */
+    removeFilesFromKnowledgeBase: {
+      name: "RemoveFilesFromKnowledgeBase",
+      I: RemoveFilesFromKnowledgeBaseRequest,
+      O: RemoveFilesFromKnowledgeBaseResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

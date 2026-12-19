@@ -140,6 +140,16 @@ type (
 	EditCollabDocumentRequest_Insert      = pb.EditCollabDocumentRequest_Insert
 	EditCollabDocumentRequest_Delete      = pb.EditCollabDocumentRequest_Delete
 	EditCollabDocumentResponse            = pb.EditCollabDocumentResponse
+	FtsSyncDrainRequest                   = pb.FtsSyncDrainRequest
+	FtsSyncDrainResponse                  = pb.FtsSyncDrainResponse
+	FtsSyncStatusRequest                  = pb.FtsSyncStatusRequest
+	FtsSyncStatusResponse                 = pb.FtsSyncStatusResponse
+	FtsOutboxEntityStats                  = pb.FtsOutboxEntityStats
+	FtsOutboxStats                        = pb.FtsOutboxStats
+	FtsGenerationSummary                  = pb.FtsGenerationSummary
+	FtsEntityGenerationStatus             = pb.FtsEntityGenerationStatus
+	FtsReindexStatusRequest               = pb.FtsReindexStatusRequest
+	FtsReindexStatusResponse              = pb.FtsReindexStatusResponse
 
 	WorkerServiceClient              = pb.WorkerServiceClient
 	WorkerServiceServer              = pb.WorkerServiceServer
@@ -166,6 +176,10 @@ const (
 	WorkerService_CompressCollabUpdates_FullMethodName = pb.WorkerService_CompressCollabUpdates_FullMethodName
 	WorkerService_ProjectCollabDocument_FullMethodName = pb.WorkerService_ProjectCollabDocument_FullMethodName
 	WorkerService_EditCollabDocument_FullMethodName    = pb.WorkerService_EditCollabDocument_FullMethodName
+
+	WorkerService_FtsSyncDrain_FullMethodName     = pb.WorkerService_FtsSyncDrain_FullMethodName
+	WorkerService_FtsSyncStatus_FullMethodName    = pb.WorkerService_FtsSyncStatus_FullMethodName
+	WorkerService_FtsReindexStatus_FullMethodName = pb.WorkerService_FtsReindexStatus_FullMethodName
 )
 
 var WorkerService_ServiceDesc = pb.WorkerService_ServiceDesc

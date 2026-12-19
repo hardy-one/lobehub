@@ -2107,3 +2107,49 @@ Document / KnowledgeBase / File / History / Chunk / AsyncTask 行为）：
   仍返回 true（幂等更新），`UpdateDomain` 无字段 patch 时仅刷新 `updated_at`。
 - 删除 domain 依赖数据库外键级联（bindings/lessons/runs/hits/snapshots/insights 以及 lessons
   级联 revisions）；不执行额外的应用层清理。
+
+## 11. Document FTS Sync Outbox 写入（LOBE-741）
+
+`document_write.go` 的 Document 创建 / 更新 / 删除路径在业务行写入的同一
+`database/sql` 事务内调用 `document_fts_outbox.go` 的
+`enqueueDocumentFtsOutboxTx`，经 `queue.EnqueueSQLTx` 写入
+`public.fts_search_sync_outbox`（entity 固定为 `documents`）。因此业务写失败或
+outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行丢失的非事务窗口。
+
+### 11.1 行为映射
+
+基线事实来自 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，冻结
+`5270b46b30a`）：
+
+| 本层实现 | 基线位置 | 说明 |
+| --- | --- | --- |
+| `Create` / `FindOrCreateFolder`（新建分支）/ `SyncFromFile` 的 `UPDATE` | `packages/database/src/repositories/ftsSearchSyncOutbox/captureInfrastructure.ts:47-107`、`:281-289` | `documents` AFTER INSERT / UPDATE OF 触发器；INSERT 优先级 10，UPDATE 在未改 `user_id`/`visibility`/`workspace_id` 时优先级 10 |
+| `Update` | `captureInfrastructure.ts:47-107` | 行匹配并更新 `updated_at` 后入队优先级 10；`DocumentUpdate` 不接受 ownership 列且显式忽略 `Visibility`/`UpdatedAt`，因此本存储路径不会触发基线的优先级 0 分支 |
+| `Delete` / `DeleteSubtree` / `DeleteAll` | `captureInfrastructure.ts:55, 98-107` | `DELETE ... RETURNING id` 收集实际删除的 document id，全部以优先级 0（破坏性变更）入队；未命中/不可见行不入队 |
+| `enqueueDocumentFtsOutboxTx` → `queue.EnqueueSQLTx` | `packages/database/src/repositories/ftsSearchSyncOutbox/captureInfrastructure.ts:27-44` 与 `index.ts:324-360` | 复用同一 `INSERT ... ON CONFLICT (entity, document_id) DO UPDATE`：coalesce 为一行、`priority = LEAST(...)`、清空 attempts/dead_at/last_error/locked_until、`revision = nextval('fts_search_sync_revision_seq')`、`updated_at = now()` |
+
+### 11.2 语义与边界
+
+- `DocumentStore.Create`、`Update`、`SyncFromFile`、`Delete`、`DeleteSubtree`、
+  `DeleteAll` 各自使用独立事务（`BeginTx` + `defer Rollback`）；outbox 行与
+  documents 行同时提交或回滚。`FindOrCreateFolder` 命中已有 folder 时不写库、
+  不入队；新建时走 `Create` 的同一事务。
+- 无实际变更不入队：`Update` 未命中作用域行返回 `(nil, nil)`、`Delete` /
+  `DeleteSubtree` / `DeleteAll` 未删除任何行时均在 enqueue 前返回；`SyncFromFile`
+  无匹配行同样返回空结果且不入队。
+- `wiring.DocumentWriter` / `RoomWriter` / `DocumentDeleter` 直接复用本存储方法，
+  因此无需在 wiring 中重复入队。`RoomWriter` 的空 patch 分支
+  （`buildDocumentUpdatePatch` 返回 `hasPatch=false`）不调用 `Update`，故不入队。
+- 基线 `documents` 触发器还覆盖由 `knowledge_base_files` / `knowledge_bases` 写入
+  间接引起的 `documents.knowledge_base_id` / `visibility` 更新；这些 KB 写入路径
+  当前未接入本 outbox，属于本任务明确记录的缺口（见 §11.3）。
+
+### 11.3 测试与缺口
+
+- 真实 PG：`document_fts_outbox_test.go` 覆盖 create/update/revive/delete 的
+  coalesce、优先级 10→0、revision 递增、subtree 全部删除 id（且不含越权/他人行）、
+  无变更与越权路径不入队、`SyncFromFile` 入队，以及用故障触发器模拟 outbox 写入
+  失败时 create/update/delete/subtree/deleteAll 全部回滚（outbox 无残留）。
+- 缺口：KB/file/topic/message 等其它实体触发器、`knowledge_base_files` fan-out
+  以及 `documents.visibility` 批量同步的 outbox 入队不在本任务范围；Rust
+  `lobe-fts-sync` 消费/Elasticsearch 投影也不在本层。

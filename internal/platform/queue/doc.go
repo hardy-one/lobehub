@@ -14,6 +14,7 @@
 //     debounce and unique keys). Timeouts are configured at the client level
 //     (Config.JobTimeout) and overridden per worker with
 //     AddWorker(..., WorkerOptions{Timeout: ...}).
+//   - JobCancel lets workers cancel a permanent failure instead of retrying.
 //   - PeriodicJob wraps River's leader-elected periodic jobs (interval or cron
 //     schedule); CronSchedule parses standard 5-field cron expressions.
 //   - Logger and Observer are injectable so lifecycle logs and job metrics can
@@ -27,8 +28,11 @@
 //     Claim leases them with SKIP LOCKED and expires stale leases, Acknowledge
 //     deletes settled rows, Fail records retryable or permanent failures, and
 //     Release abandons a lease without counting an attempt. DeadLetters and
-//     HasDeadLetters inspect rows parked with dead_at. Delivery to the Rust
-//     lobe-fts-sync worker is layered on top of these primitives later.
+//     HasDeadLetters inspect rows parked with dead_at. EnqueueSQLTx applies
+//     the same enqueue upsert through a database/sql transaction so
+//     database/sql domain stores commit document rows and outbox rows
+//     atomically. Delivery to the Rust lobe-fts-sync worker is layered on top
+//     of these primitives by the knowledge wiring package.
 //
 // No business workflow is implemented here; the 15 durable workflows belong to
 // Layer 4 and only register their job args/workers through this package.

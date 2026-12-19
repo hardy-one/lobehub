@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // nextDocumentUpdatedAtExpr mirrors nextDocumentUpdatedAt in
@@ -199,12 +200,26 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 		nullableTime(input.UpdatedAt),
 	}
 
-	rec, err := scanDocumentSummary(s.db.QueryRowContext(ctx, query, args...))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin create document", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rec, err := scanDocumentSummary(tx.QueryRowContext(ctx, query, args...))
 	if err != nil {
 		return nil, mapWriteError("create document", ctx, err)
 	}
 	if rec == nil {
 		return nil, &WriteError{Op: "create document", Kind: WriteErrorDatabase}
+	}
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, []string{rec.ID}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit create document", ctx, err)
 	}
 
 	// The caller just sent these bodies; mirror DocumentModel.create and avoid
@@ -321,13 +336,27 @@ func (s *DocumentStore) Update(
 		`UPDATE documents SET %s WHERE id = $1 AND (%s) RETURNING updated_at`,
 		strings.Join(sets, ", "), scopeSQL,
 	)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin update document", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	var updatedAt time.Time
-	err := s.db.QueryRowContext(ctx, query, args...).Scan(&updatedAt)
+	err = tx.QueryRowContext(ctx, query, args...).Scan(&updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, mapWriteError("update document", ctx, err)
+	}
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, []string{id}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit update document", ctx, err)
 	}
 	return &updatedAt, nil
 }
@@ -380,24 +409,42 @@ func (s *DocumentStore) SyncFromFile(
 			)
 		RETURNING id`, strings.Join(sets, ", "), scopeSQL)
 
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin sync document from file", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, mapWriteError("sync document from file", ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	ids := make([]string, 0, 4)
 	for rows.Next() {
 		var id string
 		if scanErr := rows.Scan(&id); scanErr != nil {
+			_ = rows.Close()
 			return nil, mapWriteError("sync document from file", ctx, scanErr)
 		}
 		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, mapWriteError("sync document from file", ctx, err)
+	}
+	if err := rows.Close(); err != nil {
 		return nil, mapWriteError("sync document from file", ctx, err)
 	}
 	sort.Strings(ids)
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, ids, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit sync document from file", ctx, err)
+	}
 	return ids, nil
 }
 
@@ -414,17 +461,34 @@ func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error) {
 	}
 	scopeSQL, scopeArgs := s.readScopePredicate(2)
 	args := append([]any{id}, scopeArgs...)
-	query := fmt.Sprintf(`DELETE FROM documents WHERE id = $1 AND (%s)`, scopeSQL)
+	query := fmt.Sprintf(
+		`DELETE FROM documents WHERE id = $1 AND (%s) RETURNING id`,
+		scopeSQL,
+	)
 
-	result, err := s.db.ExecContext(ctx, query, args...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapWriteError("begin delete document", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var deletedID string
+	err = tx.QueryRowContext(ctx, query, args...).Scan(&deletedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
 	if err != nil {
 		return 0, mapWriteError("delete document", ctx, err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, mapWriteError("delete document", ctx, err)
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, []string{deletedID}, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
 	}
-	return affected, nil
+	if err := tx.Commit(); err != nil {
+		return 0, mapWriteError("commit delete document", ctx, err)
+	}
+	return 1, nil
 }
 
 // DeleteSubtree hard-deletes the visible document with id together with its
@@ -471,19 +535,34 @@ func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, er
 		WHERE subtree.file_type = '%s'
 			AND (%s)
 	)
-	DELETE FROM documents WHERE id IN (SELECT id FROM subtree)`,
+	DELETE FROM documents WHERE id IN (SELECT id FROM subtree)
+	RETURNING id`,
 		firstScope, DocumentFolderFileType, secondScope,
 	)
 
-	result, err := s.db.ExecContext(ctx, query, args...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapWriteError("begin delete document subtree", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return 0, mapWriteError("delete document subtree", ctx, err)
 	}
-	affected, err := result.RowsAffected()
+	deletedIDs, err := scanStringColumn(rows)
 	if err != nil {
 		return 0, mapWriteError("delete document subtree", ctx, err)
 	}
-	return affected, nil
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, deletedIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapWriteError("commit delete document subtree", ctx, err)
+	}
+	return int64(len(deletedIDs)), nil
 }
 
 // DeleteAll hard-deletes every live document in the caller's readScope and
@@ -494,17 +573,47 @@ func (s *DocumentStore) DeleteAll(ctx context.Context) (int64, error) {
 		return 0, ErrNilDB
 	}
 	scopeSQL, scopeArgs := s.readScopePredicate(1)
-	query := fmt.Sprintf(`DELETE FROM documents WHERE (%s)`, scopeSQL)
+	query := fmt.Sprintf(`DELETE FROM documents WHERE (%s) RETURNING id`, scopeSQL)
 
-	result, err := s.db.ExecContext(ctx, query, scopeArgs...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapWriteError("begin delete all documents", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, query, scopeArgs...)
 	if err != nil {
 		return 0, mapWriteError("delete all documents", ctx, err)
 	}
-	affected, err := result.RowsAffected()
+	deletedIDs, err := scanStringColumn(rows)
 	if err != nil {
 		return 0, mapWriteError("delete all documents", ctx, err)
 	}
-	return affected, nil
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, deletedIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapWriteError("commit delete all documents", ctx, err)
+	}
+	return int64(len(deletedIDs)), nil
+}
+
+func scanStringColumn(rows *sql.Rows) ([]string, error) {
+	defer func() { _ = rows.Close() }()
+	var values []string
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // scopeMetadata mirrors DocumentModel.scopeMetadata for the ordinary document

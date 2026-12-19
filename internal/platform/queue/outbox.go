@@ -189,22 +189,30 @@ func (o *Outbox) enqueue(ctx context.Context, db OutboxDB, items []OutboxItem) (
 	if len(items) == 0 {
 		return 0, nil
 	}
-	entities := make([]string, len(items))
-	documents := make([]string, len(items))
-	priorities := make([]int16, len(items))
-	for i, item := range items {
-		if item.Entity == "" || item.DocumentID == "" {
-			return 0, fmt.Errorf("%w: item %d requires entity and document_id", ErrInvalidOutboxItem, i)
-		}
-		entities[i] = item.Entity
-		documents[i] = item.DocumentID
-		priorities[i] = item.Priority
+	entities, documents, priorities, err := outboxEnqueueArgs(items)
+	if err != nil {
+		return 0, err
 	}
 	tag, err := db.Exec(ctx, enqueueOutboxSQL, entities, documents, priorities)
 	if err != nil {
 		return 0, fmt.Errorf("queue: enqueue outbox: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+func outboxEnqueueArgs(items []OutboxItem) ([]string, []string, []int16, error) {
+	entities := make([]string, len(items))
+	documents := make([]string, len(items))
+	priorities := make([]int16, len(items))
+	for i, item := range items {
+		if item.Entity == "" || item.DocumentID == "" {
+			return nil, nil, nil, fmt.Errorf("%w: item %d requires entity and document_id", ErrInvalidOutboxItem, i)
+		}
+		entities[i] = item.Entity
+		documents[i] = item.DocumentID
+		priorities[i] = item.Priority
+	}
+	return entities, documents, priorities, nil
 }
 
 // Claim leases up to limit ready rows, prioritizing expired-lease recovery

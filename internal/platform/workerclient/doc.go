@@ -1,5 +1,7 @@
 // Package workerclient is the Go gRPC client for the Rust lobe-worker
-// WorkerService (proto/lobehub/internal/v1/worker.proto, 11 unary RPCs).
+// WorkerService (proto/lobehub/internal/v1/worker.proto): the 11 parse/media
+// RPCs plus FtsSyncDrain and FtsSyncStatus (13 unary RPCs). The collab and
+// FtsReindexStatus RPCs remain outside this client.
 //
 // It is an infrastructure adapter under internal/platform: domain packages
 // depend on their own ports and adapters translate to this client. It never
@@ -56,7 +58,9 @@
 //
 // Non-nil gRPC errors are mapped to *Error, which preserves the status code,
 // server message, RPC method name and the original error as its cause. The
-// client never includes request payloads in errors it creates. Callers can use
+// client never includes request payloads in errors it creates, and URL
+// userinfo / secret-like key-value pairs are redacted from status text.
+// Callers can use
 // errors.As with *Error, errors.Is with the package sentinels (ErrInvalidArgument,
 // ErrResourceExhausted, ErrDeadlineExceeded, ErrCanceled, ErrUnavailable,
 // ErrUnimplemented, ErrInternal, ErrUnknown, ErrClosed), and errors.As with

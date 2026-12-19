@@ -32,6 +32,9 @@ type (
 	JobRow = rivertype.JobRow
 )
 
+// JobCancel wraps err so a worker can cancel its job without retrying.
+func JobCancel(err error) error { return river.JobCancel(err) }
+
 // River constants re-exported for callers that configure queues and jobs.
 const (
 	// QueueDefault is River's default queue name.

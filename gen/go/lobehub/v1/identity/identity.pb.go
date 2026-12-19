@@ -9,7 +9,10 @@ package identityv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +23,3711 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// SessionType mirrors SESSION_TYPE in the baseline session schema
+// (`agent` | `group`).
+type SessionType int32
+
+const (
+	SessionType_SESSION_TYPE_UNSPECIFIED SessionType = 0
+	SessionType_SESSION_TYPE_AGENT       SessionType = 1
+	SessionType_SESSION_TYPE_GROUP       SessionType = 2
+)
+
+// Enum value maps for SessionType.
+var (
+	SessionType_name = map[int32]string{
+		0: "SESSION_TYPE_UNSPECIFIED",
+		1: "SESSION_TYPE_AGENT",
+		2: "SESSION_TYPE_GROUP",
+	}
+	SessionType_value = map[string]int32{
+		"SESSION_TYPE_UNSPECIFIED": 0,
+		"SESSION_TYPE_AGENT":       1,
+		"SESSION_TYPE_GROUP":       2,
+	}
+)
+
+func (x SessionType) Enum() *SessionType {
+	p := new(SessionType)
+	*p = x
+	return p
+}
+
+func (x SessionType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SessionType) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_identity_identity_proto_enumTypes[0].Descriptor()
+}
+
+func (SessionType) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_identity_identity_proto_enumTypes[0]
+}
+
+func (x SessionType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SessionType.Descriptor instead.
+func (SessionType) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{0}
+}
+
+// SessionGroupVisibility mirrors SESSION_GROUP_VISIBILITY in the baseline
+// schema (`private` | `public`). OWNER is a read-only legacy database value:
+// it is accepted when mapping stored rows but rejected on create/update.
+type SessionGroupVisibility int32
+
+const (
+	SessionGroupVisibility_SESSION_GROUP_VISIBILITY_UNSPECIFIED SessionGroupVisibility = 0
+	SessionGroupVisibility_SESSION_GROUP_VISIBILITY_PRIVATE     SessionGroupVisibility = 1
+	SessionGroupVisibility_SESSION_GROUP_VISIBILITY_PUBLIC      SessionGroupVisibility = 2
+	SessionGroupVisibility_SESSION_GROUP_VISIBILITY_OWNER       SessionGroupVisibility = 3
+)
+
+// Enum value maps for SessionGroupVisibility.
+var (
+	SessionGroupVisibility_name = map[int32]string{
+		0: "SESSION_GROUP_VISIBILITY_UNSPECIFIED",
+		1: "SESSION_GROUP_VISIBILITY_PRIVATE",
+		2: "SESSION_GROUP_VISIBILITY_PUBLIC",
+		3: "SESSION_GROUP_VISIBILITY_OWNER",
+	}
+	SessionGroupVisibility_value = map[string]int32{
+		"SESSION_GROUP_VISIBILITY_UNSPECIFIED": 0,
+		"SESSION_GROUP_VISIBILITY_PRIVATE":     1,
+		"SESSION_GROUP_VISIBILITY_PUBLIC":      2,
+		"SESSION_GROUP_VISIBILITY_OWNER":       3,
+	}
+)
+
+func (x SessionGroupVisibility) Enum() *SessionGroupVisibility {
+	p := new(SessionGroupVisibility)
+	*p = x
+	return p
+}
+
+func (x SessionGroupVisibility) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SessionGroupVisibility) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_identity_identity_proto_enumTypes[1].Descriptor()
+}
+
+func (SessionGroupVisibility) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_identity_identity_proto_enumTypes[1]
+}
+
+func (x SessionGroupVisibility) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SessionGroupVisibility.Descriptor instead.
+func (SessionGroupVisibility) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{1}
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+type NullableString struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *string                `protobuf:"bytes,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableString) Reset() {
+	*x = NullableString{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableString) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableString) ProtoMessage() {}
+
+func (x *NullableString) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableString.ProtoReflect.Descriptor instead.
+func (*NullableString) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *NullableString) GetValue() string {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return ""
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+type NullableBool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *bool                  `protobuf:"varint,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableBool) Reset() {
+	*x = NullableBool{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableBool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableBool) ProtoMessage() {}
+
+func (x *NullableBool) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableBool.ProtoReflect.Descriptor instead.
+func (*NullableBool) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *NullableBool) GetValue() bool {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return false
+}
+
+// NullableInt32 is the tri-state integer counterpart of NullableString.
+type NullableInt32 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *int32                 `protobuf:"varint,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableInt32) Reset() {
+	*x = NullableInt32{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableInt32) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableInt32) ProtoMessage() {}
+
+func (x *NullableInt32) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableInt32.ProtoReflect.Descriptor instead.
+func (*NullableInt32) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *NullableInt32) GetValue() int32 {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return 0
+}
+
+// NullableSessionType is the tri-state SessionType counterpart used by
+// session updates.
+type NullableSessionType struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *SessionType           `protobuf:"varint,1,opt,name=value,proto3,enum=lobehub.v1.identity.SessionType,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableSessionType) Reset() {
+	*x = NullableSessionType{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableSessionType) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableSessionType) ProtoMessage() {}
+
+func (x *NullableSessionType) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableSessionType.ProtoReflect.Descriptor instead.
+func (*NullableSessionType) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NullableSessionType) GetValue() SessionType {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return SessionType_SESSION_TYPE_UNSPECIFIED
+}
+
+// Session mirrors one public.sessions row returned by SessionModel/SessionStore.
+type Session struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug            string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Title           *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description     *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar          *string                `protobuf:"bytes,5,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,6,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Type            *SessionType           `protobuf:"varint,7,opt,name=type,proto3,enum=lobehub.v1.identity.SessionType,oneof" json:"type,omitempty"`
+	UserId          string                 `protobuf:"bytes,8,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	GroupId         *string                `protobuf:"bytes,9,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	Pinned          *bool                  `protobuf:"varint,10,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
+	ClientId        *string                `protobuf:"bytes,11,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	WorkspaceId     *string                `protobuf:"bytes,12,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AccessedAt      *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Session) Reset() {
+	*x = Session{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Session) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Session) ProtoMessage() {}
+
+func (x *Session) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Session.ProtoReflect.Descriptor instead.
+func (*Session) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Session) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Session) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *Session) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *Session) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *Session) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *Session) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *Session) GetType() SessionType {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return SessionType_SESSION_TYPE_UNSPECIFIED
+}
+
+func (x *Session) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Session) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *Session) GetPinned() bool {
+	if x != nil && x.Pinned != nil {
+		return *x.Pinned
+	}
+	return false
+}
+
+func (x *Session) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *Session) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *Session) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Session) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Session) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+// SessionAgent mirrors the linked public.agents row loaded through
+// agents_to_sessions by SessionModel/SessionStore. Nullable columns use proto3
+// optional; JSON columns are decoded into Struct / Value (nil means SQL NULL).
+type SessionAgent struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug             *string                `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title            *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description      *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Tags             []string               `protobuf:"bytes,5,rep,name=tags,proto3" json:"tags,omitempty"`
+	Avatar           *string                `protobuf:"bytes,6,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor  *string                `protobuf:"bytes,7,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Plugins          *structpb.Value        `protobuf:"bytes,8,opt,name=plugins,proto3" json:"plugins,omitempty"`
+	UserId           string                 `protobuf:"bytes,9,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ChatConfig       *structpb.Struct       `protobuf:"bytes,10,opt,name=chat_config,json=chatConfig,proto3" json:"chat_config,omitempty"`
+	FewShots         *structpb.Value        `protobuf:"bytes,11,opt,name=few_shots,json=fewShots,proto3" json:"few_shots,omitempty"`
+	Model            *string                `protobuf:"bytes,12,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	Params           *structpb.Struct       `protobuf:"bytes,13,opt,name=params,proto3" json:"params,omitempty"`
+	Provider         *string                `protobuf:"bytes,14,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	SystemRole       *string                `protobuf:"bytes,15,opt,name=system_role,json=systemRole,proto3,oneof" json:"system_role,omitempty"`
+	Tts              *structpb.Struct       `protobuf:"bytes,16,opt,name=tts,proto3" json:"tts,omitempty"`
+	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt        *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AccessedAt       *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	ClientId         *string                `protobuf:"bytes,20,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	OpeningMessage   *string                `protobuf:"bytes,21,opt,name=opening_message,json=openingMessage,proto3,oneof" json:"opening_message,omitempty"`
+	OpeningQuestions []string               `protobuf:"bytes,22,rep,name=opening_questions,json=openingQuestions,proto3" json:"opening_questions,omitempty"`
+	Virtual          *bool                  `protobuf:"varint,23,opt,name=virtual,proto3,oneof" json:"virtual,omitempty"`
+	MarketIdentifier *string                `protobuf:"bytes,24,opt,name=market_identifier,json=marketIdentifier,proto3,oneof" json:"market_identifier,omitempty"`
+	EditorData       *structpb.Value        `protobuf:"bytes,25,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	Pinned           *bool                  `protobuf:"varint,26,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
+	SessionGroupId   *string                `protobuf:"bytes,27,opt,name=session_group_id,json=sessionGroupId,proto3,oneof" json:"session_group_id,omitempty"`
+	AgencyConfig     *structpb.Struct       `protobuf:"bytes,28,opt,name=agency_config,json=agencyConfig,proto3" json:"agency_config,omitempty"`
+	WorkspaceId      *string                `protobuf:"bytes,29,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility       ResourceVisibility     `protobuf:"varint,30,opt,name=visibility,proto3,enum=lobehub.v1.identity.ResourceVisibility" json:"visibility,omitempty"`
+	Name             *string                `protobuf:"bytes,31,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Metadata         *structpb.Struct       `protobuf:"bytes,32,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Profile          *structpb.Struct       `protobuf:"bytes,33,opt,name=profile,proto3" json:"profile,omitempty"`
+	SocietyId        *string                `protobuf:"bytes,34,opt,name=society_id,json=societyId,proto3,oneof" json:"society_id,omitempty"`
+	DeletedAt        *timestamppb.Timestamp `protobuf:"bytes,35,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	IsDeleted        *bool                  `protobuf:"varint,36,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SessionAgent) Reset() {
+	*x = SessionAgent{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionAgent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionAgent) ProtoMessage() {}
+
+func (x *SessionAgent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionAgent.ProtoReflect.Descriptor instead.
+func (*SessionAgent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SessionAgent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetPlugins() *structpb.Value {
+	if x != nil {
+		return x.Plugins
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetChatConfig() *structpb.Struct {
+	if x != nil {
+		return x.ChatConfig
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetFewShots() *structpb.Value {
+	if x != nil {
+		return x.FewShots
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetParams() *structpb.Struct {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetSystemRole() string {
+	if x != nil && x.SystemRole != nil {
+		return *x.SystemRole
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetTts() *structpb.Struct {
+	if x != nil {
+		return x.Tts
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetOpeningMessage() string {
+	if x != nil && x.OpeningMessage != nil {
+		return *x.OpeningMessage
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetOpeningQuestions() []string {
+	if x != nil {
+		return x.OpeningQuestions
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetVirtual() bool {
+	if x != nil && x.Virtual != nil {
+		return *x.Virtual
+	}
+	return false
+}
+
+func (x *SessionAgent) GetMarketIdentifier() string {
+	if x != nil && x.MarketIdentifier != nil {
+		return *x.MarketIdentifier
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetEditorData() *structpb.Value {
+	if x != nil {
+		return x.EditorData
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetPinned() bool {
+	if x != nil && x.Pinned != nil {
+		return *x.Pinned
+	}
+	return false
+}
+
+func (x *SessionAgent) GetSessionGroupId() string {
+	if x != nil && x.SessionGroupId != nil {
+		return *x.SessionGroupId
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetAgencyConfig() *structpb.Struct {
+	if x != nil {
+		return x.AgencyConfig
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetVisibility() ResourceVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return ResourceVisibility_RESOURCE_VISIBILITY_UNSPECIFIED
+}
+
+func (x *SessionAgent) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetProfile() *structpb.Struct {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetSocietyId() string {
+	if x != nil && x.SocietyId != nil {
+		return *x.SocietyId
+	}
+	return ""
+}
+
+func (x *SessionAgent) GetDeletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return nil
+}
+
+func (x *SessionAgent) GetIsDeleted() bool {
+	if x != nil && x.IsDeleted != nil {
+		return *x.IsDeleted
+	}
+	return false
+}
+
+// SessionGroup mirrors one public.session_groups row returned by
+// SessionGroupModel/SessionGroupStore.
+type SessionGroup struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Sort          *int32                 `protobuf:"varint,3,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ClientId      *string                `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	WorkspaceId   *string                `protobuf:"bytes,6,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility    SessionGroupVisibility `protobuf:"varint,7,opt,name=visibility,proto3,enum=lobehub.v1.identity.SessionGroupVisibility" json:"visibility,omitempty"`
+	DeletedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	IsDeleted     *bool                  `protobuf:"varint,9,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
+	AccessedAt    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionGroup) Reset() {
+	*x = SessionGroup{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionGroup) ProtoMessage() {}
+
+func (x *SessionGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionGroup.ProtoReflect.Descriptor instead.
+func (*SessionGroup) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SessionGroup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionGroup) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SessionGroup) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *SessionGroup) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *SessionGroup) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *SessionGroup) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SessionGroup) GetVisibility() SessionGroupVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return SessionGroupVisibility_SESSION_GROUP_VISIBILITY_UNSPECIFIED
+}
+
+func (x *SessionGroup) GetDeletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return nil
+}
+
+func (x *SessionGroup) GetIsDeleted() bool {
+	if x != nil && x.IsDeleted != nil {
+		return *x.IsDeleted
+	}
+	return false
+}
+
+func (x *SessionGroup) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+func (x *SessionGroup) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *SessionGroup) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// SessionWithRelations is one SessionModel.query list entry.
+type SessionWithRelations struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Agents        []*SessionAgent        `protobuf:"bytes,2,rep,name=agents,proto3" json:"agents,omitempty"`
+	Group         *SessionGroup          `protobuf:"bytes,3,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionWithRelations) Reset() {
+	*x = SessionWithRelations{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionWithRelations) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionWithRelations) ProtoMessage() {}
+
+func (x *SessionWithRelations) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionWithRelations.ProtoReflect.Descriptor instead.
+func (*SessionWithRelations) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SessionWithRelations) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *SessionWithRelations) GetAgents() []*SessionAgent {
+	if x != nil {
+		return x.Agents
+	}
+	return nil
+}
+
+func (x *SessionWithRelations) GetGroup() *SessionGroup {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+// SessionDetail is the single-row result of SessionModel.findByIdOrSlug.
+type SessionDetail struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Agent         *SessionAgent          `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	Group         *SessionGroup          `protobuf:"bytes,3,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionDetail) Reset() {
+	*x = SessionDetail{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionDetail) ProtoMessage() {}
+
+func (x *SessionDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionDetail.ProtoReflect.Descriptor instead.
+func (*SessionDetail) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SessionDetail) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *SessionDetail) GetAgent() *SessionAgent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *SessionDetail) GetGroup() *SessionGroup {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+// SessionCreateFields mirrors the baseline SessionModel.create session fields.
+type SessionCreateFields struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Title           *string                `protobuf:"bytes,1,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description     *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar          *string                `protobuf:"bytes,3,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,4,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	GroupId         *string                `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	ClientId        *string                `protobuf:"bytes,6,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	Pinned          *bool                  `protobuf:"varint,7,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SessionCreateFields) Reset() {
+	*x = SessionCreateFields{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionCreateFields) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionCreateFields) ProtoMessage() {}
+
+func (x *SessionCreateFields) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionCreateFields.ProtoReflect.Descriptor instead.
+func (*SessionCreateFields) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SessionCreateFields) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *SessionCreateFields) GetPinned() bool {
+	if x != nil && x.Pinned != nil {
+		return *x.Pinned
+	}
+	return false
+}
+
+// AgentCreateConfig mirrors the agent config fields mapped by
+// SessionModel.create when the linked agent row is inserted. JSON payloads use
+// Struct (objects) and Value (arbitrary JSON); absent means SQL NULL, except
+// tags and opening_questions whose store defaults are empty arrays.
+type AgentCreateConfig struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Title            *string                `protobuf:"bytes,1,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description      *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Tags             []string               `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
+	Avatar           *string                `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor  *string                `protobuf:"bytes,5,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Model            *string                `protobuf:"bytes,6,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	Params           *structpb.Struct       `protobuf:"bytes,7,opt,name=params,proto3" json:"params,omitempty"`
+	SystemRole       *string                `protobuf:"bytes,8,opt,name=system_role,json=systemRole,proto3,oneof" json:"system_role,omitempty"`
+	Provider         *string                `protobuf:"bytes,9,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	Plugins          *structpb.Value        `protobuf:"bytes,10,opt,name=plugins,proto3" json:"plugins,omitempty"`
+	OpeningMessage   *string                `protobuf:"bytes,11,opt,name=opening_message,json=openingMessage,proto3,oneof" json:"opening_message,omitempty"`
+	OpeningQuestions []string               `protobuf:"bytes,12,rep,name=opening_questions,json=openingQuestions,proto3" json:"opening_questions,omitempty"`
+	Tts              *structpb.Struct       `protobuf:"bytes,13,opt,name=tts,proto3" json:"tts,omitempty"`
+	ChatConfig       *structpb.Struct       `protobuf:"bytes,14,opt,name=chat_config,json=chatConfig,proto3" json:"chat_config,omitempty"`
+	FewShots         *structpb.Value        `protobuf:"bytes,15,opt,name=few_shots,json=fewShots,proto3" json:"few_shots,omitempty"`
+	EditorData       *structpb.Value        `protobuf:"bytes,16,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	MarketIdentifier *string                `protobuf:"bytes,17,opt,name=market_identifier,json=marketIdentifier,proto3,oneof" json:"market_identifier,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *AgentCreateConfig) Reset() {
+	*x = AgentCreateConfig{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentCreateConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentCreateConfig) ProtoMessage() {}
+
+func (x *AgentCreateConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentCreateConfig.ProtoReflect.Descriptor instead.
+func (*AgentCreateConfig) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AgentCreateConfig) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetParams() *structpb.Struct {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetSystemRole() string {
+	if x != nil && x.SystemRole != nil {
+		return *x.SystemRole
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetPlugins() *structpb.Value {
+	if x != nil {
+		return x.Plugins
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetOpeningMessage() string {
+	if x != nil && x.OpeningMessage != nil {
+		return *x.OpeningMessage
+	}
+	return ""
+}
+
+func (x *AgentCreateConfig) GetOpeningQuestions() []string {
+	if x != nil {
+		return x.OpeningQuestions
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetTts() *structpb.Struct {
+	if x != nil {
+		return x.Tts
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetChatConfig() *structpb.Struct {
+	if x != nil {
+		return x.ChatConfig
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetFewShots() *structpb.Value {
+	if x != nil {
+		return x.FewShots
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetEditorData() *structpb.Value {
+	if x != nil {
+		return x.EditorData
+	}
+	return nil
+}
+
+func (x *AgentCreateConfig) GetMarketIdentifier() string {
+	if x != nil && x.MarketIdentifier != nil {
+		return *x.MarketIdentifier
+	}
+	return ""
+}
+
+type ListSessionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Baseline pagination: current defaults to 0, page_size defaults to 9999
+	// when 0. Negative values are rejected.
+	Current       *int32 `protobuf:"varint,1,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	PageSize      *int32 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsRequest) Reset() {
+	*x = ListSessionsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsRequest) ProtoMessage() {}
+
+func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListSessionsRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *ListSessionsRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
+}
+
+type ListSessionsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Items         []*SessionWithRelations `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsResponse) Reset() {
+	*x = ListSessionsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsResponse) ProtoMessage() {}
+
+func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListSessionsResponse) GetItems() []*SessionWithRelations {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type GetSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Session id or slug. Never carries user/workspace identity.
+	IdOrSlug      string `protobuf:"bytes,1,opt,name=id_or_slug,json=idOrSlug,proto3" json:"id_or_slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionRequest) Reset() {
+	*x = GetSessionRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionRequest) ProtoMessage() {}
+
+func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
+func (*GetSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetSessionRequest) GetIdOrSlug() string {
+	if x != nil {
+		return x.IdOrSlug
+	}
+	return ""
+}
+
+type GetSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Detail        *SessionDetail         `protobuf:"bytes,1,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionResponse) Reset() {
+	*x = GetSessionResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionResponse) ProtoMessage() {}
+
+func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionResponse.ProtoReflect.Descriptor instead.
+func (*GetSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetSessionResponse) GetDetail() *SessionDetail {
+	if x != nil {
+		return x.Detail
+	}
+	return nil
+}
+
+type HasMoreThanNSessionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must be non-negative.
+	N             int32 `protobuf:"varint,1,opt,name=n,proto3" json:"n,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HasMoreThanNSessionsRequest) Reset() {
+	*x = HasMoreThanNSessionsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HasMoreThanNSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HasMoreThanNSessionsRequest) ProtoMessage() {}
+
+func (x *HasMoreThanNSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HasMoreThanNSessionsRequest.ProtoReflect.Descriptor instead.
+func (*HasMoreThanNSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *HasMoreThanNSessionsRequest) GetN() int32 {
+	if x != nil {
+		return x.N
+	}
+	return 0
+}
+
+type HasMoreThanNSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HasMore       bool                   `protobuf:"varint,1,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HasMoreThanNSessionsResponse) Reset() {
+	*x = HasMoreThanNSessionsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HasMoreThanNSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HasMoreThanNSessionsResponse) ProtoMessage() {}
+
+func (x *HasMoreThanNSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HasMoreThanNSessionsResponse.ProtoReflect.Descriptor instead.
+func (*HasMoreThanNSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *HasMoreThanNSessionsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+type CreateSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional id extension supported by the native store; empty generates
+	// ssn_<12>.
+	Id *string `protobuf:"bytes,1,opt,name=id,proto3,oneof" json:"id,omitempty"`
+	// Optional slug extension; empty generates a random two-part slug.
+	Slug *string `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	// Required session type (`agent` or `group`).
+	Type          SessionType          `protobuf:"varint,3,opt,name=type,proto3,enum=lobehub.v1.identity.SessionType" json:"type,omitempty"`
+	Session       *SessionCreateFields `protobuf:"bytes,4,opt,name=session,proto3" json:"session,omitempty"`
+	Config        *AgentCreateConfig   `protobuf:"bytes,5,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSessionRequest) Reset() {
+	*x = CreateSessionRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSessionRequest) ProtoMessage() {}
+
+func (x *CreateSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSessionRequest.ProtoReflect.Descriptor instead.
+func (*CreateSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CreateSessionRequest) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *CreateSessionRequest) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *CreateSessionRequest) GetType() SessionType {
+	if x != nil {
+		return x.Type
+	}
+	return SessionType_SESSION_TYPE_UNSPECIFIED
+}
+
+func (x *CreateSessionRequest) GetSession() *SessionCreateFields {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *CreateSessionRequest) GetConfig() *AgentCreateConfig {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+type CreateSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSessionResponse) Reset() {
+	*x = CreateSessionResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSessionResponse) ProtoMessage() {}
+
+func (x *CreateSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSessionResponse.ProtoReflect.Descriptor instead.
+func (*CreateSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateSessionResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+type CreateInboxSessionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Config        *AgentCreateConfig     `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInboxSessionRequest) Reset() {
+	*x = CreateInboxSessionRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInboxSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInboxSessionRequest) ProtoMessage() {}
+
+func (x *CreateInboxSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInboxSessionRequest.ProtoReflect.Descriptor instead.
+func (*CreateInboxSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateInboxSessionRequest) GetConfig() *AgentCreateConfig {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+type CreateInboxSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInboxSessionResponse) Reset() {
+	*x = CreateInboxSessionResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInboxSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInboxSessionResponse) ProtoMessage() {}
+
+func (x *CreateInboxSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInboxSessionResponse.ProtoReflect.Descriptor instead.
+func (*CreateInboxSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CreateInboxSessionResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+// UpdateSessionValue mirrors the SessionStore patch: absent fields are
+// unchanged; Nullable* wrappers distinguish explicit SQL NULL from a value.
+type UpdateSessionValue struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Slug            *string                `protobuf:"bytes,1,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title           *NullableString        `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description     *NullableString        `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Avatar          *NullableString        `protobuf:"bytes,4,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	BackgroundColor *NullableString        `protobuf:"bytes,5,opt,name=background_color,json=backgroundColor,proto3" json:"background_color,omitempty"`
+	Type            *NullableSessionType   `protobuf:"bytes,6,opt,name=type,proto3" json:"type,omitempty"`
+	GroupId         *NullableString        `protobuf:"bytes,7,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ClientId        *NullableString        `protobuf:"bytes,8,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	Pinned          *NullableBool          `protobuf:"bytes,9,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AccessedAt      *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpdateSessionValue) Reset() {
+	*x = UpdateSessionValue{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionValue) ProtoMessage() {}
+
+func (x *UpdateSessionValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionValue.ProtoReflect.Descriptor instead.
+func (*UpdateSessionValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UpdateSessionValue) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *UpdateSessionValue) GetTitle() *NullableString {
+	if x != nil {
+		return x.Title
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetDescription() *NullableString {
+	if x != nil {
+		return x.Description
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetAvatar() *NullableString {
+	if x != nil {
+		return x.Avatar
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetBackgroundColor() *NullableString {
+	if x != nil {
+		return x.BackgroundColor
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetType() *NullableSessionType {
+	if x != nil {
+		return x.Type
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetGroupId() *NullableString {
+	if x != nil {
+		return x.GroupId
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetClientId() *NullableString {
+	if x != nil {
+		return x.ClientId
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetPinned() *NullableBool {
+	if x != nil {
+		return x.Pinned
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *UpdateSessionValue) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+type UpdateSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Session id. Never carries user/workspace identity.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Field patch. Must be present and contain at least one field.
+	Value         *UpdateSessionValue `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionRequest) Reset() {
+	*x = UpdateSessionRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionRequest) ProtoMessage() {}
+
+func (x *UpdateSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpdateSessionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateSessionRequest) GetValue() *UpdateSessionValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionResponse) Reset() {
+	*x = UpdateSessionResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionResponse) ProtoMessage() {}
+
+func (x *UpdateSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdateSessionResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+type DeleteSessionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSessionRequest) Reset() {
+	*x = DeleteSessionRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSessionRequest) ProtoMessage() {}
+
+func (x *DeleteSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSessionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *DeleteSessionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteSessionResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	OrphanedAgentIds []string               `protobuf:"bytes,1,rep,name=orphaned_agent_ids,json=orphanedAgentIds,proto3" json:"orphaned_agent_ids,omitempty"`
+	Deleted          int64                  `protobuf:"varint,2,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DeleteSessionResponse) Reset() {
+	*x = DeleteSessionResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSessionResponse) ProtoMessage() {}
+
+func (x *DeleteSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSessionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DeleteSessionResponse) GetOrphanedAgentIds() []string {
+	if x != nil {
+		return x.OrphanedAgentIds
+	}
+	return nil
+}
+
+func (x *DeleteSessionResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type BatchDeleteSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteSessionsRequest) Reset() {
+	*x = BatchDeleteSessionsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteSessionsRequest) ProtoMessage() {}
+
+func (x *BatchDeleteSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteSessionsRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *BatchDeleteSessionsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type BatchDeleteSessionsResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	OrphanedAgentIds []string               `protobuf:"bytes,1,rep,name=orphaned_agent_ids,json=orphanedAgentIds,proto3" json:"orphaned_agent_ids,omitempty"`
+	Deleted          int64                  `protobuf:"varint,2,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *BatchDeleteSessionsResponse) Reset() {
+	*x = BatchDeleteSessionsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteSessionsResponse) ProtoMessage() {}
+
+func (x *BatchDeleteSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteSessionsResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *BatchDeleteSessionsResponse) GetOrphanedAgentIds() []string {
+	if x != nil {
+		return x.OrphanedAgentIds
+	}
+	return nil
+}
+
+func (x *BatchDeleteSessionsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteAllSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllSessionsRequest) Reset() {
+	*x = DeleteAllSessionsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllSessionsRequest) ProtoMessage() {}
+
+func (x *DeleteAllSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllSessionsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAllSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{28}
+}
+
+type DeleteAllSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllSessionsResponse) Reset() {
+	*x = DeleteAllSessionsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllSessionsResponse) ProtoMessage() {}
+
+func (x *DeleteAllSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllSessionsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAllSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DeleteAllSessionsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteEmptySessionShellsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmptySessionShellsRequest) Reset() {
+	*x = DeleteEmptySessionShellsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmptySessionShellsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmptySessionShellsRequest) ProtoMessage() {}
+
+func (x *DeleteEmptySessionShellsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmptySessionShellsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteEmptySessionShellsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteEmptySessionShellsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type DeleteEmptySessionShellsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmptySessionShellsResponse) Reset() {
+	*x = DeleteEmptySessionShellsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmptySessionShellsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmptySessionShellsResponse) ProtoMessage() {}
+
+func (x *DeleteEmptySessionShellsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmptySessionShellsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteEmptySessionShellsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *DeleteEmptySessionShellsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type GetSessionGroupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionGroupRequest) Reset() {
+	*x = GetSessionGroupRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionGroupRequest) ProtoMessage() {}
+
+func (x *GetSessionGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionGroupRequest.ProtoReflect.Descriptor instead.
+func (*GetSessionGroupRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{32}
+}
+
+type GetSessionGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Groups        []*SessionGroup        `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionGroupResponse) Reset() {
+	*x = GetSessionGroupResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionGroupResponse) ProtoMessage() {}
+
+func (x *GetSessionGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionGroupResponse.ProtoReflect.Descriptor instead.
+func (*GetSessionGroupResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetSessionGroupResponse) GetGroups() []*SessionGroup {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+type FindSessionGroupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindSessionGroupRequest) Reset() {
+	*x = FindSessionGroupRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindSessionGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindSessionGroupRequest) ProtoMessage() {}
+
+func (x *FindSessionGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindSessionGroupRequest.ProtoReflect.Descriptor instead.
+func (*FindSessionGroupRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *FindSessionGroupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type FindSessionGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *SessionGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindSessionGroupResponse) Reset() {
+	*x = FindSessionGroupResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindSessionGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindSessionGroupResponse) ProtoMessage() {}
+
+func (x *FindSessionGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindSessionGroupResponse.ProtoReflect.Descriptor instead.
+func (*FindSessionGroupResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *FindSessionGroupResponse) GetGroup() *SessionGroup {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type CreateSessionGroupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Non-empty display name (baseline z.string()).
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Sort *int32 `protobuf:"varint,2,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	// Unset uses the schema default public. OWNER is rejected.
+	Visibility    *SessionGroupVisibility `protobuf:"varint,3,opt,name=visibility,proto3,enum=lobehub.v1.identity.SessionGroupVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSessionGroupRequest) Reset() {
+	*x = CreateSessionGroupRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSessionGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSessionGroupRequest) ProtoMessage() {}
+
+func (x *CreateSessionGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSessionGroupRequest.ProtoReflect.Descriptor instead.
+func (*CreateSessionGroupRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *CreateSessionGroupRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateSessionGroupRequest) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *CreateSessionGroupRequest) GetVisibility() SessionGroupVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return SessionGroupVisibility_SESSION_GROUP_VISIBILITY_UNSPECIFIED
+}
+
+type CreateSessionGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *SessionGroup          `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSessionGroupResponse) Reset() {
+	*x = CreateSessionGroupResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSessionGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSessionGroupResponse) ProtoMessage() {}
+
+func (x *CreateSessionGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSessionGroupResponse.ProtoReflect.Descriptor instead.
+func (*CreateSessionGroupResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *CreateSessionGroupResponse) GetGroup() *SessionGroup {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type UpdateSessionGroupValue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  *string                `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Absent leaves sort unchanged; present message with unset value clears
+	// sort to SQL NULL.
+	Sort          *NullableInt32 `protobuf:"bytes,2,opt,name=sort,proto3" json:"sort,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionGroupValue) Reset() {
+	*x = UpdateSessionGroupValue{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionGroupValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionGroupValue) ProtoMessage() {}
+
+func (x *UpdateSessionGroupValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionGroupValue.ProtoReflect.Descriptor instead.
+func (*UpdateSessionGroupValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *UpdateSessionGroupValue) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateSessionGroupValue) GetSort() *NullableInt32 {
+	if x != nil {
+		return x.Sort
+	}
+	return nil
+}
+
+type UpdateSessionGroupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Field patch; must be present. An empty patch still refreshes updated_at,
+	// matching SessionGroupModel.update.
+	Value         *UpdateSessionGroupValue `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionGroupRequest) Reset() {
+	*x = UpdateSessionGroupRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionGroupRequest) ProtoMessage() {}
+
+func (x *UpdateSessionGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionGroupRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSessionGroupRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *UpdateSessionGroupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateSessionGroupRequest) GetValue() *UpdateSessionGroupValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateSessionGroupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count (1 for a visible live row).
+	Updated       int64 `protobuf:"varint,1,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionGroupResponse) Reset() {
+	*x = UpdateSessionGroupResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionGroupResponse) ProtoMessage() {}
+
+func (x *UpdateSessionGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionGroupResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSessionGroupResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *UpdateSessionGroupResponse) GetUpdated() int64 {
+	if x != nil {
+		return x.Updated
+	}
+	return 0
+}
+
+type SessionGroupSortItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Sort          int32                  `protobuf:"varint,2,opt,name=sort,proto3" json:"sort,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionGroupSortItem) Reset() {
+	*x = SessionGroupSortItem{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionGroupSortItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionGroupSortItem) ProtoMessage() {}
+
+func (x *SessionGroupSortItem) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionGroupSortItem.ProtoReflect.Descriptor instead.
+func (*SessionGroupSortItem) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *SessionGroupSortItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionGroupSortItem) GetSort() int32 {
+	if x != nil {
+		return x.Sort
+	}
+	return 0
+}
+
+type UpdateSessionGroupOrderRequest struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	SortMap       []*SessionGroupSortItem `protobuf:"bytes,1,rep,name=sort_map,json=sortMap,proto3" json:"sort_map,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionGroupOrderRequest) Reset() {
+	*x = UpdateSessionGroupOrderRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionGroupOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionGroupOrderRequest) ProtoMessage() {}
+
+func (x *UpdateSessionGroupOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionGroupOrderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSessionGroupOrderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *UpdateSessionGroupOrderRequest) GetSortMap() []*SessionGroupSortItem {
+	if x != nil {
+		return x.SortMap
+	}
+	return nil
+}
+
+type UpdateSessionGroupOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionGroupOrderResponse) Reset() {
+	*x = UpdateSessionGroupOrderResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionGroupOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionGroupOrderResponse) ProtoMessage() {}
+
+func (x *UpdateSessionGroupOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionGroupOrderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSessionGroupOrderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{43}
+}
+
+type RemoveSessionGroupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveSessionGroupRequest) Reset() {
+	*x = RemoveSessionGroupRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveSessionGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveSessionGroupRequest) ProtoMessage() {}
+
+func (x *RemoveSessionGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveSessionGroupRequest.ProtoReflect.Descriptor instead.
+func (*RemoveSessionGroupRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *RemoveSessionGroupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveSessionGroupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count (1 for a visible live row).
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveSessionGroupResponse) Reset() {
+	*x = RemoveSessionGroupResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveSessionGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveSessionGroupResponse) ProtoMessage() {}
+
+func (x *RemoveSessionGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveSessionGroupResponse.ProtoReflect.Descriptor instead.
+func (*RemoveSessionGroupResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *RemoveSessionGroupResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteAllSessionGroupsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllSessionGroupsRequest) Reset() {
+	*x = DeleteAllSessionGroupsRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllSessionGroupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllSessionGroupsRequest) ProtoMessage() {}
+
+func (x *DeleteAllSessionGroupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllSessionGroupsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAllSessionGroupsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{46}
+}
+
+type DeleteAllSessionGroupsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllSessionGroupsResponse) Reset() {
+	*x = DeleteAllSessionGroupsResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllSessionGroupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllSessionGroupsResponse) ProtoMessage() {}
+
+func (x *DeleteAllSessionGroupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllSessionGroupsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAllSessionGroupsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DeleteAllSessionGroupsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type PublishSessionGroupToWorkspaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishSessionGroupToWorkspaceRequest) Reset() {
+	*x = PublishSessionGroupToWorkspaceRequest{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishSessionGroupToWorkspaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishSessionGroupToWorkspaceRequest) ProtoMessage() {}
+
+func (x *PublishSessionGroupToWorkspaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishSessionGroupToWorkspaceRequest.ProtoReflect.Descriptor instead.
+func (*PublishSessionGroupToWorkspaceRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *PublishSessionGroupToWorkspaceRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type PublishSessionGroupToWorkspaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count (1 when a caller-private folder became public).
+	Updated       int64 `protobuf:"varint,1,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishSessionGroupToWorkspaceResponse) Reset() {
+	*x = PublishSessionGroupToWorkspaceResponse{}
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishSessionGroupToWorkspaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishSessionGroupToWorkspaceResponse) ProtoMessage() {}
+
+func (x *PublishSessionGroupToWorkspaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishSessionGroupToWorkspaceResponse.ProtoReflect.Descriptor instead.
+func (*PublishSessionGroupToWorkspaceResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *PublishSessionGroupToWorkspaceResponse) GetUpdated() int64 {
+	if x != nil {
+		return x.Updated
+	}
+	return 0
+}
+
 var File_lobehub_v1_identity_identity_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_identity_identity_proto_rawDesc = "" +
 	"\n" +
-	"\"lobehub/v1/identity/identity.proto\x12\x13lobehub.v1.identity2\x11\n" +
-	"\x0fIdentityServiceBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1b\x06proto3"
+	"\"lobehub/v1/identity/identity.proto\x12\x13lobehub.v1.identity\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a-lobehub/v1/identity/resource_permission.proto\"5\n" +
+	"\x0eNullableString\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"3\n" +
+	"\fNullableBool\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\bH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"4\n" +
+	"\rNullableInt32\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\x05H\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"\\\n" +
+	"\x13NullableSessionType\x12;\n" +
+	"\x05value\x18\x01 \x01(\x0e2 .lobehub.v1.identity.SessionTypeH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"\xc4\x05\n" +
+	"\aSession\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x00R\x05title\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x05 \x01(\tH\x02R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x06 \x01(\tH\x03R\x0fbackgroundColor\x88\x01\x01\x129\n" +
+	"\x04type\x18\a \x01(\x0e2 .lobehub.v1.identity.SessionTypeH\x04R\x04type\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\b \x01(\tR\x06userId\x12\x1e\n" +
+	"\bgroup_id\x18\t \x01(\tH\x05R\agroupId\x88\x01\x01\x12\x1b\n" +
+	"\x06pinned\x18\n" +
+	" \x01(\bH\x06R\x06pinned\x88\x01\x01\x12 \n" +
+	"\tclient_id\x18\v \x01(\tH\aR\bclientId\x88\x01\x01\x12&\n" +
+	"\fworkspace_id\x18\f \x01(\tH\bR\vworkspaceId\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
+	"\vaccessed_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAtB\b\n" +
+	"\x06_titleB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\a\n" +
+	"\x05_typeB\v\n" +
+	"\t_group_idB\t\n" +
+	"\a_pinnedB\f\n" +
+	"\n" +
+	"_client_idB\x0f\n" +
+	"\r_workspace_id\"\x91\x0e\n" +
+	"\fSessionAgent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04slug\x18\x02 \x01(\tH\x00R\x04slug\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x01R\x05title\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x02R\vdescription\x88\x01\x01\x12\x12\n" +
+	"\x04tags\x18\x05 \x03(\tR\x04tags\x12\x1b\n" +
+	"\x06avatar\x18\x06 \x01(\tH\x03R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\a \x01(\tH\x04R\x0fbackgroundColor\x88\x01\x01\x120\n" +
+	"\aplugins\x18\b \x01(\v2\x16.google.protobuf.ValueR\aplugins\x12\x17\n" +
+	"\auser_id\x18\t \x01(\tR\x06userId\x128\n" +
+	"\vchat_config\x18\n" +
+	" \x01(\v2\x17.google.protobuf.StructR\n" +
+	"chatConfig\x123\n" +
+	"\tfew_shots\x18\v \x01(\v2\x16.google.protobuf.ValueR\bfewShots\x12\x19\n" +
+	"\x05model\x18\f \x01(\tH\x05R\x05model\x88\x01\x01\x12/\n" +
+	"\x06params\x18\r \x01(\v2\x17.google.protobuf.StructR\x06params\x12\x1f\n" +
+	"\bprovider\x18\x0e \x01(\tH\x06R\bprovider\x88\x01\x01\x12$\n" +
+	"\vsystem_role\x18\x0f \x01(\tH\aR\n" +
+	"systemRole\x88\x01\x01\x12)\n" +
+	"\x03tts\x18\x10 \x01(\v2\x17.google.protobuf.StructR\x03tts\x129\n" +
+	"\n" +
+	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
+	"\vaccessed_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAt\x12 \n" +
+	"\tclient_id\x18\x14 \x01(\tH\bR\bclientId\x88\x01\x01\x12,\n" +
+	"\x0fopening_message\x18\x15 \x01(\tH\tR\x0eopeningMessage\x88\x01\x01\x12+\n" +
+	"\x11opening_questions\x18\x16 \x03(\tR\x10openingQuestions\x12\x1d\n" +
+	"\avirtual\x18\x17 \x01(\bH\n" +
+	"R\avirtual\x88\x01\x01\x120\n" +
+	"\x11market_identifier\x18\x18 \x01(\tH\vR\x10marketIdentifier\x88\x01\x01\x127\n" +
+	"\veditor_data\x18\x19 \x01(\v2\x16.google.protobuf.ValueR\n" +
+	"editorData\x12\x1b\n" +
+	"\x06pinned\x18\x1a \x01(\bH\fR\x06pinned\x88\x01\x01\x12-\n" +
+	"\x10session_group_id\x18\x1b \x01(\tH\rR\x0esessionGroupId\x88\x01\x01\x12<\n" +
+	"\ragency_config\x18\x1c \x01(\v2\x17.google.protobuf.StructR\fagencyConfig\x12&\n" +
+	"\fworkspace_id\x18\x1d \x01(\tH\x0eR\vworkspaceId\x88\x01\x01\x12G\n" +
+	"\n" +
+	"visibility\x18\x1e \x01(\x0e2'.lobehub.v1.identity.ResourceVisibilityR\n" +
+	"visibility\x12\x17\n" +
+	"\x04name\x18\x1f \x01(\tH\x0fR\x04name\x88\x01\x01\x123\n" +
+	"\bmetadata\x18  \x01(\v2\x17.google.protobuf.StructR\bmetadata\x121\n" +
+	"\aprofile\x18! \x01(\v2\x17.google.protobuf.StructR\aprofile\x12\"\n" +
+	"\n" +
+	"society_id\x18\" \x01(\tH\x10R\tsocietyId\x88\x01\x01\x129\n" +
+	"\n" +
+	"deleted_at\x18# \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x12\"\n" +
+	"\n" +
+	"is_deleted\x18$ \x01(\bH\x11R\tisDeleted\x88\x01\x01B\a\n" +
+	"\x05_slugB\b\n" +
+	"\x06_titleB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\b\n" +
+	"\x06_modelB\v\n" +
+	"\t_providerB\x0e\n" +
+	"\f_system_roleB\f\n" +
+	"\n" +
+	"_client_idB\x12\n" +
+	"\x10_opening_messageB\n" +
+	"\n" +
+	"\b_virtualB\x14\n" +
+	"\x12_market_identifierB\t\n" +
+	"\a_pinnedB\x13\n" +
+	"\x11_session_group_idB\x0f\n" +
+	"\r_workspace_idB\a\n" +
+	"\x05_nameB\r\n" +
+	"\v_society_idB\r\n" +
+	"\v_is_deleted\"\xc4\x04\n" +
+	"\fSessionGroup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
+	"\x04sort\x18\x03 \x01(\x05H\x00R\x04sort\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x12 \n" +
+	"\tclient_id\x18\x05 \x01(\tH\x01R\bclientId\x88\x01\x01\x12&\n" +
+	"\fworkspace_id\x18\x06 \x01(\tH\x02R\vworkspaceId\x88\x01\x01\x12K\n" +
+	"\n" +
+	"visibility\x18\a \x01(\x0e2+.lobehub.v1.identity.SessionGroupVisibilityR\n" +
+	"visibility\x129\n" +
+	"\n" +
+	"deleted_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x12\"\n" +
+	"\n" +
+	"is_deleted\x18\t \x01(\bH\x03R\tisDeleted\x88\x01\x01\x12;\n" +
+	"\vaccessed_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAt\x129\n" +
+	"\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\a\n" +
+	"\x05_sortB\f\n" +
+	"\n" +
+	"_client_idB\x0f\n" +
+	"\r_workspace_idB\r\n" +
+	"\v_is_deleted\"\xc2\x01\n" +
+	"\x14SessionWithRelations\x126\n" +
+	"\asession\x18\x01 \x01(\v2\x1c.lobehub.v1.identity.SessionR\asession\x129\n" +
+	"\x06agents\x18\x02 \x03(\v2!.lobehub.v1.identity.SessionAgentR\x06agents\x127\n" +
+	"\x05group\x18\x03 \x01(\v2!.lobehub.v1.identity.SessionGroupR\x05group\"\xb9\x01\n" +
+	"\rSessionDetail\x126\n" +
+	"\asession\x18\x01 \x01(\v2\x1c.lobehub.v1.identity.SessionR\asession\x127\n" +
+	"\x05agent\x18\x02 \x01(\v2!.lobehub.v1.identity.SessionAgentR\x05agent\x127\n" +
+	"\x05group\x18\x03 \x01(\v2!.lobehub.v1.identity.SessionGroupR\x05group\"\xe3\x02\n" +
+	"\x13SessionCreateFields\x12\x19\n" +
+	"\x05title\x18\x01 \x01(\tH\x00R\x05title\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x03 \x01(\tH\x02R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x04 \x01(\tH\x03R\x0fbackgroundColor\x88\x01\x01\x12\x1e\n" +
+	"\bgroup_id\x18\x05 \x01(\tH\x04R\agroupId\x88\x01\x01\x12 \n" +
+	"\tclient_id\x18\x06 \x01(\tH\x05R\bclientId\x88\x01\x01\x12\x1b\n" +
+	"\x06pinned\x18\a \x01(\bH\x06R\x06pinned\x88\x01\x01B\b\n" +
+	"\x06_titleB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\v\n" +
+	"\t_group_idB\f\n" +
+	"\n" +
+	"_client_idB\t\n" +
+	"\a_pinned\"\xe6\x06\n" +
+	"\x11AgentCreateConfig\x12\x19\n" +
+	"\x05title\x18\x01 \x01(\tH\x00R\x05title\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x12\n" +
+	"\x04tags\x18\x03 \x03(\tR\x04tags\x12\x1b\n" +
+	"\x06avatar\x18\x04 \x01(\tH\x02R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x05 \x01(\tH\x03R\x0fbackgroundColor\x88\x01\x01\x12\x19\n" +
+	"\x05model\x18\x06 \x01(\tH\x04R\x05model\x88\x01\x01\x12/\n" +
+	"\x06params\x18\a \x01(\v2\x17.google.protobuf.StructR\x06params\x12$\n" +
+	"\vsystem_role\x18\b \x01(\tH\x05R\n" +
+	"systemRole\x88\x01\x01\x12\x1f\n" +
+	"\bprovider\x18\t \x01(\tH\x06R\bprovider\x88\x01\x01\x120\n" +
+	"\aplugins\x18\n" +
+	" \x01(\v2\x16.google.protobuf.ValueR\aplugins\x12,\n" +
+	"\x0fopening_message\x18\v \x01(\tH\aR\x0eopeningMessage\x88\x01\x01\x12+\n" +
+	"\x11opening_questions\x18\f \x03(\tR\x10openingQuestions\x12)\n" +
+	"\x03tts\x18\r \x01(\v2\x17.google.protobuf.StructR\x03tts\x128\n" +
+	"\vchat_config\x18\x0e \x01(\v2\x17.google.protobuf.StructR\n" +
+	"chatConfig\x123\n" +
+	"\tfew_shots\x18\x0f \x01(\v2\x16.google.protobuf.ValueR\bfewShots\x127\n" +
+	"\veditor_data\x18\x10 \x01(\v2\x16.google.protobuf.ValueR\n" +
+	"editorData\x120\n" +
+	"\x11market_identifier\x18\x11 \x01(\tH\bR\x10marketIdentifier\x88\x01\x01B\b\n" +
+	"\x06_titleB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\b\n" +
+	"\x06_modelB\x0e\n" +
+	"\f_system_roleB\v\n" +
+	"\t_providerB\x12\n" +
+	"\x10_opening_messageB\x14\n" +
+	"\x12_market_identifier\"p\n" +
+	"\x13ListSessionsRequest\x12\x1d\n" +
+	"\acurrent\x18\x01 \x01(\x05H\x00R\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\x02 \x01(\x05H\x01R\bpageSize\x88\x01\x01B\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"W\n" +
+	"\x14ListSessionsResponse\x12?\n" +
+	"\x05items\x18\x01 \x03(\v2).lobehub.v1.identity.SessionWithRelationsR\x05items\"1\n" +
+	"\x11GetSessionRequest\x12\x1c\n" +
+	"\n" +
+	"id_or_slug\x18\x01 \x01(\tR\bidOrSlug\"P\n" +
+	"\x12GetSessionResponse\x12:\n" +
+	"\x06detail\x18\x01 \x01(\v2\".lobehub.v1.identity.SessionDetailR\x06detail\"+\n" +
+	"\x1bHasMoreThanNSessionsRequest\x12\f\n" +
+	"\x01n\x18\x01 \x01(\x05R\x01n\"9\n" +
+	"\x1cHasMoreThanNSessionsResponse\x12\x19\n" +
+	"\bhas_more\x18\x01 \x01(\bR\ahasMore\"\x8e\x02\n" +
+	"\x14CreateSessionRequest\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tH\x00R\x02id\x88\x01\x01\x12\x17\n" +
+	"\x04slug\x18\x02 \x01(\tH\x01R\x04slug\x88\x01\x01\x124\n" +
+	"\x04type\x18\x03 \x01(\x0e2 .lobehub.v1.identity.SessionTypeR\x04type\x12B\n" +
+	"\asession\x18\x04 \x01(\v2(.lobehub.v1.identity.SessionCreateFieldsR\asession\x12>\n" +
+	"\x06config\x18\x05 \x01(\v2&.lobehub.v1.identity.AgentCreateConfigR\x06configB\x05\n" +
+	"\x03_idB\a\n" +
+	"\x05_slug\"O\n" +
+	"\x15CreateSessionResponse\x126\n" +
+	"\asession\x18\x01 \x01(\v2\x1c.lobehub.v1.identity.SessionR\asession\"[\n" +
+	"\x19CreateInboxSessionRequest\x12>\n" +
+	"\x06config\x18\x01 \x01(\v2&.lobehub.v1.identity.AgentCreateConfigR\x06config\"T\n" +
+	"\x1aCreateInboxSessionResponse\x126\n" +
+	"\asession\x18\x01 \x01(\v2\x1c.lobehub.v1.identity.SessionR\asession\"\xb8\x05\n" +
+	"\x12UpdateSessionValue\x12\x17\n" +
+	"\x04slug\x18\x01 \x01(\tH\x00R\x04slug\x88\x01\x01\x129\n" +
+	"\x05title\x18\x02 \x01(\v2#.lobehub.v1.identity.NullableStringR\x05title\x12E\n" +
+	"\vdescription\x18\x03 \x01(\v2#.lobehub.v1.identity.NullableStringR\vdescription\x12;\n" +
+	"\x06avatar\x18\x04 \x01(\v2#.lobehub.v1.identity.NullableStringR\x06avatar\x12N\n" +
+	"\x10background_color\x18\x05 \x01(\v2#.lobehub.v1.identity.NullableStringR\x0fbackgroundColor\x12<\n" +
+	"\x04type\x18\x06 \x01(\v2(.lobehub.v1.identity.NullableSessionTypeR\x04type\x12>\n" +
+	"\bgroup_id\x18\a \x01(\v2#.lobehub.v1.identity.NullableStringR\agroupId\x12@\n" +
+	"\tclient_id\x18\b \x01(\v2#.lobehub.v1.identity.NullableStringR\bclientId\x129\n" +
+	"\x06pinned\x18\t \x01(\v2!.lobehub.v1.identity.NullableBoolR\x06pinned\x129\n" +
+	"\n" +
+	"updated_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
+	"\vaccessed_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAtB\a\n" +
+	"\x05_slug\"e\n" +
+	"\x14UpdateSessionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12=\n" +
+	"\x05value\x18\x02 \x01(\v2'.lobehub.v1.identity.UpdateSessionValueR\x05value\"O\n" +
+	"\x15UpdateSessionResponse\x126\n" +
+	"\asession\x18\x01 \x01(\v2\x1c.lobehub.v1.identity.SessionR\asession\"&\n" +
+	"\x14DeleteSessionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"_\n" +
+	"\x15DeleteSessionResponse\x12,\n" +
+	"\x12orphaned_agent_ids\x18\x01 \x03(\tR\x10orphanedAgentIds\x12\x18\n" +
+	"\adeleted\x18\x02 \x01(\x03R\adeleted\".\n" +
+	"\x1aBatchDeleteSessionsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"e\n" +
+	"\x1bBatchDeleteSessionsResponse\x12,\n" +
+	"\x12orphaned_agent_ids\x18\x01 \x03(\tR\x10orphanedAgentIds\x12\x18\n" +
+	"\adeleted\x18\x02 \x01(\x03R\adeleted\"\x1a\n" +
+	"\x18DeleteAllSessionsRequest\"5\n" +
+	"\x19DeleteAllSessionsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"3\n" +
+	"\x1fDeleteEmptySessionShellsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"<\n" +
+	" DeleteEmptySessionShellsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x18\n" +
+	"\x16GetSessionGroupRequest\"T\n" +
+	"\x17GetSessionGroupResponse\x129\n" +
+	"\x06groups\x18\x01 \x03(\v2!.lobehub.v1.identity.SessionGroupR\x06groups\")\n" +
+	"\x17FindSessionGroupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"S\n" +
+	"\x18FindSessionGroupResponse\x127\n" +
+	"\x05group\x18\x01 \x01(\v2!.lobehub.v1.identity.SessionGroupR\x05group\"\xb2\x01\n" +
+	"\x19CreateSessionGroupRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
+	"\x04sort\x18\x02 \x01(\x05H\x00R\x04sort\x88\x01\x01\x12P\n" +
+	"\n" +
+	"visibility\x18\x03 \x01(\x0e2+.lobehub.v1.identity.SessionGroupVisibilityH\x01R\n" +
+	"visibility\x88\x01\x01B\a\n" +
+	"\x05_sortB\r\n" +
+	"\v_visibility\"U\n" +
+	"\x1aCreateSessionGroupResponse\x127\n" +
+	"\x05group\x18\x01 \x01(\v2!.lobehub.v1.identity.SessionGroupR\x05group\"s\n" +
+	"\x17UpdateSessionGroupValue\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x126\n" +
+	"\x04sort\x18\x02 \x01(\v2\".lobehub.v1.identity.NullableInt32R\x04sortB\a\n" +
+	"\x05_name\"o\n" +
+	"\x19UpdateSessionGroupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12B\n" +
+	"\x05value\x18\x02 \x01(\v2,.lobehub.v1.identity.UpdateSessionGroupValueR\x05value\"6\n" +
+	"\x1aUpdateSessionGroupResponse\x12\x18\n" +
+	"\aupdated\x18\x01 \x01(\x03R\aupdated\":\n" +
+	"\x14SessionGroupSortItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04sort\x18\x02 \x01(\x05R\x04sort\"f\n" +
+	"\x1eUpdateSessionGroupOrderRequest\x12D\n" +
+	"\bsort_map\x18\x01 \x03(\v2).lobehub.v1.identity.SessionGroupSortItemR\asortMap\"!\n" +
+	"\x1fUpdateSessionGroupOrderResponse\"+\n" +
+	"\x19RemoveSessionGroupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"6\n" +
+	"\x1aRemoveSessionGroupResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x1f\n" +
+	"\x1dDeleteAllSessionGroupsRequest\":\n" +
+	"\x1eDeleteAllSessionGroupsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"7\n" +
+	"%PublishSessionGroupToWorkspaceRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"B\n" +
+	"&PublishSessionGroupToWorkspaceResponse\x12\x18\n" +
+	"\aupdated\x18\x01 \x01(\x03R\aupdated*[\n" +
+	"\vSessionType\x12\x1c\n" +
+	"\x18SESSION_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12SESSION_TYPE_AGENT\x10\x01\x12\x16\n" +
+	"\x12SESSION_TYPE_GROUP\x10\x02*\xb1\x01\n" +
+	"\x16SessionGroupVisibility\x12(\n" +
+	"$SESSION_GROUP_VISIBILITY_UNSPECIFIED\x10\x00\x12$\n" +
+	" SESSION_GROUP_VISIBILITY_PRIVATE\x10\x01\x12#\n" +
+	"\x1fSESSION_GROUP_VISIBILITY_PUBLIC\x10\x02\x12\"\n" +
+	"\x1eSESSION_GROUP_VISIBILITY_OWNER\x10\x032\xe4\x10\n" +
+	"\x0fIdentityService\x12c\n" +
+	"\fListSessions\x12(.lobehub.v1.identity.ListSessionsRequest\x1a).lobehub.v1.identity.ListSessionsResponse\x12]\n" +
+	"\n" +
+	"GetSession\x12&.lobehub.v1.identity.GetSessionRequest\x1a'.lobehub.v1.identity.GetSessionResponse\x12{\n" +
+	"\x14HasMoreThanNSessions\x120.lobehub.v1.identity.HasMoreThanNSessionsRequest\x1a1.lobehub.v1.identity.HasMoreThanNSessionsResponse\x12f\n" +
+	"\rCreateSession\x12).lobehub.v1.identity.CreateSessionRequest\x1a*.lobehub.v1.identity.CreateSessionResponse\x12u\n" +
+	"\x12CreateInboxSession\x12..lobehub.v1.identity.CreateInboxSessionRequest\x1a/.lobehub.v1.identity.CreateInboxSessionResponse\x12f\n" +
+	"\rUpdateSession\x12).lobehub.v1.identity.UpdateSessionRequest\x1a*.lobehub.v1.identity.UpdateSessionResponse\x12f\n" +
+	"\rDeleteSession\x12).lobehub.v1.identity.DeleteSessionRequest\x1a*.lobehub.v1.identity.DeleteSessionResponse\x12x\n" +
+	"\x13BatchDeleteSessions\x12/.lobehub.v1.identity.BatchDeleteSessionsRequest\x1a0.lobehub.v1.identity.BatchDeleteSessionsResponse\x12r\n" +
+	"\x11DeleteAllSessions\x12-.lobehub.v1.identity.DeleteAllSessionsRequest\x1a..lobehub.v1.identity.DeleteAllSessionsResponse\x12\x87\x01\n" +
+	"\x18DeleteEmptySessionShells\x124.lobehub.v1.identity.DeleteEmptySessionShellsRequest\x1a5.lobehub.v1.identity.DeleteEmptySessionShellsResponse\x12l\n" +
+	"\x0fGetSessionGroup\x12+.lobehub.v1.identity.GetSessionGroupRequest\x1a,.lobehub.v1.identity.GetSessionGroupResponse\x12o\n" +
+	"\x10FindSessionGroup\x12,.lobehub.v1.identity.FindSessionGroupRequest\x1a-.lobehub.v1.identity.FindSessionGroupResponse\x12u\n" +
+	"\x12CreateSessionGroup\x12..lobehub.v1.identity.CreateSessionGroupRequest\x1a/.lobehub.v1.identity.CreateSessionGroupResponse\x12u\n" +
+	"\x12UpdateSessionGroup\x12..lobehub.v1.identity.UpdateSessionGroupRequest\x1a/.lobehub.v1.identity.UpdateSessionGroupResponse\x12\x84\x01\n" +
+	"\x17UpdateSessionGroupOrder\x123.lobehub.v1.identity.UpdateSessionGroupOrderRequest\x1a4.lobehub.v1.identity.UpdateSessionGroupOrderResponse\x12u\n" +
+	"\x12RemoveSessionGroup\x12..lobehub.v1.identity.RemoveSessionGroupRequest\x1a/.lobehub.v1.identity.RemoveSessionGroupResponse\x12\x81\x01\n" +
+	"\x16DeleteAllSessionGroups\x122.lobehub.v1.identity.DeleteAllSessionGroupsRequest\x1a3.lobehub.v1.identity.DeleteAllSessionGroupsResponse\x12\x99\x01\n" +
+	"\x1ePublishSessionGroupToWorkspace\x12:.lobehub.v1.identity.PublishSessionGroupToWorkspaceRequest\x1a;.lobehub.v1.identity.PublishSessionGroupToWorkspaceResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1b\x06proto3"
 
-var file_lobehub_v1_identity_identity_proto_goTypes = []any{}
+var (
+	file_lobehub_v1_identity_identity_proto_rawDescOnce sync.Once
+	file_lobehub_v1_identity_identity_proto_rawDescData []byte
+)
+
+func file_lobehub_v1_identity_identity_proto_rawDescGZIP() []byte {
+	file_lobehub_v1_identity_identity_proto_rawDescOnce.Do(func() {
+		file_lobehub_v1_identity_identity_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_v1_identity_identity_proto_rawDesc), len(file_lobehub_v1_identity_identity_proto_rawDesc)))
+	})
+	return file_lobehub_v1_identity_identity_proto_rawDescData
+}
+
+var file_lobehub_v1_identity_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_lobehub_v1_identity_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_lobehub_v1_identity_identity_proto_goTypes = []any{
+	(SessionType)(0),                               // 0: lobehub.v1.identity.SessionType
+	(SessionGroupVisibility)(0),                    // 1: lobehub.v1.identity.SessionGroupVisibility
+	(*NullableString)(nil),                         // 2: lobehub.v1.identity.NullableString
+	(*NullableBool)(nil),                           // 3: lobehub.v1.identity.NullableBool
+	(*NullableInt32)(nil),                          // 4: lobehub.v1.identity.NullableInt32
+	(*NullableSessionType)(nil),                    // 5: lobehub.v1.identity.NullableSessionType
+	(*Session)(nil),                                // 6: lobehub.v1.identity.Session
+	(*SessionAgent)(nil),                           // 7: lobehub.v1.identity.SessionAgent
+	(*SessionGroup)(nil),                           // 8: lobehub.v1.identity.SessionGroup
+	(*SessionWithRelations)(nil),                   // 9: lobehub.v1.identity.SessionWithRelations
+	(*SessionDetail)(nil),                          // 10: lobehub.v1.identity.SessionDetail
+	(*SessionCreateFields)(nil),                    // 11: lobehub.v1.identity.SessionCreateFields
+	(*AgentCreateConfig)(nil),                      // 12: lobehub.v1.identity.AgentCreateConfig
+	(*ListSessionsRequest)(nil),                    // 13: lobehub.v1.identity.ListSessionsRequest
+	(*ListSessionsResponse)(nil),                   // 14: lobehub.v1.identity.ListSessionsResponse
+	(*GetSessionRequest)(nil),                      // 15: lobehub.v1.identity.GetSessionRequest
+	(*GetSessionResponse)(nil),                     // 16: lobehub.v1.identity.GetSessionResponse
+	(*HasMoreThanNSessionsRequest)(nil),            // 17: lobehub.v1.identity.HasMoreThanNSessionsRequest
+	(*HasMoreThanNSessionsResponse)(nil),           // 18: lobehub.v1.identity.HasMoreThanNSessionsResponse
+	(*CreateSessionRequest)(nil),                   // 19: lobehub.v1.identity.CreateSessionRequest
+	(*CreateSessionResponse)(nil),                  // 20: lobehub.v1.identity.CreateSessionResponse
+	(*CreateInboxSessionRequest)(nil),              // 21: lobehub.v1.identity.CreateInboxSessionRequest
+	(*CreateInboxSessionResponse)(nil),             // 22: lobehub.v1.identity.CreateInboxSessionResponse
+	(*UpdateSessionValue)(nil),                     // 23: lobehub.v1.identity.UpdateSessionValue
+	(*UpdateSessionRequest)(nil),                   // 24: lobehub.v1.identity.UpdateSessionRequest
+	(*UpdateSessionResponse)(nil),                  // 25: lobehub.v1.identity.UpdateSessionResponse
+	(*DeleteSessionRequest)(nil),                   // 26: lobehub.v1.identity.DeleteSessionRequest
+	(*DeleteSessionResponse)(nil),                  // 27: lobehub.v1.identity.DeleteSessionResponse
+	(*BatchDeleteSessionsRequest)(nil),             // 28: lobehub.v1.identity.BatchDeleteSessionsRequest
+	(*BatchDeleteSessionsResponse)(nil),            // 29: lobehub.v1.identity.BatchDeleteSessionsResponse
+	(*DeleteAllSessionsRequest)(nil),               // 30: lobehub.v1.identity.DeleteAllSessionsRequest
+	(*DeleteAllSessionsResponse)(nil),              // 31: lobehub.v1.identity.DeleteAllSessionsResponse
+	(*DeleteEmptySessionShellsRequest)(nil),        // 32: lobehub.v1.identity.DeleteEmptySessionShellsRequest
+	(*DeleteEmptySessionShellsResponse)(nil),       // 33: lobehub.v1.identity.DeleteEmptySessionShellsResponse
+	(*GetSessionGroupRequest)(nil),                 // 34: lobehub.v1.identity.GetSessionGroupRequest
+	(*GetSessionGroupResponse)(nil),                // 35: lobehub.v1.identity.GetSessionGroupResponse
+	(*FindSessionGroupRequest)(nil),                // 36: lobehub.v1.identity.FindSessionGroupRequest
+	(*FindSessionGroupResponse)(nil),               // 37: lobehub.v1.identity.FindSessionGroupResponse
+	(*CreateSessionGroupRequest)(nil),              // 38: lobehub.v1.identity.CreateSessionGroupRequest
+	(*CreateSessionGroupResponse)(nil),             // 39: lobehub.v1.identity.CreateSessionGroupResponse
+	(*UpdateSessionGroupValue)(nil),                // 40: lobehub.v1.identity.UpdateSessionGroupValue
+	(*UpdateSessionGroupRequest)(nil),              // 41: lobehub.v1.identity.UpdateSessionGroupRequest
+	(*UpdateSessionGroupResponse)(nil),             // 42: lobehub.v1.identity.UpdateSessionGroupResponse
+	(*SessionGroupSortItem)(nil),                   // 43: lobehub.v1.identity.SessionGroupSortItem
+	(*UpdateSessionGroupOrderRequest)(nil),         // 44: lobehub.v1.identity.UpdateSessionGroupOrderRequest
+	(*UpdateSessionGroupOrderResponse)(nil),        // 45: lobehub.v1.identity.UpdateSessionGroupOrderResponse
+	(*RemoveSessionGroupRequest)(nil),              // 46: lobehub.v1.identity.RemoveSessionGroupRequest
+	(*RemoveSessionGroupResponse)(nil),             // 47: lobehub.v1.identity.RemoveSessionGroupResponse
+	(*DeleteAllSessionGroupsRequest)(nil),          // 48: lobehub.v1.identity.DeleteAllSessionGroupsRequest
+	(*DeleteAllSessionGroupsResponse)(nil),         // 49: lobehub.v1.identity.DeleteAllSessionGroupsResponse
+	(*PublishSessionGroupToWorkspaceRequest)(nil),  // 50: lobehub.v1.identity.PublishSessionGroupToWorkspaceRequest
+	(*PublishSessionGroupToWorkspaceResponse)(nil), // 51: lobehub.v1.identity.PublishSessionGroupToWorkspaceResponse
+	(*timestamppb.Timestamp)(nil),                  // 52: google.protobuf.Timestamp
+	(*structpb.Value)(nil),                         // 53: google.protobuf.Value
+	(*structpb.Struct)(nil),                        // 54: google.protobuf.Struct
+	(ResourceVisibility)(0),                        // 55: lobehub.v1.identity.ResourceVisibility
+}
 var file_lobehub_v1_identity_identity_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: lobehub.v1.identity.NullableSessionType.value:type_name -> lobehub.v1.identity.SessionType
+	0,  // 1: lobehub.v1.identity.Session.type:type_name -> lobehub.v1.identity.SessionType
+	52, // 2: lobehub.v1.identity.Session.created_at:type_name -> google.protobuf.Timestamp
+	52, // 3: lobehub.v1.identity.Session.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 4: lobehub.v1.identity.Session.accessed_at:type_name -> google.protobuf.Timestamp
+	53, // 5: lobehub.v1.identity.SessionAgent.plugins:type_name -> google.protobuf.Value
+	54, // 6: lobehub.v1.identity.SessionAgent.chat_config:type_name -> google.protobuf.Struct
+	53, // 7: lobehub.v1.identity.SessionAgent.few_shots:type_name -> google.protobuf.Value
+	54, // 8: lobehub.v1.identity.SessionAgent.params:type_name -> google.protobuf.Struct
+	54, // 9: lobehub.v1.identity.SessionAgent.tts:type_name -> google.protobuf.Struct
+	52, // 10: lobehub.v1.identity.SessionAgent.created_at:type_name -> google.protobuf.Timestamp
+	52, // 11: lobehub.v1.identity.SessionAgent.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 12: lobehub.v1.identity.SessionAgent.accessed_at:type_name -> google.protobuf.Timestamp
+	53, // 13: lobehub.v1.identity.SessionAgent.editor_data:type_name -> google.protobuf.Value
+	54, // 14: lobehub.v1.identity.SessionAgent.agency_config:type_name -> google.protobuf.Struct
+	55, // 15: lobehub.v1.identity.SessionAgent.visibility:type_name -> lobehub.v1.identity.ResourceVisibility
+	54, // 16: lobehub.v1.identity.SessionAgent.metadata:type_name -> google.protobuf.Struct
+	54, // 17: lobehub.v1.identity.SessionAgent.profile:type_name -> google.protobuf.Struct
+	52, // 18: lobehub.v1.identity.SessionAgent.deleted_at:type_name -> google.protobuf.Timestamp
+	1,  // 19: lobehub.v1.identity.SessionGroup.visibility:type_name -> lobehub.v1.identity.SessionGroupVisibility
+	52, // 20: lobehub.v1.identity.SessionGroup.deleted_at:type_name -> google.protobuf.Timestamp
+	52, // 21: lobehub.v1.identity.SessionGroup.accessed_at:type_name -> google.protobuf.Timestamp
+	52, // 22: lobehub.v1.identity.SessionGroup.created_at:type_name -> google.protobuf.Timestamp
+	52, // 23: lobehub.v1.identity.SessionGroup.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 24: lobehub.v1.identity.SessionWithRelations.session:type_name -> lobehub.v1.identity.Session
+	7,  // 25: lobehub.v1.identity.SessionWithRelations.agents:type_name -> lobehub.v1.identity.SessionAgent
+	8,  // 26: lobehub.v1.identity.SessionWithRelations.group:type_name -> lobehub.v1.identity.SessionGroup
+	6,  // 27: lobehub.v1.identity.SessionDetail.session:type_name -> lobehub.v1.identity.Session
+	7,  // 28: lobehub.v1.identity.SessionDetail.agent:type_name -> lobehub.v1.identity.SessionAgent
+	8,  // 29: lobehub.v1.identity.SessionDetail.group:type_name -> lobehub.v1.identity.SessionGroup
+	54, // 30: lobehub.v1.identity.AgentCreateConfig.params:type_name -> google.protobuf.Struct
+	53, // 31: lobehub.v1.identity.AgentCreateConfig.plugins:type_name -> google.protobuf.Value
+	54, // 32: lobehub.v1.identity.AgentCreateConfig.tts:type_name -> google.protobuf.Struct
+	54, // 33: lobehub.v1.identity.AgentCreateConfig.chat_config:type_name -> google.protobuf.Struct
+	53, // 34: lobehub.v1.identity.AgentCreateConfig.few_shots:type_name -> google.protobuf.Value
+	53, // 35: lobehub.v1.identity.AgentCreateConfig.editor_data:type_name -> google.protobuf.Value
+	9,  // 36: lobehub.v1.identity.ListSessionsResponse.items:type_name -> lobehub.v1.identity.SessionWithRelations
+	10, // 37: lobehub.v1.identity.GetSessionResponse.detail:type_name -> lobehub.v1.identity.SessionDetail
+	0,  // 38: lobehub.v1.identity.CreateSessionRequest.type:type_name -> lobehub.v1.identity.SessionType
+	11, // 39: lobehub.v1.identity.CreateSessionRequest.session:type_name -> lobehub.v1.identity.SessionCreateFields
+	12, // 40: lobehub.v1.identity.CreateSessionRequest.config:type_name -> lobehub.v1.identity.AgentCreateConfig
+	6,  // 41: lobehub.v1.identity.CreateSessionResponse.session:type_name -> lobehub.v1.identity.Session
+	12, // 42: lobehub.v1.identity.CreateInboxSessionRequest.config:type_name -> lobehub.v1.identity.AgentCreateConfig
+	6,  // 43: lobehub.v1.identity.CreateInboxSessionResponse.session:type_name -> lobehub.v1.identity.Session
+	2,  // 44: lobehub.v1.identity.UpdateSessionValue.title:type_name -> lobehub.v1.identity.NullableString
+	2,  // 45: lobehub.v1.identity.UpdateSessionValue.description:type_name -> lobehub.v1.identity.NullableString
+	2,  // 46: lobehub.v1.identity.UpdateSessionValue.avatar:type_name -> lobehub.v1.identity.NullableString
+	2,  // 47: lobehub.v1.identity.UpdateSessionValue.background_color:type_name -> lobehub.v1.identity.NullableString
+	5,  // 48: lobehub.v1.identity.UpdateSessionValue.type:type_name -> lobehub.v1.identity.NullableSessionType
+	2,  // 49: lobehub.v1.identity.UpdateSessionValue.group_id:type_name -> lobehub.v1.identity.NullableString
+	2,  // 50: lobehub.v1.identity.UpdateSessionValue.client_id:type_name -> lobehub.v1.identity.NullableString
+	3,  // 51: lobehub.v1.identity.UpdateSessionValue.pinned:type_name -> lobehub.v1.identity.NullableBool
+	52, // 52: lobehub.v1.identity.UpdateSessionValue.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 53: lobehub.v1.identity.UpdateSessionValue.accessed_at:type_name -> google.protobuf.Timestamp
+	23, // 54: lobehub.v1.identity.UpdateSessionRequest.value:type_name -> lobehub.v1.identity.UpdateSessionValue
+	6,  // 55: lobehub.v1.identity.UpdateSessionResponse.session:type_name -> lobehub.v1.identity.Session
+	8,  // 56: lobehub.v1.identity.GetSessionGroupResponse.groups:type_name -> lobehub.v1.identity.SessionGroup
+	8,  // 57: lobehub.v1.identity.FindSessionGroupResponse.group:type_name -> lobehub.v1.identity.SessionGroup
+	1,  // 58: lobehub.v1.identity.CreateSessionGroupRequest.visibility:type_name -> lobehub.v1.identity.SessionGroupVisibility
+	8,  // 59: lobehub.v1.identity.CreateSessionGroupResponse.group:type_name -> lobehub.v1.identity.SessionGroup
+	4,  // 60: lobehub.v1.identity.UpdateSessionGroupValue.sort:type_name -> lobehub.v1.identity.NullableInt32
+	40, // 61: lobehub.v1.identity.UpdateSessionGroupRequest.value:type_name -> lobehub.v1.identity.UpdateSessionGroupValue
+	43, // 62: lobehub.v1.identity.UpdateSessionGroupOrderRequest.sort_map:type_name -> lobehub.v1.identity.SessionGroupSortItem
+	13, // 63: lobehub.v1.identity.IdentityService.ListSessions:input_type -> lobehub.v1.identity.ListSessionsRequest
+	15, // 64: lobehub.v1.identity.IdentityService.GetSession:input_type -> lobehub.v1.identity.GetSessionRequest
+	17, // 65: lobehub.v1.identity.IdentityService.HasMoreThanNSessions:input_type -> lobehub.v1.identity.HasMoreThanNSessionsRequest
+	19, // 66: lobehub.v1.identity.IdentityService.CreateSession:input_type -> lobehub.v1.identity.CreateSessionRequest
+	21, // 67: lobehub.v1.identity.IdentityService.CreateInboxSession:input_type -> lobehub.v1.identity.CreateInboxSessionRequest
+	24, // 68: lobehub.v1.identity.IdentityService.UpdateSession:input_type -> lobehub.v1.identity.UpdateSessionRequest
+	26, // 69: lobehub.v1.identity.IdentityService.DeleteSession:input_type -> lobehub.v1.identity.DeleteSessionRequest
+	28, // 70: lobehub.v1.identity.IdentityService.BatchDeleteSessions:input_type -> lobehub.v1.identity.BatchDeleteSessionsRequest
+	30, // 71: lobehub.v1.identity.IdentityService.DeleteAllSessions:input_type -> lobehub.v1.identity.DeleteAllSessionsRequest
+	32, // 72: lobehub.v1.identity.IdentityService.DeleteEmptySessionShells:input_type -> lobehub.v1.identity.DeleteEmptySessionShellsRequest
+	34, // 73: lobehub.v1.identity.IdentityService.GetSessionGroup:input_type -> lobehub.v1.identity.GetSessionGroupRequest
+	36, // 74: lobehub.v1.identity.IdentityService.FindSessionGroup:input_type -> lobehub.v1.identity.FindSessionGroupRequest
+	38, // 75: lobehub.v1.identity.IdentityService.CreateSessionGroup:input_type -> lobehub.v1.identity.CreateSessionGroupRequest
+	41, // 76: lobehub.v1.identity.IdentityService.UpdateSessionGroup:input_type -> lobehub.v1.identity.UpdateSessionGroupRequest
+	44, // 77: lobehub.v1.identity.IdentityService.UpdateSessionGroupOrder:input_type -> lobehub.v1.identity.UpdateSessionGroupOrderRequest
+	46, // 78: lobehub.v1.identity.IdentityService.RemoveSessionGroup:input_type -> lobehub.v1.identity.RemoveSessionGroupRequest
+	48, // 79: lobehub.v1.identity.IdentityService.DeleteAllSessionGroups:input_type -> lobehub.v1.identity.DeleteAllSessionGroupsRequest
+	50, // 80: lobehub.v1.identity.IdentityService.PublishSessionGroupToWorkspace:input_type -> lobehub.v1.identity.PublishSessionGroupToWorkspaceRequest
+	14, // 81: lobehub.v1.identity.IdentityService.ListSessions:output_type -> lobehub.v1.identity.ListSessionsResponse
+	16, // 82: lobehub.v1.identity.IdentityService.GetSession:output_type -> lobehub.v1.identity.GetSessionResponse
+	18, // 83: lobehub.v1.identity.IdentityService.HasMoreThanNSessions:output_type -> lobehub.v1.identity.HasMoreThanNSessionsResponse
+	20, // 84: lobehub.v1.identity.IdentityService.CreateSession:output_type -> lobehub.v1.identity.CreateSessionResponse
+	22, // 85: lobehub.v1.identity.IdentityService.CreateInboxSession:output_type -> lobehub.v1.identity.CreateInboxSessionResponse
+	25, // 86: lobehub.v1.identity.IdentityService.UpdateSession:output_type -> lobehub.v1.identity.UpdateSessionResponse
+	27, // 87: lobehub.v1.identity.IdentityService.DeleteSession:output_type -> lobehub.v1.identity.DeleteSessionResponse
+	29, // 88: lobehub.v1.identity.IdentityService.BatchDeleteSessions:output_type -> lobehub.v1.identity.BatchDeleteSessionsResponse
+	31, // 89: lobehub.v1.identity.IdentityService.DeleteAllSessions:output_type -> lobehub.v1.identity.DeleteAllSessionsResponse
+	33, // 90: lobehub.v1.identity.IdentityService.DeleteEmptySessionShells:output_type -> lobehub.v1.identity.DeleteEmptySessionShellsResponse
+	35, // 91: lobehub.v1.identity.IdentityService.GetSessionGroup:output_type -> lobehub.v1.identity.GetSessionGroupResponse
+	37, // 92: lobehub.v1.identity.IdentityService.FindSessionGroup:output_type -> lobehub.v1.identity.FindSessionGroupResponse
+	39, // 93: lobehub.v1.identity.IdentityService.CreateSessionGroup:output_type -> lobehub.v1.identity.CreateSessionGroupResponse
+	42, // 94: lobehub.v1.identity.IdentityService.UpdateSessionGroup:output_type -> lobehub.v1.identity.UpdateSessionGroupResponse
+	45, // 95: lobehub.v1.identity.IdentityService.UpdateSessionGroupOrder:output_type -> lobehub.v1.identity.UpdateSessionGroupOrderResponse
+	47, // 96: lobehub.v1.identity.IdentityService.RemoveSessionGroup:output_type -> lobehub.v1.identity.RemoveSessionGroupResponse
+	49, // 97: lobehub.v1.identity.IdentityService.DeleteAllSessionGroups:output_type -> lobehub.v1.identity.DeleteAllSessionGroupsResponse
+	51, // 98: lobehub.v1.identity.IdentityService.PublishSessionGroupToWorkspace:output_type -> lobehub.v1.identity.PublishSessionGroupToWorkspaceResponse
+	81, // [81:99] is the sub-list for method output_type
+	63, // [63:81] is the sub-list for method input_type
+	63, // [63:63] is the sub-list for extension type_name
+	63, // [63:63] is the sub-list for extension extendee
+	0,  // [0:63] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_identity_identity_proto_init() }
@@ -41,18 +3735,35 @@ func file_lobehub_v1_identity_identity_proto_init() {
 	if File_lobehub_v1_identity_identity_proto != nil {
 		return
 	}
+	file_lobehub_v1_identity_resource_permission_proto_init()
+	file_lobehub_v1_identity_identity_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[1].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[2].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[3].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[5].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[6].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[9].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[10].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[11].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[17].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[21].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[36].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_proto_msgTypes[38].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_identity_identity_proto_rawDesc), len(file_lobehub_v1_identity_identity_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   0,
+			NumEnums:      2,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_v1_identity_identity_proto_goTypes,
 		DependencyIndexes: file_lobehub_v1_identity_identity_proto_depIdxs,
+		EnumInfos:         file_lobehub_v1_identity_identity_proto_enumTypes,
+		MessageInfos:      file_lobehub_v1_identity_identity_proto_msgTypes,
 	}.Build()
 	File_lobehub_v1_identity_identity_proto = out.File
 	file_lobehub_v1_identity_identity_proto_goTypes = nil

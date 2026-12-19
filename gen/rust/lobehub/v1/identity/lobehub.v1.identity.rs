@@ -259,5 +259,572 @@ impl LegacyRole {
         }
     }
 }
+/// NullableString is a tri-state patch field: an absent message leaves the
+/// column unchanged, a present message with unset value clears the nullable
+/// column to SQL NULL, and a present value sets it (including the empty string).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableString {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// NullableBool is the tri-state boolean counterpart of NullableString.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableBool {
+    #[prost(bool, optional, tag="1")]
+    pub value: ::core::option::Option<bool>,
+}
+/// NullableInt32 is the tri-state integer counterpart of NullableString.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableInt32 {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableSessionType is the tri-state SessionType counterpart used by
+/// session updates.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableSessionType {
+    #[prost(enumeration="SessionType", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// Session mirrors one public.sessions row returned by SessionModel/SessionStore.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Session {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub slug: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="SessionType", optional, tag="7")]
+    pub r#type: ::core::option::Option<i32>,
+    #[prost(string, tag="8")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="9")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="10")]
+    pub pinned: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="11")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// SessionAgent mirrors the linked public.agents row loaded through
+/// agents_to_sessions by SessionModel/SessionStore. Nullable columns use proto3
+/// optional; JSON columns are decoded into Struct / Value (nil means SQL NULL).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SessionAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="5")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub plugins: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, tag="9")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub chat_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="11")]
+    pub few_shots: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="12")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub params: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="14")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub system_role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="16")]
+    pub tts: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="17")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="20")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="21")]
+    pub opening_message: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="22")]
+    pub opening_questions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="23")]
+    pub r#virtual: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="24")]
+    pub market_identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="25")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(bool, optional, tag="26")]
+    pub pinned: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="27")]
+    pub session_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="28")]
+    pub agency_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="29")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ResourceVisibility", tag="30")]
+    pub visibility: i32,
+    #[prost(string, optional, tag="31")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="32")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="33")]
+    pub profile: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="34")]
+    pub society_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="35")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="36")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+/// SessionGroup mirrors one public.session_groups row returned by
+/// SessionGroupModel/SessionGroupStore.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SessionGroup {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="3")]
+    pub sort: ::core::option::Option<i32>,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="SessionGroupVisibility", tag="7")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="8")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="9")]
+    pub is_deleted: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// SessionWithRelations is one SessionModel.query list entry.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SessionWithRelations {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<Session>,
+    #[prost(message, repeated, tag="2")]
+    pub agents: ::prost::alloc::vec::Vec<SessionAgent>,
+    #[prost(message, optional, tag="3")]
+    pub group: ::core::option::Option<SessionGroup>,
+}
+/// SessionDetail is the single-row result of SessionModel.findByIdOrSlug.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SessionDetail {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<Session>,
+    #[prost(message, optional, tag="2")]
+    pub agent: ::core::option::Option<SessionAgent>,
+    #[prost(message, optional, tag="3")]
+    pub group: ::core::option::Option<SessionGroup>,
+}
+/// SessionCreateFields mirrors the baseline SessionModel.create session fields.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SessionCreateFields {
+    #[prost(string, optional, tag="1")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="7")]
+    pub pinned: ::core::option::Option<bool>,
+}
+/// AgentCreateConfig mirrors the agent config fields mapped by
+/// SessionModel.create when the linked agent row is inserted. JSON payloads use
+/// Struct (objects) and Value (arbitrary JSON); absent means SQL NULL, except
+/// tags and opening_questions whose store defaults are empty arrays.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentCreateConfig {
+    #[prost(string, optional, tag="1")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub params: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub system_role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub plugins: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="11")]
+    pub opening_message: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="12")]
+    pub opening_questions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub tts: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="14")]
+    pub chat_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="15")]
+    pub few_shots: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="16")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="17")]
+    pub market_identifier: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSessionsRequest {
+    /// Baseline pagination: current defaults to 0, page_size defaults to 9999
+    /// when 0. Negative values are rejected.
+    #[prost(int32, optional, tag="1")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="2")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSessionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<SessionWithRelations>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSessionRequest {
+    /// Session id or slug. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id_or_slug: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub detail: ::core::option::Option<SessionDetail>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HasMoreThanNSessionsRequest {
+    /// Must be non-negative.
+    #[prost(int32, tag="1")]
+    pub n: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HasMoreThanNSessionsResponse {
+    #[prost(bool, tag="1")]
+    pub has_more: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateSessionRequest {
+    /// Optional id extension supported by the native store; empty generates
+    /// ssn_<12>.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional slug extension; empty generates a random two-part slug.
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    /// Required session type (`agent` or `group`).
+    #[prost(enumeration="SessionType", tag="3")]
+    pub r#type: i32,
+    #[prost(message, optional, tag="4")]
+    pub session: ::core::option::Option<SessionCreateFields>,
+    #[prost(message, optional, tag="5")]
+    pub config: ::core::option::Option<AgentCreateConfig>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<Session>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInboxSessionRequest {
+    #[prost(message, optional, tag="1")]
+    pub config: ::core::option::Option<AgentCreateConfig>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateInboxSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<Session>,
+}
+/// UpdateSessionValue mirrors the SessionStore patch: absent fields are
+/// unchanged; Nullable* wrappers distinguish explicit SQL NULL from a value.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionValue {
+    #[prost(string, optional, tag="1")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub title: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub avatar: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub background_color: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub r#type: ::core::option::Option<NullableSessionType>,
+    #[prost(message, optional, tag="7")]
+    pub group_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="8")]
+    pub client_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="9")]
+    pub pinned: ::core::option::Option<NullableBool>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionRequest {
+    /// Session id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Field patch. Must be present and contain at least one field.
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateSessionValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<Session>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSessionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSessionResponse {
+    #[prost(string, repeated, tag="1")]
+    pub orphaned_agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(int64, tag="2")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchDeleteSessionsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchDeleteSessionsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub orphaned_agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(int64, tag="2")]
+    pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllSessionsRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllSessionsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEmptySessionShellsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEmptySessionShellsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSessionGroupRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetSessionGroupResponse {
+    #[prost(message, repeated, tag="1")]
+    pub groups: ::prost::alloc::vec::Vec<SessionGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FindSessionGroupRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FindSessionGroupResponse {
+    #[prost(message, optional, tag="1")]
+    pub group: ::core::option::Option<SessionGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateSessionGroupRequest {
+    /// Non-empty display name (baseline z.string()).
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub sort: ::core::option::Option<i32>,
+    /// Unset uses the schema default public. OWNER is rejected.
+    #[prost(enumeration="SessionGroupVisibility", optional, tag="3")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateSessionGroupResponse {
+    #[prost(message, optional, tag="1")]
+    pub group: ::core::option::Option<SessionGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionGroupValue {
+    #[prost(string, optional, tag="1")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    /// Absent leaves sort unchanged; present message with unset value clears
+    /// sort to SQL NULL.
+    #[prost(message, optional, tag="2")]
+    pub sort: ::core::option::Option<NullableInt32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionGroupRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Field patch; must be present. An empty patch still refreshes updated_at,
+    /// matching SessionGroupModel.update.
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateSessionGroupValue>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionGroupResponse {
+    /// SQL affected row count (1 for a visible live row).
+    #[prost(int64, tag="1")]
+    pub updated: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SessionGroupSortItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub sort: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateSessionGroupOrderRequest {
+    #[prost(message, repeated, tag="1")]
+    pub sort_map: ::prost::alloc::vec::Vec<SessionGroupSortItem>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateSessionGroupOrderResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveSessionGroupRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveSessionGroupResponse {
+    /// SQL affected row count (1 for a visible live row).
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllSessionGroupsRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllSessionGroupsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishSessionGroupToWorkspaceRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishSessionGroupToWorkspaceResponse {
+    /// SQL affected row count (1 when a caller-private folder became public).
+    #[prost(int64, tag="1")]
+    pub updated: i64,
+}
+/// SessionType mirrors SESSION_TYPE in the baseline session schema
+/// (`agent` | `group`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SessionType {
+    Unspecified = 0,
+    Agent = 1,
+    Group = 2,
+}
+impl SessionType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SESSION_TYPE_UNSPECIFIED",
+            Self::Agent => "SESSION_TYPE_AGENT",
+            Self::Group => "SESSION_TYPE_GROUP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SESSION_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "SESSION_TYPE_AGENT" => Some(Self::Agent),
+            "SESSION_TYPE_GROUP" => Some(Self::Group),
+            _ => None,
+        }
+    }
+}
+/// SessionGroupVisibility mirrors SESSION_GROUP_VISIBILITY in the baseline
+/// schema (`private` | `public`). OWNER is a read-only legacy database value:
+/// it is accepted when mapping stored rows but rejected on create/update.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SessionGroupVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+    Owner = 3,
+}
+impl SessionGroupVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SESSION_GROUP_VISIBILITY_UNSPECIFIED",
+            Self::Private => "SESSION_GROUP_VISIBILITY_PRIVATE",
+            Self::Public => "SESSION_GROUP_VISIBILITY_PUBLIC",
+            Self::Owner => "SESSION_GROUP_VISIBILITY_OWNER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SESSION_GROUP_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "SESSION_GROUP_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "SESSION_GROUP_VISIBILITY_PUBLIC" => Some(Self::Public),
+            "SESSION_GROUP_VISIBILITY_OWNER" => Some(Self::Owner),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.identity.tonic.rs");
 // @@protoc_insertion_point(module)

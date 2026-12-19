@@ -3,15 +3,265 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { BatchDeleteSessionsRequest, BatchDeleteSessionsResponse, CreateInboxSessionRequest, CreateInboxSessionResponse, CreateSessionGroupRequest, CreateSessionGroupResponse, CreateSessionRequest, CreateSessionResponse, DeleteAllSessionGroupsRequest, DeleteAllSessionGroupsResponse, DeleteAllSessionsRequest, DeleteAllSessionsResponse, DeleteEmptySessionShellsRequest, DeleteEmptySessionShellsResponse, DeleteSessionRequest, DeleteSessionResponse, FindSessionGroupRequest, FindSessionGroupResponse, GetSessionGroupRequest, GetSessionGroupResponse, GetSessionRequest, GetSessionResponse, HasMoreThanNSessionsRequest, HasMoreThanNSessionsResponse, ListSessionsRequest, ListSessionsResponse, PublishSessionGroupToWorkspaceRequest, PublishSessionGroupToWorkspaceResponse, RemoveSessionGroupRequest, RemoveSessionGroupResponse, UpdateSessionGroupOrderRequest, UpdateSessionGroupOrderResponse, UpdateSessionGroupRequest, UpdateSessionGroupResponse, UpdateSessionRequest, UpdateSessionResponse } from "./identity_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * IdentityService is the top-level ConnectRPC contract for the identity bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * IdentityService is the top-level ConnectRPC contract for the identity
+ * bounded context. The Session / SessionGroup surface mirrors the baseline
+ * SessionModel (packages/database/src/models/session.ts) and SessionGroupModel
+ * (packages/database/src/models/sessionGroup.ts) backed by the identity
+ * SessionStore / SessionGroupStore.
+ *
+ * Every RPC derives its actor and scope exclusively from the verified
+ * kernel.ActorContext injected by the edge authn layer. Request messages never
+ * carry a caller user id or workspace id; an absent workspace on the actor
+ * selects personal mode.
+ *
+ * ResourcePermissionService remains a separate service (see
+ * resource_permission.proto) and is unchanged by these RPCs.
  *
  * @generated from service lobehub.v1.identity.IdentityService
  */
 export const IdentityService = {
   typeName: "lobehub.v1.identity.IdentityService",
   methods: {
+    /**
+     * Lists visible sessions in caller scope ordered by updated_at DESC,
+     * excluding the `inbox` slug (baseline SessionModel.query).
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.ListSessions
+     */
+    listSessions: {
+      name: "ListSessions",
+      I: ListSessionsRequest,
+      O: ListSessionsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves one visible session by id or slug together with its first live
+     * linked agent and joined session group (baseline
+     * SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.GetSession
+     */
+    getSession: {
+      name: "GetSession",
+      I: GetSessionRequest,
+      O: GetSessionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports whether more than n visible sessions exist in caller scope
+     * (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+     * baseline).
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.HasMoreThanNSessions
+     */
+    hasMoreThanNSessions: {
+      name: "HasMoreThanNSessions",
+      I: HasMoreThanNSessionsRequest,
+      O: HasMoreThanNSessionsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a session in caller scope (baseline SessionModel.create): an
+     * `agent` session also creates the linked agent and agents_to_sessions row
+     * in one transaction; a `group` session creates only the session row. A
+     * non-empty slug found in caller scope returns the existing session row.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.CreateSession
+     */
+    createSession: {
+      name: "CreateSession",
+      I: CreateSessionRequest,
+      O: CreateSessionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Ensures the caller's visible `inbox` session exists and returns it
+     * (baseline SessionModel.createInbox; unlike the baseline, an existing row
+     * is returned instead of undefined).
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.CreateInboxSession
+     */
+    createInboxSession: {
+      name: "CreateInboxSession",
+      I: CreateInboxSessionRequest,
+      O: CreateInboxSessionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update to a visible session (baseline
+     * SessionModel.update). Timestamps are not bumped implicitly. Missing or
+     * out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.UpdateSession
+     */
+    updateSession: {
+      name: "UpdateSession",
+      I: UpdateSessionRequest,
+      O: UpdateSessionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible session, removes scoped agents_to_sessions links
+     * and deletes orphaned agents inside caller scope (baseline
+     * SessionModel.delete). Missing or out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.DeleteSession
+     */
+    deleteSession: {
+      name: "DeleteSession",
+      I: DeleteSessionRequest,
+      O: DeleteSessionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes several sessions, skipping ids outside caller scope, and
+     * deletes orphaned agents inside caller scope (baseline
+     * SessionModel.batchDelete). An empty id list is a no-op; an empty result
+     * for a non-empty id list returns NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.BatchDeleteSessions
+     */
+    batchDeleteSessions: {
+      name: "BatchDeleteSessions",
+      I: BatchDeleteSessionsRequest,
+      O: BatchDeleteSessionsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes all visible sessions and caller-scope agents (baseline
+     * SessionModel.deleteAll) and returns the affected session row count.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.DeleteAllSessions
+     */
+    deleteAllSessions: {
+      name: "DeleteAllSessions",
+      I: DeleteAllSessionsRequest,
+      O: DeleteAllSessionsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes visible sessions that have no topics and no messages referencing
+     * them (baseline SessionModel.deleteEmptyShellsByIds).
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.DeleteEmptySessionShells
+     */
+    deleteEmptySessionShells: {
+      name: "DeleteEmptySessionShells",
+      I: DeleteEmptySessionShellsRequest,
+      O: DeleteEmptySessionShellsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists visible session groups in caller scope ordered by sort ASC (NULLS
+     * LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+     * the baseline procedure name `getSessionGroup`, whose response is the
+     * complete list.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.GetSessionGroup
+     */
+    getSessionGroup: {
+      name: "GetSessionGroup",
+      I: GetSessionGroupRequest,
+      O: GetSessionGroupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one visible session group by id (baseline
+     * SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+     * return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.FindSessionGroup
+     */
+    findSessionGroup: {
+      name: "FindSessionGroup",
+      I: FindSessionGroupRequest,
+      O: FindSessionGroupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a session group in caller scope (baseline
+     * SessionGroupModel.create). visibility unset uses the schema default
+     * `public`.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.CreateSessionGroup
+     */
+    createSessionGroup: {
+      name: "CreateSessionGroup",
+      I: CreateSessionGroupRequest,
+      O: CreateSessionGroupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Renames and/or reorders a visible session group (baseline
+     * SessionGroupModel.update). Ownership columns are never patchable.
+     * Missing, soft-deleted or out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.UpdateSessionGroup
+     */
+    updateSessionGroup: {
+      name: "UpdateSessionGroup",
+      I: UpdateSessionGroupRequest,
+      O: UpdateSessionGroupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Writes each entry's sort value inside caller scope in one transaction
+     * (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+     * are silently ignored, matching the baseline.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.UpdateSessionGroupOrder
+     */
+    updateSessionGroupOrder: {
+      name: "UpdateSessionGroupOrder",
+      I: UpdateSessionGroupOrderRequest,
+      O: UpdateSessionGroupOrderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible session group; foreign keys set linked
+     * sessions.group_id, agents.session_group_id and chat_groups.group_id to
+     * NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+     * out-of-scope rows return NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.RemoveSessionGroup
+     */
+    removeSessionGroup: {
+      name: "RemoveSessionGroup",
+      I: RemoveSessionGroupRequest,
+      O: RemoveSessionGroupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes all visible session groups in caller scope (baseline
+     * SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.DeleteAllSessionGroups
+     */
+    deleteAllSessionGroups: {
+      name: "DeleteAllSessionGroups",
+      I: DeleteAllSessionGroupsRequest,
+      O: DeleteAllSessionGroupsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Promotes a creator-private folder to workspace-public (baseline
+     * SessionGroupModel.publishToWorkspace). One-way; refuses with
+     * FailedPrecondition when the folder still holds a private agent or private
+     * chat group. Missing/out-of-scope rows return NotFound; an already public
+     * or non-private row returns updated=0.
+     *
+     * @generated from rpc lobehub.v1.identity.IdentityService.PublishSessionGroupToWorkspace
+     */
+    publishSessionGroupToWorkspace: {
+      name: "PublishSessionGroupToWorkspace",
+      I: PublishSessionGroupToWorkspaceRequest,
+      O: PublishSessionGroupToWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

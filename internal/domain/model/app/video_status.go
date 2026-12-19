@@ -59,7 +59,57 @@ func (v *VideoRuntime) QueryVideoStatus(
 	defer span.End()
 	setAttemptSpanAttributes(span, req.Attempt)
 
-	queried, typedErr := v.queryVideoStatus(ctx, req, span, &secrets)
+	providerID = strings.TrimSpace(providerID)
+	modelID = strings.TrimSpace(modelID)
+	info := runtimeErrorInfo{
+		provider: providerID,
+		model:    modelID,
+		secrets:  append([]string(nil), secrets...),
+	}
+	manifest, typedErr := v.validateVideoStatusRequest(req, &info)
+	if typedErr != nil {
+		recordSpanError(span, typedErr, secrets...)
+		return nil, typedErr
+	}
+	if handler, ok := v.videoOverride(manifest.ID); ok {
+		if handler.statusUnsupportedText != "" {
+			typedErr := info.err(
+				ErrorKindVideoUnsupported,
+				handler.statusUnsupportedText,
+				nil,
+			)
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		call, typedErr := v.prepareVideoOverrideCall(
+			ctx,
+			manifest,
+			modelID,
+			req.Credentials,
+			req.EncryptedKeyVaults,
+			req.ExtraHeaders,
+			req.UserID,
+			req.WorkspaceID,
+			&info,
+			&secrets,
+		)
+		if typedErr != nil {
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		if span != nil {
+			span.SetAttributes(attribute.String("protocol", string(manifest.Protocol)))
+		}
+		response, typedErr := handler.query(v, ctx, req, call, modelID, info)
+		if typedErr != nil {
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		span.SetStatus(codes.Ok, "")
+		return response, nil
+	}
+
+	queried, typedErr := v.queryCommonVideoStatus(ctx, req, span, &secrets, manifest, info)
 	if typedErr != nil {
 		recordSpanError(span, typedErr, secrets...)
 		return nil, typedErr
@@ -99,7 +149,57 @@ func (v *VideoRuntime) PollVideoStatus(
 	defer span.End()
 	setAttemptSpanAttributes(span, req.Attempt)
 
-	queried, typedErr := v.queryVideoStatus(ctx, req, span, &secrets)
+	providerID = strings.TrimSpace(providerID)
+	modelID = strings.TrimSpace(modelID)
+	info := runtimeErrorInfo{
+		provider: providerID,
+		model:    modelID,
+		secrets:  append([]string(nil), secrets...),
+	}
+	manifest, typedErr := v.validateVideoStatusRequest(req, &info)
+	if typedErr != nil {
+		recordSpanError(span, typedErr, secrets...)
+		return nil, typedErr
+	}
+	if handler, ok := v.videoOverride(manifest.ID); ok {
+		if handler.statusUnsupportedText != "" {
+			typedErr := info.err(
+				ErrorKindVideoUnsupported,
+				handler.statusUnsupportedText,
+				nil,
+			)
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		call, typedErr := v.prepareVideoOverrideCall(
+			ctx,
+			manifest,
+			modelID,
+			req.Credentials,
+			req.EncryptedKeyVaults,
+			req.ExtraHeaders,
+			req.UserID,
+			req.WorkspaceID,
+			&info,
+			&secrets,
+		)
+		if typedErr != nil {
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		if span != nil {
+			span.SetAttributes(attribute.String("protocol", string(manifest.Protocol)))
+		}
+		result, typedErr := handler.poll(v, ctx, req, call, modelID, info)
+		if typedErr != nil {
+			recordSpanError(span, typedErr, secrets...)
+			return nil, typedErr
+		}
+		span.SetStatus(codes.Ok, "")
+		return result, nil
+	}
+
+	queried, typedErr := v.queryCommonVideoStatus(ctx, req, span, &secrets, manifest, info)
 	if typedErr != nil {
 		recordSpanError(span, typedErr, secrets...)
 		return nil, typedErr
@@ -114,31 +214,36 @@ func (v *VideoRuntime) PollVideoStatus(
 	return result, nil
 }
 
-func (v *VideoRuntime) queryVideoStatus(
+func (v *VideoRuntime) validateVideoStatusRequest(
+	req QueryVideoStatusRequest,
+	info *runtimeErrorInfo,
+) (providers.Provider, *Error) {
+	providerID := strings.TrimSpace(req.Provider)
+	modelID := strings.TrimSpace(req.Model)
+	inferenceID := strings.TrimSpace(req.InferenceID)
+	if providerID == "" {
+		return providers.Provider{}, info.err(ErrorKindInvalidInput, "provider is required", nil)
+	}
+	if inferenceID == "" {
+		return providers.Provider{}, info.err(
+			ErrorKindInvalidInput,
+			"inferenceId is required",
+			nil,
+		)
+	}
+	return v.validateVideoProvider(providerID, modelID, info)
+}
+
+func (v *VideoRuntime) queryCommonVideoStatus(
 	ctx context.Context,
 	req QueryVideoStatusRequest,
 	span trace.Span,
 	secrets *[]string,
+	manifest providers.Provider,
+	info runtimeErrorInfo,
 ) (*videoStatusQueryResult, *Error) {
-	providerID := strings.TrimSpace(req.Provider)
 	modelID := strings.TrimSpace(req.Model)
 	inferenceID := strings.TrimSpace(req.InferenceID)
-	info := runtimeErrorInfo{
-		provider: providerID,
-		model:    modelID,
-		secrets:  append([]string(nil), (*secrets)...),
-	}
-	if providerID == "" {
-		return nil, info.err(ErrorKindInvalidInput, "provider is required", nil)
-	}
-	if inferenceID == "" {
-		return nil, info.err(ErrorKindInvalidInput, "inferenceId is required", nil)
-	}
-
-	manifest, typedErr := v.validateVideoProvider(providerID, modelID, &info)
-	if typedErr != nil {
-		return nil, typedErr
-	}
 
 	resolution, assembly, typedErr := v.assembleVideo(
 		ctx,

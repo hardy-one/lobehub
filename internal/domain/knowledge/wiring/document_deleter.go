@@ -1,0 +1,48 @@
+package wiring
+
+import (
+	"context"
+	"database/sql"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
+)
+
+var _ app.DocumentDeleter = (*DocumentDeleter)(nil)
+
+// DocumentDeleter adapts the scoped DocumentStore subtree delete to
+// app.DocumentDeleter.
+//
+// Like the other wiring adapters it is immutable after construction and safe
+// for concurrent use. Build one per authenticated request.
+type DocumentDeleter struct {
+	db                    *sql.DB
+	scope                 app.Actor
+	callerAgentVisibility store.CallerAgentVisibility
+}
+
+// NewDocumentDeleter builds a document deleter for actor's request scope.
+func NewDocumentDeleter(
+	db *sql.DB,
+	actor app.Actor,
+	callerAgentVisibility ...store.CallerAgentVisibility,
+) *DocumentDeleter {
+	return &DocumentDeleter{
+		db:                    db,
+		scope:                 actor,
+		callerAgentVisibility: firstCallerAgentVisibility(callerAgentVisibility),
+	}
+}
+
+// DeleteDocument hard-deletes the visible document and its visible folder
+// descendants in the caller's scope.
+func (d *DocumentDeleter) DeleteDocument(ctx context.Context, id string) (int64, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if d == nil || d.db == nil {
+		return 0, store.ErrNilDB
+	}
+	return newDocumentStore(d.db, d.scope, d.callerAgentVisibility).DeleteSubtree(ctx, id)
+}

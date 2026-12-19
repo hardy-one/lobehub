@@ -69,6 +69,21 @@ const (
 	// KnowledgeServiceCompareDocumentHistoryItemsProcedure is the fully-qualified name of the
 	// KnowledgeService's CompareDocumentHistoryItems RPC.
 	KnowledgeServiceCompareDocumentHistoryItemsProcedure = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
+	// KnowledgeServiceCreateDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// CreateDocument RPC.
+	KnowledgeServiceCreateDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
+	// KnowledgeServiceCreateDocumentsProcedure is the fully-qualified name of the KnowledgeService's
+	// CreateDocuments RPC.
+	KnowledgeServiceCreateDocumentsProcedure = "/lobehub.v1.knowledge.KnowledgeService/CreateDocuments"
+	// KnowledgeServiceUpdateDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// UpdateDocument RPC.
+	KnowledgeServiceUpdateDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/UpdateDocument"
+	// KnowledgeServiceDeleteDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// DeleteDocument RPC.
+	KnowledgeServiceDeleteDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/DeleteDocument"
+	// KnowledgeServiceDeleteDocumentsProcedure is the fully-qualified name of the KnowledgeService's
+	// DeleteDocuments RPC.
+	KnowledgeServiceDeleteDocumentsProcedure = "/lobehub.v1.knowledge.KnowledgeService/DeleteDocuments"
 )
 
 // KnowledgeServiceClient is a client for the lobehub.v1.knowledge.KnowledgeService service.
@@ -117,6 +132,33 @@ type KnowledgeServiceClient interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
+	// Creates one document through the shared write flow (baseline
+	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
+	// editorData resolution, character-limit check, knowledge-base visibility
+	// inheritance and workspace default-access seeding all run before or around
+	// the insert.
+	CreateDocument(context.Context, *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error)
+	// Creates several documents in input order using the baseline
+	// createDocuments batch semantics: every document's router-level guards run
+	// before any insert, then each document is written. The batch has no
+	// cross-document transaction, so a mid-batch write failure can leave earlier
+	// rows committed.
+	CreateDocuments(context.Context, *connect.Request[knowledge.CreateDocumentsRequest]) (*connect.Response[knowledge.CreateDocumentsResponse], error)
+	// Updates one visible document (baseline updateDocument): restricted-KB
+	// content guard, parent move/cycle guard, Markdown -> editorData resolution,
+	// character-limit check and the scoped row update all run through the
+	// production document write context.
+	UpdateDocument(context.Context, *connect.Request[knowledge.UpdateDocumentRequest]) (*connect.Response[knowledge.UpdateDocumentResponse], error)
+	// Hard-deletes one visible document and, for a folder, every visible
+	// descendant (baseline deleteDocument). In workspace scope the document must
+	// not be restricted knowledge-base content and its resource permission rows
+	// are removed after deletion.
+	DeleteDocument(context.Context, *connect.Request[knowledge.DeleteDocumentRequest]) (*connect.Response[knowledge.DeleteDocumentResponse], error)
+	// Hard-deletes several documents by id (baseline deleteDocuments). The ids
+	// are deduplicated and checked for visibility and restricted-KB access as a
+	// batch before any row is deleted; a mid-batch database failure can leave
+	// earlier deletions committed because the baseline has no batch transaction.
+	DeleteDocuments(context.Context, *connect.Request[knowledge.DeleteDocumentsRequest]) (*connect.Response[knowledge.DeleteDocumentsResponse], error)
 }
 
 // NewKnowledgeServiceClient constructs a client for the lobehub.v1.knowledge.KnowledgeService
@@ -202,6 +244,36 @@ func NewKnowledgeServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
 			connect.WithClientOptions(opts...),
 		),
+		createDocument: connect.NewClient[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceCreateDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("CreateDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		createDocuments: connect.NewClient[knowledge.CreateDocumentsRequest, knowledge.CreateDocumentsResponse](
+			httpClient,
+			baseURL+KnowledgeServiceCreateDocumentsProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("CreateDocuments")),
+			connect.WithClientOptions(opts...),
+		),
+		updateDocument: connect.NewClient[knowledge.UpdateDocumentRequest, knowledge.UpdateDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceUpdateDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("UpdateDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteDocument: connect.NewClient[knowledge.DeleteDocumentRequest, knowledge.DeleteDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceDeleteDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("DeleteDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteDocuments: connect.NewClient[knowledge.DeleteDocumentsRequest, knowledge.DeleteDocumentsResponse](
+			httpClient,
+			baseURL+KnowledgeServiceDeleteDocumentsProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("DeleteDocuments")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -219,6 +291,11 @@ type knowledgeServiceClient struct {
 	listDocumentHistory          *connect.Client[knowledge.ListDocumentHistoryRequest, knowledge.ListDocumentHistoryResponse]
 	getDocumentHistoryItem       *connect.Client[knowledge.GetDocumentHistoryItemRequest, knowledge.GetDocumentHistoryItemResponse]
 	compareDocumentHistoryItems  *connect.Client[knowledge.CompareDocumentHistoryItemsRequest, knowledge.CompareDocumentHistoryItemsResponse]
+	createDocument               *connect.Client[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse]
+	createDocuments              *connect.Client[knowledge.CreateDocumentsRequest, knowledge.CreateDocumentsResponse]
+	updateDocument               *connect.Client[knowledge.UpdateDocumentRequest, knowledge.UpdateDocumentResponse]
+	deleteDocument               *connect.Client[knowledge.DeleteDocumentRequest, knowledge.DeleteDocumentResponse]
+	deleteDocuments              *connect.Client[knowledge.DeleteDocumentsRequest, knowledge.DeleteDocumentsResponse]
 }
 
 // CreateKnowledgeBase calls lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase.
@@ -283,6 +360,31 @@ func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context
 	return c.compareDocumentHistoryItems.CallUnary(ctx, req)
 }
 
+// CreateDocument calls lobehub.v1.knowledge.KnowledgeService.CreateDocument.
+func (c *knowledgeServiceClient) CreateDocument(ctx context.Context, req *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error) {
+	return c.createDocument.CallUnary(ctx, req)
+}
+
+// CreateDocuments calls lobehub.v1.knowledge.KnowledgeService.CreateDocuments.
+func (c *knowledgeServiceClient) CreateDocuments(ctx context.Context, req *connect.Request[knowledge.CreateDocumentsRequest]) (*connect.Response[knowledge.CreateDocumentsResponse], error) {
+	return c.createDocuments.CallUnary(ctx, req)
+}
+
+// UpdateDocument calls lobehub.v1.knowledge.KnowledgeService.UpdateDocument.
+func (c *knowledgeServiceClient) UpdateDocument(ctx context.Context, req *connect.Request[knowledge.UpdateDocumentRequest]) (*connect.Response[knowledge.UpdateDocumentResponse], error) {
+	return c.updateDocument.CallUnary(ctx, req)
+}
+
+// DeleteDocument calls lobehub.v1.knowledge.KnowledgeService.DeleteDocument.
+func (c *knowledgeServiceClient) DeleteDocument(ctx context.Context, req *connect.Request[knowledge.DeleteDocumentRequest]) (*connect.Response[knowledge.DeleteDocumentResponse], error) {
+	return c.deleteDocument.CallUnary(ctx, req)
+}
+
+// DeleteDocuments calls lobehub.v1.knowledge.KnowledgeService.DeleteDocuments.
+func (c *knowledgeServiceClient) DeleteDocuments(ctx context.Context, req *connect.Request[knowledge.DeleteDocumentsRequest]) (*connect.Response[knowledge.DeleteDocumentsResponse], error) {
+	return c.deleteDocuments.CallUnary(ctx, req)
+}
+
 // KnowledgeServiceHandler is an implementation of the lobehub.v1.knowledge.KnowledgeService
 // service.
 type KnowledgeServiceHandler interface {
@@ -330,6 +432,33 @@ type KnowledgeServiceHandler interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
+	// Creates one document through the shared write flow (baseline
+	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
+	// editorData resolution, character-limit check, knowledge-base visibility
+	// inheritance and workspace default-access seeding all run before or around
+	// the insert.
+	CreateDocument(context.Context, *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error)
+	// Creates several documents in input order using the baseline
+	// createDocuments batch semantics: every document's router-level guards run
+	// before any insert, then each document is written. The batch has no
+	// cross-document transaction, so a mid-batch write failure can leave earlier
+	// rows committed.
+	CreateDocuments(context.Context, *connect.Request[knowledge.CreateDocumentsRequest]) (*connect.Response[knowledge.CreateDocumentsResponse], error)
+	// Updates one visible document (baseline updateDocument): restricted-KB
+	// content guard, parent move/cycle guard, Markdown -> editorData resolution,
+	// character-limit check and the scoped row update all run through the
+	// production document write context.
+	UpdateDocument(context.Context, *connect.Request[knowledge.UpdateDocumentRequest]) (*connect.Response[knowledge.UpdateDocumentResponse], error)
+	// Hard-deletes one visible document and, for a folder, every visible
+	// descendant (baseline deleteDocument). In workspace scope the document must
+	// not be restricted knowledge-base content and its resource permission rows
+	// are removed after deletion.
+	DeleteDocument(context.Context, *connect.Request[knowledge.DeleteDocumentRequest]) (*connect.Response[knowledge.DeleteDocumentResponse], error)
+	// Hard-deletes several documents by id (baseline deleteDocuments). The ids
+	// are deduplicated and checked for visibility and restricted-KB access as a
+	// batch before any row is deleted; a mid-batch database failure can leave
+	// earlier deletions committed because the baseline has no batch transaction.
+	DeleteDocuments(context.Context, *connect.Request[knowledge.DeleteDocumentsRequest]) (*connect.Response[knowledge.DeleteDocumentsResponse], error)
 }
 
 // NewKnowledgeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -411,6 +540,36 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 		connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
 		connect.WithHandlerOptions(opts...),
 	)
+	knowledgeServiceCreateDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceCreateDocumentProcedure,
+		svc.CreateDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("CreateDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceCreateDocumentsHandler := connect.NewUnaryHandler(
+		KnowledgeServiceCreateDocumentsProcedure,
+		svc.CreateDocuments,
+		connect.WithSchema(knowledgeServiceMethods.ByName("CreateDocuments")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceUpdateDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceUpdateDocumentProcedure,
+		svc.UpdateDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("UpdateDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceDeleteDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceDeleteDocumentProcedure,
+		svc.DeleteDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("DeleteDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceDeleteDocumentsHandler := connect.NewUnaryHandler(
+		KnowledgeServiceDeleteDocumentsProcedure,
+		svc.DeleteDocuments,
+		connect.WithSchema(knowledgeServiceMethods.ByName("DeleteDocuments")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.knowledge.KnowledgeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KnowledgeServiceCreateKnowledgeBaseProcedure:
@@ -437,6 +596,16 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 			knowledgeServiceGetDocumentHistoryItemHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCompareDocumentHistoryItemsProcedure:
 			knowledgeServiceCompareDocumentHistoryItemsHandler.ServeHTTP(w, r)
+		case KnowledgeServiceCreateDocumentProcedure:
+			knowledgeServiceCreateDocumentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceCreateDocumentsProcedure:
+			knowledgeServiceCreateDocumentsHandler.ServeHTTP(w, r)
+		case KnowledgeServiceUpdateDocumentProcedure:
+			knowledgeServiceUpdateDocumentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceDeleteDocumentProcedure:
+			knowledgeServiceDeleteDocumentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceDeleteDocumentsProcedure:
+			knowledgeServiceDeleteDocumentsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -492,4 +661,24 @@ func (UnimplementedKnowledgeServiceHandler) GetDocumentHistoryItem(context.Conte
 
 func (UnimplementedKnowledgeServiceHandler) CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) CreateDocument(context.Context, *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CreateDocument is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) CreateDocuments(context.Context, *connect.Request[knowledge.CreateDocumentsRequest]) (*connect.Response[knowledge.CreateDocumentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CreateDocuments is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) UpdateDocument(context.Context, *connect.Request[knowledge.UpdateDocumentRequest]) (*connect.Response[knowledge.UpdateDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.UpdateDocument is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) DeleteDocument(context.Context, *connect.Request[knowledge.DeleteDocumentRequest]) (*connect.Response[knowledge.DeleteDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.DeleteDocument is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) DeleteDocuments(context.Context, *connect.Request[knowledge.DeleteDocumentsRequest]) (*connect.Response[knowledge.DeleteDocumentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.DeleteDocuments is not implemented"))
 }

@@ -10,7 +10,9 @@ import (
 
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
 	knowledgev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge/knowledgev1connect"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -56,6 +58,7 @@ type KnowledgeBaseHandler struct {
 	newStore         knowledgeBaseStoreFactory
 	newDocumentStore documentStoreFactory
 	newHistoryStore  documentHistoryStoreFactory
+	newWriteContext  func(app.Actor) *app.DocumentWriteContext
 	now              func() time.Time
 }
 
@@ -73,6 +76,9 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 		},
 		newHistoryStore: func(db *sql.DB, opts store.DocumentHistoryStoreOptions) documentHistoryStore {
 			return store.NewDocumentHistoryStore(db, opts)
+		},
+		newWriteContext: func(actor app.Actor) *app.DocumentWriteContext {
+			return wiring.NewDocumentWriteContext(db, actor)
 		},
 		now: time.Now,
 	}

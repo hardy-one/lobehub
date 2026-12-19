@@ -18,7 +18,15 @@ import (
 type DocumentLookup interface {
 	FindByID(ctx context.Context, id string) (*DocumentRecord, error)
 	FindBySlug(ctx context.Context, slug string) (*DocumentRecord, error)
+	FindByIDs(ctx context.Context, ids []string) ([]*DocumentRecord, error)
 	IsAncestorOf(ctx context.Context, ancestorID, nodeID string) (bool, error)
+}
+
+// DocumentDeleter hard-deletes a visible document and its visible folder
+// descendants, returning the number of document rows removed. It mirrors the
+// document cascade inside DocumentService.deleteDocument.
+type DocumentDeleter interface {
+	DeleteDocument(ctx context.Context, id string) (int64, error)
 }
 
 // DocumentWriter is the document creation port replacing
@@ -87,6 +95,18 @@ type SetAccessLevelParams struct {
 // It stores the workspace-wide default access level for a public resource.
 type ResourcePermissionWriter interface {
 	SetAccessLevel(ctx context.Context, params SetAccessLevelParams) error
+}
+
+// ResourcePermissionRemover replaces ResourcePermissionModel.removeAll for
+// deleted documents. It removes every workspace-scoped permission row (the
+// general access row and collaborator grants) for each resource id.
+type ResourcePermissionRemover interface {
+	RemoveAllResourcePermissions(
+		ctx context.Context,
+		workspaceID string,
+		resourceType ResourceType,
+		resourceIDs []string,
+	) error
 }
 
 // WorkspaceUsersPermissionsParams mirrors
@@ -171,6 +191,8 @@ type DocumentWriteContext struct {
 	// RoomWriter performs the update through the live room / row writer
 	// (updateDocumentThroughRoom).
 	RoomWriter RoomWriter
+	// DocumentDeleter hard-deletes visible documents and folder descendants.
+	DocumentDeleter DocumentDeleter
 
 	// KnowledgeBaseAccess checks browsability and restricted-KB content.
 	KnowledgeBaseAccess KnowledgeBaseAccess
@@ -180,6 +202,9 @@ type DocumentWriteContext struct {
 	// ResourcePermissions writes the default access level for public documents
 	// (ResourcePermissionModel.setAccessLevel).
 	ResourcePermissions ResourcePermissionWriter
+	// ResourcePermissionRemove clears permission rows for deleted documents
+	// (ResourcePermissionModel.removeAll).
+	ResourcePermissionRemove ResourcePermissionRemover
 	// WorkspacePermissions reads effective permission codes for mention
 	// recipients (RbacModel.getWorkspaceUsersPermissions).
 	WorkspacePermissions WorkspacePermissionsReader

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
+import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateDocumentRequest, CreateDocumentResponse, CreateDocumentsRequest, CreateDocumentsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteDocumentRequest, DeleteDocumentResponse, DeleteDocumentsRequest, DeleteDocumentsResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateDocumentRequest, UpdateDocumentResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -170,6 +170,78 @@ export const KnowledgeService = {
       name: "CompareDocumentHistoryItems",
       I: CompareDocumentHistoryItemsRequest,
       O: CompareDocumentHistoryItemsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one document through the shared write flow (baseline
+     * createDocument): slug parent resolution, parent/KB guards, Markdown ->
+     * editorData resolution, character-limit check, knowledge-base visibility
+     * inheritance and workspace default-access seeding all run before or around
+     * the insert.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.CreateDocument
+     */
+    createDocument: {
+      name: "CreateDocument",
+      I: CreateDocumentRequest,
+      O: CreateDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates several documents in input order using the baseline
+     * createDocuments batch semantics: every document's router-level guards run
+     * before any insert, then each document is written. The batch has no
+     * cross-document transaction, so a mid-batch write failure can leave earlier
+     * rows committed.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.CreateDocuments
+     */
+    createDocuments: {
+      name: "CreateDocuments",
+      I: CreateDocumentsRequest,
+      O: CreateDocumentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates one visible document (baseline updateDocument): restricted-KB
+     * content guard, parent move/cycle guard, Markdown -> editorData resolution,
+     * character-limit check and the scoped row update all run through the
+     * production document write context.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.UpdateDocument
+     */
+    updateDocument: {
+      name: "UpdateDocument",
+      I: UpdateDocumentRequest,
+      O: UpdateDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible document and, for a folder, every visible
+     * descendant (baseline deleteDocument). In workspace scope the document must
+     * not be restricted knowledge-base content and its resource permission rows
+     * are removed after deletion.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.DeleteDocument
+     */
+    deleteDocument: {
+      name: "DeleteDocument",
+      I: DeleteDocumentRequest,
+      O: DeleteDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes several documents by id (baseline deleteDocuments). The ids
+     * are deduplicated and checked for visibility and restricted-KB access as a
+     * batch before any row is deleted; a mid-batch database failure can leave
+     * earlier deletions committed because the baseline has no batch transaction.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.DeleteDocuments
+     */
+    deleteDocuments: {
+      name: "DeleteDocuments",
+      I: DeleteDocumentsRequest,
+      O: DeleteDocumentsResponse,
       kind: MethodKind.Unary,
     },
   }

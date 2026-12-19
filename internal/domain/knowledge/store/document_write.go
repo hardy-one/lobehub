@@ -427,6 +427,65 @@ func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error) {
 	return affected, nil
 }
 
+// DeleteSubtree hard-deletes the visible document with id together with its
+// visible folder descendants and returns the number of affected rows.
+//
+// It mirrors the baseline DocumentService.deleteDocument folder cascade: the
+// root must be visible in the caller's ordinary readScope (ownership,
+// visibility, is_deleted and agent-share provenance, exactly like Delete);
+// when the node is a `custom/folder`, its direct children matching the
+// caller's workspace/owner visibility and not trashed are deleted, and each
+// deleted child that is itself a folder recurses the same way. Children of a
+// non-folder document are not deleted (the baseline only recurses folders);
+// the parent_id foreign key detaches them. The recursive child walk follows
+// the baseline child query, which filters ownership/visibility and is_deleted
+// only.
+//
+// Rows outside scope, another workspace member's private rows and rows that
+// are already trashed are left untouched. Cycles are tolerated because UNION
+// deduplicates visited ids. An empty id deletes nothing.
+func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, error) {
+	if s == nil || s.db == nil {
+		return 0, ErrNilDB
+	}
+	if id == "" {
+		return 0, nil
+	}
+
+	firstScope, firstArgs := s.readScopePredicate(2)
+	secondScope, secondArgs := s.ownershipPredicate(2 + len(firstArgs))
+	args := make([]any, 0, 1+len(firstArgs)+len(secondArgs))
+	args = append(args, id)
+	args = append(args, firstArgs...)
+	args = append(args, secondArgs...)
+
+	query := fmt.Sprintf(`WITH RECURSIVE subtree AS (
+		SELECT documents.id, documents.file_type
+		FROM documents
+		WHERE documents.id = $1
+			AND (%s)
+		UNION
+		SELECT documents.id, documents.file_type
+		FROM documents
+		JOIN subtree ON documents.parent_id = subtree.id
+		WHERE subtree.file_type = '%s'
+			AND (%s)
+	)
+	DELETE FROM documents WHERE id IN (SELECT id FROM subtree)`,
+		firstScope, DocumentFolderFileType, secondScope,
+	)
+
+	result, err := s.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, mapWriteError("delete document subtree", ctx, err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return 0, mapWriteError("delete document subtree", ctx, err)
+	}
+	return affected, nil
+}
+
 // DeleteAll hard-deletes every live document in the caller's readScope and
 // returns the number of affected rows. Rows outside the scope and rows that
 // are already trashed are left untouched, matching DocumentModel.deleteAll.

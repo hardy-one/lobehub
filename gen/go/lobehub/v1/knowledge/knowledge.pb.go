@@ -2150,6 +2150,791 @@ func (x *CompareDocumentHistoryItemsResponse) GetTo() *DocumentHistoryItem {
 	return nil
 }
 
+// CreateDocumentRequest mirrors the baseline tRPC createDocument input.
+// Identity is never carried in the request.
+type CreateDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Markdown or HTML body. UTF-16 length is capped at 10,000,000 code units,
+	// matching DOCUMENT_CONTENT_MAX_LENGTH.
+	Content *string `protobuf:"bytes,1,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	// Serialized Lexical editor JSON. UTF-16 length is capped at 50,000,000
+	// code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+	EditorData *string `protobuf:"bytes,2,opt,name=editor_data,json=editorData,proto3,oneof" json:"editor_data,omitempty"`
+	// Defaults to custom/document in the write flow.
+	FileType *string `protobuf:"bytes,3,opt,name=file_type,json=fileType,proto3,oneof" json:"file_type,omitempty"`
+	// Knowledge base to create the document in. In workspace scope the caller
+	// must be able to browse it.
+	KnowledgeBaseId *string `protobuf:"bytes,4,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3,oneof" json:"knowledge_base_id,omitempty"`
+	// Arbitrary metadata object. agentShare provenance is stripped before write.
+	Metadata *structpb.Struct `protobuf:"bytes,5,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	// Parent folder id or slug.
+	ParentId *string `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	Slug     *string `protobuf:"bytes,7,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	// Required by the baseline schema. Proto3 cannot distinguish an omitted
+	// scalar from an empty string, so only the value is carried.
+	Title string `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`
+	// Workspace-only knob; omitted lets the write flow default/inherit it.
+	Visibility *DocumentVisibility `protobuf:"varint,9,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.DocumentVisibility,oneof" json:"visibility,omitempty"`
+	// Accepted for baseline input parity. Work registration is outside this API
+	// and is not performed.
+	OperationId   *string `protobuf:"bytes,10,opt,name=operation_id,json=operationId,proto3,oneof" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateDocumentRequest) Reset() {
+	*x = CreateDocumentRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDocumentRequest) ProtoMessage() {}
+
+func (x *CreateDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDocumentRequest.ProtoReflect.Descriptor instead.
+func (*CreateDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *CreateDocumentRequest) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetEditorData() string {
+	if x != nil && x.EditorData != nil {
+		return *x.EditorData
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetFileType() string {
+	if x != nil && x.FileType != nil {
+		return *x.FileType
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetKnowledgeBaseId() string {
+	if x != nil && x.KnowledgeBaseId != nil {
+		return *x.KnowledgeBaseId
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *CreateDocumentRequest) GetParentId() string {
+	if x != nil && x.ParentId != nil {
+		return *x.ParentId
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreateDocumentRequest) GetVisibility() DocumentVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return DocumentVisibility_DOCUMENT_VISIBILITY_UNSPECIFIED
+}
+
+func (x *CreateDocumentRequest) GetOperationId() string {
+	if x != nil && x.OperationId != nil {
+		return *x.OperationId
+	}
+	return ""
+}
+
+type CreateDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The complete created documents row.
+	Document      *Document `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateDocumentResponse) Reset() {
+	*x = CreateDocumentResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDocumentResponse) ProtoMessage() {}
+
+func (x *CreateDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDocumentResponse.ProtoReflect.Descriptor instead.
+func (*CreateDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CreateDocumentResponse) GetDocument() *Document {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+// CreateDocumentInput mirrors one element of the baseline createDocuments
+// input array (the createDocument input without operationId).
+type CreateDocumentInput struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Content         *string                `protobuf:"bytes,1,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	EditorData      *string                `protobuf:"bytes,2,opt,name=editor_data,json=editorData,proto3,oneof" json:"editor_data,omitempty"`
+	FileType        *string                `protobuf:"bytes,3,opt,name=file_type,json=fileType,proto3,oneof" json:"file_type,omitempty"`
+	KnowledgeBaseId *string                `protobuf:"bytes,4,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3,oneof" json:"knowledge_base_id,omitempty"`
+	Metadata        *structpb.Struct       `protobuf:"bytes,5,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	ParentId        *string                `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	Slug            *string                `protobuf:"bytes,7,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title           string                 `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`
+	Visibility      *DocumentVisibility    `protobuf:"varint,9,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.DocumentVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CreateDocumentInput) Reset() {
+	*x = CreateDocumentInput{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDocumentInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDocumentInput) ProtoMessage() {}
+
+func (x *CreateDocumentInput) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDocumentInput.ProtoReflect.Descriptor instead.
+func (*CreateDocumentInput) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CreateDocumentInput) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetEditorData() string {
+	if x != nil && x.EditorData != nil {
+		return *x.EditorData
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetFileType() string {
+	if x != nil && x.FileType != nil {
+		return *x.FileType
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetKnowledgeBaseId() string {
+	if x != nil && x.KnowledgeBaseId != nil {
+		return *x.KnowledgeBaseId
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *CreateDocumentInput) GetParentId() string {
+	if x != nil && x.ParentId != nil {
+		return *x.ParentId
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreateDocumentInput) GetVisibility() DocumentVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return DocumentVisibility_DOCUMENT_VISIBILITY_UNSPECIFIED
+}
+
+type CreateDocumentsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Documents to create in input order. An empty list returns an empty list.
+	Documents     []*CreateDocumentInput `protobuf:"bytes,1,rep,name=documents,proto3" json:"documents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateDocumentsRequest) Reset() {
+	*x = CreateDocumentsRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDocumentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDocumentsRequest) ProtoMessage() {}
+
+func (x *CreateDocumentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDocumentsRequest.ProtoReflect.Descriptor instead.
+func (*CreateDocumentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CreateDocumentsRequest) GetDocuments() []*CreateDocumentInput {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+type CreateDocumentsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Created documents in the same order as the request.
+	Documents     []*Document `protobuf:"bytes,1,rep,name=documents,proto3" json:"documents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateDocumentsResponse) Reset() {
+	*x = CreateDocumentsResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateDocumentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateDocumentsResponse) ProtoMessage() {}
+
+func (x *CreateDocumentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateDocumentsResponse.ProtoReflect.Descriptor instead.
+func (*CreateDocumentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *CreateDocumentsResponse) GetDocuments() []*Document {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+// UpdateDocumentRequest mirrors the baseline tRPC updateDocument input
+// (updateDocumentInputSchema).
+type UpdateDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Document id. Never carries user/workspace identity.
+	Id                  string  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	BreakAutosaveWindow *bool   `protobuf:"varint,2,opt,name=break_autosave_window,json=breakAutosaveWindow,proto3,oneof" json:"break_autosave_window,omitempty"`
+	Content             *string `protobuf:"bytes,3,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	EditorData          *string `protobuf:"bytes,4,opt,name=editor_data,json=editorData,proto3,oneof" json:"editor_data,omitempty"`
+	// Optimistic-concurrency predicate; a mismatch returns Aborted.
+	ExpectedUpdatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expected_updated_at,json=expectedUpdatedAt,proto3,oneof" json:"expected_updated_at,omitempty"`
+	FileType          *string                `protobuf:"bytes,6,opt,name=file_type,json=fileType,proto3,oneof" json:"file_type,omitempty"`
+	LockOwnerId       *string                `protobuf:"bytes,7,opt,name=lock_owner_id,json=lockOwnerId,proto3,oneof" json:"lock_owner_id,omitempty"`
+	Metadata          *structpb.Struct       `protobuf:"bytes,8,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	// Tri-state parent: absent leaves the parent untouched; a present empty
+	// string detaches the document (SQL NULL, the baseline parentId: null);
+	// a present non-empty value moves it under that document id.
+	ParentId             *string                    `protobuf:"bytes,9,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	RestoreFromHistoryId *string                    `protobuf:"bytes,10,opt,name=restore_from_history_id,json=restoreFromHistoryId,proto3,oneof" json:"restore_from_history_id,omitempty"`
+	SaveSource           *DocumentHistorySaveSource `protobuf:"varint,11,opt,name=save_source,json=saveSource,proto3,enum=lobehub.v1.knowledge.DocumentHistorySaveSource,oneof" json:"save_source,omitempty"`
+	Title                *string                    `protobuf:"bytes,12,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	// Accepted for baseline input parity. Work registration is outside this API
+	// and is not performed.
+	OperationId   *string `protobuf:"bytes,13,opt,name=operation_id,json=operationId,proto3,oneof" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateDocumentRequest) Reset() {
+	*x = UpdateDocumentRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateDocumentRequest) ProtoMessage() {}
+
+func (x *UpdateDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateDocumentRequest.ProtoReflect.Descriptor instead.
+func (*UpdateDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *UpdateDocumentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetBreakAutosaveWindow() bool {
+	if x != nil && x.BreakAutosaveWindow != nil {
+		return *x.BreakAutosaveWindow
+	}
+	return false
+}
+
+func (x *UpdateDocumentRequest) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetEditorData() string {
+	if x != nil && x.EditorData != nil {
+		return *x.EditorData
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetExpectedUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpectedUpdatedAt
+	}
+	return nil
+}
+
+func (x *UpdateDocumentRequest) GetFileType() string {
+	if x != nil && x.FileType != nil {
+		return *x.FileType
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetLockOwnerId() string {
+	if x != nil && x.LockOwnerId != nil {
+		return *x.LockOwnerId
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *UpdateDocumentRequest) GetParentId() string {
+	if x != nil && x.ParentId != nil {
+		return *x.ParentId
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetRestoreFromHistoryId() string {
+	if x != nil && x.RestoreFromHistoryId != nil {
+		return *x.RestoreFromHistoryId
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetSaveSource() DocumentHistorySaveSource {
+	if x != nil && x.SaveSource != nil {
+		return *x.SaveSource
+	}
+	return DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED
+}
+
+func (x *UpdateDocumentRequest) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *UpdateDocumentRequest) GetOperationId() string {
+	if x != nil && x.OperationId != nil {
+		return *x.OperationId
+	}
+	return ""
+}
+
+type UpdateDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Workspace member ids newly mentioned in the saved body, when known.
+	AddedMentionUserIds []string               `protobuf:"bytes,1,rep,name=added_mention_user_ids,json=addedMentionUserIds,proto3" json:"added_mention_user_ids,omitempty"`
+	HistoryAppended     bool                   `protobuf:"varint,2,opt,name=history_appended,json=historyAppended,proto3" json:"history_appended,omitempty"`
+	Id                  string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	SavedAt             *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=saved_at,json=savedAt,proto3,oneof" json:"saved_at,omitempty"`
+	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpdateDocumentResponse) Reset() {
+	*x = UpdateDocumentResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateDocumentResponse) ProtoMessage() {}
+
+func (x *UpdateDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateDocumentResponse.ProtoReflect.Descriptor instead.
+func (*UpdateDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *UpdateDocumentResponse) GetAddedMentionUserIds() []string {
+	if x != nil {
+		return x.AddedMentionUserIds
+	}
+	return nil
+}
+
+func (x *UpdateDocumentResponse) GetHistoryAppended() bool {
+	if x != nil {
+		return x.HistoryAppended
+	}
+	return false
+}
+
+func (x *UpdateDocumentResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateDocumentResponse) GetSavedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SavedAt
+	}
+	return nil
+}
+
+func (x *UpdateDocumentResponse) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type DeleteDocumentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Document id. Never carries user/workspace identity.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteDocumentRequest) Reset() {
+	*x = DeleteDocumentRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteDocumentRequest) ProtoMessage() {}
+
+func (x *DeleteDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteDocumentRequest.ProtoReflect.Descriptor instead.
+func (*DeleteDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *DeleteDocumentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteDocumentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Number of documents rows hard-deleted, including visible descendants
+	// removed by the baseline folder cascade.
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteDocumentResponse) Reset() {
+	*x = DeleteDocumentResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteDocumentResponse) ProtoMessage() {}
+
+func (x *DeleteDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteDocumentResponse.ProtoReflect.Descriptor instead.
+func (*DeleteDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *DeleteDocumentResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteDocumentsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Document ids. Duplicates are deduplicated by the server.
+	Ids           []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteDocumentsRequest) Reset() {
+	*x = DeleteDocumentsRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteDocumentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteDocumentsRequest) ProtoMessage() {}
+
+func (x *DeleteDocumentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteDocumentsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteDocumentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DeleteDocumentsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type DeleteDocumentsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Number of documents rows hard-deleted across the requested roots,
+	// including visible descendants removed by folder cascades.
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteDocumentsResponse) Reset() {
+	*x = DeleteDocumentsResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteDocumentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteDocumentsResponse) ProtoMessage() {}
+
+func (x *DeleteDocumentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteDocumentsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteDocumentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DeleteDocumentsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
 var File_lobehub_v1_knowledge_knowledge_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
@@ -2364,7 +3149,110 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\rto_history_id\x18\x03 \x01(\tR\vtoHistoryId\"\x9f\x01\n" +
 	"#CompareDocumentHistoryItemsResponse\x12=\n" +
 	"\x04from\x18\x01 \x01(\v2).lobehub.v1.knowledge.DocumentHistoryItemR\x04from\x129\n" +
-	"\x02to\x18\x02 \x01(\v2).lobehub.v1.knowledge.DocumentHistoryItemR\x02to*\x91\x01\n" +
+	"\x02to\x18\x02 \x01(\v2).lobehub.v1.knowledge.DocumentHistoryItemR\x02to\"\xa3\x04\n" +
+	"\x15CreateDocumentRequest\x12\x1d\n" +
+	"\acontent\x18\x01 \x01(\tH\x00R\acontent\x88\x01\x01\x12$\n" +
+	"\veditor_data\x18\x02 \x01(\tH\x01R\n" +
+	"editorData\x88\x01\x01\x12 \n" +
+	"\tfile_type\x18\x03 \x01(\tH\x02R\bfileType\x88\x01\x01\x12/\n" +
+	"\x11knowledge_base_id\x18\x04 \x01(\tH\x03R\x0fknowledgeBaseId\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\x05 \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12 \n" +
+	"\tparent_id\x18\x06 \x01(\tH\x04R\bparentId\x88\x01\x01\x12\x17\n" +
+	"\x04slug\x18\a \x01(\tH\x05R\x04slug\x88\x01\x01\x12\x14\n" +
+	"\x05title\x18\b \x01(\tR\x05title\x12M\n" +
+	"\n" +
+	"visibility\x18\t \x01(\x0e2(.lobehub.v1.knowledge.DocumentVisibilityH\x06R\n" +
+	"visibility\x88\x01\x01\x12&\n" +
+	"\foperation_id\x18\n" +
+	" \x01(\tH\aR\voperationId\x88\x01\x01B\n" +
+	"\n" +
+	"\b_contentB\x0e\n" +
+	"\f_editor_dataB\f\n" +
+	"\n" +
+	"_file_typeB\x14\n" +
+	"\x12_knowledge_base_idB\f\n" +
+	"\n" +
+	"_parent_idB\a\n" +
+	"\x05_slugB\r\n" +
+	"\v_visibilityB\x0f\n" +
+	"\r_operation_id\"T\n" +
+	"\x16CreateDocumentResponse\x12:\n" +
+	"\bdocument\x18\x01 \x01(\v2\x1e.lobehub.v1.knowledge.DocumentR\bdocument\"\xe8\x03\n" +
+	"\x13CreateDocumentInput\x12\x1d\n" +
+	"\acontent\x18\x01 \x01(\tH\x00R\acontent\x88\x01\x01\x12$\n" +
+	"\veditor_data\x18\x02 \x01(\tH\x01R\n" +
+	"editorData\x88\x01\x01\x12 \n" +
+	"\tfile_type\x18\x03 \x01(\tH\x02R\bfileType\x88\x01\x01\x12/\n" +
+	"\x11knowledge_base_id\x18\x04 \x01(\tH\x03R\x0fknowledgeBaseId\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\x05 \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12 \n" +
+	"\tparent_id\x18\x06 \x01(\tH\x04R\bparentId\x88\x01\x01\x12\x17\n" +
+	"\x04slug\x18\a \x01(\tH\x05R\x04slug\x88\x01\x01\x12\x14\n" +
+	"\x05title\x18\b \x01(\tR\x05title\x12M\n" +
+	"\n" +
+	"visibility\x18\t \x01(\x0e2(.lobehub.v1.knowledge.DocumentVisibilityH\x06R\n" +
+	"visibility\x88\x01\x01B\n" +
+	"\n" +
+	"\b_contentB\x0e\n" +
+	"\f_editor_dataB\f\n" +
+	"\n" +
+	"_file_typeB\x14\n" +
+	"\x12_knowledge_base_idB\f\n" +
+	"\n" +
+	"_parent_idB\a\n" +
+	"\x05_slugB\r\n" +
+	"\v_visibility\"a\n" +
+	"\x16CreateDocumentsRequest\x12G\n" +
+	"\tdocuments\x18\x01 \x03(\v2).lobehub.v1.knowledge.CreateDocumentInputR\tdocuments\"W\n" +
+	"\x17CreateDocumentsResponse\x12<\n" +
+	"\tdocuments\x18\x01 \x03(\v2\x1e.lobehub.v1.knowledge.DocumentR\tdocuments\"\xb1\x06\n" +
+	"\x15UpdateDocumentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
+	"\x15break_autosave_window\x18\x02 \x01(\bH\x00R\x13breakAutosaveWindow\x88\x01\x01\x12\x1d\n" +
+	"\acontent\x18\x03 \x01(\tH\x01R\acontent\x88\x01\x01\x12$\n" +
+	"\veditor_data\x18\x04 \x01(\tH\x02R\n" +
+	"editorData\x88\x01\x01\x12O\n" +
+	"\x13expected_updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x11expectedUpdatedAt\x88\x01\x01\x12 \n" +
+	"\tfile_type\x18\x06 \x01(\tH\x04R\bfileType\x88\x01\x01\x12'\n" +
+	"\rlock_owner_id\x18\a \x01(\tH\x05R\vlockOwnerId\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\b \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12 \n" +
+	"\tparent_id\x18\t \x01(\tH\x06R\bparentId\x88\x01\x01\x12:\n" +
+	"\x17restore_from_history_id\x18\n" +
+	" \x01(\tH\aR\x14restoreFromHistoryId\x88\x01\x01\x12U\n" +
+	"\vsave_source\x18\v \x01(\x0e2/.lobehub.v1.knowledge.DocumentHistorySaveSourceH\bR\n" +
+	"saveSource\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\f \x01(\tH\tR\x05title\x88\x01\x01\x12&\n" +
+	"\foperation_id\x18\r \x01(\tH\n" +
+	"R\voperationId\x88\x01\x01B\x18\n" +
+	"\x16_break_autosave_windowB\n" +
+	"\n" +
+	"\b_contentB\x0e\n" +
+	"\f_editor_dataB\x16\n" +
+	"\x14_expected_updated_atB\f\n" +
+	"\n" +
+	"_file_typeB\x10\n" +
+	"\x0e_lock_owner_idB\f\n" +
+	"\n" +
+	"_parent_idB\x1a\n" +
+	"\x18_restore_from_history_idB\x0e\n" +
+	"\f_save_sourceB\b\n" +
+	"\x06_titleB\x0f\n" +
+	"\r_operation_id\"\x8c\x02\n" +
+	"\x16UpdateDocumentResponse\x123\n" +
+	"\x16added_mention_user_ids\x18\x01 \x03(\tR\x13addedMentionUserIds\x12)\n" +
+	"\x10history_appended\x18\x02 \x01(\bR\x0fhistoryAppended\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\x12:\n" +
+	"\bsaved_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\asavedAt\x88\x01\x01\x129\n" +
+	"\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\v\n" +
+	"\t_saved_at\"'\n" +
+	"\x15DeleteDocumentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"2\n" +
+	"\x16DeleteDocumentResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"*\n" +
+	"\x16DeleteDocumentsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"3\n" +
+	"\x17DeleteDocumentsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted*\x91\x01\n" +
 	"\x17KnowledgeBaseVisibility\x12)\n" +
 	"%KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED\x10\x00\x12%\n" +
 	"!KNOWLEDGE_BASE_VISIBILITY_PRIVATE\x10\x01\x12$\n" +
@@ -2379,7 +3267,7 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"#DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL\x10\x02\x12(\n" +
 	"$DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE\x10\x03\x12'\n" +
 	"#DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM\x10\x04\x12)\n" +
-	"%DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL\x10\x052\x97\f\n" +
+	"%DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL\x10\x052\xbe\x10\n" +
 	"\x10KnowledgeService\x12z\n" +
 	"\x13CreateKnowledgeBase\x120.lobehub.v1.knowledge.CreateKnowledgeBaseRequest\x1a1.lobehub.v1.knowledge.CreateKnowledgeBaseResponse\x12q\n" +
 	"\x10GetKnowledgeBase\x12-.lobehub.v1.knowledge.GetKnowledgeBaseRequest\x1a..lobehub.v1.knowledge.GetKnowledgeBaseResponse\x12w\n" +
@@ -2392,7 +3280,12 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\vGetDocument\x12(.lobehub.v1.knowledge.GetDocumentRequest\x1a).lobehub.v1.knowledge.GetDocumentResponse\x12z\n" +
 	"\x13ListDocumentHistory\x120.lobehub.v1.knowledge.ListDocumentHistoryRequest\x1a1.lobehub.v1.knowledge.ListDocumentHistoryResponse\x12\x83\x01\n" +
 	"\x16GetDocumentHistoryItem\x123.lobehub.v1.knowledge.GetDocumentHistoryItemRequest\x1a4.lobehub.v1.knowledge.GetDocumentHistoryItemResponse\x12\x92\x01\n" +
-	"\x1bCompareDocumentHistoryItems\x128.lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest\x1a9.lobehub.v1.knowledge.CompareDocumentHistoryItemsResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1b\x06proto3"
+	"\x1bCompareDocumentHistoryItems\x128.lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest\x1a9.lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse\x12k\n" +
+	"\x0eCreateDocument\x12+.lobehub.v1.knowledge.CreateDocumentRequest\x1a,.lobehub.v1.knowledge.CreateDocumentResponse\x12n\n" +
+	"\x0fCreateDocuments\x12,.lobehub.v1.knowledge.CreateDocumentsRequest\x1a-.lobehub.v1.knowledge.CreateDocumentsResponse\x12k\n" +
+	"\x0eUpdateDocument\x12+.lobehub.v1.knowledge.UpdateDocumentRequest\x1a,.lobehub.v1.knowledge.UpdateDocumentResponse\x12k\n" +
+	"\x0eDeleteDocument\x12+.lobehub.v1.knowledge.DeleteDocumentRequest\x1a,.lobehub.v1.knowledge.DeleteDocumentResponse\x12n\n" +
+	"\x0fDeleteDocuments\x12,.lobehub.v1.knowledge.DeleteDocumentsRequest\x1a-.lobehub.v1.knowledge.DeleteDocumentsResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1b\x06proto3"
 
 var (
 	file_lobehub_v1_knowledge_knowledge_proto_rawDescOnce sync.Once
@@ -2407,7 +3300,7 @@ func file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_knowledge_knowledge_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_lobehub_v1_knowledge_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_lobehub_v1_knowledge_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_lobehub_v1_knowledge_knowledge_proto_goTypes = []any{
 	(KnowledgeBaseVisibility)(0),                 // 0: lobehub.v1.knowledge.KnowledgeBaseVisibility
 	(DocumentVisibility)(0),                      // 1: lobehub.v1.knowledge.DocumentVisibility
@@ -2442,9 +3335,20 @@ var file_lobehub_v1_knowledge_knowledge_proto_goTypes = []any{
 	(*GetDocumentHistoryItemResponse)(nil),       // 30: lobehub.v1.knowledge.GetDocumentHistoryItemResponse
 	(*CompareDocumentHistoryItemsRequest)(nil),   // 31: lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
 	(*CompareDocumentHistoryItemsResponse)(nil),  // 32: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
-	(*structpb.Struct)(nil),                      // 33: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                // 34: google.protobuf.Timestamp
-	(*structpb.ListValue)(nil),                   // 35: google.protobuf.ListValue
+	(*CreateDocumentRequest)(nil),                // 33: lobehub.v1.knowledge.CreateDocumentRequest
+	(*CreateDocumentResponse)(nil),               // 34: lobehub.v1.knowledge.CreateDocumentResponse
+	(*CreateDocumentInput)(nil),                  // 35: lobehub.v1.knowledge.CreateDocumentInput
+	(*CreateDocumentsRequest)(nil),               // 36: lobehub.v1.knowledge.CreateDocumentsRequest
+	(*CreateDocumentsResponse)(nil),              // 37: lobehub.v1.knowledge.CreateDocumentsResponse
+	(*UpdateDocumentRequest)(nil),                // 38: lobehub.v1.knowledge.UpdateDocumentRequest
+	(*UpdateDocumentResponse)(nil),               // 39: lobehub.v1.knowledge.UpdateDocumentResponse
+	(*DeleteDocumentRequest)(nil),                // 40: lobehub.v1.knowledge.DeleteDocumentRequest
+	(*DeleteDocumentResponse)(nil),               // 41: lobehub.v1.knowledge.DeleteDocumentResponse
+	(*DeleteDocumentsRequest)(nil),               // 42: lobehub.v1.knowledge.DeleteDocumentsRequest
+	(*DeleteDocumentsResponse)(nil),              // 43: lobehub.v1.knowledge.DeleteDocumentsResponse
+	(*structpb.Struct)(nil),                      // 44: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                // 45: google.protobuf.Timestamp
+	(*structpb.ListValue)(nil),                   // 46: google.protobuf.ListValue
 }
 var file_lobehub_v1_knowledge_knowledge_proto_depIdxs = []int32{
 	0,  // 0: lobehub.v1.knowledge.CreateKnowledgeBaseRequest.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
@@ -2453,62 +3357,84 @@ var file_lobehub_v1_knowledge_knowledge_proto_depIdxs = []int32{
 	20, // 3: lobehub.v1.knowledge.ListKnowledgeBasesResponse.knowledge_bases:type_name -> lobehub.v1.knowledge.KnowledgeBase
 	9,  // 4: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest.value:type_name -> lobehub.v1.knowledge.UpdateKnowledgeBaseValue
 	21, // 5: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse.files:type_name -> lobehub.v1.knowledge.KnowledgeBaseFile
-	33, // 6: lobehub.v1.knowledge.KnowledgeBase.settings:type_name -> google.protobuf.Struct
+	44, // 6: lobehub.v1.knowledge.KnowledgeBase.settings:type_name -> google.protobuf.Struct
 	0,  // 7: lobehub.v1.knowledge.KnowledgeBase.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
-	34, // 8: lobehub.v1.knowledge.KnowledgeBase.deleted_at:type_name -> google.protobuf.Timestamp
-	34, // 9: lobehub.v1.knowledge.KnowledgeBase.accessed_at:type_name -> google.protobuf.Timestamp
-	34, // 10: lobehub.v1.knowledge.KnowledgeBase.created_at:type_name -> google.protobuf.Timestamp
-	34, // 11: lobehub.v1.knowledge.KnowledgeBase.updated_at:type_name -> google.protobuf.Timestamp
-	34, // 12: lobehub.v1.knowledge.KnowledgeBaseFile.created_at:type_name -> google.protobuf.Timestamp
+	45, // 8: lobehub.v1.knowledge.KnowledgeBase.deleted_at:type_name -> google.protobuf.Timestamp
+	45, // 9: lobehub.v1.knowledge.KnowledgeBase.accessed_at:type_name -> google.protobuf.Timestamp
+	45, // 10: lobehub.v1.knowledge.KnowledgeBase.created_at:type_name -> google.protobuf.Timestamp
+	45, // 11: lobehub.v1.knowledge.KnowledgeBase.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 12: lobehub.v1.knowledge.KnowledgeBaseFile.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 13: lobehub.v1.knowledge.Document.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
-	33, // 14: lobehub.v1.knowledge.Document.metadata:type_name -> google.protobuf.Struct
-	33, // 15: lobehub.v1.knowledge.Document.editor_data:type_name -> google.protobuf.Struct
-	35, // 16: lobehub.v1.knowledge.Document.pages:type_name -> google.protobuf.ListValue
-	34, // 17: lobehub.v1.knowledge.Document.deleted_at:type_name -> google.protobuf.Timestamp
-	34, // 18: lobehub.v1.knowledge.Document.accessed_at:type_name -> google.protobuf.Timestamp
-	34, // 19: lobehub.v1.knowledge.Document.created_at:type_name -> google.protobuf.Timestamp
-	34, // 20: lobehub.v1.knowledge.Document.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 14: lobehub.v1.knowledge.Document.metadata:type_name -> google.protobuf.Struct
+	44, // 15: lobehub.v1.knowledge.Document.editor_data:type_name -> google.protobuf.Struct
+	46, // 16: lobehub.v1.knowledge.Document.pages:type_name -> google.protobuf.ListValue
+	45, // 17: lobehub.v1.knowledge.Document.deleted_at:type_name -> google.protobuf.Timestamp
+	45, // 18: lobehub.v1.knowledge.Document.accessed_at:type_name -> google.protobuf.Timestamp
+	45, // 19: lobehub.v1.knowledge.Document.created_at:type_name -> google.protobuf.Timestamp
+	45, // 20: lobehub.v1.knowledge.Document.updated_at:type_name -> google.protobuf.Timestamp
 	22, // 21: lobehub.v1.knowledge.GetDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
-	34, // 22: lobehub.v1.knowledge.ListDocumentHistoryRequest.before_saved_at:type_name -> google.protobuf.Timestamp
+	45, // 22: lobehub.v1.knowledge.ListDocumentHistoryRequest.before_saved_at:type_name -> google.protobuf.Timestamp
 	2,  // 23: lobehub.v1.knowledge.DocumentHistoryListItem.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
-	34, // 24: lobehub.v1.knowledge.DocumentHistoryListItem.saved_at:type_name -> google.protobuf.Timestamp
+	45, // 24: lobehub.v1.knowledge.DocumentHistoryListItem.saved_at:type_name -> google.protobuf.Timestamp
 	26, // 25: lobehub.v1.knowledge.ListDocumentHistoryResponse.items:type_name -> lobehub.v1.knowledge.DocumentHistoryListItem
-	34, // 26: lobehub.v1.knowledge.ListDocumentHistoryResponse.next_before_saved_at:type_name -> google.protobuf.Timestamp
-	33, // 27: lobehub.v1.knowledge.DocumentHistoryItem.editor_data:type_name -> google.protobuf.Struct
+	45, // 26: lobehub.v1.knowledge.ListDocumentHistoryResponse.next_before_saved_at:type_name -> google.protobuf.Timestamp
+	44, // 27: lobehub.v1.knowledge.DocumentHistoryItem.editor_data:type_name -> google.protobuf.Struct
 	2,  // 28: lobehub.v1.knowledge.DocumentHistoryItem.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
-	34, // 29: lobehub.v1.knowledge.DocumentHistoryItem.saved_at:type_name -> google.protobuf.Timestamp
+	45, // 29: lobehub.v1.knowledge.DocumentHistoryItem.saved_at:type_name -> google.protobuf.Timestamp
 	28, // 30: lobehub.v1.knowledge.GetDocumentHistoryItemResponse.item:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
 	28, // 31: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.from:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
 	28, // 32: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.to:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
-	3,  // 33: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:input_type -> lobehub.v1.knowledge.CreateKnowledgeBaseRequest
-	5,  // 34: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:input_type -> lobehub.v1.knowledge.GetKnowledgeBaseRequest
-	7,  // 35: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:input_type -> lobehub.v1.knowledge.ListKnowledgeBasesRequest
-	10, // 36: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:input_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
-	12, // 37: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:input_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
-	14, // 38: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:input_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
-	16, // 39: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:input_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
-	18, // 40: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:input_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
-	23, // 41: lobehub.v1.knowledge.KnowledgeService.GetDocument:input_type -> lobehub.v1.knowledge.GetDocumentRequest
-	25, // 42: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:input_type -> lobehub.v1.knowledge.ListDocumentHistoryRequest
-	29, // 43: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:input_type -> lobehub.v1.knowledge.GetDocumentHistoryItemRequest
-	31, // 44: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:input_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
-	4,  // 45: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:output_type -> lobehub.v1.knowledge.CreateKnowledgeBaseResponse
-	6,  // 46: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:output_type -> lobehub.v1.knowledge.GetKnowledgeBaseResponse
-	8,  // 47: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:output_type -> lobehub.v1.knowledge.ListKnowledgeBasesResponse
-	11, // 48: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:output_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
-	13, // 49: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:output_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
-	15, // 50: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:output_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
-	17, // 51: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:output_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
-	19, // 52: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:output_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
-	24, // 53: lobehub.v1.knowledge.KnowledgeService.GetDocument:output_type -> lobehub.v1.knowledge.GetDocumentResponse
-	27, // 54: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:output_type -> lobehub.v1.knowledge.ListDocumentHistoryResponse
-	30, // 55: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:output_type -> lobehub.v1.knowledge.GetDocumentHistoryItemResponse
-	32, // 56: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:output_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
-	45, // [45:57] is the sub-list for method output_type
-	33, // [33:45] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	44, // 33: lobehub.v1.knowledge.CreateDocumentRequest.metadata:type_name -> google.protobuf.Struct
+	1,  // 34: lobehub.v1.knowledge.CreateDocumentRequest.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
+	22, // 35: lobehub.v1.knowledge.CreateDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
+	44, // 36: lobehub.v1.knowledge.CreateDocumentInput.metadata:type_name -> google.protobuf.Struct
+	1,  // 37: lobehub.v1.knowledge.CreateDocumentInput.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
+	35, // 38: lobehub.v1.knowledge.CreateDocumentsRequest.documents:type_name -> lobehub.v1.knowledge.CreateDocumentInput
+	22, // 39: lobehub.v1.knowledge.CreateDocumentsResponse.documents:type_name -> lobehub.v1.knowledge.Document
+	45, // 40: lobehub.v1.knowledge.UpdateDocumentRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	44, // 41: lobehub.v1.knowledge.UpdateDocumentRequest.metadata:type_name -> google.protobuf.Struct
+	2,  // 42: lobehub.v1.knowledge.UpdateDocumentRequest.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
+	45, // 43: lobehub.v1.knowledge.UpdateDocumentResponse.saved_at:type_name -> google.protobuf.Timestamp
+	45, // 44: lobehub.v1.knowledge.UpdateDocumentResponse.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 45: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:input_type -> lobehub.v1.knowledge.CreateKnowledgeBaseRequest
+	5,  // 46: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:input_type -> lobehub.v1.knowledge.GetKnowledgeBaseRequest
+	7,  // 47: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:input_type -> lobehub.v1.knowledge.ListKnowledgeBasesRequest
+	10, // 48: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:input_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
+	12, // 49: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:input_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
+	14, // 50: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:input_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
+	16, // 51: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:input_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
+	18, // 52: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:input_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
+	23, // 53: lobehub.v1.knowledge.KnowledgeService.GetDocument:input_type -> lobehub.v1.knowledge.GetDocumentRequest
+	25, // 54: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:input_type -> lobehub.v1.knowledge.ListDocumentHistoryRequest
+	29, // 55: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:input_type -> lobehub.v1.knowledge.GetDocumentHistoryItemRequest
+	31, // 56: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:input_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
+	33, // 57: lobehub.v1.knowledge.KnowledgeService.CreateDocument:input_type -> lobehub.v1.knowledge.CreateDocumentRequest
+	36, // 58: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:input_type -> lobehub.v1.knowledge.CreateDocumentsRequest
+	38, // 59: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:input_type -> lobehub.v1.knowledge.UpdateDocumentRequest
+	40, // 60: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:input_type -> lobehub.v1.knowledge.DeleteDocumentRequest
+	42, // 61: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:input_type -> lobehub.v1.knowledge.DeleteDocumentsRequest
+	4,  // 62: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:output_type -> lobehub.v1.knowledge.CreateKnowledgeBaseResponse
+	6,  // 63: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:output_type -> lobehub.v1.knowledge.GetKnowledgeBaseResponse
+	8,  // 64: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:output_type -> lobehub.v1.knowledge.ListKnowledgeBasesResponse
+	11, // 65: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:output_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
+	13, // 66: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:output_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
+	15, // 67: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:output_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
+	17, // 68: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:output_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
+	19, // 69: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:output_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
+	24, // 70: lobehub.v1.knowledge.KnowledgeService.GetDocument:output_type -> lobehub.v1.knowledge.GetDocumentResponse
+	27, // 71: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:output_type -> lobehub.v1.knowledge.ListDocumentHistoryResponse
+	30, // 72: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:output_type -> lobehub.v1.knowledge.GetDocumentHistoryItemResponse
+	32, // 73: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:output_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
+	34, // 74: lobehub.v1.knowledge.KnowledgeService.CreateDocument:output_type -> lobehub.v1.knowledge.CreateDocumentResponse
+	37, // 75: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:output_type -> lobehub.v1.knowledge.CreateDocumentsResponse
+	39, // 76: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:output_type -> lobehub.v1.knowledge.UpdateDocumentResponse
+	41, // 77: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:output_type -> lobehub.v1.knowledge.DeleteDocumentResponse
+	43, // 78: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:output_type -> lobehub.v1.knowledge.DeleteDocumentsResponse
+	62, // [62:79] is the sub-list for method output_type
+	45, // [45:62] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_knowledge_knowledge_proto_init() }
@@ -2525,13 +3451,17 @@ func file_lobehub_v1_knowledge_knowledge_proto_init() {
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[22].OneofWrappers = []any{}
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[23].OneofWrappers = []any{}
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[24].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[30].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[32].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[35].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[36].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_knowledge_knowledge_proto_rawDesc), len(file_lobehub_v1_knowledge_knowledge_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   30,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

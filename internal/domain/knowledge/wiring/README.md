@@ -1,10 +1,12 @@
 # knowledge/wiring — Document writeFlow 真实 PostgreSQL 适配器（L3 Knowledge app B）
 
-本包把 `internal/domain/knowledge/app` 的 Document 写入端口接到真实 PostgreSQL store：
-`DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`，并补齐 WriteFlow 的
-`ResourcePermissionWriter`、`WorkspacePermissionsReader`、`KnowledgeBaseAccess`、
-`DocumentContentAccessChecker` 四个真实权限 / 访问控制适配器。`app/write_flow.go` 的编排与端口契约
-保持不变；mention 通知投递等仍由调用方注入。
+本包把 `internal/domain/knowledge/app` 的 Document 写入/删除端口接到真实 PostgreSQL store：
+`DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`、`DocumentDeleter`，
+并补齐 WriteFlow 的 `ResourcePermissionWriter`、`ResourcePermissionRemover`、
+`WorkspacePermissionsReader`、`KnowledgeBaseAccess`、`DocumentContentAccessChecker`
+真实权限 / 访问控制适配器，以及生产级 `NewDocumentWriteContext` 装配、默认
+`MarkdownSnapshotBuilder` 与 `ImmediateAfterResponse`。`app` 的编排与端口契约保持不变；
+mention 通知投递与 plan 限额等仍由调用方注入。
 
 基线事实来自只读基线 `5270b46b30a`（`/home/hardy/Workspace/LobeHub/lobehub`），
 既有适配器实现基于主线 `7be1a474aeabe0eed50e1823926f56dbda6255cc`；本次新增
@@ -16,6 +18,7 @@
 func NewDocumentLookup(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *DocumentLookup
 func (l *DocumentLookup) FindByID(ctx context.Context, id string) (*app.DocumentRecord, error)
 func (l *DocumentLookup) FindBySlug(ctx context.Context, slug string) (*app.DocumentRecord, error)
+func (l *DocumentLookup) FindByIDs(ctx context.Context, ids []string) ([]*app.DocumentRecord, error)
 func (l *DocumentLookup) IsAncestorOf(ctx context.Context, ancestorID, nodeID string) (bool, error)
 
 func NewResourceMetaReader(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *ResourceMetaReader
@@ -27,8 +30,28 @@ func (w *DocumentWriter) CreateDocument(ctx context.Context, params app.CreateDo
 func NewRoomWriter(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *RoomWriter
 func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID string, params app.UpdateDocumentParams, actor app.Actor) (app.UpdateDocumentResult, error)
 
+func NewDocumentDeleter(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *DocumentDeleter
+func (d *DocumentDeleter) DeleteDocument(ctx context.Context, id string) (int64, error)
+
 func NewResourcePermissionWriter(db *sql.DB, actor app.Actor) *ResourcePermissionWriter
 func (w *ResourcePermissionWriter) SetAccessLevel(ctx context.Context, params app.SetAccessLevelParams) error
+
+func NewResourcePermissionRemover(db *sql.DB, actor app.Actor) *ResourcePermissionRemover
+func (r *ResourcePermissionRemover) RemoveAllResourcePermissions(ctx context.Context, workspaceID string, resourceType app.ResourceType, resourceIDs []string) error
+
+type DocumentWriteContextOption func(*documentWriteContextOptions)
+func WithSnapshotBuilder(builder core.MarkdownSnapshotBuilder) DocumentWriteContextOption
+func WithAfterResponse(scheduler app.AfterResponseScheduler) DocumentWriteContextOption
+func WithCharLimitChecker(checker core.DocumentCharLimitChecker) DocumentWriteContextOption
+func WithMentionNotifier(notifier app.DocumentMentionNotifier) DocumentWriteContextOption
+func WithCallerAgentVisibility(visibility store.CallerAgentVisibility) DocumentWriteContextOption
+func NewDocumentWriteContext(db *sql.DB, actor app.Actor, opts ...DocumentWriteContextOption) *app.DocumentWriteContext
+
+type ImmediateAfterResponse struct{}
+func (ImmediateAfterResponse) ScheduleAfterResponse(work func())
+
+func NewMarkdownSnapshotBuilder() *MarkdownSnapshotBuilder
+func (b *MarkdownSnapshotBuilder) CreateMarkdownSnapshot(ctx context.Context, content string) (core.MarkdownEditorSnapshot, error)
 
 type WorkspacePermissionsReaderOption func(*WorkspacePermissionsReader)
 func WithWorkspacePermissionsClock(now func() time.Time) WorkspacePermissionsReaderOption
@@ -50,11 +73,12 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 - 所有构造器都按请求创建不可变适配器，调用方应为每个已认证请求构造一组实例；`actor` 的
   `UserID` / `WorkspaceID` 决定 store 作用域。可选 `callerAgentVisibility` 透传
   `store.CallerAgentVisibilityPublic` 的 public-agent 收紧规则。
-- 八个类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
+- 各适配器类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
   `app.DocumentWriter`、`app.RoomWriter`、`app.ResourcePermissionWriter`、
+  `app.ResourcePermissionRemover`、`app.DocumentDeleter`、
   `app.WorkspacePermissionsReader`、`app.KnowledgeBaseAccess`、
   `app.DocumentContentAccessChecker`，可被 `app` 的外部调用方直接使用，也可直接注入
-  `app.DocumentWriteContext`。
+  `app.DocumentWriteContext`；`NewDocumentWriteContext` 是标准生产装配入口。
 - `KnowledgeBaseAccess` 与 `DocumentContentAccessChecker` 的端口方法自带 `actor` / `params.UserID` /
   `params.WorkspaceID` 作用域，`WithKnowledgeBaseAccessClock` / `WithDocumentContentAccessClock` 可注入
   RBAC `expires_at` 判定时钟（默认 `time.Now()`）。
@@ -71,12 +95,17 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DocumentLookup.FindByID`                                     | `packages/database/src/models/document.ts:373-380` `findById`                                                                                                   | 基于 `store.DocumentStore.FindByID`（summary 投影），`readScope` + 软删除 + ordinary provenance 过滤；SQL NULL 的 `knowledge_base_id` / `parent_id` / `file_id` 映射为 `""` |
 | `DocumentLookup.FindBySlug`                                   | `packages/database/src/models/document.ts:518-529` `findBySlug`                                                                                                 | 基于 `store.DocumentStore.FindBySlug`（完整投影，含 `content` / `editor_data` / `pages`），未命中 / 不可见 / 回收站返回 `(nil, nil)`                                        |
+| `DocumentLookup.FindByIDs`                                    | `packages/database/src/models/document.ts:382-397` `findByIds`                                                                                                  | 基于 `store.DocumentStore.FindByIDs`（去重并按输入顺序返回可见行），供批量删除预检                                                                                              |
 | `DocumentLookup.IsAncestorOf`                                 | `packages/database/src/models/document.ts:399-421` `isAncestorOf`                                                                                               | 直接委托 `store.DocumentStore.IsAncestorOf`：深度上限 512、含自身、沿 `parent_id` 的递归 CTE；与基线一样不过滤作用域 / 回收站，写流在调用前已用 scoped 查找校验父节点       |
+| `DocumentDeleter.DeleteDocument`                              | `apps/server/src/services/document/index.ts:643-685` `deleteDocument`（`custom/folder` 递归子节点）                                                            | 基于 `store.DocumentStore.DeleteSubtree`：硬删除调用者 ownership/visibility 作用域内根节点与可见文件夹子树；不删 files 行/对象存储、不 drop page room               |
 | `ResourceMetaReader.GetResourceMeta`                          | `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`                                                                                 | 只实现 document；从 `store.DocumentStore` 读取 `user_id` / `visibility` / `workspace_id`，不存在或 `is_deleted IS TRUE` 返回 `(nil, nil)`                                   |
 | `DocumentWriter.CreateDocument`                               | `apps/server/src/services/document/index.ts:184-304` `DocumentService.createDocument`                                                                           | 复用 `core.AssertValidDocumentParent`、`store.DocumentStore.Create`、`store.KnowledgeBaseStore.FindByID` 与 `core.MeasureDocumentCharCount`；不创建 KB mirror file          |
 | `RoomWriter.UpdateDocumentThroughRoom`                        | `apps/server/src/services/document/index.ts:710-910` `updateDocument` + `apps/server/src/services/pageCollab/bodyWriter.ts:254-300` `updateDocumentThroughRoom` | 仅实现直接行更新的子集：content / 计数、editorData、标题 / 文件名、fileType、parentId、metadata，以及 `expectedUpdatedAt` 预检查                                            |
-| `app.CreateDocumentFromInput` / `app.UpdateDocumentFromInput` | `apps/server/src/services/document/writeFlow.ts:150-266`                                                                                                        | 未修改；通过真实适配器端到端执行父 slug 解析、父 / 知识库校验、editorData 解析、字符额度、权限默认回填与移动守卫                                                            |
+| `app.CreateDocumentFromInput` / `UpdateDocumentFromInput` / `CreateDocumentsFromInput` / `DeleteDocumentFromInput` / `DeleteDocumentsFromInput` | `apps/server/src/services/document/writeFlow.ts:150-266` + `routers/lambda/document.ts:120-270` | 通过真实适配器/端口端到端执行父 slug 解析、父 / 知识库校验、editorData 解析、字符额度、权限默认回填、移动守卫与删除预检/级联 |
+| `NewDocumentWriteContext` / `charLimitRoomWriter`             | `writeFlow.ts:27-34` `DocumentWriteContext` + `DocumentService.updateDocument:817-828` 写额度检查                                                               | 按请求装配全部真实端口与默认实现；在既有 `RoomWriter` 外包写前存在性（NotFound）与 UTF-16 写额度检查，不改变原适配器行为                                                     |
+| `MarkdownSnapshotBuilder`                                     | `apps/server/src/services/document/editorData.ts:12-91` + `agentDocuments/headlessEditor.ts`                                                                    | 无依赖的简化 Markdown → Lexical 形状转换（标题/段落/代码/引用/列表），非完整 CommonMark/节点 id 等价                                                                         |
 | `ResourcePermissionWriter.SetAccessLevel`                    | `packages/database/src/models/resourcePermission.ts:66-92` `setAccessLevel` + `apps/server/src/routers/lambda/resourcePermission.ts:330-350`                      | 知识域内参数化 SQL（等价 `db/queries/identity/resource_permissions_write.sql` `UpsertGeneralAccessLevel`）                                                         |
+| `ResourcePermissionRemover.RemoveAllResourcePermissions`      | `packages/database/src/models/resourcePermission.ts:231-233` `removeAll`                                                                                        | workspace 内按 `resource_type + resource_id IN (...)` 删除全部权限行（general access + collaborator grants），参数化占位符                                                      |
 | `WorkspacePermissionsReader.GetWorkspaceUsersPermissions`    | `packages/database/src/models/rbac.ts:131-159` `getWorkspaceUsersPermissions` + `:62-128` `loadWorkspacePermissions` + `packages/const/src/rbac.ts:649-652`      | 知识域内参数化 SQL（等价 `identity/store` 的成员与 `ListEffectivePermissionCodes` 查询）+ 顶层 `identity.ResolveWorkspacePermissionCodes` 内置角色矩阵（depguard 禁止 knowledge 直接 import identity/store）                                 |
 | `KnowledgeBaseAccess.AssertKnowledgeBaseBrowsable`           | `apps/server/src/services/knowledgeBaseAccess/index.ts:37-47` `assertKnowledgeBaseBrowsable` + `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`、`:214-347` `canPerformResourceAction` / `assertCanPerformResourceAction` | 无作用域读取未删除 `knowledge_bases` 元数据；workspace 不匹配或缺失返回 NOT_FOUND `"Resource not found"`；用 `identity.PermissionEvaluator` 评估 `knowledgeBase` `view`（等价 `edit` 级别），拒绝返回 FORBIDDEN `"You do not have permission to view this resource"` |
 | `KnowledgeBaseAccess.AssertContentsNotInRestrictedKnowledgeBase` | `apps/server/src/services/knowledgeBaseAccess/index.ts:95-146` `getRestrictedKnowledgeBaseIds` + `:298-374` `assertContentsNotInRestrictedKnowledgeBase`                                                              | workspace 内 public KB + workspace-wide (`user_id IS NULL`) `use` row，排除 KB 创建者、`knowledge_base:update:all` 持有者与 collaborator `edit` grant；`docs_` ids 查 `documents.knowledge_base_id` / `documents.file_id → knowledge_base_files`，其余查 `knowledge_base_files.file_id`，命中返回 FORBIDDEN 文件 / 文档消息 |
@@ -108,7 +137,7 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 
 写前校验（KB 存在性、父守卫）均发生在 `Create` 之前，失败不会产生 `documents` 行。
 
-## 4. `RoomWriter` 行为与明确差异
+## 4. `RoomWriter` 与 `DocumentWriteContext` 生产装配
 
 `RoomWriter` 是直接 PostgreSQL 行更新适配器，**不是** `updateDocumentThroughRoom` 的完全等价实现。
 它先按作用域读取当前行（不存在或不可见时返回错误），处理 `expectedUpdatedAt` 预检查，然后通过
@@ -132,13 +161,63 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
    将 `SavedAt` 设为实际 `UpdatedAt`（基线无 history 时 `savedAt` 为 `undefined`）；
 4. 不做 mention diff（`AddedMentionUserIDs` 恒为空），也不发送 mention 通知；
 5. 不同步 `files` 行的 name/parentId、不发布 resource event、不写 work projection；
-6. 不执行更新路径的每文档字符额度检查（`DocumentService.updateDocument:817-828`）；创建路径额度仍由
-   `app.CreateDocumentFromInput` 在 writer 前执行；
+6. 不执行更新路径的每文档字符额度检查（`DocumentService.updateDocument:817-828`）；创建路径额度由
+   `app.CreateDocumentFromInput` 在 writer 前执行，更新路径由生产装配中的
+   `charLimitRoomWriter` 在调用本适配器前执行（见 §4.2）；直接构造 `NewRoomWriter` 的使用方
+   仍需自行保证额度；
 7. `expectedUpdatedAt` 为预检查而非 `SELECT ... FOR UPDATE` 事务内检查：`store.DocumentStore.Update`
    接口本身不接受版本谓词，因此并发写存在 TOCTOU 窗口；
 8. 无字段变化时不调用 `store.Update`，返回当前行的真实 `UpdatedAt`/`SavedAt`，不推进版本。
 
-## 5. `DocumentLookup` / `ResourceMetaReader` 细节
+### 4.1 `NewDocumentWriteContext` 生产装配
+
+`NewDocumentWriteContext(db, actor, opts...)` 为单次已认证请求构造一份不可变的
+`app.DocumentWriteContext`（不跨请求复用）：
+
+- `Actor`：`actor`（`WorkspaceID == ""` 为 personal）；
+- `Documents`：`NewDocumentLookup(db, actor, visibility)`；
+- `DocumentWriter`：`NewDocumentWriter(db, actor, visibility)`；
+- `RoomWriter`：`charLimitRoomWriter`（包住 `NewRoomWriter`，见 §4.2）；
+- `DocumentDeleter`：`NewDocumentDeleter(db, actor, visibility)`；
+- `KnowledgeBaseAccess`：`NewKnowledgeBaseAccess(db)`；
+- `ResourceMeta`：`NewResourceMetaReader(db, actor, visibility)`；
+- `ResourcePermissions`：`NewResourcePermissionWriter(db, actor)`；
+- `ResourcePermissionRemove`：`NewResourcePermissionRemover(db, actor)`；
+- `WorkspacePermissions` / `DocumentContentAccess`：对应真实适配器；
+- `AfterResponse`：默认 `ImmediateAfterResponse{}`（同步执行 work，对应无 `after()` host 的
+  基线回退），可 `WithAfterResponse` 注入；
+- `SnapshotBuilder`：默认 `NewMarkdownSnapshotBuilder()`（见 §4.3），可
+  `WithSnapshotBuilder` 注入；
+- `CharLimitChecker`：默认 `core.UnlimitedDocumentCharLimitChecker{}`（基线 OSS 不限额），
+  可 `WithCharLimitChecker` 注入 plan 限额；
+- `MentionNotifier`：默认 nil（可选缺口），可 `WithMentionNotifier` 注入；
+- `WithCallerAgentVisibility` 透传 public-agent 收紧规则。
+
+### 4.2 `charLimitRoomWriter` 写前检查
+
+`charLimitRoomWriter` 不改变既有 `RoomWriter` 行为，而是在委托前增加 `app.UpdateDocumentFromInput`
+和基线 `DocumentService.updateDocument` 需要的两道写前检查：
+
+1. 使用 scoped `store.DocumentStore.FindByIDFull` 读取当前行；不可见/不存在时返回
+   `app.NewNotFoundError("Document not found")`（修复底层 `RoomWriter` 直接返回非类型化错误
+   的问题），数据库错误原样向上传播；
+2. 当本次写带 `Content` 或 `EditorData` 时，按 `core.MeasureDocumentCharCount` 分别计算当前
+   与写入后的 UTF-16 计数，调用 `core.AssertDocumentWriteWithinLimit`（`PreviousCharCount`
+   为当前值、`Source` 取 `params.WriteSource`，空值按 user；`WorkspaceID` 为空时传 nil）。
+   拒绝返回 `*core.DocumentCharLimitError`，由 `app` 映射为 `BAD_REQUEST`，此时尚未写库。
+
+`previousCharCount` 包含当前 `editor_data` 文本计数；HTML 文档在 `ResolveDocumentWrite` 阶段已
+丢弃 `EditorData`，与基线「HTML 只量 content」一致。
+
+### 4.3 `MarkdownSnapshotBuilder` 默认实现
+
+`MarkdownSnapshotBuilder` 实现 `core.MarkdownSnapshotBuilder`，把 Markdown 转成 Lexical 形状的
+JSON（`root{type, format, indent, version, direction, children}`）：空/纯空白 → 空 children；
+支持 ATX 标题、段落、围栏代码块（```/~~~，含语言）、引用、有序/无序列表。它**不是**基线
+Node headless editor 的完整 CommonMark 实现：不解析行内强调/链接/图片，不生成稳定 Lexical
+node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSnapshotBuilder` 注入。
+
+## 5. `DocumentLookup` / `DocumentDeleter` / `ResourceMetaReader` 细节
 
 - `DocumentLookup` 每次调用基于构造器 `actor` 构造作用域 `store.DocumentStore`：
   personal 强制 `user_id = actor.UserID AND workspace_id IS NULL`，workspace 强制匹配
@@ -147,10 +226,20 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 - `DocumentLookup.FindByID` 使用 `store.DocumentStore.FindByID`（summary 投影），因此
   `Content` / `EditorData` 为零值；`FindBySlug` 使用完整投影并保留 `content` / `editor_data` /
   `pages`。当前 `app` 写流只从 lookup 读取 id / 父 / 文件 / KB/fileType/title/visibility，不依赖
-  `FindByID` 的正文列。
+  `FindByID` 的正文列；需要正文的更新额度检查由 `charLimitRoomWriter` 直接调用
+  `FindByIDFull`（§4.2）。
+- `DocumentLookup.FindByIDs` 映射 `store.DocumentStore.FindByIDs`（保持去重后的输入顺序；
+  缺失/软删/越权/普通 agentShare 行省略），供 `DeleteDocumentsFromInput` 批量预检。
 - `DocumentLookup.IsAncestorOf` 与 store / 基线一致，使用**不做作用域过滤**的递归 CTE（深度上限
   512，起点算自身）；安全边界由 `writeFlow` 先做 scoped 父可见性与父存在性检查完成，跨用户 /
   跨 workspace 的父节点在进入 cycle 判断前已拒绝。
+- `DocumentDeleter.DeleteDocument` 适配 `store.DocumentStore.DeleteSubtree`：以调用者 ownership
+  作用域（personal `user_id = actor AND workspace_id IS NULL`；workspace 同 workspace 且
+  nullable/public 或本人 private/owner）与 `is_deleted IS NOT TRUE` 递归收集根节点及沿
+  `custom/folder` 链可达的后代后一次性硬删除，返回删除行数。根节点不可见/空 id 返回 0；
+  非 folder 子节点的后代、他人 private 子节点与软删节点不删，由 FK `ON DELETE SET NULL` 提升
+  为根；递归子节点查询不附加 `agentShare` provenance 过滤（对应基线 `buildWorkspaceWhere`
+  子节点查询，根节点在 app 层先经 `FindByID` readScope 校验）。
 - `ResourceMetaReader` 只支持 `app.ResourceTypeDocument`；其他资源类型返回 `(nil, nil)`。
   与基线不带作用域的 `getResourceMeta` 相比，本适配器复用 scoped `DocumentStore`，因此
   - 跨用户 / 跨 workspace / 他人 private / 软删除 /ordinary `agentShare` 行返回 `(nil, nil)`；
@@ -158,7 +247,7 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
   - 该差异不会放宽写流：scope 隔离是验收要求，且 `app.AssertCanCreateUnderParent` 对 nil meta
     直接返回 `NOT_FOUND "Parent document not found"`。
 
-## 6. `ResourcePermissionWriter` / `WorkspacePermissionsReader` 行为与差异
+## 6. `ResourcePermissionWriter` / `ResourcePermissionRemover` / `WorkspacePermissionsReader` 行为与差异
 
 ### 6.1 `ResourcePermissionWriter.SetAccessLevel`
 
@@ -270,15 +359,30 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
   5. 受限检查的数据库错误直接传播给调用方（基线 `canViewDocumentContent` 只吞 `TRPCError(FORBIDDEN)`，
      其他错误 rethrow），与基线一致。
 
+### 6.5 `ResourcePermissionRemover.RemoveAllResourcePermissions`
+
+- 对应基线 `ResourcePermissionModel.removeAll(resourceType, resourceId)`：在
+  `resource_permissions` 中删除 `workspace_id = targetWorkspace AND resource_type = $2 AND
+  resource_id IN (...)` 的全部行（同时覆盖 workspace 级 `user_id IS NULL` general access 与
+  成员 collaborator grant）。
+- 构造器绑定请求 actor 的 workspace；`workspaceID` 必填且必须与 `actor.WorkspaceID` 一致，
+  否则返回 `ErrInvalidResourcePermissionRemoveParams`。`resourceIDs` 为空是 no-op；空串 id
+  返回参数错误；重复 id 会去重。nil receiver / nil `*sql.DB` 返回 `store.ErrNilDB`，nil ctx
+  按后台 context 处理，已取消 context 在任何 SQL 前返回 `ctx.Err()`。
+- SQL 只用参数化 `IN` 占位符（不拼接值）；错误仅包装操作上下文，不写 SQL 文本/绑定值。
+
 ## 7. 保持注入的端口与未实现范围
 
 本包**不实现**以下能力，调用方需继续注入（或后续任务实现）：
 
-- `app.DocumentMentionNotifier`、`app.AfterResponseScheduler`；
+- `app.DocumentMentionNotifier`（`NewDocumentWriteContext` 默认留 nil；mention diff 在直写
+  `RoomWriter` 下也恒为空，需要后续协同/history 接线）；
 - S3 存储、知识库 mirror file（因此创建出的文档 `file_id` 为 NULL）、文件上传 / 解析 / RAG、
   协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
 - `app.KnowledgeBaseAccess` / `app.DocumentContentAccessChecker` 的 agent/project mount usable resolver
   （`getKnowledgeBaseIdsMountedByBrowsers`）与文档分享 token 规则（`document_shares`）未实现。
+- 删除关联 `files` 行 / S3 对象与 page room 清理（`DocumentDeleter` 只删 `documents` 行）；
+  `CreateDocumentsFromInput` / `DeleteDocumentsFromInput` 无跨条事务。
 
 其他已知差异 / 边界：
 
@@ -289,6 +393,10 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 - 本包只映射 `document` 资源；`ResourceMetaReader` 不读取 agent /knowledgeBase/group 的元数据；
 - `RoomWriter` 接受但不执行 `BreakAutosaveWindow`、`History`、`LockOwnerID`、`Origin`、
   `RestoreFromHistoryID`、`SaveSource`、`WriteSource` 等协同 / 历史字段（仅字段透传契约存在）。
+- `NewDocumentWriteContext` 默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
+  （基线 OSS 默认）、`AfterResponse` 为同步 `ImmediateAfterResponse`、
+  `SnapshotBuilder` 为简化行级 `MarkdownSnapshotBuilder`；生产需要限额/真实 Lexical 时请
+  注入对应实现。
 
 ## 8. 测试与门禁
 
@@ -323,6 +431,15 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
     allowed/denied/private/cross-workspace、restricted KB 直接与 file 链接返回 false、creator /
     collaborator / admin 豁免、nil `GrantedPermissions` 解析 active 成员权限码、non-member 拒绝、
     nil context、取消 context、closed DB 错误传播且不泄漏 SQL / DSN / 密码。
+  - `write_context_integration_test.go`：`MarkdownSnapshotBuilder` 的标题/段落/代码/引用/列表块
+    结构；`NewDocumentWriteContext` 默认装配（builder / immediate AfterResponse / unlimited
+    CharLimitChecker / MentionNotifier nil）；personal 与 workspace 下经生产上下文完成
+    `CreateDocumentFromInput` / `UpdateDocumentFromInput` / `DeleteDocumentFromInput`；
+    注入限额时更新在写前被拒（`*core.DocumentCharLimitError`、行不变）；缺失文档更新返回
+    `app.ErrorKindNotFound`；workspace 删除清理 general access 与 collaborator 权限行。
+  - `document_delete_test.go`（store 包）：`DeleteSubtree` personal/workspace 文件夹子树级联、
+    非 folder 子节点后代 detach、他人 private 与软删隔离、跨用户/跨 workspace 零删除、环终止、
+    nil db / 空 id / 取消 context。
 门禁命令：
 
 ```bash

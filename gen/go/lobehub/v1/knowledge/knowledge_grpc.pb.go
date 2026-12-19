@@ -31,6 +31,11 @@ const (
 	KnowledgeService_ListDocumentHistory_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/ListDocumentHistory"
 	KnowledgeService_GetDocumentHistoryItem_FullMethodName       = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentHistoryItem"
 	KnowledgeService_CompareDocumentHistoryItems_FullMethodName  = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
+	KnowledgeService_CreateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
+	KnowledgeService_CreateDocuments_FullMethodName              = "/lobehub.v1.knowledge.KnowledgeService/CreateDocuments"
+	KnowledgeService_UpdateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/UpdateDocument"
+	KnowledgeService_DeleteDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/DeleteDocument"
+	KnowledgeService_DeleteDocuments_FullMethodName              = "/lobehub.v1.knowledge.KnowledgeService/DeleteDocuments"
 )
 
 // KnowledgeServiceClient is the client API for KnowledgeService service.
@@ -89,6 +94,33 @@ type KnowledgeServiceClient interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(ctx context.Context, in *CompareDocumentHistoryItemsRequest, opts ...grpc.CallOption) (*CompareDocumentHistoryItemsResponse, error)
+	// Creates one document through the shared write flow (baseline
+	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
+	// editorData resolution, character-limit check, knowledge-base visibility
+	// inheritance and workspace default-access seeding all run before or around
+	// the insert.
+	CreateDocument(ctx context.Context, in *CreateDocumentRequest, opts ...grpc.CallOption) (*CreateDocumentResponse, error)
+	// Creates several documents in input order using the baseline
+	// createDocuments batch semantics: every document's router-level guards run
+	// before any insert, then each document is written. The batch has no
+	// cross-document transaction, so a mid-batch write failure can leave earlier
+	// rows committed.
+	CreateDocuments(ctx context.Context, in *CreateDocumentsRequest, opts ...grpc.CallOption) (*CreateDocumentsResponse, error)
+	// Updates one visible document (baseline updateDocument): restricted-KB
+	// content guard, parent move/cycle guard, Markdown -> editorData resolution,
+	// character-limit check and the scoped row update all run through the
+	// production document write context.
+	UpdateDocument(ctx context.Context, in *UpdateDocumentRequest, opts ...grpc.CallOption) (*UpdateDocumentResponse, error)
+	// Hard-deletes one visible document and, for a folder, every visible
+	// descendant (baseline deleteDocument). In workspace scope the document must
+	// not be restricted knowledge-base content and its resource permission rows
+	// are removed after deletion.
+	DeleteDocument(ctx context.Context, in *DeleteDocumentRequest, opts ...grpc.CallOption) (*DeleteDocumentResponse, error)
+	// Hard-deletes several documents by id (baseline deleteDocuments). The ids
+	// are deduplicated and checked for visibility and restricted-KB access as a
+	// batch before any row is deleted; a mid-batch database failure can leave
+	// earlier deletions committed because the baseline has no batch transaction.
+	DeleteDocuments(ctx context.Context, in *DeleteDocumentsRequest, opts ...grpc.CallOption) (*DeleteDocumentsResponse, error)
 }
 
 type knowledgeServiceClient struct {
@@ -219,6 +251,56 @@ func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context
 	return out, nil
 }
 
+func (c *knowledgeServiceClient) CreateDocument(ctx context.Context, in *CreateDocumentRequest, opts ...grpc.CallOption) (*CreateDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_CreateDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) CreateDocuments(ctx context.Context, in *CreateDocumentsRequest, opts ...grpc.CallOption) (*CreateDocumentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDocumentsResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_CreateDocuments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) UpdateDocument(ctx context.Context, in *UpdateDocumentRequest, opts ...grpc.CallOption) (*UpdateDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_UpdateDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) DeleteDocument(ctx context.Context, in *DeleteDocumentRequest, opts ...grpc.CallOption) (*DeleteDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_DeleteDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) DeleteDocuments(ctx context.Context, in *DeleteDocumentsRequest, opts ...grpc.CallOption) (*DeleteDocumentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteDocumentsResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_DeleteDocuments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // KnowledgeServiceServer is the server API for KnowledgeService service.
 // All implementations must embed UnimplementedKnowledgeServiceServer
 // for forward compatibility.
@@ -275,6 +357,33 @@ type KnowledgeServiceServer interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error)
+	// Creates one document through the shared write flow (baseline
+	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
+	// editorData resolution, character-limit check, knowledge-base visibility
+	// inheritance and workspace default-access seeding all run before or around
+	// the insert.
+	CreateDocument(context.Context, *CreateDocumentRequest) (*CreateDocumentResponse, error)
+	// Creates several documents in input order using the baseline
+	// createDocuments batch semantics: every document's router-level guards run
+	// before any insert, then each document is written. The batch has no
+	// cross-document transaction, so a mid-batch write failure can leave earlier
+	// rows committed.
+	CreateDocuments(context.Context, *CreateDocumentsRequest) (*CreateDocumentsResponse, error)
+	// Updates one visible document (baseline updateDocument): restricted-KB
+	// content guard, parent move/cycle guard, Markdown -> editorData resolution,
+	// character-limit check and the scoped row update all run through the
+	// production document write context.
+	UpdateDocument(context.Context, *UpdateDocumentRequest) (*UpdateDocumentResponse, error)
+	// Hard-deletes one visible document and, for a folder, every visible
+	// descendant (baseline deleteDocument). In workspace scope the document must
+	// not be restricted knowledge-base content and its resource permission rows
+	// are removed after deletion.
+	DeleteDocument(context.Context, *DeleteDocumentRequest) (*DeleteDocumentResponse, error)
+	// Hard-deletes several documents by id (baseline deleteDocuments). The ids
+	// are deduplicated and checked for visibility and restricted-KB access as a
+	// batch before any row is deleted; a mid-batch database failure can leave
+	// earlier deletions committed because the baseline has no batch transaction.
+	DeleteDocuments(context.Context, *DeleteDocumentsRequest) (*DeleteDocumentsResponse, error)
 	mustEmbedUnimplementedKnowledgeServiceServer()
 }
 
@@ -320,6 +429,21 @@ func (UnimplementedKnowledgeServiceServer) GetDocumentHistoryItem(context.Contex
 }
 func (UnimplementedKnowledgeServiceServer) CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompareDocumentHistoryItems not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) CreateDocument(context.Context, *CreateDocumentRequest) (*CreateDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDocument not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) CreateDocuments(context.Context, *CreateDocumentsRequest) (*CreateDocumentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDocuments not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) UpdateDocument(context.Context, *UpdateDocumentRequest) (*UpdateDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateDocument not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) DeleteDocument(context.Context, *DeleteDocumentRequest) (*DeleteDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteDocument not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) DeleteDocuments(context.Context, *DeleteDocumentsRequest) (*DeleteDocumentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteDocuments not implemented")
 }
 func (UnimplementedKnowledgeServiceServer) mustEmbedUnimplementedKnowledgeServiceServer() {}
 func (UnimplementedKnowledgeServiceServer) testEmbeddedByValue()                          {}
@@ -558,6 +682,96 @@ func _KnowledgeService_CompareDocumentHistoryItems_Handler(srv interface{}, ctx 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _KnowledgeService_CreateDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).CreateDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_CreateDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).CreateDocument(ctx, req.(*CreateDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_CreateDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDocumentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).CreateDocuments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_CreateDocuments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).CreateDocuments(ctx, req.(*CreateDocumentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_UpdateDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).UpdateDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_UpdateDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).UpdateDocument(ctx, req.(*UpdateDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_DeleteDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).DeleteDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_DeleteDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).DeleteDocument(ctx, req.(*DeleteDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_DeleteDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteDocumentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).DeleteDocuments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_DeleteDocuments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).DeleteDocuments(ctx, req.(*DeleteDocumentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // KnowledgeService_ServiceDesc is the grpc.ServiceDesc for KnowledgeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -612,6 +826,26 @@ var KnowledgeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompareDocumentHistoryItems",
 			Handler:    _KnowledgeService_CompareDocumentHistoryItems_Handler,
+		},
+		{
+			MethodName: "CreateDocument",
+			Handler:    _KnowledgeService_CreateDocument_Handler,
+		},
+		{
+			MethodName: "CreateDocuments",
+			Handler:    _KnowledgeService_CreateDocuments_Handler,
+		},
+		{
+			MethodName: "UpdateDocument",
+			Handler:    _KnowledgeService_UpdateDocument_Handler,
+		},
+		{
+			MethodName: "DeleteDocument",
+			Handler:    _KnowledgeService_DeleteDocument_Handler,
+		},
+		{
+			MethodName: "DeleteDocuments",
+			Handler:    _KnowledgeService_DeleteDocuments_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

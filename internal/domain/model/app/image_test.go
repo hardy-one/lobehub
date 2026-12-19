@@ -91,6 +91,16 @@ auth_scheme = "bearer"
 image_generation = true
 image_output = true
 `,
+		"comfyui": `id = "comfyui"
+name = "ComfyUI"
+protocol = "adapter"
+adapter = "comfyui"
+default_base_url = "http://localhost:8188"
+auth_scheme = "none"
+
+[capabilities]
+image_generation = true
+`,
 		"header": `id = "header"
 name = "Header Auth"
 protocol = "openai_chat"

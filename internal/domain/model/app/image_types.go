@@ -229,4 +229,14 @@ type ImageOptions struct {
 	Polling         ImagePollingOptions
 	// MaxResponseBytes caps one upstream image response body (default 64 MiB).
 	MaxResponseBytes int64
+	// FalQueueBaseURL overrides the fal queue API base (default FalQueueBaseURL).
+	FalQueueBaseURL string
+	// FalModelsAPIURL overrides the fal catalog URL used to load generic
+	// endpoint input schemas (default FalModelsAPIURL).
+	FalModelsAPIURL string
+	// LoadFalInputSchema overrides the default fal catalog schema loader.
+	LoadFalInputSchema FalInputSchemaLoader
+	// VertexTokenURL overrides the Google OAuth token endpoint used by
+	// Vertex AI service-account credentials (default vertexAITokenURL).
+	VertexTokenURL string
 }

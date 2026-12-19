@@ -275,6 +275,9 @@ generator, err := app.NewImageGenerator(app.ImageOptions{
     SSRFClient:         ssrfClient,         // optional
     Tracer:             tracer,             // optional
     ReferenceLimits:    app.ImageReferenceLimits{}, // optional
+    FalQueueBaseURL:    "",                 // optional fal queue override
+    FalModelsAPIURL:    "",                 // optional fal catalog override
+    VertexTokenURL:     "",                 // optional Vertex OAuth token URL
 })
 
 result, err := generator.CreateImage(ctx, app.CreateImageRequest{
@@ -296,14 +299,16 @@ upstream model). Every failure is a typed `*app.Error`.
 Dispatch order in `ImageGenerator.CreateImage`:
 
 1. Resolve the manifest and run the **dedicated provider override** for the
-   eleven providers that ship an independent baseline `createImage.ts`
-   (`bfl`, `google`, `hunyuan`, `minimax`, `qwen`, `siliconcloud`, `stepfun`,
-   `volcengine`, `wenxin`, `xai`, `zhipu`). Overrides reuse credentials,
-   base URL priority, headers, SSRF validation, tracing, and redaction through
-   `setupImageOverride` / `executeImageOverrideRequest`.
-2. The remaining five gap providers (`azure`, `fal`, `replicate`, `vertexai`,
-   `comfyui`) still return `ErrorKindImageUnsupported` with the baseline file
-   map in the message.
+   fifteen providers that ship an independent baseline `createImage.ts` or
+   inline `createImage` implementation (`azure`, `bfl`, `fal`, `google`,
+   `hunyuan`, `minimax`, `qwen`, `replicate`, `siliconcloud`, `stepfun`,
+   `vertexai`, `volcengine`, `wenxin`, `xai`, `zhipu`). Overrides reuse
+   credentials, base URL priority, headers, SSRF validation, tracing, and
+   redaction through `setupImageOverride` / `executeImageOverrideRequest`.
+2. The remaining gap provider (`comfyui`, whose baseline image path is a
+   dedicated workflow adapter outside the standard image runtime) still
+   returns `ErrorKindImageUnsupported` with the baseline file map in the
+   message.
 3. Generic OpenAI-compatible providers continue through the original path:
    - **Chat image mode** is selected when `Model` ends with `:image`. The
      manifest must advertise `capabilities.image_output` or
@@ -325,18 +330,16 @@ Dispatch order in `ImageGenerator.CreateImage`:
 Provider coverage in the embedded manifests:
 
 - Dedicated provider overrides (implemented in `image_override_*.go`):
-  `bfl`, `google`, `hunyuan`, `minimax`, `qwen`, `siliconcloud`, `stepfun`,
-  `volcengine`, `wenxin`, `xai`, `zhipu`.
+  `azure`, `bfl`, `fal`, `google`, `hunyuan`, `minimax`, `qwen`, `replicate`,
+  `siliconcloud`, `stepfun`, `vertexai`, `volcengine`, `wenxin`, `xai`,
+  `zhipu`.
 - Generic Images + chat path (manifest `image_generation = true`,
   OpenAI-compatible protocol): `aihubmix`, `giteeai`, `lobebase`, `magpie`,
   `openai`, `sensenova`.
 - Chat-only image output (`image_output = true`, `image_generation = false`),
   usable only with `:image`: `openrouter`, `zenmux`.
-- Remaining dedicated-override gaps (return `ErrorKindImageUnsupported`):
-  `azure` (`azureOpenai/index.ts createImage`), `comfyui`
-  (`comfyui/index.ts createImage`), `fal` (`fal/index.ts createImage`),
-  `replicate` (`replicate/index.ts createImage`), `vertexai`
-  (`google/createImage.ts` Vertex AI branch).
+- Remaining dedicated-override gap (returns `ErrorKindImageUnsupported`):
+  `comfyui` (`comfyui/index.ts createImage`).
 - Dedicated adapter providers (`protocol = adapter`) without an override are
   rejected.
 
@@ -351,30 +354,41 @@ are applied last and validated before any request.
 
 | Provider | Request path / transport | Special semantics | Baseline |
 | --- | --- | --- | --- |
+| `azure` | Base URL normalized to `{origin}/openai/v1` (existing path replaced when any segment is `openai`); generation `POST /images/generations` JSON, edit `POST /images/edits` multipart; Bearer auth | `modelIdMapping` applied; body spread from params with `n:1` default, `imageUrl`/single `imageUrls` (truthy) converted to one `image` file or multiple `image[]` files through SSRF-safe reference resolution, `size:"auto"` removed, `applyImageOutputParams` GIF rules (`gif` edits rejected, non-GIF drops frame fields, GIF drops `size`), edit `input_fidelity:"high"` for `^gpt-image-1(?:$|[-.])` (including dated snapshots and mini; caller `InputFidelity` wins); JSON generation strips `image`; response `data[0].b64_json` -> data URI MIME from response/requested `output_format` -> PNG, or `data[0].url`; no usage/width/height returned; non-2xx mapped through the shared OpenAI protocol error decoder; malformed/empty data -> `image_response_invalid` | `providers/azureOpenai/index.ts:303-445`; `core/openaiCompatible/imageOutputParams.ts:12-65`; `core/contextBuilders/openai.ts:212-235` |
 | `bfl` | `POST {base}/v1/flux-dev` / `flux-pro` / `flux-pro-1.1` / `flux-pro-1.1-ultra` / `flux-kontext-pro` / `flux-kontext-max`; `GET polling_url`; `x-key` auth | `aspectRatio`->`aspect_ratio`, `cfg`->`guidance`; defaults `output_format=png`, `safety_tolerance=6`, `raw=true` for ultra; `imageUrl`->`image_prompt` raw base64, up to 4 `imageUrls`->`input_image(_2..4)` via SSRF-safe fetch; async poll `Ready`/`Error`/`Content Moderated`/`Request Moderated`/`Task not found`; unsupported model -> `model_not_found` | `providers/bfl/createImage.ts:16-272`; `providers/bfl/types.ts:96-103` |
+| `fal` | Queue flow matching `fal.subscribe`: submit `POST {queue}/{endpoint}`, poll `GET {queue}/{appId}/requests/{id}/status?logs=0` until `COMPLETED`, then result `GET {queue}/{appId}/requests/{id}`; default queue `https://queue.fal.run`, `Key` auth; `appId` is the first two endpoint segments (`workflows`/`comfy` namespaces keep their prefix) | Endpoint resolution: bare/legacy ids get `fal-ai/`; `seedream`, `hunyuan-image`, `qwen-image-3` one-card families append `/edit` or `/text-to-image` from `imageUrls` presence; `nano-banana` appends `/edit` with refs; `image_url`, `image_urls`, `num_inference_steps`, `guidance_scale`, `image_size`, `aspect_ratio` renames; defaults `enable_safety_checker=false`, `num_images=1`, `acceleration=high` for `fal-ai/flux/krea`; `1K`/`2K` resolution tiers on `alibaba/qwen-image-3/` convert ratio+resolution into a 16px-aligned `image_size` (16px multiples, 2048 max side); `width`+`height` become `{width,height}` `image_size` and remove width/height (baseline's `size` conflict check is unreachable after the `size`->`image_size` rename, so width/height win); built-in model-bank endpoints skip catalog lookup, other endpoints fetch `GET https://api.fal.ai/v1/models?endpoint_id=...&expand=openapi-3.0` (1h cache) and apply `CoerceFalInput` (drop undeclared fields, number->string enum coercion), falling back to uncoerced input on catalog failure; response `images[0] ?? image` (`url`, optional `width`/`height`); 401 -> `invalid_api_key`, 422 `content_policy_violation` -> `provider_biz_error` with the clean content-policy message, other failures -> `provider_biz_error` | `providers/fal/index.ts:45-105,186-275`; `providers/fal/endpoint.ts:1-63`; `providers/fal/schema.ts:91-114,356-381`; `providers/fal/catalog.ts:197-229`; `@fal-ai/client` queue submit/status/result |
 | `google` | Routing model ends `:image`: `POST {base}/v1beta/models/{model}:generateContent`; otherwise Imagen `POST {base}/v1beta/models/{model}:predict`; `x-goog-api-key` | Chat path sends the image-generation/layer contract prompts, `systemInstruction`, `responseModalities:["TEXT","IMAGE"]`, `imageConfig` (`aspectRatio` unless `auto`, `imageSize`), `thinkingConfig` (ignored for Gemini 3 Pro image), inline reference parts (max 10), layer decomposition (`imageTask=layers`, `<layer_count>`, non-thought parts -> `layers`), thought-image fallback, Google usage normalization, content-policy/text-only/no-image classification (`provider_content_policy_violation`, `provider_no_image_generated`, `reasonCode`, `providerReason`); Imagen path sends `instances[0].prompt` + `parameters.sampleCount=1/aspectRatio` and reads `predictions[0].bytesBase64Encoded` (also accepts `generatedImages` fallback) -> `data:image/png;base64,...` | `providers/google/createImage.ts:30-515`; `providers/google/index.ts:392-404` |
 | `hunyuan` | Lite (`hy-image-lite` in model): `POST {base}/api/image/lite`; otherwise `POST {base}/api/image/submit` then poll `POST {base}/api/image/query` with `{model,id}` | Default base `https://tokenhub.tencentmaas.com/v1`; resolution `width:height` -> `size` with `x`->`:` -> `1024:1024`; `images` from `imageUrls` or `[imageUrl]`; `promptExtend`->`revise` (1/0), `watermark`->`logo_add` (1), `seed`; lite adds `rsp_img_type=url` and returns directly; async query status `completed`/`failed`/missing status handling | `providers/hunyuan/createImage.ts:36-278` |
 | `minimax` | `POST {base}/image_generation`; Bearer auth | Body `aspect_ratio` (when set), `model` (mapped), `n:1`, `prompt`, `aigc_watermark` default false, `prompt_optimizer` default false, optional `seed` (0 kept), `subject_reference` from `imageUrls`; response checks `base_resp.status_code` and `data.image_urls[0]` | `providers/minimax/createImage.ts:10-116` |
 | `qwen` | Base strips `/compatible-mode/v1` (default `https://dashscope.aliyuncs.com`); legacy `POST /api/v1/services/aigc/{text2image|image2image}/image-synthesis`; default async `POST /api/v1/services/aigc/image-generation/generation`; sync-only `POST /api/v1/services/aigc/multimodal-generation/generation`; poll `GET /api/v1/tasks/{id}` | Async routes send `X-DashScope-Async: enable`; model regex tables select legacy/async/sync and image-required models; parameters `n:1`, `seed`, `size` (`w*h`, default `1024*1024`), `aspect_ratio`, `resolution`, `prompt_extend`, `watermark`; legacy image2image requires image; sync multimodal content order (`image` prepended to `text`); task polling retries consecutive query errors (default 3) | `providers/qwen/createImage.ts:11-444` |
+| `replicate` | Default base `https://api.replicate.com/v1` (custom `Credentials.BaseURL` used verbatim); unversioned model `POST /models/{owner}/{name}/predictions`, `owner/name:version` `POST /predictions` with `version`; Bearer auth, `User-Agent: lobehub/2.3.9`, `Prefer: wait` | Explicit input mapping: `prompt` omitted for models containing `redux`; `imageUrl` maps to `redux_image` (redux), `control_image` (canny/depth), `image` (fill/generic); private/loopback `.local` or unparseable `imageUrl` is fetched through the protected SSRF fetcher (100 MiB cap), uploaded as multipart `POST /files` (`content` bytes + `metadata` `{}`), 4xx aborts, other upload failures fall back to `data:application/octet-stream;base64,...`, public/data URLs pass through; `width`+`height` kept except Flux converts to `aspect_ratio` (`1:1`/`16:9`/`9:16` from dimensions) and drops dimensions unless the model contains `fill`; `cfg`->`guidance_scale`; `steps`->`num_inference_steps` except canny/depth/fill use `steps`; `seed`; `imageUrls`/`Extra` ignored; no baseline `modelIdMapping` (only Go `RequestModel` override); response status `starting` polls `GET /predictions/{id}` at 500ms until terminal, `failed` -> `Prediction failed: ...`, output array/string extraction with baseline messages (`Replicate returned empty array`, `Unexpected output format...`, `Expected URL string...`), request width/height echoed; message-based manifest error mapping (`authentication`/`API token` -> `invalid_api_key`, `not found` -> `model_not_found`) | `providers/replicate/index.ts:92-324,379-420`; `node_modules/replicate/lib/{predictions,util,response}.js` |
 | `siliconcloud` | `POST {base}/images/generations`; Bearer auth | Maps `negativePrompt`->`negative_prompt`, `size`->`image_size`, `n`->`batch_size`, `steps`->`num_inference_steps`, `cfg`->`guidance_scale` for `kolors` models else `cfg`; `imageUrl`/`imageUrls` converted to data URIs (`image`, plus `image2`/`image3` for `Qwen/Qwen-Image-Edit-2509`); response `images[0].url` | `providers/siliconcloud/createImage.ts:13-139` |
 | `stepfun` | `POST {base}/images/generations`, `/images/edits`, or `/images/image2image`; Bearer auth | Body `model`, `n:1`, `prompt`, `response_format:url`, optional `cfg_scale`/`seed`/`size`/`steps`; `step-image-edit-2` adds `text_mode:true`; `imageUrl` selects edits (or `image2image` for `step-1x-medium` with `source_url` + `source_weight:0.5`); response `data[0].url` | `providers/stepfun/createImage.ts:22-105` |
+| `vertexai` | Vertex AI `v1beta1` base derived from project/location (`https://aiplatform.googleapis.com` for `global` or express API-key mode, `https://{location}-aiplatform.googleapis.com`, `https://aiplatform.{us,eu}.rep.googleapis.com`), custom `Credentials.BaseURL` overrides host/path prefix; routing model ends `:image`: `POST {base}/v1beta1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent` (express: `.../v1beta1/publishers/google/models/{model}:generateContent`), otherwise Imagen `...:predict`; service-account JSON -> RS256 JWT exchange at `https://oauth2.googleapis.com/token` (Bearer token, cached; inline `Credentials.AccessToken` bypasses exchange), plain API key -> `x-goog-api-key` express mode | Mirrors `LobeVertexAI.initFromVertexAI` + `google/createImage.ts`: service-account JSON requires `type=service_account`, `client_email`, `private_key`, `project_id`; project from `Credential.Project`/keyVaults `project` else `project_id`; location from `Credential.Region`/keyVaults `region` else `global` validated `[a-z0-9-]+`; invalid credentials -> `invalid_vertex_credentials`; shares Google chat prompt/contract, `systemInstruction`, `responseModalities`, `imageConfig` (`aspectRatio` unless `auto`, `imageSize`), `thinkingConfig` (ignored for Gemini 3 Pro image), inline references (max 10), layer decomposition, thought-draft skip/fallback, Google usage normalization and content-policy/no-image classification; layer decomposition on Vertex additionally sends `generationConfig.imageConfig.imageOutputOptions.mimeType=image/png` (Google omits it); Imagen sends `instances[0].prompt` + `parameters.sampleCount=1/aspectRatio` and reads `predictions`/`generatedImages` bytes -> PNG data URI | `providers/vertexai/index.ts:19-50`; `providers/google/createImage.ts:30-515`; `providers/google/index.ts:392-404`; `apps/server/src/modules/ModelRuntime/index.ts:440-498` |
 | `volcengine` | `POST {base}/images/generations`; Bearer auth + `User-Agent: lobehub/2.3.9` | `cfg`->`guidance_scale`, `imageUrl`/`imageUrls`->`image`; `size` strips width/height, width+height -> `WxH`; `watermark` default false; `webSearch`->`tools:[{type:web_search}]`; `promptExtend` (not `off`)->`optimize_prompt_options.mode`; response `data[0]`: `b64_json` (`image/jpeg`) preferred over `url`, `size` `WxH` extracted to width/height | `providers/volcengine/createImage.ts:15-145` |
 | `wenxin` | `POST {base}/musesteamer/images/generations`, `/ernie-image/images/generations`, or `/images/edits` / `/images/generations`; Bearer auth | Route selection by model prefix and image presence; body `model`, `prompt` (empty allowed), optional `image` (`imageUrls` or `imageUrl`), `seed`, `size` (`widthxheight` over `size`), `steps`, `feature:"variation"` for `ernie-irag-edit`, `prompt_extend`, `watermark`; response `data[0].url` | `providers/wenxin/createImage.ts:24-118` |
 | `xai` | `POST {base}/images/generations` or `/images/edits`; Bearer auth | Generation sends `aspect_ratio` (including `auto`), `resolution`, `quality`; edit sends `image:{type:image_url,url}` (or `images` array) and omits `aspect_ratio`; response `data[0].url` | `providers/xai/createImage.ts:64-158` |
 | `zhipu` | `cogview*` sync `POST {base}/images/generations`; otherwise async `POST {base}/async/images/generations` then `GET {base}/async-result/{id}`; Bearer auth | `modelIdMapping` applied to body model; `resolution`->`quality`; `size` or `widthxheight`; `watermark_enabled` default false; poll `task_status` `SUCCESS`/`FAIL` and `image_result[0].url` | `providers/zhipu/createImage.ts:100-166` |
 
 Shared override helpers live in `image_override_common.go`:
-`setupImageOverride` (credential resolution, base URL priority, header merge,
-SSRF check), `executeImageOverrideRequest` (final-URL SSRF validation,
-cancellation/network mapping), `readImageOverrideResponse` (response body cap
-`ImageOptions.MaxResponseBytes`, default 64 MiB), `newImageOverrideError`
+`setupImageOverride` / `setupImageOverrideWithDefaults` (credential resolution,
+base URL priority, provider fallback base URL after credential resolution for
+fal/Vertex AI, header merge, SSRF check), `executeImageOverrideRequest`
+(final-URL SSRF validation, cancellation/network mapping),
+`readImageOverrideResponse` (response body cap `ImageOptions.MaxResponseBytes`,
+default 64 MiB), `newImageOverrideError`
 (status/code/type/request-id/body/redaction), `imageParamsRawMap`, and the
 reference conversion helpers (`imageReferenceRawBase64`,
 `imageReferenceDataURI`, `imageReferenceInlineData`) that reuse
 `resolveReferenceImage` / `fetchProtectedResource`. Async polling is shared by
 `image_override_poll.go` (`ImagePollingOptions`: default 500ms initial, 5s max,
 1.5x backoff, 3 consecutive failures; Hunyuan overrides 5 failures/60 retries,
-Zhipu uses constant backoff).
+Zhipu uses constant backoff). Provider-specific extension options:
+`ImageOptions.FalQueueBaseURL` / `FalModelsAPIURL` / `LoadFalInputSchema`
+(fal queue/catalog/schema overrides; schema cache 1h per generator) and
+`ImageOptions.VertexTokenURL` (Vertex OAuth token endpoint override; token
+cache per generator). Vertex AI also uses `model.Credential.Project` and
+`model.Credential.Region` (populated from KeyVaults `project`/`region`).
 
 ### Parameter mapping (Images mode)
 
@@ -460,10 +474,12 @@ auth schemes, KeyVaults decryption, inline credential overlays, SSRF checks on
 both the base URL and the request URL, and `model.image.generate` spans with
 `provider`, `model`, `protocol` attributes behave consistently. API keys are
 redacted from error text, messages, codes, upstream types, bodies, and causes.
-Provider overrides additionally use `ImageOptions.ModelIDMapping` (minimax,
-zhipu, google), `ImageOptions.MaxResponseBytes` (default 64 MiB), and
-`ImageOptions.Polling` (async task polling defaults: 500ms initial, 5s max,
-1.5x backoff, 3 consecutive failures).
+Provider overrides additionally use `ImageOptions.ModelIDMapping` (azure,
+minimax, zhipu, google, fal, vertexai), `ImageOptions.MaxResponseBytes`
+(default 64 MiB), and `ImageOptions.Polling` (async task polling defaults:
+500ms initial, 5s max, 1.5x backoff, 3 consecutive failures). Replicate has
+no baseline model mapping; its `RequestModel` still overrides the upstream
+model.
 
 ### New typed error kinds
 
@@ -496,14 +512,53 @@ Existing kinds (`unknown_provider`, `invalid_input`, `credentials_missing`,
 - Image usage conversion: `core/usageConverters/openai.ts:211-233`.
 - Response/request types: `packages/model-runtime/src/types/image.ts:1-47`;
   parameter schema `packages/model-bank/src/standard-parameters/index.ts:99-135,391-394`.
+- Azure override: `packages/model-runtime/src/providers/azureOpenai/index.ts:24-47,303-445`;
+  `core/openaiCompatible/imageOutputParams.ts:12-65`;
+  `core/contextBuilders/openai.ts:212-235`; `utils/sanitizeError.ts:1-56`.
+- fal override: `packages/model-runtime/src/providers/fal/index.ts:47-105,186-275`;
+  `providers/fal/endpoint.ts:1-63`; `providers/fal/schema.ts:91-114,356-381`;
+  `providers/fal/catalog.ts:197-229`; `@fal-ai/client` `client.subscribe`
+  (`queue.submit` + polling status + `queue.result`).
+- Replicate override: `packages/model-runtime/src/providers/replicate/index.ts:92-324,379-420`;
+  `packages/model-runtime/node_modules/replicate/index.js:145-280,395-447`;
+  `node_modules/replicate/lib/{predictions,util,response,identifier}.js`.
+- Vertex AI override:
+  `packages/model-runtime/src/providers/vertexai/index.ts:19-50`;
+  `providers/google/createImage.ts:277-295,395-421,454-515`;
+  `apps/server/src/modules/ModelRuntime/index.ts:440-498`.
 
-### Not implemented here
+### Not implemented here / known deviations
 
-- Remaining image provider gaps: `azure`, `fal`, `replicate`, `vertexai`
-  (Vertex AI branch), and `comfyui` inline `createImage` implementations.
-- Pricing/cost calculation on Google image usage (token usage is normalized,
-  `cost` is left unset), ComfyUI workflows, and background async image job
-  polling beyond the provider overrides above.
+- Remaining image provider gap: `comfyui` (`comfyui/index.ts` dedicated
+  workflow adapter). Dedicated adapter providers without an override still
+  return `ErrorKindImageUnsupported`.
+- Vertex AI ambient ADC / workload identity / external-account credentials and
+  server environment fallbacks (`VERTEXAI_PROJECT`, `VERTEXAI_LOCATION`,
+  ambient metadata) are not implemented; the override supports service
+  account JSON with RS256 JWT token exchange (or an explicit
+  `Credentials.AccessToken`) and plain API-key express mode. Invalid service
+  account/external-account JSON maps to `invalid_vertex_credentials`.
+- fal `width`/`height` + `size` conflict: baseline maps `size` to
+  `image_size` before checking `userInput.size`, so the conflict branch is
+  dead and width/height overwrite the size. Go matches the effective baseline
+  behavior. fal polling uses the shared `ImageOptions.Polling` backoff instead
+  of the SDK's jittered 250ms/1.05x/10s loop; schema cache is per generator
+  rather than process-global; built-in endpoint set is frozen from the
+  baseline `model-bank/fal` cards.
+- Azure reference conversion uses the shared image reference guardrails
+  (16-image count cap, 20 MiB/image, 64 MiB total) in addition to the
+  baseline SSRF-safe fetch; Azure error status/code classification uses the
+  shared protocol decoder (`404 DeploymentNotFound` follows the shared
+  protocol classification). Azure does not attach a separate `deployId` field
+  (code is preserved).
+- Replicate local file uploads attempt `POST /files` and fall back to a data
+  URI only for non-4xx failures, matching the SDK's `default` encoding
+  strategy; public and data-URI references are forwarded directly; no
+  Replicate webhook or model catalog listing is implemented here. Replicate
+  error mapping is message-based per its manifest (no HTTP-status shortcuts).
+- Pricing/cost calculation on Google/Vertex image usage (token usage is
+  normalized, `cost` is left unset), ComfyUI workflows, and background async
+  image job polling beyond the provider overrides above.
 - Video, music, TTS, and ASR (covered by their own runtime sections).
 - Reference image cross-request cache and generation tracing persistence
   (other layers own these).

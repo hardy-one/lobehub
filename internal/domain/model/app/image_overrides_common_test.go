@@ -132,22 +132,18 @@ func TestImageDispatchKeepsGenericAndRemainingGaps(t *testing.T) {
 		}
 	})
 
-	t.Run("remaining five gaps and unknown provider stay typed errors", func(t *testing.T) {
+	t.Run("comfyui gap and unknown provider stay typed errors", func(t *testing.T) {
 		generator := newEmbeddedImageGenerator(t, app.ImageOptions{})
-		for _, providerID := range []string{"azure", "fal", "replicate", "vertexai", "comfyui"} {
-			t.Run(providerID, func(t *testing.T) {
-				req := baseImageRequest(providerID, "image-model", "http://127.0.0.1:9/v1")
-				req.Params = app.ImageParams{Prompt: "p"}
-				_, err := generator.CreateImage(context.Background(), req)
-				typed := requireErrorKind(t, err, app.ErrorKindImageUnsupported)
-				if !strings.Contains(typed.Message, "dedicated override") {
-					t.Fatalf("message = %q", typed.Message)
-				}
-			})
-		}
-		req := baseImageRequest("missing-provider", "m", "http://127.0.0.1:9/v1")
+		req := baseImageRequest("comfyui", "image-model", "http://127.0.0.1:9/v1")
 		req.Params = app.ImageParams{Prompt: "p"}
 		_, err := generator.CreateImage(context.Background(), req)
+		typed := requireErrorKind(t, err, app.ErrorKindImageUnsupported)
+		if !strings.Contains(typed.Message, "dedicated override") {
+			t.Fatalf("message = %q", typed.Message)
+		}
+		unknown := baseImageRequest("missing-provider", "m", "http://127.0.0.1:9/v1")
+		unknown.Params = app.ImageParams{Prompt: "p"}
+		_, err = generator.CreateImage(context.Background(), unknown)
 		requireErrorKind(t, err, app.ErrorKindUnknownProvider)
 	})
 }

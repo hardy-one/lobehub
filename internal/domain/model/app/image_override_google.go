@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"go.opentelemetry.io/otel/trace"
@@ -356,6 +357,25 @@ func extractGoogleImageResponse(
 	)
 }
 
+// googleImageTarget abstracts the per-provider request endpoint and auth for
+// the shared Google/Vertex image request implementation.
+type googleImageTarget struct {
+	vertex   bool
+	endpoint func(requestModel string, imagen bool) (string, error)
+	auth     func(ctx context.Context, headers http.Header, info *runtimeErrorInfo) *Error
+}
+
+func googleProviderImageTarget(cfg *imageOverrideConfig) *googleImageTarget {
+	return &googleImageTarget{
+		endpoint: func(requestModel string, imagen bool) (string, error) {
+			if imagen {
+				return googlePredictEndpoint(cfg.baseURL, requestModel)
+			}
+			return googleGenerateContentEndpoint(cfg.baseURL, requestModel)
+		},
+	}
+}
+
 func (g *ImageGenerator) createGoogleImage(
 	ctx context.Context,
 	req CreateImageRequest,
@@ -373,10 +393,11 @@ func (g *ImageGenerator) createGoogleImage(
 	if override := strings.TrimSpace(req.RequestModel); override != "" {
 		requestModel = override
 	}
+	target := googleProviderImageTarget(cfg)
 	if !strings.HasSuffix(routingModel, ":image") {
-		return g.generateGoogleImagenImage(ctx, info, cfg, manifest, req.Params, requestModel)
+		return g.generateGoogleImagenImage(ctx, info, cfg, manifest, req.Params, requestModel, target)
 	}
-	return g.generateGoogleChatImage(ctx, info, cfg, manifest, req.Params, requestModel)
+	return g.generateGoogleChatImage(ctx, info, cfg, manifest, req.Params, requestModel, target)
 }
 
 func (g *ImageGenerator) generateGoogleImagenImage(
@@ -386,8 +407,12 @@ func (g *ImageGenerator) generateGoogleImagenImage(
 	manifest providers.Provider,
 	params ImageParams,
 	requestModel string,
+	target *googleImageTarget,
 ) (*CreateImageResponse, *Error) {
-	endpoint, err := googlePredictEndpoint(cfg.baseURL, requestModel)
+	if target == nil {
+		target = googleProviderImageTarget(cfg)
+	}
+	endpoint, err := target.endpoint(requestModel, true)
 	if err != nil {
 		out := info.err(ErrorKindInvalidInput, err.Error(), nil)
 		out.ErrorType = providers.ErrorProviderBiz
@@ -406,6 +431,11 @@ func (g *ImageGenerator) generateGoogleImagenImage(
 		return nil, info.err(ErrorKindInvalidInput, "failed to encode image request", encodeErr)
 	}
 	headers := cfg.requestHeaders(ctx, "application/json")
+	if target.auth != nil {
+		if authErr := target.auth(ctx, headers, &info); authErr != nil {
+			return nil, authErr
+		}
+	}
 	if headers.Get("User-Agent") == "" {
 		headers.Set("User-Agent", lobeUserAgent)
 	}
@@ -463,7 +493,11 @@ func (g *ImageGenerator) generateGoogleChatImage(
 	manifest providers.Provider,
 	params ImageParams,
 	requestModel string,
+	target *googleImageTarget,
 ) (*CreateImageResponse, *Error) {
+	if target == nil {
+		target = googleProviderImageTarget(cfg)
+	}
 	actualModel := strings.Replace(requestModel, ":image", "", 1)
 	isLayers := params.ImageTask != nil && *params.ImageTask == googleImageLayersTask
 	imageURLTruthy := params.ImageURL != nil && *params.ImageURL != ""
@@ -523,6 +557,11 @@ func (g *ImageGenerator) generateGoogleChatImage(
 	if params.Resolution != nil && *params.Resolution != "" {
 		imageConfig["imageSize"] = *params.Resolution
 	}
+	// Vertex AI asks layer decomposition for a PNG background; the Gemini
+	// Developer API rejects imageOutputOptions.
+	if isLayers && target.vertex {
+		imageConfig["imageOutputOptions"] = map[string]any{"mimeType": "image/png"}
+	}
 	modelID := normalizeGoogleModelID(actualModel)
 	isNanoBananaPro := modelID == "gemini-3-pro-image" || modelID == "gemini-3-pro-image-preview"
 	thinkingLevel := ""
@@ -555,13 +594,18 @@ func (g *ImageGenerator) generateGoogleChatImage(
 	if encodeErr != nil {
 		return nil, info.err(ErrorKindInvalidInput, "failed to encode image request", encodeErr)
 	}
-	endpoint, endpointErr := googleGenerateContentEndpoint(cfg.baseURL, actualModel)
+	endpoint, endpointErr := target.endpoint(actualModel, false)
 	if endpointErr != nil {
 		out := info.err(ErrorKindInvalidInput, endpointErr.Error(), nil)
 		out.ErrorType = providers.ErrorProviderBiz
 		return nil, out
 	}
 	headers := cfg.requestHeaders(ctx, "application/json")
+	if target.auth != nil {
+		if authErr := target.auth(ctx, headers, &info); authErr != nil {
+			return nil, authErr
+		}
+	}
 	if headers.Get("User-Agent") == "" {
 		headers.Set("User-Agent", lobeUserAgent)
 	}

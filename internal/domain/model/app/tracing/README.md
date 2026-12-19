@@ -1,12 +1,13 @@
 # LLM Generation Tracing（`internal/domain/model/app/tracing`）
 
 本包是 Layer 2B 的 `llm_generation_tracing` 应用层：纯函数（提示词/输入 hash、
-inputHint）、载荷结构（`TracingPayload` / `TracingSummary`）、本地文件
-store、类型化错误与 `TracingService`。PostgreSQL 持久化通过 `Repository`
-端口注入，真实实现位于 `internal/domain/model/store`。
+inputHint）、载荷结构（`TracingPayload` / `TracingSummary`）、本地文件 store
+（写入 + 只读 helper）、S3 对象 store（zstd 压缩 + 规范 key）、默认 store 选择、
+类型化错误与 `TracingService`。PostgreSQL 持久化通过 `Repository` 端口注入，
+真实实现位于 `internal/domain/model/store`。
 
-不包含：ConnectRPC/tRPC API、generateObject hook、S3 store、CLI/viewer（见文末
-「未覆盖项」）。
+不包含：ConnectRPC/tRPC API、generateObject hook、真实 S3 网络集成测试、
+CLI 命令与 viewer（见文末「未覆盖项」）。
 
 ## 1. 导出 API
 
@@ -27,9 +28,39 @@ func IsNotFound/IsDBFailure/IsInvalidInput(err error) bool
 type TracingStore interface {
     Save(ctx context.Context, payload TracingPayload) (*string, error)
 }
+type ListOptions struct {
+    Limit    int
+    Scenario string
+}
 func NewFileTracingStore(baseDir string) (*FileTracingStore, error)
 func (*FileTracingStore) Save(ctx context.Context, payload TracingPayload) (*string, error)
 func (*FileTracingStore) Root() string
+func (*FileTracingStore) Get(key string) *TracingPayload
+func (*FileTracingStore) List(options *ListOptions) []TracingSummary
+func (*FileTracingStore) FindByTracingID(prefix string) *TracingPayload
+func (*FileTracingStore) GetLatest() *TracingPayload
+
+// S3 store（zstd level 3；Content-Type application/zstd，无 Content-Encoding）
+type S3ObjectClient interface {
+    Put(ctx context.Context, key string, body io.Reader, opts storage.PutOptions) error
+    Get(ctx context.Context, key string, opts storage.GetOptions) (io.ReadCloser, error)
+}
+func BuildTracingKey(payload TracingPayload) string
+func NewS3TracingStore(client S3ObjectClient) (*S3TracingStore, error)
+func NewS3TracingStoreFromEnv() (*S3TracingStore, error)
+func (*S3TracingStore) Save(ctx context.Context, payload TracingPayload) (*string, error)
+func (*S3TracingStore) Get(ctx context.Context, key string) *TracingPayload
+func (*S3TracingStore) List(ctx context.Context, options *ListOptions) []TracingSummary
+
+// 默认 store 选择（基线 createDefaultStore）
+type StoreFactory func() (TracingStore, error)
+type DefaultStoreDeps struct {
+    Getenv       func(string) string
+    NewS3Store   StoreFactory
+    NewFileStore StoreFactory
+}
+func CreateDefaultStore(deps DefaultStoreDeps) TracingStore
+func CreateDefaultStoreFromEnv() TracingStore
 
 // 服务
 func NewService(repository Repository, store TracingStore, logger *slog.Logger, opts ...ServiceOption) (*TracingService, error)
@@ -55,6 +86,9 @@ func (*TracingService) ListRecent(ctx context.Context, userID, workspaceID strin
 | payload/summary 类型 | `packages/llm-generation-tracing/src/types.ts:3-50` | `types.go` |
 | store 端口 | `packages/llm-generation-tracing/src/store/types.ts:3-20` | `types.go:TracingStore` |
 | FileTracingStore 布局 | `packages/llm-generation-tracing/src/store/file-store.ts:8-42,122-145` | `file_store.go` |
+| FileTracingStore 读取 helper | `packages/llm-generation-tracing/src/store/file-store.ts:44-120,147-175` | `file_store_read.go` |
+| S3 key / 压缩 / get / list | `apps/server/src/modules/LLMGenerationTracing/S3TracingStore.ts:19-87` | `s3_store.go` |
+| 默认 store 选择 | `apps/server/src/services/llmGenerationTracing/index.ts:261-282` | `default_store.go` |
 | 服务 record | `apps/server/src/services/llmGenerationTracing/index.ts:82-198` | `service.go:Record` |
 | 无 store 跳过 | `apps/server/src/services/llmGenerationTracing/index.ts:89-94` | `service.go:Record`、`IsEnabled` |
 | 预分配 tracingId | `apps/server/src/services/llmGenerationTracing/index.ts:109` | `service.go:Record` |
@@ -128,6 +162,50 @@ func (*TracingService) ListRecent(ctx context.Context, userID, workspaceID strin
 `ListRecent` 按 `created_at DESC` 排序；非正 limit 使用默认 `50`（基线
 `listRecent(limit = 50)`）。
 
+### 3.4 `S3TracingStore` 与默认 store 选择
+
+- **canonical key**（`s3_store.go:BuildTracingKey`）与基线 `buildTracingKey`
+  （`S3TracingStore.ts:35-48`）逐段一致：
+  `llm-generation-tracing/{scenario}/{promptVersion}-{promptHash}/{yyyy-mm-dd}/{tracingId}.json.zst`。
+  每段非 `[A-Za-z0-9_.-]` 的连续字符折叠为单个 `_`，仅空结果回退 `unknown`；
+  `.` / `..` 作为 S3 key 段原样保留（与文件 store 的路径安全规则不同）。日期为
+  `created_at`（Unix 毫秒）的 UTC ISO 日期。
+- **压缩**：Go `encoding/json` 序列化 payload 后用 zstd level 3（klauspost
+  `EncoderLevelFromZstd(3)` = SpeedDefault）压缩；上传 Content-Type 为
+  `application/zstd`，不设置 Content-Encoding（`storage.PutOptions` 也没有该字段），
+  并设置 `ContentLength`（与压缩后字节数一致）。
+- **`Get`**：读取对象、zstd 解压、JSON 解码；缺 key、后端出错、解压失败、非 JSON
+  对象（含 `null`/数组/标量）一律返回 `nil`，对应基线 try/catch 吞错返回 null。
+- **`List`**：忽略 options，始终返回非 nil 空切片 `[]TracingSummary{}`，对应基线
+  `return []`；不触发对象存储请求。
+- **注入**：`S3TracingStore` 只依赖最小 `S3ObjectClient` 接口
+  （`*storage.Client` 已实现）；测试使用内存 fake，不访问真实 S3。
+- **默认选择**（`default_store.go:CreateDefaultStore`）：`ENABLE_LLM_GENERATION_TRACING_S3`
+  严格等于 `"1"` 时先尝试 S3 store，成功即返回（即使 `NODE_ENV=development`）；
+  S3 构建失败/不可用时，若 `NODE_ENV` 严格等于 `"development"` 尝试本地文件 store，
+  失败则回落到 `nil`；非 development 且无 S3 则直接 `nil`（tracing 关闭）。环境读取与
+  两个 factory 都可注入，测试不修改进程全局 env；`CreateDefaultStoreFromEnv` 是读取
+  真实环境与真实构造器的便捷入口。
+
+### 3.5 `FileTracingStore` 读取 helper
+
+只读 helper 在 `file_store_read.go`，不改动 `Save` 写入行为：
+
+- **`Get(key)`**：相对 key 解析到 root 下，绝对 key 仅当规范/真实路径仍在 root 内才
+  接受；用 `EvalSymlinks` + root 包含校验阻止 `..`、绝对路径以及符号链接逃逸。缺失、
+  非普通文件、损坏 JSON、空文件、JSON `null`/数组/标量均返回 `nil`。
+- **`List(options)`**：递归收集 `.json` 文件（排除顶层 `latest.json` 与符号链接），
+  按文件名降序（最新在前）；`Limit` 缺省或非正为 20，`Scenario` 非空时按 payload
+  scenario 过滤；损坏/逃逸文件跳过；汇总 `created_at/model/prompt_version/scenario/
+  success(!error)/tracing_id/validation_failed`（不设置 `latency_ms`，与基线一致）；
+  空结果返回非 nil 空切片。
+- **`FindByTracingID(prefix)`**：按相同文件名降序遍历，返回第一个可读且
+  `tracing_id` 以 prefix 开头（空 prefix 匹配全部）的 payload；损坏文件跳过；无匹配
+  返回 `nil`。
+- **`GetLatest()`**：先读 `latest.json`（跟随其符号链接，但必须落在 root 内）；缺失/
+  损坏/逃逸时回退到文件名最新的文件；若该最新文件损坏则返回 `nil`（不继续扫描），
+  与基线 fallback 一致。
+
 ## 4. SQL / 表映射（`internal/domain/model/store`）
 
 生成链：`db/queries/model/llm_generation_tracing.sql` → `sqlc generate`
@@ -171,26 +249,36 @@ func (*TracingService) ListRecent(ctx context.Context, userID, workspaceID strin
    `nil` input 序列化为 `"null"`，但服务只在真值输入上调用 `ComputeInputHash`。
 7. **FileTracingStore 路径安全**：基线 `safeSegment` 原样保留 `.`/`..` 且返回后
    不校验越界；Go 将精确的 `.`/`..` 段替换为 `unknown`，并在每次写入前验证路径
-   仍在 `.llm-generation-tracing` root 内（`ErrPathEscape`）。
+   仍在 `.llm-generation-tracing` root 内（`ErrPathEscape`）。读取 helper 同样限制在
+   root 内（基线 `get` 对绝对 key 不校验 root；Go 拒绝 root 外的绝对路径、`..` 与
+   逃逸符号链接），行为更严格，返回 `nil`。
 8. **文件写入/latest 原子性**：基线先 `writeFile` 再 unlink/symlink；Go 使用同目录
    临时文件 + `os.Rename` 原子发布，并在互斥锁下用临时 symlink + rename 原子替换
    `latest.json`。
 9. **返回形状**：基线 `record()` 返回 `{tracingId}` 或 `null`；Go 返回
    `*RecordResult`（含 `Recorded`、`StoreKey`、`StoreError`），store 关闭时匹配基线
    返回 `(nil, nil)`。
-10. **文件 store 范围**：基线 `FileTracingStore` 的 `get/list/findByTracingId/getLatest`
-    是 CLI/debug helper，本包只实现 `Save`；`TracingSummary` 保留为后续列表/CLI 契约。
+10. **文件 store 读取范围**：基线 `FileTracingStore` 的 `get/list/findByTracingId/getLatest`
+    只读 helper 已补齐为 `Get/List/FindByTracingID/GetLatest`；Go 的 `List` 对
+    `Limit <= 0` 统一用默认 20（基线显式传 `limit: 0` 会因循环条件立即返回空），
+    且非对象 JSON 视为损坏返回 `nil`。
 11. **feedback 校验位置**：基线在 tRPC router 用 zod 校验；本包在 `RecordFeedback`
     入口校验以保持同样的拒绝语义。
+12. **S3 JSON 键序**：S3 blob 的 JSON 由 Go 结构体字段序 / map 键字典序序列化，
+    与基线 `JSON.stringify` 的插入序可能不同；上传统一先压缩因此对象字节不保证
+    JS 逐字节一致，解压后 JSON 语义与字段一致（已在测试中往返固定）。
+13. **S3 默认选择**：基线通过 CommonJS `require` 在调用时捕获 S3 wiring 抛错；Go
+    以 `NewS3TracingStoreFromEnv`（校验 S3_* 配置）返回 error 作为不可用信号，
+    并用 `DefaultStoreDeps` 注入替代进程全局 env/require 缓存。
 
 ## 6. 未覆盖项
 
-- `S3TracingStore` 与 `ENABLE_LLM_GENERATION_TRACING_S3` 默认 store 选择
-  （`apps/server/src/services/llmGenerationTracing/index.ts:261-282`）
 - ConnectRPC/tRPC 端点与 proto（`apps/server/src/routers/lambda/llmGenerationTracing.ts`）
 - `generateObject` / `onDecide*` hook、scenario registry 解析、`onPersisted` 回调
   （`apps/server/src/services/llmGenerationTracing/hook.ts`）
-- CLI/viewer 与 `FileTracingStore` 的读取/列表/前缀查找辅助方法
+- CLI 命令/viewer 入口的进程级装配（helper 已提供，但未接命令行/HTTP UI）
+- 真实 S3/R2 网络集成与凭证验收（仅通过 fake `S3ObjectClient` 固定 key/压缩/失败
+  语义，验收不访问外网真实 S3）
 - 将 `TracingService` 装配到模型运行时中间件（由后续集成任务完成）
 
 ## 7. 测试
@@ -204,6 +292,14 @@ go test -count=1 ./internal/domain/model/...
 - `types_test.go`：`TracingPayload` / `TracingSummary` JSON 字段与 `omitempty` 语义。
 - `file_store_test.go`：目录布局/文件名/JSON、`latest.json` symlink、恶意 segment 与
   路径防逃逸、并发 Save、取消上下文与写入失败。
+- `file_store_read_test.go`：`Get` 正常/缺失/损坏/非对象与 root 外绝对路径、`..`、
+  符号链接逃逸；`List` 排序/limit/scenario/跳过损坏与逃逸文件/空 root；`FindByTracingID`
+  前缀/最新优先/缺失；`GetLatest` 跟随 symlink、缺失/损坏/逃逸回退与损坏最新文件行为。
+- `s3_store_test.go`：`BuildTracingKey` 固定向量（安全字符折叠、非 ASCII、空段、
+  `.`/`..`、UTC 日界、epoch 前）；`Save` 的 key/Content-Type/level-3 zstd 解压往返与
+  失败路径；`Get` 正常/缺失/后端错误/损坏 zstd/损坏 JSON；`List` 空切片且不访问后端。
+- `default_store_test.go`：`CreateDefaultStore` 全部 env/factory 分支（S3 成功/失败、
+  development 回退文件 store/失败回落 nil、非 development nil、flag 必须为 `"1"`）。
 - `service_test.go`：无 store 跳过、record 成功/失败/store_error/吞错/取消、payload
   规则、真值哈希门控、feedback 校验/NotFound/DBFailure、Find/List 默认值与错误。
 - `integration_test.go` + `main_test.go`：每个包创建唯一临时 PostgreSQL 17 数据库，

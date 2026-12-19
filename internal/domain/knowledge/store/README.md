@@ -1,6 +1,6 @@
-# knowledge/store — Document / KnowledgeBase / File / DocumentHistory / AsyncTask 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15 / L3-18）
+# knowledge/store — Document / KnowledgeBase / File / DocumentHistory / AsyncTask 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15 / L3-18 / store H）
 
-本目录是 `knowledge` 限界上下文的存储层，包含七部分：
+本目录是 `knowledge` 限界上下文的存储层，包含八部分：
 
 - **L3-8（store A）**：从真实 PostgreSQL `public.documents` / `public.files` 读取调用者作用域内的
   文档，并实现基线 `DocumentModel.isAncestorOf` / `isFileOnParentChain` 的递归 CTE。
@@ -23,6 +23,10 @@
 - **L3-18（store G）**：`AsyncTaskStore` 读写 `public.async_tasks`（create / findById / update 的真实
   持久化原语），并在现有 `FileStore` 上补充 `UpdateTaskIDs` 以写入 `files.chunk_task_id` /
   `embedding_task_id`，对齐基线 `AsyncTaskModel` 与 `FileModel.update` 的 scope / 字段语义。
+- **L3-22（store H）**：在 `DocumentStore` 上补充 `QueryDocuments`（对齐基线 `DocumentModel.query` /
+  `documentService.queryDocuments` 的过滤 / 排序 / 分页 / total）与 `FolderBreadcrumb`（对齐基线
+  `documentRouter.getFolderBreadcrumb` 的 slug→id 解析与 root→current 面包屑链，递归 CTE 加 depth 512
+  与环保护），只读、不改现有读取 / 写入 / `IsAncestorOf` 语义。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
@@ -644,6 +648,89 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
 - `TrimHistoryBySource` 对齐 `history.ts:307-341`：按 `(saved_at DESC, id DESC)` 跳过 retention limit
   （autosave/manual=20，restore/system/llm_call=5），每次最多删一批 100 行，返回实际删除行数。
 
+### Document query 与 FolderBreadcrumb（store H，L3-22）导出 API
+
+```go
+type DocumentQuerySortBy string
+const (
+    DocumentQuerySortByUpdatedAt DocumentQuerySortBy = "updatedAt" // 默认
+    DocumentQuerySortByCreatedAt DocumentQuerySortBy = "createdAt"
+    DocumentQuerySortByTitle     DocumentQuerySortBy = "title"
+)
+
+type DocumentQueryCreator string
+const (
+    DocumentQueryCreatorSelf   DocumentQueryCreator = "self"
+    DocumentQueryCreatorOthers DocumentQueryCreator = "others"
+)
+
+const DefaultDocumentQueryPageSize = 9999 // 基线 pageSize 默认值
+
+type QueryDocumentsParams struct {
+    Creator                 DocumentQueryCreator // "" 不过滤；self=user_id=caller；others=user_id<>caller
+    Current                 *int                 // nil → 0
+    PageSize                *int                 // nil → 9999
+    Offset                  *int                 // 非 nil 时优先于 Current*PageSize
+    ParentID                Optional[*string]    // 未设置=不过滤；Set(nil)=root；Set(non-empty)=直接子节点；Set("")=不过滤
+    FileTypes               []string
+    Keyword                 string // trim + ILIKE 子串；%、_、\ 按字面量转义
+    SortBy                  DocumentQuerySortBy
+    SourceTypes             []string // 空 → NOT IN ('agent','agent-signal')
+    StandaloneOnly          bool
+    ExcludeKnowledgeBaseIDs []string
+}
+
+type QueryDocumentsResult struct {
+    Items []*DocumentRecord // 基线 summary 投影；无结果时非 nil 空切片
+    Total int64             // 过滤后、limit/offset 之前的总数
+}
+
+func (s *DocumentStore) QueryDocuments(ctx context.Context, params QueryDocumentsParams) (QueryDocumentsResult, error)
+
+type FolderBreadcrumbItem struct {
+    ID   string
+    Name string // title || filename || "Untitled"
+    Slug string // slug || id
+}
+
+func (s *DocumentStore) FolderBreadcrumb(ctx context.Context, slugOrID string) ([]FolderBreadcrumbItem, error)
+```
+
+约定：
+
+- `QueryDocuments` 始终套用 store 的 `readScope`（workspace/personal + visibility + `is_deleted IS NOT TRUE`
+  + ordinary 文档 / 文件 `agentShare` provenance），**不**受 `DocumentStoreOptions.IncludeTrashed` 影响，
+  与基线 `DocumentModel.query` 一致。personal/workspace、跨用户、跨 workspace、他人 private、trashed、
+  agentShare provenance 的隔离与 `FindByID` / `FindBySlug` 一致。
+- 返回项使用基线 `query` 的精确 SELECT 子集：`id, title, file_type, filename, metadata, source_type,
+  source, file_id, user_id, client_id, accessed_at, created_at, updated_at, parent_id, slug,
+  total_char_count, total_line_count, visibility, workspace_id`；`content` / `editor_data` / `pages`
+  恒为 nil，基线未 SELECT 的列（`knowledge_base_id`、`description`、`created_by_agent_id`、
+  `is_deleted`、`deleted_at`）保持零值。需要完整行时用 `FindByIDFull` / `FindBySlug`。
+- 过滤逐项对齐基线：`Keyword` trim 后转义 `\`、`%`、`_` 再做 `title ILIKE '%...%'`；`ParentID`
+  未设置/空串不过滤、`Set(nil)` → `parent_id IS NULL`、非空 → `parent_id = $n`；`FileTypes` /
+  `SourceTypes` 非空走 `IN`，`SourceTypes` 为空走 `NOT IN ('agent','agent-signal')`；
+  `StandaloneOnly` 要求 `knowledge_base_id IS NULL` 且 `file_id IS NULL OR file_id NOT IN
+  (SELECT file_id FROM knowledge_base_files)`；`ExcludeKnowledgeBaseIDs` 同时排除
+  `knowledge_base_id IN (...)` 与 `file_id IN (SELECT file_id FROM knowledge_base_files WHERE
+  knowledge_base_id IN (...))`，在 SQL 内过滤以保证分页与 total 正确；`Creator` 的 `self` / `others`
+  比较 `user_id` 与 store 的 `UserID`。
+- 排序对齐基线：`updatedAt`（默认）/ `createdAt` 为 `DESC, id ASC`；`title` 为
+  `title ASC, updated_at DESC, id ASC`。分页 `LIMIT pageSize OFFSET offset`，`offset` 默认
+  `current * pageSize`，显式 `Offset` 优先；`pageSize = 0` 保留 total 但返回空 items；越界 offset
+  返回非 nil 空切片。`Total` 使用同一 WHERE 的 `count(id)`。
+- `FolderBreadcrumb` 解析顺序为 `findBySlug(slugOrID) ?? findById(slugOrID)`（两者均套 `readScope`），
+  返回 **root → ... → current（含当前文档）** 的链，元素为 `{ID, Name, Slug}`，`Name` 回退
+  `title → filename → "Untitled"`，`Slug` 回退 `slug → id`。链上每一节点都重新套用 `readScope`：
+  起始文档不存在 / 不可见 / 已软删 / agentShare provenance 返回**非 nil 空切片 + nil error**；某个父节点
+  不可见 / 已软删 / 跨 workspace / 带 provenance 时链在该父节点前停止（与基线 `findById` 返回
+  undefined 后 break 一致）。递归 CTE 使用 `depth < MaxParentWalkDepth`（512，含当前文档共最多 512
+  节点）与 `path` 数组环保护；深度截断保留离当前最近的 512 个节点，`IsAncestorOf` 的无作用域 CTE
+  语义保持不变。`IncludeTrashed` 同样不影响 `FolderBreadcrumb`（基线 router 使用默认 readScope）。
+- nil store / nil `*sql.DB` 返回 `ErrNilDB`；未知 `SortBy` / `Creator` 或负数 `Current` / `PageSize` /
+  `Offset` 返回 `ErrInvalidInput`（`errors.Is` 可匹配）；数据库 / 上下文错误用 `%w` 包装，保留
+  `context.Canceled` / `context.DeadlineExceeded`，绝不转成 not-found。所有 SQL 参数化，未新增 sqlc 生成物。
+
 ## 2. 作用域 / 可见性 / 软删除映射
 
 基线：`DocumentModel.ownership` / `readScope`（`packages/database/src/models/document.ts:139-153`）、
@@ -932,6 +1019,44 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `UpdateTask` | `AsyncTaskModel.update` `asyncTask.ts:117-122` | `id + ownership` 内 patch，始终刷新 `updated_at`；不存在/越权显式 `ErrAsyncTaskNotFound`（基线无 returning，不暴露 0 行） |
 | `FileStore.UpdateTaskIDs` | `FileModel.update` `file.ts:718-722`；`files` 列与 FK `db/schema.sql:2699-2720,20294-20306` | 写 `chunk_task_id` / `embedding_task_id` + `updated_at`；FK 指向 `async_tasks(id)` `ON DELETE SET NULL`；scope + `is_deleted IS NOT TRUE`，并按 `FileStore.FindByID` 排除 `agentShare` provenance；未命中显式 `ErrFileNotFound` |
 
+## 5.6 Document query 与 FolderBreadcrumb 基线映射（store H / L3-22）
+
+基线：`packages/database/src/models/document.ts:70-102`（`QueryDocumentParams` / `DocumentQuerySortBy`）、
+`:236-358`（`DocumentModel.query`）、`:139-153`（`ownership` / `readScope`）、`:65`
+（`MAX_DOCUMENT_PARENT_WALK_DEPTH`）；`apps/server/src/services/document/index.ts:366-368`
+（`DocumentService.queryDocuments`）；`apps/server/src/routers/lambda/document.ts:371-395`
+（`getFolderBreadcrumb`）、`:428-450`（`queryDocuments`，含 `excludeKnowledgeBaseIds`）；
+`packages/const/src/agentDocument.ts:40`（`AGENT_ARTIFACT_SOURCE_TYPES`）；
+`packages/database/src/utils/documentVisibility.ts:6-20`、`fileVisibility.ts:38-61`、
+`workspace.ts:142-178`、`softDelete.ts:20`。
+
+| 本层 | 基线（file:line） | 语义 |
+| --- | --- | --- |
+| `QueryDocuments` | `DocumentModel.query` `document.ts:236-358`；`DocumentService.queryDocuments` `services/document/index.ts:366-368` | 同一 `readScope` + 过滤条件 + 排序 + `LIMIT/OFFSET` + 同 WHERE 的 `count(id)`；返回 summary 投影与 total |
+| `QueryDocumentsParams.Keyword` | `document.ts:243-247` | `trim()` 后转义 `%` / `\` / `_`，`ilike(title, '%escaped%')`，大小写不敏感字面量子串 |
+| `ParentID` / `FileTypes` / `SourceTypes` | `document.ts:249-298` | `null`→root、空串/未设置不过滤、非空→eq；`IN` 过滤；`sourceTypes` 为空时 `NOT IN ('agent','agent-signal')` |
+| `Creator` | `document.ts:259-260` | `self` → `user_id = caller`；`others` → `user_id <> caller` |
+| `StandaloneOnly` / `ExcludeKnowledgeBaseIDs` | `document.ts:262-285` | `knowledge_base_id IS NULL` + `file_id IS NULL OR NOT IN (knowledge_base_files.file_id)`；排除列表同时作用于 `knowledge_base_id` 与经 `knowledge_base_files` 关联的 `file_id` |
+| 排序 / 分页 | `document.ts:241,300-310,322-351` | `updatedAt`/`createdAt` → `DESC, id ASC`；`title` → `title ASC, updated_at DESC, id ASC`；`offset = offsetParam ?? current*pageSize`，默认 `current=0`、`pageSize=9999` |
+| 投影 | `document.ts:312-354` | 仅 SELECT summary 列，`content`/`editorData`/`pages` 映射为 null；未 SELECT 列保持未定义/零值 |
+| `FolderBreadcrumb` | `routers/lambda/document.ts:371-395` | 先 `findBySlug(slug)` 再 `findById(slug)`；沿 `parent_id` 每次 `findById`（同 readScope），`unshift` 得到 root→current；字段 `{id, name: title\|\|filename\|\|'Untitled', slug: slug\|\|id}` |
+| 递归 CTE / depth 512 | 基线 router 为无深度上限 `while` 循环；depth 常量 `document.ts:65`、`IsAncestorOf` `document.ts:399-423` | 本层把循环改写为带 readScope 的递归 CTE，增加 `depth < 512` 与 `path` 环保护（基线环会无限循环；本层截断），`IsAncestorOf` 的既有 CTE 未改动 |
+| 路由层 `excludeKnowledgeBaseIds` | `routers/lambda/document.ts:441-449`、`getRestrictedKnowledgeBaseIds` | 受限知识库推导属于 API/app 层，store 只接受显式 `ExcludeKnowledgeBaseIDs` 列表并在 SQL 内过滤 |
+
+要点：
+
+- **与 `DocumentStore` 既有读取一致性**：`QueryDocuments` 与 `FindByID` / `FindBySlug` 使用同一
+  `readScopePredicate`（含 `is_deleted IS NOT TRUE` 与 ordinary provenance），测试逐字段对照
+  `FindByIDFull` 验证重叠字段一致；`FolderBreadcrumb` 的每个节点与 `FindBySlug` / `FindByID` 同 scope。
+- **软删三值**：`is_deleted` 为 `NULL` / `false` 可见，仅 `TRUE` 隐藏；仅 `deleted_at` 非空不隐藏。
+  `QueryDocuments` / `FolderBreadcrumb` 均忽略 `IncludeTrashed`（基线 `DocumentModel.query` 与 router
+  均使用默认 readScope）。
+- **NULL / JSON 映射**：字符串 NULL → 空串（与 `DocumentRecord` 一致）；`metadata` 仅 JSON 对象解码为
+  `map[string]any`，SQL NULL / JSON null / 非对象 → nil map；`Content` / `EditorData` / `Pages` 在 query
+  投影中为 nil。
+- **无 agentShare 访问作用域**：仍只支持 ordinary 作用域（排除带 `agentShare` 键的文档 / 文件），
+  不实现按 `shareId/topicId/visitorUserId` 匹配的宽松变体。
+
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
 测试 harness（`main_test.go`）与 `identity/store` 相同：优先 `LOBE_NATIVE_TEST_POSTGRES_DSN`，否则
@@ -1086,12 +1211,36 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `TestFileStoreUpdateTaskIDsAndScopeIsolation` | `chunk_task_id` / `embedding_task_id` 写入与 `ClearOptional` 置 NULL；刷新 `updated_at`；personal ↔ workspace、workspace 成员 public/own-private 与跨 workspace 隔离；他人 private、已软删（含 `IncludeTrashed` 读 store）、`agentShare` provenance、缺失文件均 `ErrFileNotFound` 且不修改；FK 缺失任务 → `WriteErrorReference`，非法 UUID → `WriteErrorInvalidInput`；空 patch 仅刷新 `updated_at` |
 | `TestFileStoreUpdateTaskIDsNilDBAndCancellation` | nil store / nil db → `ErrNilDB`；缺失文件 → `ErrFileNotFound`；取消 context → `context.Canceled` 且不改行 |
 
+## 6.7 Document query 与 FolderBreadcrumb 真实 PG 测试矩阵（store H / L3-22）
+
+全部用例基于真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
+`DROP DATABASE ... WITH (FORCE)` 并校验无残留），不 skip，不触碰 `lobechat_test_hl`。若并发环境
+出现 `SQLSTATE 53200`，以 `go test -p 1 -count=1` 串行复跑并记录。
+
+任务内并行拆分说明：本会话可用的 subagent 能力为只读审查（无法写入文件 / 不能并行改代码路径），
+因此按任务允许的串行路径执行，逻辑上拆为两条不重叠子工作流并在主负责人整合：
+A = `document_query.go` + `document_query_test.go`（过滤 / 投影 / 排序 / 分页）；
+B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / 环与深度 / scope）；
+最后统一更新本 README、补测试并执行门禁与唯一提交。
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestQueryDocumentsScopeVisibilityAndSoftDelete` | alice/bob/carol、ws1/ws2：personal `workspace_id IS NULL` + user、visibility 在 personal 被忽略；workspace public/private/owner 可见性（public 共享、他人 private 隐藏、自己的 private 可见）；`CallerAgentVisibilityPublic` 只留 public；跨 user / 跨 workspace / personal↔workspace 隔离；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 非空；`IncludeTrashed` 仍隐藏 trashed；agentShare 文档 / 文件 provenance 排除 |
+| `TestQueryDocumentsFiltersProjectionAndCombinations` | Keyword 大小写不敏感 / trim / `%` `_` `\` 字面量转义 / 注入串；ParentID 未设置、`Set(nil)` root、直接子节点、`Set("")` 不过滤；FileTypes 单 / 多值；SourceTypes 空默认排除 `agent`/`agent-signal` 与显式覆盖；Creator self/others；StandaloneOnly（含 KB 指针与文件 link 两种归属）；ExcludeKnowledgeBaseIDs（直接 KB 与经 `knowledge_base_files` 关联文件）且 total 同步；多条件组合；投影（body 为 nil、基线未 SELECT 列零值、metadata 解码）与 `FindByIDFull` 重叠字段一致 |
+| `TestQueryDocumentsSortingPaginationAndEmpty` | 固定时间戳验证 `updatedAt`（默认）/ `createdAt` 降序 + id 决胜、`title` 升序 + `updated_at DESC` + id 决胜；`current/pageSize` 分页与 total；`Offset` 覆盖 `current*pageSize`；`pageSize=0`；越界 offset 非 nil 空切片；无匹配非 nil 空切片 + total 0 |
+| `TestQueryDocumentsNilDBInvalidInputAndCancellation` | nil store / nil db → `ErrNilDB`；未知 sortBy / creator 与负 current / pageSize / offset → `ErrInvalidInput`；已取消 context → `context.Canceled` |
+| `TestFolderBreadcrumbChainAndFallbacks` | 嵌套 root→mid→leaf→untitled 链顺序 root→current；slug 与 id 两种解析；`title` 为空回退 filename、再回退 `Untitled`；`slug` 为空回退 id；slug 命中优先于 id 命中；根节点单元素链；缺失返回非 nil 空切片 |
+| `TestFolderBreadcrumbScopeIsolation` | personal 跨用户隔离；workspace public 共享链；private 节点不可见时起始为空、可见子节点在不可见父节点前停止；public-agent 收紧；跨 workspace 父链截断与 personal↔workspace 隔离；trashed 起点隐藏 / 隐藏父节点截断；agentShare 文档与文件 provenance 起点隐藏 / 父节点截断；`IncludeTrashed` 不放开 |
+| `TestFolderBreadcrumbCyclesAndDepthBoundary` | 自环与 `a↔b` 环有限返回且不重复节点；环场景下 `IsAncestorOf` 语义不变；513 节点链从 `br_512` 返回 `br_001..br_512` 共 512 项、`br_000` 被 depth 截断；根节点单元素；耗时受控 |
+| `TestFolderBreadcrumbNilDBAndCancellation` | nil store / nil db → `ErrNilDB`；已取消 context → `context.Canceled`；缺失文档非 nil 空切片 + nil error |
+
 ## 7. 明确未做 / 已知差异与限制
 
 **未做（后续任务）**：
 
 - 文档生命周期剩余写路径：`move` / 回收站恢复 / 清理、跨文档事务与事件、`transferTo` / `copyToWorkspace` /
-  `setVisibility` / `publishToWorkspace`、`query` / `findByIds` 之外的列表过滤。
+  `setVisibility` / `publishToWorkspace`；Document 列表查询（`query`）与 folder 面包屑已由 store H
+  交付，但对应 ConnectRPC / HTTP API 与 handler 留给后续任务。
 - 写入 **app 层**：权限 / 父节点校验 / `writeFlow` 编排、内容编辑器转换（`resolveDocumentWrite`）、
   写额度 / 附件限制、mention 通知、live room；这些属于后续 `knowledge/app` 任务，不在 store 实现。
 - **KnowledgeBase 写侧未做（后续任务）**：`setVisibility` / `publishToWorkspace` / `transferTo` /
@@ -1104,7 +1253,8 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `UpdateTaskIDs` 的 task-id 写入）。
 - `AsyncTask` 列表查询 / 删除 / 认领与取消、异步路由、队列 / worker / River 触发、chunk/embedding 编排
   wiring；L3-18 只提供 `CreateTask` / `FindTaskByID` / `UpdateTask` 持久化原语。
-- API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索。
+- API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索
+  （store H 已提供 `QueryDocuments` / `FolderBreadcrumb` 存储原语，API/handler 尚未接线）。
 - `agentShare` 访问作用域（文档 `DocumentAccessScope` 与文件 `FileAccessScope` 的 agentShare 变体均未实现；
   文件侧返回 `ErrAgentShareScopeUnsupported`，不静默退回 ordinary）。
 
@@ -1237,6 +1387,33 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 37. **数据库与上下文错误**：`FindByID` / `FindByIDs` 用 `fmt.Errorf("%w")` 保留底层错误（`errors.Is`
     可匹配 `context.Canceled` / `context.DeadlineExceeded`），不转成 not-found；nil store / nil db 统一
     返回 `ErrNilDB`；空 ids 不查库（但在 nil db 上仍先返回 `ErrNilDB`，与 `DocumentStore` 一致）。
+
+**Document query / FolderBreadcrumb 已知差异 / 限制（store H / L3-22）**：
+
+56. **Query 投影保持基线子集**：`QueryDocuments` 只 SELECT 基线 `DocumentModel.query` 的 19 列，
+    `content` / `editor_data` / `pages` 恒为 nil，未 SELECT 的 `knowledge_base_id` / `description` /
+    `created_by_agent_id` / `is_deleted` / `deleted_at` 在 Go `DocumentRecord` 中保持零值（基线为
+    undefined）；需要完整行时调用 `FindByIDFull` / `FindBySlug`。`Items` 无结果时返回非 nil 空切片
+    （基线返回 `[]`），`Total` 为 `int64`。
+57. **Query 忽略 `IncludeTrashed`**：与基线 `DocumentModel.query` 一致始终套 `readScope`（排除
+    `is_deleted IS TRUE`）；`IncludeTrashed` 仅影响 `FindByID` / `FindByIDs` / `FindByIDFull`。
+58. **参数校验差异**：基线 TS 枚举在编译期限制 `sortBy` / `creator`，负分页值会交给 PostgreSQL 报错；
+    Go 侧对未知 `SortBy` / `Creator` 与负数 `Current` / `PageSize` / `Offset` 返回 `ErrInvalidInput`。
+    `pageSize <= 100` 的 tRPC zod 上限属于 API 层，store 与 model 一样允许更大值（默认 9999）。
+    `Current` / `PageSize` / `Offset` 用指针区分“未提供”与显式 0。
+59. **`ParentID` 空串**：`SetOptional(ptr(""))` 不过滤，逐字保留基线 `else if (parentId)` 行为；
+    只有 `SetOptional[*string](nil)` 才是 root（`parent_id IS NULL`）。
+60. **FolderBreadcrumb 增加 depth 512 与环保护**：基线 router 是无上限 `while` 循环，遇到历史环会
+    无限循环；本层用递归 CTE `depth < 512` + `path` 数组去重，链深超过 512 时保留离当前最近的 512
+    个节点（从当前向上），不返回更远祖先；环中每个节点只出现一次。`IsAncestorOf` /
+    `IsFileOnParentChain` 的既有 CTE 语义未改变。
+61. **FolderBreadcrumb 参数与缺失语义**：方法参数名为 `slugOrID`，按基线先 slug 后 id 解析；
+    起始文档缺失 / 不可见 / 已软删 / provenance 排除返回非 nil 空切片 + nil error（基线返回 `[]`）；
+    不可见父节点处截断（保留当前及其可见祖先，不跳过父节点继续向上）；`IncludeTrashed` 不影响。
+62. **查询 SQL 实现方式**：直接 `database/sql` 参数化 SQL（固定片段 + `$n`），未新增 sqlc 生成物、
+    proto/gen/API/handler；`ExcludeKnowledgeBaseIDs` 由调用方显式传入，受限知识库推导与
+    `queryDocuments` / `getFolderBreadcrumb` 路由接线留给后续 API 任务；`StandaloneOnly` 与
+    `ExcludeKnowledgeBaseIDs` 的文件子查询与基线一样不做 workspace/user/软删过滤。
 
 **DocumentHistory 已知差异 / 限制（L3-15）**：
 

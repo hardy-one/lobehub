@@ -380,3 +380,48 @@ func GenerateAPIKey(prefix string) (string, error)
   - `TestAPIKeyStorePersonalLifecycleAndHashes`：创建（明文一次性、DB 存密文与 HMAC hash、NULL/受限/`[]` scopes 映射、时间戳）、列表排序与 creator profile、FindByID/FindByKey/ValidateKey、malformed/unknown、跨用户隔离、fallback 轮换命中、过期/禁用/重新启用、Update 设置与清 NULL、空 patch、Delete、DeleteAll 仅删本人且保留他人、删除后校验失败。
   - `TestAPIKeyStoreErrorRedactionAndNilDB`：唯一 key_hash 冲突错误不含 plaintext/hash/secret；nil DB 全部 `ErrNilDB`；取消 context 传播。
   - `TestAPIKeyStoreWorkspaceScopeAndAdmin`：workspace 成员仅见本人、admin/owner `CanManageAll` 见全部同 workspace、跨 workspace 与 personal 隔离、DeleteAll mine-only、`HasWorkspaceAdminAccess` 活跃/角色/被移除/不存在矩阵。
+
+## 8. Auth 认证资料 store（L3 identity Auth B，LOBE-739）
+
+新增六个独立 store（与既有 Session/SessionGroup/APIKey store 并存，不改变其行为），覆盖 Better Auth 认证表：
+
+| store | 真实表 | 列/语义对齐 | 文件 |
+| --- | --- | --- | --- |
+| `UserProfileStore` | `public.users` | `id/username/email/avatar/phone/first_name/last_name/full_name/is_onboarded/clerk_created_at/preference/created_at/updated_at/email_verified_at/accessed_at/email_verified/role/banned/ban_reason/ban_expires/two_factor_enabled/phone_number_verified/normalized_email/last_active_at/interests/onboarding/agent_onboarding`；JSONB 对象与 `text[]` 区分 NULL/空容器 | `user_profile_store.go` |
+| `AccountStore` | `public.accounts` | `id/account_id/provider_id/scope/expires_at/...` 元数据；`access_token/refresh_token/id_token/password` 仅写不读（`Has*` 表达是否存在） | `account_store.go` |
+| `AuthSessionStore` | `public.auth_sessions` | `id/token/expires_at/created_at/updated_at/ip_address/user_agent/impersonated_by`；`token` 只写不返回 | `auth_session_store.go` |
+| `VerificationStore` | `public.verifications` | `id/identifier/value/expires_at/created_at/updated_at`；`value` 只在内部 consume/owner guard 使用 | `verification_store.go` |
+| `PasskeyStore` | `public.passkey` | 引号驼峰列 `id,"userId","credentialID","publicKey",counter,"deviceType","backedUp",transports,aaguid,name,"createdAt"` | `passkey_store.go` |
+| `TwoFactorStore` | `public.two_factor` + `users.two_factor_enabled` | `id/user_id/secret/backup_codes`；`secret/backup_codes` 只写不返回；`Set`/`Delete` 同事务更新 users 开关 | `two_factor_store.go` |
+
+### 8.1 导出 API 摘要
+
+- `NewUserProfileStore(db, AuthStoreOptions{UserID, Clock, IDGenerator})`：`Get/Ensure/Create/Update/Delete` + 全局唯一查询 `FindByEmail/FindByUsername/FindByPhone/FindByNormalizedEmail`。
+- `NewAccountStore`：`List(PageOptions)/Get/Create/Update/Delete`。
+- `NewAuthSessionStore`：`List/Get/Create/Update/Delete/DeleteAll/DeleteExpired` + `FindByToken`（token-addressed 查询，返回 session 元数据与 join 的 user ban 状态，不回显 token）。
+- `NewVerificationStore`：`List/GetByID/FindByIdentifier/Create/Update/DeleteByID/DeleteByIdentifier/DeleteExpired/Consume`。
+- `NewPasskeyStore`：`List/Get/CredentialExists/Create/Update/Delete`。
+- `NewTwoFactorStore`：`Get/Set/Delete`。
+
+`AuthStoreOptions` 统一 `UserID`、`Clock`（默认 `time.Now`）、`IDGenerator`（默认 12 位 Better Auth nanoid）。`AuthPageOptions` 默认 limit=50、上限 200，负数或超限返回 `ErrAuthInvalidArgument`。
+
+### 8.2 作用域与安全边界
+
+- **无 workspace 列**：六张表都没有 `workspace_id`。除显式全局查询（`FindBy*`、`FindByToken`、`CredentialExists`、verification 消费）外，所有读写强制 `user_id = opts.UserID`；`AuthActor.WorkspaceID` 不参与查询、不放大权限。`verifications` 没有 `user_id`，app 层用 `core.VerificationOwnedBy` 做 owner guard（见 `../app/README.md`）。
+- **敏感列不回读**：账户 token/credential hash、会话 token、2FA secret/backup_codes 均不进入返回 record；`api` 只映射 `has_*`。验证 `value` 也不进入 proto。
+- **SQL 不泄漏**：全部参数化 `$n`；`AuthError` 只携带 operation/kind/SQLSTATE/constraint，`Unwrap` 保留 cause 供日志；错误文本不包含 token/secret/email/phone/SQL/驱动消息。
+- **唯一/冲突映射**：`users_pkey`→`ErrAuthUserIDTaken`，`users_email_unique`→`ErrAuthEmailTaken`，`users_username_unique`→`ErrAuthUsernameTaken`，`users_phone_unique`→`ErrAuthPhoneTaken`，`users_normalized_email_unique*`→`ErrAuthNormalizedEmailTaken`，`accounts_pkey`→`ErrAuthAccountIDTaken`，`auth_sessions_pkey/token`→`ErrAuthAuthSessionIDTaken/TokenTaken`，`verifications_pkey`→`ErrAuthVerificationIDTaken`，`passkey_pkey/credential_id_unique`→`ErrAuthPasskeyIDTaken/CredentialTaken`，`two_factor_pkey`→`ErrAuthTwoFactorIDTaken`；外键 `23503`→`ErrAuthReferenceViolation`。
+- **事务边界**：`Ensure` 用 `ON CONFLICT DO NOTHING` 后回读；`UserProfileStore.Create/Update` 自动加 `created_at/updated_at/accessed_at/last_active_at`（clock UTC）；`TwoFactorStore.Set` 锁 users 行、删除旧 `two_factor`、插入新行并置 `two_factor_enabled=true` 同事务；`Delete` 删除所有本用户 2FA 行并置 false 同事务；`VerificationStore.Consume` 在事务内 `FOR UPDATE` 取最新行、guard 拒绝则回滚、接受则删除同 identifier 全部行并提交（过期行同样删除但返回 nil）。
+- **时间边界**：会话/验证过期为 `expires_at <= clock`；`users.ban_expires == now` 视为 ban 已解除（与 edge authn 基线一致）；`DeleteExpired` 使用同一 `<=` 语义。
+- **不造 schema**：`accounts` 基线没有 `(provider_id, account_id)` 唯一索引；`two_factor` 基线没有 Better Auth 的 `verified` 列；`users.phone_number` 已被基线迁移 0055 改名为 `phone`。本层不新增列/索引/表，只对齐真实 `db/schema.sql`。
+
+### 8.3 真实 PG 测试
+
+`main_test.go` 临时库前缀 `lobe_native_identity_store_*`，测试后 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`：
+
+- `user_profile_store_test.go`：Ensure/Create/Update 三态清 NULL/JSONB/text[]/时间戳、唯一冲突与错误脱敏、跨用户隔离、Delete、nil DB 与取消 context。
+- `account_store_test.go`：token/credential hash 落库不回读、分页/排序、三态更新、跨用户隔离、重复 ID 与外键映射、nil DB。
+- `auth_session_store_test.go`：token 唯一/不回显、`FindByToken` 关联 user ban 状态、分页、删除过期仅本用户、跨用户隔离、nil DB。
+- `verification_store_test.go`：owner 过滤与分页、uid/email/JSON 归属、更新、guarded/expired Consume 事务语义、按 id/identifier/expired 删除、nil DB。
+- `passkey_store_test.go`：引号驼峰列 CRUD、全局 credential id 唯一、分页、跨用户隔离、外键、nil DB。
+- `two_factor_store_test.go`：Get/Set/Delete、users 开关同步、隔离、参数校验、nil DB。

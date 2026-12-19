@@ -1,0 +1,687 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// AuthService is the coarse-grained ConnectRPC contract for the identity
+// authentication profile and Better Auth tables: public.users,
+// public.accounts, public.auth_sessions, public.verifications, public.passkey
+// and public.two_factor.
+//
+// Every RPC derives its actor exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id. These six tables have no workspace_id column: every
+// operation is strictly pinned to the actor's user id, and a workspace selected
+// on the actor never widens access.
+//
+// Sensitive columns (provider tokens, Better Auth password hash, session token,
+// verification value, two-factor secret/backup codes) are accepted on writes
+// only. Read responses expose presence booleans instead of those values.
+//
+// Full OAuth/OIDC authorization-server flows, WebAuthn challenge lifecycles and
+// login callback HTTP routes are outside this service; the RPCs manage the
+// persisted records only.
+service AuthService {
+  // Returns the caller's public.users profile row.
+  rpc GetUserProfile(GetUserProfileRequest) returns (GetUserProfileResponse);
+
+  // Ensures the caller's public.users row exists and returns it (baseline
+  // UserModel.makeSureUserExist).
+  rpc EnsureUserProfile(EnsureUserProfileRequest) returns (EnsureUserProfileResponse);
+
+  // Creates the caller's public.users profile row. Duplicate unique fields
+  // (id/username/email/phone/normalized_email) return AlreadyExists.
+  rpc CreateUserProfile(CreateUserProfileRequest) returns (CreateUserProfileResponse);
+
+  // Applies a partial update to the caller's public.users profile row.
+  rpc UpdateUserProfile(UpdateUserProfileRequest) returns (UpdateUserProfileResponse);
+
+  // Deletes the caller's public.users row. Schema foreign keys cascade to
+  // accounts, auth_sessions, passkey and two_factor.
+  rpc DeleteUserProfile(DeleteUserProfileRequest) returns (DeleteUserProfileResponse);
+
+  // Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.
+  rpc ListUserAccounts(ListUserAccountsRequest) returns (ListUserAccountsResponse);
+
+  // Returns one Better Auth account owned by the caller.
+  rpc GetUserAccount(GetUserAccountRequest) returns (GetUserAccountResponse);
+
+  // Creates a Better Auth account owned by the caller (provider linking).
+  rpc CreateUserAccount(CreateUserAccountRequest) returns (CreateUserAccountResponse);
+
+  // Applies a partial update to one account owned by the caller.
+  rpc UpdateUserAccount(UpdateUserAccountRequest) returns (UpdateUserAccountResponse);
+
+  // Deletes one account owned by the caller.
+  rpc DeleteUserAccount(DeleteUserAccountRequest) returns (DeleteUserAccountResponse);
+
+  // Lists the caller's Better Auth login sessions ordered by created_at DESC,
+  // id ASC. Session tokens are never returned.
+  rpc ListAuthSessions(ListAuthSessionsRequest) returns (ListAuthSessionsResponse);
+
+  // Returns one Better Auth login session owned by the caller.
+  rpc GetAuthSession(GetAuthSessionRequest) returns (GetAuthSessionResponse);
+
+  // Creates a Better Auth login session for the caller.
+  rpc CreateAuthSession(CreateAuthSessionRequest) returns (CreateAuthSessionResponse);
+
+  // Applies a partial update to one session owned by the caller.
+  rpc UpdateAuthSession(UpdateAuthSessionRequest) returns (UpdateAuthSessionResponse);
+
+  // Revokes (deletes) one session owned by the caller.
+  rpc RevokeAuthSession(RevokeAuthSessionRequest) returns (RevokeAuthSessionResponse);
+
+  // Revokes every session owned by the caller and returns the deleted count.
+  rpc RevokeAllAuthSessions(RevokeAllAuthSessionsRequest) returns (RevokeAllAuthSessionsResponse);
+
+  // Deletes every expired session owned by the caller (expires_at <= clock).
+  rpc PurgeExpiredAuthSessions(PurgeExpiredAuthSessionsRequest) returns (PurgeExpiredAuthSessionsResponse);
+
+  // Lists verification rows owned by the caller. public.verifications has no
+  // user_id column; ownership is derived from value/user id or identifier/email
+  // matching (see the store README).
+  rpc ListUserVerifications(ListUserVerificationsRequest) returns (ListUserVerificationsResponse);
+
+  // Returns one verification row owned by the caller.
+  rpc GetUserVerification(GetUserVerificationRequest) returns (GetUserVerificationResponse);
+
+  // Creates one verification row for the caller. The identifier/value pair
+  // must belong to the caller.
+  rpc CreateUserVerification(CreateUserVerificationRequest) returns (CreateUserVerificationResponse);
+
+  // Applies a partial update to one verification row owned by the caller.
+  rpc UpdateUserVerification(UpdateUserVerificationRequest) returns (UpdateUserVerificationResponse);
+
+  // Deletes one verification row owned by the caller.
+  rpc DeleteUserVerification(DeleteUserVerificationRequest) returns (DeleteUserVerificationResponse);
+
+  // Atomically consumes the latest verification row for an identifier owned by
+  // the caller. Expired rows are deleted and reported as consumed=false.
+  rpc ConsumeUserVerification(ConsumeUserVerificationRequest) returns (ConsumeUserVerificationResponse);
+
+  // Lists the caller's passkeys ordered by created_at ASC NULLS LAST, id ASC.
+  rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse);
+
+  // Returns one passkey owned by the caller.
+  rpc GetPasskey(GetPasskeyRequest) returns (GetPasskeyResponse);
+
+  // Registers one passkey record owned by the caller (no WebAuthn challenge
+  // verification: credential_id/public_key are persisted as supplied).
+  rpc CreatePasskey(CreatePasskeyRequest) returns (CreatePasskeyResponse);
+
+  // Updates mutable passkey metadata owned by the caller.
+  rpc UpdatePasskey(UpdatePasskeyRequest) returns (UpdatePasskeyResponse);
+
+  // Deletes one passkey owned by the caller.
+  rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse);
+
+  // Returns the caller's two-factor configuration state.
+  rpc GetTwoFactor(GetTwoFactorRequest) returns (GetTwoFactorResponse);
+
+  // Replaces the caller's two_factor row and sets users.two_factor_enabled=true
+  // in one transaction. Secret/backup codes are stored opaquely.
+  rpc SetTwoFactor(SetTwoFactorRequest) returns (SetTwoFactorResponse);
+
+  // Deletes every two_factor row owned by the caller and sets
+  // users.two_factor_enabled=false in one transaction.
+  rpc DeleteTwoFactor(DeleteTwoFactorRequest) returns (DeleteTwoFactorResponse);
+}
+
+// AuthStringPatch is a tri-state patch for a nullable text column: absent
+// message leaves the column unchanged, present message without value clears it
+// to SQL NULL, and a present value sets it.
+message AuthStringPatch {
+  optional string value = 1;
+}
+
+// AuthBoolPatch is a tri-state patch for a nullable boolean column.
+message AuthBoolPatch {
+  optional bool value = 1;
+}
+
+// AuthInt32Patch is a tri-state patch for a nullable integer column.
+message AuthInt32Patch {
+  optional int32 value = 1;
+}
+
+// AuthTimestampPatch is a tri-state patch for a nullable timestamp column:
+// absent leaves it unchanged, present without value clears it to SQL NULL, and
+// a present value sets it.
+message AuthTimestampPatch {
+  google.protobuf.Timestamp value = 1;
+}
+
+// AuthJsonPatch is a tri-state patch for a nullable JSONB object column:
+// absent leaves it unchanged, present without value clears it to SQL NULL, and
+// a present Struct replaces the object.
+message AuthJsonPatch {
+  google.protobuf.Struct value = 1;
+}
+
+// AuthStringListPatch replaces a text[] column whenever the message is present;
+// an empty values list stores an empty array, matching baseline interests=[].
+message AuthStringListPatch {
+  repeated string values = 1;
+}
+
+// UserAuthProfile mirrors one public.users row. Nullable columns are optional;
+// JSONB columns are present only when the stored value is a JSON object.
+message UserAuthProfile {
+  string id = 1;
+  optional string username = 2;
+  optional string email = 3;
+  optional string avatar = 4;
+  optional string phone = 5;
+  optional string first_name = 6;
+  optional string last_name = 7;
+  optional string full_name = 8;
+  optional bool is_onboarded = 9;
+  google.protobuf.Timestamp clerk_created_at = 10;
+  google.protobuf.Struct preference = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  google.protobuf.Timestamp email_verified_at = 14;
+  google.protobuf.Timestamp accessed_at = 15;
+  bool email_verified = 16;
+  optional string role = 17;
+  optional bool banned = 18;
+  optional string ban_reason = 19;
+  google.protobuf.Timestamp ban_expires = 20;
+  optional bool two_factor_enabled = 21;
+  optional bool phone_number_verified = 22;
+  optional string normalized_email = 23;
+  google.protobuf.Timestamp last_active_at = 24;
+  repeated string interests = 25;
+  google.protobuf.Struct onboarding = 26;
+  google.protobuf.Struct agent_onboarding = 27;
+}
+
+// GetUserProfileRequest is empty; the actor identifies the caller.
+message GetUserProfileRequest {}
+
+// GetUserProfileResponse carries the caller's profile.
+message GetUserProfileResponse {
+  UserAuthProfile profile = 1;
+}
+
+// EnsureUserProfileRequest is empty; the actor identifies the caller.
+message EnsureUserProfileRequest {}
+
+// EnsureUserProfileResponse carries the ensured profile.
+message EnsureUserProfileResponse {
+  UserAuthProfile profile = 1;
+}
+
+// CreateUserProfileRequest creates the caller's profile row. Omitted fields
+// keep schema defaults; username/email/phone are normalized (blank unique
+// fields become SQL NULL) and username follows the baseline 64-character
+// [A-Za-z0-9_] rule.
+message CreateUserProfileRequest {
+  optional string username = 1;
+  optional string email = 2;
+  optional string phone = 3;
+  optional string avatar = 4;
+  optional string first_name = 5;
+  optional string last_name = 6;
+  optional string full_name = 7;
+  optional bool is_onboarded = 8;
+  google.protobuf.Struct preference = 9;
+  google.protobuf.Struct onboarding = 10;
+  google.protobuf.Struct agent_onboarding = 11;
+  repeated string interests = 12;
+}
+
+// CreateUserProfileResponse carries the created profile.
+message CreateUserProfileResponse {
+  UserAuthProfile profile = 1;
+}
+
+// UpdateUserProfileValue patches user-editable profile fields only. Auth flags
+// (email_verified, two_factor_enabled, banned, role) are managed by their
+// dedicated flows and cannot be set through this message.
+message UpdateUserProfileValue {
+  AuthStringPatch username = 1;
+  AuthStringPatch email = 2;
+  AuthStringPatch phone = 3;
+  AuthStringPatch avatar = 4;
+  AuthStringPatch first_name = 5;
+  AuthStringPatch last_name = 6;
+  AuthStringPatch full_name = 7;
+  AuthBoolPatch is_onboarded = 8;
+  AuthJsonPatch preference = 9;
+  AuthJsonPatch onboarding = 10;
+  AuthJsonPatch agent_onboarding = 11;
+  AuthStringListPatch interests = 12;
+}
+
+// UpdateUserProfileRequest patches the caller's profile.
+message UpdateUserProfileRequest {
+  UpdateUserProfileValue value = 1;
+}
+
+// UpdateUserProfileResponse carries the updated profile.
+message UpdateUserProfileResponse {
+  UserAuthProfile profile = 1;
+}
+
+// DeleteUserProfileRequest is empty; the actor identifies the caller.
+message DeleteUserProfileRequest {}
+
+// DeleteUserProfileResponse reports whether a row was deleted.
+message DeleteUserProfileResponse {
+  bool deleted = 1;
+}
+
+// UserAccount mirrors public.accounts metadata. Provider tokens and the Better
+// Auth password hash column are excluded; the has_* flags report presence.
+// The password_hash request fields map to public.accounts."password".
+message UserAccount {
+  string id = 1;
+  string user_id = 2;
+  string account_id = 3;
+  string provider_id = 4;
+  optional string scope = 5;
+  bool has_access_token = 6;
+  bool has_refresh_token = 7;
+  bool has_id_token = 8;
+  bool has_password_hash = 9;
+  google.protobuf.Timestamp access_token_expires_at = 10;
+  google.protobuf.Timestamp refresh_token_expires_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// ListUserAccountsRequest paginates accounts (limit 0 uses 50, max 200).
+message ListUserAccountsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+// ListUserAccountsResponse lists accounts in caller scope.
+message ListUserAccountsResponse {
+  repeated UserAccount items = 1;
+}
+
+// GetUserAccountRequest targets one owned account by id.
+message GetUserAccountRequest {
+  string id = 1;
+}
+
+// GetUserAccountResponse carries one account.
+message GetUserAccountResponse {
+  UserAccount account = 1;
+}
+
+// CreateUserAccountRequest creates one linked account. An empty id generates a
+// 12-character Better Auth nanoid. Tokens are persisted into their baseline
+// columns but never returned.
+message CreateUserAccountRequest {
+  optional string id = 1;
+  string account_id = 2;
+  string provider_id = 3;
+  optional string scope = 4;
+  optional string access_token = 5;
+  optional string refresh_token = 6;
+  optional string id_token = 7;
+  google.protobuf.Timestamp access_token_expires_at = 8;
+  google.protobuf.Timestamp refresh_token_expires_at = 9;
+  optional string password_hash = 10;
+}
+
+// CreateUserAccountResponse carries the created metadata.
+message CreateUserAccountResponse {
+  UserAccount account = 1;
+}
+
+// UpdateUserAccountValue patches nullable account columns.
+message UpdateUserAccountValue {
+  AuthStringPatch scope = 1;
+  AuthStringPatch access_token = 2;
+  AuthStringPatch refresh_token = 3;
+  AuthStringPatch id_token = 4;
+  AuthTimestampPatch access_token_expires_at = 5;
+  AuthTimestampPatch refresh_token_expires_at = 6;
+  AuthStringPatch password_hash = 7;
+}
+
+// UpdateUserAccountRequest patches one owned account.
+message UpdateUserAccountRequest {
+  string id = 1;
+  UpdateUserAccountValue value = 2;
+}
+
+// UpdateUserAccountResponse carries the updated metadata.
+message UpdateUserAccountResponse {
+  UserAccount account = 1;
+}
+
+// DeleteUserAccountRequest deletes one owned account.
+message DeleteUserAccountRequest {
+  string id = 1;
+}
+
+// DeleteUserAccountResponse reports whether a row was deleted.
+message DeleteUserAccountResponse {
+  bool deleted = 1;
+}
+
+// AuthSession mirrors public.auth_sessions metadata. The session token is
+// intentionally absent from every response.
+message AuthSession {
+  string id = 1;
+  string user_id = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  optional string ip_address = 6;
+  optional string user_agent = 7;
+  optional string impersonated_by = 8;
+  bool expired = 9;
+}
+
+// ListAuthSessionsRequest paginates sessions (limit 0 uses 50, max 200).
+message ListAuthSessionsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+// ListAuthSessionsResponse lists caller sessions.
+message ListAuthSessionsResponse {
+  repeated AuthSession items = 1;
+}
+
+// GetAuthSessionRequest targets one owned session by id.
+message GetAuthSessionRequest {
+  string id = 1;
+}
+
+// GetAuthSessionResponse carries one session.
+message GetAuthSessionResponse {
+  AuthSession session = 1;
+}
+
+// CreateAuthSessionRequest creates one login session for the caller. token is
+// required and must be unique across auth_sessions.
+message CreateAuthSessionRequest {
+  optional string id = 1;
+  string token = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  optional string ip_address = 4;
+  optional string user_agent = 5;
+  optional string impersonated_by = 6;
+}
+
+// CreateAuthSessionResponse carries the created metadata.
+message CreateAuthSessionResponse {
+  AuthSession session = 1;
+}
+
+// UpdateAuthSessionValue patches one owned session. token/expires_at are NOT
+// NULL columns: when present they must be valid values.
+message UpdateAuthSessionValue {
+  optional string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  AuthStringPatch ip_address = 3;
+  AuthStringPatch user_agent = 4;
+  AuthStringPatch impersonated_by = 5;
+}
+
+// UpdateAuthSessionRequest patches one owned session.
+message UpdateAuthSessionRequest {
+  string id = 1;
+  UpdateAuthSessionValue value = 2;
+}
+
+// UpdateAuthSessionResponse carries the updated metadata.
+message UpdateAuthSessionResponse {
+  AuthSession session = 1;
+}
+
+// RevokeAuthSessionRequest revokes one owned session by id.
+message RevokeAuthSessionRequest {
+  string id = 1;
+}
+
+// RevokeAuthSessionResponse reports whether a row was deleted.
+message RevokeAuthSessionResponse {
+  bool deleted = 1;
+}
+
+// RevokeAllAuthSessionsRequest is empty; the actor identifies the caller.
+message RevokeAllAuthSessionsRequest {}
+
+// RevokeAllAuthSessionsResponse returns the number of deleted sessions.
+message RevokeAllAuthSessionsResponse {
+  int64 deleted = 1;
+}
+
+// PurgeExpiredAuthSessionsRequest is empty; the actor identifies the caller.
+message PurgeExpiredAuthSessionsRequest {}
+
+// PurgeExpiredAuthSessionsResponse returns the number of deleted sessions.
+message PurgeExpiredAuthSessionsResponse {
+  int64 deleted = 1;
+}
+
+// UserVerification mirrors public.verifications metadata. The verification
+// value (token/payload) is intentionally absent.
+message UserVerification {
+  string id = 1;
+  string identifier = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  bool expired = 6;
+}
+
+// ListUserVerificationsRequest paginates caller-owned verification rows.
+message ListUserVerificationsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+// ListUserVerificationsResponse lists caller-owned verification rows ordered by
+// created_at DESC, id ASC.
+message ListUserVerificationsResponse {
+  repeated UserVerification items = 1;
+}
+
+// GetUserVerificationRequest targets one caller-owned verification row by id.
+message GetUserVerificationRequest {
+  string id = 1;
+}
+
+// GetUserVerificationResponse carries one verification row.
+message GetUserVerificationResponse {
+  UserVerification verification = 1;
+}
+
+// CreateUserVerificationRequest creates one verification row owned by the
+// caller. The identifier must contain the caller's user id or email, or value
+// must be the caller's user id (or a JSON object carrying the caller's email).
+message CreateUserVerificationRequest {
+  optional string id = 1;
+  string identifier = 2;
+  string value = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+// CreateUserVerificationResponse carries the created metadata.
+message CreateUserVerificationResponse {
+  UserVerification verification = 1;
+}
+
+// UpdateUserVerificationValue patches one caller-owned verification row.
+message UpdateUserVerificationValue {
+  optional string identifier = 1;
+  optional string value = 2;
+  optional google.protobuf.Timestamp expires_at = 3;
+}
+
+// UpdateUserVerificationRequest patches one caller-owned verification row.
+message UpdateUserVerificationRequest {
+  string id = 1;
+  UpdateUserVerificationValue value = 2;
+}
+
+// UpdateUserVerificationResponse carries the updated metadata.
+message UpdateUserVerificationResponse {
+  UserVerification verification = 1;
+}
+
+// DeleteUserVerificationRequest deletes one caller-owned verification row.
+message DeleteUserVerificationRequest {
+  string id = 1;
+}
+
+// DeleteUserVerificationResponse reports whether a row was deleted.
+message DeleteUserVerificationResponse {
+  bool deleted = 1;
+}
+
+// ConsumeUserVerificationRequest atomically consumes an owned identifier.
+message ConsumeUserVerificationRequest {
+  string identifier = 1;
+}
+
+// ConsumeUserVerificationResponse reports whether an unexpired row was
+// consumed and, when true, carries its metadata.
+message ConsumeUserVerificationResponse {
+  bool consumed = 1;
+  UserVerification verification = 2;
+}
+
+// Passkey mirrors public.passkey. Column names use quoted camelCase in
+// PostgreSQL ("userId", "credentialID", "publicKey", "deviceType", "backedUp",
+// "createdAt"); no WebAuthn challenge or RP fields exist in the baseline table.
+message Passkey {
+  string id = 1;
+  string user_id = 2;
+  string credential_id = 3;
+  string public_key = 4;
+  optional int32 counter = 5;
+  optional string device_type = 6;
+  optional bool backed_up = 7;
+  optional string transports = 8;
+  optional string aaguid = 9;
+  optional string name = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+// ListPasskeysRequest paginates passkeys (limit 0 uses 50, max 200).
+message ListPasskeysRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+// ListPasskeysResponse lists caller passkeys.
+message ListPasskeysResponse {
+  repeated Passkey items = 1;
+}
+
+// GetPasskeyRequest targets one owned passkey by id.
+message GetPasskeyRequest {
+  string id = 1;
+}
+
+// GetPasskeyResponse carries one passkey.
+message GetPasskeyResponse {
+  Passkey passkey = 1;
+}
+
+// CreatePasskeyRequest registers one passkey record owned by the caller.
+message CreatePasskeyRequest {
+  optional string id = 1;
+  string credential_id = 2;
+  string public_key = 3;
+  optional int32 counter = 4;
+  optional string device_type = 5;
+  optional bool backed_up = 6;
+  optional string transports = 7;
+  optional string aaguid = 8;
+  optional string name = 9;
+}
+
+// CreatePasskeyResponse carries the registered passkey.
+message CreatePasskeyResponse {
+  Passkey passkey = 1;
+}
+
+// UpdatePasskeyValue patches mutable passkey metadata. Credential id and
+// public key are immutable after registration.
+message UpdatePasskeyValue {
+  AuthStringPatch name = 1;
+  AuthInt32Patch counter = 2;
+  AuthStringPatch device_type = 3;
+  AuthBoolPatch backed_up = 4;
+  AuthStringPatch transports = 5;
+  AuthStringPatch aaguid = 6;
+}
+
+// UpdatePasskeyRequest patches one owned passkey.
+message UpdatePasskeyRequest {
+  string id = 1;
+  UpdatePasskeyValue value = 2;
+}
+
+// UpdatePasskeyResponse carries the updated passkey.
+message UpdatePasskeyResponse {
+  Passkey passkey = 1;
+}
+
+// DeletePasskeyRequest deletes one owned passkey.
+message DeletePasskeyRequest {
+  string id = 1;
+}
+
+// DeletePasskeyResponse reports whether a row was deleted.
+message DeletePasskeyResponse {
+  bool deleted = 1;
+}
+
+// TwoFactor mirrors the caller's two_factor/ users.two_factor_enabled state.
+// Secret and backup codes are accepted on SetTwoFactor only and are never
+// returned; has_* flags report presence.
+message TwoFactor {
+  bool configured = 1;
+  bool enabled = 2;
+  string id = 3;
+  string user_id = 4;
+  bool has_secret = 5;
+  bool has_backup_codes = 6;
+}
+
+// GetTwoFactorRequest is empty; the actor identifies the caller.
+message GetTwoFactorRequest {}
+
+// GetTwoFactorResponse carries the caller's two-factor state.
+message GetTwoFactorResponse {
+  TwoFactor two_factor = 1;
+}
+
+// SetTwoFactorRequest replaces the caller's two-factor configuration. secret
+// and backup_codes follow the baseline opaque text columns (Better Auth stores
+// its encrypted/encoded payloads there); both must be non-empty.
+message SetTwoFactorRequest {
+  string secret = 1;
+  string backup_codes = 2;
+}
+
+// SetTwoFactorResponse carries the enabled state without the secret values.
+message SetTwoFactorResponse {
+  TwoFactor two_factor = 1;
+}
+
+// DeleteTwoFactorRequest is empty; the actor identifies the caller.
+message DeleteTwoFactorRequest {}
+
+// DeleteTwoFactorResponse reports how many rows were deleted and the resulting
+// users.two_factor_enabled state.
+message DeleteTwoFactorResponse {
+  int64 deleted = 1;
+  bool enabled = 2;
+}

@@ -201,6 +201,781 @@ pub struct ValidateApiKeyResponse {
     #[prost(bool, tag="1")]
     pub valid: bool,
 }
+/// AuthStringPatch is a tri-state patch for a nullable text column: absent
+/// message leaves the column unchanged, present message without value clears it
+/// to SQL NULL, and a present value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthStringPatch {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// AuthBoolPatch is a tri-state patch for a nullable boolean column.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthBoolPatch {
+    #[prost(bool, optional, tag="1")]
+    pub value: ::core::option::Option<bool>,
+}
+/// AuthInt32Patch is a tri-state patch for a nullable integer column.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthInt32Patch {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// AuthTimestampPatch is a tri-state patch for a nullable timestamp column:
+/// absent leaves it unchanged, present without value clears it to SQL NULL, and
+/// a present value sets it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthTimestampPatch {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// AuthJsonPatch is a tri-state patch for a nullable JSONB object column:
+/// absent leaves it unchanged, present without value clears it to SQL NULL, and
+/// a present Struct replaces the object.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AuthJsonPatch {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Struct>,
+}
+/// AuthStringListPatch replaces a text\[\] column whenever the message is present;
+/// an empty values list stores an empty array, matching baseline interests=\[\].
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthStringListPatch {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// UserAuthProfile mirrors one public.users row. Nullable columns are optional;
+/// JSONB columns are present only when the stored value is a JSON object.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserAuthProfile {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub phone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub first_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub last_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub full_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="9")]
+    pub is_onboarded: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="10")]
+    pub clerk_created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub preference: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub email_verified_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, tag="16")]
+    pub email_verified: bool,
+    #[prost(string, optional, tag="17")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="18")]
+    pub banned: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="19")]
+    pub ban_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="20")]
+    pub ban_expires: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="21")]
+    pub two_factor_enabled: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="22")]
+    pub phone_number_verified: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="23")]
+    pub normalized_email: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="24")]
+    pub last_active_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, repeated, tag="25")]
+    pub interests: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="26")]
+    pub onboarding: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="27")]
+    pub agent_onboarding: ::core::option::Option<::prost_types::Struct>,
+}
+/// GetUserProfileRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUserProfileRequest {
+}
+/// GetUserProfileResponse carries the caller's profile.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetUserProfileResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<UserAuthProfile>,
+}
+/// EnsureUserProfileRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EnsureUserProfileRequest {
+}
+/// EnsureUserProfileResponse carries the ensured profile.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EnsureUserProfileResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<UserAuthProfile>,
+}
+/// CreateUserProfileRequest creates the caller's profile row. Omitted fields
+/// keep schema defaults; username/email/phone are normalized (blank unique
+/// fields become SQL NULL) and username follows the baseline 64-character
+/// \[A-Za-z0-9_\] rule.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateUserProfileRequest {
+    #[prost(string, optional, tag="1")]
+    pub username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub phone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub first_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub last_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub full_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="8")]
+    pub is_onboarded: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="9")]
+    pub preference: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="10")]
+    pub onboarding: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="11")]
+    pub agent_onboarding: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="12")]
+    pub interests: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// CreateUserProfileResponse carries the created profile.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateUserProfileResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<UserAuthProfile>,
+}
+/// UpdateUserProfileValue patches user-editable profile fields only. Auth flags
+/// (email_verified, two_factor_enabled, banned, role) are managed by their
+/// dedicated flows and cannot be set through this message.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateUserProfileValue {
+    #[prost(message, optional, tag="1")]
+    pub username: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="2")]
+    pub email: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="3")]
+    pub phone: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub avatar: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="5")]
+    pub first_name: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="6")]
+    pub last_name: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="7")]
+    pub full_name: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="8")]
+    pub is_onboarded: ::core::option::Option<AuthBoolPatch>,
+    #[prost(message, optional, tag="9")]
+    pub preference: ::core::option::Option<AuthJsonPatch>,
+    #[prost(message, optional, tag="10")]
+    pub onboarding: ::core::option::Option<AuthJsonPatch>,
+    #[prost(message, optional, tag="11")]
+    pub agent_onboarding: ::core::option::Option<AuthJsonPatch>,
+    #[prost(message, optional, tag="12")]
+    pub interests: ::core::option::Option<AuthStringListPatch>,
+}
+/// UpdateUserProfileRequest patches the caller's profile.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateUserProfileRequest {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<UpdateUserProfileValue>,
+}
+/// UpdateUserProfileResponse carries the updated profile.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateUserProfileResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<UserAuthProfile>,
+}
+/// DeleteUserProfileRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserProfileRequest {
+}
+/// DeleteUserProfileResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserProfileResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// UserAccount mirrors public.accounts metadata. Provider tokens and the Better
+/// Auth password hash column are excluded; the has_* flags report presence.
+/// The password_hash request fields map to public.accounts."password".
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserAccount {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub provider_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub scope: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="6")]
+    pub has_access_token: bool,
+    #[prost(bool, tag="7")]
+    pub has_refresh_token: bool,
+    #[prost(bool, tag="8")]
+    pub has_id_token: bool,
+    #[prost(bool, tag="9")]
+    pub has_password_hash: bool,
+    #[prost(message, optional, tag="10")]
+    pub access_token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub refresh_token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// ListUserAccountsRequest paginates accounts (limit 0 uses 50, max 200).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListUserAccountsRequest {
+    #[prost(int32, tag="1")]
+    pub limit: i32,
+    #[prost(int32, tag="2")]
+    pub offset: i32,
+}
+/// ListUserAccountsResponse lists accounts in caller scope.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListUserAccountsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserAccount>,
+}
+/// GetUserAccountRequest targets one owned account by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUserAccountRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetUserAccountResponse carries one account.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUserAccountResponse {
+    #[prost(message, optional, tag="1")]
+    pub account: ::core::option::Option<UserAccount>,
+}
+/// CreateUserAccountRequest creates one linked account. An empty id generates a
+/// 12-character Better Auth nanoid. Tokens are persisted into their baseline
+/// columns but never returned.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateUserAccountRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub provider_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub scope: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub access_token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub refresh_token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub id_token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub access_token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub refresh_token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="10")]
+    pub password_hash: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// CreateUserAccountResponse carries the created metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateUserAccountResponse {
+    #[prost(message, optional, tag="1")]
+    pub account: ::core::option::Option<UserAccount>,
+}
+/// UpdateUserAccountValue patches nullable account columns.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserAccountValue {
+    #[prost(message, optional, tag="1")]
+    pub scope: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="2")]
+    pub access_token: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="3")]
+    pub refresh_token: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub id_token: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="5")]
+    pub access_token_expires_at: ::core::option::Option<AuthTimestampPatch>,
+    #[prost(message, optional, tag="6")]
+    pub refresh_token_expires_at: ::core::option::Option<AuthTimestampPatch>,
+    #[prost(message, optional, tag="7")]
+    pub password_hash: ::core::option::Option<AuthStringPatch>,
+}
+/// UpdateUserAccountRequest patches one owned account.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserAccountRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateUserAccountValue>,
+}
+/// UpdateUserAccountResponse carries the updated metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserAccountResponse {
+    #[prost(message, optional, tag="1")]
+    pub account: ::core::option::Option<UserAccount>,
+}
+/// DeleteUserAccountRequest deletes one owned account.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserAccountRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeleteUserAccountResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserAccountResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// AuthSession mirrors public.auth_sessions metadata. The session token is
+/// intentionally absent from every response.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AuthSession {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="4")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="6")]
+    pub ip_address: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub user_agent: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub impersonated_by: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="9")]
+    pub expired: bool,
+}
+/// ListAuthSessionsRequest paginates sessions (limit 0 uses 50, max 200).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAuthSessionsRequest {
+    #[prost(int32, tag="1")]
+    pub limit: i32,
+    #[prost(int32, tag="2")]
+    pub offset: i32,
+}
+/// ListAuthSessionsResponse lists caller sessions.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAuthSessionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AuthSession>,
+}
+/// GetAuthSessionRequest targets one owned session by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAuthSessionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetAuthSessionResponse carries one session.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAuthSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<AuthSession>,
+}
+/// CreateAuthSessionRequest creates one login session for the caller. token is
+/// required and must be unique across auth_sessions.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateAuthSessionRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="4")]
+    pub ip_address: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub user_agent: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub impersonated_by: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// CreateAuthSessionResponse carries the created metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateAuthSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<AuthSession>,
+}
+/// UpdateAuthSessionValue patches one owned session. token/expires_at are NOT
+/// NULL columns: when present they must be valid values.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAuthSessionValue {
+    #[prost(string, optional, tag="1")]
+    pub token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="3")]
+    pub ip_address: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub user_agent: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="5")]
+    pub impersonated_by: ::core::option::Option<AuthStringPatch>,
+}
+/// UpdateAuthSessionRequest patches one owned session.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAuthSessionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateAuthSessionValue>,
+}
+/// UpdateAuthSessionResponse carries the updated metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAuthSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<AuthSession>,
+}
+/// RevokeAuthSessionRequest revokes one owned session by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAuthSessionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// RevokeAuthSessionResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAuthSessionResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// RevokeAllAuthSessionsRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAllAuthSessionsRequest {
+}
+/// RevokeAllAuthSessionsResponse returns the number of deleted sessions.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAllAuthSessionsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// PurgeExpiredAuthSessionsRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeExpiredAuthSessionsRequest {
+}
+/// PurgeExpiredAuthSessionsResponse returns the number of deleted sessions.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeExpiredAuthSessionsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// UserVerification mirrors public.verifications metadata. The verification
+/// value (token/payload) is intentionally absent.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserVerification {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="4")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, tag="6")]
+    pub expired: bool,
+}
+/// ListUserVerificationsRequest paginates caller-owned verification rows.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListUserVerificationsRequest {
+    #[prost(int32, tag="1")]
+    pub limit: i32,
+    #[prost(int32, tag="2")]
+    pub offset: i32,
+}
+/// ListUserVerificationsResponse lists caller-owned verification rows ordered by
+/// created_at DESC, id ASC.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListUserVerificationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserVerification>,
+}
+/// GetUserVerificationRequest targets one caller-owned verification row by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUserVerificationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetUserVerificationResponse carries one verification row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUserVerificationResponse {
+    #[prost(message, optional, tag="1")]
+    pub verification: ::core::option::Option<UserVerification>,
+}
+/// CreateUserVerificationRequest creates one verification row owned by the
+/// caller. The identifier must contain the caller's user id or email, or value
+/// must be the caller's user id (or a JSON object carrying the caller's email).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateUserVerificationRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub value: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateUserVerificationResponse carries the created metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateUserVerificationResponse {
+    #[prost(message, optional, tag="1")]
+    pub verification: ::core::option::Option<UserVerification>,
+}
+/// UpdateUserVerificationValue patches one caller-owned verification row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserVerificationValue {
+    #[prost(string, optional, tag="1")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpdateUserVerificationRequest patches one caller-owned verification row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserVerificationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateUserVerificationValue>,
+}
+/// UpdateUserVerificationResponse carries the updated metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserVerificationResponse {
+    #[prost(message, optional, tag="1")]
+    pub verification: ::core::option::Option<UserVerification>,
+}
+/// DeleteUserVerificationRequest deletes one caller-owned verification row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserVerificationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeleteUserVerificationResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteUserVerificationResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// ConsumeUserVerificationRequest atomically consumes an owned identifier.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConsumeUserVerificationRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+}
+/// ConsumeUserVerificationResponse reports whether an unexpired row was
+/// consumed and, when true, carries its metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConsumeUserVerificationResponse {
+    #[prost(bool, tag="1")]
+    pub consumed: bool,
+    #[prost(message, optional, tag="2")]
+    pub verification: ::core::option::Option<UserVerification>,
+}
+/// Passkey mirrors public.passkey. Column names use quoted camelCase in
+/// PostgreSQL ("userId", "credentialID", "publicKey", "deviceType", "backedUp",
+/// "createdAt"); no WebAuthn challenge or RP fields exist in the baseline table.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Passkey {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub credential_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub public_key: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="5")]
+    pub counter: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="6")]
+    pub device_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="7")]
+    pub backed_up: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="8")]
+    pub transports: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub aaguid: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// ListPasskeysRequest paginates passkeys (limit 0 uses 50, max 200).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPasskeysRequest {
+    #[prost(int32, tag="1")]
+    pub limit: i32,
+    #[prost(int32, tag="2")]
+    pub offset: i32,
+}
+/// ListPasskeysResponse lists caller passkeys.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPasskeysResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Passkey>,
+}
+/// GetPasskeyRequest targets one owned passkey by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetPasskeyRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetPasskeyResponse carries one passkey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetPasskeyResponse {
+    #[prost(message, optional, tag="1")]
+    pub passkey: ::core::option::Option<Passkey>,
+}
+/// CreatePasskeyRequest registers one passkey record owned by the caller.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreatePasskeyRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub credential_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub public_key: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="4")]
+    pub counter: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="5")]
+    pub device_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="6")]
+    pub backed_up: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="7")]
+    pub transports: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub aaguid: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// CreatePasskeyResponse carries the registered passkey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreatePasskeyResponse {
+    #[prost(message, optional, tag="1")]
+    pub passkey: ::core::option::Option<Passkey>,
+}
+/// UpdatePasskeyValue patches mutable passkey metadata. Credential id and
+/// public key are immutable after registration.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePasskeyValue {
+    #[prost(message, optional, tag="1")]
+    pub name: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="2")]
+    pub counter: ::core::option::Option<AuthInt32Patch>,
+    #[prost(message, optional, tag="3")]
+    pub device_type: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub backed_up: ::core::option::Option<AuthBoolPatch>,
+    #[prost(message, optional, tag="5")]
+    pub transports: ::core::option::Option<AuthStringPatch>,
+    #[prost(message, optional, tag="6")]
+    pub aaguid: ::core::option::Option<AuthStringPatch>,
+}
+/// UpdatePasskeyRequest patches one owned passkey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePasskeyRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdatePasskeyValue>,
+}
+/// UpdatePasskeyResponse carries the updated passkey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePasskeyResponse {
+    #[prost(message, optional, tag="1")]
+    pub passkey: ::core::option::Option<Passkey>,
+}
+/// DeletePasskeyRequest deletes one owned passkey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePasskeyRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeletePasskeyResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePasskeyResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// TwoFactor mirrors the caller's two_factor/ users.two_factor_enabled state.
+/// Secret and backup codes are accepted on SetTwoFactor only and are never
+/// returned; has_* flags report presence.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TwoFactor {
+    #[prost(bool, tag="1")]
+    pub configured: bool,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="5")]
+    pub has_secret: bool,
+    #[prost(bool, tag="6")]
+    pub has_backup_codes: bool,
+}
+/// GetTwoFactorRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTwoFactorRequest {
+}
+/// GetTwoFactorResponse carries the caller's two-factor state.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTwoFactorResponse {
+    #[prost(message, optional, tag="1")]
+    pub two_factor: ::core::option::Option<TwoFactor>,
+}
+/// SetTwoFactorRequest replaces the caller's two-factor configuration. secret
+/// and backup_codes follow the baseline opaque text columns (Better Auth stores
+/// its encrypted/encoded payloads there); both must be non-empty.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetTwoFactorRequest {
+    #[prost(string, tag="1")]
+    pub secret: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub backup_codes: ::prost::alloc::string::String,
+}
+/// SetTwoFactorResponse carries the enabled state without the secret values.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetTwoFactorResponse {
+    #[prost(message, optional, tag="1")]
+    pub two_factor: ::core::option::Option<TwoFactor>,
+}
+/// DeleteTwoFactorRequest is empty; the actor identifies the caller.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTwoFactorRequest {
+}
+/// DeleteTwoFactorResponse reports how many rows were deleted and the resulting
+/// users.two_factor_enabled state.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTwoFactorResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+}
 /// UserProfile mirrors the baseline UserProfile response shape. Optional
 /// nullable columns preserve SQL NULL; an unset user on Collaborator means the
 /// profile row is missing.

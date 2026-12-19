@@ -1989,3 +1989,48 @@ make gen-check
 ```
 
 本层未修改 `sqlc.yaml` / `db/queries/**` / 生成物，因此 `make gen-check` 保持零差异。
+
+## 9. L3 User Memory store（`user_memory_*.go`）
+
+本任务（LOBE-734）新增 `UserMemoryStore`，覆盖 `user_memories`、contexts、activities、identities、preferences、deprecated experiences、persona documents/histories 与 dossier-based context stories。基线：
+`/home/hardy/Workspace/LobeHub/lobehub`（基线 SHA `a3f7da6488d6f4853836bf25dbd6989232e1709d`）。
+
+### 9.1 基线 file:line 映射
+
+| 基线位置 | 本层实现 | 语义 |
+| --- | --- | --- |
+| `packages/database/src/models/userMemory/where.ts:1-60` | `user_memory_store.go` `userMemoryVisibilitySQL` / `userMemoryChildParentSQL` | `user_id` 严格隔离；默认过滤 `is_deleted IS TRUE` 与 `state IN ('superseded','rejected')`；child 还要求父 memory 可见（context 支持 legacy `user_memory_ids`） |
+| `model/create.ts:27-171`、`model/identities.ts:50-116` | `user_memory_store.go` `CreateMemory`、`user_memory_children.go` `Create*Memory` | 父 memory 与 child 单事务创建；`memory_` 12 位 ID；context 默认 `user_memory_ids=[memory.id]`、activities 默认 `pending`、identity 默认 `active`；identity relationship/type 归一 |
+| `model/detail.ts:20-285` | `user_memory_query.go` `FindMemoryDetail`、`FindMemoryByID` | 按 layer 读取 child + 可见父 memory；`memory_layer` 不匹配返回 nil；`metadata.sourceId` 解析当前用户 topic source |
+| `model/queryMemories.ts:19-560` | `user_memory_query.go` `QueryMemories` | layer 分页查询；categories/types/statuses/tags/q/states/relationships 过滤；历史按 capturedAt/updatedAt/type/scoreImpact/scorePriority/scoreUrgency/startsAt 排序；pageSize 1..100 |
+| `model/search.ts:71-225`、`model/identities.ts:274` | `user_memory_query.go` `ListActivities/ListContexts/ListPreferences/ListIdentities` | recent 列表默认顺序与 parent 可见性；`GetIdentities` 默认无 limit |
+| `utils/softDelete.ts`、`schemas/userMemories/base.ts` | `user_memory_store.go` `TrashMemory`/`RestoreMemory`/`UpdateMemory` | 软删同时写 `is_deleted=true` 与 `deleted_at`；恢复清回 NULL；状态可经 Update 流转并刷新 `updated_at` |
+| `model/remove.ts:1-75`、`userMemory.ts:133` | `user_memory_store.go` `DeleteMemory`/`DeleteAllMemories`、`user_memory_children.go` `Delete*` | 硬删父 memory 由 FK 级联 child；context 删除 union(`user_memory_id`, `user_memory_ids`)；DeleteAll 清 persona 并把用户 topics 的 extraction status 重置为 `pending` |
+| `model/contextStory.ts:40-205` | `user_memory_story.go` `ListContextStories`/`GetContextStory` | 只读 `synthesized_at`+`last_evidence_at` context；dossier counts/evidence 读 `user_memories_dossiers`/`activities`；500/1000/legacy cap 100 上限；workspace/agent scope 过滤 dossiers |
+| `model/persona.ts:67-302` | `user_memory_persona.go` `UpsertPersona`/`GetPersona`/`ListPersonaVersions`/`RestorePersonaVersion`/`DeletePersona` | per-user `FOR UPDATE` 锁、版本递增、metadataPatch 合并、无变化不建 history、restore 以快照建新版本；18 位 NanoID；snapshot 缺失返回 `ErrPersonaSnapshotMissing` |
+| `packages/types/src/asyncTask.ts`、`userMemory.ts:191` | `async_task_store.go` `FindActiveTaskByType` + `user_memory_store.go` `FindMemoryExtractionTask`/`UpdateMemoryExtractionTask` | 按 caller + workspace scope 读取 newest active/pending extraction task；超时状态由 app 层计算并写回 |
+
+### 9.2 Scope / 错误 / 事务约定
+
+- `UserMemoryStoreOptions{UserID, WorkspaceID, AgentID, Clock}` 每请求构造且不可变；主表/直接子表/persona 始终按 `user_id` 过滤（schema 没有 workspace/agent 列）；dossiers 在 personal scope 过滤 `workspace_id IS NULL AND agent_id IS NULL`，workspace/agent scope 按精确值匹配，避免跨 scope 证据泄漏。
+- 所有写及查询数据库错误经 `mapWriteError` 归一：`23505/23P01` → conflict，`23503` → reference，`23502/23514/22001/...` → invalid input；`ErrNilDB` / 既有 `WriteError` 类型统一复用；错误消息不含 SQL 文本与绑定值。
+- 多行写入使用 `BeginTx` + `defer Rollback`；context 删除/child 删除/DeleteAll/persona upsert 都在单事务内。`GetPersona` 无行返回 `(nil,nil)`；需要检测缺失的写/恢复路径返回 `ErrUserMemoryNotFound` / `ErrPersonaVersionNotFound`。
+- JSONB 读取使用 `[]byte` 解码；text[] 通过 `to_jsonb(tags)` 读取以避免 database/sql 数组扫描限制；numeric 在 SELECT 中 cast 到 double precision。
+
+### 9.3 真实 PG 测试
+
+`user_memory_store_test.go`、`user_memory_persona_story_test.go` 复用本包 TestMain（临时库 `lobe_native_knowledge_store_*`，Goose 全量迁移，结束校验无残留），覆盖：
+
+- 主表 CRUD、状态流转（rejected→active）、软删/恢复、跨用户隔离、重复冲突/FK 缺失/超长输入/取消 context、nil DB；
+- context/activity/identity/preference/experience 事务创建、全部直接子表查询/详情/更新/删除、legacy context `user_memory_ids`、父记忆隐藏时 child 不可见、FK cascade；
+- QueryMemories 的 categories/types/statuses/tags/q/state 过滤、score/capturedAt 排序、分页 total/page/pageSize、layer 与父 memory 层级不匹配排除；
+- persona v1/v2/幂等 upsert、metadataPatch、history 排序、restore 生成新版本、snapshot 缺失、跨用户隔离、删除；
+- context story 的 personal/workspace/agent dossier scope、legacy count cap、evidence topic source、dossier activityCount 汇总；
+- DeleteAll 的 memory/persona 级联、topic 元数据重置、跨用户保留；extraction async task 读取/更新/跨用户隔离。
+
+### 9.4 已知缺口 / 差异
+
+- 不写 `*_vector*` 列、不做向量检索或图关系；`QueryMemories` 的 `q` 用文本子串匹配，不依赖 ParadeDB BM25。
+- 不写 dossiers/entities/edges/operations/context_projects/entity_names；context story 只读 dossier/activity 既有行。
+- `UpdateMemory` 对 non-trashed 的 hidden state 行开放状态恢复；`DeleteMemory` 可 purge 已软删的自有行，child delete 只命中可见父记忆。
+- `CreateContextMemory` 对未显式传入的 context tags/associations 落空数组以对齐基线 create.ts；identity `labels` 由 API 层映射进 identity metadata（基线 router 忽略）。

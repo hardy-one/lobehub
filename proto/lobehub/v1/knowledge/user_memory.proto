@@ -1,0 +1,914 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// UserMemoryService is the coarse Layer 3 ConnectRPC contract for user memory.
+// It is intentionally defined in its own proto file so knowledge document and
+// search changes can evolve independently.
+//
+// Every RPC derives the caller user, workspace and optional acting agent
+// exclusively from the verified kernel.ActorContext injected by authn. Request
+// messages never carry a caller identity.
+service UserMemoryService {
+  // Creates one parent user_memories row without a child layer row.
+  rpc CreateMemory(CreateMemoryRequest) returns (CreateMemoryResponse);
+
+  // Returns one visible, non-trashed parent memory row.
+  rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+
+  // Queries visible memories through one layer with filtering, sorting and
+  // offset pagination. An unset layer defaults to context, matching the
+  // baseline queryMemories procedure.
+  rpc QueryMemories(QueryMemoriesRequest) returns (QueryMemoriesResponse);
+
+  // Updates parent memory fields, including state transitions and access
+  // metadata. Visible and rejected/superseded non-trashed rows can be patched.
+  rpc UpdateMemory(UpdateMemoryRequest) returns (UpdateMemoryResponse);
+
+  // Hard-deletes one parent memory row; child rows cascade in PostgreSQL.
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+
+  // Soft-deletes one memory by stamping is_deleted=true and deleted_at.
+  rpc TrashMemory(TrashMemoryRequest) returns (TrashMemoryResponse);
+
+  // Restores one soft-deleted memory by clearing is_deleted and deleted_at.
+  rpc RestoreMemory(RestoreMemoryRequest) returns (RestoreMemoryResponse);
+
+  // Creates the baseline identity entry (parent memory + identity child).
+  rpc CreateIdentity(CreateIdentityRequest) returns (CreateIdentityResponse);
+
+  // Creates a context child together with its parent memory atomically.
+  rpc CreateContextMemory(CreateContextMemoryRequest) returns (CreateContextMemoryResponse);
+
+  // Creates an activity child together with its parent memory atomically.
+  rpc CreateActivityMemory(CreateActivityMemoryRequest) returns (CreateActivityMemoryResponse);
+
+  // Creates a preference child together with its parent memory atomically.
+  rpc CreatePreferenceMemory(CreatePreferenceMemoryRequest) returns (CreatePreferenceMemoryResponse);
+
+  // Creates a legacy experience child together with its parent memory.
+  rpc CreateExperienceMemory(CreateExperienceMemoryRequest) returns (CreateExperienceMemoryResponse);
+
+  // Returns one detail view for a visible child layer row.
+  rpc GetMemoryDetail(GetMemoryDetailRequest) returns (GetMemoryDetailResponse);
+
+  // Baseline recent activity list (defaults to 5 rows).
+  rpc GetActivities(GetActivitiesRequest) returns (GetActivitiesResponse);
+
+  // Baseline recent context list (defaults to 5 rows).
+  rpc GetContexts(GetContextsRequest) returns (GetContextsResponse);
+
+  // Baseline identity list.
+  rpc GetIdentities(GetIdentitiesRequest) returns (GetIdentitiesResponse);
+
+  // Baseline recent preference list (defaults to 5 rows).
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+
+  // Legacy experience list.
+  rpc GetExperiences(GetExperiencesRequest) returns (GetExperiencesResponse);
+
+  // Returns consolidated context stories plus the capped legacy context count.
+  rpc GetContextStories(GetContextStoriesRequest) returns (GetContextStoriesResponse);
+
+  // Returns one consolidated context story with dossiers and evidence.
+  rpc GetContextStory(GetContextStoryRequest) returns (GetContextStoryResponse);
+
+  // Patches activity narrative, notes or status.
+  rpc UpdateActivity(UpdateActivityRequest) returns (UpdateActivityResponse);
+
+  // Patches context title, description or current status.
+  rpc UpdateContext(UpdateContextRequest) returns (UpdateContextResponse);
+
+  // Patches identity fields.
+  rpc UpdateIdentity(UpdateIdentityRequest) returns (UpdateIdentityResponse);
+
+  // Patches preference conclusion directives or suggestions.
+  rpc UpdatePreference(UpdatePreferenceRequest) returns (UpdatePreferenceResponse);
+
+  // Patches legacy experience fields.
+  rpc UpdateExperience(UpdateExperienceRequest) returns (UpdateExperienceResponse);
+
+  // Deletes the parent memory of one visible activity.
+  rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
+
+  // Deletes one visible context and its associated parent memory rows.
+  rpc DeleteContext(DeleteContextRequest) returns (DeleteContextResponse);
+
+  // Deletes the parent memory of one visible identity.
+  rpc DeleteIdentity(DeleteIdentityRequest) returns (DeleteIdentityResponse);
+
+  // Deletes the parent memory of one visible preference.
+  rpc DeletePreference(DeletePreferenceRequest) returns (DeletePreferenceResponse);
+
+  // Deletes the parent memory of one visible experience.
+  rpc DeleteExperience(DeleteExperienceRequest) returns (DeleteExperienceResponse);
+
+  // Deletes every memory, persona and resets topic extraction status for the
+  // caller, matching baseline deleteAll.
+  rpc DeleteAll(DeleteAllRequest) returns (DeleteAllResponse);
+
+  // Returns the latest persona document, or an unset persona when none exists.
+  rpc GetPersona(GetPersonaRequest) returns (GetPersonaResponse);
+
+  // Lists persona history versions in the caller's personal scope.
+  rpc ListPersonaVersions(ListPersonaVersionsRequest) returns (ListPersonaVersionsResponse);
+
+  // Restores a persona history snapshot as a new version.
+  rpc RestorePersonaVersion(RestorePersonaVersionRequest) returns (RestorePersonaVersionResponse);
+
+  // Deletes the caller's persona document and its history.
+  rpc DeletePersona(DeletePersonaRequest) returns (DeletePersonaResponse);
+
+  // Returns the current or requested memory-extraction async task.
+  rpc GetMemoryExtractionTask(GetMemoryExtractionTaskRequest) returns (GetMemoryExtractionTaskResponse);
+
+  // Background workflow scheduling is outside this coarse Layer 3 delivery.
+  rpc RequestMemoryFromChatTopic(RequestMemoryFromChatTopicRequest) returns (RequestMemoryFromChatTopicResponse);
+}
+
+enum UserMemoryLayer {
+  USER_MEMORY_LAYER_UNSPECIFIED = 0;
+  USER_MEMORY_LAYER_ACTIVITY = 1;
+  USER_MEMORY_LAYER_CONTEXT = 2;
+  USER_MEMORY_LAYER_EXPERIENCE = 3;
+  USER_MEMORY_LAYER_IDENTITY = 4;
+  USER_MEMORY_LAYER_PREFERENCE = 5;
+}
+
+enum UserMemoryState {
+  USER_MEMORY_STATE_UNSPECIFIED = 0;
+  USER_MEMORY_STATE_HYPOTHESIS = 1;
+  USER_MEMORY_STATE_ACTIVE = 2;
+  USER_MEMORY_STATE_SUPERSEDED = 3;
+  USER_MEMORY_STATE_REJECTED = 4;
+}
+
+enum UserMemorySort {
+  USER_MEMORY_SORT_UNSPECIFIED = 0;
+  USER_MEMORY_SORT_CAPTURED_AT = 1;
+  USER_MEMORY_SORT_UPDATED_AT = 2;
+  USER_MEMORY_SORT_SCORE_IMPACT = 3;
+  USER_MEMORY_SORT_SCORE_PRIORITY = 4;
+  USER_MEMORY_SORT_SCORE_URGENCY = 5;
+  USER_MEMORY_SORT_STARTS_AT = 6;
+  USER_MEMORY_SORT_TYPE = 7;
+}
+
+enum SortOrder {
+  SORT_ORDER_UNSPECIFIED = 0;
+  SORT_ORDER_ASC = 1;
+  SORT_ORDER_DESC = 2;
+}
+
+enum UserMemoryDossierStatus {
+  USER_MEMORY_DOSSIER_STATUS_UNSPECIFIED = 0;
+  USER_MEMORY_DOSSIER_STATUS_ACTIVE = 1;
+  USER_MEMORY_DOSSIER_STATUS_DORMANT = 2;
+  USER_MEMORY_DOSSIER_STATUS_CLOSED = 3;
+}
+
+// UserMemoryStringList carries a present string array for patch semantics.
+// An absent message leaves the stored array unchanged; an empty values list
+// writes an empty array.
+message UserMemoryStringList {
+  repeated string values = 1;
+}
+
+message UserMemoryAssociatedObject {
+  optional string name = 1;
+  optional string type = 2;
+  google.protobuf.Struct extra = 3;
+}
+
+message UserMemoryAssociatedLocation {
+  optional string address = 1;
+  optional string name = 2;
+  repeated string tags = 3;
+  optional string type = 4;
+}
+
+// UserMemory mirrors the non-vector columns of public.user_memories. Vector
+// columns stay NULL in the coarse native store and are intentionally omitted.
+message UserMemory {
+  string id = 1;
+  optional string user_id = 2;
+  optional string memory_category = 3;
+  optional string memory_layer = 4;
+  optional string memory_type = 5;
+  optional string title = 6;
+  optional string summary = 7;
+  optional string details = 8;
+  optional string status = 9;
+  optional UserMemoryState state = 10;
+  optional bool user_locked = 11;
+  optional int64 accessed_count = 12;
+  google.protobuf.Timestamp last_accessed_at = 13;
+  google.protobuf.Timestamp captured_at = 14;
+  google.protobuf.Struct metadata = 15;
+  repeated string tags = 16;
+  bool is_deleted = 17;
+  google.protobuf.Timestamp deleted_at = 18;
+  google.protobuf.Timestamp accessed_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message UserMemoryContext {
+  string id = 1;
+  optional string user_id = 2;
+  optional string user_memory_id = 3;
+  repeated string user_memory_ids = 4;
+  google.protobuf.Struct metadata = 5;
+  repeated string tags = 6;
+  repeated UserMemoryAssociatedObject associated_objects = 7;
+  repeated UserMemoryAssociatedObject associated_subjects = 8;
+  optional string title = 9;
+  optional string description = 10;
+  optional string type = 11;
+  optional string current_status = 12;
+  optional double score_impact = 13;
+  optional double score_urgency = 14;
+  optional string now = 15;
+  repeated string next_steps = 16;
+  repeated string open_questions = 17;
+  google.protobuf.Timestamp first_seen_at = 18;
+  google.protobuf.Timestamp last_evidence_at = 19;
+  google.protobuf.Timestamp synthesized_at = 20;
+  google.protobuf.Timestamp captured_at = 21;
+  google.protobuf.Timestamp accessed_at = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+message UserMemoryActivity {
+  string id = 1;
+  optional string user_id = 2;
+  optional string user_memory_id = 3;
+  google.protobuf.Struct metadata = 4;
+  repeated string tags = 5;
+  optional string type = 6;
+  optional string status = 7;
+  optional string timezone = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp ends_at = 10;
+  repeated UserMemoryAssociatedObject associated_objects = 11;
+  repeated UserMemoryAssociatedObject associated_subjects = 12;
+  repeated UserMemoryAssociatedLocation associated_locations = 13;
+  optional string notes = 14;
+  optional string narrative = 15;
+  optional string feedback = 16;
+  optional string dossier_id = 17;
+  bool injectable = 18;
+  google.protobuf.Timestamp captured_at = 19;
+  google.protobuf.Timestamp accessed_at = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+}
+
+message UserMemoryIdentity {
+  string id = 1;
+  optional string user_id = 2;
+  optional string user_memory_id = 3;
+  google.protobuf.Struct metadata = 4;
+  repeated string tags = 5;
+  optional string type = 6;
+  optional string description = 7;
+  google.protobuf.Timestamp episodic_date = 8;
+  optional string relationship = 9;
+  optional string role = 10;
+  optional string entity_id = 11;
+  google.protobuf.Timestamp captured_at = 12;
+  google.protobuf.Timestamp accessed_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message UserMemoryPreference {
+  string id = 1;
+  optional string user_id = 2;
+  optional string user_memory_id = 3;
+  google.protobuf.Struct metadata = 4;
+  repeated string tags = 5;
+  optional string conclusion_directives = 6;
+  optional string type = 7;
+  optional string suggestions = 8;
+  optional double score_priority = 9;
+  optional string holder_entity_id = 10;
+  optional string applies_to_entity_id = 11;
+  optional string scope = 12;
+  optional string evidence_source = 13;
+  int32 evidence_count = 14;
+  google.protobuf.Timestamp last_evidence_at = 15;
+  google.protobuf.Timestamp captured_at = 16;
+  google.protobuf.Timestamp accessed_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+}
+
+message UserMemoryExperience {
+  string id = 1;
+  optional string user_id = 2;
+  optional string user_memory_id = 3;
+  google.protobuf.Struct metadata = 4;
+  repeated string tags = 5;
+  optional string type = 6;
+  optional string situation = 7;
+  optional string reasoning = 8;
+  optional string possible_outcome = 9;
+  optional string action = 10;
+  optional string key_learning = 11;
+  optional double score_confidence = 12;
+  google.protobuf.Timestamp captured_at = 13;
+  google.protobuf.Timestamp accessed_at = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message UserMemorySource {
+  string id = 1;
+  optional string title = 2;
+  optional string agent_id = 3;
+  optional string session_id = 4;
+}
+
+message UserMemoryDetail {
+  UserMemory memory = 1;
+  oneof detail {
+    UserMemoryContext context = 2;
+    UserMemoryActivity activity = 3;
+    UserMemoryIdentity identity = 4;
+    UserMemoryPreference preference = 5;
+    UserMemoryExperience experience = 6;
+  }
+  UserMemorySource source = 7;
+  optional string source_type = 8;
+}
+
+message UserMemoryBaseInput {
+  optional string memory_category = 1;
+  optional UserMemoryLayer memory_layer = 2;
+  optional string memory_type = 3;
+  optional string title = 4;
+  optional string summary = 5;
+  optional string details = 6;
+  optional string status = 7;
+  optional UserMemoryState state = 8;
+  optional bool user_locked = 9;
+  optional int64 accessed_count = 10;
+  google.protobuf.Timestamp last_accessed_at = 11;
+  google.protobuf.Timestamp captured_at = 12;
+  google.protobuf.Struct metadata = 13;
+  repeated string tags = 14;
+}
+
+message UserMemoryContextInput {
+  repeated UserMemoryAssociatedObject associated_objects = 1;
+  repeated UserMemoryAssociatedObject associated_subjects = 2;
+  optional string title = 3;
+  optional string description = 4;
+  optional string type = 5;
+  optional string current_status = 6;
+  optional double score_impact = 7;
+  optional double score_urgency = 8;
+  optional string now = 9;
+  repeated string next_steps = 10;
+  repeated string open_questions = 11;
+  google.protobuf.Timestamp first_seen_at = 12;
+  google.protobuf.Timestamp last_evidence_at = 13;
+  google.protobuf.Timestamp synthesized_at = 14;
+  google.protobuf.Timestamp captured_at = 15;
+  google.protobuf.Struct metadata = 16;
+  repeated string tags = 17;
+  repeated string user_memory_ids = 18;
+}
+
+message UserMemoryActivityInput {
+  repeated UserMemoryAssociatedObject associated_objects = 1;
+  repeated UserMemoryAssociatedObject associated_subjects = 2;
+  repeated UserMemoryAssociatedLocation associated_locations = 3;
+  optional string type = 4;
+  optional string status = 5;
+  optional string timezone = 6;
+  google.protobuf.Timestamp starts_at = 7;
+  google.protobuf.Timestamp ends_at = 8;
+  optional string notes = 9;
+  optional string narrative = 10;
+  optional string feedback = 11;
+  optional string dossier_id = 12;
+  optional bool injectable = 13;
+  google.protobuf.Timestamp captured_at = 14;
+  google.protobuf.Struct metadata = 15;
+  repeated string tags = 16;
+}
+
+message UserMemoryIdentityInput {
+  optional string description = 1;
+  google.protobuf.Timestamp episodic_date = 2;
+  optional string relationship = 3;
+  optional string role = 4;
+  optional string type = 5;
+  optional string entity_id = 6;
+  google.protobuf.Struct metadata = 7;
+  repeated string tags = 8;
+  google.protobuf.Timestamp captured_at = 9;
+}
+
+message UserMemoryPreferenceInput {
+  optional string conclusion_directives = 1;
+  optional string type = 2;
+  optional string suggestions = 3;
+  optional double score_priority = 4;
+  optional string holder_entity_id = 5;
+  optional string applies_to_entity_id = 6;
+  optional string scope = 7;
+  optional string evidence_source = 8;
+  optional int32 evidence_count = 9;
+  google.protobuf.Timestamp last_evidence_at = 10;
+  google.protobuf.Struct metadata = 11;
+  repeated string tags = 12;
+  google.protobuf.Timestamp captured_at = 13;
+}
+
+message UserMemoryExperienceInput {
+  optional string type = 1;
+  optional string situation = 2;
+  optional string reasoning = 3;
+  optional string possible_outcome = 4;
+  optional string action = 5;
+  optional string key_learning = 6;
+  optional double score_confidence = 7;
+  google.protobuf.Struct metadata = 8;
+  repeated string tags = 9;
+  google.protobuf.Timestamp captured_at = 10;
+}
+
+message CreateMemoryRequest {
+  UserMemoryBaseInput memory = 1;
+}
+
+message CreateMemoryResponse {
+  UserMemory memory = 1;
+}
+
+message GetMemoryRequest {
+  string id = 1;
+}
+
+message GetMemoryResponse {
+  UserMemory memory = 1;
+}
+
+message QueryMemoriesRequest {
+  repeated string categories = 1;
+  optional UserMemoryLayer layer = 2;
+  UserMemorySort sort = 3;
+  SortOrder order = 4;
+  int32 page = 5;
+  int32 page_size = 6;
+  optional string q = 7;
+  repeated string statuses = 8;
+  repeated string tags = 9;
+  repeated string types = 10;
+  repeated UserMemoryState states = 11;
+  repeated string relationships = 12;
+}
+
+message QueryMemoriesResponse {
+  repeated UserMemoryDetail items = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int64 total = 4;
+}
+
+message UserMemoryUpdate {
+  optional string memory_category = 1;
+  optional UserMemoryLayer memory_layer = 2;
+  optional string memory_type = 3;
+  optional string title = 4;
+  optional string summary = 5;
+  optional string details = 6;
+  optional string status = 7;
+  optional UserMemoryState state = 8;
+  optional bool user_locked = 9;
+  optional int64 accessed_count = 10;
+  google.protobuf.Timestamp last_accessed_at = 11;
+  google.protobuf.Timestamp captured_at = 12;
+  google.protobuf.Struct metadata = 13;
+  UserMemoryStringList tags = 14;
+}
+
+message UpdateMemoryRequest {
+  string id = 1;
+  UserMemoryUpdate update = 2;
+}
+
+message UpdateMemoryResponse {
+  UserMemory memory = 1;
+}
+
+message DeleteMemoryRequest {
+  string id = 1;
+}
+
+message DeleteMemoryResponse {
+  bool success = 1;
+}
+
+message TrashMemoryRequest {
+  string id = 1;
+}
+
+message TrashMemoryResponse {
+  bool success = 1;
+  UserMemory memory = 2;
+}
+
+message RestoreMemoryRequest {
+  string id = 1;
+}
+
+message RestoreMemoryResponse {
+  bool success = 1;
+  UserMemory memory = 2;
+}
+
+message CreateIdentityRequest {
+  UserMemoryBaseInput base = 1;
+  optional string description = 2;
+  google.protobuf.Timestamp episodic_date = 3;
+  repeated string extracted_labels = 4;
+  google.protobuf.Struct labels = 5;
+  optional string relationship = 6;
+  optional string role = 7;
+  optional string type = 8;
+}
+
+message CreateIdentityResponse {
+  string identity_id = 1;
+  string memory_id = 2;
+}
+
+message CreateContextMemoryRequest {
+  UserMemoryBaseInput base = 1;
+  UserMemoryContextInput context = 2;
+}
+
+message CreateContextMemoryResponse {
+  UserMemory memory = 1;
+  UserMemoryContext context = 2;
+}
+
+message CreateActivityMemoryRequest {
+  UserMemoryBaseInput base = 1;
+  UserMemoryActivityInput activity = 2;
+}
+
+message CreateActivityMemoryResponse {
+  UserMemory memory = 1;
+  UserMemoryActivity activity = 2;
+}
+
+message CreatePreferenceMemoryRequest {
+  UserMemoryBaseInput base = 1;
+  UserMemoryPreferenceInput preference = 2;
+}
+
+message CreatePreferenceMemoryResponse {
+  UserMemory memory = 1;
+  UserMemoryPreference preference = 2;
+}
+
+message CreateExperienceMemoryRequest {
+  UserMemoryBaseInput base = 1;
+  UserMemoryExperienceInput experience = 2;
+}
+
+message CreateExperienceMemoryResponse {
+  UserMemory memory = 1;
+  UserMemoryExperience experience = 2;
+}
+
+message GetMemoryDetailRequest {
+  string id = 1;
+  UserMemoryLayer layer = 2;
+}
+
+message GetMemoryDetailResponse {
+  UserMemoryDetail detail = 1;
+}
+
+message GetActivitiesRequest {
+  optional int32 limit = 1;
+}
+
+message GetActivitiesResponse {
+  repeated UserMemoryActivity items = 1;
+}
+
+message GetContextsRequest {
+  optional int32 limit = 1;
+}
+
+message GetContextsResponse {
+  repeated UserMemoryContext items = 1;
+}
+
+message GetIdentitiesRequest {
+  optional int32 limit = 1;
+}
+
+message GetIdentitiesResponse {
+  repeated UserMemoryIdentity items = 1;
+}
+
+message GetPreferencesRequest {
+  optional int32 limit = 1;
+}
+
+message GetPreferencesResponse {
+  repeated UserMemoryPreference items = 1;
+}
+
+message GetExperiencesRequest {
+  optional int32 limit = 1;
+}
+
+message GetExperiencesResponse {
+  repeated UserMemoryExperience items = 1;
+}
+
+message UserMemoryContextStorySummary {
+  string id = 1;
+  optional string title = 2;
+  UserMemoryDossierStatus status = 3;
+  optional string now = 4;
+  repeated string next_steps = 5;
+  repeated string open_questions = 6;
+  google.protobuf.Timestamp first_seen_at = 7;
+  google.protobuf.Timestamp last_evidence_at = 8;
+  int32 dossier_count = 9;
+  int32 evidence_count = 10;
+}
+
+message UserMemoryContextStoryEvidence {
+  string id = 1;
+  string dossier_id = 2;
+  optional string title = 3;
+  optional string narrative = 4;
+  google.protobuf.Timestamp captured_at = 5;
+  optional string source_topic_id = 6;
+  optional string source_topic_title = 7;
+  optional string source_agent_id = 8;
+}
+
+message UserMemoryContextStoryDossier {
+  string id = 1;
+  optional string title = 2;
+  optional string now = 3;
+  UserMemoryDossierStatus status = 4;
+  google.protobuf.Timestamp first_seen_at = 5;
+  google.protobuf.Timestamp last_evidence_at = 6;
+  int32 activity_count = 7;
+  repeated UserMemoryContextStoryEvidence evidence = 8;
+}
+
+message UserMemoryContextStory {
+  UserMemoryContextStorySummary summary = 1;
+  repeated UserMemoryContextStoryDossier dossiers = 2;
+}
+
+message GetContextStoriesRequest {}
+
+message GetContextStoriesResponse {
+  repeated UserMemoryContextStorySummary stories = 1;
+  int32 legacy_count = 2;
+  int32 legacy_cap = 3;
+}
+
+message GetContextStoryRequest {
+  string id = 1;
+}
+
+message GetContextStoryResponse {
+  UserMemoryContextStory story = 1;
+}
+
+message UserMemoryActivityUpdate {
+  optional string narrative = 1;
+  optional string notes = 2;
+  optional string status = 3;
+}
+
+message UpdateActivityRequest {
+  string id = 1;
+  UserMemoryActivityUpdate data = 2;
+}
+
+message UpdateActivityResponse {
+  bool success = 1;
+}
+
+message UserMemoryContextUpdate {
+  optional string current_status = 1;
+  optional string description = 2;
+  optional string title = 3;
+}
+
+message UpdateContextRequest {
+  string id = 1;
+  UserMemoryContextUpdate data = 2;
+}
+
+message UpdateContextResponse {
+  bool success = 1;
+}
+
+message UserMemoryIdentityUpdate {
+  optional string description = 1;
+  google.protobuf.Timestamp episodic_date = 2;
+  optional string relationship = 3;
+  optional string role = 4;
+  optional string type = 5;
+  UserMemoryStringList tags = 6;
+  google.protobuf.Struct metadata = 7;
+  optional string entity_id = 8;
+}
+
+message UpdateIdentityRequest {
+  string id = 1;
+  UserMemoryIdentityUpdate data = 2;
+}
+
+message UpdateIdentityResponse {
+  bool success = 1;
+}
+
+message UserMemoryPreferenceUpdate {
+  optional string conclusion_directives = 1;
+  optional string suggestions = 2;
+}
+
+message UpdatePreferenceRequest {
+  string id = 1;
+  UserMemoryPreferenceUpdate data = 2;
+}
+
+message UpdatePreferenceResponse {
+  bool success = 1;
+}
+
+message UserMemoryExperienceUpdate {
+  optional string type = 1;
+  optional string situation = 2;
+  optional string reasoning = 3;
+  optional string possible_outcome = 4;
+  optional string action = 5;
+  optional string key_learning = 6;
+  optional double score_confidence = 7;
+  UserMemoryStringList tags = 8;
+  google.protobuf.Struct metadata = 9;
+}
+
+message UpdateExperienceRequest {
+  string id = 1;
+  UserMemoryExperienceUpdate data = 2;
+}
+
+message UpdateExperienceResponse {
+  bool success = 1;
+}
+
+message DeleteActivityRequest {
+  string id = 1;
+}
+
+message DeleteActivityResponse {
+  bool success = 1;
+}
+
+message DeleteContextRequest {
+  string id = 1;
+}
+
+message DeleteContextResponse {
+  bool success = 1;
+}
+
+message DeleteIdentityRequest {
+  string id = 1;
+}
+
+message DeleteIdentityResponse {
+  bool success = 1;
+}
+
+message DeletePreferenceRequest {
+  string id = 1;
+}
+
+message DeletePreferenceResponse {
+  bool success = 1;
+}
+
+message DeleteExperienceRequest {
+  string id = 1;
+}
+
+message DeleteExperienceResponse {
+  bool success = 1;
+}
+
+message DeleteAllRequest {}
+
+message DeleteAllResponse {
+  bool success = 1;
+  int64 deleted = 2;
+}
+
+message UserPersonaDocument {
+  string id = 1;
+  optional string user_id = 2;
+  string profile = 3;
+  optional string tagline = 4;
+  optional string persona = 5;
+  repeated string memory_ids = 6;
+  repeated string source_ids = 7;
+  google.protobuf.Struct metadata = 8;
+  int32 version = 9;
+  google.protobuf.Timestamp captured_at = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message UserPersonaDocumentHistory {
+  string id = 1;
+  optional string persona_id = 2;
+  string profile = 3;
+  optional string snapshot_persona = 4;
+  optional string snapshot_tagline = 5;
+  optional int32 previous_version = 6;
+  optional int32 next_version = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message GetPersonaRequest {
+  optional string profile = 1;
+}
+
+message GetPersonaResponse {
+  UserPersonaDocument persona = 1;
+}
+
+message ListPersonaVersionsRequest {
+  optional int32 limit = 1;
+}
+
+message ListPersonaVersionsResponse {
+  repeated UserPersonaDocumentHistory versions = 1;
+}
+
+message RestorePersonaVersionRequest {
+  string history_id = 1;
+}
+
+message RestorePersonaVersionResponse {
+  string history_id = 1;
+  int32 persona_version = 2;
+}
+
+message DeletePersonaRequest {}
+
+message DeletePersonaResponse {
+  bool success = 1;
+}
+
+message UserMemoryExtractionTask {
+  string id = 1;
+  string status = 2;
+  google.protobuf.Struct metadata = 3;
+  google.protobuf.Struct error = 4;
+}
+
+message GetMemoryExtractionTaskRequest {
+  optional string task_id = 1;
+}
+
+message GetMemoryExtractionTaskResponse {
+  UserMemoryExtractionTask task = 1;
+}
+
+message RequestMemoryFromChatTopicRequest {
+  google.protobuf.Timestamp from_date = 1;
+  google.protobuf.Timestamp to_date = 2;
+}
+
+message RequestMemoryFromChatTopicResponse {
+  bool deduped = 1;
+  UserMemoryExtractionTask task = 2;
+}

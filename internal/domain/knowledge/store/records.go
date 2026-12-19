@@ -7,6 +7,14 @@ import "time"
 // walk reaches at most 511 parent hops.
 const MaxParentWalkDepth = 512
 
+// DocumentFolderFileType mirrors DOCUMENT_FOLDER_TYPE in
+// packages/database/src/schemas/file.ts:37.
+const DocumentFolderFileType = "custom/folder"
+
+// CustomDocumentFileType mirrors CUSTOM_DOCUMENT_FILE_TYPE in @lobechat/const,
+// the file type used by notFileBackedPlaceholder in the baseline.
+const CustomDocumentFileType = "custom/document"
+
 // CallerAgentVisibility mirrors the callerAgentVisibility option of
 // buildWorkspaceWhere. Only "public" tightens workspace reads; empty,
 // "private" and any other value use the standard member filter.
@@ -39,28 +47,161 @@ type DocumentStoreOptions struct {
 	IncludeTrashed bool
 }
 
-// DocumentRecord is the document read model returned by DocumentStore.
+// Optional is a patch field that distinguishes "not provided" from a provided
+// value, including an explicit SQL NULL for pointer, slice and map fields.
+type Optional[T any] struct {
+	Set   bool
+	Value T
+}
+
+// SetOptional marks value as provided in a patch.
+func SetOptional[T any](value T) Optional[T] {
+	return Optional[T]{Set: true, Value: value}
+}
+
+// ClearOptional marks a patch field as explicitly provided with its zero value
+// (SQL NULL for pointer, slice and map fields).
+func ClearOptional[T any]() Optional[T] {
+	return Optional[T]{Set: true}
+}
+
+// SetOptionalAny marks an arbitrary JSON value (editor_data, pages) as
+// provided without requiring callers to spell out the generic argument.
+func SetOptionalAny(value any) Optional[any] {
+	return Optional[any]{Set: true, Value: value}
+}
+
+// ClearOptionalAny marks an arbitrary JSON field as explicitly provided with
+// SQL NULL.
+func ClearOptionalAny() Optional[any] {
+	return Optional[any]{Set: true}
+}
+
+// CreateDocumentRecord is the writable payload for DocumentStore.Create.
+//
+// UserID and WorkspaceID are always taken from the store options, mirroring
+// buildWorkspacePayload in packages/database/src/utils/workspace.ts. A
+// visibility that is not supplied stores the schema default 'public'; personal
+// mode stores the value but ignores visibility in reads, matching the
+// baseline.
+type CreateDocumentRecord struct {
+	// ID is generated as docs_<16> when empty, matching
+	// idGenerator('documents', 16) in the baseline.
+	ID string
+	// Slug is generated when unset. Set with a nil value stores SQL NULL;
+	// Set with a pointer stores that slug.
+	Slug             Optional[*string]
+	KnowledgeBaseID  *string
+	ParentID         *string
+	FileID           *string
+	FileType         string
+	Visibility       *string
+	Title            *string
+	Description      *string
+	Content          *string
+	Filename         *string
+	Source           string
+	SourceType       string
+	ClientID         *string
+	CreatedByAgentID *string
+	Metadata         map[string]any
+	EditorData       any
+	Pages            any
+	TotalCharCount   int
+	TotalLineCount   int
+	AccessedAt       *time.Time
+	CreatedAt        *time.Time
+	UpdatedAt        *time.Time
+	IsDeleted        *bool
+	DeletedAt        *time.Time
+}
+
+// DocumentUpdate is the patch accepted by DocumentStore.Update.
+//
+// Visibility and UpdatedAt are accepted for parity with the baseline
+// Partial<DocumentItem> signature but are always ignored: visibility can only
+// change through the dedicated visibility path, and updated_at is always set
+// to nextDocumentUpdatedAt(). Ownership columns (id, user_id, workspace_id)
+// and created_at/accessed_at are intentionally not patchable.
+type DocumentUpdate struct {
+	KnowledgeBaseID  Optional[*string]
+	ParentID         Optional[*string]
+	FileID           Optional[*string]
+	FileType         Optional[string]
+	Title            Optional[*string]
+	Description      Optional[*string]
+	Content          Optional[*string]
+	Filename         Optional[*string]
+	Source           Optional[string]
+	SourceType       Optional[string]
+	ClientID         Optional[*string]
+	Slug             Optional[*string]
+	CreatedByAgentID Optional[*string]
+	Metadata         Optional[map[string]any]
+	EditorData       Optional[any]
+	Pages            Optional[any]
+	TotalCharCount   Optional[int]
+	TotalLineCount   Optional[int]
+	IsDeleted        Optional[*bool]
+	DeletedAt        Optional[*time.Time]
+	Visibility       Optional[string]
+	UpdatedAt        Optional[time.Time]
+}
+
+// SyncFromFilePatch mirrors the patch accepted by DocumentModel.syncFromFile.
+// Name maps to both title and filename; ParentID may be set to nil to detach.
+type SyncFromFilePatch struct {
+	Name     Optional[string]
+	ParentID Optional[*string]
+}
+
+// DocumentSourceRecord mirrors the { id, content } projection returned by
+// DocumentModel.findBySource.
+type DocumentSourceRecord struct {
+	ID      string
+	Content *string
+}
+
+// DocumentRecord is the document model returned by DocumentStore.
 //
 // SQL NULL values for KnowledgeBaseID, ParentID, FileID, WorkspaceID, Title
-// and Filename are represented as empty strings. SoftDeleted is true only when
-// is_deleted IS TRUE; false and NULL both read as false, matching the
-// notTrashed predicate. Metadata is decoded when the stored jsonb value is an
-// object; SQL NULL, JSON null and non-object JSON yield a nil map (the scope
-// predicates still evaluate the stored jsonb server-side).
+// and Filename are represented as empty strings. Content is nil for SQL NULL
+// and points to "" for an empty body, preserving the baseline's null/empty
+// distinction. EditorData and Pages are nil for SQL NULL. SoftDeleted is true
+// only when is_deleted IS TRUE; false and NULL both read as false, matching
+// the notTrashed predicate. Metadata is decoded when the stored jsonb value is
+// an object; SQL NULL, JSON null and non-object JSON yield a nil map (the
+// scope predicates still evaluate the stored jsonb server-side).
+//
+// FindByID and FindByIDs keep the L3-8 summary projection (Content,
+// EditorData, Pages and the other write-side columns stay zero). Create,
+// FindOrCreateFolder, FindBySlug and FindByFileID populate the full record.
 type DocumentRecord struct {
-	ID              string
-	KnowledgeBaseID string
-	ParentID        string
-	FileID          string
-	FileType        string
-	UserID          string
-	WorkspaceID     string
-	Visibility      string
-	Title           string
-	Filename        string
-	Metadata        map[string]any
-	SoftDeleted     bool
-	DeletedAt       *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID               string
+	KnowledgeBaseID  string
+	ParentID         string
+	FileID           string
+	FileType         string
+	UserID           string
+	WorkspaceID      string
+	Visibility       string
+	Title            string
+	Description      string
+	Content          *string
+	Filename         string
+	Source           string
+	SourceType       string
+	ClientID         string
+	Slug             string
+	CreatedByAgentID string
+	TotalCharCount   int
+	TotalLineCount   int
+	Metadata         map[string]any
+	EditorData       any
+	Pages            any
+	SoftDeleted      bool
+	DeletedAt        *time.Time
+	AccessedAt       time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }

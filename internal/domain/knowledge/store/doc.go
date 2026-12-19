@@ -1,11 +1,11 @@
-// Package store contains the read-model stores for the knowledge bounded
-// context. It implements scoped document reads and depth-capped parent chain
-// walks from the baseline Drizzle DocumentModel, plus the knowledge base read
-// queries (findById, query, countFileUsage, hasForeignLinkedRows,
-// findExclusiveFileIds) from the baseline KnowledgeBaseModel against
-// PostgreSQL.
+// Package store contains the PostgreSQL stores for the knowledge bounded
+// context. It implements scoped document reads and writes, depth-capped parent
+// chain walks, and supplementary slug/source/file lookups aligned with the
+// baseline Drizzle DocumentModel, plus the knowledge base read queries
+// (findById, query, countFileUsage, hasForeignLinkedRows, findExclusiveFileIds)
+// aligned with the baseline KnowledgeBaseModel.
 //
-// Write flows (create, update, move, delete, transfers), knowledge base
-// write/permission management, attachment parsing, files, RAG and APIs are
-// outside this package.
+// Move/restore/transfer flows, app-level permissions and parent validation,
+// knowledge base writes/permissions, attachment parsing, files, RAG and APIs
+// are outside this package.
 package store

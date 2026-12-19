@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// AgentInboxService exposes public.agent_inbox_messages, the per-agent inbox
+// of items that arrived for the agent's attention. Reads are scoped by the
+// caller's personal/workspace scope plus the owning agent's visibility (public
+// agents in the same workspace or the caller's own agent). Writes require a
+// non-viewer workspace member; mark-read is treated as a read-side action.
+//
+// Delivery is idempotent on (source_type, source_id), matching the baseline
+// AgentInboxModel.deliver contract. Source content lives in channel-specific
+// tables (for mail: agent_mails), which remain owned by the agent domain; this
+// service stores and returns the inbox row's own summary/state fields.
+service AgentInboxService {
+  // Delivers one source record to an agent inbox, idempotently by source key.
+  rpc DeliverInboxMessage(DeliverInboxMessageRequest) returns (DeliverInboxMessageResponse);
+
+  // Returns one visible inbox message by id.
+  rpc GetInboxMessage(GetInboxMessageRequest) returns (GetInboxMessageResponse);
+
+  // Lists visible inbox messages newest-first with keyset pagination/filters.
+  rpc ListInboxMessages(ListInboxMessagesRequest) returns (ListInboxMessagesResponse);
+
+  // Patches display/state fields or clears/sets the topic and read timestamp.
+  rpc UpdateInboxMessage(UpdateInboxMessageRequest) returns (UpdateInboxMessageResponse);
+
+  // Hard-deletes one visible inbox message.
+  rpc DeleteInboxMessage(DeleteInboxMessageRequest) returns (DeleteInboxMessageResponse);
+
+  // Marks up to 200 visible messages read and returns the affected count.
+  rpc MarkInboxMessagesRead(MarkInboxMessagesReadRequest) returns (MarkInboxMessagesReadResponse);
+
+  // Marks all unread messages for an agent (optionally one account) read.
+  rpc MarkAgentInboxRead(MarkAgentInboxReadRequest) returns (MarkAgentInboxReadResponse);
+
+  // Counts unread messages for an agent (optionally one account).
+  rpc CountUnreadInboxMessages(CountUnreadInboxMessagesRequest) returns (CountUnreadInboxMessagesResponse);
+}
+
+// AgentInboxMessage is the projection of one agent_inbox_messages row.
+message AgentInboxMessage {
+  string id = 1;
+  string agent_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  optional string account_id = 5;
+  string source_type = 6;
+  string source_id = 7;
+  string sender = 8;
+  optional string title = 9;
+  optional string preview = 10;
+  optional string thread_key = 11;
+  google.protobuf.Timestamp received_at = 12;
+  google.protobuf.Timestamp read_at = 13;
+  optional string topic_id = 14;
+  google.protobuf.Timestamp wake_claimed_at = 15;
+  repeated string wait_consumed_by = 16;
+  google.protobuf.Timestamp accessed_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+}
+
+// InboxCursor is the keyset cursor for newest-first paging: only rows strictly
+// older than this (received_at, id) pair are returned.
+message InboxCursor {
+  string id = 1;
+  google.protobuf.Timestamp received_at = 2;
+}
+
+message DeliverInboxMessageRequest {
+  string agent_id = 1;
+  optional string account_id = 2;
+  string source_type = 3;
+  string source_id = 4;
+  string sender = 5;
+  optional string title = 6;
+  optional string preview = 7;
+  optional string thread_key = 8;
+  google.protobuf.Timestamp received_at = 9;
+  optional string topic_id = 10;
+}
+
+message DeliverInboxMessageResponse {
+  AgentInboxMessage message = 1;
+  // False when the source record was already present in the inbox.
+  bool created = 2;
+}
+
+message GetInboxMessageRequest {
+  string id = 1;
+}
+
+message GetInboxMessageResponse {
+  AgentInboxMessage message = 1;
+}
+
+message ListInboxMessagesRequest {
+  optional string agent_id = 1;
+  optional string account_id = 2;
+  optional string thread_key = 3;
+  InboxCursor before = 4;
+  // Defaults to 20; must be between 1 and 100.
+  optional int32 limit = 5;
+  bool unread_only = 6;
+  google.protobuf.Timestamp received_after = 7;
+  google.protobuf.Timestamp received_before = 8;
+  optional string from_contains = 9;
+  optional string subject_contains = 10;
+  optional string query_contains = 11;
+}
+
+message ListInboxMessagesResponse {
+  repeated AgentInboxMessage items = 1;
+  InboxCursor next_cursor = 2;
+}
+
+message UpdateInboxMessageRequest {
+  string id = 1;
+  NullableString title = 2;
+  NullableString preview = 3;
+  NullableString thread_key = 4;
+  NullableString topic_id = 5;
+  NullableTimestamp read_at = 6;
+}
+
+message UpdateInboxMessageResponse {
+  AgentInboxMessage message = 1;
+}
+
+message DeleteInboxMessageRequest {
+  string id = 1;
+}
+
+message DeleteInboxMessageResponse {
+  bool deleted = 1;
+}
+
+message MarkInboxMessagesReadRequest {
+  repeated string ids = 1;
+}
+
+message MarkInboxMessagesReadResponse {
+  int32 count = 1;
+}
+
+message MarkAgentInboxReadRequest {
+  string agent_id = 1;
+  optional string account_id = 2;
+}
+
+message MarkAgentInboxReadResponse {
+  int32 count = 1;
+}
+
+message CountUnreadInboxMessagesRequest {
+  string agent_id = 1;
+  optional string account_id = 2;
+}
+
+message CountUnreadInboxMessagesResponse {
+  int32 unread_count = 1;
+}

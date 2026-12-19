@@ -34,6 +34,417 @@ pub struct NullableTimestamp {
     #[prost(message, optional, tag="1")]
     pub value: ::core::option::Option<::prost_types::Timestamp>,
 }
+/// AgentInboxMessage is the projection of one agent_inbox_messages row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentInboxMessage {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub source_type: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub source_id: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub sender: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="9")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub preview: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="12")]
+    pub received_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub read_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="14")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="15")]
+    pub wake_claimed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, repeated, tag="16")]
+    pub wait_consumed_by: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="17")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// InboxCursor is the keyset cursor for newest-first paging: only rows strictly
+/// older than this (received_at, id) pair are returned.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InboxCursor {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub received_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeliverInboxMessageRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub source_type: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub source_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub sender: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub preview: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub received_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="10")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeliverInboxMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<AgentInboxMessage>,
+    /// False when the source record was already present in the inbox.
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInboxMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInboxMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<AgentInboxMessage>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListInboxMessagesRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub before: ::core::option::Option<InboxCursor>,
+    /// Defaults to 20; must be between 1 and 100.
+    #[prost(int32, optional, tag="5")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(bool, tag="6")]
+    pub unread_only: bool,
+    #[prost(message, optional, tag="7")]
+    pub received_after: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub received_before: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub from_contains: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub subject_contains: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub query_contains: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListInboxMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentInboxMessage>,
+    #[prost(message, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<InboxCursor>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateInboxMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub title: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub preview: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub thread_key: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub topic_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub read_at: ::core::option::Option<NullableTimestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateInboxMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<AgentInboxMessage>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteInboxMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteInboxMessageResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkInboxMessagesReadRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkInboxMessagesReadResponse {
+    #[prost(int32, tag="1")]
+    pub count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkAgentInboxReadRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkAgentInboxReadResponse {
+    #[prost(int32, tag="1")]
+    pub count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountUnreadInboxMessagesRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountUnreadInboxMessagesResponse {
+    #[prost(int32, tag="1")]
+    pub unread_count: i32,
+}
+/// AgentBotProvider is the safe projection of one agent_bot_providers row.
+/// Stored credentials are reported only through has_credentials.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentBotProvider {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="7")]
+    pub has_credentials: bool,
+    #[prost(bool, tag="8")]
+    pub enabled: bool,
+    #[prost(message, optional, tag="9")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="10")]
+    pub last_active_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub application_id: ::prost::alloc::string::String,
+    /// Optional credential map; encrypted before reaching the store.
+    #[prost(message, optional, tag="4")]
+    pub credentials: ::core::option::Option<::prost_types::Struct>,
+    #[prost(bool, optional, tag="5")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="6")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<AgentBotProvider>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<AgentBotProvider>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListBotProvidersRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub platform: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListBotProvidersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentBotProvider>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub platform: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub application_id: ::core::option::Option<NullableString>,
+    /// Absent leaves credentials unchanged; present without value clears them.
+    #[prost(message, optional, tag="4")]
+    pub credentials: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="5")]
+    pub enabled: ::core::option::Option<NullableBool>,
+    #[prost(message, optional, tag="6")]
+    pub settings: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<AgentBotProvider>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteBotProviderResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkBotProviderActiveRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MarkBotProviderActiveResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<AgentBotProvider>,
+}
+/// SystemBotProvider is the safe projection of one system_bot_providers row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SystemBotProvider {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub enabled: bool,
+    #[prost(bool, tag="4")]
+    pub has_credentials: bool,
+    #[prost(string, optional, tag="5")]
+    pub application_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="7")]
+    pub connection_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertSystemBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub credentials: ::core::option::Option<::prost_types::Struct>,
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="4")]
+    pub application_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub connection_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertSystemBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<SystemBotProvider>,
+    /// True when a new row was inserted, false when an existing row was updated.
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSystemBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetSystemBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<SystemBotProvider>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSystemBotProvidersRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSystemBotProvidersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<SystemBotProvider>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateSystemBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub application_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub connection_mode: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub settings: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="5")]
+    pub credentials: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="6")]
+    pub enabled: ::core::option::Option<NullableBool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateSystemBotProviderResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<SystemBotProvider>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetSystemBotProviderEnabledRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SetSystemBotProviderEnabledResponse {
+    #[prost(message, optional, tag="1")]
+    pub provider: ::core::option::Option<SystemBotProvider>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSystemBotProviderRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSystemBotProviderResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct NullableConnectorVisibility {
     #[prost(enumeration="ConnectorVisibility", optional, tag="1")]
@@ -947,6 +1358,213 @@ impl InboundWebhookStatus {
             _ => None,
         }
     }
+}
+/// MessengerInstallation is the safe projection of one
+/// messenger_installations row; has_credentials reports stored ciphertext.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessengerInstallation {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="6")]
+    pub has_credentials: bool,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="8")]
+    pub token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub installed_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub installed_by_platform_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub revoked_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertInstallationRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Required credential object; encrypted before reaching the store.
+    #[prost(message, optional, tag="5")]
+    pub credentials: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="7")]
+    pub token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="8")]
+    pub installed_by_platform_user_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertInstallationResponse {
+    #[prost(message, optional, tag="1")]
+    pub installation: ::core::option::Option<MessengerInstallation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInstallationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstallationResponse {
+    #[prost(message, optional, tag="1")]
+    pub installation: ::core::option::Option<MessengerInstallation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListInstallationsRequest {
+    #[prost(string, optional, tag="1")]
+    pub platform: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListInstallationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MessengerInstallation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeInstallationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RevokeInstallationResponse {
+    #[prost(message, optional, tag="1")]
+    pub installation: ::core::option::Option<MessengerInstallation>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RotateInstallationCredentialsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Required replacement credential object; encrypted before persistence.
+    #[prost(message, optional, tag="2")]
+    pub credentials: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RotateInstallationCredentialsResponse {
+    #[prost(message, optional, tag="1")]
+    pub installation: ::core::option::Option<MessengerInstallation>,
+}
+/// MessengerAccountLink is the safe projection of one messenger_account_links
+/// row; stored credentials are reported only through has_credentials.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessengerAccountLink {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub platform_user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub platform_username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub application_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="9")]
+    pub has_credentials: bool,
+    #[prost(string, optional, tag="10")]
+    pub active_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertMessengerLinkRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    /// Omitted or empty means the global-bot tenant.
+    #[prost(string, optional, tag="2")]
+    pub tenant_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub platform_user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub platform_username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub application_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional user-scoped bot credentials; encrypted before persistence.
+    #[prost(message, optional, tag="6")]
+    pub credentials: ::core::option::Option<::prost_types::Struct>,
+    /// Absent preserves an existing active agent on update; a wrapper without a
+    /// value clears it and resets workspace_id to personal.
+    #[prost(message, optional, tag="7")]
+    pub active_agent_id: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpsertMessengerLinkResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<MessengerAccountLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessengerLinkRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub tenant_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessengerLinkResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<MessengerAccountLink>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMessengerLinksRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMessengerLinksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MessengerAccountLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetMessengerLinkActiveAgentRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub tenant_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Required wrapper: absent value clears active_agent_id and workspace_id.
+    #[prost(message, optional, tag="3")]
+    pub active_agent_id: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetMessengerLinkActiveAgentResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<MessengerAccountLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnlinkMessengerRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub tenant_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnlinkMessengerResponse {
+    #[prost(int32, tag="1")]
+    pub deleted_count: i32,
 }
 include!("lobehub.v1.integration.tonic.rs");
 // @@protoc_insertion_point(module)

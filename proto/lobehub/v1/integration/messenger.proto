@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// MessengerInstallationService exposes the system-level per-tenant install
+// lifecycle in public.messenger_installations. Visibility is limited to the
+// installer recorded in installed_by_user_id; credentials are encrypted
+// through the keyvault port and never returned. Re-installing the same
+// (platform, application_id, tenant_id) updates the existing row, preserves
+// its id/created_at and clears revoked_at.
+service MessengerInstallationService {
+  // Inserts or updates an installation keyed by platform/application/tenant.
+  rpc UpsertInstallation(UpsertInstallationRequest) returns (UpsertInstallationResponse);
+
+  // Returns one installation owned by the caller without credentials.
+  rpc GetInstallation(GetInstallationRequest) returns (GetInstallationResponse);
+
+  // Lists the caller's active (non-revoked) installations without credentials.
+  rpc ListInstallations(ListInstallationsRequest) returns (ListInstallationsResponse);
+
+  // Revokes one caller-owned installation. Repeating the call is idempotent.
+  rpc RevokeInstallation(RevokeInstallationRequest) returns (RevokeInstallationResponse);
+
+  // Atomically rotates the encrypted credentials and token expiry of an
+  // active caller-owned installation.
+  rpc RotateInstallationCredentials(RotateInstallationCredentialsRequest) returns (RotateInstallationCredentialsResponse);
+}
+
+// MessengerAccountLinkService exposes public.messenger_account_links. Links
+// are identity-scoped by user_id; workspace_id records the active routing scope
+// derived from active_agent_id, not an ownership boundary. Only the caller's
+// own links are visible. Setting an active agent re-authorizes that agent in
+// its personal or workspace scope before persisting the derived workspace.
+//
+// Link credentials (used by user-scoped bots such as WeChat) are encrypted
+// through the keyvault port and never returned; records expose
+// has_credentials.
+service MessengerAccountLinkService {
+  // Inserts or updates the caller's link for a platform/tenant identity,
+  // enforcing the baseline identity, user and application-id uniqueness rules.
+  rpc UpsertMessengerLink(UpsertMessengerLinkRequest) returns (UpsertMessengerLinkResponse);
+
+  // Returns the caller's link for a platform (and optional tenant).
+  rpc GetMessengerLink(GetMessengerLinkRequest) returns (GetMessengerLinkResponse);
+
+  // Lists all links owned by the caller.
+  rpc ListMessengerLinks(ListMessengerLinksRequest) returns (ListMessengerLinksResponse);
+
+  // Switches or clears the active agent routed by this link.
+  rpc SetMessengerLinkActiveAgent(SetMessengerLinkActiveAgentRequest) returns (SetMessengerLinkActiveAgentResponse);
+
+  // Deletes the caller's link(s) for a platform (and optional tenant).
+  rpc UnlinkMessenger(UnlinkMessengerRequest) returns (UnlinkMessengerResponse);
+}
+
+// MessengerInstallation is the safe projection of one
+// messenger_installations row; has_credentials reports stored ciphertext.
+message MessengerInstallation {
+  string id = 1;
+  string platform = 2;
+  string tenant_id = 3;
+  string application_id = 4;
+  optional string account_id = 5;
+  bool has_credentials = 6;
+  google.protobuf.Struct metadata = 7;
+  google.protobuf.Timestamp token_expires_at = 8;
+  optional string installed_by_user_id = 9;
+  optional string installed_by_platform_user_id = 10;
+  google.protobuf.Timestamp revoked_at = 11;
+  google.protobuf.Timestamp accessed_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message UpsertInstallationRequest {
+  string platform = 1;
+  string tenant_id = 2;
+  string application_id = 3;
+  optional string account_id = 4;
+  // Required credential object; encrypted before reaching the store.
+  google.protobuf.Struct credentials = 5;
+  google.protobuf.Struct metadata = 6;
+  google.protobuf.Timestamp token_expires_at = 7;
+  optional string installed_by_platform_user_id = 8;
+}
+
+message UpsertInstallationResponse {
+  MessengerInstallation installation = 1;
+}
+
+message GetInstallationRequest {
+  string id = 1;
+}
+
+message GetInstallationResponse {
+  MessengerInstallation installation = 1;
+}
+
+message ListInstallationsRequest {
+  optional string platform = 1;
+}
+
+message ListInstallationsResponse {
+  repeated MessengerInstallation items = 1;
+}
+
+message RevokeInstallationRequest {
+  string id = 1;
+}
+
+message RevokeInstallationResponse {
+  MessengerInstallation installation = 1;
+}
+
+message RotateInstallationCredentialsRequest {
+  string id = 1;
+  // Required replacement credential object; encrypted before persistence.
+  google.protobuf.Struct credentials = 2;
+  google.protobuf.Timestamp token_expires_at = 3;
+}
+
+message RotateInstallationCredentialsResponse {
+  MessengerInstallation installation = 1;
+}
+
+// MessengerAccountLink is the safe projection of one messenger_account_links
+// row; stored credentials are reported only through has_credentials.
+message MessengerAccountLink {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string platform = 4;
+  string tenant_id = 5;
+  string platform_user_id = 6;
+  optional string platform_username = 7;
+  optional string application_id = 8;
+  bool has_credentials = 9;
+  optional string active_agent_id = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message UpsertMessengerLinkRequest {
+  string platform = 1;
+  // Omitted or empty means the global-bot tenant.
+  optional string tenant_id = 2;
+  string platform_user_id = 3;
+  optional string platform_username = 4;
+  optional string application_id = 5;
+  // Optional user-scoped bot credentials; encrypted before persistence.
+  google.protobuf.Struct credentials = 6;
+  // Absent preserves an existing active agent on update; a wrapper without a
+  // value clears it and resets workspace_id to personal.
+  NullableString active_agent_id = 7;
+}
+
+message UpsertMessengerLinkResponse {
+  MessengerAccountLink link = 1;
+}
+
+message GetMessengerLinkRequest {
+  string platform = 1;
+  optional string tenant_id = 2;
+}
+
+message GetMessengerLinkResponse {
+  MessengerAccountLink link = 1;
+}
+
+message ListMessengerLinksRequest {}
+
+message ListMessengerLinksResponse {
+  repeated MessengerAccountLink items = 1;
+}
+
+message SetMessengerLinkActiveAgentRequest {
+  string platform = 1;
+  optional string tenant_id = 2;
+  // Required wrapper: absent value clears active_agent_id and workspace_id.
+  NullableString active_agent_id = 3;
+}
+
+message SetMessengerLinkActiveAgentResponse {
+  MessengerAccountLink link = 1;
+}
+
+message UnlinkMessengerRequest {
+  string platform = 1;
+  optional string tenant_id = 2;
+}
+
+message UnlinkMessengerResponse {
+  int32 deleted_count = 1;
+}

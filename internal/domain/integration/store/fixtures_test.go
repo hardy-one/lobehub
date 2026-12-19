@@ -16,6 +16,12 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_inbox_messages,
+		messenger_account_links,
+		messenger_installations,
+		system_bot_providers,
+		agent_bot_providers,
+		agent_accounts,
 		device_exec_grants,
 		devices,
 		inbound_webhooks,
@@ -59,6 +65,14 @@ func insertAgent(t *testing.T, id, userID string, workspaceID *string, visibilit
 	t.Helper()
 	execSQL(t, `INSERT INTO agents (id, user_id, workspace_id, visibility) VALUES ($1, $2, $3, $4)`,
 		id, userID, workspaceID, visibility)
+}
+
+func insertAgentAccount(t *testing.T, id, agentID, userID string, workspaceID *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agent_accounts (
+			id, agent_id, user_id, workspace_id, kind, identifier, provider, capabilities
+		) VALUES ($1, $2, $3, $4, 'mail', $5, 'lobe-mail', '{"receive":true}'::jsonb)`,
+		id, agentID, userID, workspaceID, id+"@inbox.test")
 }
 
 func insertTopic(t *testing.T, id, userID, agentID string, workspaceID *string) {

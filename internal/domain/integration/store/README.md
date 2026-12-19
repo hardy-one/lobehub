@@ -1,4 +1,4 @@
-# integration/store — Device / Connector / InboundWebhook 持久化
+# integration/store — 持久化
 
 ## 实现范围
 
@@ -37,6 +37,46 @@
     或 workspace + visibility），不满足返回 `ErrReferenceViolation`；
   - `Query` 默认仅返回 `active/error/terminated/paused`，`IncludeHidden` 可包含
     `pending/deleting`；`RotateSecret` 排除 `status = 'deleting'`。
+- `agent_scope.go`：agent 可用性谓词与引用校验（`agents` / `topics` /
+  `agent_accounts`），严格按 personal/workspace 与 visibility 过滤。
+- `bot_provider_store.go`：
+  - `AgentBotProviderStore`：`public.agent_bot_providers` 的 create/list/get/
+    update/mark-active/delete；作用域为 personal 或 workspace + agent 可用性；
+    `(platform, application_id)` 唯一冲突映射为
+    `ErrBotProviderApplicationConflict`；`MarkActive` 只改 `last_active_at`。
+  - `SystemBotProviderStore`：`public.system_bot_providers` 的
+    upsert/get/list/update/set-enabled/delete；`Upsert` 按 platform 覆盖并返回
+    `(record, created)`，保留 id/created_at；credentials 永不出现在投影。
+  - 普通投影使用 `(credentials IS NOT NULL AND credentials <> '') AS
+    has_credentials`，`GetCredentialsCiphertext` 是 agent provider 的唯一密文
+    读取入口。
+- `messenger_installation_store.go`：`public.messenger_installations`
+  - 全操作按 `installed_by_user_id` 作用域；`Upsert` 以
+    `(platform, application_id, tenant_id)` 冲突更新，重装清空 `revoked_at`、
+    保留 id/created_at，若既有行属于其他用户返回
+    `ErrInstallationOwnedByOther`；
+  - `ListActive` 过滤 `revoked_at IS NULL`；`Revoke` 幂等写入 `revoked_at`；
+    `RotateCredentials` 仅允许活跃行，已撤销返回 `ErrInstallationRevoked`；
+  - 投影不选择 credentials，只返回 `has_credentials`。
+- `messenger_account_link_store.go`：`public.messenger_account_links`
+  - 按 `user_id` 隔离；`UpsertForPlatform` 按基线顺序处理
+    `(user_id, platform, tenant_id)` 插入冲突、IM identity 冲突、user/platform/
+    tenant 重新绑定冲突与 partial application-id 唯一冲突；
+  - `GetByPlatform` / `GetByID` / `List` / `SetActiveAgent` /
+    `DeleteByPlatform` / `DeleteByID`；`workspace_id` 仅由 active agent
+    作用域派生；
+  - 投影不选择 credentials，仅 `has_credentials`。
+- `agent_inbox_store.go`：`public.agent_inbox_messages`
+  - 作用域为 personal 或 workspace + agent 可用性；`Create` 校验 source uuid、
+    agent、可选 `agent_accounts` / `topics` 引用，`(source_type, source_id)`
+    唯一冲突映射为 `ErrInboxSourceConflict`；
+  - `FindBySource` / `GetByID` 按作用域；`List` 支持 `(received_at, id)` keyset
+    游标与 agent/account/thread/unread/received 时间窗/sender/subject/full-text
+    contains 过滤，倒序 `received_at DESC, id DESC`；
+  - `Update` 支持可空 display/thread/topic/read_at patch 并校验 topic；
+    `Delete` 硬删除；`MarkRead`（≤200 ids，越界/非法 id 报错）与 `MarkAllRead`
+    写 `read_at`；`CountUnread` 返回 int64 计数；
+  - `wait_consumed_by` 默认 `[]` 并投影为字符串数组。
 - `db.go`：`Optional` 三态 patch、`MembershipStore.ActiveRole` /
   `IsActiveMember`（读取活跃 `workspace_members`）、JSON/时间/字符串辅助函数。
 
@@ -52,12 +92,27 @@
 | `DeviceExecGrantStore.ListActiveWithContext` | `DeviceExecGrantModel.listActiveWithContext` |
 | `ConnectorStore.Create` / `GetByID` / `List` / `Update` / `UpdateStatus` / `Delete` | `ConnectorModel` base scope（`ownership` / `baseScope`，无 `agentId`） |
 | `InboundWebhookStore.Create` / `Query` / `FindByID` / `Update` / `Delete` / `RotateSecret` | `InboundWebhookModel` 同名方法 |
+| `AgentBotProviderStore` 方法 | `AgentBotProviderModel`（create/query/findById/update/delete/markActive） |
+| `SystemBotProviderStore` 方法 | `SystemBotProviderModel`（findById/listAll/upsertByPlatform/update/setEnabled/delete） |
+| `MessengerInstallationStore` 方法 | `MessengerInstallationModel`（findById/listByInstallerUserId/upsert/markRevoked/updateRotatedToken） |
+| `MessengerAccountLinkStore` 方法 | `MessengerAccountLinkModel`（upsertForPlatform/findByPlatform/findById/list/setActiveAgent/delete/deleteByPlatform） |
+| `AgentInboxStore` 方法 | `AgentInboxModel`（deliver、findById、list/listSummaries、markRead/markAllRead/unreadCount 的行/分页/过滤部分） |
 
 ## 错误映射
 
 - `23505` / `23P01` → `ErrConflict`（`devices_*` → `ErrDeviceConflict`；
   `user_connectors_pkey` → `ErrConnectorConflict`；
-  `inbound_webhooks_user_kind_dedupe_unique` → `ErrWebhookDedupeConflict`）。
+  `inbound_webhooks_user_kind_dedupe_unique` → `ErrWebhookDedupeConflict`；
+  `agent_bot_providers_platform_app_id_unique` →
+  `ErrBotProviderApplicationConflict`；
+  `system_bot_providers_platform_unique` → `ErrSystemBotProviderConflict`；
+  `messenger_account_links_platform_tenant_user_unique` →
+  `ErrLinkIdentityConflict`；
+  `messenger_account_links_user_platform_tenant_unique` →
+  `ErrLinkRelinkRequired`；
+  `messenger_account_links_platform_tenant_application_unique` →
+  `ErrLinkApplicationConflict`；
+  `agent_inbox_messages_source_unique` → `ErrInboxSourceConflict`）。
 - `23503` → `ErrReferenceViolation`。
 - `23502` / `23514` / `22001` / `22003` / `22P02` / `22007` / `22008` / `22012`
   → `ErrInvalidInput`。
@@ -80,6 +135,14 @@
 - `inbound_webhook_store_test.go`：创建/查询/过滤/更新/删除/轮换 secret、默认隐藏
   `pending`、dedupe 唯一冲突、密文列不入普通记录、personal/workspace 隔离、
   agent/topic/connector 作用域校验、`deleting` 不可轮换、非法 UUID/nil DB。
+- `bot_provider_store_test.go`：agent provider 生命周期/唯一冲突/agent 作用域/
+  workspace public/private 隔离/密文 round-trip/`markActive` 不改
+  `updated_at`；system provider upsert 插入与覆盖、list/update/enable/delete。
+- `messenger_store_test.go`：installation upsert/重装/撤销/重新激活/轮换、
+  installer 跨用户隔离；account link 生命周期、三种唯一冲突、清空与缺省更新、
+  跨用户隔离。
+- `agent_inbox_store_test.go`：投递幂等/unique source、分页与全部过滤、
+  account/topic 引用、update/read/delete、workspace 可见性与跨作用域隔离。
 
 ## 缺口
 
@@ -89,3 +152,12 @@
   范围绑定与运行期解析优先级。
 - 未实现 inbound webhook 配额/限额、wake 计数原子更新、maintenance 扫描、
   delivery 记录与 per-kind JSON schema 校验。
+- `AgentBotProvider` 未实现按 platform/applicationId 的全局 runtime lookup
+  （由后续 gateway/装配层补齐）；`SystemBotProvider` 无部署管理员权限层；
+  `MessengerInstallation` 未实现 `listExpiringSoon` 调度与服务器端
+  `findByTenant` runtime lookup。
+- `MessengerAccountLink` 未暴露 `findByPlatformUser` /
+  `findAllByPlatformWithCredentials` 等 server-only runtime 查询；RPC 只覆盖
+  用户自有 link。
+- `AgentInbox` 未实现 `agent_mails` 内容 join、wake claim/release/digest、
+  `markWaitConsumed`、`waitConsumedBy` 写入与完整 RBAC。

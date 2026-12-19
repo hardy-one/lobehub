@@ -33,6 +33,11 @@ func resetDatabase(t *testing.T) {
 		agents,
 		workspaces,
 		resource_permissions,
+		rbac_user_roles,
+		rbac_role_permissions,
+		rbac_roles,
+		rbac_permissions,
+		workspace_members,
 		users
 		RESTART IDENTITY CASCADE`)
 }

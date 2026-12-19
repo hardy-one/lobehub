@@ -1,13 +1,13 @@
 # knowledge/wiring — Document writeFlow 真实 PostgreSQL 适配器（L3 Knowledge app B）
 
 本包把 `internal/domain/knowledge/app` 的 Document 写入端口接到真实 PostgreSQL store：
-`DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`。`app/write_flow.go`
-的编排与端口契约保持不变；RBAC / 知识库访问、资源权限写入、workspace 权限、mention 通知等
+`DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`，并补齐 WriteFlow 的
+两个真实权限适配器 `ResourcePermissionWriter`、`WorkspacePermissionsReader`。
+`app/write_flow.go` 的编排与端口契约保持不变；知识库访问、文档内容可见性、mention 通知等
 仍由调用方注入。
 
 基线事实来自只读基线 `5270b46b30a`（`/home/hardy/Workspace/LobeHub/lobehub`），
-实现基于 `fd65f2026502b591c454808bf3ea450c0f5fcdeb`。
-
+本次适配器实现基于主线 `7be1a474aeabe0eed50e1823926f56dbda6255cc`。
 ## 1. 导出 API
 
 ```go
@@ -24,13 +24,22 @@ func (w *DocumentWriter) CreateDocument(ctx context.Context, params app.CreateDo
 
 func NewRoomWriter(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *RoomWriter
 func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID string, params app.UpdateDocumentParams, actor app.Actor) (app.UpdateDocumentResult, error)
+
+func NewResourcePermissionWriter(db *sql.DB, actor app.Actor) *ResourcePermissionWriter
+func (w *ResourcePermissionWriter) SetAccessLevel(ctx context.Context, params app.SetAccessLevelParams) error
+
+type WorkspacePermissionsReaderOption func(*WorkspacePermissionsReader)
+func WithWorkspacePermissionsClock(now func() time.Time) WorkspacePermissionsReaderOption
+func NewWorkspacePermissionsReader(db *sql.DB, actor app.Actor, opts ...WorkspacePermissionsReaderOption) *WorkspacePermissionsReader
+func (r *WorkspacePermissionsReader) GetWorkspaceUsersPermissions(ctx context.Context, params app.WorkspaceUsersPermissionsParams) (map[string][]string, error)
 ```
 
 - 所有构造器都按请求创建不可变适配器，调用方应为每个已认证请求构造一组实例；`actor` 的
   `UserID` / `WorkspaceID` 决定 store 作用域。可选 `callerAgentVisibility` 透传
   `store.CallerAgentVisibilityPublic` 的 public-agent 收紧规则。
-- 四个类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
-  `app.DocumentWriter`、`app.RoomWriter`，可被 `app` 的外部调用方直接使用，也可直接注入
+- 六个类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
+  `app.DocumentWriter`、`app.RoomWriter`、`app.ResourcePermissionWriter`、
+  `app.WorkspacePermissionsReader`，可被 `app` 的外部调用方直接使用，也可直接注入
   `app.DocumentWriteContext`。
 - `RoomWriter.UpdateDocumentThroughRoom` 的 `actor` 参数非零时优先作为本次请求作用域；
   仅在调用方传入零值 `app.Actor{}` 时回退到构造器 `actor`。正常接线两者应一致。
@@ -50,6 +59,8 @@ func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID s
 | `DocumentWriter.CreateDocument`                               | `apps/server/src/services/document/index.ts:184-304` `DocumentService.createDocument`                                                                           | 复用 `core.AssertValidDocumentParent`、`store.DocumentStore.Create`、`store.KnowledgeBaseStore.FindByID` 与 `core.MeasureDocumentCharCount`；不创建 KB mirror file          |
 | `RoomWriter.UpdateDocumentThroughRoom`                        | `apps/server/src/services/document/index.ts:710-910` `updateDocument` + `apps/server/src/services/pageCollab/bodyWriter.ts:254-300` `updateDocumentThroughRoom` | 仅实现直接行更新的子集：content / 计数、editorData、标题 / 文件名、fileType、parentId、metadata，以及 `expectedUpdatedAt` 预检查                                            |
 | `app.CreateDocumentFromInput` / `app.UpdateDocumentFromInput` | `apps/server/src/services/document/writeFlow.ts:150-266`                                                                                                        | 未修改；通过真实适配器端到端执行父 slug 解析、父 / 知识库校验、editorData 解析、字符额度、权限默认回填与移动守卫                                                            |
+| `ResourcePermissionWriter.SetAccessLevel`                    | `packages/database/src/models/resourcePermission.ts:66-92` `setAccessLevel` + `apps/server/src/routers/lambda/resourcePermission.ts:330-350`                      | 知识域内参数化 SQL（等价 `db/queries/identity/resource_permissions_write.sql` `UpsertGeneralAccessLevel`）                                                         |
+| `WorkspacePermissionsReader.GetWorkspaceUsersPermissions`    | `packages/database/src/models/rbac.ts:131-159` `getWorkspaceUsersPermissions` + `:62-128` `loadWorkspacePermissions` + `packages/const/src/rbac.ts:649-652`      | 知识域内参数化 SQL（等价 `identity/store` 的成员与 `ListEffectivePermissionCodes` 查询）+ 顶层 `identity.ResolveWorkspacePermissionCodes` 内置角色矩阵（depguard 禁止 knowledge 直接 import identity/store）                                 |
 
 ## 3. `DocumentWriter` 行为
 
@@ -127,17 +138,62 @@ func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID s
   - 该差异不会放宽写流：scope 隔离是验收要求，且 `app.AssertCanCreateUnderParent` 对 nil meta
     直接返回 `NOT_FOUND "Parent document not found"`。
 
-## 6. 保持注入的端口与未实现范围
+## 6. `ResourcePermissionWriter` / `WorkspacePermissionsReader` 行为与差异
+
+### 6.1 `ResourcePermissionWriter.SetAccessLevel`
+
+- 按 `app.SetAccessLevelParams` 执行与 `identity/store.Writer.SetGeneralAccess` 等价的参数化 upsert SQL（knowledge 受 depguard 限制不得 import `identity/store`），写入
+  `resource_permissions` 中 `workspace_id + resource_type + resource_id` 且 `user_id IS NULL`
+  的 workspace 级 general access 行；`ON CONFLICT ... WHERE user_id IS NULL` 更新
+  `access_level`、`created_by`、`updated_at = now()`，保留原 `id` / `created_at`，不触碰同一资源
+  的成员级 collaborator grants。
+- 构造器绑定请求 `actor` scope：`actor.WorkspaceID` 必填且必须与 `params.WorkspaceID` 一致；
+  空 workspace、空 resource type、空 resource ID、空 accessLevel 返回
+  `ErrInvalidResourcePermissionParams` 包装的可读错误；跨 workspace 调用被拒绝，不影响其它
+  workspace 行。
+- nil receiver / nil `*sql.DB` 返回 `store.ErrNilDB`；nil context 按后台 context 处理，已取消
+  context 在任何 SQL 前返回 `ctx.Err()`。
+- **与基线差异 / 边界**：基线 `setAccessLevel` 由 router 先做资源存在性、权限管理与
+  `isAccessLevelAllowed` 校验，并在 `agentGroup` 时额外级联虚拟 agent；本适配器只实现模型层单行
+  upsert（与 `ResourcePermissionModel.setAccessLevel` 对齐），不做路由层授权/类型矩阵/级联；
+  WriteFlow 当前仅用于 `document=edit`。`updated_at` 使用数据库 `now()`，基线使用应用进程
+  `new Date()`。
+
+### 6.2 `WorkspacePermissionsReader.GetWorkspaceUsersPermissions`
+
+- 空 `UserIDs` 返回空 map（不报错）；重复 user id 去重并保持请求顺序，显式空串 user id 在
+  `RequireMembership=false` 时保留为无权限键（与基线 Map 行为一致）。
+- 每个用户通过等价于 `GetWorkspaceMembership` 的参数化 SQL 读取成员状态（
+  `workspace_members.deleted_at IS NULL` 且 `workspaces` 连接成功才算 active；`deleted_at`
+  非空即 removed），active 成员用 `rawRole` + `primary_owner_id == userID` 归一化（非 primary 的
+  `owner` 标签降为 admin）；非成员/removed 无内置角色矩阵权限。
+- 全局 DB 授权通过等价于 `ListEffectivePermissionCodes` 的参数化 SQL（workspace 作用域
+  `rbac_user_roles.workspace_id IS NULL`、`rbac_roles.is_active`、`rbac_permissions.is_active`、
+  `expires_at IS NULL OR expires_at > at`）读取；`WithWorkspacePermissionsClock` 可注入用于
+  `expires_at` 判定的时钟（默认 `time.Now()`）。
+- 内置角色矩阵与 DB 授权通过顶层 `identity.ResolveWorkspacePermissionCodes` 合并并去重；
+  `RequireMembership=true` 时丢弃非 active 成员（连同其全局授权）；`RequireMembership=false`
+  时非成员仍返回其全局 DB 授权（无权限时返回非 nil 空切片）。
+- 构造器作用域校验：`params.WorkspaceID` 与 `actor.WorkspaceID` 必填且一致，跨 workspace 请求
+  返回 `ErrInvalidWorkspacePermissionsParams`；成员与权限查询均带精确 workspace 条件/全局授权
+  规则，不泄漏其它 workspace 的成员身份或 per-workspace `rbac_user_roles` 行。
+- **与基线差异 / 边界**：
+  1. 采用按用户查询成员 + 全局授权码（N+1 参数化查询），基线是成员/全局授权两条批量查询；
+     没有同一事务快照，极端并发下成员与授权可能来自相邻时刻；
+  2. 复用顶层 `identity.ResolveWorkspacePermissionCodes`（内部 `NormalizeWorkspaceRole`），因此除基线 `legacyRoleToWorkspaceRole` 支持的
+     `owner/admin/member/viewer` 外也识别 `workspace_*` 角色标签（既有 identity core 约定）；
+  3. 全局 DB 授权码由 identity 查询按 `code COLLATE "C"` 排序后并入，基线查询顺序未显式排序；
+  4. 与基线静态方法一样不校验调用者是否具备读取该 workspace 的权限（由上层路由/actor 负责），
+     也不读取 per-workspace 自定义 RBAC 角色。
+
+## 7. 保持注入的端口与未实现范围
 
 本包**不实现**以下能力，调用方需继续注入（或后续任务实现）：
 
 - `app.KnowledgeBaseAccess`（知识库可浏览 / 受限知识库内容拒绝）；
-- `app.ResourcePermissionWriter`（workspace 创建后的默认 `document=edit` 权限行）；
-- `app.WorkspacePermissionsReader`、`app.DocumentContentAccessChecker`、
-  `app.DocumentMentionNotifier`、`app.AfterResponseScheduler`；
-- RBAC /identity 权限模型、S3 存储、知识库 mirror file（因此创建出的文档 `file_id` 为 NULL）、
-  文件上传 / 解析 / RAG、协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与
-  `cmd/lobe-core` 装配。
+- `app.DocumentContentAccessChecker`、`app.DocumentMentionNotifier`、`app.AfterResponseScheduler`；
+- S3 存储、知识库 mirror file（因此创建出的文档 `file_id` 为 NULL）、文件上传 / 解析 / RAG、
+  协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
 
 其他已知差异 / 边界：
 
@@ -149,7 +205,7 @@ func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID s
 - `RoomWriter` 接受但不执行 `BreakAutosaveWindow`、`History`、`LockOwnerID`、`Origin`、
   `RestoreFromHistoryID`、`SaveSource`、`WriteSource` 等协同 / 历史字段（仅字段透传契约存在）。
 
-## 7. 测试与门禁
+## 8. 测试与门禁
 
 真实 PostgreSQL 集成测试使用独立临时数据库前缀 `lobe_native_knowledge_wiring_`：
 
@@ -166,7 +222,12 @@ func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID s
   - `adapters_integration_test.go`：真实 PG 上的 `FindByID`/`FindBySlug`/`IsAncestorOf`/
     `GetResourceMeta`、作用域隔离、软删除过滤、NULL→`""` 映射、public-agent 收紧、nil db /nil
     receiver / 空输入 /nil context / 已取消 context、HTML editorData 清理。
-
+  - `permissions_integration_test.go`：真实 PG 上 `SetAccessLevel` 新增/更新（保留 id/created_at、
+    刷新 updated_at/created_by）、不触碰 collaborator grant、跨 workspace 隔离、空参数/scope
+    不匹配/nil db/nil receiver/取消 context；`GetWorkspaceUsersPermissions` 角色矩阵（owner/admin/
+    member/viewer、非 primary owner 降为 admin）、全局 DB 授权（active/future/过期边界/停用角色与
+    权限/去重）、per-workspace 授权行忽略、`RequireMembership` true/false、removed/outsider/未知/
+    空用户、空 UserIDs、跨 workspace 隔离、clock 注入与错误路径。
 门禁命令：
 
 ```bash

@@ -24,12 +24,16 @@ func workspaceIDOption(actor *kernel.ActorContext) *string {
 	return nil
 }
 
-func (h *KnowledgeBaseHandler) historySince() time.Time {
+func (h *KnowledgeBaseHandler) clockNow() time.Time {
 	now := time.Now
 	if h != nil && h.now != nil {
 		now = h.now
 	}
-	return now().Add(-freeDocumentHistoryWindow)
+	return now()
+}
+
+func (h *KnowledgeBaseHandler) historySince() time.Time {
+	return h.clockNow().Add(-freeDocumentHistoryWindow)
 }
 
 func (h *KnowledgeBaseHandler) requestDocumentStore(actor *kernel.ActorContext) (documentStore, error) {

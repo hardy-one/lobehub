@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateDocumentRequest, CreateDocumentResponse, CreateDocumentsRequest, CreateDocumentsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteDocumentRequest, DeleteDocumentResponse, DeleteDocumentsRequest, DeleteDocumentsResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, UpdateDocumentRequest, UpdateDocumentResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
+import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateDocumentRequest, CreateDocumentResponse, CreateDocumentsRequest, CreateDocumentsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteDocumentRequest, DeleteDocumentResponse, DeleteDocumentsRequest, DeleteDocumentsResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetFolderBreadcrumbRequest, GetFolderBreadcrumbResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, QueryDocumentsRequest, QueryDocumentsResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, SaveDocumentHistoryRequest, SaveDocumentHistoryResponse, SnapshotPageVersionRequest, SnapshotPageVersionResponse, UpdateDocumentRequest, UpdateDocumentResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -170,6 +170,61 @@ export const KnowledgeService = {
       name: "CompareDocumentHistoryItems",
       I: CompareDocumentHistoryItemsRequest,
       O: CompareDocumentHistoryItemsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists documents visible in the caller's scope through the baseline
+     * DocumentModel.query filters, ordering, pagination and total count
+     * (baseline queryDocuments). The workspace restricted knowledge-base
+     * exclusion is not applied yet (see the API README).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.QueryDocuments
+     */
+    queryDocuments: {
+      name: "QueryDocuments",
+      I: QueryDocumentsRequest,
+      O: QueryDocumentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves a folder id or legacy slug and returns its ancestor chain from
+     * root to the target document (baseline getFolderBreadcrumb). Missing or
+     * invisible targets return NotFound.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetFolderBreadcrumb
+     */
+    getFolderBreadcrumb: {
+      name: "GetFolderBreadcrumb",
+      I: GetFolderBreadcrumbRequest,
+      O: GetFolderBreadcrumbResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Saves one document history version for a visible document (baseline
+     * saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+     * bucket and per-source retention is trimmed. The collaborative edit-lock
+     * guard is not applied yet (see the API README).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.SaveDocumentHistory
+     */
+    saveDocumentHistory: {
+      name: "SaveDocumentHistory",
+      I: SaveDocumentHistoryRequest,
+      O: SaveDocumentHistoryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Stores the page's live collaboration room as a version (baseline
+     * snapshotPageVersion). The caller must have edit access to the visible
+     * document. Without a live collaboration room this returns recorded=false,
+     * matching the baseline fallback; native rooms are not wired yet.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion
+     */
+    snapshotPageVersion: {
+      name: "SnapshotPageVersion",
+      I: SnapshotPageVersionRequest,
+      O: SnapshotPageVersionResponse,
       kind: MethodKind.Unary,
     },
     /**

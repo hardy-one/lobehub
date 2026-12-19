@@ -31,6 +31,10 @@ const (
 	KnowledgeService_ListDocumentHistory_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/ListDocumentHistory"
 	KnowledgeService_GetDocumentHistoryItem_FullMethodName       = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentHistoryItem"
 	KnowledgeService_CompareDocumentHistoryItems_FullMethodName  = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
+	KnowledgeService_QueryDocuments_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/QueryDocuments"
+	KnowledgeService_GetFolderBreadcrumb_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/GetFolderBreadcrumb"
+	KnowledgeService_SaveDocumentHistory_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/SaveDocumentHistory"
+	KnowledgeService_SnapshotPageVersion_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion"
 	KnowledgeService_CreateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
 	KnowledgeService_CreateDocuments_FullMethodName              = "/lobehub.v1.knowledge.KnowledgeService/CreateDocuments"
 	KnowledgeService_UpdateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/UpdateDocument"
@@ -94,6 +98,25 @@ type KnowledgeServiceClient interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(ctx context.Context, in *CompareDocumentHistoryItemsRequest, opts ...grpc.CallOption) (*CompareDocumentHistoryItemsResponse, error)
+	// Lists documents visible in the caller's scope through the baseline
+	// DocumentModel.query filters, ordering, pagination and total count
+	// (baseline queryDocuments). The workspace restricted knowledge-base
+	// exclusion is not applied yet (see the API README).
+	QueryDocuments(ctx context.Context, in *QueryDocumentsRequest, opts ...grpc.CallOption) (*QueryDocumentsResponse, error)
+	// Resolves a folder id or legacy slug and returns its ancestor chain from
+	// root to the target document (baseline getFolderBreadcrumb). Missing or
+	// invisible targets return NotFound.
+	GetFolderBreadcrumb(ctx context.Context, in *GetFolderBreadcrumbRequest, opts ...grpc.CallOption) (*GetFolderBreadcrumbResponse, error)
+	// Saves one document history version for a visible document (baseline
+	// saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+	// bucket and per-source retention is trimmed. The collaborative edit-lock
+	// guard is not applied yet (see the API README).
+	SaveDocumentHistory(ctx context.Context, in *SaveDocumentHistoryRequest, opts ...grpc.CallOption) (*SaveDocumentHistoryResponse, error)
+	// Stores the page's live collaboration room as a version (baseline
+	// snapshotPageVersion). The caller must have edit access to the visible
+	// document. Without a live collaboration room this returns recorded=false,
+	// matching the baseline fallback; native rooms are not wired yet.
+	SnapshotPageVersion(ctx context.Context, in *SnapshotPageVersionRequest, opts ...grpc.CallOption) (*SnapshotPageVersionResponse, error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -251,6 +274,46 @@ func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context
 	return out, nil
 }
 
+func (c *knowledgeServiceClient) QueryDocuments(ctx context.Context, in *QueryDocumentsRequest, opts ...grpc.CallOption) (*QueryDocumentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryDocumentsResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_QueryDocuments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) GetFolderBreadcrumb(ctx context.Context, in *GetFolderBreadcrumbRequest, opts ...grpc.CallOption) (*GetFolderBreadcrumbResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFolderBreadcrumbResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_GetFolderBreadcrumb_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) SaveDocumentHistory(ctx context.Context, in *SaveDocumentHistoryRequest, opts ...grpc.CallOption) (*SaveDocumentHistoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveDocumentHistoryResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_SaveDocumentHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) SnapshotPageVersion(ctx context.Context, in *SnapshotPageVersionRequest, opts ...grpc.CallOption) (*SnapshotPageVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SnapshotPageVersionResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_SnapshotPageVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *knowledgeServiceClient) CreateDocument(ctx context.Context, in *CreateDocumentRequest, opts ...grpc.CallOption) (*CreateDocumentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateDocumentResponse)
@@ -357,6 +420,25 @@ type KnowledgeServiceServer interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error)
+	// Lists documents visible in the caller's scope through the baseline
+	// DocumentModel.query filters, ordering, pagination and total count
+	// (baseline queryDocuments). The workspace restricted knowledge-base
+	// exclusion is not applied yet (see the API README).
+	QueryDocuments(context.Context, *QueryDocumentsRequest) (*QueryDocumentsResponse, error)
+	// Resolves a folder id or legacy slug and returns its ancestor chain from
+	// root to the target document (baseline getFolderBreadcrumb). Missing or
+	// invisible targets return NotFound.
+	GetFolderBreadcrumb(context.Context, *GetFolderBreadcrumbRequest) (*GetFolderBreadcrumbResponse, error)
+	// Saves one document history version for a visible document (baseline
+	// saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+	// bucket and per-source retention is trimmed. The collaborative edit-lock
+	// guard is not applied yet (see the API README).
+	SaveDocumentHistory(context.Context, *SaveDocumentHistoryRequest) (*SaveDocumentHistoryResponse, error)
+	// Stores the page's live collaboration room as a version (baseline
+	// snapshotPageVersion). The caller must have edit access to the visible
+	// document. Without a live collaboration room this returns recorded=false,
+	// matching the baseline fallback; native rooms are not wired yet.
+	SnapshotPageVersion(context.Context, *SnapshotPageVersionRequest) (*SnapshotPageVersionResponse, error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -429,6 +511,18 @@ func (UnimplementedKnowledgeServiceServer) GetDocumentHistoryItem(context.Contex
 }
 func (UnimplementedKnowledgeServiceServer) CompareDocumentHistoryItems(context.Context, *CompareDocumentHistoryItemsRequest) (*CompareDocumentHistoryItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompareDocumentHistoryItems not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) QueryDocuments(context.Context, *QueryDocumentsRequest) (*QueryDocumentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryDocuments not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) GetFolderBreadcrumb(context.Context, *GetFolderBreadcrumbRequest) (*GetFolderBreadcrumbResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFolderBreadcrumb not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) SaveDocumentHistory(context.Context, *SaveDocumentHistoryRequest) (*SaveDocumentHistoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveDocumentHistory not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) SnapshotPageVersion(context.Context, *SnapshotPageVersionRequest) (*SnapshotPageVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SnapshotPageVersion not implemented")
 }
 func (UnimplementedKnowledgeServiceServer) CreateDocument(context.Context, *CreateDocumentRequest) (*CreateDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateDocument not implemented")
@@ -682,6 +776,78 @@ func _KnowledgeService_CompareDocumentHistoryItems_Handler(srv interface{}, ctx 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _KnowledgeService_QueryDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryDocumentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).QueryDocuments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_QueryDocuments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).QueryDocuments(ctx, req.(*QueryDocumentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_GetFolderBreadcrumb_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFolderBreadcrumbRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).GetFolderBreadcrumb(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_GetFolderBreadcrumb_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).GetFolderBreadcrumb(ctx, req.(*GetFolderBreadcrumbRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_SaveDocumentHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveDocumentHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).SaveDocumentHistory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_SaveDocumentHistory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).SaveDocumentHistory(ctx, req.(*SaveDocumentHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_SnapshotPageVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SnapshotPageVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).SnapshotPageVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_SnapshotPageVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).SnapshotPageVersion(ctx, req.(*SnapshotPageVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _KnowledgeService_CreateDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateDocumentRequest)
 	if err := dec(in); err != nil {
@@ -826,6 +992,22 @@ var KnowledgeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompareDocumentHistoryItems",
 			Handler:    _KnowledgeService_CompareDocumentHistoryItems_Handler,
+		},
+		{
+			MethodName: "QueryDocuments",
+			Handler:    _KnowledgeService_QueryDocuments_Handler,
+		},
+		{
+			MethodName: "GetFolderBreadcrumb",
+			Handler:    _KnowledgeService_GetFolderBreadcrumb_Handler,
+		},
+		{
+			MethodName: "SaveDocumentHistory",
+			Handler:    _KnowledgeService_SaveDocumentHistory_Handler,
+		},
+		{
+			MethodName: "SnapshotPageVersion",
+			Handler:    _KnowledgeService_SnapshotPageVersion_Handler,
 		},
 		{
 			MethodName: "CreateDocument",

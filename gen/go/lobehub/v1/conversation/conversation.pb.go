@@ -9,7 +9,10 @@ package conversationv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +23,4162 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
+type TopicStatus int32
+
+const (
+	TopicStatus_TOPIC_STATUS_UNSPECIFIED       TopicStatus = 0
+	TopicStatus_TOPIC_STATUS_ACTIVE            TopicStatus = 1
+	TopicStatus_TOPIC_STATUS_RUNNING           TopicStatus = 2
+	TopicStatus_TOPIC_STATUS_WAITING_FOR_HUMAN TopicStatus = 3
+	TopicStatus_TOPIC_STATUS_SCHEDULED         TopicStatus = 4
+	TopicStatus_TOPIC_STATUS_FAILED            TopicStatus = 5
+	TopicStatus_TOPIC_STATUS_COMPLETED         TopicStatus = 6
+	TopicStatus_TOPIC_STATUS_ARCHIVED          TopicStatus = 7
+	TopicStatus_TOPIC_STATUS_UNREAD            TopicStatus = 8
+)
+
+// Enum value maps for TopicStatus.
+var (
+	TopicStatus_name = map[int32]string{
+		0: "TOPIC_STATUS_UNSPECIFIED",
+		1: "TOPIC_STATUS_ACTIVE",
+		2: "TOPIC_STATUS_RUNNING",
+		3: "TOPIC_STATUS_WAITING_FOR_HUMAN",
+		4: "TOPIC_STATUS_SCHEDULED",
+		5: "TOPIC_STATUS_FAILED",
+		6: "TOPIC_STATUS_COMPLETED",
+		7: "TOPIC_STATUS_ARCHIVED",
+		8: "TOPIC_STATUS_UNREAD",
+	}
+	TopicStatus_value = map[string]int32{
+		"TOPIC_STATUS_UNSPECIFIED":       0,
+		"TOPIC_STATUS_ACTIVE":            1,
+		"TOPIC_STATUS_RUNNING":           2,
+		"TOPIC_STATUS_WAITING_FOR_HUMAN": 3,
+		"TOPIC_STATUS_SCHEDULED":         4,
+		"TOPIC_STATUS_FAILED":            5,
+		"TOPIC_STATUS_COMPLETED":         6,
+		"TOPIC_STATUS_ARCHIVED":          7,
+		"TOPIC_STATUS_UNREAD":            8,
+	}
+)
+
+func (x TopicStatus) Enum() *TopicStatus {
+	p := new(TopicStatus)
+	*p = x
+	return p
+}
+
+func (x TopicStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TopicStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_conversation_proto_enumTypes[0].Descriptor()
+}
+
+func (TopicStatus) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_conversation_proto_enumTypes[0]
+}
+
+func (x TopicStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TopicStatus.Descriptor instead.
+func (TopicStatus) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{0}
+}
+
+// TopicVisibility mirrors TOPIC_VISIBILITIES in the baseline schema
+// (`private` | `public`). OWNER is a read-only legacy database value accepted
+// when mapping stored rows and rejected on create/update.
+type TopicVisibility int32
+
+const (
+	TopicVisibility_TOPIC_VISIBILITY_UNSPECIFIED TopicVisibility = 0
+	TopicVisibility_TOPIC_VISIBILITY_PRIVATE     TopicVisibility = 1
+	TopicVisibility_TOPIC_VISIBILITY_PUBLIC      TopicVisibility = 2
+	TopicVisibility_TOPIC_VISIBILITY_OWNER       TopicVisibility = 3
+)
+
+// Enum value maps for TopicVisibility.
+var (
+	TopicVisibility_name = map[int32]string{
+		0: "TOPIC_VISIBILITY_UNSPECIFIED",
+		1: "TOPIC_VISIBILITY_PRIVATE",
+		2: "TOPIC_VISIBILITY_PUBLIC",
+		3: "TOPIC_VISIBILITY_OWNER",
+	}
+	TopicVisibility_value = map[string]int32{
+		"TOPIC_VISIBILITY_UNSPECIFIED": 0,
+		"TOPIC_VISIBILITY_PRIVATE":     1,
+		"TOPIC_VISIBILITY_PUBLIC":      2,
+		"TOPIC_VISIBILITY_OWNER":       3,
+	}
+)
+
+func (x TopicVisibility) Enum() *TopicVisibility {
+	p := new(TopicVisibility)
+	*p = x
+	return p
+}
+
+func (x TopicVisibility) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TopicVisibility) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_conversation_proto_enumTypes[1].Descriptor()
+}
+
+func (TopicVisibility) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_conversation_proto_enumTypes[1]
+}
+
+func (x TopicVisibility) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TopicVisibility.Descriptor instead.
+func (TopicVisibility) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{1}
+}
+
+// TopicQuerySortBy mirrors TopicQuerySortBy in the baseline types
+// (`updatedAt` | `status`). UNSPECIFIED defaults to updatedAt.
+type TopicQuerySortBy int32
+
+const (
+	TopicQuerySortBy_TOPIC_QUERY_SORT_BY_UNSPECIFIED TopicQuerySortBy = 0
+	TopicQuerySortBy_TOPIC_QUERY_SORT_BY_UPDATED_AT  TopicQuerySortBy = 1
+	TopicQuerySortBy_TOPIC_QUERY_SORT_BY_STATUS      TopicQuerySortBy = 2
+)
+
+// Enum value maps for TopicQuerySortBy.
+var (
+	TopicQuerySortBy_name = map[int32]string{
+		0: "TOPIC_QUERY_SORT_BY_UNSPECIFIED",
+		1: "TOPIC_QUERY_SORT_BY_UPDATED_AT",
+		2: "TOPIC_QUERY_SORT_BY_STATUS",
+	}
+	TopicQuerySortBy_value = map[string]int32{
+		"TOPIC_QUERY_SORT_BY_UNSPECIFIED": 0,
+		"TOPIC_QUERY_SORT_BY_UPDATED_AT":  1,
+		"TOPIC_QUERY_SORT_BY_STATUS":      2,
+	}
+)
+
+func (x TopicQuerySortBy) Enum() *TopicQuerySortBy {
+	p := new(TopicQuerySortBy)
+	*p = x
+	return p
+}
+
+func (x TopicQuerySortBy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TopicQuerySortBy) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_conversation_proto_enumTypes[2].Descriptor()
+}
+
+func (TopicQuerySortBy) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_conversation_proto_enumTypes[2]
+}
+
+func (x TopicQuerySortBy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TopicQuerySortBy.Descriptor instead.
+func (TopicQuerySortBy) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{2}
+}
+
+// TopicBulkScope mirrors the baseline topic bulk-delete scope
+// (`own` | `workspace`, default own): OWN/UNSPECIFIED restrict the sweep to
+// rows created by the caller, WORKSPACE widens it to all rows visible in
+// caller scope. The workspace owner role check belongs to the upper layer and
+// is not enforced here yet (see the API README).
+type TopicBulkScope int32
+
+const (
+	TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED TopicBulkScope = 0
+	TopicBulkScope_TOPIC_BULK_SCOPE_OWN         TopicBulkScope = 1
+	TopicBulkScope_TOPIC_BULK_SCOPE_WORKSPACE   TopicBulkScope = 2
+)
+
+// Enum value maps for TopicBulkScope.
+var (
+	TopicBulkScope_name = map[int32]string{
+		0: "TOPIC_BULK_SCOPE_UNSPECIFIED",
+		1: "TOPIC_BULK_SCOPE_OWN",
+		2: "TOPIC_BULK_SCOPE_WORKSPACE",
+	}
+	TopicBulkScope_value = map[string]int32{
+		"TOPIC_BULK_SCOPE_UNSPECIFIED": 0,
+		"TOPIC_BULK_SCOPE_OWN":         1,
+		"TOPIC_BULK_SCOPE_WORKSPACE":   2,
+	}
+)
+
+func (x TopicBulkScope) Enum() *TopicBulkScope {
+	p := new(TopicBulkScope)
+	*p = x
+	return p
+}
+
+func (x TopicBulkScope) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TopicBulkScope) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_conversation_proto_enumTypes[3].Descriptor()
+}
+
+func (TopicBulkScope) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_conversation_proto_enumTypes[3]
+}
+
+func (x TopicBulkScope) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TopicBulkScope.Descriptor instead.
+func (TopicBulkScope) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{3}
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+type NullableString struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *string                `protobuf:"bytes,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableString) Reset() {
+	*x = NullableString{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableString) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableString) ProtoMessage() {}
+
+func (x *NullableString) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableString.ProtoReflect.Descriptor instead.
+func (*NullableString) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *NullableString) GetValue() string {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return ""
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+type NullableBool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *bool                  `protobuf:"varint,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableBool) Reset() {
+	*x = NullableBool{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableBool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableBool) ProtoMessage() {}
+
+func (x *NullableBool) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableBool.ProtoReflect.Descriptor instead.
+func (*NullableBool) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *NullableBool) GetValue() bool {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return false
+}
+
+// NullableInt64 is the tri-state 64-bit integer counterpart.
+type NullableInt64 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *int64                 `protobuf:"varint,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableInt64) Reset() {
+	*x = NullableInt64{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableInt64) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableInt64) ProtoMessage() {}
+
+func (x *NullableInt64) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableInt64.ProtoReflect.Descriptor instead.
+func (*NullableInt64) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *NullableInt64) GetValue() int64 {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return 0
+}
+
+// NullableDouble is the tri-state floating point counterpart.
+type NullableDouble struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *float64               `protobuf:"fixed64,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableDouble) Reset() {
+	*x = NullableDouble{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableDouble) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableDouble) ProtoMessage() {}
+
+func (x *NullableDouble) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableDouble.ProtoReflect.Descriptor instead.
+func (*NullableDouble) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NullableDouble) GetValue() float64 {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return 0
+}
+
+// NullableTimestamp is the tri-state timestamp counterpart.
+type NullableTimestamp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableTimestamp) Reset() {
+	*x = NullableTimestamp{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableTimestamp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableTimestamp) ProtoMessage() {}
+
+func (x *NullableTimestamp) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableTimestamp.ProtoReflect.Descriptor instead.
+func (*NullableTimestamp) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *NullableTimestamp) GetValue() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// NullableStruct is the tri-state JSON object counterpart.
+type NullableStruct struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *structpb.Struct       `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableStruct) Reset() {
+	*x = NullableStruct{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableStruct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableStruct) ProtoMessage() {}
+
+func (x *NullableStruct) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableStruct.ProtoReflect.Descriptor instead.
+func (*NullableStruct) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *NullableStruct) GetValue() *structpb.Struct {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// NullableValue is the tri-state arbitrary JSON value counterpart.
+type NullableValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *structpb.Value        `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableValue) Reset() {
+	*x = NullableValue{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableValue) ProtoMessage() {}
+
+func (x *NullableValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableValue.ProtoReflect.Descriptor instead.
+func (*NullableValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *NullableValue) GetValue() *structpb.Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// NullableTopicStatus is the tri-state TopicStatus counterpart.
+type NullableTopicStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *TopicStatus           `protobuf:"varint,1,opt,name=value,proto3,enum=lobehub.v1.conversation.TopicStatus,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableTopicStatus) Reset() {
+	*x = NullableTopicStatus{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableTopicStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableTopicStatus) ProtoMessage() {}
+
+func (x *NullableTopicStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableTopicStatus.ProtoReflect.Descriptor instead.
+func (*NullableTopicStatus) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *NullableTopicStatus) GetValue() TopicStatus {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return TopicStatus_TOPIC_STATUS_UNSPECIFIED
+}
+
+// NullableTopicVisibility is the tri-state TopicVisibility counterpart.
+type NullableTopicVisibility struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *TopicVisibility       `protobuf:"varint,1,opt,name=value,proto3,enum=lobehub.v1.conversation.TopicVisibility,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NullableTopicVisibility) Reset() {
+	*x = NullableTopicVisibility{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NullableTopicVisibility) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NullableTopicVisibility) ProtoMessage() {}
+
+func (x *NullableTopicVisibility) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NullableTopicVisibility.ProtoReflect.Descriptor instead.
+func (*NullableTopicVisibility) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *NullableTopicVisibility) GetValue() TopicVisibility {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return TopicVisibility_TOPIC_VISIBILITY_UNSPECIFIED
+}
+
+// TopicStringList preserves the distinction between an absent filter list and
+// a present empty list, matching TopicStore.Query's openedByAgentIds contract.
+type TopicStringList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopicStringList) Reset() {
+	*x = TopicStringList{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopicStringList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopicStringList) ProtoMessage() {}
+
+func (x *TopicStringList) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopicStringList.ProtoReflect.Descriptor instead.
+func (*TopicStringList) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *TopicStringList) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+// Topic mirrors one public.topics row returned by TopicStore. Nullable columns
+// use proto3 optional so SQL NULL stays distinct from zero values; JSONB
+// metadata/cost/usage objects decode into Struct (unset means SQL NULL or a
+// non-object value) and editor_data decodes into Value.
+type Topic struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Id                        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SessionId                 *string                `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3,oneof" json:"session_id,omitempty"`
+	UserId                    string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Favorite                  *bool                  `protobuf:"varint,4,opt,name=favorite,proto3,oneof" json:"favorite,omitempty"`
+	Title                     *string                `protobuf:"bytes,5,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	CreatedAt                 *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt                 *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ClientId                  *string                `protobuf:"bytes,8,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	AccessedAt                *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	HistorySummary            *string                `protobuf:"bytes,10,opt,name=history_summary,json=historySummary,proto3,oneof" json:"history_summary,omitempty"`
+	Metadata                  *structpb.Struct       `protobuf:"bytes,11,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	GroupId                   *string                `protobuf:"bytes,12,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	Content                   *string                `protobuf:"bytes,13,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	EditorData                *structpb.Value        `protobuf:"bytes,14,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	AgentId                   *string                `protobuf:"bytes,15,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	Trigger                   *string                `protobuf:"bytes,16,opt,name=trigger,proto3,oneof" json:"trigger,omitempty"`
+	Mode                      *string                `protobuf:"bytes,17,opt,name=mode,proto3,oneof" json:"mode,omitempty"`
+	Description               *string                `protobuf:"bytes,18,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Status                    *TopicStatus           `protobuf:"varint,19,opt,name=status,proto3,enum=lobehub.v1.conversation.TopicStatus,oneof" json:"status,omitempty"`
+	CompletedAt               *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	TotalCost                 *float64               `protobuf:"fixed64,21,opt,name=total_cost,json=totalCost,proto3,oneof" json:"total_cost,omitempty"`
+	TotalInputTokens          *int64                 `protobuf:"varint,22,opt,name=total_input_tokens,json=totalInputTokens,proto3,oneof" json:"total_input_tokens,omitempty"`
+	TotalOutputTokens         *int64                 `protobuf:"varint,23,opt,name=total_output_tokens,json=totalOutputTokens,proto3,oneof" json:"total_output_tokens,omitempty"`
+	TotalTokens               *int64                 `protobuf:"varint,24,opt,name=total_tokens,json=totalTokens,proto3,oneof" json:"total_tokens,omitempty"`
+	Cost                      *structpb.Struct       `protobuf:"bytes,25,opt,name=cost,proto3" json:"cost,omitempty"`
+	Usage                     *structpb.Struct       `protobuf:"bytes,26,opt,name=usage,proto3" json:"usage,omitempty"`
+	Model                     *string                `protobuf:"bytes,27,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	Provider                  *string                `protobuf:"bytes,28,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	SenderId                  *string                `protobuf:"bytes,29,opt,name=sender_id,json=senderId,proto3,oneof" json:"sender_id,omitempty"`
+	WorkspaceId               *string                `protobuf:"bytes,30,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	DeletedAt                 *timestamppb.Timestamp `protobuf:"bytes,31,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	IsDeleted                 *bool                  `protobuf:"varint,32,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
+	ProjectId                 *string                `protobuf:"bytes,33,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	ProjectWorkingDirectoryId *string                `protobuf:"bytes,34,opt,name=project_working_directory_id,json=projectWorkingDirectoryId,proto3,oneof" json:"project_working_directory_id,omitempty"`
+	Visibility                *TopicVisibility       `protobuf:"varint,35,opt,name=visibility,proto3,enum=lobehub.v1.conversation.TopicVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *Topic) Reset() {
+	*x = Topic{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Topic) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Topic) ProtoMessage() {}
+
+func (x *Topic) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Topic.ProtoReflect.Descriptor instead.
+func (*Topic) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Topic) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Topic) GetSessionId() string {
+	if x != nil && x.SessionId != nil {
+		return *x.SessionId
+	}
+	return ""
+}
+
+func (x *Topic) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Topic) GetFavorite() bool {
+	if x != nil && x.Favorite != nil {
+		return *x.Favorite
+	}
+	return false
+}
+
+func (x *Topic) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *Topic) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Topic) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Topic) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *Topic) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+func (x *Topic) GetHistorySummary() string {
+	if x != nil && x.HistorySummary != nil {
+		return *x.HistorySummary
+	}
+	return ""
+}
+
+func (x *Topic) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *Topic) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *Topic) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *Topic) GetEditorData() *structpb.Value {
+	if x != nil {
+		return x.EditorData
+	}
+	return nil
+}
+
+func (x *Topic) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *Topic) GetTrigger() string {
+	if x != nil && x.Trigger != nil {
+		return *x.Trigger
+	}
+	return ""
+}
+
+func (x *Topic) GetMode() string {
+	if x != nil && x.Mode != nil {
+		return *x.Mode
+	}
+	return ""
+}
+
+func (x *Topic) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *Topic) GetStatus() TopicStatus {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return TopicStatus_TOPIC_STATUS_UNSPECIFIED
+}
+
+func (x *Topic) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *Topic) GetTotalCost() float64 {
+	if x != nil && x.TotalCost != nil {
+		return *x.TotalCost
+	}
+	return 0
+}
+
+func (x *Topic) GetTotalInputTokens() int64 {
+	if x != nil && x.TotalInputTokens != nil {
+		return *x.TotalInputTokens
+	}
+	return 0
+}
+
+func (x *Topic) GetTotalOutputTokens() int64 {
+	if x != nil && x.TotalOutputTokens != nil {
+		return *x.TotalOutputTokens
+	}
+	return 0
+}
+
+func (x *Topic) GetTotalTokens() int64 {
+	if x != nil && x.TotalTokens != nil {
+		return *x.TotalTokens
+	}
+	return 0
+}
+
+func (x *Topic) GetCost() *structpb.Struct {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+func (x *Topic) GetUsage() *structpb.Struct {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *Topic) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *Topic) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *Topic) GetSenderId() string {
+	if x != nil && x.SenderId != nil {
+		return *x.SenderId
+	}
+	return ""
+}
+
+func (x *Topic) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *Topic) GetDeletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return nil
+}
+
+func (x *Topic) GetIsDeleted() bool {
+	if x != nil && x.IsDeleted != nil {
+		return *x.IsDeleted
+	}
+	return false
+}
+
+func (x *Topic) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+func (x *Topic) GetProjectWorkingDirectoryId() string {
+	if x != nil && x.ProjectWorkingDirectoryId != nil {
+		return *x.ProjectWorkingDirectoryId
+	}
+	return ""
+}
+
+func (x *Topic) GetVisibility() TopicVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return TopicVisibility_TOPIC_VISIBILITY_UNSPECIFIED
+}
+
+// TopicCreateInput is the writable payload for CreateTopic / BatchCreateTopics.
+// Ownership columns, timestamps and the soft-delete pair are owned by the store.
+type TopicCreateInput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional explicit id; empty generates tpc_<12>.
+	Id *string `protobuf:"bytes,1,opt,name=id,proto3,oneof" json:"id,omitempty"`
+	// Required title (z.string() in the baseline createTopic input).
+	Title                     string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Favorite                  *bool                  `protobuf:"varint,3,opt,name=favorite,proto3,oneof" json:"favorite,omitempty"`
+	SessionId                 *string                `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3,oneof" json:"session_id,omitempty"`
+	Content                   *string                `protobuf:"bytes,5,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	EditorData                *structpb.Value        `protobuf:"bytes,6,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	AgentId                   *string                `protobuf:"bytes,7,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	GroupId                   *string                `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	ProjectId                 *string                `protobuf:"bytes,9,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	ProjectWorkingDirectoryId *string                `protobuf:"bytes,10,opt,name=project_working_directory_id,json=projectWorkingDirectoryId,proto3,oneof" json:"project_working_directory_id,omitempty"`
+	ClientId                  *string                `protobuf:"bytes,11,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	Description               *string                `protobuf:"bytes,12,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	HistorySummary            *string                `protobuf:"bytes,13,opt,name=history_summary,json=historySummary,proto3,oneof" json:"history_summary,omitempty"`
+	Metadata                  *structpb.Struct       `protobuf:"bytes,14,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Trigger                   *string                `protobuf:"bytes,15,opt,name=trigger,proto3,oneof" json:"trigger,omitempty"`
+	Mode                      *string                `protobuf:"bytes,16,opt,name=mode,proto3,oneof" json:"mode,omitempty"`
+	Status                    *TopicStatus           `protobuf:"varint,17,opt,name=status,proto3,enum=lobehub.v1.conversation.TopicStatus,oneof" json:"status,omitempty"`
+	CompletedAt               *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	TotalCost                 *float64               `protobuf:"fixed64,19,opt,name=total_cost,json=totalCost,proto3,oneof" json:"total_cost,omitempty"`
+	TotalInputTokens          *int64                 `protobuf:"varint,20,opt,name=total_input_tokens,json=totalInputTokens,proto3,oneof" json:"total_input_tokens,omitempty"`
+	TotalOutputTokens         *int64                 `protobuf:"varint,21,opt,name=total_output_tokens,json=totalOutputTokens,proto3,oneof" json:"total_output_tokens,omitempty"`
+	TotalTokens               *int64                 `protobuf:"varint,22,opt,name=total_tokens,json=totalTokens,proto3,oneof" json:"total_tokens,omitempty"`
+	Cost                      *structpb.Struct       `protobuf:"bytes,23,opt,name=cost,proto3" json:"cost,omitempty"`
+	Usage                     *structpb.Struct       `protobuf:"bytes,24,opt,name=usage,proto3" json:"usage,omitempty"`
+	Model                     *string                `protobuf:"bytes,25,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	Provider                  *string                `protobuf:"bytes,26,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	// Workspace visibility; unset leaves SQL NULL (follows owning agent/group).
+	Visibility    *TopicVisibility `protobuf:"varint,27,opt,name=visibility,proto3,enum=lobehub.v1.conversation.TopicVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopicCreateInput) Reset() {
+	*x = TopicCreateInput{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopicCreateInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopicCreateInput) ProtoMessage() {}
+
+func (x *TopicCreateInput) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopicCreateInput.ProtoReflect.Descriptor instead.
+func (*TopicCreateInput) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *TopicCreateInput) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetFavorite() bool {
+	if x != nil && x.Favorite != nil {
+		return *x.Favorite
+	}
+	return false
+}
+
+func (x *TopicCreateInput) GetSessionId() string {
+	if x != nil && x.SessionId != nil {
+		return *x.SessionId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetEditorData() *structpb.Value {
+	if x != nil {
+		return x.EditorData
+	}
+	return nil
+}
+
+func (x *TopicCreateInput) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetProjectWorkingDirectoryId() string {
+	if x != nil && x.ProjectWorkingDirectoryId != nil {
+		return *x.ProjectWorkingDirectoryId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetHistorySummary() string {
+	if x != nil && x.HistorySummary != nil {
+		return *x.HistorySummary
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *TopicCreateInput) GetTrigger() string {
+	if x != nil && x.Trigger != nil {
+		return *x.Trigger
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetMode() string {
+	if x != nil && x.Mode != nil {
+		return *x.Mode
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetStatus() TopicStatus {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return TopicStatus_TOPIC_STATUS_UNSPECIFIED
+}
+
+func (x *TopicCreateInput) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *TopicCreateInput) GetTotalCost() float64 {
+	if x != nil && x.TotalCost != nil {
+		return *x.TotalCost
+	}
+	return 0
+}
+
+func (x *TopicCreateInput) GetTotalInputTokens() int64 {
+	if x != nil && x.TotalInputTokens != nil {
+		return *x.TotalInputTokens
+	}
+	return 0
+}
+
+func (x *TopicCreateInput) GetTotalOutputTokens() int64 {
+	if x != nil && x.TotalOutputTokens != nil {
+		return *x.TotalOutputTokens
+	}
+	return 0
+}
+
+func (x *TopicCreateInput) GetTotalTokens() int64 {
+	if x != nil && x.TotalTokens != nil {
+		return *x.TotalTokens
+	}
+	return 0
+}
+
+func (x *TopicCreateInput) GetCost() *structpb.Struct {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+func (x *TopicCreateInput) GetUsage() *structpb.Struct {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *TopicCreateInput) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *TopicCreateInput) GetVisibility() TopicVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return TopicVisibility_TOPIC_VISIBILITY_UNSPECIFIED
+}
+
+// TopicUpdateValue is the partial update payload for UpdateTopic. Every field
+// is tri-state (absent = unchanged, present without value = clear to NULL).
+type TopicUpdateValue struct {
+	state                     protoimpl.MessageState   `protogen:"open.v1"`
+	Title                     *NullableString          `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Favorite                  *NullableBool            `protobuf:"bytes,2,opt,name=favorite,proto3" json:"favorite,omitempty"`
+	SessionId                 *NullableString          `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Content                   *NullableString          `protobuf:"bytes,4,opt,name=content,proto3" json:"content,omitempty"`
+	EditorData                *NullableValue           `protobuf:"bytes,5,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	AgentId                   *NullableString          `protobuf:"bytes,6,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	GroupId                   *NullableString          `protobuf:"bytes,7,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ProjectId                 *NullableString          `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	ProjectWorkingDirectoryId *NullableString          `protobuf:"bytes,9,opt,name=project_working_directory_id,json=projectWorkingDirectoryId,proto3" json:"project_working_directory_id,omitempty"`
+	ClientId                  *NullableString          `protobuf:"bytes,10,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	Description               *NullableString          `protobuf:"bytes,11,opt,name=description,proto3" json:"description,omitempty"`
+	HistorySummary            *NullableString          `protobuf:"bytes,12,opt,name=history_summary,json=historySummary,proto3" json:"history_summary,omitempty"`
+	Metadata                  *NullableStruct          `protobuf:"bytes,13,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Trigger                   *NullableString          `protobuf:"bytes,14,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	Mode                      *NullableString          `protobuf:"bytes,15,opt,name=mode,proto3" json:"mode,omitempty"`
+	Status                    *NullableTopicStatus     `protobuf:"bytes,16,opt,name=status,proto3" json:"status,omitempty"`
+	CompletedAt               *NullableTimestamp       `protobuf:"bytes,17,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	TotalCost                 *NullableDouble          `protobuf:"bytes,18,opt,name=total_cost,json=totalCost,proto3" json:"total_cost,omitempty"`
+	TotalInputTokens          *NullableInt64           `protobuf:"bytes,19,opt,name=total_input_tokens,json=totalInputTokens,proto3" json:"total_input_tokens,omitempty"`
+	TotalOutputTokens         *NullableInt64           `protobuf:"bytes,20,opt,name=total_output_tokens,json=totalOutputTokens,proto3" json:"total_output_tokens,omitempty"`
+	TotalTokens               *NullableInt64           `protobuf:"bytes,21,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	Cost                      *NullableStruct          `protobuf:"bytes,22,opt,name=cost,proto3" json:"cost,omitempty"`
+	Usage                     *NullableStruct          `protobuf:"bytes,23,opt,name=usage,proto3" json:"usage,omitempty"`
+	Model                     *NullableString          `protobuf:"bytes,24,opt,name=model,proto3" json:"model,omitempty"`
+	Provider                  *NullableString          `protobuf:"bytes,25,opt,name=provider,proto3" json:"provider,omitempty"`
+	Visibility                *NullableTopicVisibility `protobuf:"bytes,26,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *TopicUpdateValue) Reset() {
+	*x = TopicUpdateValue{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopicUpdateValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopicUpdateValue) ProtoMessage() {}
+
+func (x *TopicUpdateValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopicUpdateValue.ProtoReflect.Descriptor instead.
+func (*TopicUpdateValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *TopicUpdateValue) GetTitle() *NullableString {
+	if x != nil {
+		return x.Title
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetFavorite() *NullableBool {
+	if x != nil {
+		return x.Favorite
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetSessionId() *NullableString {
+	if x != nil {
+		return x.SessionId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetContent() *NullableString {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetEditorData() *NullableValue {
+	if x != nil {
+		return x.EditorData
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetAgentId() *NullableString {
+	if x != nil {
+		return x.AgentId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetGroupId() *NullableString {
+	if x != nil {
+		return x.GroupId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetProjectId() *NullableString {
+	if x != nil {
+		return x.ProjectId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetProjectWorkingDirectoryId() *NullableString {
+	if x != nil {
+		return x.ProjectWorkingDirectoryId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetClientId() *NullableString {
+	if x != nil {
+		return x.ClientId
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetDescription() *NullableString {
+	if x != nil {
+		return x.Description
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetHistorySummary() *NullableString {
+	if x != nil {
+		return x.HistorySummary
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetMetadata() *NullableStruct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetTrigger() *NullableString {
+	if x != nil {
+		return x.Trigger
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetMode() *NullableString {
+	if x != nil {
+		return x.Mode
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetStatus() *NullableTopicStatus {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetCompletedAt() *NullableTimestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetTotalCost() *NullableDouble {
+	if x != nil {
+		return x.TotalCost
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetTotalInputTokens() *NullableInt64 {
+	if x != nil {
+		return x.TotalInputTokens
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetTotalOutputTokens() *NullableInt64 {
+	if x != nil {
+		return x.TotalOutputTokens
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetTotalTokens() *NullableInt64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetCost() *NullableStruct {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetUsage() *NullableStruct {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetModel() *NullableString {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetProvider() *NullableString {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+func (x *TopicUpdateValue) GetVisibility() *NullableTopicVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return nil
+}
+
+type GetTopicDetailRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Topic id. Never carries user/workspace identity.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicDetailRequest) Reset() {
+	*x = GetTopicDetailRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicDetailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicDetailRequest) ProtoMessage() {}
+
+func (x *GetTopicDetailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicDetailRequest.ProtoReflect.Descriptor instead.
+func (*GetTopicDetailRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetTopicDetailRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetTopicDetailResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         *Topic                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicDetailResponse) Reset() {
+	*x = GetTopicDetailResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicDetailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicDetailResponse) ProtoMessage() {}
+
+func (x *GetTopicDetailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicDetailResponse.ProtoReflect.Descriptor instead.
+func (*GetTopicDetailResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetTopicDetailResponse) GetTopic() *Topic {
+	if x != nil {
+		return x.Topic
+	}
+	return nil
+}
+
+type GetTopicsByIdsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicsByIdsRequest) Reset() {
+	*x = GetTopicsByIdsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicsByIdsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicsByIdsRequest) ProtoMessage() {}
+
+func (x *GetTopicsByIdsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicsByIdsRequest.ProtoReflect.Descriptor instead.
+func (*GetTopicsByIdsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetTopicsByIdsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type GetTopicsByIdsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Visible live rows in first-seen input order; missing ids are omitted.
+	Topics        []*Topic `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicsByIdsResponse) Reset() {
+	*x = GetTopicsByIdsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicsByIdsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicsByIdsResponse) ProtoMessage() {}
+
+func (x *GetTopicsByIdsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicsByIdsResponse.ProtoReflect.Descriptor instead.
+func (*GetTopicsByIdsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetTopicsByIdsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type GetTopicsRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	OpenedByTopicId *string                `protobuf:"bytes,1,opt,name=opened_by_topic_id,json=openedByTopicId,proto3,oneof" json:"opened_by_topic_id,omitempty"`
+	// Presence selects the child-agent filter; a present empty list keeps only
+	// rows whose agent_id IS NULL (TopicStore Query semantics).
+	OpenedByAgentIds *TopicStringList  `protobuf:"bytes,2,opt,name=opened_by_agent_ids,json=openedByAgentIds,proto3" json:"opened_by_agent_ids,omitempty"`
+	AgentId          *string           `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	GroupId          *string           `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	ContainerId      *string           `protobuf:"bytes,5,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	EditingAgentId   *string           `protobuf:"bytes,6,opt,name=editing_agent_id,json=editingAgentId,proto3,oneof" json:"editing_agent_id,omitempty"`
+	EditingGroupId   *string           `protobuf:"bytes,7,opt,name=editing_group_id,json=editingGroupId,proto3,oneof" json:"editing_group_id,omitempty"`
+	IsInbox          bool              `protobuf:"varint,8,opt,name=is_inbox,json=isInbox,proto3" json:"is_inbox,omitempty"`
+	LegacySessionId  *string           `protobuf:"bytes,9,opt,name=legacy_session_id,json=legacySessionId,proto3,oneof" json:"legacy_session_id,omitempty"`
+	OnlyMine         bool              `protobuf:"varint,10,opt,name=only_mine,json=onlyMine,proto3" json:"only_mine,omitempty"`
+	Favorite         *bool             `protobuf:"varint,11,opt,name=favorite,proto3,oneof" json:"favorite,omitempty"`
+	Statuses         []TopicStatus     `protobuf:"varint,12,rep,packed,name=statuses,proto3,enum=lobehub.v1.conversation.TopicStatus" json:"statuses,omitempty"`
+	ExcludeStatuses  []TopicStatus     `protobuf:"varint,13,rep,packed,name=exclude_statuses,json=excludeStatuses,proto3,enum=lobehub.v1.conversation.TopicStatus" json:"exclude_statuses,omitempty"`
+	Triggers         []string          `protobuf:"bytes,14,rep,name=triggers,proto3" json:"triggers,omitempty"`
+	IncludeTriggers  []string          `protobuf:"bytes,15,rep,name=include_triggers,json=includeTriggers,proto3" json:"include_triggers,omitempty"`
+	ExcludeTriggers  []string          `protobuf:"bytes,16,rep,name=exclude_triggers,json=excludeTriggers,proto3" json:"exclude_triggers,omitempty"`
+	SortBy           *TopicQuerySortBy `protobuf:"varint,17,opt,name=sort_by,json=sortBy,proto3,enum=lobehub.v1.conversation.TopicQuerySortBy,oneof" json:"sort_by,omitempty"`
+	// Zero-based page index (default 0).
+	Current *int32 `protobuf:"varint,18,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	// Page size (default 9999; baseline API cap 100 is enforced by the handler).
+	PageSize      *int32 `protobuf:"varint,19,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicsRequest) Reset() {
+	*x = GetTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicsRequest) ProtoMessage() {}
+
+func (x *GetTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicsRequest.ProtoReflect.Descriptor instead.
+func (*GetTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetTopicsRequest) GetOpenedByTopicId() string {
+	if x != nil && x.OpenedByTopicId != nil {
+		return *x.OpenedByTopicId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetOpenedByAgentIds() *TopicStringList {
+	if x != nil {
+		return x.OpenedByAgentIds
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetContainerId() string {
+	if x != nil && x.ContainerId != nil {
+		return *x.ContainerId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetEditingAgentId() string {
+	if x != nil && x.EditingAgentId != nil {
+		return *x.EditingAgentId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetEditingGroupId() string {
+	if x != nil && x.EditingGroupId != nil {
+		return *x.EditingGroupId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetIsInbox() bool {
+	if x != nil {
+		return x.IsInbox
+	}
+	return false
+}
+
+func (x *GetTopicsRequest) GetLegacySessionId() string {
+	if x != nil && x.LegacySessionId != nil {
+		return *x.LegacySessionId
+	}
+	return ""
+}
+
+func (x *GetTopicsRequest) GetOnlyMine() bool {
+	if x != nil {
+		return x.OnlyMine
+	}
+	return false
+}
+
+func (x *GetTopicsRequest) GetFavorite() bool {
+	if x != nil && x.Favorite != nil {
+		return *x.Favorite
+	}
+	return false
+}
+
+func (x *GetTopicsRequest) GetStatuses() []TopicStatus {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetExcludeStatuses() []TopicStatus {
+	if x != nil {
+		return x.ExcludeStatuses
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetTriggers() []string {
+	if x != nil {
+		return x.Triggers
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetIncludeTriggers() []string {
+	if x != nil {
+		return x.IncludeTriggers
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetExcludeTriggers() []string {
+	if x != nil {
+		return x.ExcludeTriggers
+	}
+	return nil
+}
+
+func (x *GetTopicsRequest) GetSortBy() TopicQuerySortBy {
+	if x != nil && x.SortBy != nil {
+		return *x.SortBy
+	}
+	return TopicQuerySortBy_TOPIC_QUERY_SORT_BY_UNSPECIFIED
+}
+
+func (x *GetTopicsRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *GetTopicsRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
+}
+
+type GetTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*Topic               `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTopicsResponse) Reset() {
+	*x = GetTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTopicsResponse) ProtoMessage() {}
+
+func (x *GetTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTopicsResponse.ProtoReflect.Descriptor instead.
+func (*GetTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetTopicsResponse) GetItems() []*Topic {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *GetTopicsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type CreateTopicRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Input         *TopicCreateInput      `protobuf:"bytes,1,opt,name=input,proto3" json:"input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTopicRequest) Reset() {
+	*x = CreateTopicRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTopicRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTopicRequest) ProtoMessage() {}
+
+func (x *CreateTopicRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTopicRequest.ProtoReflect.Descriptor instead.
+func (*CreateTopicRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateTopicRequest) GetInput() *TopicCreateInput {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
+type CreateTopicResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         *Topic                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTopicResponse) Reset() {
+	*x = CreateTopicResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTopicResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTopicResponse) ProtoMessage() {}
+
+func (x *CreateTopicResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTopicResponse.ProtoReflect.Descriptor instead.
+func (*CreateTopicResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CreateTopicResponse) GetTopic() *Topic {
+	if x != nil {
+		return x.Topic
+	}
+	return nil
+}
+
+type BatchCreateTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Inputs        []*TopicCreateInput    `protobuf:"bytes,1,rep,name=inputs,proto3" json:"inputs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchCreateTopicsRequest) Reset() {
+	*x = BatchCreateTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchCreateTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchCreateTopicsRequest) ProtoMessage() {}
+
+func (x *BatchCreateTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchCreateTopicsRequest.ProtoReflect.Descriptor instead.
+func (*BatchCreateTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *BatchCreateTopicsRequest) GetInputs() []*TopicCreateInput {
+	if x != nil {
+		return x.Inputs
+	}
+	return nil
+}
+
+type BatchCreateTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchCreateTopicsResponse) Reset() {
+	*x = BatchCreateTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchCreateTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchCreateTopicsResponse) ProtoMessage() {}
+
+func (x *BatchCreateTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchCreateTopicsResponse.ProtoReflect.Descriptor instead.
+func (*BatchCreateTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BatchCreateTopicsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type UpdateTopicRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Absent behaves as an empty patch and still advances updated_at, matching
+	// TopicModel.update / TopicStore.Update.
+	Value         *TopicUpdateValue `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTopicRequest) Reset() {
+	*x = UpdateTopicRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTopicRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTopicRequest) ProtoMessage() {}
+
+func (x *UpdateTopicRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTopicRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTopicRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdateTopicRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateTopicRequest) GetValue() *TopicUpdateValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateTopicResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         *Topic                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTopicResponse) Reset() {
+	*x = UpdateTopicResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTopicResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTopicResponse) ProtoMessage() {}
+
+func (x *UpdateTopicResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTopicResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTopicResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *UpdateTopicResponse) GetTopic() *Topic {
+	if x != nil {
+		return x.Topic
+	}
+	return nil
+}
+
+type UpdateTopicMetadataRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Merge patch object; required.
+	Metadata      *structpb.Struct `protobuf:"bytes,2,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTopicMetadataRequest) Reset() {
+	*x = UpdateTopicMetadataRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTopicMetadataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTopicMetadataRequest) ProtoMessage() {}
+
+func (x *UpdateTopicMetadataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTopicMetadataRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTopicMetadataRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *UpdateTopicMetadataRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateTopicMetadataRequest) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+type UpdateTopicMetadataResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         *Topic                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTopicMetadataResponse) Reset() {
+	*x = UpdateTopicMetadataResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTopicMetadataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTopicMetadataResponse) ProtoMessage() {}
+
+func (x *UpdateTopicMetadataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTopicMetadataResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTopicMetadataResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *UpdateTopicMetadataResponse) GetTopic() *Topic {
+	if x != nil {
+		return x.Topic
+	}
+	return nil
+}
+
+type MarkTopicReadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkTopicReadRequest) Reset() {
+	*x = MarkTopicReadRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkTopicReadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkTopicReadRequest) ProtoMessage() {}
+
+func (x *MarkTopicReadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkTopicReadRequest.ProtoReflect.Descriptor instead.
+func (*MarkTopicReadRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *MarkTopicReadRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type MarkTopicReadResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when the topic was unread and is now active.
+	Cleared bool `protobuf:"varint,1,opt,name=cleared,proto3" json:"cleared,omitempty"`
+	// Updated row when cleared; unset otherwise.
+	Topic         *Topic `protobuf:"bytes,2,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkTopicReadResponse) Reset() {
+	*x = MarkTopicReadResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkTopicReadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkTopicReadResponse) ProtoMessage() {}
+
+func (x *MarkTopicReadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkTopicReadResponse.ProtoReflect.Descriptor instead.
+func (*MarkTopicReadResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *MarkTopicReadResponse) GetCleared() bool {
+	if x != nil {
+		return x.Cleared
+	}
+	return false
+}
+
+func (x *MarkTopicReadResponse) GetTopic() *Topic {
+	if x != nil {
+		return x.Topic
+	}
+	return nil
+}
+
+type DeleteTopicRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTopicRequest) Reset() {
+	*x = DeleteTopicRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTopicRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTopicRequest) ProtoMessage() {}
+
+func (x *DeleteTopicRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTopicRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTopicRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DeleteTopicRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteTopicResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count (always 1 for a successful call).
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTopicResponse) Reset() {
+	*x = DeleteTopicResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTopicResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTopicResponse) ProtoMessage() {}
+
+func (x *DeleteTopicResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTopicResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTopicResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteTopicResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type BatchDeleteTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsRequest) Reset() {
+	*x = BatchDeleteTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsRequest) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *BatchDeleteTopicsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type BatchDeleteTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsResponse) Reset() {
+	*x = BatchDeleteTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsResponse) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *BatchDeleteTopicsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteAllTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllTopicsRequest) Reset() {
+	*x = DeleteAllTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllTopicsRequest) ProtoMessage() {}
+
+func (x *DeleteAllTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllTopicsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAllTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{33}
+}
+
+type DeleteAllTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllTopicsResponse) Reset() {
+	*x = DeleteAllTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllTopicsResponse) ProtoMessage() {}
+
+func (x *DeleteAllTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllTopicsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAllTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *DeleteAllTopicsResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type BatchDeleteTopicsBySessionIdRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     *string                `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3,oneof" json:"session_id,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsBySessionIdRequest) Reset() {
+	*x = BatchDeleteTopicsBySessionIdRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsBySessionIdRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsBySessionIdRequest) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsBySessionIdRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsBySessionIdRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsBySessionIdRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *BatchDeleteTopicsBySessionIdRequest) GetSessionId() string {
+	if x != nil && x.SessionId != nil {
+		return *x.SessionId
+	}
+	return ""
+}
+
+func (x *BatchDeleteTopicsBySessionIdRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type BatchDeleteTopicsBySessionIdResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsBySessionIdResponse) Reset() {
+	*x = BatchDeleteTopicsBySessionIdResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsBySessionIdResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsBySessionIdResponse) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsBySessionIdResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsBySessionIdResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsBySessionIdResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BatchDeleteTopicsBySessionIdResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type BatchDeleteTopicsByGroupIdRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       *string                `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsByGroupIdRequest) Reset() {
+	*x = BatchDeleteTopicsByGroupIdRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsByGroupIdRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsByGroupIdRequest) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsByGroupIdRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsByGroupIdRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsByGroupIdRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *BatchDeleteTopicsByGroupIdRequest) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *BatchDeleteTopicsByGroupIdRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type BatchDeleteTopicsByGroupIdResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsByGroupIdResponse) Reset() {
+	*x = BatchDeleteTopicsByGroupIdResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsByGroupIdResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsByGroupIdResponse) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsByGroupIdResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsByGroupIdResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsByGroupIdResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *BatchDeleteTopicsByGroupIdResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type BatchDeleteTopicsByAgentIdRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsByAgentIdRequest) Reset() {
+	*x = BatchDeleteTopicsByAgentIdRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsByAgentIdRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsByAgentIdRequest) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsByAgentIdRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsByAgentIdRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsByAgentIdRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *BatchDeleteTopicsByAgentIdRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *BatchDeleteTopicsByAgentIdRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type BatchDeleteTopicsByAgentIdResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTopicsByAgentIdResponse) Reset() {
+	*x = BatchDeleteTopicsByAgentIdResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTopicsByAgentIdResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTopicsByAgentIdResponse) ProtoMessage() {}
+
+func (x *BatchDeleteTopicsByAgentIdResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTopicsByAgentIdResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTopicsByAgentIdResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *BatchDeleteTopicsByAgentIdResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type SoftDeleteTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsRequest) Reset() {
+	*x = SoftDeleteTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsRequest) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsRequest.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *SoftDeleteTopicsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SoftDeleteTopicsRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type SoftDeleteTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsResponse) Reset() {
+	*x = SoftDeleteTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsResponse) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsResponse.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *SoftDeleteTopicsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type SoftDeleteAllTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteAllTopicsRequest) Reset() {
+	*x = SoftDeleteAllTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteAllTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteAllTopicsRequest) ProtoMessage() {}
+
+func (x *SoftDeleteAllTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteAllTopicsRequest.ProtoReflect.Descriptor instead.
+func (*SoftDeleteAllTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{43}
+}
+
+type SoftDeleteAllTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteAllTopicsResponse) Reset() {
+	*x = SoftDeleteAllTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteAllTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteAllTopicsResponse) ProtoMessage() {}
+
+func (x *SoftDeleteAllTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteAllTopicsResponse.ProtoReflect.Descriptor instead.
+func (*SoftDeleteAllTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *SoftDeleteAllTopicsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type SoftDeleteTopicsBySessionIdRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     *string                `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3,oneof" json:"session_id,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsBySessionIdRequest) Reset() {
+	*x = SoftDeleteTopicsBySessionIdRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsBySessionIdRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsBySessionIdRequest) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsBySessionIdRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsBySessionIdRequest.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsBySessionIdRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *SoftDeleteTopicsBySessionIdRequest) GetSessionId() string {
+	if x != nil && x.SessionId != nil {
+		return *x.SessionId
+	}
+	return ""
+}
+
+func (x *SoftDeleteTopicsBySessionIdRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type SoftDeleteTopicsBySessionIdResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsBySessionIdResponse) Reset() {
+	*x = SoftDeleteTopicsBySessionIdResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsBySessionIdResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsBySessionIdResponse) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsBySessionIdResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsBySessionIdResponse.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsBySessionIdResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *SoftDeleteTopicsBySessionIdResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type SoftDeleteTopicsByGroupIdRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       *string                `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	Scope         TopicBulkScope         `protobuf:"varint,2,opt,name=scope,proto3,enum=lobehub.v1.conversation.TopicBulkScope" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsByGroupIdRequest) Reset() {
+	*x = SoftDeleteTopicsByGroupIdRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsByGroupIdRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsByGroupIdRequest) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsByGroupIdRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsByGroupIdRequest.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsByGroupIdRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *SoftDeleteTopicsByGroupIdRequest) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *SoftDeleteTopicsByGroupIdRequest) GetScope() TopicBulkScope {
+	if x != nil {
+		return x.Scope
+	}
+	return TopicBulkScope_TOPIC_BULK_SCOPE_UNSPECIFIED
+}
+
+type SoftDeleteTopicsByGroupIdResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoftDeleteTopicsByGroupIdResponse) Reset() {
+	*x = SoftDeleteTopicsByGroupIdResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoftDeleteTopicsByGroupIdResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoftDeleteTopicsByGroupIdResponse) ProtoMessage() {}
+
+func (x *SoftDeleteTopicsByGroupIdResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoftDeleteTopicsByGroupIdResponse.ProtoReflect.Descriptor instead.
+func (*SoftDeleteTopicsByGroupIdResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SoftDeleteTopicsByGroupIdResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type RestoreTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTopicsRequest) Reset() {
+	*x = RestoreTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTopicsRequest) ProtoMessage() {}
+
+func (x *RestoreTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTopicsRequest.ProtoReflect.Descriptor instead.
+func (*RestoreTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *RestoreTopicsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type RestoreTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTopicsResponse) Reset() {
+	*x = RestoreTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTopicsResponse) ProtoMessage() {}
+
+func (x *RestoreTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTopicsResponse.ProtoReflect.Descriptor instead.
+func (*RestoreTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *RestoreTopicsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type ListTrashedTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTrashedTopicsRequest) Reset() {
+	*x = ListTrashedTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashedTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashedTopicsRequest) ProtoMessage() {}
+
+func (x *ListTrashedTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashedTopicsRequest.ProtoReflect.Descriptor instead.
+func (*ListTrashedTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ListTrashedTopicsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type ListTrashedTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topics        []*Topic               `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTrashedTopicsResponse) Reset() {
+	*x = ListTrashedTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashedTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashedTopicsResponse) ProtoMessage() {}
+
+func (x *ListTrashedTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashedTopicsResponse.ProtoReflect.Descriptor instead.
+func (*ListTrashedTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ListTrashedTopicsResponse) GetTopics() []*Topic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type PurgeTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTopicsRequest) Reset() {
+	*x = PurgeTopicsRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTopicsRequest) ProtoMessage() {}
+
+func (x *PurgeTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTopicsRequest.ProtoReflect.Descriptor instead.
+func (*PurgeTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *PurgeTopicsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type PurgeTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RemovedIds    []string               `protobuf:"bytes,1,rep,name=removed_ids,json=removedIds,proto3" json:"removed_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTopicsResponse) Reset() {
+	*x = PurgeTopicsResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTopicsResponse) ProtoMessage() {}
+
+func (x *PurgeTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTopicsResponse.ProtoReflect.Descriptor instead.
+func (*PurgeTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *PurgeTopicsResponse) GetRemovedIds() []string {
+	if x != nil {
+		return x.RemovedIds
+	}
+	return nil
+}
+
 var File_lobehub_v1_conversation_conversation_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\n" +
-	"*lobehub/v1/conversation/conversation.proto\x12\x17lobehub.v1.conversation2\x15\n" +
-	"\x13ConversationServiceBSZQgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1b\x06proto3"
+	"*lobehub/v1/conversation/conversation.proto\x12\x17lobehub.v1.conversation\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
+	"\x0eNullableString\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"3\n" +
+	"\fNullableBool\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\bH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"4\n" +
+	"\rNullableInt64\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\x03H\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"5\n" +
+	"\x0eNullableDouble\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\x01H\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"E\n" +
+	"\x11NullableTimestamp\x120\n" +
+	"\x05value\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05value\"?\n" +
+	"\x0eNullableStruct\x12-\n" +
+	"\x05value\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x05value\"=\n" +
+	"\rNullableValue\x12,\n" +
+	"\x05value\x18\x01 \x01(\v2\x16.google.protobuf.ValueR\x05value\"`\n" +
+	"\x13NullableTopicStatus\x12?\n" +
+	"\x05value\x18\x01 \x01(\x0e2$.lobehub.v1.conversation.TopicStatusH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"h\n" +
+	"\x17NullableTopicVisibility\x12C\n" +
+	"\x05value\x18\x01 \x01(\x0e2(.lobehub.v1.conversation.TopicVisibilityH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\")\n" +
+	"\x0fTopicStringList\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\xe0\x0e\n" +
+	"\x05Topic\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tH\x00R\tsessionId\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12\x1f\n" +
+	"\bfavorite\x18\x04 \x01(\bH\x01R\bfavorite\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x05 \x01(\tH\x02R\x05title\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12 \n" +
+	"\tclient_id\x18\b \x01(\tH\x03R\bclientId\x88\x01\x01\x12;\n" +
+	"\vaccessed_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAt\x12,\n" +
+	"\x0fhistory_summary\x18\n" +
+	" \x01(\tH\x04R\x0ehistorySummary\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\v \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12\x1e\n" +
+	"\bgroup_id\x18\f \x01(\tH\x05R\agroupId\x88\x01\x01\x12\x1d\n" +
+	"\acontent\x18\r \x01(\tH\x06R\acontent\x88\x01\x01\x127\n" +
+	"\veditor_data\x18\x0e \x01(\v2\x16.google.protobuf.ValueR\n" +
+	"editorData\x12\x1e\n" +
+	"\bagent_id\x18\x0f \x01(\tH\aR\aagentId\x88\x01\x01\x12\x1d\n" +
+	"\atrigger\x18\x10 \x01(\tH\bR\atrigger\x88\x01\x01\x12\x17\n" +
+	"\x04mode\x18\x11 \x01(\tH\tR\x04mode\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x12 \x01(\tH\n" +
+	"R\vdescription\x88\x01\x01\x12A\n" +
+	"\x06status\x18\x13 \x01(\x0e2$.lobehub.v1.conversation.TopicStatusH\vR\x06status\x88\x01\x01\x12=\n" +
+	"\fcompleted_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\"\n" +
+	"\n" +
+	"total_cost\x18\x15 \x01(\x01H\fR\ttotalCost\x88\x01\x01\x121\n" +
+	"\x12total_input_tokens\x18\x16 \x01(\x03H\rR\x10totalInputTokens\x88\x01\x01\x123\n" +
+	"\x13total_output_tokens\x18\x17 \x01(\x03H\x0eR\x11totalOutputTokens\x88\x01\x01\x12&\n" +
+	"\ftotal_tokens\x18\x18 \x01(\x03H\x0fR\vtotalTokens\x88\x01\x01\x12+\n" +
+	"\x04cost\x18\x19 \x01(\v2\x17.google.protobuf.StructR\x04cost\x12-\n" +
+	"\x05usage\x18\x1a \x01(\v2\x17.google.protobuf.StructR\x05usage\x12\x19\n" +
+	"\x05model\x18\x1b \x01(\tH\x10R\x05model\x88\x01\x01\x12\x1f\n" +
+	"\bprovider\x18\x1c \x01(\tH\x11R\bprovider\x88\x01\x01\x12 \n" +
+	"\tsender_id\x18\x1d \x01(\tH\x12R\bsenderId\x88\x01\x01\x12&\n" +
+	"\fworkspace_id\x18\x1e \x01(\tH\x13R\vworkspaceId\x88\x01\x01\x129\n" +
+	"\n" +
+	"deleted_at\x18\x1f \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x12\"\n" +
+	"\n" +
+	"is_deleted\x18  \x01(\bH\x14R\tisDeleted\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18! \x01(\tH\x15R\tprojectId\x88\x01\x01\x12D\n" +
+	"\x1cproject_working_directory_id\x18\" \x01(\tH\x16R\x19projectWorkingDirectoryId\x88\x01\x01\x12M\n" +
+	"\n" +
+	"visibility\x18# \x01(\x0e2(.lobehub.v1.conversation.TopicVisibilityH\x17R\n" +
+	"visibility\x88\x01\x01B\r\n" +
+	"\v_session_idB\v\n" +
+	"\t_favoriteB\b\n" +
+	"\x06_titleB\f\n" +
+	"\n" +
+	"_client_idB\x12\n" +
+	"\x10_history_summaryB\v\n" +
+	"\t_group_idB\n" +
+	"\n" +
+	"\b_contentB\v\n" +
+	"\t_agent_idB\n" +
+	"\n" +
+	"\b_triggerB\a\n" +
+	"\x05_modeB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_statusB\r\n" +
+	"\v_total_costB\x15\n" +
+	"\x13_total_input_tokensB\x16\n" +
+	"\x14_total_output_tokensB\x0f\n" +
+	"\r_total_tokensB\b\n" +
+	"\x06_modelB\v\n" +
+	"\t_providerB\f\n" +
+	"\n" +
+	"_sender_idB\x0f\n" +
+	"\r_workspace_idB\r\n" +
+	"\v_is_deletedB\r\n" +
+	"\v_project_idB\x1f\n" +
+	"\x1d_project_working_directory_idB\r\n" +
+	"\v_visibility\"\xc5\v\n" +
+	"\x10TopicCreateInput\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tH\x00R\x02id\x88\x01\x01\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1f\n" +
+	"\bfavorite\x18\x03 \x01(\bH\x01R\bfavorite\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"session_id\x18\x04 \x01(\tH\x02R\tsessionId\x88\x01\x01\x12\x1d\n" +
+	"\acontent\x18\x05 \x01(\tH\x03R\acontent\x88\x01\x01\x127\n" +
+	"\veditor_data\x18\x06 \x01(\v2\x16.google.protobuf.ValueR\n" +
+	"editorData\x12\x1e\n" +
+	"\bagent_id\x18\a \x01(\tH\x04R\aagentId\x88\x01\x01\x12\x1e\n" +
+	"\bgroup_id\x18\b \x01(\tH\x05R\agroupId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18\t \x01(\tH\x06R\tprojectId\x88\x01\x01\x12D\n" +
+	"\x1cproject_working_directory_id\x18\n" +
+	" \x01(\tH\aR\x19projectWorkingDirectoryId\x88\x01\x01\x12 \n" +
+	"\tclient_id\x18\v \x01(\tH\bR\bclientId\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\f \x01(\tH\tR\vdescription\x88\x01\x01\x12,\n" +
+	"\x0fhistory_summary\x18\r \x01(\tH\n" +
+	"R\x0ehistorySummary\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\x0e \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12\x1d\n" +
+	"\atrigger\x18\x0f \x01(\tH\vR\atrigger\x88\x01\x01\x12\x17\n" +
+	"\x04mode\x18\x10 \x01(\tH\fR\x04mode\x88\x01\x01\x12A\n" +
+	"\x06status\x18\x11 \x01(\x0e2$.lobehub.v1.conversation.TopicStatusH\rR\x06status\x88\x01\x01\x12=\n" +
+	"\fcompleted_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\"\n" +
+	"\n" +
+	"total_cost\x18\x13 \x01(\x01H\x0eR\ttotalCost\x88\x01\x01\x121\n" +
+	"\x12total_input_tokens\x18\x14 \x01(\x03H\x0fR\x10totalInputTokens\x88\x01\x01\x123\n" +
+	"\x13total_output_tokens\x18\x15 \x01(\x03H\x10R\x11totalOutputTokens\x88\x01\x01\x12&\n" +
+	"\ftotal_tokens\x18\x16 \x01(\x03H\x11R\vtotalTokens\x88\x01\x01\x12+\n" +
+	"\x04cost\x18\x17 \x01(\v2\x17.google.protobuf.StructR\x04cost\x12-\n" +
+	"\x05usage\x18\x18 \x01(\v2\x17.google.protobuf.StructR\x05usage\x12\x19\n" +
+	"\x05model\x18\x19 \x01(\tH\x12R\x05model\x88\x01\x01\x12\x1f\n" +
+	"\bprovider\x18\x1a \x01(\tH\x13R\bprovider\x88\x01\x01\x12M\n" +
+	"\n" +
+	"visibility\x18\x1b \x01(\x0e2(.lobehub.v1.conversation.TopicVisibilityH\x14R\n" +
+	"visibility\x88\x01\x01B\x05\n" +
+	"\x03_idB\v\n" +
+	"\t_favoriteB\r\n" +
+	"\v_session_idB\n" +
+	"\n" +
+	"\b_contentB\v\n" +
+	"\t_agent_idB\v\n" +
+	"\t_group_idB\r\n" +
+	"\v_project_idB\x1f\n" +
+	"\x1d_project_working_directory_idB\f\n" +
+	"\n" +
+	"_client_idB\x0e\n" +
+	"\f_descriptionB\x12\n" +
+	"\x10_history_summaryB\n" +
+	"\n" +
+	"\b_triggerB\a\n" +
+	"\x05_modeB\t\n" +
+	"\a_statusB\r\n" +
+	"\v_total_costB\x15\n" +
+	"\x13_total_input_tokensB\x16\n" +
+	"\x14_total_output_tokensB\x0f\n" +
+	"\r_total_tokensB\b\n" +
+	"\x06_modelB\v\n" +
+	"\t_providerB\r\n" +
+	"\v_visibility\"\xf2\x0e\n" +
+	"\x10TopicUpdateValue\x12=\n" +
+	"\x05title\x18\x01 \x01(\v2'.lobehub.v1.conversation.NullableStringR\x05title\x12A\n" +
+	"\bfavorite\x18\x02 \x01(\v2%.lobehub.v1.conversation.NullableBoolR\bfavorite\x12F\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\v2'.lobehub.v1.conversation.NullableStringR\tsessionId\x12A\n" +
+	"\acontent\x18\x04 \x01(\v2'.lobehub.v1.conversation.NullableStringR\acontent\x12G\n" +
+	"\veditor_data\x18\x05 \x01(\v2&.lobehub.v1.conversation.NullableValueR\n" +
+	"editorData\x12B\n" +
+	"\bagent_id\x18\x06 \x01(\v2'.lobehub.v1.conversation.NullableStringR\aagentId\x12B\n" +
+	"\bgroup_id\x18\a \x01(\v2'.lobehub.v1.conversation.NullableStringR\agroupId\x12F\n" +
+	"\n" +
+	"project_id\x18\b \x01(\v2'.lobehub.v1.conversation.NullableStringR\tprojectId\x12h\n" +
+	"\x1cproject_working_directory_id\x18\t \x01(\v2'.lobehub.v1.conversation.NullableStringR\x19projectWorkingDirectoryId\x12D\n" +
+	"\tclient_id\x18\n" +
+	" \x01(\v2'.lobehub.v1.conversation.NullableStringR\bclientId\x12I\n" +
+	"\vdescription\x18\v \x01(\v2'.lobehub.v1.conversation.NullableStringR\vdescription\x12P\n" +
+	"\x0fhistory_summary\x18\f \x01(\v2'.lobehub.v1.conversation.NullableStringR\x0ehistorySummary\x12C\n" +
+	"\bmetadata\x18\r \x01(\v2'.lobehub.v1.conversation.NullableStructR\bmetadata\x12A\n" +
+	"\atrigger\x18\x0e \x01(\v2'.lobehub.v1.conversation.NullableStringR\atrigger\x12;\n" +
+	"\x04mode\x18\x0f \x01(\v2'.lobehub.v1.conversation.NullableStringR\x04mode\x12D\n" +
+	"\x06status\x18\x10 \x01(\v2,.lobehub.v1.conversation.NullableTopicStatusR\x06status\x12M\n" +
+	"\fcompleted_at\x18\x11 \x01(\v2*.lobehub.v1.conversation.NullableTimestampR\vcompletedAt\x12F\n" +
+	"\n" +
+	"total_cost\x18\x12 \x01(\v2'.lobehub.v1.conversation.NullableDoubleR\ttotalCost\x12T\n" +
+	"\x12total_input_tokens\x18\x13 \x01(\v2&.lobehub.v1.conversation.NullableInt64R\x10totalInputTokens\x12V\n" +
+	"\x13total_output_tokens\x18\x14 \x01(\v2&.lobehub.v1.conversation.NullableInt64R\x11totalOutputTokens\x12I\n" +
+	"\ftotal_tokens\x18\x15 \x01(\v2&.lobehub.v1.conversation.NullableInt64R\vtotalTokens\x12;\n" +
+	"\x04cost\x18\x16 \x01(\v2'.lobehub.v1.conversation.NullableStructR\x04cost\x12=\n" +
+	"\x05usage\x18\x17 \x01(\v2'.lobehub.v1.conversation.NullableStructR\x05usage\x12=\n" +
+	"\x05model\x18\x18 \x01(\v2'.lobehub.v1.conversation.NullableStringR\x05model\x12C\n" +
+	"\bprovider\x18\x19 \x01(\v2'.lobehub.v1.conversation.NullableStringR\bprovider\x12P\n" +
+	"\n" +
+	"visibility\x18\x1a \x01(\v20.lobehub.v1.conversation.NullableTopicVisibilityR\n" +
+	"visibility\"'\n" +
+	"\x15GetTopicDetailRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"N\n" +
+	"\x16GetTopicDetailResponse\x124\n" +
+	"\x05topic\x18\x01 \x01(\v2\x1e.lobehub.v1.conversation.TopicR\x05topic\")\n" +
+	"\x15GetTopicsByIdsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"P\n" +
+	"\x16GetTopicsByIdsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"\xb1\b\n" +
+	"\x10GetTopicsRequest\x120\n" +
+	"\x12opened_by_topic_id\x18\x01 \x01(\tH\x00R\x0fopenedByTopicId\x88\x01\x01\x12W\n" +
+	"\x13opened_by_agent_ids\x18\x02 \x01(\v2(.lobehub.v1.conversation.TopicStringListR\x10openedByAgentIds\x12\x1e\n" +
+	"\bagent_id\x18\x03 \x01(\tH\x01R\aagentId\x88\x01\x01\x12\x1e\n" +
+	"\bgroup_id\x18\x04 \x01(\tH\x02R\agroupId\x88\x01\x01\x12&\n" +
+	"\fcontainer_id\x18\x05 \x01(\tH\x03R\vcontainerId\x88\x01\x01\x12-\n" +
+	"\x10editing_agent_id\x18\x06 \x01(\tH\x04R\x0eeditingAgentId\x88\x01\x01\x12-\n" +
+	"\x10editing_group_id\x18\a \x01(\tH\x05R\x0eeditingGroupId\x88\x01\x01\x12\x19\n" +
+	"\bis_inbox\x18\b \x01(\bR\aisInbox\x12/\n" +
+	"\x11legacy_session_id\x18\t \x01(\tH\x06R\x0flegacySessionId\x88\x01\x01\x12\x1b\n" +
+	"\tonly_mine\x18\n" +
+	" \x01(\bR\bonlyMine\x12\x1f\n" +
+	"\bfavorite\x18\v \x01(\bH\aR\bfavorite\x88\x01\x01\x12@\n" +
+	"\bstatuses\x18\f \x03(\x0e2$.lobehub.v1.conversation.TopicStatusR\bstatuses\x12O\n" +
+	"\x10exclude_statuses\x18\r \x03(\x0e2$.lobehub.v1.conversation.TopicStatusR\x0fexcludeStatuses\x12\x1a\n" +
+	"\btriggers\x18\x0e \x03(\tR\btriggers\x12)\n" +
+	"\x10include_triggers\x18\x0f \x03(\tR\x0fincludeTriggers\x12)\n" +
+	"\x10exclude_triggers\x18\x10 \x03(\tR\x0fexcludeTriggers\x12G\n" +
+	"\asort_by\x18\x11 \x01(\x0e2).lobehub.v1.conversation.TopicQuerySortByH\bR\x06sortBy\x88\x01\x01\x12\x1d\n" +
+	"\acurrent\x18\x12 \x01(\x05H\tR\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\x13 \x01(\x05H\n" +
+	"R\bpageSize\x88\x01\x01B\x15\n" +
+	"\x13_opened_by_topic_idB\v\n" +
+	"\t_agent_idB\v\n" +
+	"\t_group_idB\x0f\n" +
+	"\r_container_idB\x13\n" +
+	"\x11_editing_agent_idB\x13\n" +
+	"\x11_editing_group_idB\x14\n" +
+	"\x12_legacy_session_idB\v\n" +
+	"\t_favoriteB\n" +
+	"\n" +
+	"\b_sort_byB\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"_\n" +
+	"\x11GetTopicsResponse\x124\n" +
+	"\x05items\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"U\n" +
+	"\x12CreateTopicRequest\x12?\n" +
+	"\x05input\x18\x01 \x01(\v2).lobehub.v1.conversation.TopicCreateInputR\x05input\"K\n" +
+	"\x13CreateTopicResponse\x124\n" +
+	"\x05topic\x18\x01 \x01(\v2\x1e.lobehub.v1.conversation.TopicR\x05topic\"]\n" +
+	"\x18BatchCreateTopicsRequest\x12A\n" +
+	"\x06inputs\x18\x01 \x03(\v2).lobehub.v1.conversation.TopicCreateInputR\x06inputs\"S\n" +
+	"\x19BatchCreateTopicsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"e\n" +
+	"\x12UpdateTopicRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12?\n" +
+	"\x05value\x18\x02 \x01(\v2).lobehub.v1.conversation.TopicUpdateValueR\x05value\"K\n" +
+	"\x13UpdateTopicResponse\x124\n" +
+	"\x05topic\x18\x01 \x01(\v2\x1e.lobehub.v1.conversation.TopicR\x05topic\"a\n" +
+	"\x1aUpdateTopicMetadataRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\bmetadata\x18\x02 \x01(\v2\x17.google.protobuf.StructR\bmetadata\"S\n" +
+	"\x1bUpdateTopicMetadataResponse\x124\n" +
+	"\x05topic\x18\x01 \x01(\v2\x1e.lobehub.v1.conversation.TopicR\x05topic\"&\n" +
+	"\x14MarkTopicReadRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"g\n" +
+	"\x15MarkTopicReadResponse\x12\x18\n" +
+	"\acleared\x18\x01 \x01(\bR\acleared\x124\n" +
+	"\x05topic\x18\x02 \x01(\v2\x1e.lobehub.v1.conversation.TopicR\x05topic\"$\n" +
+	"\x12DeleteTopicRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"/\n" +
+	"\x13DeleteTopicResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\",\n" +
+	"\x18BatchDeleteTopicsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"5\n" +
+	"\x19BatchDeleteTopicsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x18\n" +
+	"\x16DeleteAllTopicsRequest\"3\n" +
+	"\x17DeleteAllTopicsResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x97\x01\n" +
+	"#BatchDeleteTopicsBySessionIdRequest\x12\"\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tH\x00R\tsessionId\x88\x01\x01\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scopeB\r\n" +
+	"\v_session_id\"@\n" +
+	"$BatchDeleteTopicsBySessionIdResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x8f\x01\n" +
+	"!BatchDeleteTopicsByGroupIdRequest\x12\x1e\n" +
+	"\bgroup_id\x18\x01 \x01(\tH\x00R\agroupId\x88\x01\x01\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scopeB\v\n" +
+	"\t_group_id\">\n" +
+	"\"BatchDeleteTopicsByGroupIdResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"}\n" +
+	"!BatchDeleteTopicsByAgentIdRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scope\">\n" +
+	"\"BatchDeleteTopicsByAgentIdResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"j\n" +
+	"\x17SoftDeleteTopicsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scope\"R\n" +
+	"\x18SoftDeleteTopicsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"\x1c\n" +
+	"\x1aSoftDeleteAllTopicsRequest\"U\n" +
+	"\x1bSoftDeleteAllTopicsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"\x96\x01\n" +
+	"\"SoftDeleteTopicsBySessionIdRequest\x12\"\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tH\x00R\tsessionId\x88\x01\x01\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scopeB\r\n" +
+	"\v_session_id\"]\n" +
+	"#SoftDeleteTopicsBySessionIdResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"\x8e\x01\n" +
+	" SoftDeleteTopicsByGroupIdRequest\x12\x1e\n" +
+	"\bgroup_id\x18\x01 \x01(\tH\x00R\agroupId\x88\x01\x01\x12=\n" +
+	"\x05scope\x18\x02 \x01(\x0e2'.lobehub.v1.conversation.TopicBulkScopeR\x05scopeB\v\n" +
+	"\t_group_id\"[\n" +
+	"!SoftDeleteTopicsByGroupIdResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"(\n" +
+	"\x14RestoreTopicsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"O\n" +
+	"\x15RestoreTopicsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\",\n" +
+	"\x18ListTrashedTopicsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"S\n" +
+	"\x19ListTrashedTopicsResponse\x126\n" +
+	"\x06topics\x18\x01 \x03(\v2\x1e.lobehub.v1.conversation.TopicR\x06topics\"&\n" +
+	"\x12PurgeTopicsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"6\n" +
+	"\x13PurgeTopicsResponse\x12\x1f\n" +
+	"\vremoved_ids\x18\x01 \x03(\tR\n" +
+	"removedIds*\x87\x02\n" +
+	"\vTopicStatus\x12\x1c\n" +
+	"\x18TOPIC_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13TOPIC_STATUS_ACTIVE\x10\x01\x12\x18\n" +
+	"\x14TOPIC_STATUS_RUNNING\x10\x02\x12\"\n" +
+	"\x1eTOPIC_STATUS_WAITING_FOR_HUMAN\x10\x03\x12\x1a\n" +
+	"\x16TOPIC_STATUS_SCHEDULED\x10\x04\x12\x17\n" +
+	"\x13TOPIC_STATUS_FAILED\x10\x05\x12\x1a\n" +
+	"\x16TOPIC_STATUS_COMPLETED\x10\x06\x12\x19\n" +
+	"\x15TOPIC_STATUS_ARCHIVED\x10\a\x12\x17\n" +
+	"\x13TOPIC_STATUS_UNREAD\x10\b*\x8a\x01\n" +
+	"\x0fTopicVisibility\x12 \n" +
+	"\x1cTOPIC_VISIBILITY_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18TOPIC_VISIBILITY_PRIVATE\x10\x01\x12\x1b\n" +
+	"\x17TOPIC_VISIBILITY_PUBLIC\x10\x02\x12\x1a\n" +
+	"\x16TOPIC_VISIBILITY_OWNER\x10\x03*{\n" +
+	"\x10TopicQuerySortBy\x12#\n" +
+	"\x1fTOPIC_QUERY_SORT_BY_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eTOPIC_QUERY_SORT_BY_UPDATED_AT\x10\x01\x12\x1e\n" +
+	"\x1aTOPIC_QUERY_SORT_BY_STATUS\x10\x02*l\n" +
+	"\x0eTopicBulkScope\x12 \n" +
+	"\x1cTOPIC_BULK_SCOPE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14TOPIC_BULK_SCOPE_OWN\x10\x01\x12\x1e\n" +
+	"\x1aTOPIC_BULK_SCOPE_WORKSPACE\x10\x022\xce\x14\n" +
+	"\x13ConversationService\x12q\n" +
+	"\x0eGetTopicDetail\x12..lobehub.v1.conversation.GetTopicDetailRequest\x1a/.lobehub.v1.conversation.GetTopicDetailResponse\x12b\n" +
+	"\tGetTopics\x12).lobehub.v1.conversation.GetTopicsRequest\x1a*.lobehub.v1.conversation.GetTopicsResponse\x12q\n" +
+	"\x0eGetTopicsByIds\x12..lobehub.v1.conversation.GetTopicsByIdsRequest\x1a/.lobehub.v1.conversation.GetTopicsByIdsResponse\x12h\n" +
+	"\vCreateTopic\x12+.lobehub.v1.conversation.CreateTopicRequest\x1a,.lobehub.v1.conversation.CreateTopicResponse\x12z\n" +
+	"\x11BatchCreateTopics\x121.lobehub.v1.conversation.BatchCreateTopicsRequest\x1a2.lobehub.v1.conversation.BatchCreateTopicsResponse\x12h\n" +
+	"\vUpdateTopic\x12+.lobehub.v1.conversation.UpdateTopicRequest\x1a,.lobehub.v1.conversation.UpdateTopicResponse\x12\x80\x01\n" +
+	"\x13UpdateTopicMetadata\x123.lobehub.v1.conversation.UpdateTopicMetadataRequest\x1a4.lobehub.v1.conversation.UpdateTopicMetadataResponse\x12n\n" +
+	"\rMarkTopicRead\x12-.lobehub.v1.conversation.MarkTopicReadRequest\x1a..lobehub.v1.conversation.MarkTopicReadResponse\x12h\n" +
+	"\vDeleteTopic\x12+.lobehub.v1.conversation.DeleteTopicRequest\x1a,.lobehub.v1.conversation.DeleteTopicResponse\x12z\n" +
+	"\x11BatchDeleteTopics\x121.lobehub.v1.conversation.BatchDeleteTopicsRequest\x1a2.lobehub.v1.conversation.BatchDeleteTopicsResponse\x12t\n" +
+	"\x0fDeleteAllTopics\x12/.lobehub.v1.conversation.DeleteAllTopicsRequest\x1a0.lobehub.v1.conversation.DeleteAllTopicsResponse\x12\x9b\x01\n" +
+	"\x1cBatchDeleteTopicsBySessionId\x12<.lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest\x1a=.lobehub.v1.conversation.BatchDeleteTopicsBySessionIdResponse\x12\x95\x01\n" +
+	"\x1aBatchDeleteTopicsByGroupId\x12:.lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest\x1a;.lobehub.v1.conversation.BatchDeleteTopicsByGroupIdResponse\x12\x95\x01\n" +
+	"\x1aBatchDeleteTopicsByAgentId\x12:.lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest\x1a;.lobehub.v1.conversation.BatchDeleteTopicsByAgentIdResponse\x12w\n" +
+	"\x10SoftDeleteTopics\x120.lobehub.v1.conversation.SoftDeleteTopicsRequest\x1a1.lobehub.v1.conversation.SoftDeleteTopicsResponse\x12\x80\x01\n" +
+	"\x13SoftDeleteAllTopics\x123.lobehub.v1.conversation.SoftDeleteAllTopicsRequest\x1a4.lobehub.v1.conversation.SoftDeleteAllTopicsResponse\x12\x98\x01\n" +
+	"\x1bSoftDeleteTopicsBySessionId\x12;.lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest\x1a<.lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse\x12\x92\x01\n" +
+	"\x19SoftDeleteTopicsByGroupId\x129.lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest\x1a:.lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse\x12n\n" +
+	"\rRestoreTopics\x12-.lobehub.v1.conversation.RestoreTopicsRequest\x1a..lobehub.v1.conversation.RestoreTopicsResponse\x12z\n" +
+	"\x11ListTrashedTopics\x121.lobehub.v1.conversation.ListTrashedTopicsRequest\x1a2.lobehub.v1.conversation.ListTrashedTopicsResponse\x12h\n" +
+	"\vPurgeTopics\x12+.lobehub.v1.conversation.PurgeTopicsRequest\x1a,.lobehub.v1.conversation.PurgeTopicsResponseBSZQgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1b\x06proto3"
 
-var file_lobehub_v1_conversation_conversation_proto_goTypes = []any{}
+var (
+	file_lobehub_v1_conversation_conversation_proto_rawDescOnce sync.Once
+	file_lobehub_v1_conversation_conversation_proto_rawDescData []byte
+)
+
+func file_lobehub_v1_conversation_conversation_proto_rawDescGZIP() []byte {
+	file_lobehub_v1_conversation_conversation_proto_rawDescOnce.Do(func() {
+		file_lobehub_v1_conversation_conversation_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_v1_conversation_conversation_proto_rawDesc), len(file_lobehub_v1_conversation_conversation_proto_rawDesc)))
+	})
+	return file_lobehub_v1_conversation_conversation_proto_rawDescData
+}
+
+var file_lobehub_v1_conversation_conversation_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_lobehub_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_lobehub_v1_conversation_conversation_proto_goTypes = []any{
+	(TopicStatus)(0),                             // 0: lobehub.v1.conversation.TopicStatus
+	(TopicVisibility)(0),                         // 1: lobehub.v1.conversation.TopicVisibility
+	(TopicQuerySortBy)(0),                        // 2: lobehub.v1.conversation.TopicQuerySortBy
+	(TopicBulkScope)(0),                          // 3: lobehub.v1.conversation.TopicBulkScope
+	(*NullableString)(nil),                       // 4: lobehub.v1.conversation.NullableString
+	(*NullableBool)(nil),                         // 5: lobehub.v1.conversation.NullableBool
+	(*NullableInt64)(nil),                        // 6: lobehub.v1.conversation.NullableInt64
+	(*NullableDouble)(nil),                       // 7: lobehub.v1.conversation.NullableDouble
+	(*NullableTimestamp)(nil),                    // 8: lobehub.v1.conversation.NullableTimestamp
+	(*NullableStruct)(nil),                       // 9: lobehub.v1.conversation.NullableStruct
+	(*NullableValue)(nil),                        // 10: lobehub.v1.conversation.NullableValue
+	(*NullableTopicStatus)(nil),                  // 11: lobehub.v1.conversation.NullableTopicStatus
+	(*NullableTopicVisibility)(nil),              // 12: lobehub.v1.conversation.NullableTopicVisibility
+	(*TopicStringList)(nil),                      // 13: lobehub.v1.conversation.TopicStringList
+	(*Topic)(nil),                                // 14: lobehub.v1.conversation.Topic
+	(*TopicCreateInput)(nil),                     // 15: lobehub.v1.conversation.TopicCreateInput
+	(*TopicUpdateValue)(nil),                     // 16: lobehub.v1.conversation.TopicUpdateValue
+	(*GetTopicDetailRequest)(nil),                // 17: lobehub.v1.conversation.GetTopicDetailRequest
+	(*GetTopicDetailResponse)(nil),               // 18: lobehub.v1.conversation.GetTopicDetailResponse
+	(*GetTopicsByIdsRequest)(nil),                // 19: lobehub.v1.conversation.GetTopicsByIdsRequest
+	(*GetTopicsByIdsResponse)(nil),               // 20: lobehub.v1.conversation.GetTopicsByIdsResponse
+	(*GetTopicsRequest)(nil),                     // 21: lobehub.v1.conversation.GetTopicsRequest
+	(*GetTopicsResponse)(nil),                    // 22: lobehub.v1.conversation.GetTopicsResponse
+	(*CreateTopicRequest)(nil),                   // 23: lobehub.v1.conversation.CreateTopicRequest
+	(*CreateTopicResponse)(nil),                  // 24: lobehub.v1.conversation.CreateTopicResponse
+	(*BatchCreateTopicsRequest)(nil),             // 25: lobehub.v1.conversation.BatchCreateTopicsRequest
+	(*BatchCreateTopicsResponse)(nil),            // 26: lobehub.v1.conversation.BatchCreateTopicsResponse
+	(*UpdateTopicRequest)(nil),                   // 27: lobehub.v1.conversation.UpdateTopicRequest
+	(*UpdateTopicResponse)(nil),                  // 28: lobehub.v1.conversation.UpdateTopicResponse
+	(*UpdateTopicMetadataRequest)(nil),           // 29: lobehub.v1.conversation.UpdateTopicMetadataRequest
+	(*UpdateTopicMetadataResponse)(nil),          // 30: lobehub.v1.conversation.UpdateTopicMetadataResponse
+	(*MarkTopicReadRequest)(nil),                 // 31: lobehub.v1.conversation.MarkTopicReadRequest
+	(*MarkTopicReadResponse)(nil),                // 32: lobehub.v1.conversation.MarkTopicReadResponse
+	(*DeleteTopicRequest)(nil),                   // 33: lobehub.v1.conversation.DeleteTopicRequest
+	(*DeleteTopicResponse)(nil),                  // 34: lobehub.v1.conversation.DeleteTopicResponse
+	(*BatchDeleteTopicsRequest)(nil),             // 35: lobehub.v1.conversation.BatchDeleteTopicsRequest
+	(*BatchDeleteTopicsResponse)(nil),            // 36: lobehub.v1.conversation.BatchDeleteTopicsResponse
+	(*DeleteAllTopicsRequest)(nil),               // 37: lobehub.v1.conversation.DeleteAllTopicsRequest
+	(*DeleteAllTopicsResponse)(nil),              // 38: lobehub.v1.conversation.DeleteAllTopicsResponse
+	(*BatchDeleteTopicsBySessionIdRequest)(nil),  // 39: lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest
+	(*BatchDeleteTopicsBySessionIdResponse)(nil), // 40: lobehub.v1.conversation.BatchDeleteTopicsBySessionIdResponse
+	(*BatchDeleteTopicsByGroupIdRequest)(nil),    // 41: lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest
+	(*BatchDeleteTopicsByGroupIdResponse)(nil),   // 42: lobehub.v1.conversation.BatchDeleteTopicsByGroupIdResponse
+	(*BatchDeleteTopicsByAgentIdRequest)(nil),    // 43: lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest
+	(*BatchDeleteTopicsByAgentIdResponse)(nil),   // 44: lobehub.v1.conversation.BatchDeleteTopicsByAgentIdResponse
+	(*SoftDeleteTopicsRequest)(nil),              // 45: lobehub.v1.conversation.SoftDeleteTopicsRequest
+	(*SoftDeleteTopicsResponse)(nil),             // 46: lobehub.v1.conversation.SoftDeleteTopicsResponse
+	(*SoftDeleteAllTopicsRequest)(nil),           // 47: lobehub.v1.conversation.SoftDeleteAllTopicsRequest
+	(*SoftDeleteAllTopicsResponse)(nil),          // 48: lobehub.v1.conversation.SoftDeleteAllTopicsResponse
+	(*SoftDeleteTopicsBySessionIdRequest)(nil),   // 49: lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest
+	(*SoftDeleteTopicsBySessionIdResponse)(nil),  // 50: lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse
+	(*SoftDeleteTopicsByGroupIdRequest)(nil),     // 51: lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest
+	(*SoftDeleteTopicsByGroupIdResponse)(nil),    // 52: lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse
+	(*RestoreTopicsRequest)(nil),                 // 53: lobehub.v1.conversation.RestoreTopicsRequest
+	(*RestoreTopicsResponse)(nil),                // 54: lobehub.v1.conversation.RestoreTopicsResponse
+	(*ListTrashedTopicsRequest)(nil),             // 55: lobehub.v1.conversation.ListTrashedTopicsRequest
+	(*ListTrashedTopicsResponse)(nil),            // 56: lobehub.v1.conversation.ListTrashedTopicsResponse
+	(*PurgeTopicsRequest)(nil),                   // 57: lobehub.v1.conversation.PurgeTopicsRequest
+	(*PurgeTopicsResponse)(nil),                  // 58: lobehub.v1.conversation.PurgeTopicsResponse
+	(*timestamppb.Timestamp)(nil),                // 59: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                      // 60: google.protobuf.Struct
+	(*structpb.Value)(nil),                       // 61: google.protobuf.Value
+}
 var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	59, // 0: lobehub.v1.conversation.NullableTimestamp.value:type_name -> google.protobuf.Timestamp
+	60, // 1: lobehub.v1.conversation.NullableStruct.value:type_name -> google.protobuf.Struct
+	61, // 2: lobehub.v1.conversation.NullableValue.value:type_name -> google.protobuf.Value
+	0,  // 3: lobehub.v1.conversation.NullableTopicStatus.value:type_name -> lobehub.v1.conversation.TopicStatus
+	1,  // 4: lobehub.v1.conversation.NullableTopicVisibility.value:type_name -> lobehub.v1.conversation.TopicVisibility
+	59, // 5: lobehub.v1.conversation.Topic.created_at:type_name -> google.protobuf.Timestamp
+	59, // 6: lobehub.v1.conversation.Topic.updated_at:type_name -> google.protobuf.Timestamp
+	59, // 7: lobehub.v1.conversation.Topic.accessed_at:type_name -> google.protobuf.Timestamp
+	60, // 8: lobehub.v1.conversation.Topic.metadata:type_name -> google.protobuf.Struct
+	61, // 9: lobehub.v1.conversation.Topic.editor_data:type_name -> google.protobuf.Value
+	0,  // 10: lobehub.v1.conversation.Topic.status:type_name -> lobehub.v1.conversation.TopicStatus
+	59, // 11: lobehub.v1.conversation.Topic.completed_at:type_name -> google.protobuf.Timestamp
+	60, // 12: lobehub.v1.conversation.Topic.cost:type_name -> google.protobuf.Struct
+	60, // 13: lobehub.v1.conversation.Topic.usage:type_name -> google.protobuf.Struct
+	59, // 14: lobehub.v1.conversation.Topic.deleted_at:type_name -> google.protobuf.Timestamp
+	1,  // 15: lobehub.v1.conversation.Topic.visibility:type_name -> lobehub.v1.conversation.TopicVisibility
+	61, // 16: lobehub.v1.conversation.TopicCreateInput.editor_data:type_name -> google.protobuf.Value
+	60, // 17: lobehub.v1.conversation.TopicCreateInput.metadata:type_name -> google.protobuf.Struct
+	0,  // 18: lobehub.v1.conversation.TopicCreateInput.status:type_name -> lobehub.v1.conversation.TopicStatus
+	59, // 19: lobehub.v1.conversation.TopicCreateInput.completed_at:type_name -> google.protobuf.Timestamp
+	60, // 20: lobehub.v1.conversation.TopicCreateInput.cost:type_name -> google.protobuf.Struct
+	60, // 21: lobehub.v1.conversation.TopicCreateInput.usage:type_name -> google.protobuf.Struct
+	1,  // 22: lobehub.v1.conversation.TopicCreateInput.visibility:type_name -> lobehub.v1.conversation.TopicVisibility
+	4,  // 23: lobehub.v1.conversation.TopicUpdateValue.title:type_name -> lobehub.v1.conversation.NullableString
+	5,  // 24: lobehub.v1.conversation.TopicUpdateValue.favorite:type_name -> lobehub.v1.conversation.NullableBool
+	4,  // 25: lobehub.v1.conversation.TopicUpdateValue.session_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 26: lobehub.v1.conversation.TopicUpdateValue.content:type_name -> lobehub.v1.conversation.NullableString
+	10, // 27: lobehub.v1.conversation.TopicUpdateValue.editor_data:type_name -> lobehub.v1.conversation.NullableValue
+	4,  // 28: lobehub.v1.conversation.TopicUpdateValue.agent_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 29: lobehub.v1.conversation.TopicUpdateValue.group_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 30: lobehub.v1.conversation.TopicUpdateValue.project_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 31: lobehub.v1.conversation.TopicUpdateValue.project_working_directory_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 32: lobehub.v1.conversation.TopicUpdateValue.client_id:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 33: lobehub.v1.conversation.TopicUpdateValue.description:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 34: lobehub.v1.conversation.TopicUpdateValue.history_summary:type_name -> lobehub.v1.conversation.NullableString
+	9,  // 35: lobehub.v1.conversation.TopicUpdateValue.metadata:type_name -> lobehub.v1.conversation.NullableStruct
+	4,  // 36: lobehub.v1.conversation.TopicUpdateValue.trigger:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 37: lobehub.v1.conversation.TopicUpdateValue.mode:type_name -> lobehub.v1.conversation.NullableString
+	11, // 38: lobehub.v1.conversation.TopicUpdateValue.status:type_name -> lobehub.v1.conversation.NullableTopicStatus
+	8,  // 39: lobehub.v1.conversation.TopicUpdateValue.completed_at:type_name -> lobehub.v1.conversation.NullableTimestamp
+	7,  // 40: lobehub.v1.conversation.TopicUpdateValue.total_cost:type_name -> lobehub.v1.conversation.NullableDouble
+	6,  // 41: lobehub.v1.conversation.TopicUpdateValue.total_input_tokens:type_name -> lobehub.v1.conversation.NullableInt64
+	6,  // 42: lobehub.v1.conversation.TopicUpdateValue.total_output_tokens:type_name -> lobehub.v1.conversation.NullableInt64
+	6,  // 43: lobehub.v1.conversation.TopicUpdateValue.total_tokens:type_name -> lobehub.v1.conversation.NullableInt64
+	9,  // 44: lobehub.v1.conversation.TopicUpdateValue.cost:type_name -> lobehub.v1.conversation.NullableStruct
+	9,  // 45: lobehub.v1.conversation.TopicUpdateValue.usage:type_name -> lobehub.v1.conversation.NullableStruct
+	4,  // 46: lobehub.v1.conversation.TopicUpdateValue.model:type_name -> lobehub.v1.conversation.NullableString
+	4,  // 47: lobehub.v1.conversation.TopicUpdateValue.provider:type_name -> lobehub.v1.conversation.NullableString
+	12, // 48: lobehub.v1.conversation.TopicUpdateValue.visibility:type_name -> lobehub.v1.conversation.NullableTopicVisibility
+	14, // 49: lobehub.v1.conversation.GetTopicDetailResponse.topic:type_name -> lobehub.v1.conversation.Topic
+	14, // 50: lobehub.v1.conversation.GetTopicsByIdsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	13, // 51: lobehub.v1.conversation.GetTopicsRequest.opened_by_agent_ids:type_name -> lobehub.v1.conversation.TopicStringList
+	0,  // 52: lobehub.v1.conversation.GetTopicsRequest.statuses:type_name -> lobehub.v1.conversation.TopicStatus
+	0,  // 53: lobehub.v1.conversation.GetTopicsRequest.exclude_statuses:type_name -> lobehub.v1.conversation.TopicStatus
+	2,  // 54: lobehub.v1.conversation.GetTopicsRequest.sort_by:type_name -> lobehub.v1.conversation.TopicQuerySortBy
+	14, // 55: lobehub.v1.conversation.GetTopicsResponse.items:type_name -> lobehub.v1.conversation.Topic
+	15, // 56: lobehub.v1.conversation.CreateTopicRequest.input:type_name -> lobehub.v1.conversation.TopicCreateInput
+	14, // 57: lobehub.v1.conversation.CreateTopicResponse.topic:type_name -> lobehub.v1.conversation.Topic
+	15, // 58: lobehub.v1.conversation.BatchCreateTopicsRequest.inputs:type_name -> lobehub.v1.conversation.TopicCreateInput
+	14, // 59: lobehub.v1.conversation.BatchCreateTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	16, // 60: lobehub.v1.conversation.UpdateTopicRequest.value:type_name -> lobehub.v1.conversation.TopicUpdateValue
+	14, // 61: lobehub.v1.conversation.UpdateTopicResponse.topic:type_name -> lobehub.v1.conversation.Topic
+	60, // 62: lobehub.v1.conversation.UpdateTopicMetadataRequest.metadata:type_name -> google.protobuf.Struct
+	14, // 63: lobehub.v1.conversation.UpdateTopicMetadataResponse.topic:type_name -> lobehub.v1.conversation.Topic
+	14, // 64: lobehub.v1.conversation.MarkTopicReadResponse.topic:type_name -> lobehub.v1.conversation.Topic
+	3,  // 65: lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	3,  // 66: lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	3,  // 67: lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	3,  // 68: lobehub.v1.conversation.SoftDeleteTopicsRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	14, // 69: lobehub.v1.conversation.SoftDeleteTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	14, // 70: lobehub.v1.conversation.SoftDeleteAllTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	3,  // 71: lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	14, // 72: lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	3,  // 73: lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
+	14, // 74: lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	14, // 75: lobehub.v1.conversation.RestoreTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	14, // 76: lobehub.v1.conversation.ListTrashedTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
+	17, // 77: lobehub.v1.conversation.ConversationService.GetTopicDetail:input_type -> lobehub.v1.conversation.GetTopicDetailRequest
+	21, // 78: lobehub.v1.conversation.ConversationService.GetTopics:input_type -> lobehub.v1.conversation.GetTopicsRequest
+	19, // 79: lobehub.v1.conversation.ConversationService.GetTopicsByIds:input_type -> lobehub.v1.conversation.GetTopicsByIdsRequest
+	23, // 80: lobehub.v1.conversation.ConversationService.CreateTopic:input_type -> lobehub.v1.conversation.CreateTopicRequest
+	25, // 81: lobehub.v1.conversation.ConversationService.BatchCreateTopics:input_type -> lobehub.v1.conversation.BatchCreateTopicsRequest
+	27, // 82: lobehub.v1.conversation.ConversationService.UpdateTopic:input_type -> lobehub.v1.conversation.UpdateTopicRequest
+	29, // 83: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:input_type -> lobehub.v1.conversation.UpdateTopicMetadataRequest
+	31, // 84: lobehub.v1.conversation.ConversationService.MarkTopicRead:input_type -> lobehub.v1.conversation.MarkTopicReadRequest
+	33, // 85: lobehub.v1.conversation.ConversationService.DeleteTopic:input_type -> lobehub.v1.conversation.DeleteTopicRequest
+	35, // 86: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:input_type -> lobehub.v1.conversation.BatchDeleteTopicsRequest
+	37, // 87: lobehub.v1.conversation.ConversationService.DeleteAllTopics:input_type -> lobehub.v1.conversation.DeleteAllTopicsRequest
+	39, // 88: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest
+	41, // 89: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest
+	43, // 90: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest
+	45, // 91: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:input_type -> lobehub.v1.conversation.SoftDeleteTopicsRequest
+	47, // 92: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:input_type -> lobehub.v1.conversation.SoftDeleteAllTopicsRequest
+	49, // 93: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest
+	51, // 94: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest
+	53, // 95: lobehub.v1.conversation.ConversationService.RestoreTopics:input_type -> lobehub.v1.conversation.RestoreTopicsRequest
+	55, // 96: lobehub.v1.conversation.ConversationService.ListTrashedTopics:input_type -> lobehub.v1.conversation.ListTrashedTopicsRequest
+	57, // 97: lobehub.v1.conversation.ConversationService.PurgeTopics:input_type -> lobehub.v1.conversation.PurgeTopicsRequest
+	18, // 98: lobehub.v1.conversation.ConversationService.GetTopicDetail:output_type -> lobehub.v1.conversation.GetTopicDetailResponse
+	22, // 99: lobehub.v1.conversation.ConversationService.GetTopics:output_type -> lobehub.v1.conversation.GetTopicsResponse
+	20, // 100: lobehub.v1.conversation.ConversationService.GetTopicsByIds:output_type -> lobehub.v1.conversation.GetTopicsByIdsResponse
+	24, // 101: lobehub.v1.conversation.ConversationService.CreateTopic:output_type -> lobehub.v1.conversation.CreateTopicResponse
+	26, // 102: lobehub.v1.conversation.ConversationService.BatchCreateTopics:output_type -> lobehub.v1.conversation.BatchCreateTopicsResponse
+	28, // 103: lobehub.v1.conversation.ConversationService.UpdateTopic:output_type -> lobehub.v1.conversation.UpdateTopicResponse
+	30, // 104: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:output_type -> lobehub.v1.conversation.UpdateTopicMetadataResponse
+	32, // 105: lobehub.v1.conversation.ConversationService.MarkTopicRead:output_type -> lobehub.v1.conversation.MarkTopicReadResponse
+	34, // 106: lobehub.v1.conversation.ConversationService.DeleteTopic:output_type -> lobehub.v1.conversation.DeleteTopicResponse
+	36, // 107: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:output_type -> lobehub.v1.conversation.BatchDeleteTopicsResponse
+	38, // 108: lobehub.v1.conversation.ConversationService.DeleteAllTopics:output_type -> lobehub.v1.conversation.DeleteAllTopicsResponse
+	40, // 109: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdResponse
+	42, // 110: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdResponse
+	44, // 111: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdResponse
+	46, // 112: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:output_type -> lobehub.v1.conversation.SoftDeleteTopicsResponse
+	48, // 113: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:output_type -> lobehub.v1.conversation.SoftDeleteAllTopicsResponse
+	50, // 114: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse
+	52, // 115: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse
+	54, // 116: lobehub.v1.conversation.ConversationService.RestoreTopics:output_type -> lobehub.v1.conversation.RestoreTopicsResponse
+	56, // 117: lobehub.v1.conversation.ConversationService.ListTrashedTopics:output_type -> lobehub.v1.conversation.ListTrashedTopicsResponse
+	58, // 118: lobehub.v1.conversation.ConversationService.PurgeTopics:output_type -> lobehub.v1.conversation.PurgeTopicsResponse
+	98, // [98:119] is the sub-list for method output_type
+	77, // [77:98] is the sub-list for method input_type
+	77, // [77:77] is the sub-list for extension type_name
+	77, // [77:77] is the sub-list for extension extendee
+	0,  // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_conversation_conversation_proto_init() }
@@ -41,18 +4186,33 @@ func file_lobehub_v1_conversation_conversation_proto_init() {
 	if File_lobehub_v1_conversation_conversation_proto != nil {
 		return
 	}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[1].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[2].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[3].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[7].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[8].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[10].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[11].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[17].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[35].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[37].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[45].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[47].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_conversation_conversation_proto_rawDesc), len(file_lobehub_v1_conversation_conversation_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   0,
+			NumEnums:      4,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_v1_conversation_conversation_proto_goTypes,
 		DependencyIndexes: file_lobehub_v1_conversation_conversation_proto_depIdxs,
+		EnumInfos:         file_lobehub_v1_conversation_conversation_proto_enumTypes,
+		MessageInfos:      file_lobehub_v1_conversation_conversation_proto_msgTypes,
 	}.Build()
 	File_lobehub_v1_conversation_conversation_proto = out.File
 	file_lobehub_v1_conversation_conversation_proto_goTypes = nil

@@ -3,15 +3,283 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteTopicRequest, DeleteTopicResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicsRequest, GetTopicsResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeTopicsRequest, PurgeTopicsResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse } from "./conversation_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * ConversationService is the top-level ConnectRPC contract for the conversation bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * ConversationService is the top-level ConnectRPC contract for the
+ * conversation bounded context. This revision exposes the Topic surface backed
+ * by the native conversation TopicStore (public.topics); Message, Thread,
+ * TopicShare and other conversation resources are added by later tasks.
+ *
+ * Every RPC derives its actor and workspace scope exclusively from the
+ * verified kernel.ActorContext injected by the edge authn layer. Request
+ * messages never carry a caller user id or workspace id.
  *
  * @generated from service lobehub.v1.conversation.ConversationService
  */
 export const ConversationService = {
   typeName: "lobehub.v1.conversation.ConversationService",
   methods: {
+    /**
+     * Returns one visible live topic by id (baseline topic.getTopicDetail /
+     * TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicDetail
+     */
+    getTopicDetail: {
+      name: "GetTopicDetail",
+      I: GetTopicDetailRequest,
+      O: GetTopicDetailResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists topics visible in caller scope through the baseline TopicModel.query
+     * filters, ordering and pagination (baseline topic.getTopics).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopics
+     */
+    getTopics: {
+      name: "GetTopics",
+      I: GetTopicsRequest,
+      O: GetTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the visible live topics among ids, preserving first-seen input
+     * order and deduplicating ids (TopicStore.FindByIDs native extension).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicsByIds
+     */
+    getTopicsByIds: {
+      name: "GetTopicsByIds",
+      I: GetTopicsByIdsRequest,
+      O: GetTopicsByIdsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one topic in caller scope (baseline topic.createTopic /
+     * TopicModel.create). Session, agent and group references must exist in
+     * caller scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CreateTopic
+     */
+    createTopic: {
+      name: "CreateTopic",
+      I: CreateTopicRequest,
+      O: CreateTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates several topics atomically in input order (TopicStore.BatchCreate;
+     * baseline topic.batchCreateTopics).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchCreateTopics
+     */
+    batchCreateTopics: {
+      name: "BatchCreateTopics",
+      I: BatchCreateTopicsRequest,
+      O: BatchCreateTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update to one visible live topic (baseline
+     * topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+     * nullable patch fields support explicit SQL NULL clearing.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateTopic
+     */
+    updateTopic: {
+      name: "UpdateTopic",
+      I: UpdateTopicRequest,
+      O: UpdateTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Merges a metadata patch into one visible live topic under a row lock
+     * without advancing updated_at (baseline topic.updateTopicMetadata /
+     * TopicModel.updateMetadata).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateTopicMetadata
+     */
+    updateTopicMetadata: {
+      name: "UpdateTopicMetadata",
+      I: UpdateTopicMetadataRequest,
+      O: UpdateTopicMetadataResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Clears an unread topic to active (baseline topic.markTopicRead /
+     * TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+     * topic whose status is no longer unread returns cleared=false.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.MarkTopicRead
+     */
+    markTopicRead: {
+      name: "MarkTopicRead",
+      I: MarkTopicReadRequest,
+      O: MarkTopicReadResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible live topic; foreign keys cascade (baseline
+     * TopicModel.delete). Missing, already-deleted or invisible ids return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteTopic
+     */
+    deleteTopic: {
+      name: "DeleteTopic",
+      I: DeleteTopicRequest,
+      O: DeleteTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes the visible live topics among ids (baseline
+     * TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchDeleteTopics
+     */
+    batchDeleteTopics: {
+      name: "BatchDeleteTopics",
+      I: BatchDeleteTopicsRequest,
+      O: BatchDeleteTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes every live topic created by the caller in caller scope
+     * (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteAllTopics
+     */
+    deleteAllTopics: {
+      name: "DeleteAllTopics",
+      I: DeleteAllTopicsRequest,
+      O: DeleteAllTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes live topics attached to a session (nil matches the
+     * NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId
+     */
+    batchDeleteTopicsBySessionId: {
+      name: "BatchDeleteTopicsBySessionId",
+      I: BatchDeleteTopicsBySessionIdRequest,
+      O: BatchDeleteTopicsBySessionIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes live topics attached to a group (baseline
+     * TopicModel.batchDeleteByGroupId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId
+     */
+    batchDeleteTopicsByGroupId: {
+      name: "BatchDeleteTopicsByGroupId",
+      I: BatchDeleteTopicsByGroupIdRequest,
+      O: BatchDeleteTopicsByGroupIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes live topics attached to an agent (baseline
+     * TopicModel.batchDeleteByAgentId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId
+     */
+    batchDeleteTopicsByAgentId: {
+      name: "BatchDeleteTopicsByAgentId",
+      I: BatchDeleteTopicsByAgentIdRequest,
+      O: BatchDeleteTopicsByAgentIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes (moves to the recycle bin) the visible live topics among ids
+     * and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+     * recycle-bin semantics via TopicModel.softDelete).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SoftDeleteTopics
+     */
+    softDeleteTopics: {
+      name: "SoftDeleteTopics",
+      I: SoftDeleteTopicsRequest,
+      O: SoftDeleteTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes every live topic created by the caller in caller scope
+     * (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics
+     */
+    softDeleteAllTopics: {
+      name: "SoftDeleteAllTopics",
+      I: SoftDeleteAllTopicsRequest,
+      O: SoftDeleteAllTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes live topics attached to a session (baseline
+     * topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId
+     */
+    softDeleteTopicsBySessionId: {
+      name: "SoftDeleteTopicsBySessionId",
+      I: SoftDeleteTopicsBySessionIdRequest,
+      O: SoftDeleteTopicsBySessionIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes live topics attached to a group (baseline
+     * topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId
+     */
+    softDeleteTopicsByGroupId: {
+      name: "SoftDeleteTopicsByGroupId",
+      I: SoftDeleteTopicsByGroupIdRequest,
+      O: SoftDeleteTopicsByGroupIdResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores trashed topics in caller scope (baseline TopicModel.restore /
+     * recycle-bin restore). Only rows with is_deleted = true are touched.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RestoreTopics
+     */
+    restoreTopics: {
+      name: "RestoreTopics",
+      I: RestoreTopicsRequest,
+      O: RestoreTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns trashed topics in caller scope by id, preserving input order and
+     * deduplicating ids (TopicStore.FindTrashedByIDs).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListTrashedTopics
+     */
+    listTrashedTopics: {
+      name: "ListTrashedTopics",
+      I: ListTrashedTopicsRequest,
+      O: ListTrashedTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently deletes trashed topics in caller scope and returns removed ids
+     * (baseline TopicModel.purge). Live rows are never touched.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.PurgeTopics
+     */
+    purgeTopics: {
+      name: "PurgeTopics",
+      I: PurgeTopicsRequest,
+      O: PurgeTopicsResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

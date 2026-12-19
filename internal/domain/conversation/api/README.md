@@ -1,0 +1,183 @@
+# conversation/api — `ConversationService` Topic ConnectRPC handler（L3-32）
+
+本目录把 `proto/lobehub/v1/conversation/conversation.proto` 的 `ConversationService`
+Topic 面（21 个 unary RPC）接到 L3-31 合入的 `store.TopicStore`（真实
+`public.topics`）。本层只做协议适配：生成接口实现、actor→scoped store 构造、请求校验与
+映射、响应映射、Connect 错误码翻译。
+
+## 1. 文件
+
+| 文件 | 职责 |
+| --- | --- |
+| `topic_handler.go` | `TopicHandler`：实现生成的 `ConversationServiceHandler` 接口、`NewTopicHandler(db)`、`Handler`/`Mount`、21 个 Topic RPC、`resolveActor`、按请求构造 scoped `TopicStore` |
+| `mapping.go` | proto ↔ `TopicStore` 映射：`Topic`/`TopicCreateInput`/`TopicUpdateValue`/Query 参数 → store 入参；`TopicRecord` → proto；状态/可见性/排序/批量 scope 枚举、`Struct`/`Value`/`Timestamp`、tri-state nullable patch |
+| `errors.go` | store 错误 → ConnectRPC code；Internal/未知错误固定通用消息，不转发 SQL/绑定值/驱动消息 |
+| `topic_handler_auth_test.go` | 全部 21 RPC：缺失 actor / anonymous → `Unauthenticated`；nil DB → 固定 `Internal "internal error"`；参数/枚举/时间戳/分页 → `InvalidArgument` |
+| `topic_handler_pg_test.go` | 真实 PG：CRUD 全字段往返、批量创建、metadata 合并、MarkRead、硬删、错误映射（client_id/id 冲突、缺失引用、跨用户 NotFound）、列表过滤/排序/分页/openedByAgentIds 三态 |
+| `topic_handler_delete_pg_test.go` | 真实 PG：软删/列出回收站/恢复/purge、空批输入、硬删/批删/全部删、按 session/group/agent 的软删与硬删 own/workspace scope、nil session 分支 |
+| `topic_handler_scope_pg_test.go` | 真实 PG：personal / workspace 隔离、private/public/null/legacy owner 可见性、跨用户/跨 workspace NotFound、share visitor 默认隐藏、`X-User-Id`/`X-Workspace-Id` 伪造头无效 |
+| `topic_test_support_test.go` | h2c/httptest 服务启动、ActorContext 构造、Connect 错误断言、proto fixture helper |
+| `main_test.go` / `fixtures_test.go` | 临时 PG17 库 harness（`lobe_native_conversation_api_<pid>_<token>_main`，测试后 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`）与 SQL fixture |
+
+## 2. Proto / RPC ↔ 基线映射
+
+`proto/lobehub/v1/conversation/conversation.proto` 的 `ConversationService` 从 Layer 0
+空占位扩展为 21 个 Topic unary RPC；生成物 `gen/go`（pb + grpc + connect）、`gen/rust`
+（prost + tonic）、`gen/ts`（pb + connect）全部随任务提交，`make gen && make gen-check`
+零差异。基线依据：只读 `/home/hardy/Workspace/LobeHub/lobehub` 的
+`packages/database/src/models/topic/*`、`apps/server/src/routers/lambda/topic/*`、
+`packages/types/src/topic/topic.ts`、`apps/server/src/services/trash/index.ts`，以及
+`internal/domain/conversation/store/README.md`。
+
+| Proto RPC | 请求 → `TopicStore` | 基线来源 | 行为 / 差异 |
+| --- | --- | --- | --- |
+| `GetTopicDetail` | `id` → `FindByID` | `topic.getTopicDetail` / `TopicModel.findById` / `findOwnTopicById` | 不可见/不存在/已软删 → `NotFound`；返回整行 |
+| `GetTopics` | filters/排序/分页 → `Query` | `topic.getTopics` / `TopicModel.query` | 支持 `openedByTopicId > groupId > agentId > containerId` 分支、`openedByAgentIds` 三态（消息缺失 vs present-empty）、trigger/status/favorite/onlyMine 过滤、`updatedAt`/`status` 排序、total；`pageSize` 上限 100（API 层，匹配基线 zod max(100)） |
+| `GetTopicsByIds` | `ids` → `FindByIDs` | `TopicModel.findByIds`（原生扩展） | 按首次出现顺序去重，缺失/不可见 id 省略 |
+| `CreateTopic` | `TopicCreateInput` → `Create` | `topic.createTopic` / `TopicModel.create` | 服务端生成 `tpc_<12>`（或可选显式 `id`）；session/agent/group 必须位于 actor 作用域；冲突 → `AlreadyExists`，缺失引用 → `NotFound` |
+| `BatchCreateTopics` | `inputs` → `BatchCreate` | `topic.batchCreateTopics` / `TopicModel.batchInsert` | 单事务按输入顺序创建；任一失败整体回滚；比基线 `batchInsert` 写更多列/校验 |
+| `UpdateTopic` | `id` + tri-state `value` → `Update` | `topic.updateTopic` / `TopicModel.update` | 空 patch 也推进 `updated_at`；tri-state 支持显式清 NULL；不可见 → `NotFound` |
+| `UpdateTopicMetadata` | `id` + `metadata` → `UpdateMetadata` | `topic.updateTopicMetadata` / `TopicModel.updateMetadata` | `SELECT … FOR UPDATE` 行锁合并，`onboardingSession` 浅合并，不推进 `updated_at`；不可见 → `NotFound` |
+| `MarkTopicRead` | `id` → `MarkRead`（miss 时 `FindByID` 区分） | `topic.markTopicRead` / `TopicModel.markRead` | 仅 `unread → active` 时 `cleared=true`；可见但非 unread → `cleared=false`；不可见/不存在 → `NotFound` |
+| `DeleteTopic` | `id` → `Delete` | `TopicModel.deleteTopic`（硬删） | 只删可见 live 行（排除 trashed/visitor）；影响 0 → `NotFound`；FK 级联由 PG 执行 |
+| `BatchDeleteTopics` | `ids` → `BatchDelete` | `TopicModel.batchDelete`（硬删） | 只删可见 live 行；越权/缺失/已删跳过，返回影响行数（幂等，不报 NotFound） |
+| `DeleteAllTopics` | — → `DeleteAll` | `TopicModel.deleteAll` | 硬删调用者本人（`mine`）live 行，排除队友/visitor/trashed |
+| `BatchDeleteTopicsBySessionId` | `session_id` + `scope` → `BatchDeleteBySessionID` | `TopicModel.batchDeleteBySessionId` | `session_id` 缺省匹配 `session_id IS NULL`；`scope` 默认/OWN 只删本人，WORKSPACE 扩到可见行 |
+| `BatchDeleteTopicsByGroupId` | `group_id` + `scope` → `BatchDeleteByGroupID` | `TopicModel.batchDeleteByGroupId` | 同上；`group_id` 缺省匹配 `group_id IS NULL` |
+| `BatchDeleteTopicsByAgentId` | `agent_id` + `scope` → `BatchDeleteByAgentID` | `TopicModel.batchDeleteByAgentId` | 仅 `agent_id = $`（无 inbox/legacy/session 分支）；空 agent_id → `InvalidArgument` |
+| `SoftDeleteTopics` | `ids` + `scope` → `SoftDelete` | `topic.removeTopic` / `topic.batchDelete` 回收站语义 → `TopicModel.softDelete` | 写 `deleted_at` + `is_deleted=true` 并返回更新行；只匹配 live 行，已 trashed 不重 stamp；`scope` 默认 OWN（比 store 默认更保守） |
+| `SoftDeleteAllTopics` | — → `SoftDeleteAll` | `topic.removeAllTopics` 模型部分 → `TopicModel.softDeleteAll` | 软删调用者本人 live 行（`mine`），不删队友/visitor |
+| `SoftDeleteTopicsBySessionId` | `session_id` + `scope` → `SoftDeleteBySessionID` | `topic.batchDeleteBySessionId` 回收站语义 → `TopicModel.softDeleteBySessionId` | 同上 scope 语义 |
+| `SoftDeleteTopicsByGroupId` | `group_id` + `scope` → `SoftDeleteByGroupID` | `topic.batchDeleteByGroupId` 回收站语义 → `TopicModel.softDeleteByGroupId` | 同上 scope 语义 |
+| `RestoreTopics` | `ids` → `Restore` | 回收站 restore / `TopicModel.restore` | 只恢复 trashScope 内 `is_deleted IS TRUE` 的行，清 `deleted_at`/`is_deleted` 为 NULL；live 行不动 |
+| `ListTrashedTopics` | `ids` → `FindTrashedByIDs` | 回收站 find → `TopicModel.findTrashedByIds`（原生扩展） | 按输入顺序去重，仅返回 trashScope 内已软删行 |
+| `PurgeTopics` | `ids` → `Purge` | 回收站 purge / `TopicModel.purge` | 仅硬删 trashScope 内 `is_deleted IS TRUE` 的行并返回被删 id；live 行不动，FK 级联 |
+
+`Topic` 消息覆盖 `TopicStore.TopicRecord` 全列：可空列用 proto3 `optional` 保留 SQL NULL
+（`favorite`/`status`/`visibility`/`is_deleted` 的三值也随之保留）；`metadata`/`cost`/
+`usage` 映射为 `google.protobuf.Struct`（`nil` = SQL NULL 或非对象 JSON；非 nil 空 map =
+present 空对象）；`editor_data` 映射为 `google.protobuf.Value`。
+
+枚举：`TopicStatus` 对应基线 `TOPIC_STATUSES` 8 个值；`TopicVisibility` 对应
+`private`/`public`，另含只读 legacy 值 `owner`（读取映射、写入拒绝）；`TopicQuerySortBy`
+对应 `updatedAt`/`status`（`UNSPECIFIED` 默认 `updatedAt`）；`TopicBulkScope` 对应基线
+`own`/`workspace`（`UNSPECIFIED`/`OWN` → `restrict_to_creator=true`，`WORKSPACE` →
+`false`）。`TopicCreateInput` 不接受 `sender_id`（server-owned share visitor 标记），
+`created_at`/`updated_at`/`accessed_at`/`deleted_at`/`is_deleted`/`user_id`/`workspace_id`
+不可由请求写入；`UpdateTopic` 覆盖 `TopicStore.TopicUpdate` 的可写列（tri-state wrapper
+`NullableString`/`NullableBool`/`NullableInt64`/`NullableDouble`/`NullableTimestamp`/
+`NullableStruct`/`NullableValue`/`NullableTopicStatus`/`NullableTopicVisibility`）。
+
+## 3. Actor 来源、scope 与挂载
+
+- `kernel.WithActorContext(ctx, actor)` 由认证层注入；每个 RPC 先 `resolveActor(ctx)`：
+  缺失 actor、anonymous、无 UserID 或非法 principal → `CodeUnauthenticated`（不触达
+  store）。
+- **请求体不包含 caller user id 或 workspace id**。每请求按 actor 构造
+  `TopicStoreOptions{UserID: actor.UserID(), WorkspaceID: actor.WorkspaceID()}`：
+  actor 无 workspace 时 personal 模式（`user_id=caller AND workspace_id IS NULL`）；
+  actor 带 workspace 时 workspace 模式（`workspace_id=ws` + visibility/creator 过滤）。
+  `IncludeShareVisitor` 不暴露，始终 false。
+- 实测 `X-User-Id` / `X-Workspace-Id` 请求头对 handler 无影响；跨用户/跨 workspace
+  访问统一 `NotFound` 或空结果，不泄露存在性。
+- 挂载方式（edge 路由后续接入）：
+
+```go
+mux := http.NewServeMux()
+api.NewTopicHandler(db).Mount(mux) // 挂载 /lobehub.v1.conversation.ConversationService/*
+```
+
+## 4. 错误码映射
+
+| store 错误 | ConnectRPC code | 消息 |
+| --- | --- | --- |
+| `ErrClientIDConflict` | `AlreadyExists` | `topic client id already exists for user` |
+| `ErrTopicIDConflict` | `AlreadyExists` | `topic id already exists` |
+| `ErrConflict` | `AlreadyExists` | `topic already exists` |
+| `ErrReferenceViolation` | `NotFound` | `referenced record not found` |
+| `ErrInvalidInput` | `InvalidArgument` | `invalid topic input` |
+| `context.Canceled` / `context.DeadlineExceeded` | `Canceled` / `DeadlineExceeded` | 固定文案 |
+| `ErrNilDB`、`ErrDatabase`、未知/non-store 错误 | `Internal` | 固定 `"internal error"` |
+
+handler 自身校验错误（缺 id/input/title/metadata/agent_id、负分页、pageSize>100、未知
+枚举、非法时间戳）使用安全固定文案 `InvalidArgument`；`connect.NewError` 只包装
+`errors.New(message)`，不附加 store `Error.Cause()` 或 metadata details，不泄露 SQL/
+绑定值/驱动消息。单资源 RPC（`GetTopicDetail`/`UpdateTopic`/`UpdateTopicMetadata`/
+`MarkTopicRead`/`DeleteTopic`）不可见或不存在统一 `NotFound`；批量/清理 RPC 保持 store
+幂等计数/空结果语义（`GetTopicsByIds` 省略不可见 id，`SoftDeleteTopics`/`RestoreTopics`/
+`PurgeTopics` 返回实际影响行）。
+
+## 5. 真实 PG 测试与门禁
+
+真实 PG17 临时库 harness 在 `TestMain` 创建 `lobe_native_conversation_api_<pid>_<token>_main`，
+执行 Goose 全量迁移，测试后 `DROP DATABASE ... WITH (FORCE)` 并检查同 prefix 无残留，不触碰
+`lobechat_test_hl`；遇到 `SQLSTATE 53200` 用 `-p 1` 串行复跑。
+
+覆盖矩阵：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestTopicHandlerUnauthenticatedAndAnonymous`、`TestTopicHandlerNilDBReturnsGenericInternal`、`TestTopicHandlerInvalidArguments` | 全部 21 RPC 的缺失 actor/anonymous、nil DB → 固定 Internal、参数/枚举/时间戳/分页 → InvalidArgument 且消息不泄露 SQL |
+| `TestTopicHandlerCRUDRoundTrip` | 全字段创建（含 project/uuid、JSONB、时间戳）、默认值、GetTopicDetail、GetTopicsByIds 顺序去重、全字段更新与显式清 NULL、UpdateTopicMetadata 合并且不推进 updated_at、BatchCreateTopics、MarkRead unread→active/重复 no-op、硬删、client_id/id 冲突 AlreadyExists、缺失 session/agent/group 引用 NotFound、跨用户 Update/Metadata/MarkRead/Delete/Get NotFound |
+| `TestTopicHandlerGetTopicsFiltersSortPagination` | containerless/session/group/agent/inbox+legacy 分支、openedByTopicId（含 detached 排除）、openedByAgentIds 缺失/空/列表三态、trigger/status/excludeStatuses/favorite 过滤、updatedAt/status 排序、分页/越界/pageSize=0 默认、total |
+| `TestTopicHandlerSoftDeleteRestorePurge` | 软删两列同步、列表/读取/更新隐藏、重复软删不重 stamp、ListTrashedTopics 顺序去重、Restore 清 NULL、live 行 no-op、Purge 仅删 trashed、SoftDeleteAll + Restore |
+| `TestTopicHandlerHardDeleteAndBatchDelete` | DeleteTopic、BatchDeleteTopics、DeleteAllTopics、空批输入 no-op |
+| `TestTopicHandlerSweepsByParentAndScope` | 按 session/group/agent 的软删与硬删、`scope` 默认 OWN 与显式 WORKSPACE 差异、nil session 分支、workspace 下 SoftDeleteAll/DeleteAll 仅本人 |
+| `TestTopicHandlerScopeIsolationPersonalWorkspace` | personal/workspace 互不可见、private/public/null/legacy owner 可见性、跨用户/跨 workspace Update/Delete/MarkRead/SoftDelete/BatchDelete、share visitor 默认隐藏、伪造 header 无效 |
+
+门禁命令（交付前全部通过；`SQLSTATE 53200` 时串行 `-p 1`）：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/conversation/...
+go vet ./internal/domain/conversation/...
+golangci-lint run ./internal/domain/conversation/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```
+
+## 6. 差异与缺口（不在 L3-32 范围）
+
+- **其它 conversation 资源**：`conversation.proto` 当前只承载 Topic；Message / Thread /
+  TopicShare / TopicDocument / TopicGoal / TopicComment / TopicAnalysis 等 base 表与
+  RPC 未实现，后续任务接入。
+- **基线 TopicService 未暴露的 RPC**：契约盘点中的 `BatchMoveTopics`、`CloneTopic`、
+  `ForkTopic`、`BranchTopicAtMessage`、`CountTopics`、`HasTopicFiles`、`HasTopics`、
+  `ImportTopic`、`ImportHeteroSessions`、`GetHeteroSessionImportStatus`、`GetMaxTaskDuration`、
+  `SearchTopics`、`QueryTopics`、`RecentTopics`、`RankTopics`、`SettleRunningOperation`、
+  `UpdateTopicModel`、`CancelRateLimitContinuation`、share 相关（`EnableSharing`/
+  `DisableSharing`/`GetShareInfo`/`UpdateShareVisibility`）、worktree 相关 RPC 与
+  `GetTopicContext`/`GetTopicTranscript`：对应 store 能力尚未实现（见
+  `store/README.md` §4），本层不发明字段/RPC。
+- **回收站编排缺口**：软删只写 `topics` 行，不写 `trash_items` 注册表、不执行
+  `TrashService` 的 cascade 注册/`removeFiles`/worktree 清理/inbound webhook 清理/purge
+  时间预算与 restore 冲突重试；`RestoreTopics`/`PurgeTopics` 直接按 `trashScope` 操作
+  `topics` 行。`SoftDeleteByAgentID` 的 inbox/legacy 分支与 `SoftDeleteByParents`、
+  `BatchDeleteIncludingTrashed` store 未实现，因此无对应 RPC。
+- **权限层缺口**：handler 不校验 workspace 成员资格/RBAC/角色；`TopicBulkScope=WORKSPACE`
+  依赖上层 owner-role guard（基线 `shouldRestrictBulkDeleteToCreator` /
+  `assertWorkspaceRowManageable`），当前无该角色数据时显式传入即可扩大范围，默认 OWN 为安全
+  保守值。workspace 行删除/更新对队友 public 行的 `ownership` 语义沿用 store/基线模型层，
+  路由层角色限制未复制。share visitor 永远排除，无 `IncludeShareVisitor` opt-in。
+- **写入差异**：`CreateTopic`/`UpdateTopic` 直接接受 store 支撑的字段，不执行基线
+  `resolveContextWithAgentId` 的 agent/session 双向解析、`assertCanUseConversationTargets`/
+  `assertCreatorMessageTargets`/`assertCreatorTopicTargets`、messages 重挂到 topic、
+  `projectWorkingDirectoryId` 解析（只按 FK 存 uuid）、`projectId` 可见性检查、
+  `joinTopicAgentsToProjects` 关联写入；session/agent/group 仅做 store 最小作用域存在校验
+  （缺失/越域 → `NotFound`），`project_id`/`project_working_directory_id` 仅依赖 FK。
+  `sender_id`、`user_id`、`workspace_id`、时间戳、软删列不可写。
+- **元数据副作用缺口**：`UpdateTopic` 不复制基线 model/provider 变化清 `reasoningConfig`、
+  `status='running'` 写 `runStartedAt`、保留 `ownedWorktrees`/`lastSettledOperationId`、
+  丢弃 `conversationMode`；`UpdateTopicMetadata` 只做通用 key 合并 + `onboardingSession`
+  浅合并，不支持 `onlyIf`/`status:'running'` 选项或 ownedWorktree claim 迁移。
+- **列表差异**：排序/过滤沿用 `TopicStore.Query`：activity 用 `topics.updated_at`（不取
+  最新 message.updated_at），无 `agent_operations` live marker rank 提升，无 `withDetails`
+  （firstUserMessage/messageCount/description/cost/tokenUsage），无 keyword/BM25/rank/recent
+  查询，`openedByTopicId` 不做父 topic 可读性/子 agent 可读性过滤（基线 router 的
+  `assertCanViewTopicTargets`/`viewableAgentIds` 未复制）；返回整行而非 slim projection；
+  `id ASC` tie-breaker 与 `Favorite`/`Statuses` 正向过滤为原生扩展；PageSize 上限 100
+  仅在 API 层强制（store 允许更大）。
+- **枚举严格映射**：读取到库中不在 `TopicStatus`/`TopicVisibility` 已知集合内的值时响应映射
+  失败 → 通用 `Internal`；写入枚举由 handler 与 store 双重校验。
+- **未挂载 edge**：尚未在 edge Connect mux/AuthN 链路上挂载本服务，也未接入 API key scope/
+  限流/tracing 中间件。

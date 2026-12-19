@@ -6,8 +6,11 @@ package conversationv1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
+	context "context"
+	errors "errors"
+	conversation "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,9 +25,152 @@ const (
 	ConversationServiceName = "lobehub.v1.conversation.ConversationService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// ConversationServiceGetTopicDetailProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicDetail RPC.
+	ConversationServiceGetTopicDetailProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicDetail"
+	// ConversationServiceGetTopicsProcedure is the fully-qualified name of the ConversationService's
+	// GetTopics RPC.
+	ConversationServiceGetTopicsProcedure = "/lobehub.v1.conversation.ConversationService/GetTopics"
+	// ConversationServiceGetTopicsByIdsProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicsByIds RPC.
+	ConversationServiceGetTopicsByIdsProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicsByIds"
+	// ConversationServiceCreateTopicProcedure is the fully-qualified name of the ConversationService's
+	// CreateTopic RPC.
+	ConversationServiceCreateTopicProcedure = "/lobehub.v1.conversation.ConversationService/CreateTopic"
+	// ConversationServiceBatchCreateTopicsProcedure is the fully-qualified name of the
+	// ConversationService's BatchCreateTopics RPC.
+	ConversationServiceBatchCreateTopicsProcedure = "/lobehub.v1.conversation.ConversationService/BatchCreateTopics"
+	// ConversationServiceUpdateTopicProcedure is the fully-qualified name of the ConversationService's
+	// UpdateTopic RPC.
+	ConversationServiceUpdateTopicProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTopic"
+	// ConversationServiceUpdateTopicMetadataProcedure is the fully-qualified name of the
+	// ConversationService's UpdateTopicMetadata RPC.
+	ConversationServiceUpdateTopicMetadataProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTopicMetadata"
+	// ConversationServiceMarkTopicReadProcedure is the fully-qualified name of the
+	// ConversationService's MarkTopicRead RPC.
+	ConversationServiceMarkTopicReadProcedure = "/lobehub.v1.conversation.ConversationService/MarkTopicRead"
+	// ConversationServiceDeleteTopicProcedure is the fully-qualified name of the ConversationService's
+	// DeleteTopic RPC.
+	ConversationServiceDeleteTopicProcedure = "/lobehub.v1.conversation.ConversationService/DeleteTopic"
+	// ConversationServiceBatchDeleteTopicsProcedure is the fully-qualified name of the
+	// ConversationService's BatchDeleteTopics RPC.
+	ConversationServiceBatchDeleteTopicsProcedure = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopics"
+	// ConversationServiceDeleteAllTopicsProcedure is the fully-qualified name of the
+	// ConversationService's DeleteAllTopics RPC.
+	ConversationServiceDeleteAllTopicsProcedure = "/lobehub.v1.conversation.ConversationService/DeleteAllTopics"
+	// ConversationServiceBatchDeleteTopicsBySessionIdProcedure is the fully-qualified name of the
+	// ConversationService's BatchDeleteTopicsBySessionId RPC.
+	ConversationServiceBatchDeleteTopicsBySessionIdProcedure = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsBySessionId"
+	// ConversationServiceBatchDeleteTopicsByGroupIdProcedure is the fully-qualified name of the
+	// ConversationService's BatchDeleteTopicsByGroupId RPC.
+	ConversationServiceBatchDeleteTopicsByGroupIdProcedure = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsByGroupId"
+	// ConversationServiceBatchDeleteTopicsByAgentIdProcedure is the fully-qualified name of the
+	// ConversationService's BatchDeleteTopicsByAgentId RPC.
+	ConversationServiceBatchDeleteTopicsByAgentIdProcedure = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsByAgentId"
+	// ConversationServiceSoftDeleteTopicsProcedure is the fully-qualified name of the
+	// ConversationService's SoftDeleteTopics RPC.
+	ConversationServiceSoftDeleteTopicsProcedure = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopics"
+	// ConversationServiceSoftDeleteAllTopicsProcedure is the fully-qualified name of the
+	// ConversationService's SoftDeleteAllTopics RPC.
+	ConversationServiceSoftDeleteAllTopicsProcedure = "/lobehub.v1.conversation.ConversationService/SoftDeleteAllTopics"
+	// ConversationServiceSoftDeleteTopicsBySessionIdProcedure is the fully-qualified name of the
+	// ConversationService's SoftDeleteTopicsBySessionId RPC.
+	ConversationServiceSoftDeleteTopicsBySessionIdProcedure = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopicsBySessionId"
+	// ConversationServiceSoftDeleteTopicsByGroupIdProcedure is the fully-qualified name of the
+	// ConversationService's SoftDeleteTopicsByGroupId RPC.
+	ConversationServiceSoftDeleteTopicsByGroupIdProcedure = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopicsByGroupId"
+	// ConversationServiceRestoreTopicsProcedure is the fully-qualified name of the
+	// ConversationService's RestoreTopics RPC.
+	ConversationServiceRestoreTopicsProcedure = "/lobehub.v1.conversation.ConversationService/RestoreTopics"
+	// ConversationServiceListTrashedTopicsProcedure is the fully-qualified name of the
+	// ConversationService's ListTrashedTopics RPC.
+	ConversationServiceListTrashedTopicsProcedure = "/lobehub.v1.conversation.ConversationService/ListTrashedTopics"
+	// ConversationServicePurgeTopicsProcedure is the fully-qualified name of the ConversationService's
+	// PurgeTopics RPC.
+	ConversationServicePurgeTopicsProcedure = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+)
+
 // ConversationServiceClient is a client for the lobehub.v1.conversation.ConversationService
 // service.
 type ConversationServiceClient interface {
+	// Returns one visible live topic by id (baseline topic.getTopicDetail /
+	// TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetTopicDetail(context.Context, *connect.Request[conversation.GetTopicDetailRequest]) (*connect.Response[conversation.GetTopicDetailResponse], error)
+	// Lists topics visible in caller scope through the baseline TopicModel.query
+	// filters, ordering and pagination (baseline topic.getTopics).
+	GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error)
+	// Returns the visible live topics among ids, preserving first-seen input
+	// order and deduplicating ids (TopicStore.FindByIDs native extension).
+	GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error)
+	// Creates one topic in caller scope (baseline topic.createTopic /
+	// TopicModel.create). Session, agent and group references must exist in
+	// caller scope.
+	CreateTopic(context.Context, *connect.Request[conversation.CreateTopicRequest]) (*connect.Response[conversation.CreateTopicResponse], error)
+	// Creates several topics atomically in input order (TopicStore.BatchCreate;
+	// baseline topic.batchCreateTopics).
+	BatchCreateTopics(context.Context, *connect.Request[conversation.BatchCreateTopicsRequest]) (*connect.Response[conversation.BatchCreateTopicsResponse], error)
+	// Applies a partial update to one visible live topic (baseline
+	// topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+	// nullable patch fields support explicit SQL NULL clearing.
+	UpdateTopic(context.Context, *connect.Request[conversation.UpdateTopicRequest]) (*connect.Response[conversation.UpdateTopicResponse], error)
+	// Merges a metadata patch into one visible live topic under a row lock
+	// without advancing updated_at (baseline topic.updateTopicMetadata /
+	// TopicModel.updateMetadata).
+	UpdateTopicMetadata(context.Context, *connect.Request[conversation.UpdateTopicMetadataRequest]) (*connect.Response[conversation.UpdateTopicMetadataResponse], error)
+	// Clears an unread topic to active (baseline topic.markTopicRead /
+	// TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+	// topic whose status is no longer unread returns cleared=false.
+	MarkTopicRead(context.Context, *connect.Request[conversation.MarkTopicReadRequest]) (*connect.Response[conversation.MarkTopicReadResponse], error)
+	// Hard-deletes one visible live topic; foreign keys cascade (baseline
+	// TopicModel.delete). Missing, already-deleted or invisible ids return
+	// NotFound.
+	DeleteTopic(context.Context, *connect.Request[conversation.DeleteTopicRequest]) (*connect.Response[conversation.DeleteTopicResponse], error)
+	// Hard-deletes the visible live topics among ids (baseline
+	// TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+	BatchDeleteTopics(context.Context, *connect.Request[conversation.BatchDeleteTopicsRequest]) (*connect.Response[conversation.BatchDeleteTopicsResponse], error)
+	// Hard-deletes every live topic created by the caller in caller scope
+	// (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+	DeleteAllTopics(context.Context, *connect.Request[conversation.DeleteAllTopicsRequest]) (*connect.Response[conversation.DeleteAllTopicsResponse], error)
+	// Hard-deletes live topics attached to a session (nil matches the
+	// NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+	BatchDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.BatchDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsBySessionIdResponse], error)
+	// Hard-deletes live topics attached to a group (baseline
+	// TopicModel.batchDeleteByGroupId).
+	BatchDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByGroupIdResponse], error)
+	// Hard-deletes live topics attached to an agent (baseline
+	// TopicModel.batchDeleteByAgentId).
+	BatchDeleteTopicsByAgentId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByAgentIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByAgentIdResponse], error)
+	// Soft-deletes (moves to the recycle bin) the visible live topics among ids
+	// and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+	// recycle-bin semantics via TopicModel.softDelete).
+	SoftDeleteTopics(context.Context, *connect.Request[conversation.SoftDeleteTopicsRequest]) (*connect.Response[conversation.SoftDeleteTopicsResponse], error)
+	// Soft-deletes every live topic created by the caller in caller scope
+	// (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+	SoftDeleteAllTopics(context.Context, *connect.Request[conversation.SoftDeleteAllTopicsRequest]) (*connect.Response[conversation.SoftDeleteAllTopicsResponse], error)
+	// Soft-deletes live topics attached to a session (baseline
+	// topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+	SoftDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.SoftDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsBySessionIdResponse], error)
+	// Soft-deletes live topics attached to a group (baseline
+	// topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+	SoftDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.SoftDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsByGroupIdResponse], error)
+	// Restores trashed topics in caller scope (baseline TopicModel.restore /
+	// recycle-bin restore). Only rows with is_deleted = true are touched.
+	RestoreTopics(context.Context, *connect.Request[conversation.RestoreTopicsRequest]) (*connect.Response[conversation.RestoreTopicsResponse], error)
+	// Returns trashed topics in caller scope by id, preserving input order and
+	// deduplicating ids (TopicStore.FindTrashedByIDs).
+	ListTrashedTopics(context.Context, *connect.Request[conversation.ListTrashedTopicsRequest]) (*connect.Response[conversation.ListTrashedTopicsResponse], error)
+	// Permanently deletes trashed topics in caller scope and returns removed ids
+	// (baseline TopicModel.purge). Live rows are never touched.
+	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
 }
 
 // NewConversationServiceClient constructs a client for the
@@ -36,16 +182,346 @@ type ConversationServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ConversationServiceClient {
-	return &conversationServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	conversationServiceMethods := conversation.File_lobehub_v1_conversation_conversation_proto.Services().ByName("ConversationService").Methods()
+	return &conversationServiceClient{
+		getTopicDetail: connect.NewClient[conversation.GetTopicDetailRequest, conversation.GetTopicDetailResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicDetailProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicDetail")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopics: connect.NewClient[conversation.GetTopicsRequest, conversation.GetTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicsByIds: connect.NewClient[conversation.GetTopicsByIdsRequest, conversation.GetTopicsByIdsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicsByIdsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicsByIds")),
+			connect.WithClientOptions(opts...),
+		),
+		createTopic: connect.NewClient[conversation.CreateTopicRequest, conversation.CreateTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceCreateTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CreateTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		batchCreateTopics: connect.NewClient[conversation.BatchCreateTopicsRequest, conversation.BatchCreateTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchCreateTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchCreateTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTopic: connect.NewClient[conversation.UpdateTopicRequest, conversation.UpdateTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTopicMetadata: connect.NewClient[conversation.UpdateTopicMetadataRequest, conversation.UpdateTopicMetadataResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTopicMetadataProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicMetadata")),
+			connect.WithClientOptions(opts...),
+		),
+		markTopicRead: connect.NewClient[conversation.MarkTopicReadRequest, conversation.MarkTopicReadResponse](
+			httpClient,
+			baseURL+ConversationServiceMarkTopicReadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("MarkTopicRead")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTopic: connect.NewClient[conversation.DeleteTopicRequest, conversation.DeleteTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteTopics: connect.NewClient[conversation.BatchDeleteTopicsRequest, conversation.BatchDeleteTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchDeleteTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllTopics: connect.NewClient[conversation.DeleteAllTopicsRequest, conversation.DeleteAllTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteAllTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteAllTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteTopicsBySessionId: connect.NewClient[conversation.BatchDeleteTopicsBySessionIdRequest, conversation.BatchDeleteTopicsBySessionIdResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchDeleteTopicsBySessionIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsBySessionId")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteTopicsByGroupId: connect.NewClient[conversation.BatchDeleteTopicsByGroupIdRequest, conversation.BatchDeleteTopicsByGroupIdResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchDeleteTopicsByGroupIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsByGroupId")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteTopicsByAgentId: connect.NewClient[conversation.BatchDeleteTopicsByAgentIdRequest, conversation.BatchDeleteTopicsByAgentIdResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchDeleteTopicsByAgentIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsByAgentId")),
+			connect.WithClientOptions(opts...),
+		),
+		softDeleteTopics: connect.NewClient[conversation.SoftDeleteTopicsRequest, conversation.SoftDeleteTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceSoftDeleteTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		softDeleteAllTopics: connect.NewClient[conversation.SoftDeleteAllTopicsRequest, conversation.SoftDeleteAllTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceSoftDeleteAllTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteAllTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		softDeleteTopicsBySessionId: connect.NewClient[conversation.SoftDeleteTopicsBySessionIdRequest, conversation.SoftDeleteTopicsBySessionIdResponse](
+			httpClient,
+			baseURL+ConversationServiceSoftDeleteTopicsBySessionIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopicsBySessionId")),
+			connect.WithClientOptions(opts...),
+		),
+		softDeleteTopicsByGroupId: connect.NewClient[conversation.SoftDeleteTopicsByGroupIdRequest, conversation.SoftDeleteTopicsByGroupIdResponse](
+			httpClient,
+			baseURL+ConversationServiceSoftDeleteTopicsByGroupIdProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopicsByGroupId")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreTopics: connect.NewClient[conversation.RestoreTopicsRequest, conversation.RestoreTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceRestoreTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RestoreTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		listTrashedTopics: connect.NewClient[conversation.ListTrashedTopicsRequest, conversation.ListTrashedTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceListTrashedTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ListTrashedTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeTopics: connect.NewClient[conversation.PurgeTopicsRequest, conversation.PurgeTopicsResponse](
+			httpClient,
+			baseURL+ConversationServicePurgeTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // conversationServiceClient implements ConversationServiceClient.
 type conversationServiceClient struct {
+	getTopicDetail               *connect.Client[conversation.GetTopicDetailRequest, conversation.GetTopicDetailResponse]
+	getTopics                    *connect.Client[conversation.GetTopicsRequest, conversation.GetTopicsResponse]
+	getTopicsByIds               *connect.Client[conversation.GetTopicsByIdsRequest, conversation.GetTopicsByIdsResponse]
+	createTopic                  *connect.Client[conversation.CreateTopicRequest, conversation.CreateTopicResponse]
+	batchCreateTopics            *connect.Client[conversation.BatchCreateTopicsRequest, conversation.BatchCreateTopicsResponse]
+	updateTopic                  *connect.Client[conversation.UpdateTopicRequest, conversation.UpdateTopicResponse]
+	updateTopicMetadata          *connect.Client[conversation.UpdateTopicMetadataRequest, conversation.UpdateTopicMetadataResponse]
+	markTopicRead                *connect.Client[conversation.MarkTopicReadRequest, conversation.MarkTopicReadResponse]
+	deleteTopic                  *connect.Client[conversation.DeleteTopicRequest, conversation.DeleteTopicResponse]
+	batchDeleteTopics            *connect.Client[conversation.BatchDeleteTopicsRequest, conversation.BatchDeleteTopicsResponse]
+	deleteAllTopics              *connect.Client[conversation.DeleteAllTopicsRequest, conversation.DeleteAllTopicsResponse]
+	batchDeleteTopicsBySessionId *connect.Client[conversation.BatchDeleteTopicsBySessionIdRequest, conversation.BatchDeleteTopicsBySessionIdResponse]
+	batchDeleteTopicsByGroupId   *connect.Client[conversation.BatchDeleteTopicsByGroupIdRequest, conversation.BatchDeleteTopicsByGroupIdResponse]
+	batchDeleteTopicsByAgentId   *connect.Client[conversation.BatchDeleteTopicsByAgentIdRequest, conversation.BatchDeleteTopicsByAgentIdResponse]
+	softDeleteTopics             *connect.Client[conversation.SoftDeleteTopicsRequest, conversation.SoftDeleteTopicsResponse]
+	softDeleteAllTopics          *connect.Client[conversation.SoftDeleteAllTopicsRequest, conversation.SoftDeleteAllTopicsResponse]
+	softDeleteTopicsBySessionId  *connect.Client[conversation.SoftDeleteTopicsBySessionIdRequest, conversation.SoftDeleteTopicsBySessionIdResponse]
+	softDeleteTopicsByGroupId    *connect.Client[conversation.SoftDeleteTopicsByGroupIdRequest, conversation.SoftDeleteTopicsByGroupIdResponse]
+	restoreTopics                *connect.Client[conversation.RestoreTopicsRequest, conversation.RestoreTopicsResponse]
+	listTrashedTopics            *connect.Client[conversation.ListTrashedTopicsRequest, conversation.ListTrashedTopicsResponse]
+	purgeTopics                  *connect.Client[conversation.PurgeTopicsRequest, conversation.PurgeTopicsResponse]
+}
+
+// GetTopicDetail calls lobehub.v1.conversation.ConversationService.GetTopicDetail.
+func (c *conversationServiceClient) GetTopicDetail(ctx context.Context, req *connect.Request[conversation.GetTopicDetailRequest]) (*connect.Response[conversation.GetTopicDetailResponse], error) {
+	return c.getTopicDetail.CallUnary(ctx, req)
+}
+
+// GetTopics calls lobehub.v1.conversation.ConversationService.GetTopics.
+func (c *conversationServiceClient) GetTopics(ctx context.Context, req *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error) {
+	return c.getTopics.CallUnary(ctx, req)
+}
+
+// GetTopicsByIds calls lobehub.v1.conversation.ConversationService.GetTopicsByIds.
+func (c *conversationServiceClient) GetTopicsByIds(ctx context.Context, req *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error) {
+	return c.getTopicsByIds.CallUnary(ctx, req)
+}
+
+// CreateTopic calls lobehub.v1.conversation.ConversationService.CreateTopic.
+func (c *conversationServiceClient) CreateTopic(ctx context.Context, req *connect.Request[conversation.CreateTopicRequest]) (*connect.Response[conversation.CreateTopicResponse], error) {
+	return c.createTopic.CallUnary(ctx, req)
+}
+
+// BatchCreateTopics calls lobehub.v1.conversation.ConversationService.BatchCreateTopics.
+func (c *conversationServiceClient) BatchCreateTopics(ctx context.Context, req *connect.Request[conversation.BatchCreateTopicsRequest]) (*connect.Response[conversation.BatchCreateTopicsResponse], error) {
+	return c.batchCreateTopics.CallUnary(ctx, req)
+}
+
+// UpdateTopic calls lobehub.v1.conversation.ConversationService.UpdateTopic.
+func (c *conversationServiceClient) UpdateTopic(ctx context.Context, req *connect.Request[conversation.UpdateTopicRequest]) (*connect.Response[conversation.UpdateTopicResponse], error) {
+	return c.updateTopic.CallUnary(ctx, req)
+}
+
+// UpdateTopicMetadata calls lobehub.v1.conversation.ConversationService.UpdateTopicMetadata.
+func (c *conversationServiceClient) UpdateTopicMetadata(ctx context.Context, req *connect.Request[conversation.UpdateTopicMetadataRequest]) (*connect.Response[conversation.UpdateTopicMetadataResponse], error) {
+	return c.updateTopicMetadata.CallUnary(ctx, req)
+}
+
+// MarkTopicRead calls lobehub.v1.conversation.ConversationService.MarkTopicRead.
+func (c *conversationServiceClient) MarkTopicRead(ctx context.Context, req *connect.Request[conversation.MarkTopicReadRequest]) (*connect.Response[conversation.MarkTopicReadResponse], error) {
+	return c.markTopicRead.CallUnary(ctx, req)
+}
+
+// DeleteTopic calls lobehub.v1.conversation.ConversationService.DeleteTopic.
+func (c *conversationServiceClient) DeleteTopic(ctx context.Context, req *connect.Request[conversation.DeleteTopicRequest]) (*connect.Response[conversation.DeleteTopicResponse], error) {
+	return c.deleteTopic.CallUnary(ctx, req)
+}
+
+// BatchDeleteTopics calls lobehub.v1.conversation.ConversationService.BatchDeleteTopics.
+func (c *conversationServiceClient) BatchDeleteTopics(ctx context.Context, req *connect.Request[conversation.BatchDeleteTopicsRequest]) (*connect.Response[conversation.BatchDeleteTopicsResponse], error) {
+	return c.batchDeleteTopics.CallUnary(ctx, req)
+}
+
+// DeleteAllTopics calls lobehub.v1.conversation.ConversationService.DeleteAllTopics.
+func (c *conversationServiceClient) DeleteAllTopics(ctx context.Context, req *connect.Request[conversation.DeleteAllTopicsRequest]) (*connect.Response[conversation.DeleteAllTopicsResponse], error) {
+	return c.deleteAllTopics.CallUnary(ctx, req)
+}
+
+// BatchDeleteTopicsBySessionId calls
+// lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId.
+func (c *conversationServiceClient) BatchDeleteTopicsBySessionId(ctx context.Context, req *connect.Request[conversation.BatchDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsBySessionIdResponse], error) {
+	return c.batchDeleteTopicsBySessionId.CallUnary(ctx, req)
+}
+
+// BatchDeleteTopicsByGroupId calls
+// lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId.
+func (c *conversationServiceClient) BatchDeleteTopicsByGroupId(ctx context.Context, req *connect.Request[conversation.BatchDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByGroupIdResponse], error) {
+	return c.batchDeleteTopicsByGroupId.CallUnary(ctx, req)
+}
+
+// BatchDeleteTopicsByAgentId calls
+// lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId.
+func (c *conversationServiceClient) BatchDeleteTopicsByAgentId(ctx context.Context, req *connect.Request[conversation.BatchDeleteTopicsByAgentIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByAgentIdResponse], error) {
+	return c.batchDeleteTopicsByAgentId.CallUnary(ctx, req)
+}
+
+// SoftDeleteTopics calls lobehub.v1.conversation.ConversationService.SoftDeleteTopics.
+func (c *conversationServiceClient) SoftDeleteTopics(ctx context.Context, req *connect.Request[conversation.SoftDeleteTopicsRequest]) (*connect.Response[conversation.SoftDeleteTopicsResponse], error) {
+	return c.softDeleteTopics.CallUnary(ctx, req)
+}
+
+// SoftDeleteAllTopics calls lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics.
+func (c *conversationServiceClient) SoftDeleteAllTopics(ctx context.Context, req *connect.Request[conversation.SoftDeleteAllTopicsRequest]) (*connect.Response[conversation.SoftDeleteAllTopicsResponse], error) {
+	return c.softDeleteAllTopics.CallUnary(ctx, req)
+}
+
+// SoftDeleteTopicsBySessionId calls
+// lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId.
+func (c *conversationServiceClient) SoftDeleteTopicsBySessionId(ctx context.Context, req *connect.Request[conversation.SoftDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsBySessionIdResponse], error) {
+	return c.softDeleteTopicsBySessionId.CallUnary(ctx, req)
+}
+
+// SoftDeleteTopicsByGroupId calls
+// lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId.
+func (c *conversationServiceClient) SoftDeleteTopicsByGroupId(ctx context.Context, req *connect.Request[conversation.SoftDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsByGroupIdResponse], error) {
+	return c.softDeleteTopicsByGroupId.CallUnary(ctx, req)
+}
+
+// RestoreTopics calls lobehub.v1.conversation.ConversationService.RestoreTopics.
+func (c *conversationServiceClient) RestoreTopics(ctx context.Context, req *connect.Request[conversation.RestoreTopicsRequest]) (*connect.Response[conversation.RestoreTopicsResponse], error) {
+	return c.restoreTopics.CallUnary(ctx, req)
+}
+
+// ListTrashedTopics calls lobehub.v1.conversation.ConversationService.ListTrashedTopics.
+func (c *conversationServiceClient) ListTrashedTopics(ctx context.Context, req *connect.Request[conversation.ListTrashedTopicsRequest]) (*connect.Response[conversation.ListTrashedTopicsResponse], error) {
+	return c.listTrashedTopics.CallUnary(ctx, req)
+}
+
+// PurgeTopics calls lobehub.v1.conversation.ConversationService.PurgeTopics.
+func (c *conversationServiceClient) PurgeTopics(ctx context.Context, req *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error) {
+	return c.purgeTopics.CallUnary(ctx, req)
 }
 
 // ConversationServiceHandler is an implementation of the
 // lobehub.v1.conversation.ConversationService service.
 type ConversationServiceHandler interface {
+	// Returns one visible live topic by id (baseline topic.getTopicDetail /
+	// TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetTopicDetail(context.Context, *connect.Request[conversation.GetTopicDetailRequest]) (*connect.Response[conversation.GetTopicDetailResponse], error)
+	// Lists topics visible in caller scope through the baseline TopicModel.query
+	// filters, ordering and pagination (baseline topic.getTopics).
+	GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error)
+	// Returns the visible live topics among ids, preserving first-seen input
+	// order and deduplicating ids (TopicStore.FindByIDs native extension).
+	GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error)
+	// Creates one topic in caller scope (baseline topic.createTopic /
+	// TopicModel.create). Session, agent and group references must exist in
+	// caller scope.
+	CreateTopic(context.Context, *connect.Request[conversation.CreateTopicRequest]) (*connect.Response[conversation.CreateTopicResponse], error)
+	// Creates several topics atomically in input order (TopicStore.BatchCreate;
+	// baseline topic.batchCreateTopics).
+	BatchCreateTopics(context.Context, *connect.Request[conversation.BatchCreateTopicsRequest]) (*connect.Response[conversation.BatchCreateTopicsResponse], error)
+	// Applies a partial update to one visible live topic (baseline
+	// topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+	// nullable patch fields support explicit SQL NULL clearing.
+	UpdateTopic(context.Context, *connect.Request[conversation.UpdateTopicRequest]) (*connect.Response[conversation.UpdateTopicResponse], error)
+	// Merges a metadata patch into one visible live topic under a row lock
+	// without advancing updated_at (baseline topic.updateTopicMetadata /
+	// TopicModel.updateMetadata).
+	UpdateTopicMetadata(context.Context, *connect.Request[conversation.UpdateTopicMetadataRequest]) (*connect.Response[conversation.UpdateTopicMetadataResponse], error)
+	// Clears an unread topic to active (baseline topic.markTopicRead /
+	// TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+	// topic whose status is no longer unread returns cleared=false.
+	MarkTopicRead(context.Context, *connect.Request[conversation.MarkTopicReadRequest]) (*connect.Response[conversation.MarkTopicReadResponse], error)
+	// Hard-deletes one visible live topic; foreign keys cascade (baseline
+	// TopicModel.delete). Missing, already-deleted or invisible ids return
+	// NotFound.
+	DeleteTopic(context.Context, *connect.Request[conversation.DeleteTopicRequest]) (*connect.Response[conversation.DeleteTopicResponse], error)
+	// Hard-deletes the visible live topics among ids (baseline
+	// TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+	BatchDeleteTopics(context.Context, *connect.Request[conversation.BatchDeleteTopicsRequest]) (*connect.Response[conversation.BatchDeleteTopicsResponse], error)
+	// Hard-deletes every live topic created by the caller in caller scope
+	// (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+	DeleteAllTopics(context.Context, *connect.Request[conversation.DeleteAllTopicsRequest]) (*connect.Response[conversation.DeleteAllTopicsResponse], error)
+	// Hard-deletes live topics attached to a session (nil matches the
+	// NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+	BatchDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.BatchDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsBySessionIdResponse], error)
+	// Hard-deletes live topics attached to a group (baseline
+	// TopicModel.batchDeleteByGroupId).
+	BatchDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByGroupIdResponse], error)
+	// Hard-deletes live topics attached to an agent (baseline
+	// TopicModel.batchDeleteByAgentId).
+	BatchDeleteTopicsByAgentId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByAgentIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByAgentIdResponse], error)
+	// Soft-deletes (moves to the recycle bin) the visible live topics among ids
+	// and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+	// recycle-bin semantics via TopicModel.softDelete).
+	SoftDeleteTopics(context.Context, *connect.Request[conversation.SoftDeleteTopicsRequest]) (*connect.Response[conversation.SoftDeleteTopicsResponse], error)
+	// Soft-deletes every live topic created by the caller in caller scope
+	// (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+	SoftDeleteAllTopics(context.Context, *connect.Request[conversation.SoftDeleteAllTopicsRequest]) (*connect.Response[conversation.SoftDeleteAllTopicsResponse], error)
+	// Soft-deletes live topics attached to a session (baseline
+	// topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+	SoftDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.SoftDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsBySessionIdResponse], error)
+	// Soft-deletes live topics attached to a group (baseline
+	// topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+	SoftDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.SoftDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsByGroupIdResponse], error)
+	// Restores trashed topics in caller scope (baseline TopicModel.restore /
+	// recycle-bin restore). Only rows with is_deleted = true are touched.
+	RestoreTopics(context.Context, *connect.Request[conversation.RestoreTopicsRequest]) (*connect.Response[conversation.RestoreTopicsResponse], error)
+	// Returns trashed topics in caller scope by id, preserving input order and
+	// deduplicating ids (TopicStore.FindTrashedByIDs).
+	ListTrashedTopics(context.Context, *connect.Request[conversation.ListTrashedTopicsRequest]) (*connect.Response[conversation.ListTrashedTopicsResponse], error)
+	// Permanently deletes trashed topics in caller scope and returns removed ids
+	// (baseline TopicModel.purge). Live rows are never touched.
+	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
 }
 
 // NewConversationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -54,8 +530,177 @@ type ConversationServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	conversationServiceMethods := conversation.File_lobehub_v1_conversation_conversation_proto.Services().ByName("ConversationService").Methods()
+	conversationServiceGetTopicDetailHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicDetailProcedure,
+		svc.GetTopicDetail,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicDetail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicsProcedure,
+		svc.GetTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicsByIdsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicsByIdsProcedure,
+		svc.GetTopicsByIds,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicsByIds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCreateTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceCreateTopicProcedure,
+		svc.CreateTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("CreateTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchCreateTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchCreateTopicsProcedure,
+		svc.BatchCreateTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchCreateTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTopicProcedure,
+		svc.UpdateTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTopicMetadataHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTopicMetadataProcedure,
+		svc.UpdateTopicMetadata,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicMetadata")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceMarkTopicReadHandler := connect.NewUnaryHandler(
+		ConversationServiceMarkTopicReadProcedure,
+		svc.MarkTopicRead,
+		connect.WithSchema(conversationServiceMethods.ByName("MarkTopicRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteTopicProcedure,
+		svc.DeleteTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchDeleteTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchDeleteTopicsProcedure,
+		svc.BatchDeleteTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteAllTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteAllTopicsProcedure,
+		svc.DeleteAllTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteAllTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchDeleteTopicsBySessionIdHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchDeleteTopicsBySessionIdProcedure,
+		svc.BatchDeleteTopicsBySessionId,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsBySessionId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchDeleteTopicsByGroupIdHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchDeleteTopicsByGroupIdProcedure,
+		svc.BatchDeleteTopicsByGroupId,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsByGroupId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchDeleteTopicsByAgentIdHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchDeleteTopicsByAgentIdProcedure,
+		svc.BatchDeleteTopicsByAgentId,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchDeleteTopicsByAgentId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSoftDeleteTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceSoftDeleteTopicsProcedure,
+		svc.SoftDeleteTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSoftDeleteAllTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceSoftDeleteAllTopicsProcedure,
+		svc.SoftDeleteAllTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteAllTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSoftDeleteTopicsBySessionIdHandler := connect.NewUnaryHandler(
+		ConversationServiceSoftDeleteTopicsBySessionIdProcedure,
+		svc.SoftDeleteTopicsBySessionId,
+		connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopicsBySessionId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSoftDeleteTopicsByGroupIdHandler := connect.NewUnaryHandler(
+		ConversationServiceSoftDeleteTopicsByGroupIdProcedure,
+		svc.SoftDeleteTopicsByGroupId,
+		connect.WithSchema(conversationServiceMethods.ByName("SoftDeleteTopicsByGroupId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRestoreTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceRestoreTopicsProcedure,
+		svc.RestoreTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("RestoreTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceListTrashedTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceListTrashedTopicsProcedure,
+		svc.ListTrashedTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("ListTrashedTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServicePurgeTopicsHandler := connect.NewUnaryHandler(
+		ConversationServicePurgeTopicsProcedure,
+		svc.PurgeTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.conversation.ConversationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ConversationServiceGetTopicDetailProcedure:
+			conversationServiceGetTopicDetailHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicsProcedure:
+			conversationServiceGetTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicsByIdsProcedure:
+			conversationServiceGetTopicsByIdsHandler.ServeHTTP(w, r)
+		case ConversationServiceCreateTopicProcedure:
+			conversationServiceCreateTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchCreateTopicsProcedure:
+			conversationServiceBatchCreateTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTopicProcedure:
+			conversationServiceUpdateTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTopicMetadataProcedure:
+			conversationServiceUpdateTopicMetadataHandler.ServeHTTP(w, r)
+		case ConversationServiceMarkTopicReadProcedure:
+			conversationServiceMarkTopicReadHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteTopicProcedure:
+			conversationServiceDeleteTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchDeleteTopicsProcedure:
+			conversationServiceBatchDeleteTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteAllTopicsProcedure:
+			conversationServiceDeleteAllTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchDeleteTopicsBySessionIdProcedure:
+			conversationServiceBatchDeleteTopicsBySessionIdHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchDeleteTopicsByGroupIdProcedure:
+			conversationServiceBatchDeleteTopicsByGroupIdHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchDeleteTopicsByAgentIdProcedure:
+			conversationServiceBatchDeleteTopicsByAgentIdHandler.ServeHTTP(w, r)
+		case ConversationServiceSoftDeleteTopicsProcedure:
+			conversationServiceSoftDeleteTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceSoftDeleteAllTopicsProcedure:
+			conversationServiceSoftDeleteAllTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceSoftDeleteTopicsBySessionIdProcedure:
+			conversationServiceSoftDeleteTopicsBySessionIdHandler.ServeHTTP(w, r)
+		case ConversationServiceSoftDeleteTopicsByGroupIdProcedure:
+			conversationServiceSoftDeleteTopicsByGroupIdHandler.ServeHTTP(w, r)
+		case ConversationServiceRestoreTopicsProcedure:
+			conversationServiceRestoreTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceListTrashedTopicsProcedure:
+			conversationServiceListTrashedTopicsHandler.ServeHTTP(w, r)
+		case ConversationServicePurgeTopicsProcedure:
+			conversationServicePurgeTopicsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -64,3 +709,87 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 
 // UnimplementedConversationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedConversationServiceHandler struct{}
+
+func (UnimplementedConversationServiceHandler) GetTopicDetail(context.Context, *connect.Request[conversation.GetTopicDetailRequest]) (*connect.Response[conversation.GetTopicDetailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicDetail is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicsByIds is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CreateTopic(context.Context, *connect.Request[conversation.CreateTopicRequest]) (*connect.Response[conversation.CreateTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CreateTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchCreateTopics(context.Context, *connect.Request[conversation.BatchCreateTopicsRequest]) (*connect.Response[conversation.BatchCreateTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchCreateTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTopic(context.Context, *connect.Request[conversation.UpdateTopicRequest]) (*connect.Response[conversation.UpdateTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTopicMetadata(context.Context, *connect.Request[conversation.UpdateTopicMetadataRequest]) (*connect.Response[conversation.UpdateTopicMetadataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTopicMetadata is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) MarkTopicRead(context.Context, *connect.Request[conversation.MarkTopicReadRequest]) (*connect.Response[conversation.MarkTopicReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.MarkTopicRead is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteTopic(context.Context, *connect.Request[conversation.DeleteTopicRequest]) (*connect.Response[conversation.DeleteTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchDeleteTopics(context.Context, *connect.Request[conversation.BatchDeleteTopicsRequest]) (*connect.Response[conversation.BatchDeleteTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchDeleteTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteAllTopics(context.Context, *connect.Request[conversation.DeleteAllTopicsRequest]) (*connect.Response[conversation.DeleteAllTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteAllTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.BatchDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsBySessionIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByGroupIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchDeleteTopicsByAgentId(context.Context, *connect.Request[conversation.BatchDeleteTopicsByAgentIdRequest]) (*connect.Response[conversation.BatchDeleteTopicsByAgentIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SoftDeleteTopics(context.Context, *connect.Request[conversation.SoftDeleteTopicsRequest]) (*connect.Response[conversation.SoftDeleteTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SoftDeleteTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SoftDeleteAllTopics(context.Context, *connect.Request[conversation.SoftDeleteAllTopicsRequest]) (*connect.Response[conversation.SoftDeleteAllTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SoftDeleteTopicsBySessionId(context.Context, *connect.Request[conversation.SoftDeleteTopicsBySessionIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsBySessionIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SoftDeleteTopicsByGroupId(context.Context, *connect.Request[conversation.SoftDeleteTopicsByGroupIdRequest]) (*connect.Response[conversation.SoftDeleteTopicsByGroupIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RestoreTopics(context.Context, *connect.Request[conversation.RestoreTopicsRequest]) (*connect.Response[conversation.RestoreTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RestoreTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ListTrashedTopics(context.Context, *connect.Request[conversation.ListTrashedTopicsRequest]) (*connect.Response[conversation.ListTrashedTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ListTrashedTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeTopics is not implemented"))
+}

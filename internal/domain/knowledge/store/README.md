@@ -1,6 +1,6 @@
-# knowledge/store — Document / KnowledgeBase / File / DocumentHistory / AsyncTask 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15 / L3-18 / store H）
+# knowledge/store — Document / KnowledgeBase / File / DocumentHistory / AsyncTask / Chunk / Embedding 存储模型（L3-8 / L3-10 / L3-12 / L3-13 /store E / L3-15 / L3-18 /store H / L3-24）
 
-本目录是 `knowledge` 限界上下文的存储层，包含八部分：
+本目录是 `knowledge` 限界上下文的存储层，包含九部分：
 
 - **L3-8（store A）**：从真实 PostgreSQL `public.documents` / `public.files` 读取调用者作用域内的
   文档，并实现基线 `DocumentModel.isAncestorOf` / `isFileOnParentChain` 的递归 CTE。
@@ -18,21 +18,28 @@
   （实现 `core.AttachmentFileLookup` 的 ordinary 作用域适配器），对齐基线 `FileModel.findById` /
   `findByIds`。
 - **L3-15（store F）**：`DocumentHistoryStore` 读写 `public.document_histories`，覆盖基线
-  `DocumentHistoryService` 的创建 / 合并（llm_call 与 autosave 窗口）/ 列表分页 / 读取 / 比较读取 /
+  `DocumentHistoryService` 的创建 / 合并（llm\_call 与 autosave 窗口）/ 列表分页 / 读取 / 比较读取 /
   裁剪，以及与 `DocumentHistoryModel.findLatestByDocumentId` 对应的 latest 读取。
-- **L3-18（store G）**：`AsyncTaskStore` 读写 `public.async_tasks`（create / findById / update 的真实
+- **L3-18（store G）**：`AsyncTaskStore` 读写 `public.async_tasks`（create /findById/update 的真实
   持久化原语），并在现有 `FileStore` 上补充 `UpdateTaskIDs` 以写入 `files.chunk_task_id` /
   `embedding_task_id`，对齐基线 `AsyncTaskModel` 与 `FileModel.update` 的 scope / 字段语义。
 - **L3-22（store H）**：在 `DocumentStore` 上补充 `QueryDocuments`（对齐基线 `DocumentModel.query` /
-  `documentService.queryDocuments` 的过滤 / 排序 / 分页 / total）与 `FolderBreadcrumb`（对齐基线
+  `documentService.queryDocuments` 的过滤 / 排序 / 分页 /total）与 `FolderBreadcrumb`（对齐基线
   `documentRouter.getFolderBreadcrumb` 的 slug→id 解析与 root→current 面包屑链，递归 CTE 加 depth 512
   与环保护），只读、不改现有读取 / 写入 / `IsAncestorOf` 语义。
+- **L3-24（store I）**：`ChunkStore` 与 `EmbeddingStore` 读写真实 PostgreSQL `public.chunks` /
+  `public.file_chunks` / `public.document_chunks` / `public.unstructured_chunks` / `public.embeddings`，
+  覆盖基线 `ChunkModel` 与 `EmbeddingModel` 的主要持久化能力（批量写、文件 / 文档 / 知识库关联查询、硬删与
+  替换、孤儿清理、embedding vector 往返、scope 隔离与约束错误映射），并补齐真实 schema 中的
+  `document_chunks` 关联。向量 ANN / 语义检索排序、embedding provider/model runtime 与后台任务触发不在
+  本层。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
 `setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
-`deleteAllWithFiles`、成员权限、完整文件创建/上传/删除与 S3 签名、文档解析器、RAG、API/ConnectRPC，
-也不在 store 里实现 app 层权限 / 父节点校验。核心规则仍在 `internal/domain/knowledge/core`；
+`deleteAllWithFiles`、成员权限、完整文件创建 / 上传 / 删除与 S3 签名、文档解析器、RAG 语义检索 /
+向量 ANN、embedding provider、API/ConnectRPC，也不在 store 里实现 app 层权限 / 父节点校验；
+L3-24 只交付 chunk/embedding 的真实持久化原语。核心规则仍在 `internal/domain/knowledge/core`；
 `store` 仅在 `FileStoreAttachmentLookup` 适配 `core.AttachmentFileLookup` 与
 `DocumentHistoryStore` 复用 `core.IsValidEditorData` 时 import core（比较 diff 复用
 `core.CreateJSONPatch` / `core.ApplyJSONPatch`，不在 store 重写）。
@@ -155,7 +162,7 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
   `FindByID` / `FindByIDs` 保留 L3-8 的 summary 投影（不读取 `content` / `editor_data` / `pages`
   及写入侧列，仍为零值）；`FindByIDFull`（L3-17 API 读取需要）与 `Create` /
   `FindOrCreateFolder` / `FindBySlug` / `FindByFileID` 返回完整行。`FindByIDFull` 复用与 `FindByID`
-  相同的作用域 / 软删 / agentShare provenance 谓词（并尊重 `IncludeTrashed`），不改变 `FindByID` 契约。
+  相同的作用域 / 软删 /agentShare provenance 谓词（并尊重 `IncludeTrashed`），不改变 `FindByID` 契约。
 - `FindByID` / `FindByIDFull` 不存在、不可见、已删除返回 `(*DocumentRecord)(nil), nil`；数据库 /
   上下文错误用 `%w` 原样包装，绝不转成 not-found。
 - `FindByIDWithTrashed` 仅跳过 `is_deleted IS NOT TRUE`，作用域 / 可见性 /agent-share provenance
@@ -321,12 +328,12 @@ func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(ctx context.Context, k
   `INSERT ... RETURNING` 全部 links（`user_id = caller`、`workspace_id` 取自 scope）；**不去重、不跳过
   已存在 link**，重复 / 已链接由主键返回 `WriteErrorConflict`（23505），不存在文件返回
   `WriteErrorReference`（23503）。
-- `RemoveFilesFromKnowledgeBase` 与基线一样**不先校验 KB ownership/存在**：文档在同一标准 scope 内
+- `RemoveFilesFromKnowledgeBase` 与基线一样**不先校验 KB ownership / 存在**：文档在同一标准 scope 内
   解析 `file_id` 并清除匹配目标 KB 的 `knowledge_base_id`；随后在 `knowledge_base_files` scope 内删除
   匹配 KB 与 resolved file id 的 links（personal：`user_id = caller AND workspace_id IS NULL`；
   workspace：仅 `workspace_id = scope`，任意成员可移除该 workspace 内 link）。ids 为空或解析后为空
   返回 `0, nil`；重复 id 由 SQL `IN` 自然去重；返回删除的 link 行数。
-- 所有写方法对 nil store / nil `*sql.DB` 返回 `ErrNilDB`；数据库错误经 `mapWriteError` 转为
+- 所有写方法对 nil store /nil `*sql.DB` 返回 `ErrNilDB`；数据库错误经 `mapWriteError` 转为
   `*WriteError`（`Kind` + `SQLState` + `Constraint`，`Error()` 不含 SQL 文本、绑定值或驱动原文，
   `Cause()` 供诊断）；`context.Canceled` / `context.DeadlineExceeded` 以 `%w` 传播；SQL 全部参数化，
   未新增 sqlc 生成物。
@@ -382,14 +389,14 @@ var _ core.AttachmentFileLookup = (*FileStoreAttachmentLookup)(nil)
   解码为 `map[string]any`（SQL NULL、JSON `null` 与非对象 JSON 得到 nil map）；`SoftDeleted`
   仅在 `is_deleted IS TRUE` 时为 true；`DeletedAt` 为 NULL 时 nil。
 - `FindByID` 不存在、不可见、已软删、带 `agentShare` provenance 返回 `(*FileRecord)(nil), nil`；
-  数据库 / 上下文错误用 `%w` 原样包装，绝不转成 not-found。nil store / nil `*sql.DB` 返回 `ErrNilDB`。
+  数据库 / 上下文错误用 `%w` 原样包装，绝不转成 not-found。nil store /nil `*sql.DB` 返回 `ErrNilDB`。
 - `FindByIDs` 空输入**不查库**直接返回非 nil 空切片；非空输入保持输入顺序、同一 id 重复出现只返回
-  一行；不存在 / 不可见 / 已软删 / agent-share 的 id 被省略。基线 `findByIds` 未规定顺序（由 PostgreSQL
+  一行；不存在 / 不可见 / 已软删 /agent-share 的 id 被省略。基线 `findByIds` 未规定顺序（由 PostgreSQL
   决定），本实现按任务允许选择输入顺序，属于可观察差异（见 §7）。
 - `FileStoreAttachmentLookup.FindByIDs` 先校验 `core.FileAccessScope`：非法 scope 返回
   `core.ErrInvalidFileAccessScope`（`errors.Is` 可匹配）；ordinary scope 走真实 `FileStore.FindByIDs`
   并映射为 `core.AttachmentFileRecord`（`Size` 非 nil，指向行内 size）；`agentShare` scope 返回
-  `ErrAgentShareScopeUnsupported`，绝不静默退回 ordinary；nil lookup / nil store 返回 `ErrNilDB`。
+  `ErrAgentShareScopeUnsupported`，绝不静默退回 ordinary；nil lookup /nil store 返回 `ErrNilDB`。
 
 ### AsyncTaskStore 与 FileStore task-id 写入（L3-18）导出 API
 
@@ -469,13 +476,13 @@ func (s *FileStore) UpdateTaskIDs(ctx context.Context, fileID string, patch File
 
 约定：
 
-- `AsyncTaskStore` 的 `UserID` / `WorkspaceID` 只取自 options：personal 写/读
+- `AsyncTaskStore` 的 `UserID` / `WorkspaceID` 只取自 options：personal 写 / 读
   `user_id = caller AND workspace_id IS NULL`；workspace 只按 `workspace_id` 匹配，与基线
-  `buildScopeWhere` 一致（同 workspace 成员共享任务，无 visibility 列）。空/纯空白 workspace 归 personal，
+  `buildScopeWhere` 一致（同 workspace 成员共享任务，无 visibility 列）。空 / 纯空白 workspace 归 personal，
   非空 workspace trim。
 - `CreateTask` 由 PostgreSQL `gen_random_uuid()` 生成 `id` 并返回；`metadata` 未提供写 `{}`（对齐
   schema 默认）；`type` / `status` 空串写 SQL NULL。`created_at` / `updated_at` / `accessed_at` 使用注入
-  `Clock`（默认 `time.Now`）。`FindTaskByID` 不存在/越权返回 `(nil, nil)`。
+  `Clock`（默认 `time.Now`）。`FindTaskByID` 不存在 / 越权返回 `(nil, nil)`。
 - `UpdateTask` 用 `Optional` 区分未提供与显式清空（`ClearOptionalAny()` 写 `error = NULL`）；
   每次更新都刷新 `updated_at`。缺失、跨用户（personal）或跨 workspace 的任务返回
   `ErrAsyncTaskNotFound`（`errors.Is` 可匹配 `ErrNotFound`），不伪装成功；`id` / `user_id` /
@@ -612,10 +619,10 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
 - scope 只来自 `DocumentHistoryStoreOptions`，输入结构不接收 `UserID` / `WorkspaceID`。`documents`
   入口统一套 `buildWorkspaceWhere` 语义：personal 为 `user_id = caller AND workspace_id IS NULL`；
   workspace 为 `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN
-  ('private','owner') AND user_id = caller))`；documents 属于 `TRASH_AWARE_TABLES`，因此再附加
+('private','owner') AND user_id = caller))`；documents 属于 `TRASH_AWARE_TABLES`，因此再附加
   `is_deleted IS NOT TRUE`（与基线 `history.ts:49-50` 一致，**不**套 ordinary agentShare provenance）。
   `document_histories` 没有 `visibility` / `is_deleted` 列：personal 读 `user_id = caller AND
-  workspace_id IS NULL`；workspace 读 `workspace_id = ws`（成员共享，与基线 `history.ts:52-53` 一致）。
+workspace_id IS NULL`；workspace 读 `workspace_id = ws`（成员共享，与基线 `history.ts:52-53` 一致）。
 - `CallerAgentVisibility == "public"` 只收紧 documents 入口（隐藏 creator-private 文档）；它是 Go 侧
   可选扩展，基线 `DocumentHistoryService` 没有该参数，默认行为与基线一致。空白 `WorkspaceID` 归为
   personal 并在写入时落 `workspace_id = NULL`。
@@ -625,28 +632,28 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
   不存在、跨 document、不在 scope 或早于 `historySince` 返回 `ErrHistoryNotFound`；
   `ListHistory` 缺文档返回非 nil 空 `Items` + `nil`（基线 `{ items: [] }`）；
   `GetLatestHistory` 缺文档或无历史返回 `(nil, nil)`（基线 model 返回 `undefined`）。
-  数据库 / context 错误一律 `fmt.Errorf("...: %w", err)` 原样包装，绝不转成 not-found；
-  nil store / nil `*sql.DB` 返回 `ErrNilDB`；未知 `save_source` 或负 `limit` 返回 `ErrInvalidInput`。
+  数据库 /context 错误一律 `fmt.Errorf("...: %w", err)` 原样包装，绝不转成 not-found；
+  nil store /nil `*sql.DB` 返回 `ErrNilDB`；未知 `save_source` 或负 `limit` 返回 `ErrInvalidInput`。
 - NULL / 空数组映射：`WorkspaceID` / `OperationID` / `AgentID` 的 SQL NULL → nil 指针，空字符串原样保留；
   `EditorData` 为 jsonb，对象 → `map[string]any`、数组 → `[]any`、JSON `null` / SQL NULL → `nil`；写入
   `nil` 编码成 JSON `null`（NOT NULL jsonb，区别于 SQL NULL）；不可 JSON 序列化的值返回 `ErrInvalidInput`。
   `EditorIDs` 的 SQL NULL → nil slice，空 PostgreSQL 数组 `{}` → 非 nil 空 slice（两者在 autosave 合并时
-  分别对应 `[userId]` 回退与“空集合”）；输入统一去重并保持首见顺序，空输入写 SQL NULL。
+  分别对应 `[userId]` 回退与 “空集合”）；输入统一去重并保持首见顺序，空输入写 SQL NULL。
 - `CreateHistory` 对齐 `history.ts:55-148`：先校验 documents 入口；`llm_call` + 非空 `OperationID` 合并到
-  同一 run 的首个版本并合并 `editor_ids`（不更新 snapshot / savedAt）；`autosave` 且
+  同一 run 的首个版本并合并 `editor_ids`（不更新 snapshot /savedAt）；`autosave` 且
   `BreakAutosaveWindow == false` 时，若最新一行（跨 source）仍是 autosave 且与 `savedAt` 落在同一
   `floor(ms / 600000)` 10 分钟桶，则覆盖该行 `editor_data` / `editor_ids` / `saved_at`；否则插入新行，
   `id` 为 18 位 nanoid，`user_id = editorIDs[0] ?? caller`，`workspace_id` 取 store scope，随后按 source
   裁剪。`SavedAt` 为零值时用 `Now()`。
 - `ListHistory` 对齐 `history.ts:211-299`：`includeCurrent` 默认 true，仅 `BeforeSavedAt == nil` 时插入
-  `id="head"`（`saveSource="system"`、`savedAt` 取 document.updated_at）；limit 默认 50、上限 100，
+  `id="head"`（`saveSource="system"`、`savedAt` 取 document.updated\_at）；limit 默认 50、上限 100，
   含 head 时提升到至少 2；按 `(saved_at DESC, id DESC)` 排序，游标为 `(BeforeSavedAt, BeforeID)` 排他
   条件；`historySince` 只过滤历史行，不影响 head；返回项不含 `editor_data`（基线列表不取 body）。
 - `GetHistory` 对齐 `history.ts:168-209`：`historyID == "head"` 返回当前文档状态，`EditorData` 仅在
-  `core.IsValidEditorData` 通过时非 nil（`history.ts:32-36`）；其余按 id + document_id + scope +
+  `core.IsValidEditorData` 通过时非 nil（`history.ts:32-36`）；其余按 id + document\_id + scope +
   `historySince` 查询。`GetHistoryItems` 只做 `compareDocumentHistoryItems` 所需两次读取，不做 diff。
 - `TrimHistoryBySource` 对齐 `history.ts:307-341`：按 `(saved_at DESC, id DESC)` 跳过 retention limit
-  （autosave/manual=20，restore/system/llm_call=5），每次最多删一批 100 行，返回实际删除行数。
+  （autosave/manual=20，restore/system/llm\_call=5），每次最多删一批 100 行，返回实际删除行数。
 
 ### Document query 与 FolderBreadcrumb（store H，L3-22）导出 API
 
@@ -699,21 +706,21 @@ func (s *DocumentStore) FolderBreadcrumb(ctx context.Context, slugOrID string) (
 约定：
 
 - `QueryDocuments` 始终套用 store 的 `readScope`（workspace/personal + visibility + `is_deleted IS NOT TRUE`
-  + ordinary 文档 / 文件 `agentShare` provenance），**不**受 `DocumentStoreOptions.IncludeTrashed` 影响，
-  与基线 `DocumentModel.query` 一致。personal/workspace、跨用户、跨 workspace、他人 private、trashed、
-  agentShare provenance 的隔离与 `FindByID` / `FindBySlug` 一致。
+  - ordinary 文档 / 文件 `agentShare` provenance），**不**受 `DocumentStoreOptions.IncludeTrashed` 影响，
+    与基线 `DocumentModel.query` 一致。personal/workspace、跨用户、跨 workspace、他人 private、trashed、
+    agentShare provenance 的隔离与 `FindByID` / `FindBySlug` 一致。
 - 返回项使用基线 `query` 的精确 SELECT 子集：`id, title, file_type, filename, metadata, source_type,
-  source, file_id, user_id, client_id, accessed_at, created_at, updated_at, parent_id, slug,
-  total_char_count, total_line_count, visibility, workspace_id`；`content` / `editor_data` / `pages`
+source, file_id, user_id, client_id, accessed_at, created_at, updated_at, parent_id, slug,
+total_char_count, total_line_count, visibility, workspace_id`；`content` / `editor_data` / `pages`
   恒为 nil，基线未 SELECT 的列（`knowledge_base_id`、`description`、`created_by_agent_id`、
   `is_deleted`、`deleted_at`）保持零值。需要完整行时用 `FindByIDFull` / `FindBySlug`。
 - 过滤逐项对齐基线：`Keyword` trim 后转义 `\`、`%`、`_` 再做 `title ILIKE '%...%'`；`ParentID`
-  未设置/空串不过滤、`Set(nil)` → `parent_id IS NULL`、非空 → `parent_id = $n`；`FileTypes` /
+  未设置 / 空串不过滤、`Set(nil)` → `parent_id IS NULL`、非空 → `parent_id = $n`；`FileTypes` /
   `SourceTypes` 非空走 `IN`，`SourceTypes` 为空走 `NOT IN ('agent','agent-signal')`；
   `StandaloneOnly` 要求 `knowledge_base_id IS NULL` 且 `file_id IS NULL OR file_id NOT IN
-  (SELECT file_id FROM knowledge_base_files)`；`ExcludeKnowledgeBaseIDs` 同时排除
+(SELECT file_id FROM knowledge_base_files)`；`ExcludeKnowledgeBaseIDs` 同时排除
   `knowledge_base_id IN (...)` 与 `file_id IN (SELECT file_id FROM knowledge_base_files WHERE
-  knowledge_base_id IN (...))`，在 SQL 内过滤以保证分页与 total 正确；`Creator` 的 `self` / `others`
+knowledge_base_id IN (...))`，在 SQL 内过滤以保证分页与 total 正确；`Creator` 的 `self` / `others`
   比较 `user_id` 与 store 的 `UserID`。
 - 排序对齐基线：`updatedAt`（默认）/ `createdAt` 为 `DESC, id ASC`；`title` 为
   `title ASC, updated_at DESC, id ASC`。分页 `LIMIT pageSize OFFSET offset`，`offset` 默认
@@ -722,7 +729,7 @@ func (s *DocumentStore) FolderBreadcrumb(ctx context.Context, slugOrID string) (
 - `FolderBreadcrumb` 解析顺序为 `findBySlug(slugOrID) ?? findById(slugOrID)`（两者均套 `readScope`），
   返回 **root → ... → current（含当前文档）** 的链，元素为 `{ID, Name, Slug}`，`Name` 回退
   `title → filename → "Untitled"`，`Slug` 回退 `slug → id`。链上每一节点都重新套用 `readScope`：
-  起始文档不存在 / 不可见 / 已软删 / agentShare provenance 返回**非 nil 空切片 + nil error**；某个父节点
+  起始文档不存在 / 不可见 / 已软删 /agentShare provenance 返回**非 nil 空切片 + nil error**；某个父节点
   不可见 / 已软删 / 跨 workspace / 带 provenance 时链在该父节点前停止（与基线 `findById` 返回
   undefined 后 break 一致）。递归 CTE 使用 `depth < MaxParentWalkDepth`（512，含当前文档共最多 512
   节点）与 `path` 数组环保护；深度截断保留离当前最近的 512 个节点，`IsAncestorOf` 的无作用域 CTE
@@ -730,6 +737,174 @@ func (s *DocumentStore) FolderBreadcrumb(ctx context.Context, slugOrID string) (
 - nil store / nil `*sql.DB` 返回 `ErrNilDB`；未知 `SortBy` / `Creator` 或负数 `Current` / `PageSize` /
   `Offset` 返回 `ErrInvalidInput`（`errors.Is` 可匹配）；数据库 / 上下文错误用 `%w` 包装，保留
   `context.Canceled` / `context.DeadlineExceeded`，绝不转成 not-found。所有 SQL 参数化，未新增 sqlc 生成物。
+
+### ChunkStore / EmbeddingStore（L3-24）导出 API
+
+```go
+const (
+    ChunkInsertBatchSize       = 500   // 基线 INSERT_BATCH_SIZE
+    ChunkFilePageSize          = 20    // 基线 findByFileId 固定 page size
+    EmbeddingVectorDimensions  = 1024  // schema vector(1024)
+    EmbeddingInsertBatchSize   = 500
+)
+
+type ChunkStoreOptions struct {
+    UserID      string
+    WorkspaceID *string // nil 或空白 = personal；非空按基线 trim
+    Clock       func() time.Time // nil → time.Now
+}
+
+type ChunkInput struct {
+    ID                    string
+    Text, Abstract        *string
+    Metadata              map[string]any
+    Index                 *int
+    Type, ClientID        *string
+}
+
+type ChunkRecord struct {
+    ID          string
+    Text        *string
+    Abstract    *string
+    Metadata    map[string]any
+    Index       *int
+    Type        *string
+    ClientID    *string
+    UserID      *string
+    WorkspaceID *string
+    AccessedAt, CreatedAt, UpdatedAt time.Time
+}
+
+type FileChunkRecord struct {
+    ChunkRecord
+    PageNumber any // metadata?.pageNumber；缺失 / SQL NULL → nil
+}
+
+type ChunkTextRecord struct { ID, Text string }
+type FileChunkCount struct { ID string; Count int64 }
+
+type DocumentChunkInput struct {
+    Chunk     ChunkInput
+    PageIndex *int
+}
+type DocumentChunkRecord struct {
+    ChunkRecord
+    DocumentID string
+    PageIndex  *int
+}
+
+type UnstructuredChunkInput struct {
+    ID       string
+    Text, Type, ParentID, CompositeID, ClientID, FileID *string
+    Metadata map[string]any
+    Index    *int
+}
+type UnstructuredChunkRecord struct {
+    ID       string
+    Text, Type, ParentID, CompositeID, ClientID, UserID, WorkspaceID, FileID *string
+    Metadata map[string]any
+    Index    *int
+    AccessedAt, CreatedAt, UpdatedAt time.Time
+}
+
+func NewChunkStore(db *sql.DB, opts ChunkStoreOptions) *ChunkStore
+func (s *ChunkStore) BulkCreate(ctx context.Context, inputs []ChunkInput, fileID string) ([]ChunkRecord, error)
+func (s *ChunkStore) BulkCreateUnstructuredChunks(ctx context.Context, inputs []UnstructuredChunkInput) ([]UnstructuredChunkRecord, error)
+func (s *ChunkStore) BulkCreateDocumentChunks(ctx context.Context, documentID string, inputs []DocumentChunkInput) ([]ChunkRecord, error)
+func (s *ChunkStore) FindByID(ctx context.Context, id string) (*ChunkRecord, error)
+func (s *ChunkStore) FindByFileID(ctx context.Context, fileID string, page int) ([]FileChunkRecord, error)
+func (s *ChunkStore) GetChunksTextByFileID(ctx context.Context, fileID string) ([]ChunkTextRecord, error)
+func (s *ChunkStore) CountByFileIDs(ctx context.Context, fileIDs []string) ([]FileChunkCount, error)
+func (s *ChunkStore) CountByFileID(ctx context.Context, fileID string) (int64, error)
+func (s *ChunkStore) FindByDocumentID(ctx context.Context, documentID string) ([]DocumentChunkRecord, error)
+func (s *ChunkStore) FindByKnowledgeBaseID(ctx context.Context, knowledgeBaseID string) ([]ChunkRecord, error)
+func (s *ChunkStore) Delete(ctx context.Context, id string) (int64, error)
+func (s *ChunkStore) DeleteByFileID(ctx context.Context, fileID string) (int64, error)
+func (s *ChunkStore) DeleteByDocumentID(ctx context.Context, documentID string) (int64, error)
+func (s *ChunkStore) ReplaceByFileID(ctx context.Context, fileID string, inputs []ChunkInput) ([]ChunkRecord, error)
+func (s *ChunkStore) ReplaceByDocumentID(ctx context.Context, documentID string, inputs []DocumentChunkInput) ([]ChunkRecord, error)
+func (s *ChunkStore) DeleteOrphanChunks(ctx context.Context) (int64, error)
+
+type EmbeddingStoreOptions struct {
+    UserID      string
+    WorkspaceID *string
+}
+type EmbeddingInput struct {
+    ID         string
+    ChunkID    *string
+    Embeddings []float32 // nil → SQL NULL；非 nil 必须 1024 个有限 float32
+    Model      *string
+    ClientID   *string
+}
+type EmbeddingRecord struct {
+    ID          string
+    ChunkID     *string
+    Embeddings  []float32 // SQL NULL → nil
+    Model       *string
+    UserID      *string
+    ClientID    *string
+    WorkspaceID *string
+}
+
+func NewEmbeddingStore(db *sql.DB, opts EmbeddingStoreOptions) *EmbeddingStore
+func (s *EmbeddingStore) Create(ctx context.Context, input EmbeddingInput) (string, error)
+func (s *EmbeddingStore) BulkCreate(ctx context.Context, inputs []EmbeddingInput) (int64, error)
+func (s *EmbeddingStore) Delete(ctx context.Context, id string) (int64, error)
+func (s *EmbeddingStore) Query(ctx context.Context) ([]EmbeddingRecord, error)
+func (s *EmbeddingStore) FindByID(ctx context.Context, id string) (*EmbeddingRecord, error)
+func (s *EmbeddingStore) CountUsage(ctx context.Context) (int, error)
+func (s *EmbeddingStore) FindByChunkID(ctx context.Context, chunkID string) (*EmbeddingRecord, error)
+func (s *EmbeddingStore) FindByFileID(ctx context.Context, fileID string) ([]EmbeddingRecord, error)
+func (s *EmbeddingStore) DeleteByChunkID(ctx context.Context, chunkID string) (int64, error)
+func (s *EmbeddingStore) DeleteByFileID(ctx context.Context, fileID string) (int64, error)
+```
+
+约定：
+
+- **scope**：两个 store 与既有 `readScope` 同构，但 `chunks` / `file_chunks` / `document_chunks` /
+  `embeddings` 都没有 visibility 列。personal 匹配
+  `user_id = caller AND workspace_id IS NULL`；workspace 只匹配 `workspace_id = ws`（同 workspace 成员
+  共享）；空白 workspace 归一 personal、非空 trim。`UserID` / `WorkspaceID` **始终**写 store options
+  的值，不接受输入覆盖；`BulkCreateUnstructuredChunks` 也移除了基线允许的单行 `workspaceId` 覆盖。
+- **chunk 写入**：`BulkCreate` 在一个事务里按 `ChunkInsertBatchSize` 分条 `INSERT`，同时写
+  `file_chunks`；输入为空直接返回非 nil 空切片、不查库。ID 为空时在 Go 侧生成 UUID，显式 ID 原样保留
+  （非法 UUID 由 PostgreSQL 拒绝并映射为 `WriteErrorInvalidInput`）。返回切片保持输入顺序；任一 batch /
+  `file_chunks` 写入失败回滚整个事务。`Clock` 控制 `chunks` 的 `accessed_at` / `created_at` /
+  `updated_at` 以及 `file_chunks` / `document_chunks` / `unstructured_chunks` 的 `created_at`。
+- **NULL / JSON**：`Text` / `Abstract` / `Type` / `ClientID` / `UserID` / `WorkspaceID` 用 `*string`
+  保留 SQL NULL 与空串；`Metadata` 只把 jsonb 对象解码为 `map[string]any`，SQL NULL / JSON null /
+  非对象得到 nil map，`nil map` 写 SQL NULL、空 map 写 `{}`。chunk 的 `index` 用 `*int` 区分 NULL 与 0。
+- **文件查询**：`FindByFileID(fileID, page)` 对齐基线：`LIMIT 20 OFFSET page*20`、按 `chunks.index ASC`
+  排序，并加 `chunks.id` 作为确定性 tie-breaker；负数 page 返回 `WriteErrorInvalidInput`。与基线一样
+  只套 `chunks` 与 `file_chunks` scope，**不** join `files`，所以软删文件的既有链接在硬删清理前仍会
+  返回（见 §7 缺口与差异）。`GetChunksTextByFileID` 对 `Table` 保留
+  `text\n\ncontent in Table html is below:\ntext_as_html\n` 后缀，空文本过滤；`CountByFileID` /
+  `CountByFileIDs` 只统计 `file_chunks`，空输入不查库，`CountByFileIDs` 按输入顺序去重并省略缺失 id。
+- **document /knowledgeBase 查询（扩展）**：基线 `ChunkModel` 没有这些方法，但真实 schema 有
+  `document_chunks` 且 `knowledge_base_files` / `documents.knowledge_base_id` 可关联到 KB。
+  `FindByDocumentID` join `documents`，要求文档在 store scope 可见且 `is_deleted IS NOT TRUE`；
+  `FindByKnowledgeBaseID` 先校验 KB 在 scope 可见且未软删，再合并
+  `knowledge_base_files → file_chunks`（`files` 也套 scope + visibility + 未软删）与
+  `documents.knowledge_base_id → document_chunks`（`documents` 套 scope + visibility + 未软删）并按
+  chunk id 去重。`BulkCreateDocumentChunks` 与两个 Replace 方法对文档关联同事务写入；
+  父文件 / 文档的存在性与 UUID / 长度由 PostgreSQL FK / 类型约束检查（不额外在 store 做父节点权限校验）。
+- **删除 / 替换**：`Delete` / `DeleteByFileID` / `DeleteByDocumentID` 都是 scope 内硬删，依赖
+  FK `ON DELETE CASCADE` 清理 `file_chunks` / `document_chunks` / `embeddings` / 子
+  `unstructured_chunks`；缺失或越权返回 `(0, nil)`，与基线 `delete` 一致。`ReplaceByFileID` /
+  `ReplaceByDocumentID` 在单事务中先删旧 chunk 再插入新 chunk + link，任一步失败全部回滚。
+  `DeleteOrphanChunks` 只删除 caller scope 内既无 `file_chunks` 也无 `document_chunks` 链接的 chunk
+  （基线为全局且只看 `file_chunks`，见差异）。
+- **embedding**：`Create` 返回 UUID；`BulkCreate` 对齐基线 `ON CONFLICT (chunk_id) DO NOTHING` 并返回
+  实际插入行数（空输入不查库；跨 batch 在一个事务内）；`Delete` / `Query` / `FindByID` / `CountUsage`
+  与 `EmbeddingModel` 的导出方法对齐；`FindByChunkID` / `FindByFileID` / `DeleteByChunkID` /
+  `DeleteByFileID` 是绑定真实关联表的扩展。`Embeddings` 使用 `float32` 与 pgvector 单精度一致：
+  nil 写 SQL NULL；非 nil 必须恰好 1024 个有限值（NaN/Inf 拒绝），PG 列 `vector(1024)` 与 Go 校验双重
+  约束；读取时 `embeddings::text` 解析回 1024 个 `float32`，NULL 保持 nil。
+- **错误**：nil store / nil `*sql.DB` 全部返回 `ErrNilDB`；读路径的数据库 /context 错误用 `%w` 包装，
+  `errors.Is` 可匹配 `context.Canceled` / `context.DeadlineExceeded`，绝不伪装成 not-found；写路径统一
+  经 `mapWriteError` 归类为 `*WriteError`（`23505` → Conflict、`23503` → Reference、`23502` / `23514` /
+  `22001` / `22P02` 等 → InvalidInput、context 原样传播）。`FindByID` 对缺失 / 越权返回 `(nil, nil)`；
+  `Delete` 对缺失 / 越权返回 `(0, nil)`。
 
 ## 2. 作用域 / 可见性 / 软删除映射
 
@@ -820,7 +995,7 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 - 环（`a→b→a` 或自指）在第 512 层被截断，查询会在有限步数内返回，不会挂起。
 - 参数全部绑定（`$1` / `$2`），支持 `context.Context` 取消 / 超时（pgx 发送取消请求，阻塞中的查询可被
   及时中止；见测试）。
-- **与基线一致，CTE 不加 workspace /visibility/provenance /trash 过滤**，只沿 `parent_id` /
+- **与基线一致，CTE 不加 workspace /visibility/provenance/trash 过滤**，只沿 `parent_id` /
   `file_id` 走链。`AssertValidDocumentParent` 先通过带作用域的 `FindByID` 验证父节点，再调用
   `IsAncestorOf`；`AssertValidFileParent` 在基线中同样不预查父节点。真实 PG 测试
   `TestParentWalkMatchesBaselineUnscopedSemantics` 明确锁定了 “跨 workspace / 已删除行仍在链上” 的基线
@@ -832,7 +1007,7 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `pgx/v5/stdlib`），**不引入 sqlc 生成物**，原因：
 
 - 本层只读且查询集很小（单条查找、批量查找、两条递归 CTE）；`FindByIDs` 需要可变长度 `IN` 占位符，
-  `IncludeTrashed` /personal/workspace /public-agent 分派也只需 3 个固定作用域片段。
+  `IncludeTrashed` /personal/workspace/public-agent 分派也只需 3 个固定作用域片段。
 - 复用 sqlc 会为 `db/schema.sql` 全量 268 张表再生成一份约 4,600 行的 `models.go`，而本层不需要表模型；
   手写扫描也便于精确控制 NULL / 三值布尔 /jsonb/ 时间戳映射。
 - SQL 字符串中只拼接固定片段与整数占位符编号（`$n`）；`UserID`、`WorkspaceID`、文档 id、`includeTrashed`
@@ -895,26 +1070,26 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `packages/database/src/utils/fileVisibility.ts:38-56`（`fileReferenceMatchesAccessScope`）、
 `packages/database/src/utils/idGenerator.ts:62-81`（`idGenerator` / `randomSlug`）。
 
-| 方法（本层）           | 基线（file:line）                                   | 等价语义                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FindOrCreateFolder`   | `document.ts:168-191`                               | `readScope` + `file_type='custom/folder'` + `filename=name` + `parent_id` 精确匹配（`nil`/空串→`IS NULL`），`LIMIT 1`；未命中则 `Create` 文件夹 payload：`content=''`、`file_type='custom/folder'`、`filename=title=name`、`parent_id`、`source=''`、`source_type='api'`、counts 0。命中已存在（含 workspace 他人 public）直接返回。 |
-| `Create`               | `document.ts:195-217`                               | `userId` / `workspace_id` 固定取 store scope（空白 workspace→personal/NULL）；未传 `visibility` 时落 schema 默认 `'public'`；`metadata` 去顶层 `agentShare`；`id` 空→`docs_<16>`（`idGenerator('documents',16)`）；`slug` 未提供→生成 3 段连字符 slug，显式 NULL 写 NULL；`INSERT ... RETURNING` 只取 summary 列，`content` / `editor_data` / `pages` 由入参回填。 |
-| `Update`               | `document.ts:551-566`                               | `readScope` + `id`；**忽略** `visibility` 与调用方 `updatedAt`；`metadata` 存在时同样去 `agentShare`；`updated_at` 固定为 `GREATEST(date_trunc('milliseconds', clock_timestamp()), documents.updated_at + interval '1 millisecond')`（`nextDocumentUpdatedAt`，`schemas/file.ts:34-35`），并发写得到严格递增版本；无匹配行返回 `(nil, nil)`（基线返回 `undefined`）。 |
-| `SyncFromFile`         | `document.ts:577-611`                               | `name` 同时写 `title` / `filename`；`parent_id` 可移动或置 NULL；空 patch 不写库返回空切片；`readScope` + `file_id` + `NOT EXISTS (agent_documents WHERE document_id=documents.id AND created_at=documents.created_at)`；`updated_at` 用 `nextDocumentUpdatedAt`；返回更新 id。 |
-| `Delete` / `DeleteAll` | `document.ts:222-228`                               | 基线是**硬 DELETE**（不写 `is_deleted`），不是软删；`readScope` 作用于 `documents`（含 `is_deleted IS NOT TRUE` 与 ordinary provenance），因此已回收行不会被此路径删除；外键 `ON DELETE CASCADE` / `SET NULL` 由 PostgreSQL 执行；返回受影响行数。 |
-| `FindBySlug`           | `document.ts:518-523`                               | `readScope` + `slug`，`LIMIT 1`；返回完整行（含 body 列）；无匹配 `(nil, nil)`。 |
-| `FindBySource`         | `document.ts:537-548`                               | `readScope` + `source` + `source_type`，`LIMIT 1`；只查 `id, content`（`DocumentSourceRecord`，SQL NULL→nil）。 |
-| `FindByFileID`         | `document.ts:494-515`                               | `ownership`（workspace/visibility + `is_deleted IS NOT TRUE`，**不含**文档 metadata 的 `agentShare` 排除）+ `file_id` + `notFileBackedPlaceholder` + `fileReferenceMatchesAccessScope(ordinary)`，`ORDER BY created_at ASC, id ASC LIMIT 1`。跳过 `source_type='file' AND file_id IS NOT NULL AND COALESCE(content,'')='' AND file_type IS DISTINCT FROM 'custom/document'` 的占位行；文件 metadata 带 `agentShare`（任意值，含 null/false）时排除。 |
+| 方法（本层）           | 基线（file:line）     | 等价语义                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FindOrCreateFolder`   | `document.ts:168-191` | `readScope` + `file_type='custom/folder'` + `filename=name` + `parent_id` 精确匹配（`nil`/ 空串→`IS NULL`），`LIMIT 1`；未命中则 `Create` 文件夹 payload：`content=''`、`file_type='custom/folder'`、`filename=title=name`、`parent_id`、`source=''`、`source_type='api'`、counts 0。命中已存在（含 workspace 他人 public）直接返回。                                                                                                                |
+| `Create`               | `document.ts:195-217` | `userId` / `workspace_id` 固定取 store scope（空白 workspace→personal/NULL）；未传 `visibility` 时落 schema 默认 `'public'`；`metadata` 去顶层 `agentShare`；`id` 空→`docs_<16>`（`idGenerator('documents',16)`）；`slug` 未提供→生成 3 段连字符 slug，显式 NULL 写 NULL；`INSERT ... RETURNING` 只取 summary 列，`content` / `editor_data` / `pages` 由入参回填。                                                                                   |
+| `Update`               | `document.ts:551-566` | `readScope` + `id`；**忽略** `visibility` 与调用方 `updatedAt`；`metadata` 存在时同样去 `agentShare`；`updated_at` 固定为 `GREATEST(date_trunc('milliseconds', clock_timestamp()), documents.updated_at + interval '1 millisecond')`（`nextDocumentUpdatedAt`，`schemas/file.ts:34-35`），并发写得到严格递增版本；无匹配行返回 `(nil, nil)`（基线返回 `undefined`）。                                                                                |
+| `SyncFromFile`         | `document.ts:577-611` | `name` 同时写 `title` / `filename`；`parent_id` 可移动或置 NULL；空 patch 不写库返回空切片；`readScope` + `file_id` + `NOT EXISTS (agent_documents WHERE document_id=documents.id AND created_at=documents.created_at)`；`updated_at` 用 `nextDocumentUpdatedAt`；返回更新 id。                                                                                                                                                                      |
+| `Delete` / `DeleteAll` | `document.ts:222-228` | 基线是**硬 DELETE**（不写 `is_deleted`），不是软删；`readScope` 作用于 `documents`（含 `is_deleted IS NOT TRUE` 与 ordinary provenance），因此已回收行不会被此路径删除；外键 `ON DELETE CASCADE` / `SET NULL` 由 PostgreSQL 执行；返回受影响行数。                                                                                                                                                                                                   |
+| `FindBySlug`           | `document.ts:518-523` | `readScope` + `slug`，`LIMIT 1`；返回完整行（含 body 列）；无匹配 `(nil, nil)`。                                                                                                                                                                                                                                                                                                                                                                     |
+| `FindBySource`         | `document.ts:537-548` | `readScope` + `source` + `source_type`，`LIMIT 1`；只查 `id, content`（`DocumentSourceRecord`，SQL NULL→nil）。                                                                                                                                                                                                                                                                                                                                      |
+| `FindByFileID`         | `document.ts:494-515` | `ownership`（workspace/visibility + `is_deleted IS NOT TRUE`，**不含**文档 metadata 的 `agentShare` 排除）+ `file_id` + `notFileBackedPlaceholder` + `fileReferenceMatchesAccessScope(ordinary)`，`ORDER BY created_at ASC, id ASC LIMIT 1`。跳过 `source_type='file' AND file_id IS NOT NULL AND COALESCE(content,'')='' AND file_type IS DISTINCT FROM 'custom/document'` 的占位行；文件 metadata 带 `agentShare`（任意值，含 null/false）时排除。 |
 
 关键点：
 
 - **scope / visibility**：写路径复用 §2 的 `readScope`（`ownership` + `is_deleted IS NOT TRUE` +
-  ordinary document/file provenance）。workspace 成员可写/删彼此 public 行（基线如此，不额外加 owner
+  ordinary document/file provenance）。workspace 成员可写 / 删彼此 public 行（基线如此，不额外加 owner
   限制）；他人 private/owner、跨 workspace、已回收、agent-share provenance 一律不可见。personal 模式
   忽略 visibility。`CallerAgentVisibility=public` 进一步隐藏自己的 private 行。
 - **workspace visibility 默认**：`Create` 未提供 `Visibility` 时显式写 `'public'`（等价 schema 默认）；
   显式值（含 personal 模式）按入参存储，读取时 personal 忽略该列。`buildWorkspacePayload` 的
-  `userId` / `workspaceId` 覆盖与 `normalizeWorkspaceId` trim/空白→NULL 语义由 store scope 提供。
+  `userId` / `workspaceId` 覆盖与 `normalizeWorkspaceId` trim / 空白→NULL 语义由 store scope 提供。
 - **scopeMetadata**：ordinary 作用域只做 `stripAgentShareDocumentProvenance`：对象 metadata 浅拷贝后
   删除顶层 `agentShare`，不修改调用方 map；嵌套 `agentShare` 保留；仅含 `agentShare` 的对象得到 `{}`；
   `nil` metadata 保持 SQL NULL。不实现 `agentShare` 文档访问作用域（不会注入 provenance，见 §7）。
@@ -929,7 +1104,7 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 - **错误映射**：写路径的 PostgreSQL 错误按 SQLSTATE 分类为 `WriteError`：`23505`/`23P01`→conflict、
   `23503`→missing reference、`23502`/`23514`/`220xx`→invalid input，其余→database failure；
   `Error()` 只含操作名、分类、SQLSTATE、约束名（可结构化读取），不含 SQL 文本、参数值或驱动原文；
-  `Cause()` 供诊断。context 取消/超时原样 `%w` 传播。
+  `Cause()` 供诊断。context 取消 / 超时原样 `%w` 传播。
 - **SQL / 连接**：全部写 SQL 参数化（固定列名 + `$n`）；`FindOrCreateFolder` 与基线一样是先查后插的
   两条语句（并发同名创建可能产生重复行，基线无唯一约束；不发明 upsert）；无事务跨语句、无连接泄漏；
   `SyncFromFile` 的 `RETURNING id` 游标 `defer Close`；`Delete` / `DeleteAll` 用 `ExecContext`。
@@ -947,14 +1122,14 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `normalizeWorkspaceId` / `buildWorkspacePayload`）、
 `packages/database/src/utils/idGenerator.ts:62-71`（`idGenerator` 默认 size 12）。
 
-| 方法（本层）                     | 基线（file:line）                        | 等价语义                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Create`                         | `knowledgeBase.ts:30-42`                 | `buildWorkspacePayload({userId, workspaceId}, params)`：`userId` 取 store，`workspace_id` personal 为 NULL / workspace 为 trim 后的值；`visibility` 空→`'public'`（显式 private 原样）；`is_public` 空→schema 默认 false；`id` 空→`kb_<12>`（`idGenerator('knowledgeBases')`，`idGenerator.ts:62-71`）；`created_at`/`updated_at`/`accessed_at` 空→`now()`；`settings` jsonb；`.returning()` 返回完整行。                                                                                                                                                                                                                                                   |
-| `Update`                         | `knowledgeBase.ts:260-284`               | `{ id, type, userId, visibility, workspaceId, ...safe }` 剥离五个字段，权限/作用域列不能被通用更新绕过；`{...safe, updatedAt: new Date()}` 总是刷新 `updated_at`（空 patch 也刷新）；允许 `name`/`description`/`avatar`/`clientId`/`isPublic`/`settings`/`isDeleted`/`deletedAt`/`accessedAt`/`createdAt`；`where id AND ownership()`。                                                                                                                                                                                                                                                                                                                       |
-| `Delete` / `DeleteAll`           | `knowledgeBase.ts:140-146`               | Drizzle `.delete()`：**硬删除**，不写 `is_deleted`；作用域 `ownership()` 含 `is_deleted IS NOT TRUE`，已软删行不会被此路径删除；`knowledge_base_files` FK `ON DELETE CASCADE`，`documents.knowledge_base_id` FK `ON DELETE SET NULL`（`db/schema.sql:20750-20766,19806-19810`）。返回受影响行数。                                                                                                                                                                                                                                                                                                                                                                |
-| `AddFilesToKnowledgeBase`        | `knowledgeBase.ts:44-137`                | ① `findFirst(id AND ownership())` 不存在返回 `[]`；② `docs_` 前缀分出 documentIds / directFileIds；③ 文档按 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE` 解析 `file_id`，并先把这些文档的 `knowledge_base_id` 设为 KB（即使解析结果为空）；④ `resolvedFileIds = directFileIds + mirrorFileIds`，为空返回 `[]`；⑤ workspace 模式：对 creator-owned files 设 `updated_at=now()`、`visibility=kb.visibility`，对 `id IN documentIds OR file_id IN resolvedFileIds` 且 creator-owned 的文档设 `visibility=kb.visibility`；⑥ 批量 insert `knowledge_base_files`（`user_id=caller`、`workspace_id=scope`），`.returning()` 返回行。**不去重、不跳过已存在 link、不校验直接 file scope**；重复 → 23505，缺失文件 → 23503；无跨语句事务。 |
-| `RemoveFilesFromKnowledgeBase`   | `knowledgeBase.ts:148-200`               | 不查 KB ownership/存在；`docs_` 前缀分出 documentIds / directFileIds；文档按 `buildWorkspaceWhere` + `is_deleted` 解析 `file_id` 并清除 `knowledge_base_id`（仅当 `knowledge_base_id = 目标 KB`）；resolved 为空直接返回；删除 `knowledge_base_files` 时作用域谓词作用于 link 表（`user_id/workspace_id`；workspace 仅按 `workspace_id`），条件为 `knowledge_base_id` + `file_id IN resolved`。空输入 / 全部解析为空不写库；返回删除行数。                                                                                                                                                                                                                      |
-| `ownership`                      | `knowledgeBase.ts:22-25` + `workspace.ts:88-176` | 写路径复用标准 `buildWorkspaceWhere`：personal `user_id = caller AND workspace_id IS NULL`；workspace `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`knowledge_bases`/`documents`/`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`；`knowledge_base_files` 无 visibility / 软删列，只按 `user_id`/`workspace_id`。 |
+| 方法（本层）                   | 基线（file:line）                                | 等价语义                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Create`                       | `knowledgeBase.ts:30-42`                         | `buildWorkspacePayload({userId, workspaceId}, params)`：`userId` 取 store，`workspace_id` personal 为 NULL /workspace 为 trim 后的值；`visibility` 空→`'public'`（显式 private 原样）；`is_public` 空→schema 默认 false；`id` 空→`kb_<12>`（`idGenerator('knowledgeBases')`，`idGenerator.ts:62-71`）；`created_at`/`updated_at`/`accessed_at` 空→`now()`；`settings` jsonb；`.returning()` 返回完整行。                                                                                                                                                                                                                                                                                                                             |
+| `Update`                       | `knowledgeBase.ts:260-284`                       | `{ id, type, userId, visibility, workspaceId, ...safe }` 剥离五个字段，权限 / 作用域列不能被通用更新绕过；`{...safe, updatedAt: new Date()}` 总是刷新 `updated_at`（空 patch 也刷新）；允许 `name`/`description`/`avatar`/`clientId`/`isPublic`/`settings`/`isDeleted`/`deletedAt`/`accessedAt`/`createdAt`；`where id AND ownership()`。                                                                                                                                                                                                                                                                                                                                                                                            |
+| `Delete` / `DeleteAll`         | `knowledgeBase.ts:140-146`                       | Drizzle `.delete()`：**硬删除**，不写 `is_deleted`；作用域 `ownership()` 含 `is_deleted IS NOT TRUE`，已软删行不会被此路径删除；`knowledge_base_files` FK `ON DELETE CASCADE`，`documents.knowledge_base_id` FK `ON DELETE SET NULL`（`db/schema.sql:20750-20766,19806-19810`）。返回受影响行数。                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `AddFilesToKnowledgeBase`      | `knowledgeBase.ts:44-137`                        | ① `findFirst(id AND ownership())` 不存在返回 `[]`；② `docs_` 前缀分出 documentIds /directFileIds；③ 文档按 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE` 解析 `file_id`，并先把这些文档的 `knowledge_base_id` 设为 KB（即使解析结果为空）；④ `resolvedFileIds = directFileIds + mirrorFileIds`，为空返回 `[]`；⑤ workspace 模式：对 creator-owned files 设 `updated_at=now()`、`visibility=kb.visibility`，对 `id IN documentIds OR file_id IN resolvedFileIds` 且 creator-owned 的文档设 `visibility=kb.visibility`；⑥ 批量 insert `knowledge_base_files`（`user_id=caller`、`workspace_id=scope`），`.returning()` 返回行。**不去重、不跳过已存在 link、不校验直接 file scope**；重复 → 23505，缺失文件 → 23503；无跨语句事务。 |
+| `RemoveFilesFromKnowledgeBase` | `knowledgeBase.ts:148-200`                       | 不查 KB ownership / 存在；`docs_` 前缀分出 documentIds /directFileIds；文档按 `buildWorkspaceWhere` + `is_deleted` 解析 `file_id` 并清除 `knowledge_base_id`（仅当 `knowledge_base_id = 目标 KB`）；resolved 为空直接返回；删除 `knowledge_base_files` 时作用域谓词作用于 link 表（`user_id/workspace_id`；workspace 仅按 `workspace_id`），条件为 `knowledge_base_id` + `file_id IN resolved`。空输入 / 全部解析为空不写库；返回删除行数。                                                                                                                                                                                                                                                                                          |
+| `ownership`                    | `knowledgeBase.ts:22-25` + `workspace.ts:88-176` | 写路径复用标准 `buildWorkspaceWhere`：personal `user_id = caller AND workspace_id IS NULL`；workspace `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`knowledge_bases`/`documents`/`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`；`knowledge_base_files` 无 visibility / 软删列，只按 `user_id`/`workspace_id`。                                                                                                                                                                                                                                                                                                               |
 
 补充说明：
 
@@ -981,7 +1156,7 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `file_id IS NULL` 的文档时返回 `[]` 但文档已指向目标 KB（基线 `knowledgeBase.ts:74-88` 顺序）。
 - **workspace 可见性同步只改 creator-owned 行**：`eq(files.userId, this.userId)` /
   `eq(documents.userId, this.userId)`（基线 `knowledgeBase.ts:98-123`）；成员可以向共享 public 库添加内容，
-  但不会重写他人文件/文档的 visibility；他人 public 文档的 `knowledge_base_id` 仍可被赋值（基线行为）。
+  但不会重写他人文件 / 文档的 visibility；他人 public 文档的 `knowledge_base_id` 仍可被赋值（基线行为）。
 - **无事务**：基线的 `addFilesToKnowledgeBase` 没有 `db.transaction`，本层也不发明事务；link INSERT
   失败时前面的文档更新 / 可见性同步已提交，与基线一致。
 - **写路径错误**：统一经 `mapWriteError` 分类（`23505`/`23P01` → `WriteErrorConflict`、`23503` →
@@ -992,16 +1167,16 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 
 基线：`packages/database/src/schemas/documentHistory.ts:9-44`、`db/schema.sql:2239-2250`。
 
-| 本层（`document_history.go`） | 基线（file:line） | 语义 |
-| --- | --- | --- |
-| `DocumentHistoryStoreOptions` / scope | `DocumentHistoryService` constructor `apps/server/src/services/document/history.ts:43-47`、`documentsOwnership` `:49-50`、`historiesOwnership` `:52-53`、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId` `packages/database/src/utils/workspace.ts:88-176` | 身份只来自 options；documents 入口按 workspace/visibility + `is_deleted IS NOT TRUE`；histories 无 visibility 列，personal 按 user + workspace NULL，workspace 仅按 workspace 匹配 |
-| `CreateHistory` | `createHistory` `history.ts:55-148`；常量 `src/const/documentHistory.ts:3,7,9-15`；id `packages/database/src/schemas/documentHistory.ts:12-14`、`packages/database/src/utils/idGenerator.ts:5-6` | 文档校验 `:64-72`；`mergeEditorIds` `:27-30`；llm_call run 合并 `:76-96`；10 分钟 autosave 窗口 `:98-128`；插入字段 `:130-143`（`user_id = editorIds[0] ?? caller`、`workspace_id`、`editor_data`、`editor_ids`、`operation_id`、`agent_id`）；随后裁剪 `:145` |
-| `GetHistory` | `getDocumentHistoryItem` `history.ts:168-209`；`getDocumentEditorData` `:32-36`、`isValidEditorData` `src/libs/editor/isValidEditorData.ts:1-11`（复用 `core.IsValidEditorData`） | 先查可见文档 `:172-176`；`head` 返回当前文档 `:179-187`；历史行按 id + document + ownership + `historySince` 查 `:189-208` |
-| `GetHistoryItems` | `compareDocumentHistoryItems` `history.ts:150-166` | 只执行 from/to 两次 scoped 读取；返回 `{from,to}`，不计算 diff（diff 复用 `core.CreateJSONPatch` / `core.ApplyJSONPatch`） |
-| `ListHistory` | `listDocumentHistory` `history.ts:211-299`；`findHeadDocument` `:301-305` | limit 默认 50 / 上限 100 `:215`；head 合成项 `:222-263`；`saved_at DESC, id DESC` + 游标 `:233-252`；slice/`hasMore`/cursor `:266-298` |
-| `GetLatestHistory` | `DocumentHistoryModel.findLatestByDocumentId` `packages/database/src/models/documentHistory.ts:84-93`；service 内联 latest `history.ts:104-107` | 按 `saved_at DESC, id DESC LIMIT 1`，本层先校验 documents 可见性 |
-| `TrimHistoryBySource` | `trimHistoryBySource` `history.ts:307-341` | 按 source 取 offset=limit、batch=100 的 id，再按同一 ownership + source 删除 |
-| schema / 列映射 | `packages/database/src/schemas/documentHistory.ts:11-34`、`db/schema.sql:2239-2250` | 10 列全覆盖；`editor_data` jsonb、`editor_ids text[]`、`workspace_id` / `operation_id` / `agent_id` 可空 |
+| 本层（`document_history.go`）         | 基线（file:line）                                                                                                                                                                                                                                                             | 语义                                                                                                                                                                                                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DocumentHistoryStoreOptions` / scope | `DocumentHistoryService` constructor `apps/server/src/services/document/history.ts:43-47`、`documentsOwnership` `:49-50`、`historiesOwnership` `:52-53`、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId` `packages/database/src/utils/workspace.ts:88-176` | 身份只来自 options；documents 入口按 workspace/visibility + `is_deleted IS NOT TRUE`；histories 无 visibility 列，personal 按 user + workspace NULL，workspace 仅按 workspace 匹配                                                                              |
+| `CreateHistory`                       | `createHistory` `history.ts:55-148`；常量 `src/const/documentHistory.ts:3,7,9-15`；id `packages/database/src/schemas/documentHistory.ts:12-14`、`packages/database/src/utils/idGenerator.ts:5-6`                                                                              | 文档校验 `:64-72`；`mergeEditorIds` `:27-30`；llm\_call run 合并 `:76-96`；10 分钟 autosave 窗口 `:98-128`；插入字段 `:130-143`（`user_id = editorIds[0] ?? caller`、`workspace_id`、`editor_data`、`editor_ids`、`operation_id`、`agent_id`）；随后裁剪 `:145` |
+| `GetHistory`                          | `getDocumentHistoryItem` `history.ts:168-209`；`getDocumentEditorData` `:32-36`、`isValidEditorData` `src/libs/editor/isValidEditorData.ts:1-11`（复用 `core.IsValidEditorData`）                                                                                             | 先查可见文档 `:172-176`；`head` 返回当前文档 `:179-187`；历史行按 id + document + ownership + `historySince` 查 `:189-208`                                                                                                                                      |
+| `GetHistoryItems`                     | `compareDocumentHistoryItems` `history.ts:150-166`                                                                                                                                                                                                                            | 只执行 from/to 两次 scoped 读取；返回 `{from,to}`，不计算 diff（diff 复用 `core.CreateJSONPatch` / `core.ApplyJSONPatch`）                                                                                                                                      |
+| `ListHistory`                         | `listDocumentHistory` `history.ts:211-299`；`findHeadDocument` `:301-305`                                                                                                                                                                                                     | limit 默认 50 / 上限 100 `:215`；head 合成项 `:222-263`；`saved_at DESC, id DESC` + 游标 `:233-252`；slice/`hasMore`/cursor `:266-298`                                                                                                                          |
+| `GetLatestHistory`                    | `DocumentHistoryModel.findLatestByDocumentId` `packages/database/src/models/documentHistory.ts:84-93`；service 内联 latest `history.ts:104-107`                                                                                                                               | 按 `saved_at DESC, id DESC LIMIT 1`，本层先校验 documents 可见性                                                                                                                                                                                                |
+| `TrimHistoryBySource`                 | `trimHistoryBySource` `history.ts:307-341`                                                                                                                                                                                                                                    | 按 source 取 offset=limit、batch=100 的 id，再按同一 ownership + source 删除                                                                                                                                                                                    |
+| schema / 列映射                       | `packages/database/src/schemas/documentHistory.ts:11-34`、`db/schema.sql:2239-2250`                                                                                                                                                                                           | 10 列全覆盖；`editor_data` jsonb、`editor_ids text[]`、`workspace_id` / `operation_id` / `agent_id` 可空                                                                                                                                                        |
 
 ## 5.5 AsyncTask 与 File task-id 基线映射（L3-18）
 
@@ -1010,14 +1185,14 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `packages/types/src/asyncTask.ts:3-22`、`packages/database/src/models/file.ts:718-722`、
 `db/schema.sql:2699-2720,20294-20306`。
 
-| 本层（`async_task_store.go` / `file_task.go`） | 基线（file:line） | 语义 |
-| --- | --- | --- |
-| `AsyncTaskStatus` / `AsyncTaskType` | `packages/types/src/asyncTask.ts:3-22` | 全量枚举值与基线一致；schema 列为可空 `text`，空值映射 SQL NULL |
-| `NewAsyncTaskStore` / scope | `AsyncTaskModel` constructor + `ownership` `asyncTask.ts:25-32`、`buildWorkspaceWhere` / `normalizeWorkspaceId` `workspace.ts:88-177` | personal：`user_id = caller AND workspace_id IS NULL`；workspace：仅 `workspace_id = ws`（`async_tasks` 无 visibility 列） |
-| `CreateTask` | `AsyncTaskModel.create` `asyncTask.ts:34-48`；schema `asyncTask.ts:10-25`、`db/schema.sql:1608-1622` | `user_id` / `workspace_id` 取 store scope；写 `type` / `status` / `metadata` / `parent_id`；UUID 由 `gen_random_uuid()` 返回；`metadata` 缺省 `{}` |
-| `FindTaskByID` | `AsyncTaskModel.findById` `asyncTask.ts:54-58` | `id = ? AND ownership`；不存在 / 不可见返回 `(nil, nil)`；全列回读含 jsonb error/metadata 与 nullable duration |
-| `UpdateTask` | `AsyncTaskModel.update` `asyncTask.ts:117-122` | `id + ownership` 内 patch，始终刷新 `updated_at`；不存在/越权显式 `ErrAsyncTaskNotFound`（基线无 returning，不暴露 0 行） |
-| `FileStore.UpdateTaskIDs` | `FileModel.update` `file.ts:718-722`；`files` 列与 FK `db/schema.sql:2699-2720,20294-20306` | 写 `chunk_task_id` / `embedding_task_id` + `updated_at`；FK 指向 `async_tasks(id)` `ON DELETE SET NULL`；scope + `is_deleted IS NOT TRUE`，并按 `FileStore.FindByID` 排除 `agentShare` provenance；未命中显式 `ErrFileNotFound` |
+| 本层（`async_task_store.go` / `file_task.go`） | 基线（file:line）                                                                                                                     | 语义                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AsyncTaskStatus` / `AsyncTaskType`            | `packages/types/src/asyncTask.ts:3-22`                                                                                                | 全量枚举值与基线一致；schema 列为可空 `text`，空值映射 SQL NULL                                                                                                                                                                 |
+| `NewAsyncTaskStore` / scope                    | `AsyncTaskModel` constructor + `ownership` `asyncTask.ts:25-32`、`buildWorkspaceWhere` / `normalizeWorkspaceId` `workspace.ts:88-177` | personal：`user_id = caller AND workspace_id IS NULL`；workspace：仅 `workspace_id = ws`（`async_tasks` 无 visibility 列）                                                                                                      |
+| `CreateTask`                                   | `AsyncTaskModel.create` `asyncTask.ts:34-48`；schema `asyncTask.ts:10-25`、`db/schema.sql:1608-1622`                                  | `user_id` / `workspace_id` 取 store scope；写 `type` / `status` / `metadata` / `parent_id`；UUID 由 `gen_random_uuid()` 返回；`metadata` 缺省 `{}`                                                                              |
+| `FindTaskByID`                                 | `AsyncTaskModel.findById` `asyncTask.ts:54-58`                                                                                        | `id = ? AND ownership`；不存在 / 不可见返回 `(nil, nil)`；全列回读含 jsonb error/metadata 与 nullable duration                                                                                                                  |
+| `UpdateTask`                                   | `AsyncTaskModel.update` `asyncTask.ts:117-122`                                                                                        | `id + ownership` 内 patch，始终刷新 `updated_at`；不存在 / 越权显式 `ErrAsyncTaskNotFound`（基线无 returning，不暴露 0 行）                                                                                                     |
+| `FileStore.UpdateTaskIDs`                      | `FileModel.update` `file.ts:718-722`；`files` 列与 FK `db/schema.sql:2699-2720,20294-20306`                                           | 写 `chunk_task_id` / `embedding_task_id` + `updated_at`；FK 指向 `async_tasks(id)` `ON DELETE SET NULL`；scope + `is_deleted IS NOT TRUE`，并按 `FileStore.FindByID` 排除 `agentShare` provenance；未命中显式 `ErrFileNotFound` |
 
 ## 5.6 Document query 与 FolderBreadcrumb 基线映射（store H / L3-22）
 
@@ -1030,18 +1205,18 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `packages/database/src/utils/documentVisibility.ts:6-20`、`fileVisibility.ts:38-61`、
 `workspace.ts:142-178`、`softDelete.ts:20`。
 
-| 本层 | 基线（file:line） | 语义 |
-| --- | --- | --- |
-| `QueryDocuments` | `DocumentModel.query` `document.ts:236-358`；`DocumentService.queryDocuments` `services/document/index.ts:366-368` | 同一 `readScope` + 过滤条件 + 排序 + `LIMIT/OFFSET` + 同 WHERE 的 `count(id)`；返回 summary 投影与 total |
-| `QueryDocumentsParams.Keyword` | `document.ts:243-247` | `trim()` 后转义 `%` / `\` / `_`，`ilike(title, '%escaped%')`，大小写不敏感字面量子串 |
-| `ParentID` / `FileTypes` / `SourceTypes` | `document.ts:249-298` | `null`→root、空串/未设置不过滤、非空→eq；`IN` 过滤；`sourceTypes` 为空时 `NOT IN ('agent','agent-signal')` |
-| `Creator` | `document.ts:259-260` | `self` → `user_id = caller`；`others` → `user_id <> caller` |
-| `StandaloneOnly` / `ExcludeKnowledgeBaseIDs` | `document.ts:262-285` | `knowledge_base_id IS NULL` + `file_id IS NULL OR NOT IN (knowledge_base_files.file_id)`；排除列表同时作用于 `knowledge_base_id` 与经 `knowledge_base_files` 关联的 `file_id` |
-| 排序 / 分页 | `document.ts:241,300-310,322-351` | `updatedAt`/`createdAt` → `DESC, id ASC`；`title` → `title ASC, updated_at DESC, id ASC`；`offset = offsetParam ?? current*pageSize`，默认 `current=0`、`pageSize=9999` |
-| 投影 | `document.ts:312-354` | 仅 SELECT summary 列，`content`/`editorData`/`pages` 映射为 null；未 SELECT 列保持未定义/零值 |
-| `FolderBreadcrumb` | `routers/lambda/document.ts:371-395` | 先 `findBySlug(slug)` 再 `findById(slug)`；沿 `parent_id` 每次 `findById`（同 readScope），`unshift` 得到 root→current；字段 `{id, name: title\|\|filename\|\|'Untitled', slug: slug\|\|id}` |
-| 递归 CTE / depth 512 | 基线 router 为无深度上限 `while` 循环；depth 常量 `document.ts:65`、`IsAncestorOf` `document.ts:399-423` | 本层把循环改写为带 readScope 的递归 CTE，增加 `depth < 512` 与 `path` 环保护（基线环会无限循环；本层截断），`IsAncestorOf` 的既有 CTE 未改动 |
-| 路由层 `excludeKnowledgeBaseIds` | `routers/lambda/document.ts:441-449`、`getRestrictedKnowledgeBaseIds` | 受限知识库推导属于 API/app 层，store 只接受显式 `ExcludeKnowledgeBaseIDs` 列表并在 SQL 内过滤 |
+| 本层                                         | 基线（file:line）                                                                                                  | 语义                                                                                                                                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QueryDocuments`                             | `DocumentModel.query` `document.ts:236-358`；`DocumentService.queryDocuments` `services/document/index.ts:366-368` | 同一 `readScope` + 过滤条件 + 排序 + `LIMIT/OFFSET` + 同 WHERE 的 `count(id)`；返回 summary 投影与 total                                                                                     |
+| `QueryDocumentsParams.Keyword`               | `document.ts:243-247`                                                                                              | `trim()` 后转义 `%` / `\` / `_`，`ilike(title, '%escaped%')`，大小写不敏感字面量子串                                                                                                         |
+| `ParentID` / `FileTypes` / `SourceTypes`     | `document.ts:249-298`                                                                                              | `null`→root、空串 / 未设置不过滤、非空→eq；`IN` 过滤；`sourceTypes` 为空时 `NOT IN ('agent','agent-signal')`                                                                                 |
+| `Creator`                                    | `document.ts:259-260`                                                                                              | `self` → `user_id = caller`；`others` → `user_id <> caller`                                                                                                                                  |
+| `StandaloneOnly` / `ExcludeKnowledgeBaseIDs` | `document.ts:262-285`                                                                                              | `knowledge_base_id IS NULL` + `file_id IS NULL OR NOT IN (knowledge_base_files.file_id)`；排除列表同时作用于 `knowledge_base_id` 与经 `knowledge_base_files` 关联的 `file_id`                |
+| 排序 / 分页                                  | `document.ts:241,300-310,322-351`                                                                                  | `updatedAt`/`createdAt` → `DESC, id ASC`；`title` → `title ASC, updated_at DESC, id ASC`；`offset = offsetParam ?? current*pageSize`，默认 `current=0`、`pageSize=9999`                      |
+| 投影                                         | `document.ts:312-354`                                                                                              | 仅 SELECT summary 列，`content`/`editorData`/`pages` 映射为 null；未 SELECT 列保持未定义 / 零值                                                                                              |
+| `FolderBreadcrumb`                           | `routers/lambda/document.ts:371-395`                                                                               | 先 `findBySlug(slug)` 再 `findById(slug)`；沿 `parent_id` 每次 `findById`（同 readScope），`unshift` 得到 root→current；字段 `{id, name: title\|\|filename\|\|'Untitled', slug: slug\|\|id}` |
+| 递归 CTE /depth 512                          | 基线 router 为无深度上限 `while` 循环；depth 常量 `document.ts:65`、`IsAncestorOf` `document.ts:399-423`           | 本层把循环改写为带 readScope 的递归 CTE，增加 `depth < 512` 与 `path` 环保护（基线环会无限循环；本层截断），`IsAncestorOf` 的既有 CTE 未改动                                                 |
+| 路由层 `excludeKnowledgeBaseIds`             | `routers/lambda/document.ts:441-449`、`getRestrictedKnowledgeBaseIds`                                              | 受限知识库推导属于 API/app 层，store 只接受显式 `ExcludeKnowledgeBaseIDs` 列表并在 SQL 内过滤                                                                                                |
 
 要点：
 
@@ -1056,6 +1231,40 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   投影中为 nil。
 - **无 agentShare 访问作用域**：仍只支持 ordinary 作用域（排除带 `agentShare` 键的文档 / 文件），
   不实现按 `shareId/topicId/visitorUserId` 匹配的宽松变体。
+
+## 5.7 Chunk / Embedding 基线映射（L3-24）
+
+基线：`packages/database/src/models/chunk.ts:11-268`、`packages/database/src/models/embedding.ts:8-72`、
+`packages/database/src/schemas/rag.ts:19-135`、`packages/database/src/schemas/relations.ts:75-94`、
+`packages/database/src/repositories/fileDeletion/index.ts:38-65`、`packages/database/src/utils/workspace.ts:88-140`、
+`packages/database/src/utils/batchInsert.ts:7-17`；真实 schema：`db/schema.sql:2034-2048`（chunks）、
+`:2646-2652`（file\_chunks）、`:2190-2197`（document\_chunks）、`:2323-2332`（embeddings）、
+`:4983-4998`（unstructured\_chunks），以及其 PK / 唯一 / FK 约束 `:6848-6849,6896-6897,6952-6961,7072-7073,19633-19658,19841-19858,20217-20242`。
+
+| 本层                                                                    | 基线（file:line）                                                                                                                                     | 语义                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NewChunkStore` / `ChunkStoreOptions`                                   | `ChunkModel` constructor / `ownership` / `fileChunksOwnership` `chunk.ts:17-27`；`buildWorkspaceWhere` / `normalizeWorkspaceId` `workspace.ts:88-140` | personal：`user_id = caller AND workspace_id IS NULL`；workspace：只按 `workspace_id = ws`（`chunks` / `file_chunks` 无 visibility）；空白 workspace 归 personal                                                                    |
+| `BulkCreate`                                                            | `ChunkModel.bulkCreate` `chunk.ts:29-60`；`buildWorkspacePayload` `workspace.ts:142-176`；`insertInBatches` `batchInsert.ts:7-17`                     | 单事务内分 500 行批次写 `chunks`，随后写 `file_chunks(chunk_id, file_id, user_id, workspace_id)`；空输入 `[]`；失败回滚全部批次；返回输入顺序                                                                                       |
+| `BulkCreateUnstructuredChunks`                                          | `ChunkModel.bulkCreateUnstructuredChunks` `chunk.ts:62-68`；schema `rag.ts:44-72`、`db/schema.sql:4983-4998`                                          | 写 `unstructured_chunks` 全部列（`metadata` jsonb、`composite_id` / `file_id` FK）；本层 scope 固定取 options，禁止单行 workspace 覆盖                                                                                              |
+| `Delete` / `DeleteByFileID` / `DeleteByDocumentID`                      | `ChunkModel.delete` `chunk.ts:70-72`；`deleteFileChunks` `fileDeletion/index.ts:38-65`                                                                | scope 内硬删 `chunks`，FK 级联 `file_chunks` / `document_chunks` / `embeddings` / 子 `unstructured_chunks`；缺失 / 越权 `(0, nil)`                                                                                                  |
+| `DeleteOrphanChunks`                                                    | `ChunkModel.deleteOrphanChunks` `chunk.ts:74-93`                                                                                                      | 基线全局查 `file_chunks IS NULL`；本层仅删 caller scope 且同时无 `file_chunks` / `document_chunks` 的行（见 §7）                                                                                                                    |
+| `FindByID`                                                              | `ChunkModel.findById` `chunk.ts:95-99`                                                                                                                | `id = ? AND chunks scope`；缺失 / 越权 `(nil, nil)`；数据库 / 上下文错误 `%w` 包装                                                                                                                                                  |
+| `FindByFileID`                                                          | `ChunkModel.findByFileId` `chunk.ts:101-125`                                                                                                          | join `file_chunks`；`where file_id = ? + chunks scope + file_chunks scope`；`ORDER BY chunks.index ASC`、`LIMIT 20 OFFSET page*20`；返回 `{abstract, createdAt, id, index, metadata, text, type, updatedAt, pageNumber}` 的超集     |
+| `GetChunksTextByFileID`                                                 | `ChunkModel.getChunksTextByFileId` `chunk.ts:127-138`；`mapChunkText` `:255-267`                                                                      | 同文件 join + scope；`Table` 类型追加 `content in Table html is below:` 与 `metadata.text_as_html`；空文本过滤                                                                                                                      |
+| `CountByFileIDs` / `CountByFileID`                                      | `ChunkModel.countByFileIds` / `countByFileId` `chunk.ts:140-164`                                                                                      | 仅按 `file_chunks` + `file_chunks` scope 统计 `chunk_id`；空 ids 返回 `[]`；`countByFileId` 无行返回 0                                                                                                                              |
+| `FindByDocumentID` / `FindByKnowledgeBaseID`                            | 基线无对应方法；`document_chunks` schema `rag.ts:105-132`、`db/schema.sql:2190-2197`；`fileDeletion` 仅删除 document\_chunks `:56`                    | **扩展**：document join + 文档 scope/visibility/ 软删；KB 先校验 KB scope/visibility/ 软删，再合并 KB file → file\_chunks 与 KB document → document\_chunks，去重并按 index/id 排序                                                 |
+| `ReplaceByFileID` / `ReplaceByDocumentID`                               | 基线无对应事务方法；删除语义参考 `fileDeletion/index.ts:38-65` 与 FK `ON DELETE CASCADE`                                                              | **扩展**：删除旧 chunk 与插入新 chunk + link 在同一事务，失败全回滚                                                                                                                                                                 |
+| `NewEmbeddingStore` / scope                                             | `EmbeddingModel` constructor / `ownership` `embedding.ts:13-20`；`workspace.ts:88-140`                                                                | 与 chunk 相同 personal /workspace 模式；`embeddings` 无 visibility 列                                                                                                                                                               |
+| `Create` / `BulkCreate`                                                 | `EmbeddingModel.create` `embedding.ts:22-29`；`bulkCreate` `:31-44`                                                                                   | `Create` 返回 UUID；`BulkCreate` 写 `(id, chunk_id, embeddings, model, user_id, client_id, workspace_id)` 并 `ON CONFLICT (chunk_id) DO NOTHING`                                                                                    |
+| `Delete` / `Query` / `FindByID` / `CountUsage`                          | `EmbeddingModel.delete` / `query` / `findById` / `countUsage` `embedding.ts:46-71`                                                                    | scope 内删除 / 全量查询 / 单条查找 / 计数；缺失 `FindByID` 为 `(nil, nil)`、缺失 `Delete` 为 0                                                                                                                                      |
+| `FindByChunkID` / `FindByFileID` / `DeleteByChunkID` / `DeleteByFileID` | 基线无对应导出方法；可用 `chunk.ts:166-253` 的 join 与 `fileDeletion/index.ts:53-57` 的 embeddings 删除理解                                           | **扩展**：把 embedding 与 `chunks` / `file_chunks` 关联起来，并套用三层 scope；不实现 ANN / 相似度排序                                                                                                                              |
+| schema 约束映射                                                         | `rag.ts:19-40,44-72,76-96`、`relations.ts:75-94`；`db/schema.sql:6848-6849,6896-6897,6952-6961,7072-7073,19633-19658,19841-19858,20217-20242`         | `chunks` 唯一 `(client_id, user_id)`；`file_chunks` / `document_chunks` 复合主键；`embeddings.chunk_id UNIQUE`；`chunk_id` / `file_id` / `document_id` / `composite_id` / `user_id` / `workspace_id` 全部 FK 及 `ON DELETE CASCADE` |
+
+**明确未移植的基线方法**：`ChunkModel.semanticSearch` / `semanticSearchForChat`
+（`chunk.ts:166-253`）依赖 pgvector `cosineDistance` 排序与查询向量，属于向量检索而非持久化 CRUD；本层不
+实现 ANN / 相似度排序，也不伪造 embedding provider 调用。`EmbeddingModel` 没有 update/upsert 状态方法，
+`embeddings` 表也没有 `status` / `updated_at` 列；任务状态由 `AsyncTaskStore` 管理。`unstructured_chunks`
+基线只有 bulk insert，没有读 / 删 /store 方法，本层也仅覆盖批量写入。
 
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
@@ -1112,42 +1321,42 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 全部用例基于真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束后
 `DROP DATABASE ... WITH (FORCE)` 并校验无残留），不 skip。
 
-| 测试                                                            | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TestDocumentStoreFindOrCreateFolder`                           | 新建 folder 全字段默认（`custom/folder`、`content=''`、`api`、counts 0、public、`docs_<16>`、slug）；重复调用复用；同名不同 parent；空 parent 视为 root；personal 跨用户隔离；workspace public 复用与他人 private 隔离（新建 caller-owned public，删除 bob 新建后 alice 命中自己 private）；跨 workspace 隔离；trashed / agentShare folder 不复用                                                                                       |
-| `TestDocumentStoreCreateDefaultsAndScopes`                      | personal 默认 `workspace_id NULL` + `visibility='public'`；workspace 默认 public、显式 private/public、workspace trim、空白→personal；personal 存 private 但读取忽略；metadata 剥离顶层 `agentShare`（保留 nested / 不修改调用方 map；仅 agentShare→`{}`；nil→SQL NULL）；`content` / `editor_data` / `pages` 回填与落库一致；显式 id/slug/三时间戳；`Slug` 显式 NULL；FindBySlug 读回完整行；public-agent 不读自己的 private                                                                 |
-| `TestDocumentStoreCreateTypedErrors`                            | 不存在的 parent → `WriteErrorReference`（SQLSTATE `23503`，`errors.Is(ErrReferenceViolation)`）；重复 `(slug,user_id)` 与重复 id → `WriteErrorConflict`（`23505`，`ErrConflict`）；错误文本不包含绑定值；nil db / nil store → `ErrNilDB`                                                                                                                                                                                                                                             |
-| `TestDocumentStoreUpdate`                                       | 更新所有可写列并返回与 DB 一致的 updatedAt；`Visibility` 与调用方 `UpdatedAt` 被忽略（包括 private 不被改成 public）；空 patch 仍推进 updatedAt；显式 NULL 清空 parent/file/title/metadata/editorData/pages；metadata 去 agentShare；跨 user / 跨 workspace / 他人 private / trashed / agentShare 文档与文件均不更新；workspace 成员可更新他人 public（基线）；public-agent 不能更新自己 private；4 路并发更新得到 4 个严格递增版本且最终值一致；FK 错误 typed；nil db/store                                                                     |
-| `TestDocumentStoreSyncFromFile`                                 | 空 patch 不查库（关闭池成功）且不改行；`name` 同时改 title/filename 并推进 updatedAt；`parentId` 移动 / 置 NULL；两字段同改；`agent_documents` 同 `created_at` 的副本排除，`created_at` 不同的关联文档仍同步；多文档同名返回排序 id；跨 user / 他人 private / 跨 workspace / trashed / 文档或文件 agentShare 均不更新；workspace 可同步他人 public；FK 错误 typed                                                                                                                                       |
-| `TestDocumentStoreDeleteAndDeleteAll`                           | `Delete` 硬删并返回 1；重复删除与不存在 id 返回 0；跨 user / 跨 workspace / 他人 private / trashed / agentShare / 文件 agentShare 不删除；子文档 `parent_id` 由 FK `SET NULL`；`DeleteAll` personal 只删本人 personal 可见行；workspace 删 public（含他人）+ 自己 private，不删他人 private / trashed / 跨空间 / agent-share / 文件 agent-share；public-agent 只删 public；返回准确数量；nil db/store                                                                                     |
-| `TestDocumentStoreFindBySlug`                                   | 完整字段映射（含 content/editorData/pages/counts/slug）；同 slug 不同用户 personal 各自命中；workspace public 共享、他人 private 隐藏、跨 workspace 隔离、public-agent 隐藏 private；trashed / 文档 metadata agentShare / 文件 metadata agentShare 不可见；注入 payload 与缺失 slug 返回 nil/nil                                                                                                                                                                                            |
-| `TestDocumentStoreFindBySource`                                 | `(source, source_type)` 精确匹配；返回 `id` + `content`（SQL NULL→nil）；同 source 不同 sourceType 不匹配；personal / workspace 隔离、他人 private、跨 workspace、public-agent、trashed、agentShare 文档/文件均被排除；注入 payload 返回 nil/nil                                                                                                                                                                                                                                          |
-| `TestDocumentStoreFindByFileID`                                 | 多候选按 `created_at ASC, id ASC` 取最旧（插入顺序无关 + 同时间 id 决胜）；跳过空 content / NULL content 的文件占位行；`custom/document` 空解析缓存不跳过；非 `file` source 空 content 不视为占位；文件 metadata `agentShare`（对象/null/false）排除；文档 metadata `agentShare` 仍返回（锁定基线差异）；personal/workspace/private/public-agent/跨 workspace/trashed 隔离；注入 payload 返回 nil/nil                                                                                                                                              |
-| `TestDocumentStoreWriteAPINilDB`                                | nil store / nil db 对 9 个新方法均返回 `ErrNilDB`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `TestDocumentStoreWriteSQLInjectionAndSpecialCharacters`        | 含 `' OR '1'='1`、`; DROP TABLE`、`%`、`_`、`$1`、换行、Unicode 的 folder 名 / slug / source / fileId / metadata；参数化不扩大结果、不破坏表（count 保持不变）；`FindBySlug("slug")` 不对 `%`/`_` 做通配                                                                                                                                                                                                                                                                                   |
-| `TestDocumentStoreWriteConcurrentIsolationAndPoolCleanup`       | 6 种调用者 scope（personal / workspace / public-agent）并发 15 轮 Create+Update+FindBySlug+FindBySource+FindByFileID+FindByID，写读隔离且跨 scope 不泄漏；同一 store 8 goroutine 并发 Create+Update；结束后 `InUse == 0`、`OpenConnections <= 8`                                                                                                                                                                                                                                       |
-| `TestDocumentStoreWriteContextCancellation`                     | 已取消 context 在 9 个新方法（SyncFromFile 非空 patch）返回 `context.Canceled`；空 patch SyncFromFile 不查库返回空切片                                                                                                                                                                                                                                                                                                                                                                     |
-| `TestDocumentStoreWriteContextTimeoutUnblocksLockedTable`       | 另一事务 `LOCK TABLE documents IN ACCESS EXCLUSIVE MODE`；150ms 超时的 Create / FindOrCreateFolder / Update / SyncFromFile / Delete / DeleteAll / FindBySlug / FindBySource / FindByFileID 全部及时取消；解锁后恢复并归还连接                                                                                                                                                                                                                                                              |
+| 测试                                                      | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestDocumentStoreFindOrCreateFolder`                     | 新建 folder 全字段默认（`custom/folder`、`content=''`、`api`、counts 0、public、`docs_<16>`、slug）；重复调用复用；同名不同 parent；空 parent 视为 root；personal 跨用户隔离；workspace public 复用与他人 private 隔离（新建 caller-owned public，删除 bob 新建后 alice 命中自己 private）；跨 workspace 隔离；trashed /agentShare folder 不复用                                                                                                                          |
+| `TestDocumentStoreCreateDefaultsAndScopes`                | personal 默认 `workspace_id NULL` + `visibility='public'`；workspace 默认 public、显式 private/public、workspace trim、空白→personal；personal 存 private 但读取忽略；metadata 剥离顶层 `agentShare`（保留 nested / 不修改调用方 map；仅 agentShare→`{}`；nil→SQL NULL）；`content` / `editor_data` / `pages` 回填与落库一致；显式 id/slug/ 三时间戳；`Slug` 显式 NULL；FindBySlug 读回完整行；public-agent 不读自己的 private                                            |
+| `TestDocumentStoreCreateTypedErrors`                      | 不存在的 parent → `WriteErrorReference`（SQLSTATE `23503`，`errors.Is(ErrReferenceViolation)`）；重复 `(slug,user_id)` 与重复 id → `WriteErrorConflict`（`23505`，`ErrConflict`）；错误文本不包含绑定值；nil db /nil store → `ErrNilDB`                                                                                                                                                                                                                                   |
+| `TestDocumentStoreUpdate`                                 | 更新所有可写列并返回与 DB 一致的 updatedAt；`Visibility` 与调用方 `UpdatedAt` 被忽略（包括 private 不被改成 public）；空 patch 仍推进 updatedAt；显式 NULL 清空 parent/file/title/metadata/editorData/pages；metadata 去 agentShare；跨 user / 跨 workspace / 他人 private /trashed/agentShare 文档与文件均不更新；workspace 成员可更新他人 public（基线）；public-agent 不能更新自己 private；4 路并发更新得到 4 个严格递增版本且最终值一致；FK 错误 typed；nil db/store |
+| `TestDocumentStoreSyncFromFile`                           | 空 patch 不查库（关闭池成功）且不改行；`name` 同时改 title/filename 并推进 updatedAt；`parentId` 移动 / 置 NULL；两字段同改；`agent_documents` 同 `created_at` 的副本排除，`created_at` 不同的关联文档仍同步；多文档同名返回排序 id；跨 user / 他人 private / 跨 workspace /trashed/ 文档或文件 agentShare 均不更新；workspace 可同步他人 public；FK 错误 typed                                                                                                           |
+| `TestDocumentStoreDeleteAndDeleteAll`                     | `Delete` 硬删并返回 1；重复删除与不存在 id 返回 0；跨 user / 跨 workspace / 他人 private /trashed/agentShare / 文件 agentShare 不删除；子文档 `parent_id` 由 FK `SET NULL`；`DeleteAll` personal 只删本人 personal 可见行；workspace 删 public（含他人）+ 自己 private，不删他人 private /trashed/ 跨空间 /agent-share/ 文件 agent-share；public-agent 只删 public；返回准确数量；nil db/store                                                                            |
+| `TestDocumentStoreFindBySlug`                             | 完整字段映射（含 content/editorData/pages/counts/slug）；同 slug 不同用户 personal 各自命中；workspace public 共享、他人 private 隐藏、跨 workspace 隔离、public-agent 隐藏 private；trashed / 文档 metadata agentShare / 文件 metadata agentShare 不可见；注入 payload 与缺失 slug 返回 nil/nil                                                                                                                                                                          |
+| `TestDocumentStoreFindBySource`                           | `(source, source_type)` 精确匹配；返回 `id` + `content`（SQL NULL→nil）；同 source 不同 sourceType 不匹配；personal /workspace 隔离、他人 private、跨 workspace、public-agent、trashed、agentShare 文档 / 文件均被排除；注入 payload 返回 nil/nil                                                                                                                                                                                                                         |
+| `TestDocumentStoreFindByFileID`                           | 多候选按 `created_at ASC, id ASC` 取最旧（插入顺序无关 + 同时间 id 决胜）；跳过空 content / NULL content 的文件占位行；`custom/document` 空解析缓存不跳过；非 `file` source 空 content 不视为占位；文件 metadata `agentShare`（对象 /null/false）排除；文档 metadata `agentShare` 仍返回（锁定基线差异）；personal/workspace/private/public-agent/ 跨 workspace/trashed 隔离；注入 payload 返回 nil/nil                                                                   |
+| `TestDocumentStoreWriteAPINilDB`                          | nil store /nil db 对 9 个新方法均返回 `ErrNilDB`                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `TestDocumentStoreWriteSQLInjectionAndSpecialCharacters`  | 含 `' OR '1'='1`、`; DROP TABLE`、`%`、`_`、`$1`、换行、Unicode 的 folder 名 /slug/source /fileId/metadata；参数化不扩大结果、不破坏表（count 保持不变）；`FindBySlug("slug")` 不对 `%`/`_` 做通配                                                                                                                                                                                                                                                                        |
+| `TestDocumentStoreWriteConcurrentIsolationAndPoolCleanup` | 6 种调用者 scope（personal /workspace/public-agent）并发 15 轮 Create+Update+FindBySlug+FindBySource+FindByFileID+FindByID，写读隔离且跨 scope 不泄漏；同一 store 8 goroutine 并发 Create+Update；结束后 `InUse == 0`、`OpenConnections <= 8`                                                                                                                                                                                                                             |
+| `TestDocumentStoreWriteContextCancellation`               | 已取消 context 在 9 个新方法（SyncFromFile 非空 patch）返回 `context.Canceled`；空 patch SyncFromFile 不查库返回空切片                                                                                                                                                                                                                                                                                                                                                    |
+| `TestDocumentStoreWriteContextTimeoutUnblocksLockedTable` | 另一事务 `LOCK TABLE documents IN ACCESS EXCLUSIVE MODE`；150ms 超时的 Create / FindOrCreateFolder / Update / SyncFromFile / Delete / DeleteAll / FindBySlug / FindBySource / FindByFileID 全部及时取消；解锁后恢复并归还连接                                                                                                                                                                                                                                             |
 
 ## 6.3 KnowledgeBase 写入 / 文件关联真实 PG 测试矩阵（L3-13）
 
 全部用例在真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
 `DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip、不并行重入同一测试库。
 
-| 测试                                                            | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TestKnowledgeBaseStoreCreateDefaultsAndScopes`                 | personal 默认 `workspace_id NULL`、`visibility='public'`、`is_public=false`、`kb_<12>`、三时间戳；显式 id/字段/settings/private/时间戳/`is_public=true` 完整回读；workspace 写入（含 workspace trim）默认 public 与显式 private；public-agent 读默认不影响写；空白 workspace 归一 personal；personal 忽略 visibility 仅读取侧。                                                                                                                                                                                    |
-| `TestKnowledgeBaseStoreCreateTypedErrors`                       | 重复主键 → `WriteErrorConflict`（23505，`knowledge_bases_pkey`），错误文本无 id / SQL；缺失 user / workspace → `WriteErrorReference`（23503，FK 约束名）；nil store / nil db → `ErrNilDB`；含引号 / `DROP TABLE` 的名称与 settings 原样落库且表完整。                                                                                                                                                                                                                                                                  |
-| `TestKnowledgeBaseStoreUpdateSemantics`                         | 全部允许列更新并回读；`ID`/`Type`/`UserID`/`Visibility`/`WorkspaceID`/`UpdatedAt` 被剥离；`updated_at` 刷新；空 patch 命中 1 且刷新时间；`ClearOptional` 清空 description/settings 为 NULL；不存在 / 已软删 → 0；`created_at` 显式 NULL → `WriteErrorInvalidInput`（23502）；跨 user / 跨 workspace / 他人 private → 0；workspace 成员可更新他人 public 且 scope 列仍被剥离；agent 类型库可更新；`IsDeleted` 更新后不可见；nil db/store。 |
-| `TestKnowledgeBaseStoreDeleteAndDeleteAll`                      | `Delete` 硬删（表行消失）、cascade 删除 `knowledge_base_files`、`documents.knowledge_base_id` 置 NULL、重复删除 0；跨 user / 跨 workspace / 他人 private / personal 删 workspace / 已软删 → 0；workspace 成员删他人 public → 1；`DeleteAll` personal 仅删本人 personal 可见行、保留 trashed / workspace / 他人；workspace 仅删 public（含他人）+ 自己 private/owner、保留他人 private / trashed / 跨空间 / personal；nil db/store。 |
-| `TestKnowledgeBaseStoreAddFilesToKnowledgeBase`                 | 直接文件批量插入与返回 `KnowledgeBaseFileRecord`、personal `workspace_id NULL`；`docs_` 解析 mirror file 并更新 `documents.knowledge_base_id`；空 `file_id` 文档返回空但先更新文档指针；混合 doc+file；空 ids → 空；重复 link / 单次重复 id → `WriteErrorConflict`（23505，复合主键）且不落行；不存在文件 → `WriteErrorReference`（23503）；跨 scope / trashed / 不存在 / 注入 KB → 空；跨 user 文档不解析不更新；直接 file scope 不被过滤（基线）；nil db/store。 |
-| `TestKnowledgeBaseStoreAddFilesWorkspaceVisibility`             | workspace 添加时 creator-owned file 的 `visibility` 同步为 KB 可见性并推进 `updated_at`；他人 file 不改；trashed file 不被同步但仍可 link；文档 `knowledge_base_id` 与 visibility 同步（含通过 `file_id IN resolved` 命中的未传入文档）；他人 public 文档仅改 `knowledge_base_id`、不改 visibility；KB private 时 creator 内容转 private；成员可向共享 public KB 添加（link 归属 caller）；跨 workspace / personal→workspace / 他人 private KB 拒绝；nil db/store 由其他用例覆盖。 |
-| `TestKnowledgeBaseStoreRemoveFilesFromKnowledgeBase`            | 直接 file link 移除；`docs_` 清除匹配 KB 的 `knowledge_base_id` 并删除 mirror link；空 `file_id` 文档清指针返回 0；不同 KB 文档指针不清（link 仍按 resolved id 删）；空 ids / 不存在 ids / 注入 ids → 0；重复 ids 只删一次；跨 user personal / 跨 workspace 拒绝；workspace 成员可移除 workspace link 并清除可见 public 文档指针，但不改他人 private 文档；personal 不能删 workspace link；nil db/store。 |
-| `TestKnowledgeBaseStoreFilesSharedReadModelRegression`          | 共享文件关联两个 KB 后 685 读模型：`FindExclusiveFileIDs` 只返回独占文件（共享文件不在两者中），`CountFileUsage` 按各 KB 的 link 求和；从 KB A 移除共享 link 后 KB B 的该文件变为 exclusive；证明 685 读行为未变。                                                                                                                                                                                                                                                                                                    |
-| `TestKnowledgeBaseStoreWriteSQLInjectionAndSpecialCharacters`   | 注入样式的 KB id / file id 用于 Update / Delete / AddFiles / RemoveFiles 不扩大作用域、不破坏表与既有 link；含 `' OR`、`DROP TABLE`、`$1`、`%`、`_`、换行、Unicode 的名称原样存储。                                                                                                                                                                                                                                                                                                                                         |
-| `TestKnowledgeBaseStoreWriteConcurrentIsolationAndPoolCleanup`  | 8 路并发 AddFiles 同一 `(kb, file)`：恰好 1 成功、7 `ErrConflict`、仅 1 条 link；8 路并发 Update 同一 KB 全部命中且最终名合法；5 种 scope 并发 10 轮 Update 可见 / 拒绝隐藏 / Create+Delete 临时 KB 且不劫持隐藏行；8 路共享 store 并发 Create+Update；结束后 `InUse == 0`、`OpenConnections <= 8`。                                                                                                                                                                                                               |
-| `TestKnowledgeBaseStoreWriteContextCancellation`                | 已取消 context 在 Create / Update / Delete / DeleteAll / AddFiles / RemoveFiles（非空 ids）返回 `context.Canceled`；RemoveFiles 空 ids 不查库返回 `0, nil`；取消路径不改动既有 KB 与 link。                                                                                                                                                                                                                                                                                                                                    |
-| `TestKnowledgeBaseStoreWriteContextTimeoutUnblocksLockedTable`  | 另一事务锁 `knowledge_bases IN ACCESS EXCLUSIVE MODE`：150ms 超时的 Create / Update / Delete / DeleteAll / AddFiles KB lookup 及时取消（deadline/query_canceled）；锁 `knowledge_base_files`：AddFiles insert / RemoveFiles 取消；锁 `files`：workspace AddFiles visibility sync 取消；解锁后各自恢复且连接归还（`InUse == 0`）。                                                                                                                                                                                            |
+| 测试                                                           | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestKnowledgeBaseStoreCreateDefaultsAndScopes`                | personal 默认 `workspace_id NULL`、`visibility='public'`、`is_public=false`、`kb_<12>`、三时间戳；显式 id / 字段 /settings/private/ 时间戳 /`is_public=true` 完整回读；workspace 写入（含 workspace trim）默认 public 与显式 private；public-agent 读默认不影响写；空白 workspace 归一 personal；personal 忽略 visibility 仅读取侧。                                                                                                                                              |
+| `TestKnowledgeBaseStoreCreateTypedErrors`                      | 重复主键 → `WriteErrorConflict`（23505，`knowledge_bases_pkey`），错误文本无 id / SQL；缺失 user /workspace → `WriteErrorReference`（23503，FK 约束名）；nil store /nil db → `ErrNilDB`；含引号 / `DROP TABLE` 的名称与 settings 原样落库且表完整。                                                                                                                                                                                                                               |
+| `TestKnowledgeBaseStoreUpdateSemantics`                        | 全部允许列更新并回读；`ID`/`Type`/`UserID`/`Visibility`/`WorkspaceID`/`UpdatedAt` 被剥离；`updated_at` 刷新；空 patch 命中 1 且刷新时间；`ClearOptional` 清空 description/settings 为 NULL；不存在 / 已软删 → 0；`created_at` 显式 NULL → `WriteErrorInvalidInput`（23502）；跨 user / 跨 workspace / 他人 private → 0；workspace 成员可更新他人 public 且 scope 列仍被剥离；agent 类型库可更新；`IsDeleted` 更新后不可见；nil db/store。                                         |
+| `TestKnowledgeBaseStoreDeleteAndDeleteAll`                     | `Delete` 硬删（表行消失）、cascade 删除 `knowledge_base_files`、`documents.knowledge_base_id` 置 NULL、重复删除 0；跨 user / 跨 workspace / 他人 private /personal 删 workspace / 已软删 → 0；workspace 成员删他人 public → 1；`DeleteAll` personal 仅删本人 personal 可见行、保留 trashed /workspace/ 他人；workspace 仅删 public（含他人）+ 自己 private/owner、保留他人 private /trashed/ 跨空间 /personal；nil db/store。                                                     |
+| `TestKnowledgeBaseStoreAddFilesToKnowledgeBase`                | 直接文件批量插入与返回 `KnowledgeBaseFileRecord`、personal `workspace_id NULL`；`docs_` 解析 mirror file 并更新 `documents.knowledge_base_id`；空 `file_id` 文档返回空但先更新文档指针；混合 doc+file；空 ids → 空；重复 link / 单次重复 id → `WriteErrorConflict`（23505，复合主键）且不落行；不存在文件 → `WriteErrorReference`（23503）；跨 scope /trashed/ 不存在 / 注入 KB → 空；跨 user 文档不解析不更新；直接 file scope 不被过滤（基线）；nil db/store。                  |
+| `TestKnowledgeBaseStoreAddFilesWorkspaceVisibility`            | workspace 添加时 creator-owned file 的 `visibility` 同步为 KB 可见性并推进 `updated_at`；他人 file 不改；trashed file 不被同步但仍可 link；文档 `knowledge_base_id` 与 visibility 同步（含通过 `file_id IN resolved` 命中的未传入文档）；他人 public 文档仅改 `knowledge_base_id`、不改 visibility；KB private 时 creator 内容转 private；成员可向共享 public KB 添加（link 归属 caller）；跨 workspace /personal→workspace / 他人 private KB 拒绝；nil db/store 由其他用例覆盖。 |
+| `TestKnowledgeBaseStoreRemoveFilesFromKnowledgeBase`           | 直接 file link 移除；`docs_` 清除匹配 KB 的 `knowledge_base_id` 并删除 mirror link；空 `file_id` 文档清指针返回 0；不同 KB 文档指针不清（link 仍按 resolved id 删）；空 ids / 不存在 ids / 注入 ids → 0；重复 ids 只删一次；跨 user personal / 跨 workspace 拒绝；workspace 成员可移除 workspace link 并清除可见 public 文档指针，但不改他人 private 文档；personal 不能删 workspace link；nil db/store。                                                                         |
+| `TestKnowledgeBaseStoreFilesSharedReadModelRegression`         | 共享文件关联两个 KB 后 685 读模型：`FindExclusiveFileIDs` 只返回独占文件（共享文件不在两者中），`CountFileUsage` 按各 KB 的 link 求和；从 KB A 移除共享 link 后 KB B 的该文件变为 exclusive；证明 685 读行为未变。                                                                                                                                                                                                                                                                |
+| `TestKnowledgeBaseStoreWriteSQLInjectionAndSpecialCharacters`  | 注入样式的 KB id /file id 用于 Update / Delete / AddFiles / RemoveFiles 不扩大作用域、不破坏表与既有 link；含 `' OR`、`DROP TABLE`、`$1`、`%`、`_`、换行、Unicode 的名称原样存储。                                                                                                                                                                                                                                                                                                |
+| `TestKnowledgeBaseStoreWriteConcurrentIsolationAndPoolCleanup` | 8 路并发 AddFiles 同一 `(kb, file)`：恰好 1 成功、7 `ErrConflict`、仅 1 条 link；8 路并发 Update 同一 KB 全部命中且最终名合法；5 种 scope 并发 10 轮 Update 可见 / 拒绝隐藏 / Create+Delete 临时 KB 且不劫持隐藏行；8 路共享 store 并发 Create+Update；结束后 `InUse == 0`、`OpenConnections <= 8`。                                                                                                                                                                              |
+| `TestKnowledgeBaseStoreWriteContextCancellation`               | 已取消 context 在 Create / Update / Delete / DeleteAll / AddFiles / RemoveFiles（非空 ids）返回 `context.Canceled`；RemoveFiles 空 ids 不查库返回 `0, nil`；取消路径不改动既有 KB 与 link。                                                                                                                                                                                                                                                                                       |
+| `TestKnowledgeBaseStoreWriteContextTimeoutUnblocksLockedTable` | 另一事务锁 `knowledge_bases IN ACCESS EXCLUSIVE MODE`：150ms 超时的 Create / Update / Delete / DeleteAll / AddFiles KB lookup 及时取消（deadline/query\_canceled）；锁 `knowledge_base_files`：AddFiles insert / RemoveFiles 取消；锁 `files`：workspace AddFiles visibility sync 取消；解锁后各自恢复且连接归还（`InUse == 0`）。                                                                                                                                                |
 
 ## 6.4 FileStore 真实 PG 测试矩阵（store E）
 
@@ -1155,47 +1364,48 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `DROP DATABASE ... WITH (FORCE)` 并校验无残留），不 skip；未触碰既有 `lobechat_test_hl`。若并发环境
 出现 `SQLSTATE 53200`，以 `-p 1` 串行复跑并记录。
 
-| 测试                                                | 覆盖                                                                                                                                                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TestFileStorePersonalScopeAndRecordMapping`        | personal `workspace_id IS NULL` + user；空白 workspace 归一 personal / 非空 trim；`visibility` 在 personal 被忽略；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 可见；全列映射（file_hash、client_id、source、parent_id、时间戳、size、name/url/type）；NULL 字符串列→空串；metadata NULL/JSON null/数组/标量→nil map，对象→map；`IncludeTrashed` 返回 `SoftDeleted`/`DeletedAt` 且保持隔离；bob 与跨 workspace 行不可见 |
-| `TestFileStoreWorkspaceScopeMatrix`                 | alice/bob/carol、ws1/ws2：public / private / owner；workspace 标准过滤（public + NULL + 自己的 private/owner）；他人 private/owner 不可见、跨 workspace 与 personal↔workspace 隔离；同 workspace 他人 public 可见；`IncludeTrashed` 回收站读仍保持 visibility/workspace 隔离                                                                                                                     |
-| `TestFileStoreOrdinaryScopeAndFindByIDs`            | metadata `agentShare` 存在（对象/null/false）被排除、嵌套与 JSON null 不排除；`IncludeTrashed` 不绕过 provenance；`FindByIDs` 输入顺序、重复 id 去重、缺失/不可见/删除省略；注入样式 id 参数化不扩权；空 ids 对关闭池成功（不查库），非空在关闭池报错；FindByID 缺失返回 `(nil, nil)`                                                                                                            |
-| `TestFileStoreNilDBAndContextCancellation`          | nil `*FileStore` / nil `*sql.DB` 的 `FindByID`/`FindByIDs` → `ErrNilDB`；已取消 context 返回 `context.Canceled`（`%w` 包装，不转 not-found）；缺失 id 返回 `(nil, nil)`                                                                                                                                                              |
-| `TestFileStoreAttachmentLookupAndCoreIntegration`   | 5 类非法 scope → `core.ErrInvalidFileAccessScope`；合法 `agentShare`（含带 topic）→ `ErrAgentShareScopeUnsupported`；nil lookup / nil store → `ErrNilDB`；ordinary 真实 PG 查询映射 `core.AttachmentFileRecord`（含 size 指针与 metadata）；空 ids 不查库；真实适配器驱动 `core.ResolveAttachmentMetadata`（fake URL accessor + `core.NewFileProxyURLBuilder`）：顺序/去重/缺失与隐藏省略、签名 URL/原 URL、signUrls=false 不调用 accessor、`DownloadURL=/f/<id>`；`agentShare` 经 core 传播 `ErrAgentShareScopeUnsupported` |
+| 测试                                              | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestFileStorePersonalScopeAndRecordMapping`      | personal `workspace_id IS NULL` + user；空白 workspace 归一 personal / 非空 trim；`visibility` 在 personal 被忽略；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 可见；全列映射（file\_hash、client\_id、source、parent\_id、时间戳、size、name/url/type）；NULL 字符串列→空串；metadata NULL/JSON null / 数组 / 标量→nil map，对象→map；`IncludeTrashed` 返回 `SoftDeleted`/`DeletedAt` 且保持隔离；bob 与跨 workspace 行不可见                                                                                              |
+| `TestFileStoreWorkspaceScopeMatrix`               | alice/bob/carol、ws1/ws2：public /private/owner；workspace 标准过滤（public + NULL + 自己的 private/owner）；他人 private/owner 不可见、跨 workspace 与 personal↔workspace 隔离；同 workspace 他人 public 可见；`IncludeTrashed` 回收站读仍保持 visibility/workspace 隔离                                                                                                                                                                                                                                                          |
+| `TestFileStoreOrdinaryScopeAndFindByIDs`          | metadata `agentShare` 存在（对象 /null/false）被排除、嵌套与 JSON null 不排除；`IncludeTrashed` 不绕过 provenance；`FindByIDs` 输入顺序、重复 id 去重、缺失 / 不可见 / 删除省略；注入样式 id 参数化不扩权；空 ids 对关闭池成功（不查库），非空在关闭池报错；FindByID 缺失返回 `(nil, nil)`                                                                                                                                                                                                                                         |
+| `TestFileStoreNilDBAndContextCancellation`        | nil `*FileStore` / nil `*sql.DB` 的 `FindByID`/`FindByIDs` → `ErrNilDB`；已取消 context 返回 `context.Canceled`（`%w` 包装，不转 not-found）；缺失 id 返回 `(nil, nil)`                                                                                                                                                                                                                                                                                                                                                            |
+| `TestFileStoreAttachmentLookupAndCoreIntegration` | 5 类非法 scope → `core.ErrInvalidFileAccessScope`；合法 `agentShare`（含带 topic）→ `ErrAgentShareScopeUnsupported`；nil lookup / nil store → `ErrNilDB`；ordinary 真实 PG 查询映射 `core.AttachmentFileRecord`（含 size 指针与 metadata）；空 ids 不查库；真实适配器驱动 `core.ResolveAttachmentMetadata`（fake URL accessor + `core.NewFileProxyURLBuilder`）：顺序 / 去重 / 缺失与隐藏省略、签名 URL / 原 URL、signUrls=false 不调用 accessor、`DownloadURL=/f/<id>`；`agentShare` 经 core 传播 `ErrAgentShareScopeUnsupported` |
 
 基线映射（`file_store.go`）：
 
-| 本层                            | 基线（file:line）                                                                                                                                                                                                                                                                          | 语义                                                                                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NewFileStore` / scope          | `FileModel` constructor / `ownership`（`packages/database/src/models/file.ts:75-84`）、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId`（`packages/database/src/utils/workspace.ts:88-176`）、`notTrashed`（`packages/database/src/utils/softDelete.ts:20`） | personal：`user_id = caller AND workspace_id IS NULL`（visibility 忽略）；workspace：`workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`（`IncludeTrashed` 跳过） |
-| `FindByID`                      | `findById`（`file.ts:556-570`）                                                                                                                                                                                                                                                            | `id = ? AND ownership() AND fileMatchesAccessScope(metadata, ordinary)`，`LIMIT 1`；ordinary = `notAgentShareFile(metadata)` = `NOT COALESCE(metadata ? 'agentShare', false)`（`fileVisibility.ts:10-11, 29-35`）        |
-| `FindByIDs`                     | `findByIds`（`file.ts:506-514`）                                                                                                                                                                                                                                                           | 同一 scope + `id IN (...)`；空输入直接返回；本层额外规定输入顺序 + 去重（基线不保证顺序）                                                                                                                              |
-| `FileStoreAttachmentLookup`     | `FileModel.findByIds(ids, accessScope)`（`file.ts:506-514`）、`FileAccessScope`（`packages/types/src/files/upload.ts:127-137`）                                                                                                                                                              | 校验 scope；ordinary 委托真实查询；`agentShare` 明确不支持（当前无 share schema/权限支撑）；输出 `core.AttachmentFileRecord` 供 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 使用                          |
-| schema / 列映射                 | `packages/database/src/schemas/file.ts:221-295`、`db/schema.sql:2699-2720`                                                                                                                                                                                                                  | 读取 `public.files` 全列；NULL/空串、jsonb metadata、三值软删除与 `DocumentRecord` 一致                                                                                                                                 |
+| 本层                        | 基线（file:line）                                                                                                                                                                                                                                                              | 语义                                                                                                                                                                                                                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NewFileStore` / scope      | `FileModel` constructor / `ownership`（`packages/database/src/models/file.ts:75-84`）、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId`（`packages/database/src/utils/workspace.ts:88-176`）、`notTrashed`（`packages/database/src/utils/softDelete.ts:20`） | personal：`user_id = caller AND workspace_id IS NULL`（visibility 忽略）；workspace：`workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`（`IncludeTrashed` 跳过） |
+| `FindByID`                  | `findById`（`file.ts:556-570`）                                                                                                                                                                                                                                                | `id = ? AND ownership() AND fileMatchesAccessScope(metadata, ordinary)`，`LIMIT 1`；ordinary = `notAgentShareFile(metadata)` = `NOT COALESCE(metadata ? 'agentShare', false)`（`fileVisibility.ts:10-11, 29-35`）                                                                                                |
+| `FindByIDs`                 | `findByIds`（`file.ts:506-514`）                                                                                                                                                                                                                                               | 同一 scope + `id IN (...)`；空输入直接返回；本层额外规定输入顺序 + 去重（基线不保证顺序）                                                                                                                                                                                                                        |
+| `FileStoreAttachmentLookup` | `FileModel.findByIds(ids, accessScope)`（`file.ts:506-514`）、`FileAccessScope`（`packages/types/src/files/upload.ts:127-137`）                                                                                                                                                | 校验 scope；ordinary 委托真实查询；`agentShare` 明确不支持（当前无 share schema / 权限支撑）；输出 `core.AttachmentFileRecord` 供 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 使用                                                                                                          |
+| schema / 列映射             | `packages/database/src/schemas/file.ts:221-295`、`db/schema.sql:2699-2720`                                                                                                                                                                                                     | 读取 `public.files` 全列；NULL / 空串、jsonb metadata、三值软删除与 `DocumentRecord` 一致                                                                                                                                                                                                                        |
 
 未做 / 缺口（store E）：文件上传 / 创建 / 更新 / 删除、`deleteMany`、S3 URL 签名 / `FileURLAccessor`
-实现、文档解析器、`agentShare` 文件作用域（无 schema/权限，显式报错）、RAG/chunk/embedding、proto/API
+实现、文档解析器、`agentShare` 文件作用域（无 schema / 权限，显式报错）、RAG/chunk/embedding、proto/API
 与前端均不在本层。`FileStore` 只实现只读 `FindByID` / `FindByIDs`，未实现 `findMeetingAudio` /
 `findKnowledgeBaseIds` / 列表过滤等其它 `FileModel` 方法。
+
 ## 6.5 DocumentHistoryStore 真实 PG 测试矩阵（L3-15）
 
 全部用例在真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
 `DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip，不触碰 `lobechat_test_hl`。若并发环境
 出现 `SQLSTATE 53200`，以 `-p 1` 串行复跑并记录。
 
-| 测试 | 覆盖 |
-| --- | --- |
-| `TestDocumentHistoryPersonalScopeCreateGetList` | personal 写入 `user_id=caller` / `workspace_id NULL`；18 位 id；`editor_data` / `editor_ids` / `operation_id` / `agent_id` / `saved_at` 落库与回读；head 返回当前文档与 updated_at；列表排序 + head；跨用户 / 跨 document / 不存在 id 的 not-found 与空列表语义 |
-| `TestDocumentHistoryWorkspaceScope` | ws1/ws2：public 文档历史成员互相可见、private 仅创建者可见；跨 user / 跨 workspace / workspace↔personal 拒绝；`CallerAgentVisibilityPublic` 收紧 own-private；空白 workspace 归 personal 且写 NULL |
-| `TestDocumentHistoryAttributionAndJSONRoundTrip` | `user_id = editorIds[0]` 与 editorIds 去重；复杂 jsonb（嵌套对象/数组/布尔/nil/Unicode/换行）往返；JSON `null` 写入与 nil 解码 |
-| `TestDocumentHistoryNullAndEmptyEditorIDs` | SQL NULL vs 空数组 `{}` 的读取区分；autosave 合并时 NULL 用 `[userId]` 回退、空数组不回退；推演 latest 与 list 的 nil/空 slice 映射 |
-| `TestDocumentHistoryLLMCallCoalescing` | 同一 operationId 多次保存只留首个 snapshot；editorIds 依次合并；不同 operationId 新行；空 operationId 不合并；跨用户不合并 |
-| `TestDocumentHistoryAutosaveCoalescing` | 10 分钟桶内覆盖 editorData/savedAt/editorIds；跨桶新行；`breakAutosaveWindow` 新行；中间非 autosave 关闭窗口；合并后 next autosave 再入新行 |
-| `TestDocumentHistoryTrimBySourceLimits` | 5 种 source 独立上限（20/20/5/5/5）；保留最新行；不触碰其他 source 与其他 document |
-| `TestDocumentHistoryTrimBatchAndScope` | 每次最多删 100 行的分批语义；二次裁剪收敛至 limit；跨用户文档范围拒绝；未知 source → `ErrInvalidInput` |
-| `TestDocumentHistoryPaginationAndHistorySince` | 同 savedAt 的 `(saved_at DESC, id DESC)` 稳定排序与三页游标；head 不重复；limit=1 含 head 提升到 2；默认 50 / 上限 100；负 limit；`historySince` 过滤历史但保留 head；`beforeSavedAt` 单独严格 `<` |
-| `TestDocumentHistoryGetHistoryItems` | from/to 两个历史快照读取；与 head 组合；与 `core.CreateJSONPatch` 衔接（store 不求 diff）；无效 head editor_data → nil；缺失 id / 文档 |
-| `TestDocumentHistoryNilDBAndErrors` | nil store / nil db 全方法 `ErrNilDB`；取消 context 返回 `context.Canceled` 且不伪装 not-found；关闭连接池返回真实 DB 错误；注入样式 id 参数化不扩权 |
+| 测试                                             | 覆盖                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestDocumentHistoryPersonalScopeCreateGetList`  | personal 写入 `user_id=caller` / `workspace_id NULL`；18 位 id；`editor_data` / `editor_ids` / `operation_id` / `agent_id` / `saved_at` 落库与回读；head 返回当前文档与 updated\_at；列表排序 + head；跨用户 / 跨 document / 不存在 id 的 not-found 与空列表语义 |
+| `TestDocumentHistoryWorkspaceScope`              | ws1/ws2：public 文档历史成员互相可见、private 仅创建者可见；跨 user / 跨 workspace /workspace↔personal 拒绝；`CallerAgentVisibilityPublic` 收紧 own-private；空白 workspace 归 personal 且写 NULL                                                                |
+| `TestDocumentHistoryAttributionAndJSONRoundTrip` | `user_id = editorIds[0]` 与 editorIds 去重；复杂 jsonb（嵌套对象 / 数组 / 布尔 /nil/Unicode/ 换行）往返；JSON `null` 写入与 nil 解码                                                                                                                             |
+| `TestDocumentHistoryNullAndEmptyEditorIDs`       | SQL NULL vs 空数组 `{}` 的读取区分；autosave 合并时 NULL 用 `[userId]` 回退、空数组不回退；推演 latest 与 list 的 nil / 空 slice 映射                                                                                                                            |
+| `TestDocumentHistoryLLMCallCoalescing`           | 同一 operationId 多次保存只留首个 snapshot；editorIds 依次合并；不同 operationId 新行；空 operationId 不合并；跨用户不合并                                                                                                                                       |
+| `TestDocumentHistoryAutosaveCoalescing`          | 10 分钟桶内覆盖 editorData/savedAt/editorIds；跨桶新行；`breakAutosaveWindow` 新行；中间非 autosave 关闭窗口；合并后 next autosave 再入新行                                                                                                                      |
+| `TestDocumentHistoryTrimBySourceLimits`          | 5 种 source 独立上限（20/20/5/5/5）；保留最新行；不触碰其他 source 与其他 document                                                                                                                                                                               |
+| `TestDocumentHistoryTrimBatchAndScope`           | 每次最多删 100 行的分批语义；二次裁剪收敛至 limit；跨用户文档范围拒绝；未知 source → `ErrInvalidInput`                                                                                                                                                           |
+| `TestDocumentHistoryPaginationAndHistorySince`   | 同 savedAt 的 `(saved_at DESC, id DESC)` 稳定排序与三页游标；head 不重复；limit=1 含 head 提升到 2；默认 50 / 上限 100；负 limit；`historySince` 过滤历史但保留 head；`beforeSavedAt` 单独严格 `<`                                                               |
+| `TestDocumentHistoryGetHistoryItems`             | from/to 两个历史快照读取；与 head 组合；与 `core.CreateJSONPatch` 衔接（store 不求 diff）；无效 head editor\_data → nil；缺失 id / 文档                                                                                                                          |
+| `TestDocumentHistoryNilDBAndErrors`              | nil store /nil db 全方法 `ErrNilDB`；取消 context 返回 `context.Canceled` 且不伪装 not-found；关闭连接池返回真实 DB 错误；注入样式 id 参数化不扩权                                                                                                               |
 
 ## 6.6 AsyncTaskStore 与 File task-id 写入真实 PG 测试矩阵（L3-18）
 
@@ -1203,13 +1413,13 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 `DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip，不触碰 `lobechat_test_hl`。若并发环境
 出现 `SQLSTATE 53200`，以 `-p 1` 串行复跑并记录。
 
-| 测试 | 覆盖 |
-| --- | --- |
+| 测试                                                 | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TestAsyncTaskStoreCreateFindUpdateAndJSONRoundTrip` | DB 生成 UUID；scope 写入 `user_id` / `workspace_id`；固定 `Clock` 的 `created_at` / `updated_at` / `accessed_at`；`metadata` 缺省 `{}` 与对象往返；`status` / `error` / `duration` / `accessed_at` / `metadata` / `inference_id` patch；任意 JSON error（字符串与嵌套对象）往返；`ClearOptionalAny` 写 SQL NULL；JSON-null metadata 解码 nil；`metadata NOT NULL` 错误归类 `WriteErrorInvalidInput`；非法 UUID 输入 |
-| `TestAsyncTaskStoreScopeIsolationAndNotFound` | alice/bob/carol + ws1/ws2：personal 仅见本人 personal；workspace 仅按 workspace（同 workspace 成员共享，跨 workspace 隔离）；空白 workspace 归 personal、带空格 workspace trim；缺失/越权 `FindTaskByID` 为 `(nil, nil)`；缺失/越权 `UpdateTask` 返回 `ErrAsyncTaskNotFound` 且不改行 |
-| `TestAsyncTaskStoreNilDBAndContextCancellation` | nil store / nil db 三方法均 `ErrNilDB`；缺失 id 返回 `(nil, nil)`；取消 context 的 Create / Find / Update 返回 `context.Canceled` 且不落行 |
-| `TestFileStoreUpdateTaskIDsAndScopeIsolation` | `chunk_task_id` / `embedding_task_id` 写入与 `ClearOptional` 置 NULL；刷新 `updated_at`；personal ↔ workspace、workspace 成员 public/own-private 与跨 workspace 隔离；他人 private、已软删（含 `IncludeTrashed` 读 store）、`agentShare` provenance、缺失文件均 `ErrFileNotFound` 且不修改；FK 缺失任务 → `WriteErrorReference`，非法 UUID → `WriteErrorInvalidInput`；空 patch 仅刷新 `updated_at` |
-| `TestFileStoreUpdateTaskIDsNilDBAndCancellation` | nil store / nil db → `ErrNilDB`；缺失文件 → `ErrFileNotFound`；取消 context → `context.Canceled` 且不改行 |
+| `TestAsyncTaskStoreScopeIsolationAndNotFound`        | alice/bob/carol + ws1/ws2：personal 仅见本人 personal；workspace 仅按 workspace（同 workspace 成员共享，跨 workspace 隔离）；空白 workspace 归 personal、带空格 workspace trim；缺失 / 越权 `FindTaskByID` 为 `(nil, nil)`；缺失 / 越权 `UpdateTask` 返回 `ErrAsyncTaskNotFound` 且不改行                                                                                                                           |
+| `TestAsyncTaskStoreNilDBAndContextCancellation`      | nil store /nil db 三方法均 `ErrNilDB`；缺失 id 返回 `(nil, nil)`；取消 context 的 Create / Find / Update 返回 `context.Canceled` 且不落行                                                                                                                                                                                                                                                                           |
+| `TestFileStoreUpdateTaskIDsAndScopeIsolation`        | `chunk_task_id` / `embedding_task_id` 写入与 `ClearOptional` 置 NULL；刷新 `updated_at`；personal ↔ workspace、workspace 成员 public/own-private 与跨 workspace 隔离；他人 private、已软删（含 `IncludeTrashed` 读 store）、`agentShare` provenance、缺失文件均 `ErrFileNotFound` 且不修改；FK 缺失任务 → `WriteErrorReference`，非法 UUID → `WriteErrorInvalidInput`；空 patch 仅刷新 `updated_at`                 |
+| `TestFileStoreUpdateTaskIDsNilDBAndCancellation`     | nil store / nil db → `ErrNilDB`；缺失文件 → `ErrFileNotFound`；取消 context → `context.Canceled` 且不改行                                                                                                                                                                                                                                                                                                           |
 
 ## 6.7 Document query 与 FolderBreadcrumb 真实 PG 测试矩阵（store H / L3-22）
 
@@ -1220,19 +1430,37 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 任务内并行拆分说明：本会话可用的 subagent 能力为只读审查（无法写入文件 / 不能并行改代码路径），
 因此按任务允许的串行路径执行，逻辑上拆为两条不重叠子工作流并在主负责人整合：
 A = `document_query.go` + `document_query_test.go`（过滤 / 投影 / 排序 / 分页）；
-B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / 环与深度 / scope）；
+B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / 环与深度 /scope）；
 最后统一更新本 README、补测试并执行门禁与唯一提交。
 
-| 测试 | 覆盖 |
-| --- | --- |
-| `TestQueryDocumentsScopeVisibilityAndSoftDelete` | alice/bob/carol、ws1/ws2：personal `workspace_id IS NULL` + user、visibility 在 personal 被忽略；workspace public/private/owner 可见性（public 共享、他人 private 隐藏、自己的 private 可见）；`CallerAgentVisibilityPublic` 只留 public；跨 user / 跨 workspace / personal↔workspace 隔离；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 非空；`IncludeTrashed` 仍隐藏 trashed；agentShare 文档 / 文件 provenance 排除 |
-| `TestQueryDocumentsFiltersProjectionAndCombinations` | Keyword 大小写不敏感 / trim / `%` `_` `\` 字面量转义 / 注入串；ParentID 未设置、`Set(nil)` root、直接子节点、`Set("")` 不过滤；FileTypes 单 / 多值；SourceTypes 空默认排除 `agent`/`agent-signal` 与显式覆盖；Creator self/others；StandaloneOnly（含 KB 指针与文件 link 两种归属）；ExcludeKnowledgeBaseIDs（直接 KB 与经 `knowledge_base_files` 关联文件）且 total 同步；多条件组合；投影（body 为 nil、基线未 SELECT 列零值、metadata 解码）与 `FindByIDFull` 重叠字段一致 |
-| `TestQueryDocumentsSortingPaginationAndEmpty` | 固定时间戳验证 `updatedAt`（默认）/ `createdAt` 降序 + id 决胜、`title` 升序 + `updated_at DESC` + id 决胜；`current/pageSize` 分页与 total；`Offset` 覆盖 `current*pageSize`；`pageSize=0`；越界 offset 非 nil 空切片；无匹配非 nil 空切片 + total 0 |
-| `TestQueryDocumentsNilDBInvalidInputAndCancellation` | nil store / nil db → `ErrNilDB`；未知 sortBy / creator 与负 current / pageSize / offset → `ErrInvalidInput`；已取消 context → `context.Canceled` |
-| `TestFolderBreadcrumbChainAndFallbacks` | 嵌套 root→mid→leaf→untitled 链顺序 root→current；slug 与 id 两种解析；`title` 为空回退 filename、再回退 `Untitled`；`slug` 为空回退 id；slug 命中优先于 id 命中；根节点单元素链；缺失返回非 nil 空切片 |
-| `TestFolderBreadcrumbScopeIsolation` | personal 跨用户隔离；workspace public 共享链；private 节点不可见时起始为空、可见子节点在不可见父节点前停止；public-agent 收紧；跨 workspace 父链截断与 personal↔workspace 隔离；trashed 起点隐藏 / 隐藏父节点截断；agentShare 文档与文件 provenance 起点隐藏 / 父节点截断；`IncludeTrashed` 不放开 |
-| `TestFolderBreadcrumbCyclesAndDepthBoundary` | 自环与 `a↔b` 环有限返回且不重复节点；环场景下 `IsAncestorOf` 语义不变；513 节点链从 `br_512` 返回 `br_001..br_512` 共 512 项、`br_000` 被 depth 截断；根节点单元素；耗时受控 |
-| `TestFolderBreadcrumbNilDBAndCancellation` | nil store / nil db → `ErrNilDB`；已取消 context → `context.Canceled`；缺失文档非 nil 空切片 + nil error |
+| 测试                                                 | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestQueryDocumentsScopeVisibilityAndSoftDelete`     | alice/bob/carol、ws1/ws2：personal `workspace_id IS NULL` + user、visibility 在 personal 被忽略；workspace public/private/owner 可见性（public 共享、他人 private 隐藏、自己的 private 可见）；`CallerAgentVisibilityPublic` 只留 public；跨 user / 跨 workspace /personal↔workspace 隔离；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 非空；`IncludeTrashed` 仍隐藏 trashed；agentShare 文档 / 文件 provenance 排除                                                 |
+| `TestQueryDocumentsFiltersProjectionAndCombinations` | Keyword 大小写不敏感 /trim/ `%` `_` `\` 字面量转义 / 注入串；ParentID 未设置、`Set(nil)` root、直接子节点、`Set("")` 不过滤；FileTypes 单 / 多值；SourceTypes 空默认排除 `agent`/`agent-signal` 与显式覆盖；Creator self/others；StandaloneOnly（含 KB 指针与文件 link 两种归属）；ExcludeKnowledgeBaseIDs（直接 KB 与经 `knowledge_base_files` 关联文件）且 total 同步；多条件组合；投影（body 为 nil、基线未 SELECT 列零值、metadata 解码）与 `FindByIDFull` 重叠字段一致 |
+| `TestQueryDocumentsSortingPaginationAndEmpty`        | 固定时间戳验证 `updatedAt`（默认）/ `createdAt` 降序 + id 决胜、`title` 升序 + `updated_at DESC` + id 决胜；`current/pageSize` 分页与 total；`Offset` 覆盖 `current*pageSize`；`pageSize=0`；越界 offset 非 nil 空切片；无匹配非 nil 空切片 + total 0                                                                                                                                                                                                                       |
+| `TestQueryDocumentsNilDBInvalidInputAndCancellation` | nil store / nil db → `ErrNilDB`；未知 sortBy /creator 与负 current /pageSize/offset → `ErrInvalidInput`；已取消 context → `context.Canceled`                                                                                                                                                                                                                                                                                                                                |
+| `TestFolderBreadcrumbChainAndFallbacks`              | 嵌套 root→mid→leaf→untitled 链顺序 root→current；slug 与 id 两种解析；`title` 为空回退 filename、再回退 `Untitled`；`slug` 为空回退 id；slug 命中优先于 id 命中；根节点单元素链；缺失返回非 nil 空切片                                                                                                                                                                                                                                                                      |
+| `TestFolderBreadcrumbScopeIsolation`                 | personal 跨用户隔离；workspace public 共享链；private 节点不可见时起始为空、可见子节点在不可见父节点前停止；public-agent 收紧；跨 workspace 父链截断与 personal↔workspace 隔离；trashed 起点隐藏 / 隐藏父节点截断；agentShare 文档与文件 provenance 起点隐藏 / 父节点截断；`IncludeTrashed` 不放开                                                                                                                                                                          |
+| `TestFolderBreadcrumbCyclesAndDepthBoundary`         | 自环与 `a↔b` 环有限返回且不重复节点；环场景下 `IsAncestorOf` 语义不变；513 节点链从 `br_512` 返回 `br_001..br_512` 共 512 项、`br_000` 被 depth 截断；根节点单元素；耗时受控                                                                                                                                                                                                                                                                                                |
+| `TestFolderBreadcrumbNilDBAndCancellation`           | nil store / nil db → `ErrNilDB`；已取消 context → `context.Canceled`；缺失文档非 nil 空切片 + nil error                                                                                                                                                                                                                                                                                                                                                                     |
+
+## 6.8 ChunkStore / EmbeddingStore 真实 PG 测试矩阵（L3-24）
+
+全部用例基于真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
+`DROP DATABASE ... WITH (FORCE)` 并校验无残留），不 skip，不触碰 `lobechat_test_hl`。若并发环境
+出现 `SQLSTATE 53200`，以 `go test -p 1 -count=1` 串行复跑并记录。
+
+| 测试                                                        | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TestChunkStoreBulkCreateRoundTripAndFileQueries`           | `BulkCreate` 显式 / 自动 UUID、`Clock` 时间戳、`user_id` / `workspace_id` 写入、`file_chunks` 关联；`text` / `abstract` / `type` / `client_id` / `metadata` 的 NULL vs 空串 vs 空对象往返；嵌套 jsonb 与 pageNumber；返回输入顺序、`FindByID`、`FindByFileID` 按 index 排序（含 20 条分页外的顺序与 pageNumber）、`GetChunksTextByFileID` 过滤空文本与 Table html 后缀、`CountByFileID` / `CountByFileIDs` 去重与缺失省略；取消 context 下空输入不查库                                                                                                                                                                       |
+| `TestChunkStoreFilePaginationAndTableFallback`              | 25 条 chunk 的 20/20/5 分页、越界页非 nil 空切片、负 page `ErrInvalidInput`；Table chunk 缺 `text_as_html` 时安全生成 `undefined` 后缀（不因 metadata NULL 崩溃）                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `TestChunkStoreBulkCreateBatchingAndRollback`               | `ChunkInsertBatchSize*2+7` 行跨 3 条 INSERT 仍按输入顺序返回且 `file_chunks` 完整；500+2 行第二批非法 UUID 时首个 batch 全部回滚、不留下 chunk /link                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `TestChunkStoreScopeIsolationConstraintsAndErrors`          | alice/bob/carol + ws1/ws2：personal 仅见本人 personal；workspace 同空间共享、跨 workspace /personal↔workspace 隔离；空白 workspace 归 personal；`FindByFileID` / `Delete` 越权不扩散；缺失 file FK → `WriteErrorReference` 并回滚；非法 UUID → `WriteErrorInvalidInput`；重复 `(client_id,user_id)` → `WriteErrorConflict` 且约束名正确；非法 UUID 读错误不伪装 not-found；取消 context 的读 / 写返回 `context.Canceled` 且不落行；关闭连接池返回真实 DB 错误；nil DB /nil store 全部 `ErrNilDB`                                                                                                                             |
+| `TestChunkStoreDocumentAndKnowledgeBaseAssociations`        | `BulkCreateDocumentChunks` 写 `document_chunks`（pageIndex /user/workspace / 创建时间）与输入顺序；缺失 document FK 回滚；`FindByDocumentID` 按 index/pageIndex 排序、软删文档隐藏、他人 private 文档隐藏、跨 workspace 不可见、自己的 private 文档可见；`FindByKnowledgeBaseID` 合并 KB file + KB document、去重、排除软删文件 / 文档、按 scope 隔离 KB；`ReplaceByFileID` / `ReplaceByDocumentID` 更新 chunk 并级联删除旧 embeddings，失败事务回滚保留旧行；`DeleteByFileID` / `DeleteByDocumentID` 及跨 scope 不删；`DeleteOrphanChunks` 仅删 caller scope 且无视有 file/document link 的行，跨用户 / 跨 workspace 行保留 |
+| `TestChunkStoreBulkCreateUnstructuredChunks`                | 批量写入 `unstructured_chunks` 的 text /metadata/index /type/parent /composite/file 字段与 NULL；personal /workspace scope 写入；空输入不查库；非法 composite UUID → InvalidInput、缺失 file FK → Reference、nil DB → `ErrNilDB`                                                                                                                                                                                                                                                                                                                                                                                             |
+| `TestEmbeddingStoreCreateBulkQueryDeleteAndVectorRoundTrip` | `Create` UUID / 1024 维 float32 向量 /model/client /scope 往返；全 NULL embedding 行；`BulkCreate` 批量写入与 `ON CONFLICT (chunk_id) DO NOTHING` 保留旧 model；`Query`、`FindByID`（缺失与非法 UUID 不伪装 not-found）、`FindByChunkID`、`FindByFileID`（排除 NULL chunk\_id）、`CountUsage`；`Delete` 单条 / 重复删除、`DeleteByChunkID`、`DeleteByFileID`（保留 NULL chunk\_id 行）；空输入不查库                                                                                                                                                                                                                         |
+| `TestEmbeddingStoreScopeIsolation`                          | alice/bob/carol + ws1/ws2：personal /workspace/ 空白 workspace 的 Query / CountUsage / FindByID / FindByChunkID / FindByFileID 隔离；同 workspace 成员共享；跨用户 / 跨 workspace Delete / DeleteByChunkID / DeleteByFileID 返回 0 且不删行                                                                                                                                                                                                                                                                                                                                                                                  |
+| `TestEmbeddingStoreValidationErrorsAndBatching`             | 1023 / 1025 / 空非 nil 向量与 NaN / Inf → `WriteErrorInvalidInput` 且不落行；nil 向量允许；缺失 chunk UUID → `WriteErrorReference` 并校验 FK 约束；非法 chunk UUID → InvalidInput；重复 `chunk_id` → `WriteErrorConflict` 并校验 `embeddings_chunk_id_unique`；500+1 行第二批非法 UUID 时首个 batch 回滚；取消 context 写失败且不落行；关闭连接池 Query / FindByID 报真实 DB 错误；nil DB /nil store 全方法 `ErrNilDB`                                                                                                                                                                                                       |
 
 ## 7. 明确未做 / 已知差异与限制
 
@@ -1245,13 +1473,15 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
   写额度 / 附件限制、mention 通知、live room；这些属于后续 `knowledge/app` 任务，不在 store 实现。
 - **KnowledgeBase 写侧未做（后续任务）**：`setVisibility` / `publishToWorkspace` / `transferTo` /
   `copyToWorkspace` / `deleteWithFiles` / `deleteAllWithFiles`、`resolveAvailableName` 重名处理；
-  `FileModel.deleteMany` 与文件记录/对象存储删除（含 `deleteWithFiles` 的 exclusive file 清理）；
+  `FileModel.deleteMany` 与文件记录 / 对象存储删除（含 `deleteWithFiles` 的 exclusive file 清理）；
   成员权限 / 资源权限校验。本任务已交付 `create` / `update` / `delete` / `deleteAll` /
   `addFilesToKnowledgeBase` / `removeFilesFromKnowledgeBase`（L3-13）。
 - `files` 的完整写入 / 上传 / 创建 / 更新 / 删除与 `deleteMany`、S3 签名或 `FileURLAccessor` 实现、
-  文档解析器、RAG/chunk/embedding（只读 `FileStore` 与 ordinary 附件查找已由 store E 交付，L3-18 仅补
-  `UpdateTaskIDs` 的 task-id 写入）。
-- `AsyncTask` 列表查询 / 删除 / 认领与取消、异步路由、队列 / worker / River 触发、chunk/embedding 编排
+  文档解析器（只读 `FileStore` 与 ordinary 附件查找已由 store E 交付，L3-18 仅补
+  `UpdateTaskIDs` 的 task-id 写入）。L3-24 已交付 chunk /embedding 的持久化 store（见 §1 / §5.7）；
+  向量 ANN / 语义检索排序、embedding provider /model runtime、后台 embedding/chunk 任务触发、ChunkService
+  编排接线、API / ConnectRPC /proto/ 生成代码仍不在本层。
+- `AsyncTask` 列表查询 / 删除 / 认领与取消、异步路由、队列 /worker/ River 触发、chunk/embedding 编排
   wiring；L3-18 只提供 `CreateTask` / `FindTaskByID` / `UpdateTask` 持久化原语。
 - API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索
   （store H 已提供 `QueryDocuments` / `FolderBreadcrumb` 存储原语，API/handler 尚未接线）。
@@ -1283,7 +1513,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     `xxxxx-xxxxx-xxxxx`（小写字母数字，每段 5 字符，crypto/rand），保持 3 段连字符形状与极低碰撞率，
     但词形不同。显式 `Slug` 原样写入；`Slug` 显式 NULL 保持 NULL。slug 唯一约束冲突按 `ErrConflict`
     返回，不自动重试（基线也不重试）。
-16. **`FindOrCreateFolder` 并发同名**：与基线一致，先 SELECT 后 INSERT，无事务/唯一约束；并发同名
+16. **`FindOrCreateFolder` 并发同名**：与基线一致，先 SELECT 后 INSERT，无事务 / 唯一约束；并发同名
     创建可能得到两行，不发明 upsert（父目录与名称没有唯一索引）。
 17. **`Create` metadata 只接受 JSON 对象**：`CreateDocumentRecord.Metadata` / `DocumentUpdate.Metadata`
     为 `map[string]any`，不能表达 JSON 数组等非对象 metadata；`nil` 写 SQL NULL，空 map 写 `{}`。
@@ -1308,7 +1538,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 9. **`Query` 返回完整列**：基线 `query`（`knowledgeBase.ts:214-227`）只 select 一个子集（不含
    `workspace_id` / `client_id` / `accessed_at` / 回收站列）；本层 `Query` 与 `FindByID` 共用完整投影，
    新增列是超集，过滤 / 排序语义不变。
-10. **无分页 /limit/keyword /parentId**：基线 `query` 只接受 `callerAgentVisibility` 与 `visibility`
+10. **无分页 /limit/keyword/parentId**：基线 `query` 只接受 `callerAgentVisibility` 与 `visibility`
     （`knowledgeBase.ts:203-206`），没有分页、limit、关键词或 parent 过滤；本层只实现真实存在的选项并返回
     全部匹配行（按 `updated_at DESC`）。
 11. **排序并列未定义**：`Query` 仅 `ORDER BY updated_at DESC`；`FindExclusiveFileIDs` 基线没有
@@ -1333,22 +1563,22 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 26. **`Settings` 只接受 JSON 对象**：`map[string]any` 不能表达 jsonb 数组 / 标量；`nil` 写 SQL NULL、
     空 map 写 `{}`。读取侧同样只把 jsonb 对象解码为 map。基线 `settings` 列类型为任意 jsonb。
 27. **`AddFilesToKnowledgeBase` 完整保留基线的校验缺口与顺序**：
-    - 不校验/过滤直接 file id 的 user/workspace scope；只要文件存在，任意 `file_id` 都会插入 link
+    - 不校验 / 过滤直接 file id 的 user/workspace scope；只要文件存在，任意 `file_id` 都会插入 link
       （仅受 FK 约束），workspace 可见性同步也只改 caller 自己的行。
     - 不自动去重输入、不跳过已存在 link：重复 id 或已链接文件触发 PostgreSQL `23505`，整条 INSERT
       回滚并返回 `WriteErrorConflict`（基线同样是直接 `.insert(...).returning()`，无 `onConflict`）。
     - 不按 `isUserKnowledgeBase()` 排除 `type='agent'` / `'project'` 的 KB；KB 只受 ownership scope 约束。
-    - 文档解析/更新只套 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE`，不套 ordinary
+    - 文档解析 / 更新只套 `buildWorkspaceWhere` + `is_deleted IS NOT TRUE`，不套 ordinary
       `agentShare` provenance 过滤（基线此处未用 `readScope`）。
-    - 无跨语句事务：KB 查找、文档解析/更新、workspace 可见性同步、link 插入是独立语句；link 插入
+    - 无跨语句事务：KB 查找、文档解析 / 更新、workspace 可见性同步、link 插入是独立语句；link 插入
       失败时之前的更新已提交（与基线一致）。
     - `documents.knowledge_base_id` 在 `resolvedFileIds` 空判断之前更新：仅传 `file_id IS NULL` 的
       `docs_*` 返回 `[]` 但文档已指向 KB（基线 `knowledgeBase.ts:74-88`）。
-    - workspace 模式仅对 `user_id = caller` 的 files / documents 同步 `visibility`（files 还更新
+    - workspace 模式仅对 `user_id = caller` 的 files /documents 同步 `visibility`（files 还更新
       `updated_at`）；他人 public 文档的 `knowledge_base_id` 可被赋值（基线 `buildWorkspaceWhere`
       允许），但其 visibility 不被改写。
 28. **`RemoveFilesFromKnowledgeBase` 完整保留基线的宽松归属**：
-    - 不先校验 KB 是否存在/属于 caller；删除仅由 `knowledge_base_files` 的 scope 谓词约束。
+    - 不先校验 KB 是否存在 / 属于 caller；删除仅由 `knowledge_base_files` 的 scope 谓词约束。
     - workspace 模式下任意成员可删除该 workspace 内任何 KB 的 link（scope 只有 `workspace_id`）；
       personal 模式要求 `user_id = caller AND workspace_id IS NULL`。
     - 文档 `knowledge_base_id` 仅在文档在 caller 可见 scope 且现值等于目标 KB 时清除；若文档
@@ -1361,20 +1591,20 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 30. **删除为硬删且忽略已软删行**：`Delete` / `DeleteAll` 不写 `is_deleted`；`is_deleted IS TRUE`
     的行因 scope 的 `is_deleted IS NOT TRUE` 不被触碰。`Update` 允许 `IsDeleted` / `DeletedAt`
     是因为基线 destructuring 未剥离它们（通用更新可软删 KB）；需要回收站专用路径时另行实现。
-31. **并发语义**：不引入基线之外的事务 / 行锁 / upsert / 重试；同一 `(knowledge_base_id, file_id)`
+31. **并发语义**：不引入基线之外的事务 / 行锁 /upsert/ 重试；同一 `(knowledge_base_id, file_id)`
     并发 add 时 PostgreSQL 主键保证恰好一个成功，其余返回 `ErrConflict`；不同 scope 写并发互不
     影响（测试已覆盖）。
 32. **写错误映射**：写 SQL 错误统一为 `*WriteError`（`23505`/`23P01` → conflict、`23503` →
     missing reference、`23502`/`23514`/`220xx` → invalid input、其它 → database failure）；
     `Error()` 只含操作、分类、SQLSTATE、约束名，不含 SQL / 绑定值 / 驱动原文；`Cause()` 供诊断；
-    context 取消/超时 `%w` 传播；nil store / nil db → `ErrNilDB`。
+    context 取消 / 超时 `%w` 传播；nil store /nil db → `ErrNilDB`。
 33. **`AddFilesToKnowledgeBase` 的 link 返回顺序**：PostgreSQL `RETURNING` 不保证顺序；`CountFileUsage`
     / `FindExclusiveFileIDs` 的既有顺序语义不受本层影响（685 读 API 未改）。
 
 **FileStore 已知差异 / 限制（store E）**：
 
 34. **`FindByIDs` 顺序与去重**：按输入顺序返回并对重复 id 去重；基线 `findByIds` 的 `inArray` 没有
-    `ORDER BY`，顺序由 PostgreSQL 决定。不存在 / 不可见 / 已软删 / agent-share 行被省略，统一不返回
+    `ORDER BY`，顺序由 PostgreSQL 决定。不存在 / 不可见 / 已软删 /agent-share 行被省略，统一不返回
     typed not-found 错误。
 35. **仅只读 `FindByID` / `FindByIDs` + ordinary 附件查找**：不实现文件创建 / 更新 / 删除 / 上传 /
     `deleteMany`、`findMeetingAudio` / `findKnowledgeBaseIds` / 列表过滤；不实现 `FileURLAccessor`（S3
@@ -1385,7 +1615,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     退回 ordinary；非法 scope 返回 `core.ErrInvalidFileAccessScope`。ordinary 作用域仍按基线
     `notAgentShareFile` 排除 metadata 含 `agentShare` 键（含 null/false）的文件。
 37. **数据库与上下文错误**：`FindByID` / `FindByIDs` 用 `fmt.Errorf("%w")` 保留底层错误（`errors.Is`
-    可匹配 `context.Canceled` / `context.DeadlineExceeded`），不转成 not-found；nil store / nil db 统一
+    可匹配 `context.Canceled` / `context.DeadlineExceeded`），不转成 not-found；nil store /nil db 统一
     返回 `ErrNilDB`；空 ids 不查库（但在 nil db 上仍先返回 `ErrNilDB`，与 `DocumentStore` 一致）。
 
 **Document query / FolderBreadcrumb 已知差异 / 限制（store H / L3-22）**：
@@ -1400,7 +1630,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 58. **参数校验差异**：基线 TS 枚举在编译期限制 `sortBy` / `creator`，负分页值会交给 PostgreSQL 报错；
     Go 侧对未知 `SortBy` / `Creator` 与负数 `Current` / `PageSize` / `Offset` 返回 `ErrInvalidInput`。
     `pageSize <= 100` 的 tRPC zod 上限属于 API 层，store 与 model 一样允许更大值（默认 9999）。
-    `Current` / `PageSize` / `Offset` 用指针区分“未提供”与显式 0。
+    `Current` / `PageSize` / `Offset` 用指针区分 “未提供” 与显式 0。
 59. **`ParentID` 空串**：`SetOptional(ptr(""))` 不过滤，逐字保留基线 `else if (parentId)` 行为；
     只有 `SetOptional[*string](nil)` 才是 root（`parent_id IS NULL`）。
 60. **FolderBreadcrumb 增加 depth 512 与环保护**：基线 router 是无上限 `while` 循环，遇到历史环会
@@ -1408,12 +1638,12 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     个节点（从当前向上），不返回更远祖先；环中每个节点只出现一次。`IsAncestorOf` /
     `IsFileOnParentChain` 的既有 CTE 语义未改变。
 61. **FolderBreadcrumb 参数与缺失语义**：方法参数名为 `slugOrID`，按基线先 slug 后 id 解析；
-    起始文档缺失 / 不可见 / 已软删 / provenance 排除返回非 nil 空切片 + nil error（基线返回 `[]`）；
+    起始文档缺失 / 不可见 / 已软删 /provenance 排除返回非 nil 空切片 + nil error（基线返回 `[]`）；
     不可见父节点处截断（保留当前及其可见祖先，不跳过父节点继续向上）；`IncludeTrashed` 不影响。
 62. **查询 SQL 实现方式**：直接 `database/sql` 参数化 SQL（固定片段 + `$n`），未新增 sqlc 生成物、
     proto/gen/API/handler；`ExcludeKnowledgeBaseIDs` 由调用方显式传入，受限知识库推导与
     `queryDocuments` / `getFolderBreadcrumb` 路由接线留给后续 API 任务；`StandaloneOnly` 与
-    `ExcludeKnowledgeBaseIDs` 的文件子查询与基线一样不做 workspace/user/软删过滤。
+    `ExcludeKnowledgeBaseIDs` 的文件子查询与基线一样不做 workspace/user/ 软删过滤。
 
 **DocumentHistory 已知差异 / 限制（L3-15）**：
 
@@ -1432,7 +1662,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 42. **未知 `save_source` / 负 limit 显式拒绝**：baseline 的 TS 枚举在编译期阻止非法 source，数据库列
     无 CHECK；Go 侧对枚举外 source 返回 `ErrInvalidInput`，负 `limit` 也返回 `ErrInvalidInput`
     （基线会把非法 LIMIT 交给 PostgreSQL 报错）。`limit = 0` 保留基线的 effective-limit 计算。
-43. **llm_call 操作查找的确定性排序**：基线 `findFirst`（`history.ts:79-85`）没有 `ORDER BY`；本层按
+43. **llm\_call 操作查找的确定性排序**：基线 `findFirst`（`history.ts:79-85`）没有 `ORDER BY`；本层按
     `saved_at DESC, id DESC LIMIT 1` 选择，避免运行内出现重复 operationId 行时结果不确定。列表与裁剪
     本来就按 `(saved_at DESC, id DESC)` 排序。
 44. **`TrimHistoryBySource` 额外校验文档可见性**：基线私有 helper 只按 histories ownership 删除，调用前
@@ -1440,7 +1670,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     不存在 / 不可见返回 `ErrDocumentNotFound`。每次仍只删一批 100 行（多出的行留给下一次调用）。
 45. **personal 归属与可见性的基线特性**：`CreateHistory` 按 `history.ts:140` 写
     `user_id = editorIDs[0] ?? caller`。personal 模式下一次带非本人 `editorIDs` 的保存会把 `user_id`
-    记为第一位 editor，从而该行在调用者的 personal scope 下不可见——这是基线的可观察行为，测试锁定；
+    记为第一位 editor，从而该行在调用者的 personal scope 下不可见 —— 这是基线的可观察行为，测试锁定；
     store 不从输入接收调用者身份，scope 谓词始终取构造 options。
 46. **`GetLatestHistory` 先校验文档**：基线 `DocumentHistoryModel.findLatestByDocumentId` 只套
     histories ownership；service 只在 `createHistory` 已校验 documents 后内联查询 latest。本层导出的
@@ -1448,7 +1678,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 47. **`GetHistory` 的 head 校验与 `EditorData` 形状**：head 复用 `core.IsValidEditorData`（镜像
     `isValidEditorData.ts:4-11`）；仅当 `root.type === "root"` 且 `root.children` 为非空数组时返回
     `editor_data`，否则 nil。其他 JSON 形状（标量、空 children、缺 root）均按无效处理。
-48. **不实现权限 / 删除 / 清理**：free-window `historySince` 由调用方/API 传入（基线
+48. **不实现权限 / 删除 / 清理**：free-window `historySince` 由调用方 / API 传入（基线
     `routers/lambda/document.ts:57,303-329` 的 30 天窗口不在 store）；restricted-KB、资源权限 /
     RBAC、`delete` / `deleteByDocumentId` / `deleteAll`（`DocumentHistoryModel` 的删除方法）与
     RESTORE 后的历史清理均不在本层范围。
@@ -1463,7 +1693,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     显式值与清空。
 51. **`UpdateTask` 不暴露所有权列且不返回 affected count**：`id` / `user_id` / `workspace_id` /
     `updated_at` 保持不可 patch（`updated_at` 恒由 clock 刷新）；基线的 `Partial<AsyncTaskSelectItem>`
-    理论上可 spread 这些列，本层按 store 所有权约定收紧。缺失/越权返回 `ErrAsyncTaskNotFound`，而不是
+    理论上可 spread 这些列，本层按 store 所有权约定收紧。缺失 / 越权返回 `ErrAsyncTaskNotFound`，而不是
     基线的无 returning 静默 0 行。
 52. **`error` 为无损 JSON、`metadata` 仅对象 map**：`AsyncTaskRecord.Error` 使用 `any` 解码任意 jsonb
     （对象、字符串、数组等），写入侧用 `SetOptionalAny` / `ClearOptionalAny`；`Metadata` 沿用
@@ -1471,14 +1701,59 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     标量 metadata。schema 的 `metadata NOT NULL` 使显式清空返回 `WriteErrorInvalidInput`。
 53. **workspace 成员共享任务**：`AsyncTaskStore` 严格按 `buildWorkspaceWhere`，workspace 模式只匹配
     `workspace_id`，不额外加 `user_id` 过滤；因此同一 workspace 成员可读写彼此任务，跨 workspace 与
-    personal 模式仍隔离。若后续产品要求成员私有任务，需要先有 schema/基线变化，不在本层发明。
+    personal 模式仍隔离。若后续产品要求成员私有任务，需要先有 schema / 基线变化，不在本层发明。
 54. **task-id 写入额外收紧 `agentShare` provenance**：基线 `FileModel.update` 只套 `ownership()`（含
     `is_deleted IS NOT TRUE`），不套 `fileMatchesAccessScope`；本层 `UpdateTaskIDs` 为与 `FileStore`
     读语义一致并避免对不可见文件写入，额外排除 metadata 带 `agentShare` 键的行。`IncludeTrashed`
-    不放开写路径；缺失/不可见返回 `ErrFileNotFound` 而非 `0, nil`。
+    不放开写路径；缺失 / 不可见返回 `ErrFileNotFound` 而非 `0, nil`。
 55. **只做 task-id 字段写入**：不实现文件创建 / 上传 / 删除 / `deleteMany` / `setVisibility` / S3
-    签名，也不实现异步任务的列表、删除、认领、取消、队列/worker 触发或 ConnectRPC；task-id 写入只依赖
+    签名，也不实现异步任务的列表、删除、认领、取消、队列 /worker 触发或 ConnectRPC；task-id 写入只依赖
     PostgreSQL 的两个 FK（`ON DELETE SET NULL`），不额外校验 task 的 type/status/scope。
+
+**Chunk / Embedding 已知差异 / 限制（L3-24）**：
+
+63. **`FindByFileID` 不继承 `files` 软删 /visibility**：与基线 `ChunkModel.findByFileId`
+    （`chunk.ts:101-125`）一致，只 join `file_chunks` 并套 `chunks` + `file_chunks` scope，不 join
+    `files`；因此已软删文件的既有 chunk 链接在文件硬删前仍可读。`FindByDocumentID` /
+    `FindByKnowledgeBaseID` 是新扩展，额外 join `documents` / `files` 并要求未软删、文档可见性符合
+    `readScope`；KB 查询还会校验 KB 自身可见且未软删，并同时检查文件 visibility。收紧 `FindByFileID`
+    会改变基线行为，如需调整应单独评审。
+64. **UUID / 时间戳生成位置**：基线 `bulkCreate` 用 DB default `gen_random_uuid()` / `now()`；本层在
+    Go 侧为空 ID 生成 UUID，并用注入 `Clock` 显式写 `chunks` 与 link 表的时间戳，以保证返回顺序、可测试
+    性与确定性。`EmbeddingStoreOptions` 不含 `Clock`，因为 `embeddings` 表没有时间戳列。
+65. **`BulkCreateUnstructuredChunks` 不接受单行 workspace 覆盖**：基线
+    `chunk.ts:62-68` 用 `p.workspaceId ?? this.workspaceId ?? null`，调用者理论上可把单行写到别的
+    workspace；本层所有写入 scope 固定取 store options，避免跨租户写入。空输入不查库。
+66. **`DeleteOrphanChunks` 按 caller scope 且同时检查 document 链接**：基线 `chunk.ts:74-93` 对全表
+    查询 `file_chunks IS NULL`；本层只删除 caller scope 内既无 `file_chunks` 也无 `document_chunks`
+    的 chunk，避免多租户误删以及误删仍被文档引用的行。多个 batch 的并发删除语义与基线不完全一致（单条
+    参数化删除）。
+67. **分页 / 顺序确定性**：`FindByFileID` 在基线 `chunks.index ASC` 后加 `chunks.id ASC` tie-breaker；
+    `GetChunksTextByFileID` 加 `index, id` 排序（基线无 ORDER BY）；`CountByFileIDs` 按去重后的输入顺序
+    返回（基线无 ORDER BY）；负 page 返回 `WriteErrorInvalidInput`（基线会交给 DB）。`FindByDocumentID`
+    按 chunk index、page\_index、id 排序，`FindByKnowledgeBaseID` 按 chunk index、id 排序（均为扩展定义）。
+68. **`document_chunks` / KB 查询和替换是原生扩展**：基线 `ChunkModel` 没有 document 或 KB 的 chunk
+    读写方法；`document_chunks` 只被 `fileDeletion` 删除。本层覆盖真实 schema 的
+    `BulkCreateDocumentChunks` / `FindByDocumentID` / `FindByKnowledgeBaseID` / `DeleteByDocumentID` /
+    `ReplaceByDocumentID`，写入仅由 FK 检查父文档存在，读取时才做文档 / KB scope 与软删过滤；基线
+    `file_chunks` 写入同样只依赖 FK 存在性。调用方（API/app）仍须先校验父资源权限，不能把 store 当权限层。
+69. **Embedding 没有 upsert /update/status 方法**：基线 `EmbeddingModel` 只导出
+    `create` / `bulkCreate`（`ON CONFLICT (chunk_id) DO NOTHING`）/ `delete` / `query` / `findById` /
+    `countUsage`；`embeddings` 表也没有 `status` / `updated_at`。本层忠实保留 conflict-ignore 插入，
+    不新造覆盖更新或状态机；任务状态归 `AsyncTaskStore`。新增的 `FindByChunkID` / `FindByFileID` /
+    `DeleteByChunkID` / `DeleteByFileID` 明确标为扩展。
+70. **vector 固定 1024 维且只接受 `float32`**：schema 为 `public.vector(1024)`；nil 写 SQL NULL，
+    非 nil 必须 1024 个有限 `float32`（NaN / Inf 拒绝）。读取通过 `embeddings::text` 解析，维度不符会
+    返回解码错误而不是截断；不引入 pgvector-go 依赖，也不实现 cosineDistance / HNSW /semanticSearch。
+71. **未覆盖的外部能力**：不调用 embedding provider /model runtime，不触发 chunk/embedding 后台任务，
+    不实现 `ChunkModel.semanticSearch` / `semanticSearchForChat` 的 ANN 排序，不新增 API /proto/
+    ConnectRPC / ChunkService wiring；`unstructured_chunks` 只覆盖基线已有的 bulk insert，不发明读取 /
+    清理方法。
+72. **错误语义与 not-found**：nil store / nil DB → `ErrNilDB`；读错误 `%w` 传播，写错误经
+    `mapWriteError` 归类为 `*WriteError`；chunk /embedding 的 `FindByID` 对缺失 / 越权返回
+    `(nil, nil)`，Delete 返回 `(0, nil)`，不将 DB / 类型 / 约束错误伪装成 not-found；非法 UUID
+    返回真实 DB 错误（写路径归类为 InvalidInput）。
+
 ## 8. 质量门禁
 
 ```bash

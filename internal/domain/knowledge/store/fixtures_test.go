@@ -21,6 +21,11 @@ func testContext(t *testing.T) context.Context {
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		unstructured_chunks,
+		embeddings,
+		document_chunks,
+		file_chunks,
+		chunks,
 		agent_documents,
 		knowledge_base_files,
 		documents,

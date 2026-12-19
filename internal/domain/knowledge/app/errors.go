@@ -27,6 +27,10 @@ const (
 	// ErrorKindPreconditionFailed mirrors tRPC PRECONDITION_FAILED: a live
 	// room that cannot take conditional writes.
 	ErrorKindPreconditionFailed ErrorKind = "PRECONDITION_FAILED"
+	// ErrorKindUnimplemented marks an explicitly deferred native capability
+	// whose baseline depends on external infrastructure outside the current
+	// delivery (for example background workflow scheduling).
+	ErrorKindUnimplemented ErrorKind = "UNIMPLEMENTED"
 	// ErrorKindInternal mirrors an uncaught baseline error (database or
 	// upstream failure). The caller-safe message stays generic; the cause is
 	// available through Unwrap for logging and errors.Is/As.
@@ -123,6 +127,11 @@ func NewConflictError(message string) *Error {
 // NewPreconditionFailedError builds a PRECONDITION_FAILED error.
 func NewPreconditionFailedError(message string) *Error {
 	return &Error{kind: ErrorKindPreconditionFailed, message: message}
+}
+
+// NewUnimplementedError builds an UNIMPLEMENTED error.
+func NewUnimplementedError(message string) *Error {
+	return &Error{kind: ErrorKindUnimplemented, message: message}
 }
 
 // NewInternalError builds an INTERNAL error wrapping cause.

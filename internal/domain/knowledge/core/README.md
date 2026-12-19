@@ -231,3 +231,11 @@ make gen-check
 | `MaxFileParseSize` / `FileParseSizeLimitErrorMessage` | `packages/const/src/file.ts:26-28` | `64*1024*1024` 与逐字错误消息 |
 
 边界差异：`FileParseError` / `FileParseBudgetError` 目前只以指针实现 `error`（值类型不实现 error，因此不参与类型断言）；`NewChunkItem.ID` 为空时 JSON 省略；`IsChunkingSupported(fileType, name)` 用 `name == nil || *name == ""` 等价基线 falsy 文件名；`strings.TrimSpace` 与 JS `trim` 的极少数 Unicode 空白码点差异同 §6。测试见 `chunking_test.go` 与外部包测试 `exported_api_test.go`。
+
+## 8. User Memory 纯规则（`user_memory.go`）
+
+- 归一/校验层：`activity|context|experience|identity|preference`、`hypothesis|active|superseded|rejected`；`superseded/rejected` 默认不可见（`IsVisibleUserMemoryState`）。
+- identity 归一：relationship/type 白名单来自 `packages/types/src/userMemory/shared.ts`，未知值返回 nil（对应基线写 NULL）。
+- 查询与列表：分页默认 1/20、上限 100；get-list limit 上限 100；profile 默认 `default`；history ID trim + 1..255 校验。
+- 提取任务：`fromDate <= toDate`、5 分钟/topic 超时预算、`TaskTimeout` 文案、metadata 归一化（progress/range/source/control.upstash.workflowRunIds 默认空数组）与 active 状态判定。
+- dossier 状态归一：`active|dormant|closed`，未知值回退 `closed`（对齐 `contextStory.toStatus`）。

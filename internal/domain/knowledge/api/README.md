@@ -721,3 +721,64 @@ CGO_ENABLED=0 go build ./...
     int32）；响应 `total` 使用 int64。`SaveDocumentHistory` 的 `editor_data` 沿用基线输入形态
     的序列化 JSON 字符串（UTF-16 上限校验），diff 节点归一由
     `core.NormalizeEditorDataDiffNodes` 实现；`lock_owner_id` 仅接收不生效。
+
+## 7. L3 User Memory：`UserMemoryService` ConnectRPC（粗粒度）
+
+本节记录 LOBE-734：独立的 `proto/lobehub/v1/knowledge/user_memory.proto`（不改
+`knowledge.proto`）与 `UserMemoryHandler`。基线为
+`/home/hardy/Workspace/LobeHub/lobehub`，实现基线提交
+`a3f7da6488d6f4853836bf25dbd6989232e1709d`（mainline `a3f7da6488d`，含
+LOBE-727/728/729 三个 merge）。
+
+### 7.1 文件
+
+| 文件 | 职责 |
+| --- | --- |
+| `proto/lobehub/v1/knowledge/user_memory.proto` | 37 个 unary RPC 的 `UserMemoryService` 契约；复用 `lobehub.v1.knowledge` package，消息统一 `UserMemory*` / `MemoryExtraction*` 前缀避免与 `knowledge.proto` 冲突 |
+| `gen/go/lobehub/v1/knowledge/user_memory*.go`、`knowledgev1connect/user_memory.connect.go` | Go protobuf / gRPC / Connect 生成物 |
+| `gen/rust/lobehub/v1/knowledge/lobehub.v1.knowledge*.rs` | prost + tonic 生成物（同 package 合并进现有文件） |
+| `gen/ts/lobehub/v1/knowledge/user_memory_*.ts` | protobuf-es / connect-es 生成物 |
+| `api/user_memory_handler.go` | `UserMemoryHandler` 构造、`Handler`/`Mount`、actor 提取、主表 CRUD/查询、`DeleteAll`、提取任务与 workflow 边界 |
+| `api/user_memory_child_handler.go` | 身份/上下文/活动/偏好/体验创建、列表、详情、更新、删除与 context story RPC |
+| `api/user_memory_persona_handler.go` | persona 读取、版本列表、恢复、删除 |
+| `api/user_memory_mapping.go` | proto ↔ store / app 映射、enum 校验、Struct/Timestamp 编解码、关联对象/位置映射 |
+| `app/user_memory_service.go` | `UserMemoryRepository` 端口、参数校验、分页/排序/状态校验、persona personal scope、提取任务超时与 `Unimplemented` workflow |
+| `store/user_memory_*.go` | 真实 PostgreSQL store（见 `../store/README.md` 第 9 节） |
+| `api/user_memory_*_test.go` | 真实 PG 17 ConnectRPC 集成测试 + actor/参数校验测试 |
+
+### 7.2 RPC ↔ 基线映射
+
+| Proto RPC | 基线位置 | 本层路径 | 说明 |
+| --- | --- | --- | --- |
+| `CreateMemory` / `GetMemory` / `QueryMemories` / `UpdateMemory` / `DeleteMemory` | `apps/server/src/routers/lambda/userMemories/query.ts:115`；`packages/database/src/models/userMemory/model/{create,detail,queryMemories,remove}.ts` | `handler → app → store` | 粗粒度主表 CRUD/分页/过滤/状态；`QueryMemories` 按 layer join 直接子表，默认 layer=`context`，与基线 `queryMemories` 一致 |
+| `TrashMemory` / `RestoreMemory` | `packages/database/src/utils/softDelete.ts` + `user_memories` soft-delete 列 | `handler → app → store` | 原子维护 `is_deleted` 与 `deleted_at`；只允许恢复已软删行 |
+| `CreateIdentity` | `apps/server/src/routers/lambda/userMemory.ts:100` → `model/identities.ts:50` | `handler → app → store.CreateIdentityMemory` | 单事务写父 memory + identity；关系/类型按基线白名单归一，非法值落 NULL |
+| `CreateContextMemory` / `CreateActivityMemory` / `CreatePreferenceMemory` / `CreateExperienceMemory` | `userMemories/toolWrite.ts:60,120,252`；`model/create.ts:39,85,131` | `handler → app → store` | 基线 context/activity/preference 的事务创建路径；experience 为兼容旧表的粗粒度补充 |
+| `GetMemoryDetail` | `userMemories/query.ts:22` → `model/detail.ts:20` | `handler → app → store` | 返回父 memory + 对应 child + 可选 `metadata.sourceId` 解析出的 topic source；缺失/越权返回 `NotFound` |
+| `GetActivities` / `GetContexts` / `GetPreferences` / `GetIdentities` / `GetExperiences` | `userMemory.ts:167,171,187,260`；`model/search.ts`、`model/identities.ts:274` | `handler → app → store.List*` | 保持基线默认：前三个默认 5 行，identities 默认全量；可选 `limit` 最大 100 |
+| `UpdateActivity` / `UpdateContext` / `UpdateIdentity` / `UpdatePreference` | `userMemory.ts:396,411,426,447` | `handler → app → store` | 更新可见 child；missing 返回 `success=false`；identity 关系/类型继续按基线归一 |
+| `UpdateExperience` / `DeleteExperience` / `GetExperiences` | `user_memories_experiences`（基线已标 deprecated、无 router） | `handler → app → store` | 仅用于兼容历史表与“核心子表 CRUD”验收 |
+| `DeleteActivity` / `DeleteContext` / `DeleteIdentity` / `DeletePreference` | `userMemory.ts:117,148,154,161` | `handler → app → store` | 事务删除 child 关联父 memory（及 FK cascade）；context 删除 union(`user_memory_id`, `user_memory_ids`) |
+| `DeleteAll` | `userMemory.ts:133` → `model/remove.ts:70` + persona delete + topic reset | `handler → app → store.DeleteAllMemories` | 删除用户全部 `user_memories`（cascade children）、persona，并把 topics 的 `userMemoryExtractStatus` 重置为 `pending`、run state 清空 |
+| `GetContextStories` / `GetContextStory` | `userMemory.ts:176,181` → `model/contextStory.ts:40` | `handler → app → store` | 只读 consolidated context（`synthesized_at`/`last_evidence_at` 非空）+ dossier/evidence；personal/workspace/agent scope 过滤 dossier 的 `workspace_id`/`agent_id` |
+| `GetPersona` / `ListPersonaVersions` / `RestorePersonaVersion` / `DeletePersona` | `userMemory.ts:245,256,376,128` → `model/persona.ts` | `handler → app → store` | Restore 在用户锁下以快照生成新版本与 history；snapshot 缺失返回 `FailedPrecondition`，版本缺失返回 `NotFound`；workspace actor 对列表/恢复/删除返回 `PermissionDenied` |
+| `GetMemoryExtractionTask` | `userMemory.ts:191` | `handler → app → store async_tasks` | 校验 UUID（传 task_id 时）；按基线 5 分钟/topic 计算预算，超时原子更新为 `error` 并返回 `TaskTimeout`；只读当前任务，不启动后台任务 |
+| `RequestMemoryFromChatTopic` | `userMemory.ts:264` | `handler → app` | 仅校验 `fromDate <= toDate`；后台 workflow/River 不在本任务范围，返回 `Unimplemented` |
+
+### 7.3 协议与错误语义
+
+- actor/workspace/agent 只取自 `kernel.ActorContext`；请求消息不接收 caller user/workspace/agent id。Store 按请求构造：`user_id` 始终是 caller；`workspace_id`/`agent_id` 只在确实拥有这些列的表（dossiers/entities）上生效。
+- 请求校验失败统一 `InvalidArgument`（空 id、非法 layer/state/sort/order、pageSize>100、非法时间戳、非法 UUID、非法参数组合）；缺失/越权/不可见资源为 `NotFound`；persona personal-only 为 `PermissionDenied`；snapshot 缺失为 `FailedPrecondition`；后台 workflow 为 `Unimplemented`。
+- Store 写错误经 `mapWriteError` 分类且不把 SQL/绑定值带到响应；handler 的未知错误固定为 `Internal "internal error"`，不泄露驱动/约束/SQL 细节。
+- Proto 文件未修改 `knowledge.proto`；生成物同时提交 Go/Rust/TS。`internal/edge/server` 未在本任务挂载该服务（边缘装配属于既有 L4 任务范围）。
+
+### 7.4 已知差异 / 缺口
+
+1. **不做向量/图/LLM 记忆抽取**：`user_memories*` 的 `*_vector*` 列保持 NULL，不写 embedding；`QueryMemories` 的 `q` 用文本子串匹配（`POSITION(lower(...))`）替代基线 ParadeDB BM25/向量混合搜索。`userMemories` 的 search/reEmbed/retrieve/tool search 未在本服务实现。
+2. **不接 workflow / River**：`RequestMemoryFromChatTopic` 返回 `Unimplemented`；`GetMemoryExtractionTask` 只读并执行超时状态转移，不创建/触发异步任务。`DeleteAll` 只重置 topics 元数据，不涉及 personality 表。
+3. **persona 写入/人格分析**：公开 RPC 只包含基线 `Get/List/Restore/DeletePersona`；写入原语为内部 `store.UpsertPersona`（供 workflow/tests 使用），未暴露写 RPC；personality 分析流水线及 `user_personality_*` 未实现。
+4. **scope 与基线表结构**：`user_memories`、直接子表与 persona 表本身没有 `workspace_id`/`agent_id` 列，因此它们严格按 `user_id` 隔离（与基线 `buildUserMemoryWhere` 注释一致）；仅 dossiers/entities 的 scope 字段生效。当前实现没有写入 dossier/entity/edge/operation 的 API。
+5. **历史表/图结构**：`user_memories_experiences` 仅作为 deprecated 兼容表提供 CRUD；`context_projects`、`entity_names`、`edges`、`operations` 不在本任务范围；context 子表通过 `user_memory_id`/legacy `user_memory_ids` 关联父记忆。
+6. **detail/delete 细节**：`GetMemoryDetail` 在缺失/越权时返回 `NotFound`（基线 tRPC 返回 `null`）；`GetContextStory` 缺失仍返回未设置 `story`（对齐基线 null）。`DeleteMemory` 可硬删已软删的自有行（便于 purge），child delete 仍只匹配可见父记忆。`UpdateMemory` 允许对 `rejected/superseded` 但未软删的行做状态恢复（基线 generic update 被 `memoryWhere` 隐藏）。
+7. **identity `labels`**：proto 保留基线输入字段；本层将其写入 identity metadata（基线 router 实际忽略该字段），便于调用方保留结构化标签；`extracted_labels` 继续映射为 tags。
+8. **source 解析**：GetMemoryDetail 与 context story evidence 只在 `metadata.sourceId` 指向当前用户未删除 topic 时返回 source；其它 source 类型/外部系统未接。

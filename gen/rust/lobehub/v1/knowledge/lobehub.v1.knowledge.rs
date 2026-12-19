@@ -782,5 +782,1358 @@ impl DocumentQuerySortBy {
         }
     }
 }
+/// UserMemoryStringList carries a present string array for patch semantics.
+/// An absent message leaves the stored array unchanged; an empty values list
+/// writes an empty array.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryStringList {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryAssociatedObject {
+    #[prost(string, optional, tag="1")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub extra: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryAssociatedLocation {
+    #[prost(string, optional, tag="1")]
+    pub address: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// UserMemory mirrors the non-vector columns of public.user_memories. Vector
+/// columns stay NULL in the coarse native store and are intentionally omitted.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemory {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub memory_category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub memory_layer: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub memory_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub details: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryState", optional, tag="10")]
+    pub state: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="11")]
+    pub user_locked: ::core::option::Option<bool>,
+    #[prost(int64, optional, tag="12")]
+    pub accessed_count: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="13")]
+    pub last_accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="16")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="17")]
+    pub is_deleted: bool,
+    #[prost(message, optional, tag="18")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryContext {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub user_memory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="4")]
+    pub user_memory_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="6")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="7")]
+    pub associated_objects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="8")]
+    pub associated_subjects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(string, optional, tag="9")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub current_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="13")]
+    pub score_impact: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="14")]
+    pub score_urgency: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="15")]
+    pub now: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="16")]
+    pub next_steps: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="17")]
+    pub open_questions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="18")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub synthesized_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="22")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="23")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="24")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryActivity {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub user_memory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="5")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub timezone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub starts_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub ends_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, repeated, tag="11")]
+    pub associated_objects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="12")]
+    pub associated_subjects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="13")]
+    pub associated_locations: ::prost::alloc::vec::Vec<UserMemoryAssociatedLocation>,
+    #[prost(string, optional, tag="14")]
+    pub notes: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub narrative: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub feedback: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub dossier_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="18")]
+    pub injectable: bool,
+    #[prost(message, optional, tag="19")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="22")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryIdentity {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub user_memory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="5")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub episodic_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub relationship: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="12")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryPreference {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub user_memory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="5")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub conclusion_directives: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub suggestions: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="9")]
+    pub score_priority: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="10")]
+    pub holder_entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub applies_to_entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub scope: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub evidence_source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="14")]
+    pub evidence_count: i32,
+    #[prost(message, optional, tag="15")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="17")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryExperience {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub user_memory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="5")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub situation: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub reasoning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub possible_outcome: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub action: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub key_learning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="12")]
+    pub score_confidence: ::core::option::Option<f64>,
+    #[prost(message, optional, tag="13")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemorySource {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryDetail {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+    #[prost(message, optional, tag="7")]
+    pub source: ::core::option::Option<UserMemorySource>,
+    #[prost(string, optional, tag="8")]
+    pub source_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(oneof="user_memory_detail::Detail", tags="2, 3, 4, 5, 6")]
+    pub detail: ::core::option::Option<user_memory_detail::Detail>,
+}
+/// Nested message and enum types in `UserMemoryDetail`.
+pub mod user_memory_detail {
+    #[derive(Clone, PartialEq, ::prost::Oneof)]
+    pub enum Detail {
+        #[prost(message, tag="2")]
+        Context(super::UserMemoryContext),
+        #[prost(message, tag="3")]
+        Activity(super::UserMemoryActivity),
+        #[prost(message, tag="4")]
+        Identity(super::UserMemoryIdentity),
+        #[prost(message, tag="5")]
+        Preference(super::UserMemoryPreference),
+        #[prost(message, tag="6")]
+        Experience(super::UserMemoryExperience),
+    }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryBaseInput {
+    #[prost(string, optional, tag="1")]
+    pub memory_category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryLayer", optional, tag="2")]
+    pub memory_layer: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub memory_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub details: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryState", optional, tag="8")]
+    pub state: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="9")]
+    pub user_locked: ::core::option::Option<bool>,
+    #[prost(int64, optional, tag="10")]
+    pub accessed_count: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="11")]
+    pub last_accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="14")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryContextInput {
+    #[prost(message, repeated, tag="1")]
+    pub associated_objects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="2")]
+    pub associated_subjects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub current_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="7")]
+    pub score_impact: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="8")]
+    pub score_urgency: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="9")]
+    pub now: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="10")]
+    pub next_steps: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="11")]
+    pub open_questions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="12")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub synthesized_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="17")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="18")]
+    pub user_memory_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryActivityInput {
+    #[prost(message, repeated, tag="1")]
+    pub associated_objects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="2")]
+    pub associated_subjects: ::prost::alloc::vec::Vec<UserMemoryAssociatedObject>,
+    #[prost(message, repeated, tag="3")]
+    pub associated_locations: ::prost::alloc::vec::Vec<UserMemoryAssociatedLocation>,
+    #[prost(string, optional, tag="4")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub timezone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub starts_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub ends_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub notes: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub narrative: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub feedback: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub dossier_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="13")]
+    pub injectable: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="14")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="16")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryIdentityInput {
+    #[prost(string, optional, tag="1")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub episodic_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="3")]
+    pub relationship: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="8")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryPreferenceInput {
+    #[prost(string, optional, tag="1")]
+    pub conclusion_directives: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub suggestions: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="4")]
+    pub score_priority: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="5")]
+    pub holder_entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub applies_to_entity_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub scope: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub evidence_source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="9")]
+    pub evidence_count: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="10")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="12")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryExperienceInput {
+    #[prost(string, optional, tag="1")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub situation: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub reasoning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub possible_outcome: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub action: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub key_learning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="7")]
+    pub score_confidence: ::core::option::Option<f64>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="9")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMemoryRequest {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemoryBaseInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryMemoriesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub categories: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryLayer", optional, tag="2")]
+    pub layer: ::core::option::Option<i32>,
+    #[prost(enumeration="UserMemorySort", tag="3")]
+    pub sort: i32,
+    #[prost(enumeration="SortOrder", tag="4")]
+    pub order: i32,
+    #[prost(int32, tag="5")]
+    pub page: i32,
+    #[prost(int32, tag="6")]
+    pub page_size: i32,
+    #[prost(string, optional, tag="7")]
+    pub q: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="8")]
+    pub statuses: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="10")]
+    pub types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryState", repeated, tag="11")]
+    pub states: ::prost::alloc::vec::Vec<i32>,
+    #[prost(string, repeated, tag="12")]
+    pub relationships: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryMemoriesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryDetail>,
+    #[prost(int32, tag="2")]
+    pub page: i32,
+    #[prost(int32, tag="3")]
+    pub page_size: i32,
+    #[prost(int64, tag="4")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryUpdate {
+    #[prost(string, optional, tag="1")]
+    pub memory_category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryLayer", optional, tag="2")]
+    pub memory_layer: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub memory_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub details: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryState", optional, tag="8")]
+    pub state: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="9")]
+    pub user_locked: ::core::option::Option<bool>,
+    #[prost(int64, optional, tag="10")]
+    pub accessed_count: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="11")]
+    pub last_accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="14")]
+    pub tags: ::core::option::Option<UserMemoryStringList>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub update: ::core::option::Option<UserMemoryUpdate>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMemoryResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TrashMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrashMemoryResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+    #[prost(message, optional, tag="2")]
+    pub memory: ::core::option::Option<UserMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreMemoryResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+    #[prost(message, optional, tag="2")]
+    pub memory: ::core::option::Option<UserMemory>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateIdentityRequest {
+    #[prost(message, optional, tag="1")]
+    pub base: ::core::option::Option<UserMemoryBaseInput>,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub episodic_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, repeated, tag="4")]
+    pub extracted_labels: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub labels: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="6")]
+    pub relationship: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateIdentityResponse {
+    #[prost(string, tag="1")]
+    pub identity_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub memory_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateContextMemoryRequest {
+    #[prost(message, optional, tag="1")]
+    pub base: ::core::option::Option<UserMemoryBaseInput>,
+    #[prost(message, optional, tag="2")]
+    pub context: ::core::option::Option<UserMemoryContextInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateContextMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+    #[prost(message, optional, tag="2")]
+    pub context: ::core::option::Option<UserMemoryContext>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateActivityMemoryRequest {
+    #[prost(message, optional, tag="1")]
+    pub base: ::core::option::Option<UserMemoryBaseInput>,
+    #[prost(message, optional, tag="2")]
+    pub activity: ::core::option::Option<UserMemoryActivityInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateActivityMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+    #[prost(message, optional, tag="2")]
+    pub activity: ::core::option::Option<UserMemoryActivity>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreatePreferenceMemoryRequest {
+    #[prost(message, optional, tag="1")]
+    pub base: ::core::option::Option<UserMemoryBaseInput>,
+    #[prost(message, optional, tag="2")]
+    pub preference: ::core::option::Option<UserMemoryPreferenceInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreatePreferenceMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+    #[prost(message, optional, tag="2")]
+    pub preference: ::core::option::Option<UserMemoryPreference>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateExperienceMemoryRequest {
+    #[prost(message, optional, tag="1")]
+    pub base: ::core::option::Option<UserMemoryBaseInput>,
+    #[prost(message, optional, tag="2")]
+    pub experience: ::core::option::Option<UserMemoryExperienceInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateExperienceMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<UserMemory>,
+    #[prost(message, optional, tag="2")]
+    pub experience: ::core::option::Option<UserMemoryExperience>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMemoryDetailRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="UserMemoryLayer", tag="2")]
+    pub layer: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMemoryDetailResponse {
+    #[prost(message, optional, tag="1")]
+    pub detail: ::core::option::Option<UserMemoryDetail>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetActivitiesRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetActivitiesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryActivity>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContextsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContextsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryContext>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetIdentitiesRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetIdentitiesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryIdentity>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetPreferencesRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetPreferencesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryPreference>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetExperiencesRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetExperiencesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserMemoryExperience>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryContextStorySummary {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryDossierStatus", tag="3")]
+    pub status: i32,
+    #[prost(string, optional, tag="4")]
+    pub now: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="5")]
+    pub next_steps: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub open_questions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="9")]
+    pub dossier_count: i32,
+    #[prost(int32, tag="10")]
+    pub evidence_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryContextStoryEvidence {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub dossier_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub narrative: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="6")]
+    pub source_topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub source_topic_title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub source_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryContextStoryDossier {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub now: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="UserMemoryDossierStatus", tag="4")]
+    pub status: i32,
+    #[prost(message, optional, tag="5")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub last_evidence_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="7")]
+    pub activity_count: i32,
+    #[prost(message, repeated, tag="8")]
+    pub evidence: ::prost::alloc::vec::Vec<UserMemoryContextStoryEvidence>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryContextStory {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<UserMemoryContextStorySummary>,
+    #[prost(message, repeated, tag="2")]
+    pub dossiers: ::prost::alloc::vec::Vec<UserMemoryContextStoryDossier>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContextStoriesRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContextStoriesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub stories: ::prost::alloc::vec::Vec<UserMemoryContextStorySummary>,
+    #[prost(int32, tag="2")]
+    pub legacy_count: i32,
+    #[prost(int32, tag="3")]
+    pub legacy_cap: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContextStoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContextStoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub story: ::core::option::Option<UserMemoryContextStory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryActivityUpdate {
+    #[prost(string, optional, tag="1")]
+    pub narrative: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub notes: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateActivityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<UserMemoryActivityUpdate>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateActivityResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryContextUpdate {
+    #[prost(string, optional, tag="1")]
+    pub current_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateContextRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<UserMemoryContextUpdate>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateContextResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryIdentityUpdate {
+    #[prost(string, optional, tag="1")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub episodic_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="3")]
+    pub relationship: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub tags: ::core::option::Option<UserMemoryStringList>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub entity_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateIdentityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<UserMemoryIdentityUpdate>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateIdentityResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserMemoryPreferenceUpdate {
+    #[prost(string, optional, tag="1")]
+    pub conclusion_directives: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub suggestions: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePreferenceRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<UserMemoryPreferenceUpdate>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePreferenceResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryExperienceUpdate {
+    #[prost(string, optional, tag="1")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub situation: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub reasoning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub possible_outcome: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub action: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub key_learning: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, optional, tag="7")]
+    pub score_confidence: ::core::option::Option<f64>,
+    #[prost(message, optional, tag="8")]
+    pub tags: ::core::option::Option<UserMemoryStringList>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateExperienceRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<UserMemoryExperienceUpdate>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateExperienceResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteActivityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteActivityResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContextRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContextResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteIdentityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteIdentityResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePreferenceRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePreferenceResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteExperienceRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteExperienceResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+    #[prost(int64, tag="2")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserPersonaDocument {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub profile: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub tagline: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub persona: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub memory_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="7")]
+    pub source_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, tag="9")]
+    pub version: i32,
+    #[prost(message, optional, tag="10")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserPersonaDocumentHistory {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub persona_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub profile: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub snapshot_persona: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub snapshot_tagline: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="6")]
+    pub previous_version: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="7")]
+    pub next_version: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetPersonaRequest {
+    #[prost(string, optional, tag="1")]
+    pub profile: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetPersonaResponse {
+    #[prost(message, optional, tag="1")]
+    pub persona: ::core::option::Option<UserPersonaDocument>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPersonaVersionsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPersonaVersionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub versions: ::prost::alloc::vec::Vec<UserPersonaDocumentHistory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestorePersonaVersionRequest {
+    #[prost(string, tag="1")]
+    pub history_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestorePersonaVersionResponse {
+    #[prost(string, tag="1")]
+    pub history_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub persona_version: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePersonaRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletePersonaResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserMemoryExtractionTask {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub error: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMemoryExtractionTaskRequest {
+    #[prost(string, optional, tag="1")]
+    pub task_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMemoryExtractionTaskResponse {
+    #[prost(message, optional, tag="1")]
+    pub task: ::core::option::Option<UserMemoryExtractionTask>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestMemoryFromChatTopicRequest {
+    #[prost(message, optional, tag="1")]
+    pub from_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="2")]
+    pub to_date: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RequestMemoryFromChatTopicResponse {
+    #[prost(bool, tag="1")]
+    pub deduped: bool,
+    #[prost(message, optional, tag="2")]
+    pub task: ::core::option::Option<UserMemoryExtractionTask>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UserMemoryLayer {
+    Unspecified = 0,
+    Activity = 1,
+    Context = 2,
+    Experience = 3,
+    Identity = 4,
+    Preference = 5,
+}
+impl UserMemoryLayer {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USER_MEMORY_LAYER_UNSPECIFIED",
+            Self::Activity => "USER_MEMORY_LAYER_ACTIVITY",
+            Self::Context => "USER_MEMORY_LAYER_CONTEXT",
+            Self::Experience => "USER_MEMORY_LAYER_EXPERIENCE",
+            Self::Identity => "USER_MEMORY_LAYER_IDENTITY",
+            Self::Preference => "USER_MEMORY_LAYER_PREFERENCE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USER_MEMORY_LAYER_UNSPECIFIED" => Some(Self::Unspecified),
+            "USER_MEMORY_LAYER_ACTIVITY" => Some(Self::Activity),
+            "USER_MEMORY_LAYER_CONTEXT" => Some(Self::Context),
+            "USER_MEMORY_LAYER_EXPERIENCE" => Some(Self::Experience),
+            "USER_MEMORY_LAYER_IDENTITY" => Some(Self::Identity),
+            "USER_MEMORY_LAYER_PREFERENCE" => Some(Self::Preference),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UserMemoryState {
+    Unspecified = 0,
+    Hypothesis = 1,
+    Active = 2,
+    Superseded = 3,
+    Rejected = 4,
+}
+impl UserMemoryState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USER_MEMORY_STATE_UNSPECIFIED",
+            Self::Hypothesis => "USER_MEMORY_STATE_HYPOTHESIS",
+            Self::Active => "USER_MEMORY_STATE_ACTIVE",
+            Self::Superseded => "USER_MEMORY_STATE_SUPERSEDED",
+            Self::Rejected => "USER_MEMORY_STATE_REJECTED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USER_MEMORY_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "USER_MEMORY_STATE_HYPOTHESIS" => Some(Self::Hypothesis),
+            "USER_MEMORY_STATE_ACTIVE" => Some(Self::Active),
+            "USER_MEMORY_STATE_SUPERSEDED" => Some(Self::Superseded),
+            "USER_MEMORY_STATE_REJECTED" => Some(Self::Rejected),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UserMemorySort {
+    Unspecified = 0,
+    CapturedAt = 1,
+    UpdatedAt = 2,
+    ScoreImpact = 3,
+    ScorePriority = 4,
+    ScoreUrgency = 5,
+    StartsAt = 6,
+    Type = 7,
+}
+impl UserMemorySort {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USER_MEMORY_SORT_UNSPECIFIED",
+            Self::CapturedAt => "USER_MEMORY_SORT_CAPTURED_AT",
+            Self::UpdatedAt => "USER_MEMORY_SORT_UPDATED_AT",
+            Self::ScoreImpact => "USER_MEMORY_SORT_SCORE_IMPACT",
+            Self::ScorePriority => "USER_MEMORY_SORT_SCORE_PRIORITY",
+            Self::ScoreUrgency => "USER_MEMORY_SORT_SCORE_URGENCY",
+            Self::StartsAt => "USER_MEMORY_SORT_STARTS_AT",
+            Self::Type => "USER_MEMORY_SORT_TYPE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USER_MEMORY_SORT_UNSPECIFIED" => Some(Self::Unspecified),
+            "USER_MEMORY_SORT_CAPTURED_AT" => Some(Self::CapturedAt),
+            "USER_MEMORY_SORT_UPDATED_AT" => Some(Self::UpdatedAt),
+            "USER_MEMORY_SORT_SCORE_IMPACT" => Some(Self::ScoreImpact),
+            "USER_MEMORY_SORT_SCORE_PRIORITY" => Some(Self::ScorePriority),
+            "USER_MEMORY_SORT_SCORE_URGENCY" => Some(Self::ScoreUrgency),
+            "USER_MEMORY_SORT_STARTS_AT" => Some(Self::StartsAt),
+            "USER_MEMORY_SORT_TYPE" => Some(Self::Type),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SortOrder {
+    Unspecified = 0,
+    Asc = 1,
+    Desc = 2,
+}
+impl SortOrder {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SORT_ORDER_UNSPECIFIED",
+            Self::Asc => "SORT_ORDER_ASC",
+            Self::Desc => "SORT_ORDER_DESC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SORT_ORDER_UNSPECIFIED" => Some(Self::Unspecified),
+            "SORT_ORDER_ASC" => Some(Self::Asc),
+            "SORT_ORDER_DESC" => Some(Self::Desc),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UserMemoryDossierStatus {
+    Unspecified = 0,
+    Active = 1,
+    Dormant = 2,
+    Closed = 3,
+}
+impl UserMemoryDossierStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USER_MEMORY_DOSSIER_STATUS_UNSPECIFIED",
+            Self::Active => "USER_MEMORY_DOSSIER_STATUS_ACTIVE",
+            Self::Dormant => "USER_MEMORY_DOSSIER_STATUS_DORMANT",
+            Self::Closed => "USER_MEMORY_DOSSIER_STATUS_CLOSED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USER_MEMORY_DOSSIER_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "USER_MEMORY_DOSSIER_STATUS_ACTIVE" => Some(Self::Active),
+            "USER_MEMORY_DOSSIER_STATUS_DORMANT" => Some(Self::Dormant),
+            "USER_MEMORY_DOSSIER_STATUS_CLOSED" => Some(Self::Closed),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.knowledge.tonic.rs");
 // @@protoc_insertion_point(module)

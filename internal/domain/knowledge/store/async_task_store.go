@@ -213,6 +213,36 @@ func (s *AsyncTaskStore) FindTaskByID(
 	return rec, nil
 }
 
+// FindActiveTaskByType returns the newest pending/processing task of one type
+// in the caller's scope, or (nil, nil) when none exists.
+func (s *AsyncTaskStore) FindActiveTaskByType(
+	ctx context.Context,
+	taskType AsyncTaskType,
+) (*AsyncTaskRecord, error) {
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+
+	scopeSQL, scopeArgs := s.scope.buildPredicate(2, "user_id", "workspace_id", "")
+	args := append([]any{string(taskType)}, scopeArgs...)
+	query := fmt.Sprintf(
+		`SELECT %s
+		 FROM async_tasks
+		 WHERE type = $1
+			AND status IN ('pending', 'processing')
+			AND (%s)
+		 ORDER BY created_at DESC
+		 LIMIT 1`,
+		asyncTaskColumns, scopeSQL,
+	)
+
+	rec, err := scanAsyncTask(s.db.QueryRowContext(ctx, query, args...))
+	if err != nil {
+		return nil, fmt.Errorf("knowledge/store: find active async task by type: %w", err)
+	}
+	return rec, nil
+}
+
 // UpdateTask applies patch within the caller's ownership scope and always
 // refreshes updated_at. Missing and out-of-scope tasks return
 // ErrAsyncTaskNotFound instead of being reported as success.

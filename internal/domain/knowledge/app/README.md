@@ -193,6 +193,14 @@ CGO_ENABLED=0 go build ./...
 make gen-check
 ```
 
+## 9. L3 User Memory app service（`user_memory_service.go`）
+
+- `UserMemoryRepository` 是 store port；`UserMemoryService` 按请求绑定 `Actor`，统一做 layer/state 归一、分页 1..100、sort/order 白名单、非空 ID、persona personal scope 校验。
+- `GetMemoryExtractionTask` 在 app 层归一化 metadata（`progress.completedTopics/totalTopics`、`range`、`source`、`control`），按 5 分钟/topic 预算判断超时并调用 `UpdateMemoryExtractionTask` 写 `TaskTimeout`；UUID 校验在 app 层完成。
+- `RequestMemoryFromChatTopic` 校验日期区间后返回 `ErrorKindUnimplemented`（API 映射 `CodeUnimplemented`）；workflow/River 不在当前范围。
+- `RestorePersonaVersion` 把 `ErrPersonaVersionNotFound` 映射为 `NotFound`（message 对齐基线 “Persona version was not found”），`ErrPersonaSnapshotMissing` 映射为 `PreconditionFailed`（“Persona version snapshot is unavailable”）。
+- 真实 PG 行为由 `api/user_memory_*_test.go` 端到端覆盖；纯规则由 `core/user_memory_test.go` 覆盖。
+
 ## 6. 限制与已知差距
 
 - **不包含真实 I/O 实现**：DB/Postgres 写入、真实权限/RBAC/`getResourceMeta`/`setAccessLevel`/`canViewDocumentContent`、知识库受限查询、协同 room（`updateDocumentThroughRoom`）、S3/KB mirror file、mention 通知服务、API/ConnectRPC 路由、proto/生成代码均未包含；本包只定义端口与编排。

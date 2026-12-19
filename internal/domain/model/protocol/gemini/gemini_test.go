@@ -564,6 +564,34 @@ func TestDecodeBlockedAndErrorStreams(t *testing.T) {
 	}
 }
 
+func TestDecodeMultiLineSSEBoundary(t *testing.T) {
+	data, err := os.ReadFile("testdata/gemini_multiline.sse")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	want := []protocol.Event{
+		protocol.TextDelta{Text: "multi-line"},
+		protocol.Usage{
+			PromptTokens:     4,
+			CompletionTokens: 3,
+			TotalTokens:      7,
+		},
+		protocol.Done{FinishReason: "stop"},
+	}
+
+	adapter := gemini.New(protocol.ClientConfig{})
+	if got := collectEvents(t, adapter, strings.NewReader(string(data))); !reflect.DeepEqual(got, want) {
+		t.Fatalf("whole stream:\n got: %#v\nwant: %#v", got, want)
+	}
+	for chunkSize := 1; chunkSize <= 7; chunkSize++ {
+		got := collectEvents(t, adapter, &chunkedReader{data: data, size: chunkSize})
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("chunk size %d:\n got: %#v\nwant: %#v", chunkSize, got, want)
+		}
+	}
+}
+
 func TestDecodeFinishReasonNormalization(t *testing.T) {
 	tests := map[string]string{
 		"STOP":                      "stop",

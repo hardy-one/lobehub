@@ -247,25 +247,60 @@ func TestDecodeStreamErrorStopsStream(t *testing.T) {
 	}
 
 	events := collectEvents(t, openaichat.New(protocol.ClientConfig{}), strings.NewReader(string(data)))
-	if len(events) != 1 {
-		t.Fatalf("expected only the error event, got %d: %#v", len(events), events)
+	want := []protocol.Event{
+		protocol.Error{
+			Category: protocol.ErrorCategoryRateLimit,
+			Code:     "rate_limit_exceeded",
+			Type:     "rate_limit_error",
+			Message:  "Rate limit exceeded",
+		},
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events:\n got: %#v\nwant: %#v", events, want)
+	}
+}
+
+func TestDecodeMalformedChunksAndNilGuards(t *testing.T) {
+	adapter := openaichat.New(protocol.ClientConfig{})
+
+	for _, tt := range []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "malformed JSON chunk",
+			input: "data: {\"choices\":[\n\n",
+			want:  "openaichat: decode stream chunk",
+		},
+		{
+			name:  "truncated JSON chunk at EOF",
+			input: "data: {\"choices\":[",
+			want:  "openaichat: decode stream chunk",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := adapter.Decode(
+				context.Background(),
+				strings.NewReader(tt.input),
+				func(protocol.Event) error {
+					t.Fatal("event sink must not be called for malformed input")
+					return nil
+				},
+			)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error: got %v, want substring %q", err, tt.want)
+			}
+		})
 	}
 
-	normalized, ok := events[0].(protocol.Error)
-	if !ok {
-		t.Fatalf("expected protocol.Error, got %T", events[0])
+	var normalized *protocol.Error
+	if err := adapter.Decode(context.Background(), nil, func(protocol.Event) error { return nil }); !errors.As(err, &normalized) {
+		t.Fatalf("expected *protocol.Error for nil stream, got %T: %v", err, err)
 	}
-	if normalized.Category != protocol.ErrorCategoryRateLimit {
-		t.Fatalf("category: got %q, want %q", normalized.Category, protocol.ErrorCategoryRateLimit)
-	}
-	if normalized.Code != "rate_limit_exceeded" {
-		t.Fatalf("code: got %q", normalized.Code)
-	}
-	if normalized.Type != "rate_limit_error" {
-		t.Fatalf("type: got %q", normalized.Type)
-	}
-	if normalized.Message != "Rate limit exceeded" {
-		t.Fatalf("message: got %q", normalized.Message)
+	normalized = nil
+	if err := adapter.Decode(context.Background(), strings.NewReader(""), nil); !errors.As(err, &normalized) {
+		t.Fatalf("expected *protocol.Error for nil sink, got %T: %v", err, err)
 	}
 }
 

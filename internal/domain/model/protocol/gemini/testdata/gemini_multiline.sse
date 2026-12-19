@@ -1,0 +1,10 @@
+: multiline SSE data boundary
+
+data: {"candidates":[{"content":{"role":"model","parts":[
+data: {"text":"multi-line"}]},"index":0}]}
+
+data: {"candidates":[{"content":{"role":"model",
+data: "parts":[{"text":""}]},"finishReason":"STOP","index":0}],
+data: "usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":3,
+data: "totalTokenCount":7}}
+

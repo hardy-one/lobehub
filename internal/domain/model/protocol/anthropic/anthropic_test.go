@@ -567,22 +567,15 @@ func TestDecodeStreamErrorStopsStream(t *testing.T) {
 	}
 
 	events := collectEvents(t, anthropic.New(protocol.ClientConfig{}), strings.NewReader(string(data)))
-	if len(events) != 1 {
-		t.Fatalf("expected only the error event, got %d: %#v", len(events), events)
+	want := []protocol.Event{
+		protocol.Error{
+			Category: protocol.ErrorCategoryServer,
+			Type:     "overloaded_error",
+			Message:  "Overloaded",
+		},
 	}
-
-	normalized, ok := events[0].(protocol.Error)
-	if !ok {
-		t.Fatalf("expected protocol.Error, got %T", events[0])
-	}
-	if normalized.Category != protocol.ErrorCategoryServer {
-		t.Fatalf("category: got %q, want %q", normalized.Category, protocol.ErrorCategoryServer)
-	}
-	if normalized.Type != "overloaded_error" {
-		t.Fatalf("type: got %q", normalized.Type)
-	}
-	if normalized.Message != "Overloaded" {
-		t.Fatalf("message: got %q", normalized.Message)
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events:\n got: %#v\nwant: %#v", events, want)
 	}
 
 	rateLimited := collectEvents(
@@ -592,17 +585,43 @@ func TestDecodeStreamErrorStopsStream(t *testing.T) {
 			"event: error\ndata: {\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Slow down\"}}\n\n",
 		),
 	)
-	if len(rateLimited) != 1 {
-		t.Fatalf("expected one rate-limit error, got %#v", rateLimited)
+	wantRateLimited := []protocol.Event{
+		protocol.Error{
+			Category: protocol.ErrorCategoryRateLimit,
+			Type:     "rate_limit_error",
+			Message:  "Slow down",
+		},
 	}
-	rateLimitErr, ok := rateLimited[0].(protocol.Error)
-	if !ok {
-		t.Fatalf("expected protocol.Error, got %T", rateLimited[0])
+	if !reflect.DeepEqual(rateLimited, wantRateLimited) {
+		t.Fatalf("rate-limit events:\n got: %#v\nwant: %#v", rateLimited, wantRateLimited)
 	}
-	if rateLimitErr.Category != protocol.ErrorCategoryRateLimit ||
-		rateLimitErr.Type != "rate_limit_error" ||
-		rateLimitErr.Message != "Slow down" {
-		t.Fatalf("unexpected rate-limit error: %#v", rateLimitErr)
+}
+
+func TestDecodeMultiLineSSEBoundary(t *testing.T) {
+	data, err := os.ReadFile("testdata/anthropic_multiline.sse")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	want := []protocol.Event{
+		protocol.TextDelta{Text: "multi-line"},
+		protocol.Usage{
+			PromptTokens:     4,
+			CompletionTokens: 3,
+			TotalTokens:      7,
+		},
+		protocol.Done{FinishReason: "stop"},
+	}
+
+	adapter := anthropic.New(protocol.ClientConfig{})
+	if got := collectEvents(t, adapter, strings.NewReader(string(data))); !reflect.DeepEqual(got, want) {
+		t.Fatalf("whole stream:\n got: %#v\nwant: %#v", got, want)
+	}
+	for chunkSize := 1; chunkSize <= 7; chunkSize++ {
+		got := collectEvents(t, adapter, &chunkedReader{data: data, size: chunkSize})
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("chunk size %d:\n got: %#v\nwant: %#v", chunkSize, got, want)
+		}
 	}
 }
 

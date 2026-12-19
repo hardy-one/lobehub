@@ -799,6 +799,40 @@ func TestDecodePropagatesEmitError(t *testing.T) {
 	}
 }
 
+func TestBuildVertexRequestPathPrefix(t *testing.T) {
+	adapter := gemini.New(protocol.ClientConfig{
+		BaseURL:         "https://gateway.example.test/vertex/v1beta1",
+		APIVersion:      "v1beta1",
+		ModelPathPrefix: "projects/project-1/locations/us/publishers/google",
+		Headers:         http.Header{"Authorization": {"Bearer vertex-token"}},
+	})
+
+	req, err := adapter.BuildRequest(context.Background(), protocol.Request{
+		Model: "gemini-2.5-flash",
+	})
+	if err != nil {
+		t.Fatalf("build Vertex request: %v", err)
+	}
+	want := "https://gateway.example.test/vertex/v1beta1/projects/project-1/locations/us/" +
+		"publishers/google/models/gemini-2.5-flash:streamGenerateContent?alt=sse"
+	if got := req.URL.String(); got != want {
+		t.Fatalf("Vertex URL = %q, want %q", got, want)
+	}
+	assertHeader(t, req.Header, "Authorization", "Bearer vertex-token")
+
+	qualified, err := adapter.BuildRequest(context.Background(), protocol.Request{
+		Model: "projects/project-2/locations/global/publishers/google/models/gemini-3-pro",
+	})
+	if err != nil {
+		t.Fatalf("build qualified Vertex request: %v", err)
+	}
+	wantQualified := "https://gateway.example.test/vertex/v1beta1/projects/project-2/locations/global/" +
+		"publishers/google/models/gemini-3-pro:streamGenerateContent?alt=sse"
+	if got := qualified.URL.String(); got != wantQualified {
+		t.Fatalf("qualified Vertex URL = %q, want %q", got, wantQualified)
+	}
+}
+
 func assertHeader(t *testing.T, header http.Header, key, want string) {
 	t.Helper()
 	if got := header.Get(key); got != want {

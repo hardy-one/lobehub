@@ -305,7 +305,7 @@ func (v *VideoRuntime) prepareVideoOverrideCall(
 		ModelOverride: override,
 		AuthScheme:    manifest.AuthScheme,
 	}
-	baseURL := resolveBaseURL(resolution, strings.TrimSpace(cred.BaseURL))
+	baseURL := resolveBaseURL(resolution, strings.TrimSpace(cred.BaseURL), "")
 	if baseURL == "" && manifest.ID == "fal" {
 		baseURL = v.overrides.falQueueBaseURL
 	}

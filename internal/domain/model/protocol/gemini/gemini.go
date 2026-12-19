@@ -26,7 +26,7 @@ const (
 	// runtime's cross-provider fallback.
 	MagicThoughtSignature = "skip_thought_signature_validator"
 
-	apiVersion = "v1beta"
+	defaultAPIVersion = "v1beta"
 )
 
 var geminiVersionPattern = regexp.MustCompile(`(?i)gemini-(\d+)(?:\.(\d+))?`)
@@ -34,9 +34,11 @@ var geminiVersionPattern = regexp.MustCompile(`(?i)gemini-(\d+)(?:\.(\d+))?`)
 // Protocol builds Gemini streamGenerateContent requests and decodes their
 // streaming responses.
 type Protocol struct {
-	baseURL string
-	apiKey  string
-	headers http.Header
+	baseURL         string
+	apiKey          string
+	headers         http.Header
+	apiVersion      string
+	modelPathPrefix string
 }
 
 // New constructs a Gemini protocol adapter.
@@ -45,11 +47,17 @@ func New(cfg protocol.ClientConfig) *Protocol {
 	if cfg.Headers != nil {
 		headers = cfg.Headers.Clone()
 	}
+	apiVersion := strings.TrimSpace(cfg.APIVersion)
+	if apiVersion == "" {
+		apiVersion = defaultAPIVersion
+	}
 
 	return &Protocol{
-		baseURL: normalizeBaseURL(cfg.BaseURL),
-		apiKey:  cfg.APIKey,
-		headers: headers,
+		baseURL:         normalizeBaseURL(cfg.BaseURL, apiVersion),
+		apiKey:          cfg.APIKey,
+		headers:         headers,
+		apiVersion:      apiVersion,
+		modelPathPrefix: strings.Trim(strings.TrimSpace(cfg.ModelPathPrefix), "/"),
 	}
 }
 
@@ -59,7 +67,7 @@ var (
 	_ protocol.ResponseDecoder = (*Protocol)(nil)
 )
 
-func normalizeBaseURL(raw string) string {
+func normalizeBaseURL(raw, apiVersion string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return DefaultBaseURL
@@ -79,7 +87,7 @@ func normalizeBaseURL(raw string) string {
 	return parsed.String()
 }
 
-func streamURL(baseURL, model string) (string, error) {
+func streamURL(baseURL, apiVersion, modelPathPrefix, model string) (string, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
 		return "", &protocol.Error{
@@ -95,7 +103,14 @@ func streamURL(baseURL, model string) (string, error) {
 	}
 
 	modelPath := model
-	if !strings.HasPrefix(modelPath, "models/") && !strings.HasPrefix(modelPath, "tunedModels/") {
+	if modelPathPrefix != "" {
+		if !strings.HasPrefix(modelPath, "projects/") &&
+			!strings.HasPrefix(modelPath, "publishers/") {
+			modelPath = strings.TrimPrefix(modelPath, "models/")
+			modelPath = modelPathPrefix + "/models/" + modelPath
+		}
+	} else if !strings.HasPrefix(modelPath, "models/") &&
+		!strings.HasPrefix(modelPath, "tunedModels/") {
 		modelPath = "models/" + modelPath
 	}
 
@@ -177,7 +192,7 @@ func (p *Protocol) BuildRequest(ctx context.Context, req protocol.Request) (*htt
 		}
 	}
 
-	endpoint, err := streamURL(p.baseURL, req.Model)
+	endpoint, err := streamURL(p.baseURL, p.apiVersion, p.modelPathPrefix, req.Model)
 	if err != nil {
 		return nil, err
 	}

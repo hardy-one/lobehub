@@ -52,12 +52,30 @@ type CredentialRequest struct {
 	EncryptedKeyVaults *string
 }
 
-// Credential is the minimal provider credential understood by the runtime.
+// Credential is the provider credential understood by the runtime.
 // Callers must never log it.
 type Credential struct {
 	// APIKey is the provider secret. It is placed into the auth header
 	// selected by the provider manifest and is never logged or traced.
 	APIKey string
+	// AccessKeyID is the AWS access key identifier for Bedrock SigV4. It is
+	// sensitive metadata and is never logged or traced.
+	AccessKeyID string
+	// SecretAccessKey is the AWS secret access key for Bedrock SigV4. Never
+	// logged or traced.
+	SecretAccessKey string
+	// SessionToken is the optional AWS STS session token paired with
+	// AccessKeyID and SecretAccessKey. Never logged or traced.
+	SessionToken string
+	// OAuthAccessToken is the GitHub OAuth access token used for Copilot token
+	// exchange. Never logged or traced.
+	OAuthAccessToken string
+	// BearerToken is a cached GitHub Copilot bearer token. Never logged or
+	// traced.
+	BearerToken string
+	// BearerTokenExpiresAt is the cached Copilot bearer token expiration. A
+	// zero value means the cached token is not usable and must be exchanged.
+	BearerTokenExpiresAt time.Time
 	// BaseURL is the user/channel base URL override. It takes precedence over
 	// provider defaults according to the documented baseURL priority.
 	BaseURL string

@@ -18,9 +18,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/model"
+	"github.com/hardy-one/lobehub-native/internal/domain/model/app/auth"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/protocol"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/providers"
-	"github.com/hardy-one/lobehub-native/internal/platform/crypto"
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 	"github.com/hardy-one/lobehub-native/internal/platform/telemetry"
 )
@@ -60,6 +60,9 @@ type Options struct {
 	StageHook          func(Stage)
 	UsageRecordTimeout time.Duration
 	Now                func() time.Time
+	// Auth optionally supplies shared provider authentication state. Nil builds
+	// a manager using HTTPClient (or the SSRF-safe client) and Now.
+	Auth *auth.Manager
 }
 
 // Invoker executes the fixed model runtime middleware chain:
@@ -85,13 +88,14 @@ type Invoker struct {
 type handler func(ctx context.Context, state *invokeState) error
 
 type invokeState struct {
-	input       InvokeInput
-	emit        protocol.EmitFunc
-	resolution  *Resolution
-	assembly    *Assembly
-	credentials model.Credential
-	usage       *protocol.Usage
-	started     time.Time
+	input          InvokeInput
+	emit           protocol.EmitFunc
+	resolution     *Resolution
+	assembly       *Assembly
+	credentials    model.Credential
+	requestSecrets []string
+	usage          *protocol.Usage
+	started        time.Time
 }
 
 // New constructs an Invoker. A nil Registry loads the embedded provider
@@ -148,8 +152,22 @@ func New(options Options) (*Invoker, error) {
 		now = time.Now
 	}
 
+	authManager := options.Auth
+	if authManager == nil {
+		authOptions := auth.Options{
+			Now:         now,
+			ValidateURL: ssrfClient.ValidateURL,
+		}
+		if options.HTTPClient != nil {
+			authOptions.HTTPClient = options.HTTPClient
+		} else {
+			authOptions.HTTPClient = ssrfClient.HTTPClient()
+		}
+		authManager = auth.NewManager(authOptions)
+	}
+
 	return &Invoker{
-		assembler:          Assembler{Registry: registry},
+		assembler:          Assembler{Registry: registry, Auth: authManager},
 		quota:              options.QuotaChecker,
 		credentials:        options.CredentialResolver,
 		rateLimiter:        options.RateLimiter,
@@ -341,87 +359,6 @@ func (i *Invoker) resolveCredential(ctx context.Context, state *invokeState) (mo
 	return cred, nil
 }
 
-// resolveCredentialValues implements the shared KeyVaultsDecrypt resolution
-// used by both the chat Invoker and the image generator: injected resolver
-// first, otherwise platform/crypto decryption of EncryptedKeyVaults, then
-// inline credential overrides applied field by field. A non-empty prefix
-// identifies the failure stage and cause carries the underlying error.
-func resolveCredentialValues(
-	ctx context.Context,
-	resolver model.CredentialResolver,
-	logger *slog.Logger,
-	request model.CredentialRequest,
-	inline model.Credential,
-) (model.Credential, error, string) {
-	cred := model.Credential{}
-	switch {
-	case resolver != nil:
-		resolved, err := resolver.Resolve(ctx, request)
-		if err != nil {
-			return model.Credential{}, err, "credential resolver failed"
-		}
-		cred = resolved
-	case request.EncryptedKeyVaults != nil && *request.EncryptedKeyVaults != "":
-		vaults, err := crypto.GetUserKeyVaultsWithLogger(
-			request.EncryptedKeyVaults,
-			request.UserID,
-			logger,
-		)
-		if err != nil {
-			return model.Credential{}, err, "key vaults decryption failed"
-		}
-		cred.APIKey = stringFromVaults(vaults, "apiKey")
-		cred.AccessToken = stringFromVaults(vaults, "accessToken")
-		cred.AppID = stringFromVaults(vaults, "appId")
-		cred.BaseURL = firstNonEmptyString(
-			stringFromVaults(vaults, "baseURL"),
-			stringFromVaults(vaults, "endpoint"),
-		)
-		cred.Project = stringFromVaults(vaults, "project")
-		cred.Region = stringFromVaults(vaults, "region")
-		cred.AuthType = stringFromVaults(vaults, "authType")
-		cred.Username = stringFromVaults(vaults, "username")
-		cred.Password = stringFromVaults(vaults, "password")
-		cred.CustomHeaders = stringMapFromVaults(vaults, "customHeaders")
-	}
-
-	if inline.APIKey != "" {
-		cred.APIKey = inline.APIKey
-	}
-	if inline.AccessToken != "" {
-		cred.AccessToken = inline.AccessToken
-	}
-	if inline.AppID != "" {
-		cred.AppID = inline.AppID
-	}
-	if inline.BaseURL != "" {
-		cred.BaseURL = inline.BaseURL
-	}
-	if inline.Project != "" {
-		cred.Project = inline.Project
-	}
-	if inline.Region != "" {
-		cred.Region = inline.Region
-	}
-	if inline.AuthType != "" {
-		cred.AuthType = inline.AuthType
-	}
-	if inline.Username != "" {
-		cred.Username = inline.Username
-	}
-	if inline.Password != "" {
-		cred.Password = inline.Password
-	}
-	if len(inline.CustomHeaders) > 0 {
-		copied := make(map[string]string, len(inline.CustomHeaders))
-		for name, value := range inline.CustomHeaders {
-			copied[name] = value
-		}
-		cred.CustomHeaders = copied
-	}
-	return cred, nil, ""
-}
-
 func (i *Invoker) ssrfMiddleware(next handler) handler {
 	return func(ctx context.Context, state *invokeState) error {
 		i.stage(StageSSRFGuard)
@@ -490,6 +427,9 @@ func (i *Invoker) protocolInvoke(ctx context.Context, state *invokeState) error 
 		if isCanceled(ctx, err) {
 			return canceledError(state, ctxErrOrSelf(ctx, err))
 		}
+		if authErr, ok := assembly.Resolution.authFailure(err, state.credentials); ok {
+			return authErr
+		}
 		if protocolErr := asProtocolError(err); protocolErr != nil {
 			redacted := redactProtocolError(protocolErr, state.secretValues()...)
 			return &Error{
@@ -526,6 +466,7 @@ func (i *Invoker) protocolInvoke(ctx context.Context, state *invokeState) error 
 		}
 	}
 
+	state.captureRequestSecrets(request)
 	injectTraceparent(ctx, request.Header)
 	if err := i.ssrfCheck(ctx, state, request.URL.String()); err != nil {
 		return err
@@ -990,20 +931,6 @@ func ctxErrOrSelf(ctx context.Context, err error) error {
 	return err
 }
 
-func (state *invokeState) secretValues() []string {
-	if state == nil {
-		return nil
-	}
-	values := make([]string, 0, 2)
-	if state.credentials.APIKey != "" {
-		values = append(values, state.credentials.APIKey)
-	}
-	if state.input.Credentials.APIKey != "" {
-		values = append(values, state.input.Credentials.APIKey)
-	}
-	return values
-}
-
 func tokenUsageFromProtocol(usage *protocol.Usage) *model.TokenUsage {
 	if usage == nil {
 		return nil
@@ -1016,54 +943,6 @@ func tokenUsageFromProtocol(usage *protocol.Usage) *model.TokenUsage {
 		CacheWriteTokens: usage.CacheWriteTokens,
 		ReasoningTokens:  usage.ReasoningTokens,
 	}
-}
-
-func stringFromVaults(values map[string]any, key string) string {
-	raw, ok := values[key]
-	if !ok {
-		return ""
-	}
-	text, ok := raw.(string)
-	if !ok {
-		return ""
-	}
-	return text
-}
-
-// stringMapFromVaults extracts a map[string]string field (for example the
-// ComfyUI keyVaults `customHeaders`) from decrypted KeyVaults. Non-string
-// entries are ignored rather than stringified so malformed vault payloads
-// cannot inject unintended header values.
-func stringMapFromVaults(values map[string]any, key string) map[string]string {
-	raw, ok := values[key]
-	if !ok || raw == nil {
-		return nil
-	}
-	source, ok := raw.(map[string]any)
-	if !ok {
-		return nil
-	}
-	out := make(map[string]string, len(source))
-	for name, item := range source {
-		value, isString := item.(string)
-		if !isString {
-			continue
-		}
-		out[name] = value
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func firstNonEmptyString(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 type usageTracker struct {

@@ -98,6 +98,13 @@ type ClientConfig struct {
 	BaseURL string
 	APIKey  string
 	Headers http.Header
+	// APIVersion overrides the protocol engine's default API version. It is
+	// empty for the engine's default; Vertex AI uses "v1beta1".
+	APIVersion string
+	// ModelPathPrefix places a provider-specific resource prefix before a bare
+	// model ID when the protocol engine supports it. Vertex AI uses
+	// "projects/{project}/locations/{location}/publishers/google".
+	ModelPathPrefix string
 }
 
 // JoinURL appends path to the base URL while preserving the base path prefix.

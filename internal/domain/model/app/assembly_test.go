@@ -421,7 +421,7 @@ func TestModelOverridesAndHeaderPriority(t *testing.T) {
 	}
 }
 
-func TestAuthSchemeMappingAndUnsupportedSchemes(t *testing.T) {
+func TestAuthSchemeMapping(t *testing.T) {
 	registry := newRegistry(t, map[string]string{
 		"bearer-auth": manifestTOML(
 			"bearer-auth",
@@ -557,32 +557,91 @@ func TestAuthSchemeMappingAndUnsupportedSchemes(t *testing.T) {
 		}
 	})
 
-	t.Run("unsupported auth schemes", func(t *testing.T) {
+	t.Run("provider-specific auth schemes resolve and build", func(t *testing.T) {
+		t.Setenv("VERTEXAI_CREDENTIALS", "")
+		t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+		t.Setenv("VERTEXAI_PROJECT", "")
+		t.Setenv("VERTEXAI_LOCATION", "")
+
 		for provider, scheme := range map[string]providers.AuthScheme{
 			"sigv4":  providers.AuthAWSSigV4,
 			"vertex": providers.AuthGoogleVertex,
 			"gh":     providers.AuthGitHubToken,
 		} {
-			_, err := assembler.Resolve(app.InvokeInput{Provider: provider, Model: "m"})
-			typed := requireErrorKind(t, err, app.ErrorKindUnsupportedCredentials)
-			if typed.AuthScheme != scheme {
-				t.Fatalf("%s auth scheme = %q, want %q", provider, typed.AuthScheme, scheme)
+			input := app.InvokeInput{Provider: provider, Model: "m"}
+			resolution, err := assembler.Resolve(input)
+			if err != nil {
+				t.Fatalf("resolve %s: %v", provider, err)
+			}
+			if resolution.AuthScheme != scheme {
+				t.Fatalf("%s auth scheme = %q, want %q", provider, resolution.AuthScheme, scheme)
+			}
+
+			_, buildErr := resolution.Build(input, model.Credential{})
+			missing := requireErrorKind(t, buildErr, app.ErrorKindCredentialsMissing)
+			if missing.AuthScheme != scheme {
+				t.Fatalf("%s missing auth scheme = %q, want %q", provider, missing.AuthScheme, scheme)
+			}
+		}
+
+		built := map[string]model.Credential{
+			"sigv4": {
+				AccessKeyID:     "AKIDTEST",
+				SecretAccessKey: "secret-key",
+				Region:          "eu-west-1",
+			},
+			"vertex": {
+				APIKey: `{"type":"service_account","client_email":"test@example.test","private_key":"pem","project_id":"project-1"}`,
+			},
+			"gh": {OAuthAccessToken: "github-oauth-token"},
+		}
+		for provider, cred := range built {
+			input := app.InvokeInput{Provider: provider, Model: "m", Credentials: cred}
+			resolution := mustResolve(t, assembler, input)
+			if _, err := resolution.Build(input, cred); err != nil {
+				t.Fatalf("build %s: %v", provider, err)
 			}
 		}
 	})
 
-	t.Run("embedded manifests refuse unsupported auth and adapter", func(t *testing.T) {
+	t.Run("embedded manifests resolve new auth and keep adapter gate", func(t *testing.T) {
+		t.Setenv("VERTEXAI_CREDENTIALS", "")
+		t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+		t.Setenv("VERTEXAI_PROJECT", "")
+		t.Setenv("VERTEXAI_LOCATION", "")
 		embedded, err := providers.Load()
 		if err != nil {
 			t.Fatalf("load embedded manifests: %v", err)
 		}
 		embeddedAssembler := app.Assembler{Registry: embedded}
 
-		_, err = embeddedAssembler.Resolve(app.InvokeInput{Provider: "bedrock", Model: "m"})
-		requireErrorKind(t, err, app.ErrorKindUnsupportedCredentials)
+		bedrockInput := app.InvokeInput{
+			Provider: "bedrock",
+			Model:    "m",
+			Credentials: model.Credential{
+				AccessKeyID:     "AKIDTEST",
+				SecretAccessKey: "secret-key",
+				Region:          "eu-west-1",
+			},
+		}
+		bedrockAssembly := mustBuild(t, embeddedAssembler, bedrockInput)
+		if bedrockAssembly.BaseURL != "https://bedrock-runtime.eu-west-1.amazonaws.com" {
+			t.Fatalf("bedrock base URL = %q", bedrockAssembly.BaseURL)
+		}
 
-		_, err = embeddedAssembler.Resolve(app.InvokeInput{Provider: "vertexai", Model: "m"})
-		requireErrorKind(t, err, app.ErrorKindUnsupportedCredentials)
+		vertexInput := app.InvokeInput{
+			Provider: "vertexai",
+			Model:    "m",
+			Credentials: model.Credential{
+				APIKey: `{"type":"service_account","client_email":"test@example.test","private_key":"pem","project_id":"project-1"}`,
+			},
+		}
+		vertexAssembly := mustBuild(t, embeddedAssembler, vertexInput)
+		if vertexAssembly.ClientConfig.APIVersion != "v1beta1" ||
+			vertexAssembly.ClientConfig.ModelPathPrefix !=
+				"projects/project-1/locations/global/publishers/google" {
+			t.Fatalf("vertex config = %#v", vertexAssembly.ClientConfig)
+		}
 
 		_, err = embeddedAssembler.Resolve(app.InvokeInput{Provider: "githubcopilot", Model: "m"})
 		requireErrorKind(t, err, app.ErrorKindUnsupportedProtocol)

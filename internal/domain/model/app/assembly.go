@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/model"
+	"github.com/hardy-one/lobehub-native/internal/domain/model/app/auth"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/protocol"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/protocol/anthropic"
 	"github.com/hardy-one/lobehub-native/internal/domain/model/protocol/bedrock"
@@ -66,16 +67,21 @@ type Resolution struct {
 	Protocol      providers.Protocol
 	ModelOverride *providers.ModelOverride
 	AuthScheme    providers.AuthScheme
+
+	auth *auth.Manager
 }
 
 // Assembler resolves provider manifests into protocol engines and client
 // configuration. It performs no network I/O.
 type Assembler struct {
 	Registry *providers.Registry
+	// Auth optionally supplies shared token caching, a fixed clock, and
+	// injectable HTTP transport for provider authentication. Nil uses defaults.
+	Auth *auth.Manager
 }
 
 // Resolve looks up the provider manifest, selects one of the six protocol
-// engines, and rejects adapter-only or unsupported auth configurations.
+// engines, and rejects adapter-only manifests or unknown auth configurations.
 func (a *Assembler) Resolve(input InvokeInput) (*Resolution, error) {
 	if a == nil || a.Registry == nil {
 		return nil, &Error{
@@ -155,19 +161,12 @@ func (a *Assembler) Resolve(input InvokeInput) (*Resolution, error) {
 	}
 
 	switch manifest.AuthScheme {
-	case providers.AuthBearer, providers.AuthHeader, providers.AuthNone:
-	case providers.AuthAWSSigV4, providers.AuthGoogleVertex, providers.AuthGitHubToken:
-		return nil, &Error{
-			Kind:       ErrorKindUnsupportedCredentials,
-			Provider:   manifest.ID,
-			Model:      modelID,
-			Protocol:   selected,
-			AuthScheme: manifest.AuthScheme,
-			Message: fmt.Sprintf(
-				"auth scheme %q is not implemented; refusing to send the request unauthenticated",
-				manifest.AuthScheme,
-			),
-		}
+	case providers.AuthBearer,
+		providers.AuthHeader,
+		providers.AuthAWSSigV4,
+		providers.AuthGoogleVertex,
+		providers.AuthGitHubToken,
+		providers.AuthNone:
 	default:
 		return nil, &Error{
 			Kind:       ErrorKindUnsupportedCredentials,
@@ -185,6 +184,7 @@ func (a *Assembler) Resolve(input InvokeInput) (*Resolution, error) {
 		Protocol:      selected,
 		ModelOverride: override,
 		AuthScheme:    manifest.AuthScheme,
+		auth:          a.Auth,
 	}, nil
 }
 
@@ -224,7 +224,47 @@ func (r *Resolution) Build(input InvokeInput, credential model.Credential) (*Ass
 		apiKey = ""
 	}
 
-	baseURL := resolveBaseURL(r, strings.TrimSpace(credential.BaseURL))
+	var authManager *auth.Manager
+	switch r.AuthScheme {
+	case providers.AuthAWSSigV4, providers.AuthGoogleVertex, providers.AuthGitHubToken:
+		authManager = r.auth
+		if authManager == nil {
+			authManager = auth.NewManager(auth.Options{})
+		}
+	}
+
+	var (
+		awsConfig      auth.AWSConfig
+		vertexConfig   auth.VertexConfig
+		requestAuth    auth.Applier
+		authDefaultURL string
+	)
+	switch r.AuthScheme {
+	case providers.AuthAWSSigV4:
+		config, authErr := authManager.AWS(credential)
+		if authErr != nil {
+			return nil, r.authFailureOrInternal(authErr, credential)
+		}
+		awsConfig = config
+		requestAuth = config.Applier
+		authDefaultURL = config.DefaultBaseURL
+	case providers.AuthGoogleVertex:
+		config, authErr := authManager.Vertex(credential)
+		if authErr != nil {
+			return nil, r.authFailureOrInternal(authErr, credential)
+		}
+		vertexConfig = config
+		requestAuth = config.Applier
+		authDefaultURL = config.DefaultBaseURL
+	case providers.AuthGitHubToken:
+		config, authErr := authManager.GitHub(credential)
+		if authErr != nil {
+			return nil, r.authFailureOrInternal(authErr, credential)
+		}
+		requestAuth = config.Applier
+	}
+
+	baseURL := resolveBaseURL(r, strings.TrimSpace(credential.BaseURL), authDefaultURL)
 	if baseURL == "" {
 		return nil, &Error{
 			Kind:     ErrorKindInvalidInput,
@@ -251,6 +291,10 @@ func (r *Resolution) Build(input InvokeInput, credential model.Credential) (*Ass
 	}
 
 	config := protocol.ClientConfig{BaseURL: baseURL}
+	if r.AuthScheme == providers.AuthGoogleVertex && r.Protocol == providers.ProtocolGemini {
+		config.APIVersion = vertexConfig.APIVersion
+		config.ModelPathPrefix = vertexConfig.ModelPathPrefix
+	}
 	if apiKey != "" {
 		useManifestAuth := r.Protocol == r.Manifest.Protocol ||
 			sameOpenAIFamily(r.Protocol, r.Manifest.Protocol)
@@ -266,9 +310,18 @@ func (r *Resolution) Build(input InvokeInput, credential model.Credential) (*Ass
 			}
 		case providers.AuthHeader:
 			headers.Set(r.Manifest.AuthHeader, r.Manifest.AuthPrefix+apiKey)
+		case providers.AuthAWSSigV4:
+			if awsConfig.BearerToken != "" {
+				if useManifestAuth {
+					headers.Set("Authorization", "Bearer "+awsConfig.BearerToken)
+				} else {
+					config.APIKey = awsConfig.BearerToken
+				}
+			}
 		}
 	}
 
+	extraHeaders := make(map[string]string, len(input.ExtraHeaders))
 	for _, name := range sortedKeys(input.ExtraHeaders) {
 		value := input.ExtraHeaders[name]
 		if err := validateHeader(name, value); err != nil {
@@ -281,6 +334,7 @@ func (r *Resolution) Build(input InvokeInput, credential model.Credential) (*Ass
 			}
 		}
 		headers.Set(name, value)
+		extraHeaders[name] = value
 	}
 	config.Headers = headers
 
@@ -292,6 +346,13 @@ func (r *Resolution) Build(input InvokeInput, credential model.Credential) (*Ass
 			Model:    r.Model,
 			Protocol: r.Protocol,
 			Message:  err.Error(),
+		}
+	}
+	if requestAuth != nil {
+		adapter = &authenticatedAdapter{
+			inner:        adapter,
+			auth:         requestAuth,
+			extraHeaders: extraHeaders,
 		}
 	}
 
@@ -376,7 +437,7 @@ func protocolForAPIMode(apiMode string) providers.Protocol {
 	return providers.ProtocolOpenAIChat
 }
 
-func resolveBaseURL(r *Resolution, credentialBaseURL string) string {
+func resolveBaseURL(r *Resolution, credentialBaseURL, authDefaultURL string) string {
 	if r.ModelOverride != nil && r.ModelOverride.BaseURL != "" {
 		return r.ModelOverride.BaseURL
 	}
@@ -390,6 +451,9 @@ func resolveBaseURL(r *Resolution, credentialBaseURL string) string {
 		if r.Manifest.DefaultBaseURL != "" {
 			return r.Manifest.DefaultBaseURL
 		}
+	}
+	if authDefaultURL != "" {
+		return authDefaultURL
 	}
 	return engineDefaultBaseURL(r.Protocol)
 }

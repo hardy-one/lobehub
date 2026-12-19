@@ -22,16 +22,15 @@ const (
 	// ErrorKindUnsupportedProtocol reports an invalid protocol, an adapter-only
 	// manifest, or a protocol the manifest does not support.
 	ErrorKindUnsupportedProtocol ErrorKind = "unsupported_protocol"
-	// ErrorKindUnsupportedCredentials reports an auth scheme the runtime does
-	// not implement yet (aws_sigv4, google_vertex, github_token).
+	// ErrorKindUnsupportedCredentials reports an unknown auth scheme.
 	ErrorKindUnsupportedCredentials ErrorKind = "unsupported_credentials"
 	// ErrorKindQuotaExceeded reports a QuotaChecker rejection.
 	ErrorKindQuotaExceeded ErrorKind = "quota_exceeded"
-	// ErrorKindCredentialsMissing reports that a credential-requiring auth
-	// scheme resolved no API key.
+	// ErrorKindCredentialsMissing reports that an auth scheme resolved no
+	// required credentials.
 	ErrorKindCredentialsMissing ErrorKind = "credentials_missing"
-	// ErrorKindCredentialsInvalid reports a credential resolver or keyVaults
-	// decryption failure.
+	// ErrorKindCredentialsInvalid reports a credential resolver, keyVaults
+	// decryption, malformed credential, or token exchange failure.
 	ErrorKindCredentialsInvalid ErrorKind = "credentials_invalid"
 	// ErrorKindSSRFBlocked reports an SSRF policy rejection before any request
 	// is sent.

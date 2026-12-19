@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 )
 
 func testContext(t *testing.T) context.Context {
@@ -18,10 +21,12 @@ func testContext(t *testing.T) context.Context {
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_documents,
 		knowledge_base_files,
 		documents,
 		files,
 		knowledge_bases,
+		agents,
 		workspaces,
 		users
 		RESTART IDENTITY CASCADE`)
@@ -58,6 +63,26 @@ func insertWorkspace(t *testing.T, id, primaryOwnerID string) {
 	t.Helper()
 	execSQL(t, `INSERT INTO workspaces (id, slug, name, primary_owner_id) VALUES ($1, $2, $3, $4)`,
 		id, id, id, primaryOwnerID)
+}
+
+func insertAgent(t *testing.T, id, ownerID string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agents (id, user_id, title, slug) VALUES ($1, $2, $3, $4)`,
+		id, ownerID, id, id)
+}
+
+func insertAgentDocument(
+	t *testing.T,
+	agentID string,
+	documentID string,
+	ownerID string,
+	createdAt time.Time,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agent_documents
+		(user_id, agent_id, document_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $4)`,
+		ownerID, agentID, documentID, createdAt)
 }
 
 func insertKnowledgeBase(t *testing.T, id, ownerID string, workspaceID *string) {
@@ -226,19 +251,33 @@ func insertFile(t *testing.T, id, ownerID string, metadata any) {
 }
 
 type documentFixture struct {
-	ID              string
-	UserID          string
-	WorkspaceID     *string
-	Visibility      string
-	FileType        string
-	Title           string
-	Filename        string
-	ParentID        string
-	FileID          string
-	KnowledgeBaseID string
-	Metadata        any
-	IsDeleted       *bool
-	DeletedAt       *time.Time
+	ID               string
+	UserID           string
+	WorkspaceID      *string
+	Visibility       string
+	FileType         string
+	Title            string
+	Description      string
+	Content          *string
+	Filename         string
+	ParentID         string
+	FileID           string
+	KnowledgeBaseID  string
+	Slug             string
+	Source           string
+	SourceType       string
+	ClientID         string
+	CreatedByAgentID string
+	Metadata         any
+	EditorData       any
+	Pages            any
+	TotalCharCount   int
+	TotalLineCount   int
+	IsDeleted        *bool
+	DeletedAt        *time.Time
+	AccessedAt       *time.Time
+	CreatedAt        *time.Time
+	UpdatedAt        *time.Time
 }
 
 func insertDocument(t *testing.T, fixture documentFixture) {
@@ -250,6 +289,14 @@ func insertDocument(t *testing.T, fixture documentFixture) {
 	fileType := fixture.FileType
 	if fileType == "" {
 		fileType = "text/plain"
+	}
+	source := fixture.Source
+	if source == "" {
+		source = "test"
+	}
+	sourceType := fixture.SourceType
+	if sourceType == "" {
+		sourceType = "api"
 	}
 
 	deletedAt := sql.NullTime{}
@@ -263,10 +310,16 @@ func insertDocument(t *testing.T, fixture documentFixture) {
 
 	execSQL(t, `INSERT INTO documents
 		(id, user_id, workspace_id, visibility, file_type, title, filename,
-		 parent_id, file_id, knowledge_base_id, metadata,
-		 total_char_count, total_line_count, source_type, source,
-		 is_deleted, deleted_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 0, 0, 'api', 'test', $12, $13)`,
+		 description, content, parent_id, file_id, knowledge_base_id, slug, source_type, source,
+		 client_id, created_by_agent_id, metadata, editor_data, pages,
+		 total_char_count, total_line_count, is_deleted, deleted_at,
+		 accessed_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7,
+		 $8, $9, $10, $11, $12, $13, $14, $15,
+		 $16, $17, $18, $19, $20,
+		 $21, $22, $23, $24,
+		 COALESCE($25::timestamptz, now()), COALESCE($26::timestamptz, now()),
+		 COALESCE($27::timestamptz, now()))`,
 		fixture.ID,
 		fixture.UserID,
 		nullStringPtr(fixture.WorkspaceID),
@@ -274,13 +327,34 @@ func insertDocument(t *testing.T, fixture documentFixture) {
 		fileType,
 		nullString(fixture.Title),
 		nullString(fixture.Filename),
+		nullString(fixture.Description),
+		nullStringPtr(fixture.Content),
 		nullString(fixture.ParentID),
 		nullString(fixture.FileID),
 		nullString(fixture.KnowledgeBaseID),
+		nullString(fixture.Slug),
+		sourceType,
+		source,
+		nullString(fixture.ClientID),
+		nullString(fixture.CreatedByAgentID),
 		jsonbArg(t, fixture.Metadata),
+		jsonbArg(t, fixture.EditorData),
+		jsonbArg(t, fixture.Pages),
+		fixture.TotalCharCount,
+		fixture.TotalLineCount,
 		isDeleted,
 		deletedAt,
+		nullableTimestamp(fixture.AccessedAt),
+		nullableTimestamp(fixture.CreatedAt),
+		nullableTimestamp(fixture.UpdatedAt),
 	)
+}
+
+func nullableTimestamp(value *time.Time) sql.NullTime {
+	if value == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *value, Valid: true}
 }
 
 func setDocumentParent(t *testing.T, documentID, parentID string) {
@@ -298,4 +372,82 @@ func nullTime(value *time.Time) sql.NullTime {
 		return sql.NullTime{}
 	}
 	return sql.NullTime{Time: *value, Valid: true}
+}
+
+func existsInDB(t *testing.T, id string) bool {
+	t.Helper()
+	var count int
+	if err := testDB.QueryRowContext(context.Background(),
+		`SELECT count(*) FROM documents WHERE id = $1`, id).Scan(&count); err != nil {
+		t.Fatalf("check document %q existence: %v", id, err)
+	}
+	return count > 0
+}
+
+func queryDocumentDirect(t *testing.T, ctx context.Context, id string) *store.DocumentRecord {
+	t.Helper()
+	const query = `SELECT id, knowledge_base_id, parent_id, file_id, file_type, user_id,
+		workspace_id, visibility, title, filename, description, slug, source, source_type,
+		client_id, created_by_agent_id, metadata, total_char_count, total_line_count,
+		is_deleted, deleted_at, accessed_at, created_at, updated_at,
+		content, editor_data, pages
+		FROM documents WHERE id = $1`
+	var (
+		rec                                             store.DocumentRecord
+		kb, parent, file, ws, vis, title, filename      sql.NullString
+		desc, slug, source, sourceType, clientID, agent sql.NullString
+		metaRaw, editorRaw, pagesRaw                    []byte
+		isDeleted                                       sql.NullBool
+		deletedAt                                       sql.NullTime
+		content                                         sql.NullString
+		accessedAt, createdAt, updatedAt                time.Time
+	)
+	err := testDB.QueryRowContext(ctx, query, id).Scan(
+		&rec.ID, &kb, &parent, &file, &rec.FileType, &rec.UserID, &ws,
+		&vis, &title, &filename, &desc, &slug, &source, &sourceType,
+		&clientID, &agent, &metaRaw, &rec.TotalCharCount, &rec.TotalLineCount,
+		&isDeleted, &deletedAt, &accessedAt, &createdAt, &updatedAt,
+		&content, &editorRaw, &pagesRaw,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("document %q not found", id)
+	}
+	if err != nil {
+		t.Fatalf("query document %q: %v", id, err)
+	}
+	rec.KnowledgeBaseID = kb.String
+	rec.ParentID = parent.String
+	rec.FileID = file.String
+	rec.WorkspaceID = ws.String
+	rec.Visibility = vis.String
+	rec.Title = title.String
+	rec.Filename = filename.String
+	rec.Description = desc.String
+	rec.Slug = slug.String
+	rec.Source = source.String
+	rec.SourceType = sourceType.String
+	rec.ClientID = clientID.String
+	rec.CreatedByAgentID = agent.String
+	if len(metaRaw) > 0 {
+		_ = json.Unmarshal(metaRaw, &rec.Metadata)
+	}
+	rec.SoftDeleted = isDeleted.Valid && isDeleted.Bool
+	if deletedAt.Valid {
+		value := deletedAt.Time
+		rec.DeletedAt = &value
+	}
+	rec.AccessedAt = accessedAt
+	rec.CreatedAt = createdAt
+	rec.UpdatedAt = updatedAt
+	if content.Valid {
+		value := content.String
+		rec.Content = &value
+	}
+	if len(editorRaw) > 0 {
+		_ = json.Unmarshal(editorRaw, &rec.EditorData)
+	}
+	if len(pagesRaw) > 0 {
+		_ = json.Unmarshal(pagesRaw, &rec.Pages)
+	}
+	return &rec
 }

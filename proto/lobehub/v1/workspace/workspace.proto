@@ -2,8 +2,333 @@ syntax = "proto3";
 
 package lobehub.v1.workspace;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
 
-// WorkspaceService is the top-level ConnectRPC contract for the workspace bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service WorkspaceService {}
+// WorkspaceService is the top-level ConnectRPC contract for the workspace
+// bounded context. It mirrors the baseline WorkspaceModel
+// (packages/database/src/models/workspace.ts) and WorkspaceMemberModel
+// (packages/database/src/models/workspaceMember.ts) for the operations backed
+// by the native WorkspaceStore / WorkspaceMemberStore.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id; a workspace id in a request is only
+// ever a target the scoped store validates against the actor's scope.
+service WorkspaceService {
+  // Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+  rpc CheckWorkspaceSlugAvailable(CheckWorkspaceSlugAvailableRequest) returns (CheckWorkspaceSlugAvailableResponse);
+
+  // Creates a workspace with the caller as primary owner plus the owner
+  // membership and default team (baseline WorkspaceModel.create).
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+
+  // Returns one workspace visible to the caller by id (baseline
+  // workspace.getById). Missing, out-of-scope or non-member workspaces return
+  // NotFound.
+  rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
+
+  // Returns one workspace visible to the caller by its global unique slug
+  // (baseline WorkspaceModel.findBySlug).
+  rpc GetWorkspaceBySlug(GetWorkspaceBySlugRequest) returns (GetWorkspaceBySlugResponse);
+
+  // Lists workspaces where the caller holds an active membership together with
+  // the caller's role, ordered by updated_at DESC (baseline
+  // WorkspaceModel.listUserWorkspaces / workspace.list).
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+
+  // Patches name, slug, description and avatar (baseline workspace.update).
+  // Requires an active Admin/Owner membership.
+  rpc UpdateWorkspace(UpdateWorkspaceRequest) returns (UpdateWorkspaceResponse);
+
+  // Hard-deletes a workspace owned by the caller; foreign keys cascade
+  // (baseline WorkspaceModel.delete). Non-owner callers return
+  // PermissionDenied; missing workspaces return NotFound.
+  rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteWorkspaceResponse);
+
+  // Transfers primary ownership to an active Admin (or legacy co-owner label)
+  // and swaps the owner/admin roles in one transaction (baseline
+  // WorkspaceModel.transferPrimaryOwnership).
+  rpc TransferWorkspaceOwnership(TransferWorkspaceOwnershipRequest) returns (TransferWorkspaceOwnershipResponse);
+
+  // Returns one active membership visible to an active workspace member
+  // (baseline WorkspaceMemberModel.getMember).
+  rpc GetWorkspaceMember(GetWorkspaceMemberRequest) returns (GetWorkspaceMemberResponse);
+
+  // Lists workspace memberships, optionally including soft-deleted tombstones
+  // (baseline WorkspaceMemberModel.listMembers).
+  rpc ListWorkspaceMembers(ListWorkspaceMembersRequest) returns (ListWorkspaceMembersResponse);
+
+  // Adds a member or revives a soft-deleted membership through the
+  // (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+  // Requires an active Admin/Owner membership.
+  rpc AddWorkspaceMember(AddWorkspaceMemberRequest) returns (AddWorkspaceMemberResponse);
+
+  // Changes an active non-owner member's role; owner changes only through
+  // ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+  rpc UpdateWorkspaceMemberRole(UpdateWorkspaceMemberRoleRequest) returns (UpdateWorkspaceMemberRoleResponse);
+
+  // Updates title/responsibilities and the nickname/badgeColor config keys
+  // (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+  // their own profile; editing another member requires Admin/Owner.
+  rpc UpdateWorkspaceMemberProfile(UpdateWorkspaceMemberProfileRequest) returns (UpdateWorkspaceMemberProfileResponse);
+
+  // Soft-deletes an active non-primary-owner membership, clears its profile
+  // and removes its workspace team memberships (baseline
+  // WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+  rpc RemoveWorkspaceMember(RemoveWorkspaceMemberRequest) returns (RemoveWorkspaceMemberResponse);
+
+  // Revives a soft-deleted membership with a new role (baseline
+  // WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+  rpc RestoreWorkspaceMember(RestoreWorkspaceMemberRequest) returns (RestoreWorkspaceMemberResponse);
+
+  // Hard-deletes a soft-deleted membership tombstone (baseline
+  // WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+  // touched. Requires Admin/Owner.
+  rpc PurgeWorkspaceMember(PurgeWorkspaceMemberRequest) returns (PurgeWorkspaceMemberResponse);
+}
+
+// WorkspaceMemberRole mirrors the built-in workspace_members.role values
+// (`owner` | `admin` | `member` | `viewer`). The owner role changes only
+// through TransferWorkspaceOwnership.
+enum WorkspaceMemberRole {
+  WORKSPACE_MEMBER_ROLE_UNSPECIFIED = 0;
+  WORKSPACE_MEMBER_ROLE_OWNER = 1;
+  WORKSPACE_MEMBER_ROLE_ADMIN = 2;
+  WORKSPACE_MEMBER_ROLE_MEMBER = 3;
+  WORKSPACE_MEMBER_ROLE_VIEWER = 4;
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+message NullableString {
+  optional string value = 1;
+}
+
+// Workspace mirrors one public.workspaces row returned by
+// WorkspaceModel/WorkspaceStore. Nullable columns use proto3 optional; the
+// JSONB settings object is decoded into Struct (nil means SQL NULL or a
+// non-object value).
+message Workspace {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  string primary_owner_id = 6;
+  google.protobuf.Struct settings = 7;
+  bool frozen = 8;
+  optional string frozen_reason = 9;
+  google.protobuf.Timestamp frozen_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// WorkspaceMembership is the workspace picker view: a workspace plus the
+// caller's active membership role.
+message WorkspaceMembership {
+  Workspace workspace = 1;
+  WorkspaceMemberRole role = 2;
+}
+
+// WorkspaceMember mirrors one public.workspace_members row returned by
+// WorkspaceMemberModel/WorkspaceMemberStore. deleted_at is the membership
+// tombstone (unset means active); config is decoded into Struct.
+message WorkspaceMember {
+  string workspace_id = 1;
+  string user_id = 2;
+  WorkspaceMemberRole role = 3;
+  optional string title = 4;
+  optional string responsibilities = 5;
+  google.protobuf.Struct config = 6;
+  google.protobuf.Timestamp joined_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  google.protobuf.Timestamp deleted_at = 9;
+}
+
+message CheckWorkspaceSlugAvailableRequest {
+  string slug = 1;
+}
+
+message CheckWorkspaceSlugAvailableResponse {
+  bool available = 1;
+}
+
+message CreateWorkspaceRequest {
+  string name = 1;
+  string slug = 2;
+  optional string description = 3;
+  optional string avatar = 4;
+}
+
+message CreateWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message GetWorkspaceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace, in
+  // which case the actor's workspace is used.
+  string id = 1;
+}
+
+message GetWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message GetWorkspaceBySlugRequest {
+  string slug = 1;
+}
+
+message GetWorkspaceBySlugResponse {
+  Workspace workspace = 1;
+}
+
+message ListWorkspacesRequest {}
+
+message ListWorkspacesResponse {
+  repeated WorkspaceMembership items = 1;
+}
+
+message UpdateWorkspaceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string id = 1;
+  // Absent leaves the field unchanged; an empty value is rejected.
+  optional string name = 2;
+  // Absent leaves the field unchanged; validated with the workspace slug rules
+  // when present.
+  optional string slug = 3;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString description = 4;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString avatar = 5;
+}
+
+message UpdateWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message DeleteWorkspaceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string id = 1;
+}
+
+message DeleteWorkspaceResponse {
+  bool deleted = 1;
+  string workspace_id = 2;
+}
+
+message TransferWorkspaceOwnershipRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string new_primary_owner_user_id = 2;
+}
+
+message TransferWorkspaceOwnershipResponse {
+  string workspace_id = 1;
+  string previous_primary_owner_user_id = 2;
+  string new_primary_owner_user_id = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+message GetWorkspaceMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+}
+
+message GetWorkspaceMemberResponse {
+  WorkspaceMember member = 1;
+}
+
+message ListWorkspaceMembersRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  bool include_deleted = 2;
+}
+
+message ListWorkspaceMembersResponse {
+  repeated WorkspaceMember items = 1;
+}
+
+message AddWorkspaceMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+  // Defaults to WORKSPACE_MEMBER_ROLE_MEMBER when unspecified. Owner cannot
+  // be assigned here; use TransferWorkspaceOwnership.
+  WorkspaceMemberRole role = 3;
+}
+
+message AddWorkspaceMemberResponse {
+  WorkspaceMember member = 1;
+}
+
+message UpdateWorkspaceMemberRoleRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+  // Must be ADMIN, MEMBER or VIEWER.
+  WorkspaceMemberRole role = 3;
+}
+
+message UpdateWorkspaceMemberRoleResponse {
+  bool updated = 1;
+  string workspace_id = 2;
+  string user_id = 3;
+}
+
+message UpdateWorkspaceMemberProfileRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString title = 3;
+  // Absent leaves the field unchanged; present without value clears to NULL.
+  NullableString responsibilities = 4;
+  // Absent leaves the config key unchanged; present without value removes the
+  // key.
+  NullableString nickname = 5;
+  // Absent leaves the config key unchanged; present without value removes the
+  // key.
+  NullableString badge_color = 6;
+}
+
+message UpdateWorkspaceMemberProfileResponse {
+  WorkspaceMember member = 1;
+}
+
+message RemoveWorkspaceMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+}
+
+message RemoveWorkspaceMemberResponse {
+  bool removed = 1;
+  int64 team_memberships_removed = 2;
+}
+
+message RestoreWorkspaceMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+  // Must be ADMIN, MEMBER or VIEWER.
+  WorkspaceMemberRole role = 3;
+}
+
+message RestoreWorkspaceMemberResponse {
+  WorkspaceMember member = 1;
+}
+
+message PurgeWorkspaceMemberRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string user_id = 2;
+}
+
+message PurgeWorkspaceMemberResponse {
+  bool purged = 1;
+}

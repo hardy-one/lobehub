@@ -7,7 +7,10 @@
 package workspacev1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,95 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	WorkspaceService_CheckWorkspaceSlugAvailable_FullMethodName  = "/lobehub.v1.workspace.WorkspaceService/CheckWorkspaceSlugAvailable"
+	WorkspaceService_CreateWorkspace_FullMethodName              = "/lobehub.v1.workspace.WorkspaceService/CreateWorkspace"
+	WorkspaceService_GetWorkspace_FullMethodName                 = "/lobehub.v1.workspace.WorkspaceService/GetWorkspace"
+	WorkspaceService_GetWorkspaceBySlug_FullMethodName           = "/lobehub.v1.workspace.WorkspaceService/GetWorkspaceBySlug"
+	WorkspaceService_ListWorkspaces_FullMethodName               = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaces"
+	WorkspaceService_UpdateWorkspace_FullMethodName              = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspace"
+	WorkspaceService_DeleteWorkspace_FullMethodName              = "/lobehub.v1.workspace.WorkspaceService/DeleteWorkspace"
+	WorkspaceService_TransferWorkspaceOwnership_FullMethodName   = "/lobehub.v1.workspace.WorkspaceService/TransferWorkspaceOwnership"
+	WorkspaceService_GetWorkspaceMember_FullMethodName           = "/lobehub.v1.workspace.WorkspaceService/GetWorkspaceMember"
+	WorkspaceService_ListWorkspaceMembers_FullMethodName         = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceMembers"
+	WorkspaceService_AddWorkspaceMember_FullMethodName           = "/lobehub.v1.workspace.WorkspaceService/AddWorkspaceMember"
+	WorkspaceService_UpdateWorkspaceMemberRole_FullMethodName    = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberRole"
+	WorkspaceService_UpdateWorkspaceMemberProfile_FullMethodName = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberProfile"
+	WorkspaceService_RemoveWorkspaceMember_FullMethodName        = "/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceMember"
+	WorkspaceService_RestoreWorkspaceMember_FullMethodName       = "/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember"
+	WorkspaceService_PurgeWorkspaceMember_FullMethodName         = "/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember"
+)
+
 // WorkspaceServiceClient is the client API for WorkspaceService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// WorkspaceService is the top-level ConnectRPC contract for the workspace bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// WorkspaceService is the top-level ConnectRPC contract for the workspace
+// bounded context. It mirrors the baseline WorkspaceModel
+// (packages/database/src/models/workspace.ts) and WorkspaceMemberModel
+// (packages/database/src/models/workspaceMember.ts) for the operations backed
+// by the native WorkspaceStore / WorkspaceMemberStore.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id; a workspace id in a request is only
+// ever a target the scoped store validates against the actor's scope.
 type WorkspaceServiceClient interface {
+	// Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+	CheckWorkspaceSlugAvailable(ctx context.Context, in *CheckWorkspaceSlugAvailableRequest, opts ...grpc.CallOption) (*CheckWorkspaceSlugAvailableResponse, error)
+	// Creates a workspace with the caller as primary owner plus the owner
+	// membership and default team (baseline WorkspaceModel.create).
+	CreateWorkspace(ctx context.Context, in *CreateWorkspaceRequest, opts ...grpc.CallOption) (*CreateWorkspaceResponse, error)
+	// Returns one workspace visible to the caller by id (baseline
+	// workspace.getById). Missing, out-of-scope or non-member workspaces return
+	// NotFound.
+	GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*GetWorkspaceResponse, error)
+	// Returns one workspace visible to the caller by its global unique slug
+	// (baseline WorkspaceModel.findBySlug).
+	GetWorkspaceBySlug(ctx context.Context, in *GetWorkspaceBySlugRequest, opts ...grpc.CallOption) (*GetWorkspaceBySlugResponse, error)
+	// Lists workspaces where the caller holds an active membership together with
+	// the caller's role, ordered by updated_at DESC (baseline
+	// WorkspaceModel.listUserWorkspaces / workspace.list).
+	ListWorkspaces(ctx context.Context, in *ListWorkspacesRequest, opts ...grpc.CallOption) (*ListWorkspacesResponse, error)
+	// Patches name, slug, description and avatar (baseline workspace.update).
+	// Requires an active Admin/Owner membership.
+	UpdateWorkspace(ctx context.Context, in *UpdateWorkspaceRequest, opts ...grpc.CallOption) (*UpdateWorkspaceResponse, error)
+	// Hard-deletes a workspace owned by the caller; foreign keys cascade
+	// (baseline WorkspaceModel.delete). Non-owner callers return
+	// PermissionDenied; missing workspaces return NotFound.
+	DeleteWorkspace(ctx context.Context, in *DeleteWorkspaceRequest, opts ...grpc.CallOption) (*DeleteWorkspaceResponse, error)
+	// Transfers primary ownership to an active Admin (or legacy co-owner label)
+	// and swaps the owner/admin roles in one transaction (baseline
+	// WorkspaceModel.transferPrimaryOwnership).
+	TransferWorkspaceOwnership(ctx context.Context, in *TransferWorkspaceOwnershipRequest, opts ...grpc.CallOption) (*TransferWorkspaceOwnershipResponse, error)
+	// Returns one active membership visible to an active workspace member
+	// (baseline WorkspaceMemberModel.getMember).
+	GetWorkspaceMember(ctx context.Context, in *GetWorkspaceMemberRequest, opts ...grpc.CallOption) (*GetWorkspaceMemberResponse, error)
+	// Lists workspace memberships, optionally including soft-deleted tombstones
+	// (baseline WorkspaceMemberModel.listMembers).
+	ListWorkspaceMembers(ctx context.Context, in *ListWorkspaceMembersRequest, opts ...grpc.CallOption) (*ListWorkspaceMembersResponse, error)
+	// Adds a member or revives a soft-deleted membership through the
+	// (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+	// Requires an active Admin/Owner membership.
+	AddWorkspaceMember(ctx context.Context, in *AddWorkspaceMemberRequest, opts ...grpc.CallOption) (*AddWorkspaceMemberResponse, error)
+	// Changes an active non-owner member's role; owner changes only through
+	// ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+	UpdateWorkspaceMemberRole(ctx context.Context, in *UpdateWorkspaceMemberRoleRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberRoleResponse, error)
+	// Updates title/responsibilities and the nickname/badgeColor config keys
+	// (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+	// their own profile; editing another member requires Admin/Owner.
+	UpdateWorkspaceMemberProfile(ctx context.Context, in *UpdateWorkspaceMemberProfileRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberProfileResponse, error)
+	// Soft-deletes an active non-primary-owner membership, clears its profile
+	// and removes its workspace team memberships (baseline
+	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	RemoveWorkspaceMember(ctx context.Context, in *RemoveWorkspaceMemberRequest, opts ...grpc.CallOption) (*RemoveWorkspaceMemberResponse, error)
+	// Revives a soft-deleted membership with a new role (baseline
+	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+	RestoreWorkspaceMember(ctx context.Context, in *RestoreWorkspaceMemberRequest, opts ...grpc.CallOption) (*RestoreWorkspaceMemberResponse, error)
+	// Hard-deletes a soft-deleted membership tombstone (baseline
+	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+	// touched. Requires Admin/Owner.
+	PurgeWorkspaceMember(ctx context.Context, in *PurgeWorkspaceMemberRequest, opts ...grpc.CallOption) (*PurgeWorkspaceMemberResponse, error)
 }
 
 type workspaceServiceClient struct {
@@ -32,13 +117,236 @@ func NewWorkspaceServiceClient(cc grpc.ClientConnInterface) WorkspaceServiceClie
 	return &workspaceServiceClient{cc}
 }
 
+func (c *workspaceServiceClient) CheckWorkspaceSlugAvailable(ctx context.Context, in *CheckWorkspaceSlugAvailableRequest, opts ...grpc.CallOption) (*CheckWorkspaceSlugAvailableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckWorkspaceSlugAvailableResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_CheckWorkspaceSlugAvailable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) CreateWorkspace(ctx context.Context, in *CreateWorkspaceRequest, opts ...grpc.CallOption) (*CreateWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateWorkspaceResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_CreateWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*GetWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWorkspaceResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_GetWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) GetWorkspaceBySlug(ctx context.Context, in *GetWorkspaceBySlugRequest, opts ...grpc.CallOption) (*GetWorkspaceBySlugResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWorkspaceBySlugResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_GetWorkspaceBySlug_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) ListWorkspaces(ctx context.Context, in *ListWorkspacesRequest, opts ...grpc.CallOption) (*ListWorkspacesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWorkspacesResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_ListWorkspaces_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) UpdateWorkspace(ctx context.Context, in *UpdateWorkspaceRequest, opts ...grpc.CallOption) (*UpdateWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateWorkspaceResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_UpdateWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) DeleteWorkspace(ctx context.Context, in *DeleteWorkspaceRequest, opts ...grpc.CallOption) (*DeleteWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteWorkspaceResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_DeleteWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) TransferWorkspaceOwnership(ctx context.Context, in *TransferWorkspaceOwnershipRequest, opts ...grpc.CallOption) (*TransferWorkspaceOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferWorkspaceOwnershipResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_TransferWorkspaceOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) GetWorkspaceMember(ctx context.Context, in *GetWorkspaceMemberRequest, opts ...grpc.CallOption) (*GetWorkspaceMemberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWorkspaceMemberResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_GetWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) ListWorkspaceMembers(ctx context.Context, in *ListWorkspaceMembersRequest, opts ...grpc.CallOption) (*ListWorkspaceMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWorkspaceMembersResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_ListWorkspaceMembers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) AddWorkspaceMember(ctx context.Context, in *AddWorkspaceMemberRequest, opts ...grpc.CallOption) (*AddWorkspaceMemberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddWorkspaceMemberResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_AddWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) UpdateWorkspaceMemberRole(ctx context.Context, in *UpdateWorkspaceMemberRoleRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberRoleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateWorkspaceMemberRoleResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_UpdateWorkspaceMemberRole_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) UpdateWorkspaceMemberProfile(ctx context.Context, in *UpdateWorkspaceMemberProfileRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateWorkspaceMemberProfileResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_UpdateWorkspaceMemberProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) RemoveWorkspaceMember(ctx context.Context, in *RemoveWorkspaceMemberRequest, opts ...grpc.CallOption) (*RemoveWorkspaceMemberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveWorkspaceMemberResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_RemoveWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) RestoreWorkspaceMember(ctx context.Context, in *RestoreWorkspaceMemberRequest, opts ...grpc.CallOption) (*RestoreWorkspaceMemberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreWorkspaceMemberResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_RestoreWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) PurgeWorkspaceMember(ctx context.Context, in *PurgeWorkspaceMemberRequest, opts ...grpc.CallOption) (*PurgeWorkspaceMemberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeWorkspaceMemberResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_PurgeWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkspaceServiceServer is the server API for WorkspaceService service.
 // All implementations must embed UnimplementedWorkspaceServiceServer
 // for forward compatibility.
 //
-// WorkspaceService is the top-level ConnectRPC contract for the workspace bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// WorkspaceService is the top-level ConnectRPC contract for the workspace
+// bounded context. It mirrors the baseline WorkspaceModel
+// (packages/database/src/models/workspace.ts) and WorkspaceMemberModel
+// (packages/database/src/models/workspaceMember.ts) for the operations backed
+// by the native WorkspaceStore / WorkspaceMemberStore.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id; a workspace id in a request is only
+// ever a target the scoped store validates against the actor's scope.
 type WorkspaceServiceServer interface {
+	// Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+	CheckWorkspaceSlugAvailable(context.Context, *CheckWorkspaceSlugAvailableRequest) (*CheckWorkspaceSlugAvailableResponse, error)
+	// Creates a workspace with the caller as primary owner plus the owner
+	// membership and default team (baseline WorkspaceModel.create).
+	CreateWorkspace(context.Context, *CreateWorkspaceRequest) (*CreateWorkspaceResponse, error)
+	// Returns one workspace visible to the caller by id (baseline
+	// workspace.getById). Missing, out-of-scope or non-member workspaces return
+	// NotFound.
+	GetWorkspace(context.Context, *GetWorkspaceRequest) (*GetWorkspaceResponse, error)
+	// Returns one workspace visible to the caller by its global unique slug
+	// (baseline WorkspaceModel.findBySlug).
+	GetWorkspaceBySlug(context.Context, *GetWorkspaceBySlugRequest) (*GetWorkspaceBySlugResponse, error)
+	// Lists workspaces where the caller holds an active membership together with
+	// the caller's role, ordered by updated_at DESC (baseline
+	// WorkspaceModel.listUserWorkspaces / workspace.list).
+	ListWorkspaces(context.Context, *ListWorkspacesRequest) (*ListWorkspacesResponse, error)
+	// Patches name, slug, description and avatar (baseline workspace.update).
+	// Requires an active Admin/Owner membership.
+	UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*UpdateWorkspaceResponse, error)
+	// Hard-deletes a workspace owned by the caller; foreign keys cascade
+	// (baseline WorkspaceModel.delete). Non-owner callers return
+	// PermissionDenied; missing workspaces return NotFound.
+	DeleteWorkspace(context.Context, *DeleteWorkspaceRequest) (*DeleteWorkspaceResponse, error)
+	// Transfers primary ownership to an active Admin (or legacy co-owner label)
+	// and swaps the owner/admin roles in one transaction (baseline
+	// WorkspaceModel.transferPrimaryOwnership).
+	TransferWorkspaceOwnership(context.Context, *TransferWorkspaceOwnershipRequest) (*TransferWorkspaceOwnershipResponse, error)
+	// Returns one active membership visible to an active workspace member
+	// (baseline WorkspaceMemberModel.getMember).
+	GetWorkspaceMember(context.Context, *GetWorkspaceMemberRequest) (*GetWorkspaceMemberResponse, error)
+	// Lists workspace memberships, optionally including soft-deleted tombstones
+	// (baseline WorkspaceMemberModel.listMembers).
+	ListWorkspaceMembers(context.Context, *ListWorkspaceMembersRequest) (*ListWorkspaceMembersResponse, error)
+	// Adds a member or revives a soft-deleted membership through the
+	// (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+	// Requires an active Admin/Owner membership.
+	AddWorkspaceMember(context.Context, *AddWorkspaceMemberRequest) (*AddWorkspaceMemberResponse, error)
+	// Changes an active non-owner member's role; owner changes only through
+	// ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+	UpdateWorkspaceMemberRole(context.Context, *UpdateWorkspaceMemberRoleRequest) (*UpdateWorkspaceMemberRoleResponse, error)
+	// Updates title/responsibilities and the nickname/badgeColor config keys
+	// (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+	// their own profile; editing another member requires Admin/Owner.
+	UpdateWorkspaceMemberProfile(context.Context, *UpdateWorkspaceMemberProfileRequest) (*UpdateWorkspaceMemberProfileResponse, error)
+	// Soft-deletes an active non-primary-owner membership, clears its profile
+	// and removes its workspace team memberships (baseline
+	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	RemoveWorkspaceMember(context.Context, *RemoveWorkspaceMemberRequest) (*RemoveWorkspaceMemberResponse, error)
+	// Revives a soft-deleted membership with a new role (baseline
+	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+	RestoreWorkspaceMember(context.Context, *RestoreWorkspaceMemberRequest) (*RestoreWorkspaceMemberResponse, error)
+	// Hard-deletes a soft-deleted membership tombstone (baseline
+	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+	// touched. Requires Admin/Owner.
+	PurgeWorkspaceMember(context.Context, *PurgeWorkspaceMemberRequest) (*PurgeWorkspaceMemberResponse, error)
 	mustEmbedUnimplementedWorkspaceServiceServer()
 }
 
@@ -49,6 +357,54 @@ type WorkspaceServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedWorkspaceServiceServer struct{}
 
+func (UnimplementedWorkspaceServiceServer) CheckWorkspaceSlugAvailable(context.Context, *CheckWorkspaceSlugAvailableRequest) (*CheckWorkspaceSlugAvailableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckWorkspaceSlugAvailable not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) CreateWorkspace(context.Context, *CreateWorkspaceRequest) (*CreateWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateWorkspace not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) GetWorkspace(context.Context, *GetWorkspaceRequest) (*GetWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetWorkspace not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) GetWorkspaceBySlug(context.Context, *GetWorkspaceBySlugRequest) (*GetWorkspaceBySlugResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetWorkspaceBySlug not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) ListWorkspaces(context.Context, *ListWorkspacesRequest) (*ListWorkspacesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkspaces not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*UpdateWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateWorkspace not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) DeleteWorkspace(context.Context, *DeleteWorkspaceRequest) (*DeleteWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteWorkspace not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) TransferWorkspaceOwnership(context.Context, *TransferWorkspaceOwnershipRequest) (*TransferWorkspaceOwnershipResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferWorkspaceOwnership not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) GetWorkspaceMember(context.Context, *GetWorkspaceMemberRequest) (*GetWorkspaceMemberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) ListWorkspaceMembers(context.Context, *ListWorkspaceMembersRequest) (*ListWorkspaceMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkspaceMembers not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) AddWorkspaceMember(context.Context, *AddWorkspaceMemberRequest) (*AddWorkspaceMemberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) UpdateWorkspaceMemberRole(context.Context, *UpdateWorkspaceMemberRoleRequest) (*UpdateWorkspaceMemberRoleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateWorkspaceMemberRole not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) UpdateWorkspaceMemberProfile(context.Context, *UpdateWorkspaceMemberProfileRequest) (*UpdateWorkspaceMemberProfileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateWorkspaceMemberProfile not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) RemoveWorkspaceMember(context.Context, *RemoveWorkspaceMemberRequest) (*RemoveWorkspaceMemberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) RestoreWorkspaceMember(context.Context, *RestoreWorkspaceMemberRequest) (*RestoreWorkspaceMemberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) PurgeWorkspaceMember(context.Context, *PurgeWorkspaceMemberRequest) (*PurgeWorkspaceMemberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeWorkspaceMember not implemented")
+}
 func (UnimplementedWorkspaceServiceServer) mustEmbedUnimplementedWorkspaceServiceServer() {}
 func (UnimplementedWorkspaceServiceServer) testEmbeddedByValue()                          {}
 
@@ -70,13 +426,366 @@ func RegisterWorkspaceServiceServer(s grpc.ServiceRegistrar, srv WorkspaceServic
 	s.RegisterService(&WorkspaceService_ServiceDesc, srv)
 }
 
+func _WorkspaceService_CheckWorkspaceSlugAvailable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckWorkspaceSlugAvailableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).CheckWorkspaceSlugAvailable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_CheckWorkspaceSlugAvailable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).CheckWorkspaceSlugAvailable(ctx, req.(*CheckWorkspaceSlugAvailableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_CreateWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).CreateWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_CreateWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).CreateWorkspace(ctx, req.(*CreateWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_GetWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).GetWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_GetWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).GetWorkspace(ctx, req.(*GetWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_GetWorkspaceBySlug_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWorkspaceBySlugRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).GetWorkspaceBySlug(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_GetWorkspaceBySlug_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).GetWorkspaceBySlug(ctx, req.(*GetWorkspaceBySlugRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_ListWorkspaces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkspacesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).ListWorkspaces(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_ListWorkspaces_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).ListWorkspaces(ctx, req.(*ListWorkspacesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_UpdateWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).UpdateWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_UpdateWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).UpdateWorkspace(ctx, req.(*UpdateWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_DeleteWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).DeleteWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_DeleteWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).DeleteWorkspace(ctx, req.(*DeleteWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_TransferWorkspaceOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferWorkspaceOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).TransferWorkspaceOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_TransferWorkspaceOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).TransferWorkspaceOwnership(ctx, req.(*TransferWorkspaceOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_GetWorkspaceMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWorkspaceMemberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).GetWorkspaceMember(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_GetWorkspaceMember_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).GetWorkspaceMember(ctx, req.(*GetWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_ListWorkspaceMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkspaceMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).ListWorkspaceMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_ListWorkspaceMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).ListWorkspaceMembers(ctx, req.(*ListWorkspaceMembersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_AddWorkspaceMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddWorkspaceMemberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).AddWorkspaceMember(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_AddWorkspaceMember_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).AddWorkspaceMember(ctx, req.(*AddWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_UpdateWorkspaceMemberRole_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateWorkspaceMemberRoleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).UpdateWorkspaceMemberRole(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_UpdateWorkspaceMemberRole_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).UpdateWorkspaceMemberRole(ctx, req.(*UpdateWorkspaceMemberRoleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_UpdateWorkspaceMemberProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateWorkspaceMemberProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).UpdateWorkspaceMemberProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_UpdateWorkspaceMemberProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).UpdateWorkspaceMemberProfile(ctx, req.(*UpdateWorkspaceMemberProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_RemoveWorkspaceMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveWorkspaceMemberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).RemoveWorkspaceMember(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_RemoveWorkspaceMember_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).RemoveWorkspaceMember(ctx, req.(*RemoveWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_RestoreWorkspaceMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreWorkspaceMemberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).RestoreWorkspaceMember(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_RestoreWorkspaceMember_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).RestoreWorkspaceMember(ctx, req.(*RestoreWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_PurgeWorkspaceMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeWorkspaceMemberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).PurgeWorkspaceMember(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_PurgeWorkspaceMember_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).PurgeWorkspaceMember(ctx, req.(*PurgeWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkspaceService_ServiceDesc is the grpc.ServiceDesc for WorkspaceService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var WorkspaceService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.workspace.WorkspaceService",
 	HandlerType: (*WorkspaceServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/workspace/workspace.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "CheckWorkspaceSlugAvailable",
+			Handler:    _WorkspaceService_CheckWorkspaceSlugAvailable_Handler,
+		},
+		{
+			MethodName: "CreateWorkspace",
+			Handler:    _WorkspaceService_CreateWorkspace_Handler,
+		},
+		{
+			MethodName: "GetWorkspace",
+			Handler:    _WorkspaceService_GetWorkspace_Handler,
+		},
+		{
+			MethodName: "GetWorkspaceBySlug",
+			Handler:    _WorkspaceService_GetWorkspaceBySlug_Handler,
+		},
+		{
+			MethodName: "ListWorkspaces",
+			Handler:    _WorkspaceService_ListWorkspaces_Handler,
+		},
+		{
+			MethodName: "UpdateWorkspace",
+			Handler:    _WorkspaceService_UpdateWorkspace_Handler,
+		},
+		{
+			MethodName: "DeleteWorkspace",
+			Handler:    _WorkspaceService_DeleteWorkspace_Handler,
+		},
+		{
+			MethodName: "TransferWorkspaceOwnership",
+			Handler:    _WorkspaceService_TransferWorkspaceOwnership_Handler,
+		},
+		{
+			MethodName: "GetWorkspaceMember",
+			Handler:    _WorkspaceService_GetWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "ListWorkspaceMembers",
+			Handler:    _WorkspaceService_ListWorkspaceMembers_Handler,
+		},
+		{
+			MethodName: "AddWorkspaceMember",
+			Handler:    _WorkspaceService_AddWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "UpdateWorkspaceMemberRole",
+			Handler:    _WorkspaceService_UpdateWorkspaceMemberRole_Handler,
+		},
+		{
+			MethodName: "UpdateWorkspaceMemberProfile",
+			Handler:    _WorkspaceService_UpdateWorkspaceMemberProfile_Handler,
+		},
+		{
+			MethodName: "RemoveWorkspaceMember",
+			Handler:    _WorkspaceService_RemoveWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "RestoreWorkspaceMember",
+			Handler:    _WorkspaceService_RestoreWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "PurgeWorkspaceMember",
+			Handler:    _WorkspaceService_PurgeWorkspaceMember_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/workspace/workspace.proto",
 }

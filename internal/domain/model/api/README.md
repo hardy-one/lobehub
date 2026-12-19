@@ -1,83 +1,180 @@
 # model API — `LLMGenerationTracingService` ConnectRPC handler
 
-本目录把 `lobehub.v1.model.LLMGenerationTracingService` 的 `RecordFeedback` RPC
-接通到 Layer 2B app 层 `internal/domain/model/app/tracing` 的
-`TracingService.RecordFeedback`。业务规则（校验、作用域谓词、错误语义、DB
-更新）在 `../app/tracing` 与 `../store`，本层只做协议适配：生成接口实现、请求
-校验与映射、响应映射、错误码翻译、actor 注入消费。
+本目录把 `lobehub.v1.model.LLMGenerationTracingService` 的 RPC 接通到 Layer 2B
+app 层 `internal/domain/model/app/tracing`：
+
+- `RecordFeedback` → `TracingService.RecordFeedback`（基线 tRPC
+  `llmGenerationTracing.recordFeedback`）
+- `GetTracing` → `TracingService.FindByID`（基线模型
+  `LlmGenerationTracingModel.findById`）
+- `ListRecentTracings` → `TracingService.ListRecent`（基线模型
+  `LlmGenerationTracingModel.listRecent`）
+
+业务规则（校验、作用域谓词、错误语义、DB 读写、limit 归一化）在
+`../app/tracing` 与 `../store`；本层只做协议适配：生成接口实现、请求校验与映射、
+响应映射、错误码翻译、actor 注入消费。
 
 ## 1. 文件
 
 | 文件 | 职责 |
 | --- | --- |
-| `llm_generation_tracing_handler.go` | `LLMGenerationTracingHandler`：实现生成的 ConnectRPC handler 接口、`NewLLMGenerationTracingHandler(service)`、`Handler`/`Mount` 挂载辅助、`RecordFeedback` 与 actor 解析 |
-| `service.go` | 本层消费的 `Service` 接口（`*tracing.TracingService` 满足）；协议测试可用 fake 替换 |
-| `mapping.go` | `FeedbackSignal` 枚举映射、optional `double score` → 十进制字符串（校验 `[-1, 1]` 与 NaN/Inf） |
+| `llm_generation_tracing_handler.go` | `LLMGenerationTracingHandler`：实现生成的 ConnectRPC handler 接口、`NewLLMGenerationTracingHandler(service)`、`Handler`/`Mount` 挂载辅助、`RecordFeedback` / `GetTracing` / `ListRecentTracings` 与 actor 解析 |
+| `service.go` | 本层消费的 `Service` 接口（`RecordFeedback`、`FindByID`、`ListRecent`；`*tracing.TracingService` 满足，带编译期断言）；协议测试可用 fake 替换 |
+| `mapping.go` | `FeedbackSignal` 枚举映射、optional `double score` → 十进制字符串；`tracing.Record` → `LlmGenerationTracing`（optional 指针、`Struct` / `Timestamp` 存在性映射） |
 | `errors.go` | `tracing` 类型化错误 → `connect.Code` 映射；Internal/未知错误固定通用消息，不泄漏 cause |
 | `doc.go` | 包注释 |
+| `llm_generation_tracing_handler_test.go` | `RecordFeedback` 单元/Connect 端到端测试（无 DB）与共享 harness/fake |
+| `llm_generation_tracing_query_handler_test.go` | `GetTracing` / `ListRecentTracings` 单元/Connect 端到端测试（无 DB） |
+| `llm_generation_tracing_pg_test.go`、`llm_generation_tracing_query_pg_test.go` | 真实 PostgreSQL 17 全链路测试（临时库 + 全量 Goose 迁移） |
+| `main_test.go` | PG 临时库生命周期 harness（创建、迁移、DROP、残留检查） |
 
 ## 2. Proto 契约与 RPC 映射
 
-`proto/lobehub/v1/model/llm_generation_tracing.proto`（`package lobehub.v1.model`）：
+`proto/lobehub/v1/model/llm_generation_tracing.proto`
+（`package lobehub.v1.model`，`go_package` → `gen/go/lobehub/v1/model`）：
 
-- service `LLMGenerationTracingService`
-  - `rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse)`
-- `RecordFeedbackRequest`：
-  - `tracing_id`（string，UUID；对应基线 `tracingId: z.string().uuid()`）
-  - `signal`（enum `FeedbackSignal`：`UNSPECIFIED=0` / `POSITIVE=1` / `NEGATIVE=2` /
-    `NEUTRAL=3`，对应基线 `'positive' | 'negative' | 'neutral'`）
-  - `source`（string，非空；对应基线 `source: z.string().min(1)`）
-  - `optional double score`（存在性保留：未设置 → service `Score == nil` 清空
-    DB 列为 NULL；设置 → 校验并在 `[-1,1]` 内转十进制字符串）
-  - `google.protobuf.Struct data`（message 字段天然带存在性：未设置 → service
-    `Data == nil`，SQL `COALESCE` 保留旧 `feedback_data`；显式空对象 → 非 nil 空
-    map，写入 `{}`）
-- `RecordFeedbackResponse{ bool ok = 1; }`，成功恒为 `ok=true`。
-- 请求不包含任何 `user_id`/`workspace_id` 字段；actor 与 workspace 只从
+```protobuf
+service LLMGenerationTracingService {
+  rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse);
+  rpc GetTracing(GetTracingRequest) returns (GetTracingResponse);
+  rpc ListRecentTracings(ListRecentTracingsRequest) returns (ListRecentTracingsResponse);
+}
+```
+
+### 2.1 请求 / 响应
+
+| RPC | 请求 | 响应 |
+| --- | --- | --- |
+| `RecordFeedback` | `RecordFeedbackRequest`（见 2.2） | `RecordFeedbackResponse{ok: true}` |
+| `GetTracing` | `GetTracingRequest{ string tracing_id = 1; }` | `GetTracingResponse{ LlmGenerationTracing tracing = 1; }` |
+| `ListRecentTracings` | `ListRecentTracingsRequest{ optional int32 limit = 1; }` | `ListRecentTracingsResponse{ repeated LlmGenerationTracing tracings = 1; }` |
+
+- 三个请求都**不携带** `user_id` / `workspace_id`；actor 与 workspace 只从
   `kernel.ActorContextFrom(ctx)` 派生，请求体与 `X-User-Id` / `X-Workspace-Id`
   等头均不影响身份与作用域。
+- `GetTracing`：`tracing_id` 缺失/非 UUID → `InvalidArgument`；未命中或跨
+  user/workspace 作用域 → `NotFound`（service 返回 `nil, nil` 时 handler 也转
+  `NotFound`）；成功返回完整 `LlmGenerationTracing`。
+- `ListRecentTracings`：`limit` 未设置（nil）或 `<= 0` 原样传给 service，
+  service 归一化为 `DefaultListLimit = 50`（对齐
+  `LlmGenerationTracingModel.listRecent(limit = 50)`）；正值原样传递；`int32`
+  上限（`MaxInt32`）由 service 保持，不额外裁剪。结果按 `created_at DESC`
+  返回（SQL `ORDER BY created_at DESC LIMIT`），空结果编码为空 repeated
+  （service 将 nil 列表归一化为空切片，handler 也构造非 nil 切片）。
+- scope 语义与 `RecordFeedback` 相同：个人空间 `user_id = caller AND
+  workspace_id IS NULL`；团队空间按 `workspace_id = caller workspace` 匹配
+  （表无 `visibility` 列，同 workspace 成员共享，不按 `user_id` 过滤）。
+- `RecordFeedbackRequest`（保持 657 契约不变）：
+  - `tracing_id`（string，UUID；对应基线 `tracingId: z.string().uuid()`）
+  - `signal`（enum `FeedbackSignal`：`UNSPECIFIED=0` / `POSITIVE=1` /
+    `NEGATIVE=2` / `NEUTRAL=3`）
+  - `source`（string，非空）
+  - `optional double score`（未设置 → service 清空 DB 列为 NULL；设置 → 校验
+    `[-1,1]` 并转十进制字符串）
+  - `google.protobuf.Struct data`（未设置 → 保留旧 `feedback_data`；显式空对象
+    → 写入 `{}`）
+
+### 2.2 `LlmGenerationTracing` 字段表与存在性语义
+
+`LlmGenerationTracing` 覆盖 `tracing.Record` 的全部 33 个字段：
+
+| # | 字段 | proto 类型 | `tracing.Record` | 语义 / 存在性 |
+| --- | --- | --- | --- | --- |
+| 1 | `id` | `string` | `ID string` | 主键 UUID（规范小写字符串） |
+| 2 | `scenario` | `string` | `Scenario string` | 必填 |
+| 3 | `prompt_version` | `string` | `PromptVersion string` | 必填 |
+| 4 | `prompt_hash` | `string` | `PromptHash string` | 必填 |
+| 5 | `schema_name` | `optional string` | `SchemaName *string` | SQL NULL ⇔ unset |
+| 6 | `user_id` | `string` | `UserID string` | 必填 |
+| 7 | `agent_id` | `optional string` | `AgentID *string` | SQL NULL ⇔ unset |
+| 8 | `topic_id` | `optional string` | `TopicID *string` | SQL NULL ⇔ unset |
+| 9 | `trigger` | `optional string` | `Trigger *string` | SQL NULL ⇔ unset |
+| 10 | `parent_tracing_id` | `optional string` | `ParentTracingID *string` | UUID string；SQL NULL ⇔ unset |
+| 11 | `provider` | `optional string` | `Provider *string` | SQL NULL ⇔ unset |
+| 12 | `model` | `optional string` | `Model *string` | SQL NULL ⇔ unset |
+| 13 | `success` | `bool` | `Success bool` | 必填；`false` 是真实值 |
+| 14 | `error_code` | `optional string` | `ErrorCode *string` | SQL NULL ⇔ unset |
+| 15 | `error_detail` | `optional string` | `ErrorDetail *string` | SQL NULL ⇔ unset |
+| 16 | `validation_failed` | `bool` | `ValidationFailed bool` | 必填；`false` 是真实值 |
+| 17 | `input_hash` | `optional string` | `InputHash *string` | SQL NULL ⇔ unset |
+| 18 | `input_hint` | `optional string` | `InputHint *string` | SQL NULL ⇔ unset；显式空串仍保留存在性 |
+| 19 | `latency_ms` | `optional int32` | `LatencyMs *int32` | SQL NULL ⇔ unset；显式 0 保留存在性 |
+| 20 | `input_tokens` | `optional int32` | `InputTokens *int32` | 同上 |
+| 21 | `output_tokens` | `optional int32` | `OutputTokens *int32` | 同上 |
+| 22 | `cost_usd` | `optional string` | `CostUSD *string` | **十进制字符串**，保留 `numeric(12,8)` 精度（如 `"0.00123456"`）；不转 double |
+| 23 | `storage_key` | `optional string` | `StorageKey *string` | SQL NULL ⇔ unset |
+| 24 | `feedback_signal` | `optional string` | `FeedbackSignal *string` | 保留原样字符串（如 `positive`）；SQL NULL ⇔ unset |
+| 25 | `feedback_score` | `optional string` | `FeedbackScore *string` | **十进制字符串**，保留 `numeric(3,2)` scale（如 `"0.75"`、`"1.00"`） |
+| 26 | `feedback_source` | `optional string` | `FeedbackSource *string` | SQL NULL ⇔ unset |
+| 27 | `feedback_data` | `google.protobuf.Struct` | `FeedbackData map[string]any` | `nil` map ⇔ unset；非 nil 空 map ⇔ 存在但零字段的 `Struct`（`{}`）；非空 map 逐字段映射 |
+| 28 | `feedback_updated_at` | `google.protobuf.Timestamp` | `FeedbackUpdatedAt *time.Time` | SQL NULL / nil 指针 ⇔ unset；否则保留纳秒精度 |
+| 29 | `trace_id` | `optional string` | `TraceID *string` | SQL NULL ⇔ unset |
+| 30 | `span_id` | `optional string` | `SpanID *string` | SQL NULL ⇔ unset |
+| 31 | `metadata` | `google.protobuf.Struct` | `Metadata map[string]any` | `nil` map ⇔ unset（直接 SQL NULL 时）；非 nil 空 map ⇔ 存在但零字段的 `Struct`（`{}`）；DB 默认 `{}` 经 store 回读为非 nil 空 map |
+| 32 | `created_at` | `google.protobuf.Timestamp` | `CreatedAt time.Time` | 始终存在（列为 NOT NULL）；零值 Go time 编码为 `0001-01-01T00:00:00Z` |
+| 33 | `workspace_id` | `optional string` | `WorkspaceID *string` | SQL NULL（个人空间）⇔ unset；团队空间为 workspace id |
+
+约定：
+
+- 可空标量一律 `optional`；proto3 optional 保留字段存在性，因此 SQL NULL
+  与空字符串/0 可区分。
+- `Struct` 字段的「未设置」与「显式 `{}`」在二进制与 protojson 中均可区分：
+  unset 时字段缺失/为 nil 指针，`{}` 时为存在但 `Fields` 为空。
+- `Timestamp` 由 `timestamppb.New` 构造，保留秒与纳秒；`feedback_updated_at`
+  仅在 `Record.FeedbackUpdatedAt != nil` 时设置。
+- 请求不包含任何 `user_id` / `workspace_id`。
 
 调用链：
 
 | Proto RPC | 请求 → service | 调用 | 响应 |
 | --- | --- | --- | --- |
 | `RecordFeedback` | `tracing_id` 原样、`signal`→`FeedbackSignal`、`source`、`score`→`*string`、`data`→`map[string]any` | `RecordFeedback(ctx, actor.UserID(), actor.WorkspaceID(), tracingID, tracing.FeedbackParams)` | `RecordFeedbackResponse{ok: true}` |
+| `GetTracing` | `tracing_id` 校验（非空 + UUID）后原样 | `FindByID(ctx, actor.UserID(), actor.WorkspaceID(), tracingID)` | `GetTracingResponse{tracing: mapTracingRecord(*record)}` |
+| `ListRecentTracings` | `optional limit` → `int`（未设传 0，负值原样） | `ListRecent(ctx, actor.UserID(), actor.WorkspaceID(), limit)` | `ListRecentTracingsResponse{tracings: [...]}` |
 
-`tracing.Service.RecordFeedback` 内部继续做基线等价的入参校验与 UUID 归一化；
-`kernel.ActorContext.WorkspaceID()` 原样传入，由 service 的 `newScope` 消费者按
-基线 `normalizeWorkspaceId` 归一化（空/全空白 → personal `workspace_id IS NULL`）。
+`tracing.Service.FindByID` / `ListRecent` 内部继续做 UUID 归一化、scope 归一化
+（空白 workspace → personal）、limit 归一化（`<=0` → 50，`>MaxInt32` →
+`MaxInt32`）、`created_at DESC` 排序；handler 不重复实现业务规则。
 
 ## 3. 基线 file:line 对照
 
-基线 checkout：`/home/hardy/Workspace/LobeHub/lobehub`（LOBE-608 冻结 commit）。
+基线 checkout：`/home/hardy/Workspace/LobeHub/lobehub`（项目冻结基线
+`5270b46b30a`；LOBE-608 裁定）。
 
 | 主题 | 基线 | 本层 / 依赖层 |
 | --- | --- | --- |
-| tRPC `recordFeedback` procedure | `apps/server/src/routers/lambda/llmGenerationTracing.ts:23-69` | `llm_generation_tracing_handler.go:RecordFeedback` |
-| 入参 zod 校验 | `apps/server/src/routers/lambda/llmGenerationTracing.ts:26-42` | handler 校验 + `tracing/service.go:validateFeedbackParams`、`:RecordFeedback` UUID 校验 |
+| tRPC `recordFeedback` procedure | `apps/server/src/routers/lambda/llmGenerationTracing.ts:23-69` | `llm_generation_tracing_handler.go:RecordFeedback`（:47） |
+| 入参 zod 校验 | `apps/server/src/routers/lambda/llmGenerationTracing.ts:26-42` | handler 校验 + `tracing/service.go:validateFeedbackParams`、`:RecordFeedback`（:265） |
 | 身份/workspace 来自 ctx | `apps/server/src/routers/lambda/llmGenerationTracing.ts:46-56` | `kernel.ActorContextFrom(ctx)` |
 | 成功返回 `{ok:true}` | `apps/server/src/routers/lambda/llmGenerationTracing.ts:67` | `RecordFeedbackResponse{Ok: true}` |
 | tRPC 错误翻译 | `apps/server/src/routers/lambda/llmGenerationTracing.ts:57-66` | `errors.go:mapServiceError` |
-| 服务 `recordFeedback` | `apps/server/src/services/llmGenerationTracing/index.ts:200-243` | `app/tracing/service.go:RecordFeedback` |
+| 服务 `recordFeedback` | `apps/server/src/services/llmGenerationTracing/index.ts:200-243` | `app/tracing/service.go:RecordFeedback`（:265） |
 | `LLMGenerationFeedbackError` | `apps/server/src/services/llmGenerationTracing/index.ts:246-259` | `app/tracing/errors.go:Error` / `Kind` |
 | DB `updateFeedback` | `packages/database/src/models/llmGenerationTracing.ts:117-133` | `store/repository.go:UpdateTracingFeedback` + `db/queries/model/llm_generation_tracing.sql` |
+| DB `findById` | `packages/database/src/models/llmGenerationTracing.ts:135-142` | `app/tracing/service.go:FindByID`（:304）→ `store/repository.go:FindTracingByID`（:194）→ SQL `FindTracingByID` |
+| DB `listRecent(limit = 50)` | `packages/database/src/models/llmGenerationTracing.ts:144-150` | `app/tracing/service.go:ListRecent`（:326）→ `store/repository.go:ListRecentTracing`（:228）→ SQL `ListRecentTracing`（`ORDER BY created_at DESC LIMIT`） |
 | ownership 谓词 | `packages/database/src/models/llmGenerationTracing.ts:64-69`、`packages/database/src/utils/workspace.ts:136-177` | `tracing/service.go:newScope`、SQL scope 条件 |
 | 表结构 | `packages/database/src/schemas/llmGenerationTracing.ts:33-116`；`db/schema.sql:3224-3258` | `db/schema.sql` / `store` |
-| 基线 router 行为测试 | `apps/server/src/routers/lambda/__tests__/llmGenerationTracing.test.ts` | `llm_generation_tracing_handler_test.go`、`llm_generation_tracing_pg_test.go` |
+| 基线 router 行为测试 | `apps/server/src/routers/lambda/__tests__/llmGenerationTracing.test.ts` | `llm_generation_tracing_handler_test.go`、`llm_generation_tracing_query_handler_test.go`、`llm_generation_tracing_pg_test.go`、`llm_generation_tracing_query_pg_test.go` |
+
+说明：基线 tRPC router 只暴露 `recordFeedback`；`findById` / `listRecent`
+是 `LlmGenerationTracingModel` 的方法（649/657 已在本仓库 app 层实现并测试），
+本任务为其补齐原生 proto/ConnectRPC 查询契约，命名与字段按上述映射。
 
 ## 4. Actor 来源与中间件接线
 
-- `kernel.WithActorContext(ctx, actor)` 把认证层产出的不可伪造 `*kernel.ActorContext`
-  注入请求 context；`kernel.ActorContextFrom(ctx)` 供 handler 读取。context key 为未导出类型，
-  外部不能用字符串 key 伪造。
-- Handler 每个 RPC 先 `resolveActor(ctx)`：
-  - context 无 actor、actor 为 `anonymous`（无 UserID）或 `webhook`（无 UserID）或
-    principal 非法/缺 UserID → `CodeUnauthenticated`（不调用 service）；
+- `kernel.WithActorContext(ctx, actor)` 把认证层产出的不可伪造
+  `*kernel.ActorContext` 注入请求 context；`kernel.ActorContextFrom(ctx)` 供
+  handler 读取。context key 为未导出类型，外部不能用字符串 key 伪造。
+- Handler 每个 RPC（含新增查询 RPC）先 `resolveActor(ctx)`：
+  - context 无 actor、actor 为 `anonymous`（无 UserID）或 `webhook`（无 UserID）
+    或 principal 非法/缺 UserID → `CodeUnauthenticated`（不调用 service）；
   - 否则直接取 `actor.UserID()` 与 `actor.WorkspaceID()` 调用 service。
-- 本服务不做 workspace membership/RBAC 解析；基线 `recordFeedback` 只按
-  `userId`/`workspaceId` 构造 ownership 谓词（团队空间按 `workspace_id` 匹配、不按
-  `user_id` 过滤；个人空间 `user_id = caller AND workspace_id IS NULL`），与
-  `app/tracing` 实现一致。若后续需要成员资格校验，由 edge 中间件或后续任务补充。
+- 本服务不做 workspace membership/RBAC 解析；基线 `recordFeedback` / model
+  查询只按 `userId`/`workspaceId` 构造 ownership 谓词（团队空间按
+  `workspace_id` 匹配、不按 `user_id` 过滤；个人空间 `user_id = caller AND
+  workspace_id IS NULL`），与 `app/tracing` 实现一致。若后续需要成员资格校验，
+  由 edge 中间件或后续任务补充。
 - 当前 edge 路由尚未挂载本服务；后续在 Hono/Connect 边缘路由为请求运行
   `authn.Authenticator.Authenticate` 后，把 `AuthOutcome.Actor` 通过
   `kernel.WithActorContext(r.Context(), outcome.Actor)` 注入即可：
@@ -95,19 +192,25 @@ next := func(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-API key scope 校验等授权维度属于未来 edge 中间件，handler 当前不读 `APIKeyScopes`。
+API key scope 校验等授权维度属于未来 edge 中间件，handler 当前不读
+`APIKeyScopes`。
 
 ## 5. 错误码映射
 
 | 条件 | 来源 | ConnectRPC code | 消息 |
 | --- | --- | --- | --- |
-| 缺 actor / 匿名 / webhook / 无 UserID / 非法 principal | handler `resolveActor` | `CodeUnauthenticated` | `"authentication required"` |
-| 请求为空；缺/非法 UUID `tracing_id`；`signal` unspecified/未知；`source` 空；`score` 缺失？否（可选）；`score` 越界或 NaN/Inf | handler 前置校验 | `CodeInvalidArgument` | 安全校验消息（如 `"tracingId must be a valid UUID"`、`"signal is required"`、`"source must not be empty"`、`"score must be a decimal number between -1 and 1"`） |
+| 缺 actor / 匿名 / webhook / 无 UserID / 非法 principal | handler `resolveActor`（三个 RPC 共用） | `CodeUnauthenticated` | `"authentication required"` |
+| 请求为空（nil request/msg） | handler 前置校验 | `CodeInvalidArgument` | `"request is required"` |
+| `RecordFeedback`：缺/非法 UUID `tracing_id`；`signal` unspecified/未知；`source` 空；`score` 越界或 NaN/Inf | handler 前置校验 | `CodeInvalidArgument` | 安全校验消息（如 `"tracingId must be a valid UUID"`、`"signal is required"`、`"source must not be empty"`、`"score must be a decimal number between -1 and 1"`） |
+| `GetTracing`：`tracing_id` 空 / 非 UUID | handler 前置校验（同 657 模式） | `CodeInvalidArgument` | `"tracingId is required"` / `"tracingId must be a valid UUID"` |
 | service `ErrInvalidInput`（例如 UUID 形式/service 二次校验失败） | `tracing.ErrorKindInvalidInput` | `CodeInvalidArgument` | `err.Error()`（service 固定安全文案） |
-| 不存在 / 不属于当前 actor 的 user/workspace 作用域 | `tracing.ErrorKindNotFound` | `CodeNotFound` | `"tracing row not found"`（service 安全文案） |
+| 不存在 / 不属于当前 actor 的 user/workspace 作用域（`RecordFeedback` 未命中、`GetTracing` 未命中或返回 nil） | handler `notFoundError` / `tracing.ErrorKindNotFound` | `CodeNotFound` | `"tracing row not found"`（service 安全文案） |
 | DB 故障（`ErrDBFailure`，含连接/查询/上下文取消失败） | `tracing.ErrorKindDBFailure` | `CodeInternal` | 固定 `"internal error"`，不携带 cause/SQL/元数据 details |
+| 响应映射失败（`Struct` 含无法转为 JSON 的值，例如函数/NaN） | `mapTracingRecord` | `CodeInternal` | 固定 `"internal error"` |
 | 非 `*tracing.Error` / 未知错误 | — | `CodeInternal` | 固定 `"internal error"` |
-| 成功（row 实际匹配并更新） | service 返回 nil | OK | `RecordFeedbackResponse{ok: true}` |
+| `ListRecentTracings`：未设/`<=0` 的 limit | 不是错误；service 归一化为 50 | OK | 返回最多 50 行（或全部） |
+| `ListRecentTracings` 空结果 | service 返回空切片 | OK | `tracings` 为空 repeated（不是 NotFound） |
+| 成功（`RecordFeedback` row 实际匹配并更新） | service 返回 nil | OK | `RecordFeedbackResponse{ok: true}` |
 
 handler 产生的错误同样只用 `connect.NewError(code, errors.New(message))`，不附加
 任何 cause 或 metadata details。
@@ -119,40 +222,61 @@ handler 产生的错误同样只用 `connect.NewError(code, errors.New(message))
   `protoc-gen-prost`、`protoc-gen-tonic`；新增 proto 由 `make gen` 一次生成
   `gen/go`（protobuf + gRPC + ConnectRPC，`gen/go/lobehub/v1/model/modelv1connect/llm_generation_tracing.connect.go`）、
   `gen/ts`、`gen/rust`。
+- 本次生成物清单：
+  - `gen/go/lobehub/v1/model/llm_generation_tracing.pb.go`
+  - `gen/go/lobehub/v1/model/llm_generation_tracing_grpc.pb.go`
+  - `gen/go/lobehub/v1/model/modelv1connect/llm_generation_tracing.connect.go`
+  - `gen/rust/lobehub/v1/model/lobehub.v1.model.rs`
+  - `gen/rust/lobehub/v1/model/lobehub.v1.model.tonic.rs`
+  - `gen/ts/lobehub/v1/model/llm_generation_tracing_pb.ts`
+  - `gen/ts/lobehub/v1/model/llm_generation_tracing_connect.ts`
+  - （`sqlc generate` 无变化）
 - 工具版本固定在 `Makefile`（`buf v1.76.0`、`protoc-gen-connect-go v1.21.1` 等）；
   `make gen-check` 校验生成物与提交内容零差异。
 - `buf lint`（STANDARD，除已声明的 `PACKAGE_VERSION_SUFFIX`）与
-  `buf breaking --against buf.baseline.bin` 通过；新增文件不破坏 Layer 0 基线。
+  `buf breaking --against buf.baseline.bin` 通过；仅新增 RPC/message/field，
+  不改现有字段号、Signal 枚举与 `RecordFeedback` 语义。
 
-## 7. 测试
+## 7. 测试矩阵
 
 - `llm_generation_tracing_handler_test.go`（无 DB，不 skip）：真实
-  `LLMGenerationTracingHandler` + Connect Go client 经 `httptest`/h2c 覆盖：
-  - 成功路径参数透传（userId/workspaceId/tracingId/signal/source/score/data）、
-    三种 signal、score 边界 `-1`/`1`、personal 空 workspace；
-  - `data` 未提供 vs 显式空对象 vs 填充对象，`score` 未提供 vs 提供；
-  - 伪造 `X-User-Id`/`X-Workspace-Id` 头不能覆盖 actor 身份；
-  - protojson 字段名（camelCase）与响应 `{"ok":true}` 往返；
-  - 未认证矩阵（无 actor、anonymous、webhook）不调用 service；
-  - 校验矩阵（缺/非法 UUID、unspecified/未知 signal、空 source、score 越界/
-    NaN/±Inf）全部 `InvalidArgument` 且不调用 service；
-  - service 返回 NotFound/InvalidInput/DBFailure/未知错误 → Connect code 映射，
-    Internal 消息固定且不泄漏 cause/SQL；
-  - nil request / nil service / nil handler 不 panic。
-- `llm_generation_tracing_pg_test.go` + `main_test.go`（真实 PG17，不 skip）：测试前
-  创建唯一临时库 `lobe_native_model_api_<pid>_<token>_main`，经
+  `LLMGenerationTracingHandler` + Connect Go client 经 `httptest`/h2c 覆盖
+  `RecordFeedback`（成功参数透传、signal/score 边界、data/score 存在性、伪造头、
+  protojson 往返、未认证矩阵、校验矩阵、错误码映射、nil 安全）。
+- `llm_generation_tracing_query_handler_test.go`（无 DB，不 skip）：
+  - `GetTracing` 成功映射全部 33 字段（含 optional、`Struct`、`Timestamp` 纳秒、
+    `cost_usd` 字符串精度）与公开寻址参数（actor user/workspace/tracingId）；
+  - nil / 显式空值 / 空 map / SQL NULL 语义（`feedback_data` `{}` vs unset、
+    `metadata`、optional 空串与零值、零 `created_at`、unset `feedback_updated_at`）；
+  - `ListRecentTracings` 响应映射、顺序、nil repository 列表 → 空 repeated；
+  - limit 矩阵（unset / 0 / 负 / 正 / MaxInt32）既验证 handler 透传，也验证真实
+    `tracing.Service` 归一化为 50 / 原值 / MaxInt32；
+  - 未认证矩阵（无 actor、anonymous、webhook）两个查询 RPC 均不调用 service；
+  - Get 校验（空 / 非 UUID / 空白 id）→ `InvalidArgument` 且不调用 service；
+  - service NotFound / InvalidInput / DBFailure / 未知错误 → Connect code 映射，
+    Internal 固定消息不含 cause/SQL；
+  - 真实 service DB 失败、不可转 `Struct` 值、nil request / nil service / nil
+    handler 不 panic；
+  - protojson 往返（`costUsd` 字符串、显式 `feedbackData:{}`、metadata、字段名）。
+- `llm_generation_tracing_pg_test.go`、`llm_generation_tracing_query_pg_test.go`
+  + `main_test.go`（真实 PG17，不 skip）：测试前创建唯一临时库
+  `lobe_native_model_api_<pid>_<token>_main`，经
   `internal/platform/postgres/migrate.Up` 应用全量迁移，测试后
   `DROP DATABASE ... WITH (FORCE)` 并检查无残留（不触碰既有库）。通过真实
-  `kernel.ActorContext` HTTP 中间件 → handler → `tracing.Service` → `store` 全链路验证：
-  - 成功写入 feedback（signal/source/score/data/updated_at）、重复更新语义
-    （省略 data 保留旧 JSON、省略 score 清 NULL、显式空对象覆盖为 `{}`）；
-  - 团队空间按 workspace 共享（同 workspace 另一用户可更新）、跨 workspace
-    `NotFound`、个人空间按 user + `workspace_id IS NULL` 隔离、未知 UUID
-    `NotFound`、失败尝试不篡改行；
-  - 伪造请求头不能跨作用域；
-  - 非法输入不篡改 DB；
-  - 可控 DB 故障（nil repository）→ `Internal` 固定 `"internal error"` 且不泄漏
-    `nil database`/SQL/pgx 细节。
+  `kernel.ActorContext` HTTP 中间件 → handler → `tracing.Service` → `store` 全链路：
+  - 既有 `RecordFeedback` 生命周期/作用域/非法输入不篡改/DB 错误（保留）；
+  - 查询生命周期：多用户 / 多 workspace / 多 `created_at` 行；Get 本人团队行、
+    同 workspace 成员共享、跨 workspace / 跨 user 个人行 / team-on-personal →
+    `NotFound`、个人空间归属、未知 UUID；全部字段回读（`cost_usd` 精度、
+    feedback signal/score/source/data/updated_at、metadata、可选列 NULL）；
+  - `feedback_data` SQL NULL（unset）→ 空 `Struct`（`{}`）转换；metadata 直接
+    SQL NULL → unset、DB 默认 `{}` → 存在空 `Struct`；
+  - 伪造请求头不能跨作用域；非法 UUID → `InvalidArgument`；可控 DB 故障（nil
+    repository）→ `Internal` 固定 `"internal error"` 不泄漏细节；
+  - List：55 条个人行 + 3 条 workspace 行；默认/0/负 limit 返回 50 条且
+    `created_at DESC`；`limit=3` 截断；`MaxInt32` 返回全部 55 条；个人空间只
+    返回本人 + `workspace_id IS NULL`；团队空间成员共享且排除个人/其他
+    workspace；空结果为空 repeated；列表字段回读。
 
 运行：
 
@@ -161,13 +285,15 @@ go test -timeout 300s -count=1 ./internal/domain/model/... ./internal/kernel/...
 go vet ./internal/domain/model/...
 golangci-lint run ./internal/domain/model/...
 go build ./...
+CGO_ENABLED=0 go build ./...
 make gen && make gen-check
 ```
 
 ## 8. 限制 / 不在本任务范围
 
-- 只暴露基线 tRPC 唯一的 tracing 公开 API `recordFeedback`；`FindByID` /
-  `ListRecent` 仍是 app 层内部能力，尚未定义 proto/ConnectRPC。
+- 查询 RPC 已暴露（`GetTracing` / `ListRecentTracings`），但未在基线 tRPC
+  router 中存在对应 procedure；这是按任务要求为 649 模型查询能力补齐的原生
+  ConnectRPC 契约。
 - `Record`、generateObject hook、S3 store 默认选择、CLI/viewer 等不在本层范围；
   `TracingService` 装配进模型运行时中间件由后续任务完成。
 - edge authn 接线与 HTTP 路由注册（Hono/Connect 边缘路由挂载本 handler）由后续
@@ -178,6 +304,10 @@ make gen && make gen-check
 - `score` 在 proto 为 `double`，服务/DB 使用十进制字符串与 PostgreSQL
   `numeric(3,2)`；本层按 `strconv.FormatFloat(..., 'f', -1, 64)` 转最短十进制表示，
   最终以 DB 列 scale（2 位小数）舍入为准，与基线 Drizzle 数值写入语义一致。
+  `cost_usd` / `feedback_score` 在查询响应中始终以十进制字符串返回，不经过
+  float64。
 - handler 在前置校验中拒绝 `score` 的 NaN/Inf（基线 JSON 无法表达）；`data`
   中的非有限数字若通过二进制 protobuf 传入会在 JSON 编码阶段失败并映射为
-  `Internal`。
+  `Internal`；同理响应 `Struct` 含无法转 JSON 的 Go 值时映射为 `Internal`。
+- 未做游标分页：`ListRecentTracings` 只暴露基线 `listRecent(limit)` 的
+  `created_at DESC LIMIT` 语义，没有 offset/cursor。

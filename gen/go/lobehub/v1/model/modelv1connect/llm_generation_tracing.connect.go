@@ -37,6 +37,12 @@ const (
 	// LLMGenerationTracingServiceRecordFeedbackProcedure is the fully-qualified name of the
 	// LLMGenerationTracingService's RecordFeedback RPC.
 	LLMGenerationTracingServiceRecordFeedbackProcedure = "/lobehub.v1.model.LLMGenerationTracingService/RecordFeedback"
+	// LLMGenerationTracingServiceGetTracingProcedure is the fully-qualified name of the
+	// LLMGenerationTracingService's GetTracing RPC.
+	LLMGenerationTracingServiceGetTracingProcedure = "/lobehub.v1.model.LLMGenerationTracingService/GetTracing"
+	// LLMGenerationTracingServiceListRecentTracingsProcedure is the fully-qualified name of the
+	// LLMGenerationTracingService's ListRecentTracings RPC.
+	LLMGenerationTracingServiceListRecentTracingsProcedure = "/lobehub.v1.model.LLMGenerationTracingService/ListRecentTracings"
 )
 
 // LLMGenerationTracingServiceClient is a client for the
@@ -44,6 +50,15 @@ const (
 type LLMGenerationTracingServiceClient interface {
 	// Patches caller feedback onto one tracing row visible to the caller scope.
 	RecordFeedback(context.Context, *connect.Request[model.RecordFeedbackRequest]) (*connect.Response[model.RecordFeedbackResponse], error)
+	// Returns one full tracing row visible to the caller's user/workspace scope.
+	// A missing or out-of-scope row returns NotFound; a malformed tracing_id
+	// returns InvalidArgument.
+	GetTracing(context.Context, *connect.Request[model.GetTracingRequest]) (*connect.Response[model.GetTracingResponse], error)
+	// Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+	// or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+	// passed through without an artificial upper bound (clamped to MaxInt32 by
+	// the app layer).
+	ListRecentTracings(context.Context, *connect.Request[model.ListRecentTracingsRequest]) (*connect.Response[model.ListRecentTracingsResponse], error)
 }
 
 // NewLLMGenerationTracingServiceClient constructs a client for the
@@ -64,12 +79,26 @@ func NewLLMGenerationTracingServiceClient(httpClient connect.HTTPClient, baseURL
 			connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("RecordFeedback")),
 			connect.WithClientOptions(opts...),
 		),
+		getTracing: connect.NewClient[model.GetTracingRequest, model.GetTracingResponse](
+			httpClient,
+			baseURL+LLMGenerationTracingServiceGetTracingProcedure,
+			connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("GetTracing")),
+			connect.WithClientOptions(opts...),
+		),
+		listRecentTracings: connect.NewClient[model.ListRecentTracingsRequest, model.ListRecentTracingsResponse](
+			httpClient,
+			baseURL+LLMGenerationTracingServiceListRecentTracingsProcedure,
+			connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("ListRecentTracings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // lLMGenerationTracingServiceClient implements LLMGenerationTracingServiceClient.
 type lLMGenerationTracingServiceClient struct {
-	recordFeedback *connect.Client[model.RecordFeedbackRequest, model.RecordFeedbackResponse]
+	recordFeedback     *connect.Client[model.RecordFeedbackRequest, model.RecordFeedbackResponse]
+	getTracing         *connect.Client[model.GetTracingRequest, model.GetTracingResponse]
+	listRecentTracings *connect.Client[model.ListRecentTracingsRequest, model.ListRecentTracingsResponse]
 }
 
 // RecordFeedback calls lobehub.v1.model.LLMGenerationTracingService.RecordFeedback.
@@ -77,11 +106,30 @@ func (c *lLMGenerationTracingServiceClient) RecordFeedback(ctx context.Context, 
 	return c.recordFeedback.CallUnary(ctx, req)
 }
 
+// GetTracing calls lobehub.v1.model.LLMGenerationTracingService.GetTracing.
+func (c *lLMGenerationTracingServiceClient) GetTracing(ctx context.Context, req *connect.Request[model.GetTracingRequest]) (*connect.Response[model.GetTracingResponse], error) {
+	return c.getTracing.CallUnary(ctx, req)
+}
+
+// ListRecentTracings calls lobehub.v1.model.LLMGenerationTracingService.ListRecentTracings.
+func (c *lLMGenerationTracingServiceClient) ListRecentTracings(ctx context.Context, req *connect.Request[model.ListRecentTracingsRequest]) (*connect.Response[model.ListRecentTracingsResponse], error) {
+	return c.listRecentTracings.CallUnary(ctx, req)
+}
+
 // LLMGenerationTracingServiceHandler is an implementation of the
 // lobehub.v1.model.LLMGenerationTracingService service.
 type LLMGenerationTracingServiceHandler interface {
 	// Patches caller feedback onto one tracing row visible to the caller scope.
 	RecordFeedback(context.Context, *connect.Request[model.RecordFeedbackRequest]) (*connect.Response[model.RecordFeedbackResponse], error)
+	// Returns one full tracing row visible to the caller's user/workspace scope.
+	// A missing or out-of-scope row returns NotFound; a malformed tracing_id
+	// returns InvalidArgument.
+	GetTracing(context.Context, *connect.Request[model.GetTracingRequest]) (*connect.Response[model.GetTracingResponse], error)
+	// Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+	// or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+	// passed through without an artificial upper bound (clamped to MaxInt32 by
+	// the app layer).
+	ListRecentTracings(context.Context, *connect.Request[model.ListRecentTracingsRequest]) (*connect.Response[model.ListRecentTracingsResponse], error)
 }
 
 // NewLLMGenerationTracingServiceHandler builds an HTTP handler from the service implementation. It
@@ -97,10 +145,26 @@ func NewLLMGenerationTracingServiceHandler(svc LLMGenerationTracingServiceHandle
 		connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("RecordFeedback")),
 		connect.WithHandlerOptions(opts...),
 	)
+	lLMGenerationTracingServiceGetTracingHandler := connect.NewUnaryHandler(
+		LLMGenerationTracingServiceGetTracingProcedure,
+		svc.GetTracing,
+		connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("GetTracing")),
+		connect.WithHandlerOptions(opts...),
+	)
+	lLMGenerationTracingServiceListRecentTracingsHandler := connect.NewUnaryHandler(
+		LLMGenerationTracingServiceListRecentTracingsProcedure,
+		svc.ListRecentTracings,
+		connect.WithSchema(lLMGenerationTracingServiceMethods.ByName("ListRecentTracings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.model.LLMGenerationTracingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LLMGenerationTracingServiceRecordFeedbackProcedure:
 			lLMGenerationTracingServiceRecordFeedbackHandler.ServeHTTP(w, r)
+		case LLMGenerationTracingServiceGetTracingProcedure:
+			lLMGenerationTracingServiceGetTracingHandler.ServeHTTP(w, r)
+		case LLMGenerationTracingServiceListRecentTracingsProcedure:
+			lLMGenerationTracingServiceListRecentTracingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -112,4 +176,12 @@ type UnimplementedLLMGenerationTracingServiceHandler struct{}
 
 func (UnimplementedLLMGenerationTracingServiceHandler) RecordFeedback(context.Context, *connect.Request[model.RecordFeedbackRequest]) (*connect.Response[model.RecordFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.LLMGenerationTracingService.RecordFeedback is not implemented"))
+}
+
+func (UnimplementedLLMGenerationTracingServiceHandler) GetTracing(context.Context, *connect.Request[model.GetTracingRequest]) (*connect.Response[model.GetTracingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.LLMGenerationTracingService.GetTracing is not implemented"))
+}
+
+func (UnimplementedLLMGenerationTracingServiceHandler) ListRecentTracings(context.Context, *connect.Request[model.ListRecentTracingsRequest]) (*connect.Response[model.ListRecentTracingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.LLMGenerationTracingService.ListRecentTracings is not implemented"))
 }

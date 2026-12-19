@@ -19,7 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	LLMGenerationTracingService_RecordFeedback_FullMethodName = "/lobehub.v1.model.LLMGenerationTracingService/RecordFeedback"
+	LLMGenerationTracingService_RecordFeedback_FullMethodName     = "/lobehub.v1.model.LLMGenerationTracingService/RecordFeedback"
+	LLMGenerationTracingService_GetTracing_FullMethodName         = "/lobehub.v1.model.LLMGenerationTracingService/GetTracing"
+	LLMGenerationTracingService_ListRecentTracings_FullMethodName = "/lobehub.v1.model.LLMGenerationTracingService/ListRecentTracings"
 )
 
 // LLMGenerationTracingServiceClient is the client API for LLMGenerationTracingService service.
@@ -27,8 +29,10 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // LLMGenerationTracingService is the ConnectRPC contract for LLM generation
-// tracing feedback. It exposes the baseline tRPC `llmGenerationTracing`
-// router's single `recordFeedback` mutation.
+// tracing feedback and read access. It exposes the baseline tRPC
+// `llmGenerationTracing` router's `recordFeedback` mutation plus the tracing
+// store/model read capabilities (FindByID / listRecent) that the baseline
+// `LlmGenerationTracingModel` provides.
 //
 // Every RPC derives its actor and workspace exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer. Request messages never
@@ -36,6 +40,15 @@ const (
 type LLMGenerationTracingServiceClient interface {
 	// Patches caller feedback onto one tracing row visible to the caller scope.
 	RecordFeedback(ctx context.Context, in *RecordFeedbackRequest, opts ...grpc.CallOption) (*RecordFeedbackResponse, error)
+	// Returns one full tracing row visible to the caller's user/workspace scope.
+	// A missing or out-of-scope row returns NotFound; a malformed tracing_id
+	// returns InvalidArgument.
+	GetTracing(ctx context.Context, in *GetTracingRequest, opts ...grpc.CallOption) (*GetTracingResponse, error)
+	// Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+	// or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+	// passed through without an artificial upper bound (clamped to MaxInt32 by
+	// the app layer).
+	ListRecentTracings(ctx context.Context, in *ListRecentTracingsRequest, opts ...grpc.CallOption) (*ListRecentTracingsResponse, error)
 }
 
 type lLMGenerationTracingServiceClient struct {
@@ -56,13 +69,35 @@ func (c *lLMGenerationTracingServiceClient) RecordFeedback(ctx context.Context, 
 	return out, nil
 }
 
+func (c *lLMGenerationTracingServiceClient) GetTracing(ctx context.Context, in *GetTracingRequest, opts ...grpc.CallOption) (*GetTracingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTracingResponse)
+	err := c.cc.Invoke(ctx, LLMGenerationTracingService_GetTracing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *lLMGenerationTracingServiceClient) ListRecentTracings(ctx context.Context, in *ListRecentTracingsRequest, opts ...grpc.CallOption) (*ListRecentTracingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRecentTracingsResponse)
+	err := c.cc.Invoke(ctx, LLMGenerationTracingService_ListRecentTracings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LLMGenerationTracingServiceServer is the server API for LLMGenerationTracingService service.
 // All implementations must embed UnimplementedLLMGenerationTracingServiceServer
 // for forward compatibility.
 //
 // LLMGenerationTracingService is the ConnectRPC contract for LLM generation
-// tracing feedback. It exposes the baseline tRPC `llmGenerationTracing`
-// router's single `recordFeedback` mutation.
+// tracing feedback and read access. It exposes the baseline tRPC
+// `llmGenerationTracing` router's `recordFeedback` mutation plus the tracing
+// store/model read capabilities (FindByID / listRecent) that the baseline
+// `LlmGenerationTracingModel` provides.
 //
 // Every RPC derives its actor and workspace exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer. Request messages never
@@ -70,6 +105,15 @@ func (c *lLMGenerationTracingServiceClient) RecordFeedback(ctx context.Context, 
 type LLMGenerationTracingServiceServer interface {
 	// Patches caller feedback onto one tracing row visible to the caller scope.
 	RecordFeedback(context.Context, *RecordFeedbackRequest) (*RecordFeedbackResponse, error)
+	// Returns one full tracing row visible to the caller's user/workspace scope.
+	// A missing or out-of-scope row returns NotFound; a malformed tracing_id
+	// returns InvalidArgument.
+	GetTracing(context.Context, *GetTracingRequest) (*GetTracingResponse, error)
+	// Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+	// or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+	// passed through without an artificial upper bound (clamped to MaxInt32 by
+	// the app layer).
+	ListRecentTracings(context.Context, *ListRecentTracingsRequest) (*ListRecentTracingsResponse, error)
 	mustEmbedUnimplementedLLMGenerationTracingServiceServer()
 }
 
@@ -82,6 +126,12 @@ type UnimplementedLLMGenerationTracingServiceServer struct{}
 
 func (UnimplementedLLMGenerationTracingServiceServer) RecordFeedback(context.Context, *RecordFeedbackRequest) (*RecordFeedbackResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordFeedback not implemented")
+}
+func (UnimplementedLLMGenerationTracingServiceServer) GetTracing(context.Context, *GetTracingRequest) (*GetTracingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTracing not implemented")
+}
+func (UnimplementedLLMGenerationTracingServiceServer) ListRecentTracings(context.Context, *ListRecentTracingsRequest) (*ListRecentTracingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRecentTracings not implemented")
 }
 func (UnimplementedLLMGenerationTracingServiceServer) mustEmbedUnimplementedLLMGenerationTracingServiceServer() {
 }
@@ -123,6 +173,42 @@ func _LLMGenerationTracingService_RecordFeedback_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LLMGenerationTracingService_GetTracing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTracingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LLMGenerationTracingServiceServer).GetTracing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LLMGenerationTracingService_GetTracing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LLMGenerationTracingServiceServer).GetTracing(ctx, req.(*GetTracingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LLMGenerationTracingService_ListRecentTracings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRecentTracingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LLMGenerationTracingServiceServer).ListRecentTracings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LLMGenerationTracingService_ListRecentTracings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LLMGenerationTracingServiceServer).ListRecentTracings(ctx, req.(*ListRecentTracingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LLMGenerationTracingService_ServiceDesc is the grpc.ServiceDesc for LLMGenerationTracingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -133,6 +219,14 @@ var LLMGenerationTracingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RecordFeedback",
 			Handler:    _LLMGenerationTracingService_RecordFeedback_Handler,
+		},
+		{
+			MethodName: "GetTracing",
+			Handler:    _LLMGenerationTracingService_GetTracing_Handler,
+		},
+		{
+			MethodName: "ListRecentTracings",
+			Handler:    _LLMGenerationTracingService_ListRecentTracings_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

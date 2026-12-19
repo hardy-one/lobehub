@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Struct } from "@bufbuild/protobuf";
+import { Message, proto3, Struct, Timestamp } from "@bufbuild/protobuf";
 
 /**
  * FeedbackSignal mirrors the baseline tRPC zod enum
@@ -149,6 +149,423 @@ export class RecordFeedbackResponse extends Message<RecordFeedbackResponse> {
 
   static equals(a: RecordFeedbackResponse | PlainMessage<RecordFeedbackResponse> | undefined, b: RecordFeedbackResponse | PlainMessage<RecordFeedbackResponse> | undefined): boolean {
     return proto3.util.equals(RecordFeedbackResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.model.GetTracingRequest
+ */
+export class GetTracingRequest extends Message<GetTracingRequest> {
+  /**
+   * Tracing row id (UUID). Missing or malformed values are rejected with
+   * InvalidArgument. Never carries user/workspace identity.
+   *
+   * @generated from field: string tracing_id = 1;
+   */
+  tracingId = "";
+
+  constructor(data?: PartialMessage<GetTracingRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.model.GetTracingRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "tracing_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTracingRequest {
+    return new GetTracingRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTracingRequest {
+    return new GetTracingRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTracingRequest {
+    return new GetTracingRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTracingRequest | PlainMessage<GetTracingRequest> | undefined, b: GetTracingRequest | PlainMessage<GetTracingRequest> | undefined): boolean {
+    return proto3.util.equals(GetTracingRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.model.GetTracingResponse
+ */
+export class GetTracingResponse extends Message<GetTracingResponse> {
+  /**
+   * Full tracing row in the caller's scope.
+   *
+   * @generated from field: lobehub.v1.model.LlmGenerationTracing tracing = 1;
+   */
+  tracing?: LlmGenerationTracing;
+
+  constructor(data?: PartialMessage<GetTracingResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.model.GetTracingResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "tracing", kind: "message", T: LlmGenerationTracing },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTracingResponse {
+    return new GetTracingResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTracingResponse {
+    return new GetTracingResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTracingResponse {
+    return new GetTracingResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTracingResponse | PlainMessage<GetTracingResponse> | undefined, b: GetTracingResponse | PlainMessage<GetTracingResponse> | undefined): boolean {
+    return proto3.util.equals(GetTracingResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.model.ListRecentTracingsRequest
+ */
+export class ListRecentTracingsRequest extends Message<ListRecentTracingsRequest> {
+  /**
+   * Maximum number of rows to return. Presence is preserved: unset (nil) and
+   * values <= 0 use DefaultListLimit (50), matching
+   * LlmGenerationTracingModel.listRecent(limit = 50).
+   *
+   * @generated from field: optional int32 limit = 1;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<ListRecentTracingsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.model.ListRecentTracingsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListRecentTracingsRequest {
+    return new ListRecentTracingsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListRecentTracingsRequest {
+    return new ListRecentTracingsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListRecentTracingsRequest {
+    return new ListRecentTracingsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListRecentTracingsRequest | PlainMessage<ListRecentTracingsRequest> | undefined, b: ListRecentTracingsRequest | PlainMessage<ListRecentTracingsRequest> | undefined): boolean {
+    return proto3.util.equals(ListRecentTracingsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.model.ListRecentTracingsResponse
+ */
+export class ListRecentTracingsResponse extends Message<ListRecentTracingsResponse> {
+  /**
+   * Rows ordered by created_at DESC. Always present and possibly empty; a
+   * null/empty repository result is encoded as an empty repeated field.
+   *
+   * @generated from field: repeated lobehub.v1.model.LlmGenerationTracing tracings = 1;
+   */
+  tracings: LlmGenerationTracing[] = [];
+
+  constructor(data?: PartialMessage<ListRecentTracingsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.model.ListRecentTracingsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "tracings", kind: "message", T: LlmGenerationTracing, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListRecentTracingsResponse {
+    return new ListRecentTracingsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListRecentTracingsResponse {
+    return new ListRecentTracingsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListRecentTracingsResponse {
+    return new ListRecentTracingsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListRecentTracingsResponse | PlainMessage<ListRecentTracingsResponse> | undefined, b: ListRecentTracingsResponse | PlainMessage<ListRecentTracingsResponse> | undefined): boolean {
+    return proto3.util.equals(ListRecentTracingsResponse, a, b);
+  }
+}
+
+/**
+ * LlmGenerationTracing is the full llm_generation_tracing row.
+ *
+ * Presence semantics:
+ *   - Nullable scalar columns are `optional`: an unset field means the SQL
+ *     column is NULL (or the row field was a nil pointer).
+ *   - Required columns (id, scenario, prompt_version, prompt_hash, user_id,
+ *     success, validation_failed, created_at) are always populated; their
+ *     proto3 default values (empty string / false) are real values.
+ *   - `feedback_data` and `metadata` use google.protobuf.Struct: unset means
+ *     the row's map was nil (for metadata: SQL NULL; for feedback_data: never
+ *     written), while a present message with zero fields represents an
+ *     explicit `{}` JSON object.
+ *   - `created_at` is always populated from the row's timestamptz; a zero Go
+ *     time encodes as 0001-01-01T00:00:00Z. `feedback_updated_at` is unset
+ *     when the SQL column is NULL (feedback never recorded), otherwise set to
+ *     the stored instant with nanosecond precision preserved.
+ *   - `cost_usd` and `feedback_score` stay decimal strings (not double) to
+ *     preserve PostgreSQL numeric precision/scale exactly (cost_usd numeric
+ *     (12,8), feedback_score numeric(3,2)).
+ *
+ * @generated from message lobehub.v1.model.LlmGenerationTracing
+ */
+export class LlmGenerationTracing extends Message<LlmGenerationTracing> {
+  /**
+   * Primary key (UUID, canonical lowercase).
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string scenario = 2;
+   */
+  scenario = "";
+
+  /**
+   * @generated from field: string prompt_version = 3;
+   */
+  promptVersion = "";
+
+  /**
+   * @generated from field: string prompt_hash = 4;
+   */
+  promptHash = "";
+
+  /**
+   * @generated from field: optional string schema_name = 5;
+   */
+  schemaName?: string;
+
+  /**
+   * @generated from field: string user_id = 6;
+   */
+  userId = "";
+
+  /**
+   * @generated from field: optional string agent_id = 7;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string topic_id = 8;
+   */
+  topicId?: string;
+
+  /**
+   * @generated from field: optional string trigger = 9;
+   */
+  trigger?: string;
+
+  /**
+   * @generated from field: optional string parent_tracing_id = 10;
+   */
+  parentTracingId?: string;
+
+  /**
+   * @generated from field: optional string provider = 11;
+   */
+  provider?: string;
+
+  /**
+   * @generated from field: optional string model = 12;
+   */
+  model?: string;
+
+  /**
+   * @generated from field: bool success = 13;
+   */
+  success = false;
+
+  /**
+   * @generated from field: optional string error_code = 14;
+   */
+  errorCode?: string;
+
+  /**
+   * @generated from field: optional string error_detail = 15;
+   */
+  errorDetail?: string;
+
+  /**
+   * @generated from field: bool validation_failed = 16;
+   */
+  validationFailed = false;
+
+  /**
+   * @generated from field: optional string input_hash = 17;
+   */
+  inputHash?: string;
+
+  /**
+   * @generated from field: optional string input_hint = 18;
+   */
+  inputHint?: string;
+
+  /**
+   * @generated from field: optional int32 latency_ms = 19;
+   */
+  latencyMs?: number;
+
+  /**
+   * @generated from field: optional int32 input_tokens = 20;
+   */
+  inputTokens?: number;
+
+  /**
+   * @generated from field: optional int32 output_tokens = 21;
+   */
+  outputTokens?: number;
+
+  /**
+   * Decimal string from numeric(12,8), e.g. "0.00123456".
+   *
+   * @generated from field: optional string cost_usd = 22;
+   */
+  costUsd?: string;
+
+  /**
+   * @generated from field: optional string storage_key = 23;
+   */
+  storageKey?: string;
+
+  /**
+   * Free-form feedback signal/score/source columns. signal/source are kept
+   * as strings to preserve the exact persisted baseline values; score is the
+   * numeric(3,2) decimal string e.g. "0.75".
+   *
+   * @generated from field: optional string feedback_signal = 24;
+   */
+  feedbackSignal?: string;
+
+  /**
+   * @generated from field: optional string feedback_score = 25;
+   */
+  feedbackScore?: string;
+
+  /**
+   * @generated from field: optional string feedback_source = 26;
+   */
+  feedbackSource?: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct feedback_data = 27;
+   */
+  feedbackData?: Struct;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp feedback_updated_at = 28;
+   */
+  feedbackUpdatedAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string trace_id = 29;
+   */
+  traceId?: string;
+
+  /**
+   * @generated from field: optional string span_id = 30;
+   */
+  spanId?: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct metadata = 31;
+   */
+  metadata?: Struct;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 32;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string workspace_id = 33;
+   */
+  workspaceId?: string;
+
+  constructor(data?: PartialMessage<LlmGenerationTracing>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.model.LlmGenerationTracing";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "scenario", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "prompt_version", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "prompt_hash", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "schema_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "trigger", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 10, name: "parent_tracing_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 11, name: "provider", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 12, name: "model", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 13, name: "success", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 14, name: "error_code", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 15, name: "error_detail", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 16, name: "validation_failed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 17, name: "input_hash", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 18, name: "input_hint", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 19, name: "latency_ms", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 20, name: "input_tokens", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 21, name: "output_tokens", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 22, name: "cost_usd", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 23, name: "storage_key", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 24, name: "feedback_signal", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 25, name: "feedback_score", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 26, name: "feedback_source", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 27, name: "feedback_data", kind: "message", T: Struct },
+    { no: 28, name: "feedback_updated_at", kind: "message", T: Timestamp },
+    { no: 29, name: "trace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 30, name: "span_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 31, name: "metadata", kind: "message", T: Struct },
+    { no: 32, name: "created_at", kind: "message", T: Timestamp },
+    { no: 33, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LlmGenerationTracing {
+    return new LlmGenerationTracing().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LlmGenerationTracing {
+    return new LlmGenerationTracing().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LlmGenerationTracing {
+    return new LlmGenerationTracing().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LlmGenerationTracing | PlainMessage<LlmGenerationTracing> | undefined, b: LlmGenerationTracing | PlainMessage<LlmGenerationTracing> | undefined): boolean {
+    return proto3.util.equals(LlmGenerationTracing, a, b);
   }
 }
 

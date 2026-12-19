@@ -3,12 +3,15 @@ syntax = "proto3";
 package lobehub.v1.model;
 
 import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
 
 // LLMGenerationTracingService is the ConnectRPC contract for LLM generation
-// tracing feedback. It exposes the baseline tRPC `llmGenerationTracing`
-// router's single `recordFeedback` mutation.
+// tracing feedback and read access. It exposes the baseline tRPC
+// `llmGenerationTracing` router's `recordFeedback` mutation plus the tracing
+// store/model read capabilities (FindByID / listRecent) that the baseline
+// `LlmGenerationTracingModel` provides.
 //
 // Every RPC derives its actor and workspace exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer. Request messages never
@@ -16,6 +19,17 @@ option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model
 service LLMGenerationTracingService {
   // Patches caller feedback onto one tracing row visible to the caller scope.
   rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse);
+
+  // Returns one full tracing row visible to the caller's user/workspace scope.
+  // A missing or out-of-scope row returns NotFound; a malformed tracing_id
+  // returns InvalidArgument.
+  rpc GetTracing(GetTracingRequest) returns (GetTracingResponse);
+
+  // Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+  // or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+  // passed through without an artificial upper bound (clamped to MaxInt32 by
+  // the app layer).
+  rpc ListRecentTracings(ListRecentTracingsRequest) returns (ListRecentTracingsResponse);
 }
 
 // FeedbackSignal mirrors the baseline tRPC zod enum
@@ -45,4 +59,88 @@ message RecordFeedbackRequest {
 
 message RecordFeedbackResponse {
   bool ok = 1;
+}
+
+message GetTracingRequest {
+  // Tracing row id (UUID). Missing or malformed values are rejected with
+  // InvalidArgument. Never carries user/workspace identity.
+  string tracing_id = 1;
+}
+
+message GetTracingResponse {
+  // Full tracing row in the caller's scope.
+  LlmGenerationTracing tracing = 1;
+}
+
+message ListRecentTracingsRequest {
+  // Maximum number of rows to return. Presence is preserved: unset (nil) and
+  // values <= 0 use DefaultListLimit (50), matching
+  // LlmGenerationTracingModel.listRecent(limit = 50).
+  optional int32 limit = 1;
+}
+
+message ListRecentTracingsResponse {
+  // Rows ordered by created_at DESC. Always present and possibly empty; a
+  // null/empty repository result is encoded as an empty repeated field.
+  repeated LlmGenerationTracing tracings = 1;
+}
+
+// LlmGenerationTracing is the full llm_generation_tracing row.
+//
+// Presence semantics:
+//   - Nullable scalar columns are `optional`: an unset field means the SQL
+//     column is NULL (or the row field was a nil pointer).
+//   - Required columns (id, scenario, prompt_version, prompt_hash, user_id,
+//     success, validation_failed, created_at) are always populated; their
+//     proto3 default values (empty string / false) are real values.
+//   - `feedback_data` and `metadata` use google.protobuf.Struct: unset means
+//     the row's map was nil (for metadata: SQL NULL; for feedback_data: never
+//     written), while a present message with zero fields represents an
+//     explicit `{}` JSON object.
+//   - `created_at` is always populated from the row's timestamptz; a zero Go
+//     time encodes as 0001-01-01T00:00:00Z. `feedback_updated_at` is unset
+//     when the SQL column is NULL (feedback never recorded), otherwise set to
+//     the stored instant with nanosecond precision preserved.
+//   - `cost_usd` and `feedback_score` stay decimal strings (not double) to
+//     preserve PostgreSQL numeric precision/scale exactly (cost_usd numeric
+//     (12,8), feedback_score numeric(3,2)).
+message LlmGenerationTracing {
+  // Primary key (UUID, canonical lowercase).
+  string id = 1;
+  string scenario = 2;
+  string prompt_version = 3;
+  string prompt_hash = 4;
+  optional string schema_name = 5;
+  string user_id = 6;
+  optional string agent_id = 7;
+  optional string topic_id = 8;
+  optional string trigger = 9;
+  optional string parent_tracing_id = 10;
+  optional string provider = 11;
+  optional string model = 12;
+  bool success = 13;
+  optional string error_code = 14;
+  optional string error_detail = 15;
+  bool validation_failed = 16;
+  optional string input_hash = 17;
+  optional string input_hint = 18;
+  optional int32 latency_ms = 19;
+  optional int32 input_tokens = 20;
+  optional int32 output_tokens = 21;
+  // Decimal string from numeric(12,8), e.g. "0.00123456".
+  optional string cost_usd = 22;
+  optional string storage_key = 23;
+  // Free-form feedback signal/score/source columns. signal/source are kept
+  // as strings to preserve the exact persisted baseline values; score is the
+  // numeric(3,2) decimal string e.g. "0.75".
+  optional string feedback_signal = 24;
+  optional string feedback_score = 25;
+  optional string feedback_source = 26;
+  google.protobuf.Struct feedback_data = 27;
+  google.protobuf.Timestamp feedback_updated_at = 28;
+  optional string trace_id = 29;
+  optional string span_id = 30;
+  google.protobuf.Struct metadata = 31;
+  google.protobuf.Timestamp created_at = 32;
+  optional string workspace_id = 33;
 }

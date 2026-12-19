@@ -32,9 +32,27 @@ type recordFeedbackCall struct {
 	params      tracing.FeedbackParams
 }
 
+type findTracingCall struct {
+	userID      string
+	workspaceID string
+	tracingID   string
+}
+
+type listRecentCall struct {
+	userID      string
+	workspaceID string
+	limit       int
+}
+
 type fakeService struct {
-	calls []recordFeedbackCall
-	err   error
+	calls       []recordFeedbackCall
+	err         error
+	findRecord  *tracing.Record
+	findErr     error
+	findCalls   []findTracingCall
+	listRecords []tracing.Record
+	listErr     error
+	listCalls   []listRecentCall
 }
 
 func (f *fakeService) RecordFeedback(
@@ -53,9 +71,47 @@ func (f *fakeService) RecordFeedback(
 	return f.err
 }
 
+func (f *fakeService) FindByID(
+	_ context.Context,
+	userID string,
+	workspaceID string,
+	tracingID string,
+) (*tracing.Record, error) {
+	f.findCalls = append(f.findCalls, findTracingCall{
+		userID:      userID,
+		workspaceID: workspaceID,
+		tracingID:   tracingID,
+	})
+	return f.findRecord, f.findErr
+}
+
+func (f *fakeService) ListRecent(
+	_ context.Context,
+	userID string,
+	workspaceID string,
+	limit int,
+) ([]tracing.Record, error) {
+	f.listCalls = append(f.listCalls, listRecentCall{
+		userID:      userID,
+		workspaceID: workspaceID,
+		limit:       limit,
+	})
+	return f.listRecords, f.listErr
+}
+
 type fakeRepository struct {
 	updated bool
 	err     error
+
+	findResult *tracing.Record
+	findErr    error
+	findScope  tracing.Scope
+	findID     string
+
+	listResult []tracing.Record
+	listErr    error
+	listScope  tracing.Scope
+	listLimit  int
 }
 
 func (f *fakeRepository) InsertTracing(context.Context, tracing.Record) (tracing.InsertedTracing, error) {
@@ -70,12 +126,16 @@ func (f *fakeRepository) UpdateTracingFeedback(context.Context, tracing.Scope, s
 	return f.updated, f.err
 }
 
-func (f *fakeRepository) FindTracingByID(context.Context, tracing.Scope, string) (*tracing.Record, error) {
-	return nil, nil
+func (f *fakeRepository) FindTracingByID(_ context.Context, scope tracing.Scope, id string) (*tracing.Record, error) {
+	f.findScope = scope
+	f.findID = id
+	return f.findResult, f.findErr
 }
 
-func (f *fakeRepository) ListRecentTracing(context.Context, tracing.Scope, int) ([]tracing.Record, error) {
-	return nil, nil
+func (f *fakeRepository) ListRecentTracing(_ context.Context, scope tracing.Scope, limit int) ([]tracing.Record, error) {
+	f.listScope = scope
+	f.listLimit = limit
+	return f.listResult, f.listErr
 }
 
 func testActor(t *testing.T, userID, workspaceID string) *kernel.ActorContext {

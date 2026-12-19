@@ -1,0 +1,180 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// ErrorKind classifies persistence failures without exposing SQL text or
+// bound values.
+type ErrorKind string
+
+const (
+	// ErrorKindInvalidInput marks NOT NULL, CHECK, type, length, and numeric
+	// conversion violations plus caller-side validation failures.
+	ErrorKindInvalidInput ErrorKind = "invalid input"
+	// ErrorKindConflict marks unique and exclusion constraint violations.
+	ErrorKindConflict ErrorKind = "conflict"
+	// ErrorKindReference marks foreign-key violations and missing or
+	// out-of-scope referenced rows.
+	ErrorKindReference ErrorKind = "missing reference"
+	// ErrorKindDatabase marks any other database failure.
+	ErrorKindDatabase ErrorKind = "database failure"
+)
+
+var (
+	// ErrNilDB is returned when a store has no database handle.
+	ErrNilDB = errors.New("conversation/store: nil database")
+	// ErrInvalidInput matches validation failures and invalid database input
+	// errors (NOT NULL, CHECK, type, length, numeric conversion).
+	ErrInvalidInput = errors.New("conversation/store: invalid input")
+	// ErrConflict matches any unique/exclusion constraint violation.
+	ErrConflict = errors.New("conversation/store: conflict")
+	// ErrClientIDConflict matches topics_client_id_user_id_unique.
+	ErrClientIDConflict = errors.New("conversation/store: topic client id already exists for user")
+	// ErrTopicIDConflict matches topics_pkey.
+	ErrTopicIDConflict = errors.New("conversation/store: topic id already exists")
+	// ErrReferenceViolation matches foreign-key violations and referenced
+	// rows missing or outside the caller's scope.
+	ErrReferenceViolation = errors.New("conversation/store: missing reference")
+	// ErrDatabase matches unclassified database errors.
+	ErrDatabase = errors.New("conversation/store: database error")
+)
+
+// Error is the typed error returned by topic store operations. Error() includes
+// the operation, classification, SQLSTATE, and constraint name only — never SQL
+// text, bound values, or raw driver messages.
+type Error struct {
+	Op         string
+	Kind       ErrorKind
+	SQLState   string
+	Constraint string
+	Sentinels  []error
+	cause      error
+}
+
+// Error implements error.
+func (e *Error) Error() string {
+	switch {
+	case e.Constraint != "":
+		return fmt.Sprintf("conversation/store: %s: %s (constraint %s)", e.Op, e.Kind, e.Constraint)
+	case e.SQLState != "":
+		return fmt.Sprintf("conversation/store: %s: %s (SQLSTATE %s)", e.Op, e.Kind, e.SQLState)
+	default:
+		return fmt.Sprintf("conversation/store: %s: %s", e.Op, e.Kind)
+	}
+}
+
+// Is lets errors.Is match the classification and more specific sentinels.
+func (e *Error) Is(target error) bool {
+	for _, sentinel := range e.Sentinels {
+		if errors.Is(sentinel, target) {
+			return true
+		}
+	}
+	return false
+}
+
+// Unwrap exposes the sentinels for errors.Is/errors.As.
+func (e *Error) Unwrap() error {
+	switch len(e.Sentinels) {
+	case 0:
+		return e.cause
+	case 1:
+		return e.Sentinels[0]
+	default:
+		return errors.Join(e.Sentinels...)
+	}
+}
+
+// Cause returns the original driver error for diagnostics. Do not log it to
+// untrusted surfaces.
+func (e *Error) Cause() error {
+	return e.cause
+}
+
+func contextError(op string, ctx context.Context) error {
+	if ctx == nil {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("conversation/store: %s: %w", op, err)
+	}
+	return nil
+}
+
+func mapDBError(op string, ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("conversation/store: %s: %w", op, err)
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return fmt.Errorf("conversation/store: %s: %w", op, ctx.Err())
+	}
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		storeErr := &Error{
+			Op:         op,
+			SQLState:   pgErr.Code,
+			Constraint: pgErr.ConstraintName,
+			cause:      err,
+		}
+		switch pgErr.Code {
+		case "23505", "23P01":
+			storeErr.Kind = ErrorKindConflict
+			storeErr.Sentinels = conflictSentinels(pgErr.ConstraintName)
+		case "23503":
+			storeErr.Kind = ErrorKindReference
+			storeErr.Sentinels = []error{ErrReferenceViolation}
+		case "23502", "23514", "22001", "22003", "22P02", "22007", "22008", "22012":
+			storeErr.Kind = ErrorKindInvalidInput
+			storeErr.Sentinels = []error{ErrInvalidInput}
+		default:
+			storeErr.Kind = ErrorKindDatabase
+			storeErr.Sentinels = []error{ErrDatabase}
+		}
+		return storeErr
+	}
+
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindDatabase,
+		Sentinels: []error{ErrDatabase},
+		cause:     err,
+	}
+}
+
+func conflictSentinels(constraint string) []error {
+	sentinels := []error{ErrConflict}
+	switch constraint {
+	case "topics_client_id_user_id_unique":
+		sentinels = append(sentinels, ErrClientIDConflict)
+	case "topics_pkey":
+		sentinels = append(sentinels, ErrTopicIDConflict)
+	}
+	return sentinels
+}
+
+func invalidInputError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func referenceError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}

@@ -1,0 +1,363 @@
+# conversation/store — Topic 持久化（L3-31）
+
+本目录是 `conversation` 限界上下文的 PostgreSQL 存储层，基于主线
+`c5936765c6e4840bff415bbdb9171a83a26fd0c3` 实现 Topic 的粗粒度读写能力，
+覆盖基线 `TopicModel` 的主要操作并为后续 message / conversation 工作流打底。
+
+- `TopicStore`：`public.topics` 的创建 / 批量创建、按 id 读取、更新、metadata 合并更新、
+  `markRead`、硬删 / 批量删除 / 按 session/group/agent 批量删除 / deleteAll、软删、
+  父子范围软删、restore、findTrashedByIDs、purge、列表查询（branch 优先级 / 过滤 / 排序 / 分页 / total）。
+- `core/`：无 I/O 的纯规则（status / visibility 校验、sortBy 归一化、metadata 合并）。
+
+未新增 proto、API、RPC、路由或数据库迁移；未修改其它域，未实现 message / thread /
+topicShare / topicDocument / topicGoal 等扩展表写入。
+
+## 1. 导出 API
+
+```go
+// core/topic.go
+type TopicStatus string // active, running, waitingForHuman, scheduled, failed, completed, archived, unread
+func IsValidTopicStatus(value string) bool
+type TopicVisibility string // private, public
+func IsValidTopicVisibility(value string) bool
+type TopicQuerySortBy string // updatedAt, status
+func NormalizeTopicQuerySortBy(value string) (TopicQuerySortBy, bool)
+func MergeTopicMetadata(existing, patch map[string]any) map[string]any
+
+// store/records.go
+type Optional[T any] struct { Set bool; Value T }
+func SetOptional[T any](value T) Optional[T]
+func ClearOptional[T any]() Optional[T]
+
+type TopicStoreOptions struct {
+    UserID              string
+    WorkspaceID         *string // nil 或空白 => personal；trim 后使用
+    IncludeShareVisitor bool    // 默认 false，排除 sender_id IS NOT NULL
+    Clock               func() time.Time
+}
+
+type TopicRecord struct {
+    ID, UserID string
+    SessionID, Title, ClientID, HistorySummary, GroupID, Content,
+    AgentID, Trigger, Mode, Description, Status, Model, Provider,
+    SenderID, WorkspaceID, ProjectID, ProjectWorkingDirectoryID,
+    Visibility *string
+    Favorite, IsDeleted *bool
+    Metadata, Cost, Usage map[string]any
+    EditorData any
+    CompletedAt, DeletedAt *time.Time
+    TotalCost *float64
+    TotalInputTokens, TotalOutputTokens, TotalTokens *int64
+    CreatedAt, UpdatedAt, AccessedAt time.Time
+}
+func (r *TopicRecord) SoftDeleted() bool
+
+type CreateTopicInput struct { /* 见 records.go；所有可写列 */ }
+type TopicUpdate struct { /* 每列 Optional[...]，ClearOptional 写 SQL NULL */ }
+type SoftDeleteOptions struct { DeletedAt time.Time; RestrictToCreator bool }
+
+type QueryTopicsParams struct {
+    OpenedByTopicID *string
+    OpenedByAgentIDs []string // nil=未提供；非 nil 空切片 => 仅 agent_id IS NULL
+    AgentID, GroupID, ContainerID *string
+    EditingAgentID, EditingGroupID *string
+    IsInbox bool
+    LegacySessionID *string
+    OnlyMine bool
+    Favorite *bool // 原生过滤扩展
+    Statuses, ExcludeStatuses []string
+    Triggers, IncludeTriggers, ExcludeTriggers []string
+    SortBy string // "updatedAt"(默认) | "status"
+    Current, PageSize int // Current 0-based；PageSize 0 => 9999
+}
+type QueryTopicsResult struct { Items []*TopicRecord; Total int64 }
+
+const DefaultQueryPageSize = 9999
+
+// store
+func NewTopicStore(db *sql.DB, opts TopicStoreOptions) *TopicStore
+func (s *TopicStore) Create(ctx context.Context, input CreateTopicInput) (*TopicRecord, error)
+func (s *TopicStore) BatchCreate(ctx context.Context, inputs []CreateTopicInput) ([]*TopicRecord, error)
+func (s *TopicStore) FindByID(ctx context.Context, id string) (*TopicRecord, error)
+func (s *TopicStore) FindByIDs(ctx context.Context, ids []string) ([]*TopicRecord, error)
+func (s *TopicStore) Update(ctx context.Context, id string, patch TopicUpdate) (*TopicRecord, error)
+func (s *TopicStore) UpdateMetadata(ctx context.Context, id string, patch map[string]any) (*TopicRecord, error)
+func (s *TopicStore) MarkRead(ctx context.Context, id string) (*TopicRecord, error)
+func (s *TopicStore) Query(ctx context.Context, params QueryTopicsParams) (QueryTopicsResult, error)
+
+func (s *TopicStore) Delete(ctx context.Context, id string) (int64, error)
+func (s *TopicStore) BatchDelete(ctx context.Context, ids []string) (int64, error)
+func (s *TopicStore) DeleteAll(ctx context.Context) (int64, error)
+func (s *TopicStore) BatchDeleteBySessionID(ctx context.Context, sessionID *string, restrictToCreator bool) (int64, error)
+func (s *TopicStore) BatchDeleteByGroupID(ctx context.Context, groupID *string, restrictToCreator bool) (int64, error)
+func (s *TopicStore) BatchDeleteByAgentID(ctx context.Context, agentID string, restrictToCreator bool) (int64, error)
+
+func (s *TopicStore) SoftDelete(ctx context.Context, ids []string, opts SoftDeleteOptions) ([]*TopicRecord, error)
+func (s *TopicStore) SoftDeleteBySessionID(ctx context.Context, sessionID *string, opts SoftDeleteOptions) ([]*TopicRecord, error)
+func (s *TopicStore) SoftDeleteByGroupID(ctx context.Context, groupID *string, opts SoftDeleteOptions) ([]*TopicRecord, error)
+func (s *TopicStore) SoftDeleteAll(ctx context.Context, opts SoftDeleteOptions) ([]*TopicRecord, error)
+func (s *TopicStore) Restore(ctx context.Context, ids []string) ([]*TopicRecord, error)
+func (s *TopicStore) FindTrashedByIDs(ctx context.Context, ids []string) ([]*TopicRecord, error)
+func (s *TopicStore) Purge(ctx context.Context, ids []string) ([]string, error)
+```
+
+`TopicStore` 构造后不可变，可并发使用；按请求构造，避免 `UserID` / `WorkspaceID` /
+`IncludeShareVisitor` 跨请求泄漏。`Optional` 与 `knowledge/store`、`identity/store`、
+`workspace/store` 的 patch 约定一致：`SetOptional` 写入值，`ClearOptional` 显式写
+SQL NULL，未设置字段不进入 `UPDATE`。
+
+## 2. Schema 与基线 file:line
+
+基线来源：只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（与主线
+`c5936765c6e` 的这些路径无差异）。`db/schema.sql` 为 native 主线共用 schema。
+
+| 对象 | 真实 PG schema（`db/schema.sql`） | 基线 Drizzle / 模型 / 工具 |
+| --- | --- | --- |
+| `topics` | `db/schema.sql:4907-4943`：`id` PK、`session_id`、`user_id NOT NULL`、`favorite boolean DEFAULT false`、`title`、`created_at/updated_at/accessed_at NOT NULL DEFAULT now()`、`client_id`、`history_summary`、`metadata jsonb`、`group_id`、`content`、`editor_data jsonb`、`agent_id`、`trigger`、`mode`、`description`、`status text`（无默认值，可 NULL）、`completed_at`、`total_cost numeric(20,6)`、`total_input/output/total_tokens bigint`、`cost/usage jsonb`、`model`、`provider`、`sender_id`、`workspace_id`、`deleted_at`、`is_deleted`、`project_id`、`project_working_directory_id uuid`、`visibility` | `packages/database/src/schemas/topic.ts:28-130`（列 `:30-102`，索引 `:104-129`）；`TopicModel` 构造与 `includeShareVisitor` `models/topic/index.ts:80-126` |
+| PK / 唯一 / 索引 | `topics_pkey` `:8013-8017`；`topics_client_id_user_id_unique` `:15231`；`topics_agent_id_idx` `:15212`、`topics_created_at_idx` `:15238`、`topics_extract_status_gin_idx` `:15245`、`topics_group_id_idx` `:15252`、`topics_id_user_id_idx` `:15259`、`topics_model_idx` `:15266`、`topics_project_id_idx` `:15273`、`topics_project_working_directory_id_idx` `:15280`、`topics_provider_idx` `:15287`、`topics_sender_id_idx` `:15294`、`topics_session_id_idx` `:15301`、`topics_status_idx` `:15308`、`topics_trigger_idx` `:15315`、`topics_user_id_completed_at_idx` `:15322`、`topics_user_id_idx` `:15329`、`topics_workspace_id_idx` `:15336`、`topics_bm25_idx` `:15219` | `schemas/topic.ts:104-129` |
+| FK | `agent_id -> agents(id) ON DELETE CASCADE` `:22761-22762`；`group_id -> chat_groups(id) CASCADE` `:22769-22770`；`project_id -> projects(id) SET NULL` `:22777-22778`；`project_working_directory_id -> project_working_directories(id) SET NULL` `:22785-22786`；`session_id -> sessions(id) CASCADE` `:22793-22794`；`user_id -> users(id) CASCADE` `:22801-22802`；`workspace_id -> workspaces(id) CASCADE` `:22809-22810`；反向引用 `messages/threads/topic_shares/topic_documents/...` CASCADE / SET NULL（如 `:21266`、`:22586`、`:22738`、`:22714`） | 基线删除依赖这些 FK 级联/置空（`models/topic/delete.ts:15-28`、`:100-112`） |
+| ID 生成 | `topics.id` 无 DB 默认；基线写入 `idGenerator('topics')` = `tpc_` + 12 位 NanoID | `packages/database/src/utils/idGenerator.ts`；native `internal/kernel/ids.go` `NamespaceTopics` |
+| 创建/读取 | `models/topic/create.ts:16-64` `create`（`user_id`/workspace payload、`agent/group/session || null`、metadata `withCurrentReasoningPin`/`withOwnedWorktreeClaim`、返回整行）；`:67-96` `batchInsert`（仅子集列） | `find.ts:42-51` `findById`、`:84-94` `findByIds` |
+| 列表 | `models/topic/list.ts:112-557` `query`；状态排序 `:59-71`；排序 `:73-82`；分支 `openedByTopicId` `:230`、`groupId` `:300`、`agentId` `:379`、container fallback `:469` | `types/topic/topic.ts` `QueryTopicParams`、`TopicQuerySortBy` `:61` |
+| 更新 | `models/topic/update.ts:91-168` `update`（整 patch 替换 metadata、model/provider 变更清 `reasoningConfig`、running 时写 `runStartedAt`、`project/agent` 写入触发 project agents 关联）；`:192-204` `markRead`；`:224-285` `updateMetadata`（行锁合并、不更新 `updated_at`、保留 ownedWorktrees/lastSettledOperationId、嵌套 `onboardingSession` 合并）；`:170-190` settleRunningStatus；`:287+` updateModelPin | `models/topic/update.ts:13-56` resolveConversationMode、`:58-79` metadata 保留逻辑 |
+| 删除 | `models/topic/delete.ts:15-28` `deleteTopic`；`:30-51` / `:53-77` / `:79-96` 按 session/group/agent；`:100-112` `batchDelete`；`:114-129` `batchDeleteIncludingTrashed`；`:131-135` `deleteAll` | 全部使用 `ownership()` + `notShareVisitor()`，按 id/父级级联由 DB FK 完成 |
+| 回收站 | `models/topic/trash.ts:20-38` `softDelete`（`trashStamp`）；`:40-56` / `:58-74` 按 session/group；`:76-124` 按 agent（含 inbox `agents.slug='inbox'` exists 分支）；`:126-147` by parents；`:149-159` `softDeleteAll`；`:161-169` `restore`；`:171-185` `findTrashedByIds`；`:187-199` `purge` | `models/topic/trash.ts:20-38` 已软删行不重复 stamp、子表不 stamp；`purge` 仅删 `is_deleted IS TRUE` 并依赖 FK 级联；`apps/server/src/services/trash/index.ts:208` `trashTopics` 由 `TrashService` 写 `trash_items` 并编排 handler/文件清理 |
+| 作用域工具 | `packages/database/src/utils/workspace.ts:88-140` `buildWorkspaceWhere`；`:142-178` `buildScopeWhere`；`:136-140` `normalizeWorkspaceId`；`:198-207` `buildWorkspacePayload`；`utils/softDelete.ts:20` `notTrashed`、`:23` `isTrashed`、`:29` `trashStamp`、`:35` `restoreStamp`、`:38-45` `SoftDeleteOptions`；`utils/topicVisibility.ts:27-29` `notChannelTopic`；`utils/shareVisitor.ts:14-15` `notShareVisitorTopic` | `models/topic/context.ts:44-166`（`workspaceScope` `:67`、`trashScope` `:74`、`ownership` `:83`、`mine` `:98`、`notShareVisitor` `:115`） |
+| 枚举 | `types/src/topic/topic.ts:924-933` `TOPIC_STATUSES`；`:37-38` `TOPIC_VISIBILITIES = ['private','public']`；`:61` `TopicQuerySortBy = 'updatedAt' | 'status'`；`:50` `TopicSortBy` | topics 无 CHECK 约束；status/visibility 由应用层/路由 schema 约束 |
+| 路由 | `apps/server/src/routers/lambda/topic/create.ts:145` `createTopic`、`:33` `batchCreateTopics`；`remove.ts:17` `batchDelete`、`:83` `removeTopic`；`update.ts:27` `updateTopic`、`:86` `markTopicRead`、`:116` `updateTopicMetadata`；`queries.ts:115` `getTopics` | 路由层另有 `wsCompatProcedure`、RBAC `withScopedPermission`、workspace 行管理权限 `assertWorkspaceRowManageable`、会话目标 `assertCanUse/ViewConversationTargets`、share visitor guard、`resolveContext` 等，不在本 store 内 |
+
+与 `topics` 相关的关键事实：
+
+- `topics` 在 `TRASH_AWARE_TABLES` 中（`utils/workspace.ts:19-44`），普通作用域都附加
+  `is_deleted IS NOT TRUE`：活跃行是 `NULL`（旧行/默认）或 `false`，只有 `is_deleted = true`
+  才隐藏；仅 `deleted_at` 非空不算删除（`notTrashed` 文档 `utils/softDelete.ts:1-20`）。
+- 软删是两列同步写：`deleted_at = <stamp>` + `is_deleted = true`；恢复清回
+  `deleted_at = NULL` + `is_deleted = NULL`（不是 false）。
+- `status` 没有 DB 默认值；普通 `create` 不传 status 时落库为 SQL NULL，列表排序把
+  NULL 当作 `active` 优先级（`list.ts:59-71`）。`favorite` 有 DB 默认 `false`，本 store
+  在 `Favorite == nil` 时显式写 `false`。
+- `visibility` 没有默认值；`NULL` 表示跟随所属 agent/group 可见性，在 workspace 作用域
+  中按 public 处理（`buildScopeWhere` `utils/workspace.ts:142-178`）。`private`/`owner`
+  仅创建者可见；personal 模式忽略 visibility。
+- `project_working_directory_id` 是 `uuid`；`total_cost` 是 `numeric(20,6)`，读取时 cast 成
+  `double precision` 以匹配基线 `amountNumeric(..., mode:'number')`。
+
+## 3. Scope、权限、软删与错误语义
+
+### 3.1 作用域谓词
+
+与基线 `buildWorkspaceWhere` + `TopicModelContext` 一致，所有作用域参数均参数化绑定：
+
+- **personal**（`WorkspaceID == nil` 或 trim 后为空）：
+  `user_id = caller AND workspace_id IS NULL`。
+- **workspace**（`WorkspaceID` 非空）：
+  `workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`。
+  store 信任构造时传入的 `WorkspaceID`：workspace 成员资格/角色由 edge/identity 层验证，
+  本层不做 workspace_members 校验（见缺口）。跨 workspace 隔离由 `workspace_id = ws`
+  保证，personal 行不进入 workspace 查询，反之亦然。
+- **trash-aware**：普通 `workspaceScope` 附加 `is_deleted IS NOT TRUE`；`trashScope`
+  使用同一 visibility/workspace 条件但跳过 `is_deleted` 过滤，专用于 restore /
+  `FindTrashedByIDs` / purge。
+- **share visitor**：默认 `IncludeShareVisitor=false` 时，`ownership` / `trashScope` /
+  `mine` 都附加 `sender_id IS NULL`，排除 agent-share visitor topics；构造时
+  `IncludeShareVisitor=true` 才放开（基线 `TopicModelOptions.includeShareVisitor`）。
+- **`mine`**：`workspaceScope(not trashed)` + `user_id = caller` +（未 opt-in 时）
+  `sender_id IS NULL`；用于 `DeleteAll` / `SoftDeleteAll` / `restrictToCreator=true`。
+- **missing / 不可见语义**：`FindByID`、`FindByIDs`、`Update`、`UpdateMetadata`、
+  `MarkRead` 对不存在、越权、他人 private、跨 workspace、已软删或默认被排除的
+  visitor 行返回 `(nil, nil)`，不返回 not-found 错误（与现有 store / 基线 `findById`
+  返回 `undefined` 的惯例一致）。硬删 / 批量删除返回 `RowsAffected`；restore /
+  softDelete / purge 返回实际改变 / 删除的行。
+
+### 3.2 写入与关联
+
+- `Create` 固定写入 `user_id = options.UserID`，`workspace_id = normalized(options.WorkspaceID)`；
+  `id` 为空时生成 `tpc_<12>`；`created_at`/`updated_at`/`accessed_at` 使用 `Clock`。
+  `agent_id` / `group_id` / `session_id` 的空串归一为 SQL NULL（基线 `create.ts:63-65`
+  的 `|| null`）。`Status` 非 nil 时校验 `TOPIC_STATUSES`；`Visibility` 非 nil 时校验
+  `private|public`。
+- **关联校验（最小实现）**：`Create` / `Update` 对非空 `session_id`、`agent_id`、
+  `group_id` 做存在性与范围校验，必须在调用者同一 personal/workspace 作用域可见，
+  否则返回 `ErrReferenceViolation`（`Update` 校验失败不改行）。`sessions` 无
+  visibility / 软删列：personal 要求 `user_id=caller AND workspace_id IS NULL`，
+  workspace 要求 `workspace_id=ws`；`agents` / `chat_groups` 使用与 topics 相同的
+  workspace + visibility + `is_deleted IS NOT TRUE` 作用域。`project_id` 与
+  `project_working_directory_id` 仅依赖数据库 FK（缺行映射 `ErrReferenceViolation`，
+  非法 uuid 映射 `ErrInvalidInput`）。`Create`/`BatchCreate` 在单个事务中完成校验与写入；
+  `Update` 在事务中校验后更新；`BatchCreate` 任一失败整体回滚。
+- **删除清理**：`Delete` / `BatchDelete` / `DeleteAll` 只删 `topics` 行，`messages`、
+  `threads`、`topic_shares` 等子表及可能文件由 PostgreSQL `ON DELETE CASCADE / SET NULL`
+  处理（测试覆盖 messages/threads 级联）；`Purge` 同样依赖 FK 级联。软删不写子表、
+  不删除子表，子表随父 topic 在软删期间被基线查询隐藏、在 purge 时级联清除。
+- **Update**：`Update` 总是设置 `updated_at = Clock()`（空 patch 也推进，与基线
+  `update.ts:120` 一致），按字段写 `UPDATE ... RETURNING`，metadata 是整列替换；
+  `UpdateMetadata` 在 `SELECT ... FOR UPDATE` 行锁下合并 metadata（保留未涉及键，
+  `onboardingSession` 对象浅合并），**不**推进 `updated_at`（与基线
+  `update.ts:224-285` 一致）。`MarkRead` 仅在 `status = 'unread'` 时改为 `active` 并
+  推进 `updated_at`，否则返回 `(nil, nil)`。
+- **model/provider/metadata 副作用**：基线 `update` 在 model/provider 变化时清除
+  metadata `reasoningConfig`、status→running 时写 `runStartedAt`、并保留
+  `ownedWorktrees`/`lastSettledOperationId`/丢弃 `conversationMode`；本实现未复制这些
+  server-owned 元数据副作用（见缺口）。
+
+### 3.3 Query（列表）
+
+`Query` 对应 `TopicModel.query` 主要路径：
+
+1. 公共条件：`ownership` + `notChannelTopic`（`trigger IS NULL OR trigger <> 'channel'`）。
+2. 分支优先级：`OpenedByTopicID`（非空）> `GroupID`（非空）> `AgentID`（非空）>
+   `ContainerID` fallback。
+   - `OpenedByTopicID`：`metadata -> 'openedBy' ->> 'topicId' = $` 且
+     `COALESCE(metadata -> 'openedBy' ->> 'detachedAt', '') = ''`（不使用 jsonb null test，
+     遵守 `models/topic/index.ts` 的 pg_search 限制）；`OpenedByAgentIDs != nil` 时过滤
+     `agent_id IS NULL OR IN (...)`（空非 nil 切片 => 仅 `agent_id IS NULL`）；同时
+     `AgentID` 非空时追加 `agent_id = $`。
+   - `GroupID`：`group_id = $`。
+   - `AgentID`：`(agent_id = $agent OR (LegacySessionID 非空 AND agent_id IS NULL AND
+     session_id = $legacy) OR (IsInbox AND session_id IS NULL AND group_id IS NULL AND
+     agent_id IS NULL))`；`EditingAgentID`/`EditingGroupID` 只在该分支作为
+     `metadata ->> 'editingAgentId'/'editingGroupId'` 追加。
+   - fallback：`ContainerID` 非空匹配 `session_id = $ OR group_id = $`；nil / 空串匹配
+     `session_id IS NULL AND group_id IS NULL`（基线 `matchContainer`）。
+3. 过滤：`IncludeTriggers` 优先于 `ExcludeTriggers`；`Triggers` 正向；`ExcludeStatuses`
+   保留 NULL status；`Statuses` 为原生正向扩展；`Favorite` 为原生过滤扩展；`OnlyMine`
+   追加 `user_id = caller`。所有过滤都参与 `total` 与分页。
+4. 排序：默认 `favorite DESC, updated_at DESC, id ASC`；`sortBy=status` 为
+   `favorite DESC, <statusSortRank> ASC, updated_at DESC, id ASC`。rank 与基线一致：
+   waitingForHuman(0)、failed(1)、unread(2)、running(3)、scheduled(4)、active/其它/NULL(5)、
+   completed(6)、archived(7)。**差异**：基线使用 `COALESCE(最新 message.updated_at,
+   topics.updated_at)` 作为 activity，并读取 `agent_operations` 的 live marker 将活跃
+   运行提升到 rank 3；本层未接入 messages/agent_operations，改用 `topics.updated_at`，
+   且无 live marker 分支。`id ASC` 是本层为确定性分页追加的 tie-breaker（基线未声明
+   tie-breaker）。
+5. 分页：`Current` 0-based、默认 0；`PageSize` 默认 9999（`PageSize==0` 取默认）；负值或
+   未知 `SortBy` 返回 `ErrInvalidInput`。结果返回整行 `TopicRecord`（包含基线 slim
+   per-branch projection 省略的列）；`Total` 是 LIMIT/OFFSET 前同条件计数。基线
+   `withDetails` 的 firstUserMessage/messageCount 子查询不在范围内。
+
+### 3.4 硬删 / 批量删除 / 软删 / 恢复 / 清除
+
+- `Delete` / `BatchDelete`：`DELETE ... WHERE id IN (...) AND ownership`（等价基线
+  `deleteTopic` / `batchDelete`，自动排除 trashed / visitor / 越权）。返回影响行数。
+- `DeleteAll`：`DELETE ... WHERE mine`（基线 `deleteAll`，workspace 只删本人行、排除
+  visitor 与已 trashed）。
+- `BatchDeleteBySessionID` / `BatchDeleteByGroupID` / `BatchDeleteByAgentID`：分别按
+  `session_id`（nil/空 => `session_id IS NULL`）、`group_id`、`agent_id` 过滤，
+  再按 `restrictToCreator ? mine : ownership` 限定范围（基线 `delete.ts:30-98`）。
+- `SoftDelete` / `SoftDeleteBySessionID` / `SoftDeleteByGroupID` / `SoftDeleteAll`：
+  `UPDATE ... SET deleted_at = $stamp, is_deleted = true WHERE ... RETURNING`；只匹配
+  live 行（`ownership`/`mine` 含 `is_deleted IS NOT TRUE`），已 trashed 行不重复 stamp
+  且保留原 `deleted_at`；`RestrictToCreator=true` 使用 `mine`，否则 `ownership`。
+  `SoftDeleteOptions.DeletedAt` 为零值时取 store `Clock`。**不**写 `trash_items` 注册表。
+- `Restore`：`UPDATE ... SET deleted_at = NULL, is_deleted = NULL WHERE id IN (...) AND
+  trashScope AND is_deleted IS TRUE RETURNING`；保留原 `updated_at`/字段；仅恢复
+  trashScope 内（workspace + visibility + visitor 排除）的已软删行，已 live 行不动。
+- `FindTrashedByIDs`：`SELECT ... WHERE id IN (...) AND trashScope AND is_deleted IS TRUE`；
+  输入去重并保持输入顺序（原生扩展）。
+- `Purge`：`DELETE ... WHERE id IN (...) AND trashScope AND is_deleted IS TRUE RETURNING id`；
+  仅硬删已软删行（restore 竞争时安全），live 行不动；FK 级联由 PostgreSQL 执行。
+- 空 id 输入在 `FindByIDs`、`BatchDelete`、`SoftDelete`、`Restore`、
+  `FindTrashedByIDs`、`Purge`、`BatchCreate` 上不访问数据库（关闭连接池测试）。
+
+### 3.5 错误映射
+
+`conversation/store` 返回类型化错误且不暴露 SQL / 绑定值：
+
+| 错误 | 触发 |
+| --- | --- |
+| `ErrNilDB` | store 为 nil 或 db 为 nil；所有方法在验证参数前返回 |
+| `ErrInvalidInput` | 调用方校验失败（缺 user id、未知 status/visibility、未知 sortBy、负分页、JSON 编码失败）或 PG `23502/23514/22001/22003/22P02/22007/22008/22012`（含非法 uuid / 数值转换） |
+| `ErrConflict` / `ErrClientIDConflict` / `ErrTopicIDConflict` | PG `23505` / `23P01`；约束 `topics_client_id_user_id_unique`、`topics_pkey` 追加具体 sentinel |
+| `ErrReferenceViolation` | 关联校验未命中，或 PG `23503`（FK 缺行/越权） |
+| `ErrDatabase` | 其它数据库错误 |
+| `context.Canceled` / `context.DeadlineExceeded` | 上下文取消/超时原样包装，`errors.Is` 可判断 |
+
+`*store.Error` 的 `Error()` 只输出操作名、分类、SQLSTATE、约束名；`Cause()` 保留原始
+driver error 供诊断，不用于不可信输出。`errors.Is` 同时匹配 `ErrConflict` 与具体冲突
+sentinel。
+
+## 4. 基线差异与缺口
+
+范围外/未实现（按基线能力列出，后续任务继续补齐）：
+
+1. **其它表与 API**：未实现 `messages` / `threads` / `topic_shares` / `topic_documents` /
+   `topic_goals` / `topic_comments` / `topic_analyses` 等读写与 proto / ConnectRPC /
+   tRPC 路由；本任务只交付 `topics` store。
+2. **TopicModel 其它方法**：`queryTopics`（recent/statuses feed）、`queryByKeyword`（BM25
+   全文）、`queryRecent`、`rank`、`countTopics`、`getCronTopicsGroupedByCronJob`、
+   `findByAgentAndDocumentTrigger`、`findRunInitiators`、`findByWebhookThread`、
+   `findRecentByBotThread`、`findOwnersByIds`、`findShareVisitorTopicIds`、`listChildTopicAgentIds`、
+   `queryBySender`/`countMessagesBySender`/`countShareVisitors`、`resolveConversationMode`、
+   `settleRunningStatus`、`recomputeUsage`、`updateModelPin`、`settleRunningOperation`/
+   `appendRunningOperationChild`/`patchRunningOperation`/`removeRunningOperationChild`/
+   `updateRunningOperationAssistantMessage`/`takeRunningOperation`/`isRunningOperationAlive`、
+   task-callback reservation、scheduledRun、memoryExtractor、ownedWorktree 系列。
+3. **删除/回收站变体**：`batchDeleteIncludingTrashed`、`SoftDeleteByAgentID`（含 inbox
+   exists 分支）、`SoftDeleteByParents` 未实现；`SoftDeleteBySessionID`/`GroupID` 已实现。
+   **TrashService 编排**未实现：不写 `trash_items` 注册表、不做 cascade child 注册/
+   `removeFiles`、project filter、worktree cleanup、inbound webhook cleanup、purge sweep
+   时间预算/批处理或 restore 冲突处理。restore/purge 直接操作 `topics` 行。
+4. **权限层**：不检查 workspace 成员/角色（Admin/Owner/Viewer）、RBAC resource
+   permission、`assertWorkspaceRowManageable`、`assertCanUse/ViewConversationTargets`、
+   `resolveContext` 的 agent/session 双向解析与 `topicParentsVisibleTo` /
+   parent visibility 过滤；workspace 成员身份与 `WorkspaceID` 可信性由上层保证。因此
+   workspace `Delete` / `BatchDelete` 在模型层与基线 `ownership()` 一致，可删可见的
+   队友 public 行（路由层才做角色校验）。
+5. **关联校验**：`session_id` / `agent_id` / `group_id` 做最小作用域存在校验；
+   `project_id` / `project_working_directory_id` 仅靠 FK（不检查 project 可见性），
+   且不执行基线 `create`/`update` 的 `joinTopicAgentsToProjects` best-effort 关联写入。
+6. **元数据副作用**：`Update` 不复制基线 model/provider 变更清 `reasoningConfig`、
+   `status='running'` 写 `runStartedAt`、保留 `ownedWorktrees` /
+   `lastSettledOperationId`、丢弃 `conversationMode`；`UpdateMetadata` 保留嵌套
+   `onboardingSession` 浅合并与通用 key 合并，但不处理 ownedWorktree claim /
+   reasoning pin 迁移 / `onlyIf` 选项 / `status: 'running'` 选项。`Update` 不接受
+   `runOperationId` 守卫。
+7. **列表差异**：activity 用 `topics.updated_at`（无 messages 最新时间）；status rank
+   无 `agent_operations` live marker 分支；无 `withDetails`（firstUserMessage /
+   messageCount / description / cost / tokenUsage 计算）；返回整行而非基线分支裁剪
+   projection；`Favorite` 与 `Statuses` 正向过滤为原生扩展；追加 `id ASC` tie-breaker；
+   `PageSize` 上限 100 属于 API 层未在 store 强制。
+8. **软删/回收站读取**：没有 `IncludeTrashed` 选项；回收站读取用独立
+   `FindTrashedByIDs` / `Restore` / `Purge`。`DeleteAll`/`SoftDeleteAll` 只作用于
+   `mine`（与基线一致），不包含 workspace 队友行。
+9. **其它**：`BatchCreate` 与 `Create` 使用相同完整字段/校验（基线 `batchInsert` 只写
+   子集列）；`FindByIDs`/`FindTrashedByIDs` 保持输入顺序并去重（基线未规定顺序）；
+   `Purge` 返回删掉 id 的数据库顺序（未排序）。
+
+## 5. 测试与门禁
+
+真实 PG 测试位于本目录 `*_test.go`，使用临时数据库
+`lobe_native_conversation_store_<pid>_<random>_main`：`TestMain` 创建临时库、执行
+Goose 全量迁移、测试结束 `DROP DATABASE ... WITH (FORCE)` 并检查无同 prefix 残留；不触碰
+`lobechat_test_hl`。若高并发/资源紧张出现 `SQLSTATE 53200`，串行 `-p 1` 复跑即可。
+
+覆盖矩阵：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `core/TestTopicStatusAndVisibilityValidation`、`TestNormalizeTopicQuerySortBy`、`TestMergeTopicMetadata` | 枚举校验、sort 归一化、metadata 合并及输入不变性 |
+| `store/TestTopicStoreCreateFindUpdateRoundTrip` | 创建（全字段、自动 `tpc_` id、Clock 时间戳、默认 favorite=false/status=NULL）、按 id/ids 读取、更新（全字段、Clear NULL、空 patch 推进 updated_at）、`MarkRead`、`UpdateMetadata`（嵌套合并、不推进 updated_at）、不存在行返回 nil,nil |
+| `store/TestTopicStoreJSONNullAndNULLRoundTrip` | SQL NULL vs JSON null vs 非对象 JSON vs `{}` 的 metadata/cost/usage/editorData 映射、nullable 指针 NULL |
+| `store/TestTopicStoreCreateExplicitIDAndBatchCreate` | 显式 id、批量插入顺序/时间戳、失败批处理整体回滚 |
+| `store/TestTopicStoreScopeIsolationPersonalAndWorkspace` | personal / workspace / 跨用户 / 跨 workspace / 他人 private / legacy owner / NULL visibility / 空白 workspace 归一 / deleted_at-only / `is_deleted` 三值 / share visitor 默认排除与 opt-in / FindByIDs 顺序去重 |
+| `store/TestTopicStoreQueryDefaultOrderingAndFilters` | 默认 containerless 分支、favorite 排序与过滤、container session/group、agent + legacy + inbox、editing target、trigger include/exclude/triggers、statuses、ExcludeStatuses 保留 NULL、openedByTopicId 与 openedByAgentIds（nil / 空 / 列表 / 窄化 agent）、notChannelTopic |
+| `store/TestTopicStoreQueryStatusSortAndPagination` | status 排序优先级（含 favorite 优先、NULL/未知 rank=5）、分页 total/offset/越界、负分页/未知 sort 错误 |
+| `store/TestTopicStoreQueryWorkspaceScopeAndOnlyMine` | workspace 查询可见性（public/own private）、OnlyMine、visitor opt-in、personal/ws2/trashed/channel 排除 |
+| `store/TestTopicStoreDeleteBatchDeleteAndCascade` | 跨用户/visitor/trashed 不删、硬删、幂等重复删、messages/threads 级联、BatchDelete、DeleteAll 仅本人 live |
+| `store/TestTopicStoreWorkspaceDeleteAndBatchDeleteScopes` | workspace 删他人 private/跨空间/personal 被拒、队友 public 按基线 ownership 可删、BatchDelete、DeleteAll 仅 mine |
+| `store/TestTopicStoreBatchDeleteByParent` | 按 session/group/agent 硬删、restrictToCreator 与全量、nil session 分支 |
+| `store/TestTopicStoreSoftDeleteRestoreFindTrashedAndPurge` | 软删只匹配 live、已 trashed 不重 stamp、子表保留、FindTrashedByIDs、Restore 清两列、live 不动、Purge 仅删 trashed 并级联、空输入 |
+| `store/TestTopicStoreBulkSoftDeleteRestrictAndVisibility` | workspace restrictToCreator、ownership 软删范围、SoftDeleteAll mine、restore 的 trashScope/visibility、SoftDeleteBySession/Group、跨用户 purge |
+| `store/TestTopicStoreReferenceValidationAndErrorMapping` | 跨用户/跨空间/他人 private session、agent、group 拒绝；项目 FK 23503；非法 uuid 22P02；非法 enum；client_id/user 唯一冲突与 `topics_pkey` 唯一冲突；SQL/值不泄漏；typed Error 字段 |
+| `store/TestTopicStoreNilDatabaseAllMethods`、`TestTopicStoreCanceledContext`、`TestTopicStoreEmptyInputsDoNotQuery` | nil db 与 nil receiver 全部方法 ErrNilDB；取消上下文传播；关闭连接池上空输入不查询 |
+
+门禁命令（交付前全部通过；详见提交报告）：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/conversation/...
+go vet ./internal/domain/conversation/...
+golangci-lint run ./internal/domain/conversation/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

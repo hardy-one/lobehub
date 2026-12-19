@@ -2,8 +2,515 @@ syntax = "proto3";
 
 package lobehub.v1.conversation;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1";
 
-// ConversationService is the top-level ConnectRPC contract for the conversation bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service ConversationService {}
+// ConversationService is the top-level ConnectRPC contract for the
+// conversation bounded context. This revision exposes the Topic surface backed
+// by the native conversation TopicStore (public.topics); Message, Thread,
+// TopicShare and other conversation resources are added by later tasks.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
+service ConversationService {
+  // Returns one visible live topic by id (baseline topic.getTopicDetail /
+  // TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+  // NotFound.
+  rpc GetTopicDetail(GetTopicDetailRequest) returns (GetTopicDetailResponse);
+
+  // Lists topics visible in caller scope through the baseline TopicModel.query
+  // filters, ordering and pagination (baseline topic.getTopics).
+  rpc GetTopics(GetTopicsRequest) returns (GetTopicsResponse);
+
+  // Returns the visible live topics among ids, preserving first-seen input
+  // order and deduplicating ids (TopicStore.FindByIDs native extension).
+  rpc GetTopicsByIds(GetTopicsByIdsRequest) returns (GetTopicsByIdsResponse);
+
+  // Creates one topic in caller scope (baseline topic.createTopic /
+  // TopicModel.create). Session, agent and group references must exist in
+  // caller scope.
+  rpc CreateTopic(CreateTopicRequest) returns (CreateTopicResponse);
+
+  // Creates several topics atomically in input order (TopicStore.BatchCreate;
+  // baseline topic.batchCreateTopics).
+  rpc BatchCreateTopics(BatchCreateTopicsRequest) returns (BatchCreateTopicsResponse);
+
+  // Applies a partial update to one visible live topic (baseline
+  // topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+  // nullable patch fields support explicit SQL NULL clearing.
+  rpc UpdateTopic(UpdateTopicRequest) returns (UpdateTopicResponse);
+
+  // Merges a metadata patch into one visible live topic under a row lock
+  // without advancing updated_at (baseline topic.updateTopicMetadata /
+  // TopicModel.updateMetadata).
+  rpc UpdateTopicMetadata(UpdateTopicMetadataRequest) returns (UpdateTopicMetadataResponse);
+
+  // Clears an unread topic to active (baseline topic.markTopicRead /
+  // TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+  // topic whose status is no longer unread returns cleared=false.
+  rpc MarkTopicRead(MarkTopicReadRequest) returns (MarkTopicReadResponse);
+
+  // Hard-deletes one visible live topic; foreign keys cascade (baseline
+  // TopicModel.delete). Missing, already-deleted or invisible ids return
+  // NotFound.
+  rpc DeleteTopic(DeleteTopicRequest) returns (DeleteTopicResponse);
+
+  // Hard-deletes the visible live topics among ids (baseline
+  // TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+  rpc BatchDeleteTopics(BatchDeleteTopicsRequest) returns (BatchDeleteTopicsResponse);
+
+  // Hard-deletes every live topic created by the caller in caller scope
+  // (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+  rpc DeleteAllTopics(DeleteAllTopicsRequest) returns (DeleteAllTopicsResponse);
+
+  // Hard-deletes live topics attached to a session (nil matches the
+  // NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+  rpc BatchDeleteTopicsBySessionId(BatchDeleteTopicsBySessionIdRequest) returns (BatchDeleteTopicsBySessionIdResponse);
+
+  // Hard-deletes live topics attached to a group (baseline
+  // TopicModel.batchDeleteByGroupId).
+  rpc BatchDeleteTopicsByGroupId(BatchDeleteTopicsByGroupIdRequest) returns (BatchDeleteTopicsByGroupIdResponse);
+
+  // Hard-deletes live topics attached to an agent (baseline
+  // TopicModel.batchDeleteByAgentId).
+  rpc BatchDeleteTopicsByAgentId(BatchDeleteTopicsByAgentIdRequest) returns (BatchDeleteTopicsByAgentIdResponse);
+
+  // Soft-deletes (moves to the recycle bin) the visible live topics among ids
+  // and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+  // recycle-bin semantics via TopicModel.softDelete).
+  rpc SoftDeleteTopics(SoftDeleteTopicsRequest) returns (SoftDeleteTopicsResponse);
+
+  // Soft-deletes every live topic created by the caller in caller scope
+  // (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+  rpc SoftDeleteAllTopics(SoftDeleteAllTopicsRequest) returns (SoftDeleteAllTopicsResponse);
+
+  // Soft-deletes live topics attached to a session (baseline
+  // topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+  rpc SoftDeleteTopicsBySessionId(SoftDeleteTopicsBySessionIdRequest) returns (SoftDeleteTopicsBySessionIdResponse);
+
+  // Soft-deletes live topics attached to a group (baseline
+  // topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+  rpc SoftDeleteTopicsByGroupId(SoftDeleteTopicsByGroupIdRequest) returns (SoftDeleteTopicsByGroupIdResponse);
+
+  // Restores trashed topics in caller scope (baseline TopicModel.restore /
+  // recycle-bin restore). Only rows with is_deleted = true are touched.
+  rpc RestoreTopics(RestoreTopicsRequest) returns (RestoreTopicsResponse);
+
+  // Returns trashed topics in caller scope by id, preserving input order and
+  // deduplicating ids (TopicStore.FindTrashedByIDs).
+  rpc ListTrashedTopics(ListTrashedTopicsRequest) returns (ListTrashedTopicsResponse);
+
+  // Permanently deletes trashed topics in caller scope and returns removed ids
+  // (baseline TopicModel.purge). Live rows are never touched.
+  rpc PurgeTopics(PurgeTopicsRequest) returns (PurgeTopicsResponse);
+}
+
+// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
+enum TopicStatus {
+  TOPIC_STATUS_UNSPECIFIED = 0;
+  TOPIC_STATUS_ACTIVE = 1;
+  TOPIC_STATUS_RUNNING = 2;
+  TOPIC_STATUS_WAITING_FOR_HUMAN = 3;
+  TOPIC_STATUS_SCHEDULED = 4;
+  TOPIC_STATUS_FAILED = 5;
+  TOPIC_STATUS_COMPLETED = 6;
+  TOPIC_STATUS_ARCHIVED = 7;
+  TOPIC_STATUS_UNREAD = 8;
+}
+
+// TopicVisibility mirrors TOPIC_VISIBILITIES in the baseline schema
+// (`private` | `public`). OWNER is a read-only legacy database value accepted
+// when mapping stored rows and rejected on create/update.
+enum TopicVisibility {
+  TOPIC_VISIBILITY_UNSPECIFIED = 0;
+  TOPIC_VISIBILITY_PRIVATE = 1;
+  TOPIC_VISIBILITY_PUBLIC = 2;
+  TOPIC_VISIBILITY_OWNER = 3;
+}
+
+// TopicQuerySortBy mirrors TopicQuerySortBy in the baseline types
+// (`updatedAt` | `status`). UNSPECIFIED defaults to updatedAt.
+enum TopicQuerySortBy {
+  TOPIC_QUERY_SORT_BY_UNSPECIFIED = 0;
+  TOPIC_QUERY_SORT_BY_UPDATED_AT = 1;
+  TOPIC_QUERY_SORT_BY_STATUS = 2;
+}
+
+// TopicBulkScope mirrors the baseline topic bulk-delete scope
+// (`own` | `workspace`, default own): OWN/UNSPECIFIED restrict the sweep to
+// rows created by the caller, WORKSPACE widens it to all rows visible in
+// caller scope. The workspace owner role check belongs to the upper layer and
+// is not enforced here yet (see the API README).
+enum TopicBulkScope {
+  TOPIC_BULK_SCOPE_UNSPECIFIED = 0;
+  TOPIC_BULK_SCOPE_OWN = 1;
+  TOPIC_BULK_SCOPE_WORKSPACE = 2;
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+message NullableString {
+  optional string value = 1;
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+message NullableBool {
+  optional bool value = 1;
+}
+
+// NullableInt64 is the tri-state 64-bit integer counterpart.
+message NullableInt64 {
+  optional int64 value = 1;
+}
+
+// NullableDouble is the tri-state floating point counterpart.
+message NullableDouble {
+  optional double value = 1;
+}
+
+// NullableTimestamp is the tri-state timestamp counterpart.
+message NullableTimestamp {
+  google.protobuf.Timestamp value = 1;
+}
+
+// NullableStruct is the tri-state JSON object counterpart.
+message NullableStruct {
+  google.protobuf.Struct value = 1;
+}
+
+// NullableValue is the tri-state arbitrary JSON value counterpart.
+message NullableValue {
+  google.protobuf.Value value = 1;
+}
+
+// NullableTopicStatus is the tri-state TopicStatus counterpart.
+message NullableTopicStatus {
+  optional TopicStatus value = 1;
+}
+
+// NullableTopicVisibility is the tri-state TopicVisibility counterpart.
+message NullableTopicVisibility {
+  optional TopicVisibility value = 1;
+}
+
+// TopicStringList preserves the distinction between an absent filter list and
+// a present empty list, matching TopicStore.Query's openedByAgentIds contract.
+message TopicStringList {
+  repeated string values = 1;
+}
+
+// Topic mirrors one public.topics row returned by TopicStore. Nullable columns
+// use proto3 optional so SQL NULL stays distinct from zero values; JSONB
+// metadata/cost/usage objects decode into Struct (unset means SQL NULL or a
+// non-object value) and editor_data decodes into Value.
+message Topic {
+  string id = 1;
+  optional string session_id = 2;
+  string user_id = 3;
+  optional bool favorite = 4;
+  optional string title = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  optional string client_id = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  optional string history_summary = 10;
+  google.protobuf.Struct metadata = 11;
+  optional string group_id = 12;
+  optional string content = 13;
+  google.protobuf.Value editor_data = 14;
+  optional string agent_id = 15;
+  optional string trigger = 16;
+  optional string mode = 17;
+  optional string description = 18;
+  optional TopicStatus status = 19;
+  google.protobuf.Timestamp completed_at = 20;
+  optional double total_cost = 21;
+  optional int64 total_input_tokens = 22;
+  optional int64 total_output_tokens = 23;
+  optional int64 total_tokens = 24;
+  google.protobuf.Struct cost = 25;
+  google.protobuf.Struct usage = 26;
+  optional string model = 27;
+  optional string provider = 28;
+  optional string sender_id = 29;
+  optional string workspace_id = 30;
+  google.protobuf.Timestamp deleted_at = 31;
+  optional bool is_deleted = 32;
+  optional string project_id = 33;
+  optional string project_working_directory_id = 34;
+  optional TopicVisibility visibility = 35;
+}
+
+// TopicCreateInput is the writable payload for CreateTopic / BatchCreateTopics.
+// Ownership columns, timestamps and the soft-delete pair are owned by the store.
+message TopicCreateInput {
+  // Optional explicit id; empty generates tpc_<12>.
+  optional string id = 1;
+  // Required title (z.string() in the baseline createTopic input).
+  string title = 2;
+  optional bool favorite = 3;
+  optional string session_id = 4;
+  optional string content = 5;
+  google.protobuf.Value editor_data = 6;
+  optional string agent_id = 7;
+  optional string group_id = 8;
+  optional string project_id = 9;
+  optional string project_working_directory_id = 10;
+  optional string client_id = 11;
+  optional string description = 12;
+  optional string history_summary = 13;
+  google.protobuf.Struct metadata = 14;
+  optional string trigger = 15;
+  optional string mode = 16;
+  optional TopicStatus status = 17;
+  google.protobuf.Timestamp completed_at = 18;
+  optional double total_cost = 19;
+  optional int64 total_input_tokens = 20;
+  optional int64 total_output_tokens = 21;
+  optional int64 total_tokens = 22;
+  google.protobuf.Struct cost = 23;
+  google.protobuf.Struct usage = 24;
+  optional string model = 25;
+  optional string provider = 26;
+  // Workspace visibility; unset leaves SQL NULL (follows owning agent/group).
+  optional TopicVisibility visibility = 27;
+}
+
+// TopicUpdateValue is the partial update payload for UpdateTopic. Every field
+// is tri-state (absent = unchanged, present without value = clear to NULL).
+message TopicUpdateValue {
+  NullableString title = 1;
+  NullableBool favorite = 2;
+  NullableString session_id = 3;
+  NullableString content = 4;
+  NullableValue editor_data = 5;
+  NullableString agent_id = 6;
+  NullableString group_id = 7;
+  NullableString project_id = 8;
+  NullableString project_working_directory_id = 9;
+  NullableString client_id = 10;
+  NullableString description = 11;
+  NullableString history_summary = 12;
+  NullableStruct metadata = 13;
+  NullableString trigger = 14;
+  NullableString mode = 15;
+  NullableTopicStatus status = 16;
+  NullableTimestamp completed_at = 17;
+  NullableDouble total_cost = 18;
+  NullableInt64 total_input_tokens = 19;
+  NullableInt64 total_output_tokens = 20;
+  NullableInt64 total_tokens = 21;
+  NullableStruct cost = 22;
+  NullableStruct usage = 23;
+  NullableString model = 24;
+  NullableString provider = 25;
+  NullableTopicVisibility visibility = 26;
+}
+
+message GetTopicDetailRequest {
+  // Topic id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message GetTopicDetailResponse {
+  Topic topic = 1;
+}
+
+message GetTopicsByIdsRequest {
+  repeated string ids = 1;
+}
+
+message GetTopicsByIdsResponse {
+  // Visible live rows in first-seen input order; missing ids are omitted.
+  repeated Topic topics = 1;
+}
+
+message GetTopicsRequest {
+  optional string opened_by_topic_id = 1;
+  // Presence selects the child-agent filter; a present empty list keeps only
+  // rows whose agent_id IS NULL (TopicStore Query semantics).
+  TopicStringList opened_by_agent_ids = 2;
+  optional string agent_id = 3;
+  optional string group_id = 4;
+  optional string container_id = 5;
+  optional string editing_agent_id = 6;
+  optional string editing_group_id = 7;
+  bool is_inbox = 8;
+  optional string legacy_session_id = 9;
+  bool only_mine = 10;
+  optional bool favorite = 11;
+  repeated TopicStatus statuses = 12;
+  repeated TopicStatus exclude_statuses = 13;
+  repeated string triggers = 14;
+  repeated string include_triggers = 15;
+  repeated string exclude_triggers = 16;
+  optional TopicQuerySortBy sort_by = 17;
+  // Zero-based page index (default 0).
+  optional int32 current = 18;
+  // Page size (default 9999; baseline API cap 100 is enforced by the handler).
+  optional int32 page_size = 19;
+}
+
+message GetTopicsResponse {
+  repeated Topic items = 1;
+  int64 total = 2;
+}
+
+message CreateTopicRequest {
+  TopicCreateInput input = 1;
+}
+
+message CreateTopicResponse {
+  Topic topic = 1;
+}
+
+message BatchCreateTopicsRequest {
+  repeated TopicCreateInput inputs = 1;
+}
+
+message BatchCreateTopicsResponse {
+  repeated Topic topics = 1;
+}
+
+message UpdateTopicRequest {
+  string id = 1;
+  // Absent behaves as an empty patch and still advances updated_at, matching
+  // TopicModel.update / TopicStore.Update.
+  TopicUpdateValue value = 2;
+}
+
+message UpdateTopicResponse {
+  Topic topic = 1;
+}
+
+message UpdateTopicMetadataRequest {
+  string id = 1;
+  // Merge patch object; required.
+  google.protobuf.Struct metadata = 2;
+}
+
+message UpdateTopicMetadataResponse {
+  Topic topic = 1;
+}
+
+message MarkTopicReadRequest {
+  string id = 1;
+}
+
+message MarkTopicReadResponse {
+  // True when the topic was unread and is now active.
+  bool cleared = 1;
+  // Updated row when cleared; unset otherwise.
+  Topic topic = 2;
+}
+
+message DeleteTopicRequest {
+  string id = 1;
+}
+
+message DeleteTopicResponse {
+  // SQL affected row count (always 1 for a successful call).
+  int64 deleted = 1;
+}
+
+message BatchDeleteTopicsRequest {
+  repeated string ids = 1;
+}
+
+message BatchDeleteTopicsResponse {
+  int64 deleted = 1;
+}
+
+message DeleteAllTopicsRequest {}
+
+message DeleteAllTopicsResponse {
+  int64 deleted = 1;
+}
+
+message BatchDeleteTopicsBySessionIdRequest {
+  optional string session_id = 1;
+  TopicBulkScope scope = 2;
+}
+
+message BatchDeleteTopicsBySessionIdResponse {
+  int64 deleted = 1;
+}
+
+message BatchDeleteTopicsByGroupIdRequest {
+  optional string group_id = 1;
+  TopicBulkScope scope = 2;
+}
+
+message BatchDeleteTopicsByGroupIdResponse {
+  int64 deleted = 1;
+}
+
+message BatchDeleteTopicsByAgentIdRequest {
+  string agent_id = 1;
+  TopicBulkScope scope = 2;
+}
+
+message BatchDeleteTopicsByAgentIdResponse {
+  int64 deleted = 1;
+}
+
+message SoftDeleteTopicsRequest {
+  repeated string ids = 1;
+  TopicBulkScope scope = 2;
+}
+
+message SoftDeleteTopicsResponse {
+  repeated Topic topics = 1;
+}
+
+message SoftDeleteAllTopicsRequest {}
+
+message SoftDeleteAllTopicsResponse {
+  repeated Topic topics = 1;
+}
+
+message SoftDeleteTopicsBySessionIdRequest {
+  optional string session_id = 1;
+  TopicBulkScope scope = 2;
+}
+
+message SoftDeleteTopicsBySessionIdResponse {
+  repeated Topic topics = 1;
+}
+
+message SoftDeleteTopicsByGroupIdRequest {
+  optional string group_id = 1;
+  TopicBulkScope scope = 2;
+}
+
+message SoftDeleteTopicsByGroupIdResponse {
+  repeated Topic topics = 1;
+}
+
+message RestoreTopicsRequest {
+  repeated string ids = 1;
+}
+
+message RestoreTopicsResponse {
+  repeated Topic topics = 1;
+}
+
+message ListTrashedTopicsRequest {
+  repeated string ids = 1;
+}
+
+message ListTrashedTopicsResponse {
+  repeated Topic topics = 1;
+}
+
+message PurgeTopicsRequest {
+  repeated string ids = 1;
+}
+
+message PurgeTopicsResponse {
+  repeated string removed_ids = 1;
+}

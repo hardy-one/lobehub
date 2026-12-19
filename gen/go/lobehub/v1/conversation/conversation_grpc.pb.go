@@ -7,7 +7,10 @@
 package conversationv1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,113 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	ConversationService_GetTopicDetail_FullMethodName               = "/lobehub.v1.conversation.ConversationService/GetTopicDetail"
+	ConversationService_GetTopics_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/GetTopics"
+	ConversationService_GetTopicsByIds_FullMethodName               = "/lobehub.v1.conversation.ConversationService/GetTopicsByIds"
+	ConversationService_CreateTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/CreateTopic"
+	ConversationService_BatchCreateTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/BatchCreateTopics"
+	ConversationService_UpdateTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/UpdateTopic"
+	ConversationService_UpdateTopicMetadata_FullMethodName          = "/lobehub.v1.conversation.ConversationService/UpdateTopicMetadata"
+	ConversationService_MarkTopicRead_FullMethodName                = "/lobehub.v1.conversation.ConversationService/MarkTopicRead"
+	ConversationService_DeleteTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/DeleteTopic"
+	ConversationService_BatchDeleteTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopics"
+	ConversationService_DeleteAllTopics_FullMethodName              = "/lobehub.v1.conversation.ConversationService/DeleteAllTopics"
+	ConversationService_BatchDeleteTopicsBySessionId_FullMethodName = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsBySessionId"
+	ConversationService_BatchDeleteTopicsByGroupId_FullMethodName   = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsByGroupId"
+	ConversationService_BatchDeleteTopicsByAgentId_FullMethodName   = "/lobehub.v1.conversation.ConversationService/BatchDeleteTopicsByAgentId"
+	ConversationService_SoftDeleteTopics_FullMethodName             = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopics"
+	ConversationService_SoftDeleteAllTopics_FullMethodName          = "/lobehub.v1.conversation.ConversationService/SoftDeleteAllTopics"
+	ConversationService_SoftDeleteTopicsBySessionId_FullMethodName  = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopicsBySessionId"
+	ConversationService_SoftDeleteTopicsByGroupId_FullMethodName    = "/lobehub.v1.conversation.ConversationService/SoftDeleteTopicsByGroupId"
+	ConversationService_RestoreTopics_FullMethodName                = "/lobehub.v1.conversation.ConversationService/RestoreTopics"
+	ConversationService_ListTrashedTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/ListTrashedTopics"
+	ConversationService_PurgeTopics_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+)
+
 // ConversationServiceClient is the client API for ConversationService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// ConversationService is the top-level ConnectRPC contract for the conversation bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// ConversationService is the top-level ConnectRPC contract for the
+// conversation bounded context. This revision exposes the Topic surface backed
+// by the native conversation TopicStore (public.topics); Message, Thread,
+// TopicShare and other conversation resources are added by later tasks.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
 type ConversationServiceClient interface {
+	// Returns one visible live topic by id (baseline topic.getTopicDetail /
+	// TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetTopicDetail(ctx context.Context, in *GetTopicDetailRequest, opts ...grpc.CallOption) (*GetTopicDetailResponse, error)
+	// Lists topics visible in caller scope through the baseline TopicModel.query
+	// filters, ordering and pagination (baseline topic.getTopics).
+	GetTopics(ctx context.Context, in *GetTopicsRequest, opts ...grpc.CallOption) (*GetTopicsResponse, error)
+	// Returns the visible live topics among ids, preserving first-seen input
+	// order and deduplicating ids (TopicStore.FindByIDs native extension).
+	GetTopicsByIds(ctx context.Context, in *GetTopicsByIdsRequest, opts ...grpc.CallOption) (*GetTopicsByIdsResponse, error)
+	// Creates one topic in caller scope (baseline topic.createTopic /
+	// TopicModel.create). Session, agent and group references must exist in
+	// caller scope.
+	CreateTopic(ctx context.Context, in *CreateTopicRequest, opts ...grpc.CallOption) (*CreateTopicResponse, error)
+	// Creates several topics atomically in input order (TopicStore.BatchCreate;
+	// baseline topic.batchCreateTopics).
+	BatchCreateTopics(ctx context.Context, in *BatchCreateTopicsRequest, opts ...grpc.CallOption) (*BatchCreateTopicsResponse, error)
+	// Applies a partial update to one visible live topic (baseline
+	// topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+	// nullable patch fields support explicit SQL NULL clearing.
+	UpdateTopic(ctx context.Context, in *UpdateTopicRequest, opts ...grpc.CallOption) (*UpdateTopicResponse, error)
+	// Merges a metadata patch into one visible live topic under a row lock
+	// without advancing updated_at (baseline topic.updateTopicMetadata /
+	// TopicModel.updateMetadata).
+	UpdateTopicMetadata(ctx context.Context, in *UpdateTopicMetadataRequest, opts ...grpc.CallOption) (*UpdateTopicMetadataResponse, error)
+	// Clears an unread topic to active (baseline topic.markTopicRead /
+	// TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+	// topic whose status is no longer unread returns cleared=false.
+	MarkTopicRead(ctx context.Context, in *MarkTopicReadRequest, opts ...grpc.CallOption) (*MarkTopicReadResponse, error)
+	// Hard-deletes one visible live topic; foreign keys cascade (baseline
+	// TopicModel.delete). Missing, already-deleted or invisible ids return
+	// NotFound.
+	DeleteTopic(ctx context.Context, in *DeleteTopicRequest, opts ...grpc.CallOption) (*DeleteTopicResponse, error)
+	// Hard-deletes the visible live topics among ids (baseline
+	// TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+	BatchDeleteTopics(ctx context.Context, in *BatchDeleteTopicsRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsResponse, error)
+	// Hard-deletes every live topic created by the caller in caller scope
+	// (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+	DeleteAllTopics(ctx context.Context, in *DeleteAllTopicsRequest, opts ...grpc.CallOption) (*DeleteAllTopicsResponse, error)
+	// Hard-deletes live topics attached to a session (nil matches the
+	// NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+	BatchDeleteTopicsBySessionId(ctx context.Context, in *BatchDeleteTopicsBySessionIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsBySessionIdResponse, error)
+	// Hard-deletes live topics attached to a group (baseline
+	// TopicModel.batchDeleteByGroupId).
+	BatchDeleteTopicsByGroupId(ctx context.Context, in *BatchDeleteTopicsByGroupIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsByGroupIdResponse, error)
+	// Hard-deletes live topics attached to an agent (baseline
+	// TopicModel.batchDeleteByAgentId).
+	BatchDeleteTopicsByAgentId(ctx context.Context, in *BatchDeleteTopicsByAgentIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsByAgentIdResponse, error)
+	// Soft-deletes (moves to the recycle bin) the visible live topics among ids
+	// and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+	// recycle-bin semantics via TopicModel.softDelete).
+	SoftDeleteTopics(ctx context.Context, in *SoftDeleteTopicsRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsResponse, error)
+	// Soft-deletes every live topic created by the caller in caller scope
+	// (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+	SoftDeleteAllTopics(ctx context.Context, in *SoftDeleteAllTopicsRequest, opts ...grpc.CallOption) (*SoftDeleteAllTopicsResponse, error)
+	// Soft-deletes live topics attached to a session (baseline
+	// topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+	SoftDeleteTopicsBySessionId(ctx context.Context, in *SoftDeleteTopicsBySessionIdRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsBySessionIdResponse, error)
+	// Soft-deletes live topics attached to a group (baseline
+	// topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+	SoftDeleteTopicsByGroupId(ctx context.Context, in *SoftDeleteTopicsByGroupIdRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsByGroupIdResponse, error)
+	// Restores trashed topics in caller scope (baseline TopicModel.restore /
+	// recycle-bin restore). Only rows with is_deleted = true are touched.
+	RestoreTopics(ctx context.Context, in *RestoreTopicsRequest, opts ...grpc.CallOption) (*RestoreTopicsResponse, error)
+	// Returns trashed topics in caller scope by id, preserving input order and
+	// deduplicating ids (TopicStore.FindTrashedByIDs).
+	ListTrashedTopics(ctx context.Context, in *ListTrashedTopicsRequest, opts ...grpc.CallOption) (*ListTrashedTopicsResponse, error)
+	// Permanently deletes trashed topics in caller scope and returns removed ids
+	// (baseline TopicModel.purge). Live rows are never touched.
+	PurgeTopics(ctx context.Context, in *PurgeTopicsRequest, opts ...grpc.CallOption) (*PurgeTopicsResponse, error)
 }
 
 type conversationServiceClient struct {
@@ -32,13 +135,299 @@ func NewConversationServiceClient(cc grpc.ClientConnInterface) ConversationServi
 	return &conversationServiceClient{cc}
 }
 
+func (c *conversationServiceClient) GetTopicDetail(ctx context.Context, in *GetTopicDetailRequest, opts ...grpc.CallOption) (*GetTopicDetailResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicDetailResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicDetail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopics(ctx context.Context, in *GetTopicsRequest, opts ...grpc.CallOption) (*GetTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicsByIds(ctx context.Context, in *GetTopicsByIdsRequest, opts ...grpc.CallOption) (*GetTopicsByIdsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicsByIdsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicsByIds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateTopic(ctx context.Context, in *CreateTopicRequest, opts ...grpc.CallOption) (*CreateTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchCreateTopics(ctx context.Context, in *BatchCreateTopicsRequest, opts ...grpc.CallOption) (*BatchCreateTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchCreateTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchCreateTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTopic(ctx context.Context, in *UpdateTopicRequest, opts ...grpc.CallOption) (*UpdateTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTopicMetadata(ctx context.Context, in *UpdateTopicMetadataRequest, opts ...grpc.CallOption) (*UpdateTopicMetadataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTopicMetadataResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTopicMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) MarkTopicRead(ctx context.Context, in *MarkTopicReadRequest, opts ...grpc.CallOption) (*MarkTopicReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkTopicReadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_MarkTopicRead_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteTopic(ctx context.Context, in *DeleteTopicRequest, opts ...grpc.CallOption) (*DeleteTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchDeleteTopics(ctx context.Context, in *BatchDeleteTopicsRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchDeleteTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteAllTopics(ctx context.Context, in *DeleteAllTopicsRequest, opts ...grpc.CallOption) (*DeleteAllTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteAllTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchDeleteTopicsBySessionId(ctx context.Context, in *BatchDeleteTopicsBySessionIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsBySessionIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteTopicsBySessionIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchDeleteTopicsBySessionId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchDeleteTopicsByGroupId(ctx context.Context, in *BatchDeleteTopicsByGroupIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsByGroupIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteTopicsByGroupIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchDeleteTopicsByGroupId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchDeleteTopicsByAgentId(ctx context.Context, in *BatchDeleteTopicsByAgentIdRequest, opts ...grpc.CallOption) (*BatchDeleteTopicsByAgentIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteTopicsByAgentIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchDeleteTopicsByAgentId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SoftDeleteTopics(ctx context.Context, in *SoftDeleteTopicsRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftDeleteTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SoftDeleteTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SoftDeleteAllTopics(ctx context.Context, in *SoftDeleteAllTopicsRequest, opts ...grpc.CallOption) (*SoftDeleteAllTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftDeleteAllTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SoftDeleteAllTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SoftDeleteTopicsBySessionId(ctx context.Context, in *SoftDeleteTopicsBySessionIdRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsBySessionIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftDeleteTopicsBySessionIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SoftDeleteTopicsBySessionId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SoftDeleteTopicsByGroupId(ctx context.Context, in *SoftDeleteTopicsByGroupIdRequest, opts ...grpc.CallOption) (*SoftDeleteTopicsByGroupIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftDeleteTopicsByGroupIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SoftDeleteTopicsByGroupId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RestoreTopics(ctx context.Context, in *RestoreTopicsRequest, opts ...grpc.CallOption) (*RestoreTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RestoreTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListTrashedTopics(ctx context.Context, in *ListTrashedTopicsRequest, opts ...grpc.CallOption) (*ListTrashedTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTrashedTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListTrashedTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) PurgeTopics(ctx context.Context, in *PurgeTopicsRequest, opts ...grpc.CallOption) (*PurgeTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_PurgeTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConversationServiceServer is the server API for ConversationService service.
 // All implementations must embed UnimplementedConversationServiceServer
 // for forward compatibility.
 //
-// ConversationService is the top-level ConnectRPC contract for the conversation bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// ConversationService is the top-level ConnectRPC contract for the
+// conversation bounded context. This revision exposes the Topic surface backed
+// by the native conversation TopicStore (public.topics); Message, Thread,
+// TopicShare and other conversation resources are added by later tasks.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
 type ConversationServiceServer interface {
+	// Returns one visible live topic by id (baseline topic.getTopicDetail /
+	// TopicModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetTopicDetail(context.Context, *GetTopicDetailRequest) (*GetTopicDetailResponse, error)
+	// Lists topics visible in caller scope through the baseline TopicModel.query
+	// filters, ordering and pagination (baseline topic.getTopics).
+	GetTopics(context.Context, *GetTopicsRequest) (*GetTopicsResponse, error)
+	// Returns the visible live topics among ids, preserving first-seen input
+	// order and deduplicating ids (TopicStore.FindByIDs native extension).
+	GetTopicsByIds(context.Context, *GetTopicsByIdsRequest) (*GetTopicsByIdsResponse, error)
+	// Creates one topic in caller scope (baseline topic.createTopic /
+	// TopicModel.create). Session, agent and group references must exist in
+	// caller scope.
+	CreateTopic(context.Context, *CreateTopicRequest) (*CreateTopicResponse, error)
+	// Creates several topics atomically in input order (TopicStore.BatchCreate;
+	// baseline topic.batchCreateTopics).
+	BatchCreateTopics(context.Context, *BatchCreateTopicsRequest) (*BatchCreateTopicsResponse, error)
+	// Applies a partial update to one visible live topic (baseline
+	// topic.updateTopic / TopicModel.update). Omitted fields stay unchanged;
+	// nullable patch fields support explicit SQL NULL clearing.
+	UpdateTopic(context.Context, *UpdateTopicRequest) (*UpdateTopicResponse, error)
+	// Merges a metadata patch into one visible live topic under a row lock
+	// without advancing updated_at (baseline topic.updateTopicMetadata /
+	// TopicModel.updateMetadata).
+	UpdateTopicMetadata(context.Context, *UpdateTopicMetadataRequest) (*UpdateTopicMetadataResponse, error)
+	// Clears an unread topic to active (baseline topic.markTopicRead /
+	// TopicModel.markRead). Missing or invisible ids return NotFound; a visible
+	// topic whose status is no longer unread returns cleared=false.
+	MarkTopicRead(context.Context, *MarkTopicReadRequest) (*MarkTopicReadResponse, error)
+	// Hard-deletes one visible live topic; foreign keys cascade (baseline
+	// TopicModel.delete). Missing, already-deleted or invisible ids return
+	// NotFound.
+	DeleteTopic(context.Context, *DeleteTopicRequest) (*DeleteTopicResponse, error)
+	// Hard-deletes the visible live topics among ids (baseline
+	// TopicModel.batchDelete). Out-of-scope or missing ids are skipped.
+	BatchDeleteTopics(context.Context, *BatchDeleteTopicsRequest) (*BatchDeleteTopicsResponse, error)
+	// Hard-deletes every live topic created by the caller in caller scope
+	// (baseline TopicModel.deleteAll / topic.removeAllTopics model path).
+	DeleteAllTopics(context.Context, *DeleteAllTopicsRequest) (*DeleteAllTopicsResponse, error)
+	// Hard-deletes live topics attached to a session (nil matches the
+	// NULL-session rows; baseline TopicModel.batchDeleteBySessionId).
+	BatchDeleteTopicsBySessionId(context.Context, *BatchDeleteTopicsBySessionIdRequest) (*BatchDeleteTopicsBySessionIdResponse, error)
+	// Hard-deletes live topics attached to a group (baseline
+	// TopicModel.batchDeleteByGroupId).
+	BatchDeleteTopicsByGroupId(context.Context, *BatchDeleteTopicsByGroupIdRequest) (*BatchDeleteTopicsByGroupIdResponse, error)
+	// Hard-deletes live topics attached to an agent (baseline
+	// TopicModel.batchDeleteByAgentId).
+	BatchDeleteTopicsByAgentId(context.Context, *BatchDeleteTopicsByAgentIdRequest) (*BatchDeleteTopicsByAgentIdResponse, error)
+	// Soft-deletes (moves to the recycle bin) the visible live topics among ids
+	// and returns the stamped rows (baseline topic.removeTopic / topic.batchDelete
+	// recycle-bin semantics via TopicModel.softDelete).
+	SoftDeleteTopics(context.Context, *SoftDeleteTopicsRequest) (*SoftDeleteTopicsResponse, error)
+	// Soft-deletes every live topic created by the caller in caller scope
+	// (baseline topic.removeAllTopics / TopicModel.softDeleteAll).
+	SoftDeleteAllTopics(context.Context, *SoftDeleteAllTopicsRequest) (*SoftDeleteAllTopicsResponse, error)
+	// Soft-deletes live topics attached to a session (baseline
+	// topic.batchDeleteBySessionId / TopicModel.softDeleteBySessionId).
+	SoftDeleteTopicsBySessionId(context.Context, *SoftDeleteTopicsBySessionIdRequest) (*SoftDeleteTopicsBySessionIdResponse, error)
+	// Soft-deletes live topics attached to a group (baseline
+	// topic.batchDeleteByGroupId / TopicModel.softDeleteByGroupId).
+	SoftDeleteTopicsByGroupId(context.Context, *SoftDeleteTopicsByGroupIdRequest) (*SoftDeleteTopicsByGroupIdResponse, error)
+	// Restores trashed topics in caller scope (baseline TopicModel.restore /
+	// recycle-bin restore). Only rows with is_deleted = true are touched.
+	RestoreTopics(context.Context, *RestoreTopicsRequest) (*RestoreTopicsResponse, error)
+	// Returns trashed topics in caller scope by id, preserving input order and
+	// deduplicating ids (TopicStore.FindTrashedByIDs).
+	ListTrashedTopics(context.Context, *ListTrashedTopicsRequest) (*ListTrashedTopicsResponse, error)
+	// Permanently deletes trashed topics in caller scope and returns removed ids
+	// (baseline TopicModel.purge). Live rows are never touched.
+	PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error)
 	mustEmbedUnimplementedConversationServiceServer()
 }
 
@@ -49,6 +438,69 @@ type ConversationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedConversationServiceServer struct{}
 
+func (UnimplementedConversationServiceServer) GetTopicDetail(context.Context, *GetTopicDetailRequest) (*GetTopicDetailResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicDetail not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopics(context.Context, *GetTopicsRequest) (*GetTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicsByIds(context.Context, *GetTopicsByIdsRequest) (*GetTopicsByIdsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicsByIds not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateTopic(context.Context, *CreateTopicRequest) (*CreateTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchCreateTopics(context.Context, *BatchCreateTopicsRequest) (*BatchCreateTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchCreateTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTopic(context.Context, *UpdateTopicRequest) (*UpdateTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTopicMetadata(context.Context, *UpdateTopicMetadataRequest) (*UpdateTopicMetadataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTopicMetadata not implemented")
+}
+func (UnimplementedConversationServiceServer) MarkTopicRead(context.Context, *MarkTopicReadRequest) (*MarkTopicReadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkTopicRead not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteTopic(context.Context, *DeleteTopicRequest) (*DeleteTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchDeleteTopics(context.Context, *BatchDeleteTopicsRequest) (*BatchDeleteTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteAllTopics(context.Context, *DeleteAllTopicsRequest) (*DeleteAllTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchDeleteTopicsBySessionId(context.Context, *BatchDeleteTopicsBySessionIdRequest) (*BatchDeleteTopicsBySessionIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteTopicsBySessionId not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchDeleteTopicsByGroupId(context.Context, *BatchDeleteTopicsByGroupIdRequest) (*BatchDeleteTopicsByGroupIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteTopicsByGroupId not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchDeleteTopicsByAgentId(context.Context, *BatchDeleteTopicsByAgentIdRequest) (*BatchDeleteTopicsByAgentIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteTopicsByAgentId not implemented")
+}
+func (UnimplementedConversationServiceServer) SoftDeleteTopics(context.Context, *SoftDeleteTopicsRequest) (*SoftDeleteTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SoftDeleteTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) SoftDeleteAllTopics(context.Context, *SoftDeleteAllTopicsRequest) (*SoftDeleteAllTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SoftDeleteAllTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) SoftDeleteTopicsBySessionId(context.Context, *SoftDeleteTopicsBySessionIdRequest) (*SoftDeleteTopicsBySessionIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SoftDeleteTopicsBySessionId not implemented")
+}
+func (UnimplementedConversationServiceServer) SoftDeleteTopicsByGroupId(context.Context, *SoftDeleteTopicsByGroupIdRequest) (*SoftDeleteTopicsByGroupIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SoftDeleteTopicsByGroupId not implemented")
+}
+func (UnimplementedConversationServiceServer) RestoreTopics(context.Context, *RestoreTopicsRequest) (*RestoreTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) ListTrashedTopics(context.Context, *ListTrashedTopicsRequest) (*ListTrashedTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTrashedTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeTopics not implemented")
+}
 func (UnimplementedConversationServiceServer) mustEmbedUnimplementedConversationServiceServer() {}
 func (UnimplementedConversationServiceServer) testEmbeddedByValue()                             {}
 
@@ -70,13 +522,476 @@ func RegisterConversationServiceServer(s grpc.ServiceRegistrar, srv Conversation
 	s.RegisterService(&ConversationService_ServiceDesc, srv)
 }
 
+func _ConversationService_GetTopicDetail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicDetailRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicDetail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicDetail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicDetail(ctx, req.(*GetTopicDetailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopics(ctx, req.(*GetTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicsByIds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicsByIdsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicsByIds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicsByIds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicsByIds(ctx, req.(*GetTopicsByIdsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateTopic(ctx, req.(*CreateTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchCreateTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchCreateTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchCreateTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchCreateTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchCreateTopics(ctx, req.(*BatchCreateTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTopic(ctx, req.(*UpdateTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTopicMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTopicMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTopicMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTopicMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTopicMetadata(ctx, req.(*UpdateTopicMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_MarkTopicRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkTopicReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).MarkTopicRead(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_MarkTopicRead_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).MarkTopicRead(ctx, req.(*MarkTopicReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteTopic(ctx, req.(*DeleteTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchDeleteTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchDeleteTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchDeleteTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchDeleteTopics(ctx, req.(*BatchDeleteTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteAllTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteAllTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteAllTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteAllTopics(ctx, req.(*DeleteAllTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchDeleteTopicsBySessionId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteTopicsBySessionIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsBySessionId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchDeleteTopicsBySessionId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsBySessionId(ctx, req.(*BatchDeleteTopicsBySessionIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchDeleteTopicsByGroupId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteTopicsByGroupIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsByGroupId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchDeleteTopicsByGroupId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsByGroupId(ctx, req.(*BatchDeleteTopicsByGroupIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchDeleteTopicsByAgentId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteTopicsByAgentIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsByAgentId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchDeleteTopicsByAgentId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchDeleteTopicsByAgentId(ctx, req.(*BatchDeleteTopicsByAgentIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SoftDeleteTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftDeleteTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SoftDeleteTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SoftDeleteTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SoftDeleteTopics(ctx, req.(*SoftDeleteTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SoftDeleteAllTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftDeleteAllTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SoftDeleteAllTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SoftDeleteAllTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SoftDeleteAllTopics(ctx, req.(*SoftDeleteAllTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SoftDeleteTopicsBySessionId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftDeleteTopicsBySessionIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SoftDeleteTopicsBySessionId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SoftDeleteTopicsBySessionId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SoftDeleteTopicsBySessionId(ctx, req.(*SoftDeleteTopicsBySessionIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SoftDeleteTopicsByGroupId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftDeleteTopicsByGroupIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SoftDeleteTopicsByGroupId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SoftDeleteTopicsByGroupId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SoftDeleteTopicsByGroupId(ctx, req.(*SoftDeleteTopicsByGroupIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RestoreTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RestoreTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RestoreTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RestoreTopics(ctx, req.(*RestoreTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListTrashedTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTrashedTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListTrashedTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListTrashedTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListTrashedTopics(ctx, req.(*ListTrashedTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_PurgeTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).PurgeTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_PurgeTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).PurgeTopics(ctx, req.(*PurgeTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConversationService_ServiceDesc is the grpc.ServiceDesc for ConversationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var ConversationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.conversation.ConversationService",
 	HandlerType: (*ConversationServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/conversation/conversation.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetTopicDetail",
+			Handler:    _ConversationService_GetTopicDetail_Handler,
+		},
+		{
+			MethodName: "GetTopics",
+			Handler:    _ConversationService_GetTopics_Handler,
+		},
+		{
+			MethodName: "GetTopicsByIds",
+			Handler:    _ConversationService_GetTopicsByIds_Handler,
+		},
+		{
+			MethodName: "CreateTopic",
+			Handler:    _ConversationService_CreateTopic_Handler,
+		},
+		{
+			MethodName: "BatchCreateTopics",
+			Handler:    _ConversationService_BatchCreateTopics_Handler,
+		},
+		{
+			MethodName: "UpdateTopic",
+			Handler:    _ConversationService_UpdateTopic_Handler,
+		},
+		{
+			MethodName: "UpdateTopicMetadata",
+			Handler:    _ConversationService_UpdateTopicMetadata_Handler,
+		},
+		{
+			MethodName: "MarkTopicRead",
+			Handler:    _ConversationService_MarkTopicRead_Handler,
+		},
+		{
+			MethodName: "DeleteTopic",
+			Handler:    _ConversationService_DeleteTopic_Handler,
+		},
+		{
+			MethodName: "BatchDeleteTopics",
+			Handler:    _ConversationService_BatchDeleteTopics_Handler,
+		},
+		{
+			MethodName: "DeleteAllTopics",
+			Handler:    _ConversationService_DeleteAllTopics_Handler,
+		},
+		{
+			MethodName: "BatchDeleteTopicsBySessionId",
+			Handler:    _ConversationService_BatchDeleteTopicsBySessionId_Handler,
+		},
+		{
+			MethodName: "BatchDeleteTopicsByGroupId",
+			Handler:    _ConversationService_BatchDeleteTopicsByGroupId_Handler,
+		},
+		{
+			MethodName: "BatchDeleteTopicsByAgentId",
+			Handler:    _ConversationService_BatchDeleteTopicsByAgentId_Handler,
+		},
+		{
+			MethodName: "SoftDeleteTopics",
+			Handler:    _ConversationService_SoftDeleteTopics_Handler,
+		},
+		{
+			MethodName: "SoftDeleteAllTopics",
+			Handler:    _ConversationService_SoftDeleteAllTopics_Handler,
+		},
+		{
+			MethodName: "SoftDeleteTopicsBySessionId",
+			Handler:    _ConversationService_SoftDeleteTopicsBySessionId_Handler,
+		},
+		{
+			MethodName: "SoftDeleteTopicsByGroupId",
+			Handler:    _ConversationService_SoftDeleteTopicsByGroupId_Handler,
+		},
+		{
+			MethodName: "RestoreTopics",
+			Handler:    _ConversationService_RestoreTopics_Handler,
+		},
+		{
+			MethodName: "ListTrashedTopics",
+			Handler:    _ConversationService_ListTrashedTopics_Handler,
+		},
+		{
+			MethodName: "PurgeTopics",
+			Handler:    _ConversationService_PurgeTopics_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/conversation/conversation.proto",
 }

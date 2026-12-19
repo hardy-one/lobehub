@@ -1,4 +1,4 @@
-# knowledge/wiring — Document writeFlow 真实 PostgreSQL 适配器（L3 Knowledge app B）
+# knowledge/wiring — Document writeFlow 与 Chunk 真实 PostgreSQL 适配器（L3 Knowledge app B / L3-21）
 
 本包把 `internal/domain/knowledge/app` 的 Document 写入端口接到真实 PostgreSQL store：
 `DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`，并补齐 WriteFlow 的
@@ -10,6 +10,12 @@
 既有适配器实现基于主线 `7be1a474aeabe0eed50e1823926f56dbda6255cc`；本次新增
 `KnowledgeBaseAccess` / `DocumentContentAccessChecker` 基于主线
 `adf7b246de0ca7880eb14fb6907c793f7fdc1ec9`（基线 `5270b46b30a`）。
+
+L3-21 新增 Chunk 编排的真实接线（基于主线 `27e83f5bff34c8f41b79d30c7b88a5a327d4523a`）：
+`ChunkFileStore`、`AsyncTaskStore`、`ContentChunkWorker` 与 `NewChunkService` 工厂，把
+`app.ChunkService` / `app.ContentChunk` 接到真实 PostgreSQL `FileStore` / `AsyncTaskStore`
+与 `platform/workerclient.Client.ChunkDocument`。既有 Document writeFlow 适配器与文档行为不变，
+详见 §9。
 ## 1. 导出 API
 
 ```go
@@ -339,3 +345,148 @@ make gen-check
 ```bash
 go test -p 1 -timeout 300s -count=1 ./internal/domain/knowledge/...
 ```
+
+
+## 9. L3-21 knowledge Chunk 真实接线（适配器与工厂）
+
+本任务在主线 `27e83f5bff34c8f41b79d30c7b88a5a327d4523a` 上，把 `app.ChunkService` /
+`ContentChunk` 的端口接到现有真实基础设施：`store.FileStore`（含 L3-18 `UpdateTaskIDs` /
+`ChunkTaskID` / `EmbeddingTaskID` 投影）、`store.AsyncTaskStore` 与
+`platform/workerclient.Client.ChunkDocument`。不修改 `app/chunk_*.go`、`store/**`、`api/**`、
+`proto/**` 或生成物。
+
+### 9.1 导出 API（新增文件）
+
+```go
+// chunk_file_store.go
+func NewChunkFileStore(db *sql.DB, actor app.Actor) *ChunkFileStore
+func (s *ChunkFileStore) FindByID(ctx context.Context, fileID string) (*app.ChunkFileRecord, error)
+func (s *ChunkFileStore) Update(ctx context.Context, fileID string, update app.ChunkFileUpdate) error
+
+// chunk_async_task_store.go
+func NewAsyncTaskStore(db *sql.DB, actor app.Actor) *AsyncTaskStore
+func (s *AsyncTaskStore) Create(ctx context.Context, params app.AsyncTaskCreateParams) (string, error)
+func (s *AsyncTaskStore) FindByID(ctx context.Context, taskID string) (*app.AsyncTaskRecord, error)
+func (s *AsyncTaskStore) Update(ctx context.Context, taskID string, params app.AsyncTaskUpdateParams) error
+
+// chunk_content_worker.go
+func NewContentChunkWorker(client *workerclient.Client) *ContentChunkWorker
+func (w *ContentChunkWorker) ChunkContentInWorker(
+    ctx context.Context, filename string, content []byte,
+) ([]core.DocumentChunk, error)
+
+// chunk_service.go
+func NewChunkService(
+    db *sql.DB,
+    actor app.Actor,
+    rules string,
+    workerClient *workerclient.Client,
+    trigger app.AsyncTaskTrigger,
+) *app.ChunkService
+```
+
+所有适配器按请求构造、构造后不可变；`actor.UserID` / `actor.WorkspaceID` 决定 store scope
+（`WorkspaceID` 为空或纯空白为 personal，非空 trim 后为 workspace）。`NewChunkService` 用
+`actor.UserID` / `actor.WorkspaceID` 填充 `app.ChunkServiceConfig`，并装配
+`NewContentChunkWorker(workerClient)` → `app.NewContentChunk(rules, worker)` 与真实
+`ChunkFileStore` / `AsyncTaskStore`；`trigger` 仍由调用方注入。
+
+### 9.2 基线 file:line 映射
+
+| 本包实现 | 基线位置（`5270b46b30a`） | 语义 |
+| --- | --- | --- |
+| `ChunkFileStore.FindByID` | `packages/database/src/models/file.ts:556-570` `findById` | 复用 `store.FileStore.FindByID` 的 personal/workspace scope、`visibility`、`is_deleted IS NOT TRUE` 与 ordinary `agentShare` 过滤；映射 `ChunkTaskID` / `EmbeddingTaskID`（SQL NULL → `""`）；不存在/不可见返回 `(nil, nil)` |
+| `ChunkFileStore.Update` | `packages/database/src/models/file.ts:718-722` `update` | 仅将非 nil 的 `ChunkTaskID` / `EmbeddingTaskID` 映射为 `store.FileTaskUpdate` 的 `SetOptional`，调用 `UpdateTaskIDs`；刷新 `updated_at`；不可见/软删/`agentShare` 返回 `store.ErrFileNotFound`，FK/UUID 错误保留 `*store.WriteError` |
+| `AsyncTaskStore.Create` | `packages/database/src/models/asyncTask.ts:34-51` `create` | 映射 `Type/Status/Metadata/ParentID` 到 `store.AsyncTaskCreate`，user/workspace 取自 actor；返回 DB 生成 UUID |
+| `AsyncTaskStore.FindByID` | `packages/database/src/models/asyncTask.ts:54-59` `findById` | 映射 `ID/Status/Type/Error`；`Error` jsonb 对象解码为 `app.AsyncTaskError`（支持 `{body:{detail}}` 与基线 `IAsyncTaskError` 允许的 legacy string body），SQL NULL / JSON null / 非对象值按 nil；越权/缺失 `(nil, nil)` |
+| `AsyncTaskStore.Update` | `packages/database/src/models/asyncTask.ts:117-121` `update` | 非 nil `Status` 写 `status`；非 nil `Error` 序列化为基线 `{name, body:{detail}}` jsonb；nil 字段不写；越权/缺失返回 `store.ErrAsyncTaskNotFound` |
+| `ContentChunkWorker.ChunkContentInWorker` | `apps/server/src/services/fileParse/index.ts:139-149` `chunkContentInWorker`；`proto/lobehub/internal/v1/worker.proto:33,253-286` `ChunkDocument` | 调 `workerclient.Client.ChunkDocument`，只发送 `Filename` 与 `Content`（format/parse/chunk/request options 保持未设置）；`DocumentChunk` → `core.DocumentChunk`：`PageContent=text`、`ID=""`（proto 无 chunk id），`Metadata` 保留 `index/charCount/byteCount` 及可选 `headingPath/location/lineStart/lineEnd` |
+| `NewChunkService` | `apps/server/src/services/chunk/index.ts:16-31` 构造器；`:33-35` `chunkContent`；`:37-83` `asyncEmbeddingFileChunks`；`:88-144` `asyncParseFileToChunks`；`apps/server/src/modules/ContentChunk/index.ts:21-81` | 真实 File/AsyncTask 端口的调用顺序与错误语义由既有 `app.ChunkService` / `ContentChunk` 保持不变；工厂只负责装配真实依赖与 scope |
+
+### 9.3 `ContentChunkWorker` 映射与错误语义
+
+- 请求：`ChunkDocumentRequest{Content: content, Filename: filename}`；不传 `Format` /
+  `ParseOptions` / `ChunkOptions` / `RequestOptions`，由 worker 根据文件名解析格式并沿用
+  `workerclient.Config` 超时/context deadline。
+- 响应：跳过 nil 元素，空列表返回非 nil 空切片；`Metadata` 始终含 `index`（uint32）、
+  `charCount` / `byteCount`（uint64）；非空 `headingPath` 复制为 `[]string`；`location` oneof
+  映射为 `{"type":"pdfPage","page":...}` / `{"type":"xlsxSheet","name":...,"row":...}` /
+  `{"type":"pptxSlide","slide":...}` / `{"type":"epubChapter","index":...,"title":...}`
+  （可选 `row` / `title` 仅在 proto 指针非 nil 时写入）；`lineStart` / `lineEnd` 仅在 proto
+  指针非 nil 时写入。
+- 错误：
+  - 已取消/已超时的入参 context 在发起 RPC 前直接返回 `ctx.Err()`（无 RPC）；
+  - RPC 返回错误且调用方 `ctx.Err() != nil` 时返回 `ctx.Err()`，保留
+    `errors.Is(err, context.Canceled/DeadlineExceeded)`；
+  - 其余 gRPC 错误原样返回 `*workerclient.Error`（保留 `Op` / `Code` / `Message` / cause 与
+    `errors.Is(err, workerclient.ErrUnavailable/ErrInvalidArgument/...)` 语义），不吞成通用错误；
+  - nil client 仍走 `workerclient` 的 closed 语义（`*workerclient.Error` + `ErrClosed`）；nil
+    receiver 返回 `workerclient.ErrClosed`；nil context 按 `context.Background()`。
+- **差异**：proto `DocumentChunk` 没有 id / 任意 metadata；`core.DocumentChunk.ID` 保持空串，
+  `Metadata` 为适配器合成的结构化字段（非基线 loader 原始 metadata map）。Rust worker 的
+  `index` / `char_count` 等字段因此不再丢失，但 key 名为 Go 适配器约定（见上）。
+
+### 9.4 真实 PG 集成测试与门禁
+
+`chunk_adapters_integration_test.go` 与 `chunk_service_integration_test.go` 复用既有临时库
+harness（`TestMain` 创建 `lobe_native_knowledge_wiring_*` 临时库并跑完整 Goose 迁移，结束
+`DROP DATABASE`；不创建/删除 `lobechat_test_hl`）；`fixtures_test.go` 的 `resetDatabase`
+补充 truncate `async_tasks`。覆盖：
+
+- `TestChunkFileStoreAdapterWithRealPG`：真实 PG 映射（含 task id）、partial update、personal/
+  workspace/private/agentShare/软删/跨用户/跨 workspace 隔离、缺失/不可见 `ErrFileNotFound`、
+  FK/UUID typed `WriteError`、nil store/db 与取消 context；
+- `TestChunkAsyncTaskStoreAdapterWithRealPG`：Create→Find→Update、父子/元数据/jsonb error 往返、
+  legacy string body、NULL/JSON null/非对象 error→nil、默认 `{}` metadata、workspace 成员共享与
+  personal/跨 workspace 隔离、`ErrAsyncTaskNotFound`、nil store/db 与取消 context；
+- `chunk_content_worker_test.go`：仅监听 `127.0.0.1:0` 的 fake gRPC WorkerService server（不访问
+  外部网络），覆盖请求字段、响应映射（含四种 location）、空响应、typed gRPC error、context
+  预取消/在途取消/deadline、nil context/client/receiver，以及 `NewChunkService` 经 fake worker
+  执行 `ChunkContent`；
+- `TestChunkServiceAsyncParseFileToChunksWithRealPG`：经真实适配器执行 `AsyncParseFileToChunks`
+  覆盖 skipExist 命中/未命中与强制重建、无 loader（dwg）不建任务、缺失文件、超大文件
+  Error task + `FileTooLargeToParse` + 不触发、边界 size 仍 Processing、正常 Processing +
+  chunkTaskId + trigger 参数、trigger 失败 `TaskTriggerError`、跨用户/跨 workspace 隔离与
+  workspace 参数透传；
+- `TestChunkServiceAsyncEmbeddingFileChunksWithRealPG`：经真实适配器执行
+  `AsyncEmbeddingFileChunks` 覆盖 Pending/embeddingTaskId/trigger 参数、缺失文件返回 nil、
+  trigger 失败 `TaskTriggerError`、触发前业务 procedure 已标 Error 时保留业务 Error（如
+  `EmbeddingError`）不被覆盖、跨用户/跨 workspace 隔离；
+- `TestChunkServiceFactoryNilDBReturnsStoreError`：nil db 工厂仍返回非 nil 服务，真实端口调用
+  返回 `store.ErrNilDB`。
+
+门禁命令（真实 PG 测试统一由主负责人 `-p 1` 串行运行；若出现 `SQLSTATE 53200` 按同命令复跑）：
+
+```bash
+go test -p 1 -timeout 300s -count=1 ./internal/domain/knowledge/... ./internal/platform/workerclient/...
+go vet ./internal/domain/knowledge/... ./internal/platform/workerclient/...
+golangci-lint run ./internal/domain/knowledge/... ./internal/platform/workerclient/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```
+
+### 9.5 明确缺口 / 未实现项
+
+1. **真实 async trigger / 后台执行**：`NewChunkService` 只接收调用方注入的 `app.AsyncTaskTrigger`；
+   没有 `createAsyncCaller` / 真实 async router 实现、River workflow、后台 task worker 执行、
+   APP_URL/WAF 代理处理。trigger 失败时 `TaskTriggerError` / 保留业务 Error 的语义只通过测试
+   fake trigger 与真实 `AsyncTaskStore` 验证。
+2. **解析结果落库 / embedding**：不实现 `chunk` / `document_chunks` 表写入、embedding 向量化、
+   检索与 RAG；`ContentChunkWorker` 只返回映射后的 `core.DocumentChunk`，未消费
+   `ChunkDocumentResponse.metadata` 汇总字段，也未将 `DocumentChunk` 写入数据库。
+3. **worker 路由范围**：`ContentChunk` 的 `doc2x` 占位、`unstructured` 与 `doc2x,default` 等规则
+   保持 app 层既有行为；适配器只实现 `default` 路径的 `ChunkDocument` RPC，未新增 unstructured /
+   doc2x 后端，未修改 proto/gen。
+4. **未接通 API / 装配入口**：不新增 ConnectRPC/tRPC/HTTP 路由或 `cmd/lobe-core` 装配；不实现
+   真实 S3/文件上传、权限/访问控制复核、mention/通知或 Work 登记。
+5. **真实 worker 运行**：测试使用本地 loopback fake gRPC server 验证 RPC 契约与错误映射，不启动
+   Rust lobe-worker 进程，不访问真实外部网络；`workerclient.New` 未暴露 bufconn dialer，因此用
+   loopback TCP fake server 而非 bufconn。
+6. **proto chunk 信息损失**：proto `DocumentChunk` 无 `id` / 原始 `metadata` 字段，适配器将
+   `index/charCount/byteCount/headingPath/location/lineStart/lineEnd` 折叠到
+   `core.DocumentChunk.Metadata`，`ID` 为空；基线 loader 产生的 `metadata`（如 xlsx `row` /
+   `sheetName`、`source`）不来自 proto 原样字段，仅 location 映射到结构化 key。
+7. **错误类型范围**：只保留 `workerclient` 的 typed/sentinel/context 语义；未将 worker gRPC
+   错误转换为 `core.FileParseError` / `FileParseBudgetError`（共享限制短路逻辑不受影响，因为
+   当前真实 RPC 错误不携带这些 core 类型）。

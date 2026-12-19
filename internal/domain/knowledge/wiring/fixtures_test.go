@@ -29,6 +29,7 @@ func resetDatabase(t *testing.T) {
 		knowledge_base_files,
 		documents,
 		files,
+		async_tasks,
 		knowledge_bases,
 		agents,
 		workspaces,

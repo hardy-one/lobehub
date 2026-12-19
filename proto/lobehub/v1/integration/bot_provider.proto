@@ -1,0 +1,215 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// AgentBotProviderService exposes public.agent_bot_providers, the per-agent
+// chat-platform bindings used for webhook routing. Actor and workspace scope
+// are derived from kernel.ActorContext. Personal rows are isolated by user_id
+// and workspace_id IS NULL; workspace rows are shared by the workspace's
+// members and writes require a non-viewer member who created the binding or a
+// workspace owner. Every bound agent must be usable in the caller's scope.
+//
+// Platform credentials are encrypted through the keyvault port before
+// persistence and are never returned by any RPC; records expose only
+// has_credentials.
+service AgentBotProviderService {
+  // Binds a platform application to an agent in caller scope.
+  rpc CreateBotProvider(CreateBotProviderRequest) returns (CreateBotProviderResponse);
+
+  // Returns one visible provider by id without credentials.
+  rpc GetBotProvider(GetBotProviderRequest) returns (GetBotProviderResponse);
+
+  // Lists visible providers, optionally filtered by agent or platform.
+  rpc ListBotProviders(ListBotProvidersRequest) returns (ListBotProvidersResponse);
+
+  // Patches platform/application binding, credentials, settings or enabled.
+  rpc UpdateBotProvider(UpdateBotProviderRequest) returns (UpdateBotProviderResponse);
+
+  // Hard-deletes one visible provider (baseline agentBotProvider.delete).
+  rpc DeleteBotProvider(DeleteBotProviderRequest) returns (DeleteBotProviderResponse);
+
+  // Records activity on a provider without changing its updated_at ordering.
+  rpc MarkBotProviderActive(MarkBotProviderActiveRequest) returns (MarkBotProviderActiveResponse);
+}
+
+// SystemBotProviderService exposes deployment-wide public.system_bot_providers
+// rows (one app-level bot per platform). Credentials are encrypted through the
+// keyvault port and never returned. Every RPC requires an authenticated actor;
+// deployment-admin RBAC for this table is not yet exposed by ActorContext.
+service SystemBotProviderService {
+  // Inserts or replaces the singleton provider row for a platform.
+  rpc UpsertSystemBotProvider(UpsertSystemBotProviderRequest) returns (UpsertSystemBotProviderResponse);
+
+  // Returns one system provider by id without credentials.
+  rpc GetSystemBotProvider(GetSystemBotProviderRequest) returns (GetSystemBotProviderResponse);
+
+  // Lists all system providers ordered by platform.
+  rpc ListSystemBotProviders(ListSystemBotProvidersRequest) returns (ListSystemBotProvidersResponse);
+
+  // Patches one system provider.
+  rpc UpdateSystemBotProvider(UpdateSystemBotProviderRequest) returns (UpdateSystemBotProviderResponse);
+
+  // Enables or disables one system provider.
+  rpc SetSystemBotProviderEnabled(SetSystemBotProviderEnabledRequest) returns (SetSystemBotProviderEnabledResponse);
+
+  // Hard-deletes one system provider.
+  rpc DeleteSystemBotProvider(DeleteSystemBotProviderRequest) returns (DeleteSystemBotProviderResponse);
+}
+
+// AgentBotProvider is the safe projection of one agent_bot_providers row.
+// Stored credentials are reported only through has_credentials.
+message AgentBotProvider {
+  string id = 1;
+  string agent_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string platform = 5;
+  string application_id = 6;
+  bool has_credentials = 7;
+  bool enabled = 8;
+  google.protobuf.Struct settings = 9;
+  google.protobuf.Timestamp last_active_at = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message CreateBotProviderRequest {
+  string agent_id = 1;
+  string platform = 2;
+  string application_id = 3;
+  // Optional credential map; encrypted before reaching the store.
+  google.protobuf.Struct credentials = 4;
+  optional bool enabled = 5;
+  google.protobuf.Struct settings = 6;
+}
+
+message CreateBotProviderResponse {
+  AgentBotProvider provider = 1;
+}
+
+message GetBotProviderRequest {
+  string id = 1;
+}
+
+message GetBotProviderResponse {
+  AgentBotProvider provider = 1;
+}
+
+message ListBotProvidersRequest {
+  optional string agent_id = 1;
+  optional string platform = 2;
+}
+
+message ListBotProvidersResponse {
+  repeated AgentBotProvider items = 1;
+}
+
+message UpdateBotProviderRequest {
+  string id = 1;
+  NullableString platform = 2;
+  NullableString application_id = 3;
+  // Absent leaves credentials unchanged; present without value clears them.
+  NullableStruct credentials = 4;
+  NullableBool enabled = 5;
+  NullableStruct settings = 6;
+}
+
+message UpdateBotProviderResponse {
+  AgentBotProvider provider = 1;
+}
+
+message DeleteBotProviderRequest {
+  string id = 1;
+}
+
+message DeleteBotProviderResponse {
+  bool deleted = 1;
+}
+
+message MarkBotProviderActiveRequest {
+  string id = 1;
+}
+
+message MarkBotProviderActiveResponse {
+  AgentBotProvider provider = 1;
+}
+
+// SystemBotProvider is the safe projection of one system_bot_providers row.
+message SystemBotProvider {
+  string id = 1;
+  string platform = 2;
+  bool enabled = 3;
+  bool has_credentials = 4;
+  optional string application_id = 5;
+  google.protobuf.Struct settings = 6;
+  optional string connection_mode = 7;
+  google.protobuf.Timestamp accessed_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message UpsertSystemBotProviderRequest {
+  string platform = 1;
+  google.protobuf.Struct credentials = 2;
+  optional bool enabled = 3;
+  optional string application_id = 4;
+  optional string connection_mode = 5;
+  google.protobuf.Struct settings = 6;
+}
+
+message UpsertSystemBotProviderResponse {
+  SystemBotProvider provider = 1;
+  // True when a new row was inserted, false when an existing row was updated.
+  bool created = 2;
+}
+
+message GetSystemBotProviderRequest {
+  string id = 1;
+}
+
+message GetSystemBotProviderResponse {
+  SystemBotProvider provider = 1;
+}
+
+message ListSystemBotProvidersRequest {}
+
+message ListSystemBotProvidersResponse {
+  repeated SystemBotProvider items = 1;
+}
+
+message UpdateSystemBotProviderRequest {
+  string id = 1;
+  NullableString application_id = 2;
+  NullableString connection_mode = 3;
+  NullableStruct settings = 4;
+  NullableStruct credentials = 5;
+  NullableBool enabled = 6;
+}
+
+message UpdateSystemBotProviderResponse {
+  SystemBotProvider provider = 1;
+}
+
+message SetSystemBotProviderEnabledRequest {
+  string id = 1;
+  bool enabled = 2;
+}
+
+message SetSystemBotProviderEnabledResponse {
+  SystemBotProvider provider = 1;
+}
+
+message DeleteSystemBotProviderRequest {
+  string id = 1;
+}
+
+message DeleteSystemBotProviderResponse {
+  bool deleted = 1;
+}

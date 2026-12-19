@@ -42,6 +42,29 @@ var (
 	ErrConnectorConflict = errors.New("integration/store: connector id already exists")
 	// ErrWebhookDedupeConflict matches inbound_webhooks_user_kind_dedupe_unique.
 	ErrWebhookDedupeConflict = errors.New("integration/store: webhook dedupe key already exists")
+	// ErrBotProviderApplicationConflict matches
+	// agent_bot_providers_platform_app_id_unique.
+	ErrBotProviderApplicationConflict = errors.New("integration/store: bot provider application id already bound")
+	// ErrSystemBotProviderConflict matches system_bot_providers_platform_unique.
+	ErrSystemBotProviderConflict = errors.New("integration/store: system bot provider already exists for platform")
+	// ErrInstallationConflict matches messenger_installations_platform_app_tenant_unique.
+	ErrInstallationConflict = errors.New("integration/store: messenger installation already exists")
+	// ErrInstallationOwnedByOther marks an installation upsert colliding with
+	// a row installed by a different LobeHub user.
+	ErrInstallationOwnedByOther = errors.New("integration/store: messenger installation belongs to another user")
+	// ErrInstallationRevoked marks credential rotation against a revoked row.
+	ErrInstallationRevoked = errors.New("integration/store: messenger installation is revoked")
+	// ErrLinkIdentityConflict matches
+	// messenger_account_links_platform_tenant_user_unique.
+	ErrLinkIdentityConflict = errors.New("integration/store: messenger identity already linked to another user")
+	// ErrLinkRelinkRequired matches
+	// messenger_account_links_user_platform_tenant_unique with a different IM identity.
+	ErrLinkRelinkRequired = errors.New("integration/store: existing messenger link must be unlinked before relinking")
+	// ErrLinkApplicationConflict matches
+	// messenger_account_links_platform_tenant_application_unique.
+	ErrLinkApplicationConflict = errors.New("integration/store: messenger application id already claimed")
+	// ErrInboxSourceConflict matches agent_inbox_messages_source_unique.
+	ErrInboxSourceConflict = errors.New("integration/store: inbox source already delivered")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("integration/store: missing reference")
@@ -168,6 +191,20 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrConnectorConflict)
 	case "inbound_webhooks_user_kind_dedupe_unique":
 		sentinels = append(sentinels, ErrWebhookDedupeConflict)
+	case "agent_bot_providers_platform_app_id_unique":
+		sentinels = append(sentinels, ErrBotProviderApplicationConflict)
+	case "system_bot_providers_platform_unique":
+		sentinels = append(sentinels, ErrSystemBotProviderConflict)
+	case "messenger_installations_platform_app_tenant_unique":
+		sentinels = append(sentinels, ErrInstallationConflict)
+	case "messenger_account_links_platform_tenant_user_unique":
+		sentinels = append(sentinels, ErrLinkIdentityConflict)
+	case "messenger_account_links_user_platform_tenant_unique":
+		sentinels = append(sentinels, ErrLinkRelinkRequired)
+	case "messenger_account_links_platform_tenant_application_unique":
+		sentinels = append(sentinels, ErrLinkApplicationConflict)
+	case "agent_inbox_messages_source_unique":
+		sentinels = append(sentinels, ErrInboxSourceConflict)
 	}
 	return sentinels
 }

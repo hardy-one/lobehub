@@ -31,9 +31,14 @@ import (
 )
 
 type integrationTestServer struct {
-	device    integrationv1connect.DeviceServiceClient
-	connector integrationv1connect.ConnectorServiceClient
-	webhook   integrationv1connect.InboundWebhookServiceClient
+	device            integrationv1connect.DeviceServiceClient
+	connector         integrationv1connect.ConnectorServiceClient
+	webhook           integrationv1connect.InboundWebhookServiceClient
+	agentBotProvider  integrationv1connect.AgentBotProviderServiceClient
+	systemBotProvider integrationv1connect.SystemBotProviderServiceClient
+	installation      integrationv1connect.MessengerInstallationServiceClient
+	messengerLink     integrationv1connect.MessengerAccountLinkServiceClient
+	agentInbox        integrationv1connect.AgentInboxServiceClient
 }
 
 func newTestH2CClient(t *testing.T) *http.Client {
@@ -60,6 +65,11 @@ func startIntegrationServer(
 	api.NewDeviceHandler(db, opts...).Mount(mux)
 	api.NewConnectorHandler(db, opts...).Mount(mux)
 	api.NewInboundWebhookHandler(db, opts...).Mount(mux)
+	api.NewAgentBotProviderHandler(db, opts...).Mount(mux)
+	api.NewSystemBotProviderHandler(db, opts...).Mount(mux)
+	api.NewMessengerInstallationHandler(db, opts...).Mount(mux)
+	api.NewMessengerAccountLinkHandler(db, opts...).Mount(mux)
+	api.NewAgentInboxHandler(db, opts...).Mount(mux)
 	var root http.Handler = mux
 	if actor != nil {
 		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,9 +81,14 @@ func startIntegrationServer(
 	t.Cleanup(server.Close)
 	httpClient := newTestH2CClient(t)
 	return integrationTestServer{
-		device:    integrationv1connect.NewDeviceServiceClient(httpClient, server.URL),
-		connector: integrationv1connect.NewConnectorServiceClient(httpClient, server.URL),
-		webhook:   integrationv1connect.NewInboundWebhookServiceClient(httpClient, server.URL),
+		device:            integrationv1connect.NewDeviceServiceClient(httpClient, server.URL),
+		connector:         integrationv1connect.NewConnectorServiceClient(httpClient, server.URL),
+		webhook:           integrationv1connect.NewInboundWebhookServiceClient(httpClient, server.URL),
+		agentBotProvider:  integrationv1connect.NewAgentBotProviderServiceClient(httpClient, server.URL),
+		systemBotProvider: integrationv1connect.NewSystemBotProviderServiceClient(httpClient, server.URL),
+		installation:      integrationv1connect.NewMessengerInstallationServiceClient(httpClient, server.URL),
+		messengerLink:     integrationv1connect.NewMessengerAccountLinkServiceClient(httpClient, server.URL),
+		agentInbox:        integrationv1connect.NewAgentInboxServiceClient(httpClient, server.URL),
 	}
 }
 

@@ -149,6 +149,24 @@ func mapStoreError(operation string, err error) error {
 		return conflict("webhook dedupe key already exists")
 	case errors.Is(err, store.ErrConnectorConflict):
 		return conflict("connector already exists")
+	case errors.Is(err, store.ErrBotProviderApplicationConflict):
+		return conflict("application id is already bound")
+	case errors.Is(err, store.ErrSystemBotProviderConflict):
+		return conflict("system bot provider already exists for platform")
+	case errors.Is(err, store.ErrInstallationConflict):
+		return conflict("messenger installation already exists")
+	case errors.Is(err, store.ErrInstallationOwnedByOther):
+		return conflict("messenger installation belongs to another user")
+	case errors.Is(err, store.ErrInstallationRevoked):
+		return failedPrecondition("messenger installation is revoked")
+	case errors.Is(err, store.ErrLinkIdentityConflict):
+		return conflict("messenger identity is already linked to another user")
+	case errors.Is(err, store.ErrLinkRelinkRequired):
+		return conflict("unlink the existing messenger link before relinking")
+	case errors.Is(err, store.ErrLinkApplicationConflict):
+		return conflict("messenger application id is already claimed")
+	case errors.Is(err, store.ErrInboxSourceConflict):
+		return conflict("inbox source already delivered")
 	case errors.Is(err, store.ErrNotMember):
 		return forbidden("workspace membership required")
 	case errors.Is(err, store.ErrScopeMismatch):

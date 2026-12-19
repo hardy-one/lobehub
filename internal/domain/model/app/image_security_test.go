@@ -92,7 +92,7 @@ func TestImageProviderCapabilitiesAndTypedErrors(t *testing.T) {
 		{
 			name: "dedicated override gap",
 			req: app.CreateImageRequest{
-				Provider: "fal", Model: "m",
+				Provider: "comfyui", Model: "m",
 				Credentials: model.Credential{APIKey: testAPIKey},
 				Params:      app.ImageParams{Prompt: "p"},
 			},
@@ -145,7 +145,7 @@ func TestImageOverrideGapWithEmbeddedRegistry(t *testing.T) {
 		t.Fatalf("load embedded manifests: %v", err)
 	}
 	generator := newImageGenerator(t, app.ImageOptions{Registry: registry})
-	for _, providerID := range []string{"azure", "fal", "replicate", "vertexai", "comfyui"} {
+	for _, providerID := range []string{"comfyui"} {
 		t.Run(providerID, func(t *testing.T) {
 			_, err := generator.CreateImage(context.Background(), app.CreateImageRequest{
 				Provider:    providerID,

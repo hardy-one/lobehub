@@ -377,6 +377,8 @@ func resolveCredentialValues(
 			stringFromVaults(vaults, "baseURL"),
 			stringFromVaults(vaults, "endpoint"),
 		)
+		cred.Project = stringFromVaults(vaults, "project")
+		cred.Region = stringFromVaults(vaults, "region")
 	}
 
 	if inline.APIKey != "" {
@@ -390,6 +392,12 @@ func resolveCredentialValues(
 	}
 	if inline.BaseURL != "" {
 		cred.BaseURL = inline.BaseURL
+	}
+	if inline.Project != "" {
+		cred.Project = inline.Project
+	}
+	if inline.Region != "" {
+		cred.Region = inline.Region
 	}
 	return cred, nil, ""
 }

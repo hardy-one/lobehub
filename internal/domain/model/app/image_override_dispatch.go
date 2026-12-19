@@ -8,8 +8,8 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/domain/model/providers"
 )
 
-// dispatchImageOverride routes the eleven providers whose baseline createImage
-// is a dedicated createImage.ts override instead of the generic
+// dispatchImageOverride routes the fifteen providers whose baseline
+// createImage is a dedicated createImage.ts override instead of the generic
 // OpenAI-compatible Images/chat path.
 func (g *ImageGenerator) dispatchImageOverride(
 	ctx context.Context,
@@ -19,8 +19,14 @@ func (g *ImageGenerator) dispatchImageOverride(
 	secrets *[]string,
 ) (*CreateImageResponse, bool, *Error) {
 	switch manifest.ID {
+	case "azure":
+		result, err := g.createAzureImage(ctx, req, manifest, span, secrets)
+		return result, true, err
 	case "bfl":
 		result, err := g.createBFLImage(ctx, req, manifest, span, secrets)
+		return result, true, err
+	case "fal":
+		result, err := g.createFalImage(ctx, req, manifest, span, secrets)
 		return result, true, err
 	case "google":
 		result, err := g.createGoogleImage(ctx, req, manifest, span, secrets)
@@ -34,11 +40,17 @@ func (g *ImageGenerator) dispatchImageOverride(
 	case "qwen":
 		result, err := g.createQwenImage(ctx, req, manifest, span, secrets)
 		return result, true, err
+	case "replicate":
+		result, err := g.createReplicateImage(ctx, req, manifest, span, secrets)
+		return result, true, err
 	case "siliconcloud":
 		result, err := g.createSiliconCloudImage(ctx, req, manifest, span, secrets)
 		return result, true, err
 	case "stepfun":
 		result, err := g.createStepfunImage(ctx, req, manifest, span, secrets)
+		return result, true, err
+	case "vertexai":
+		result, err := g.createVertexAIImage(ctx, req, manifest, span, secrets)
 		return result, true, err
 	case "volcengine":
 		result, err := g.createVolcengineImage(ctx, req, manifest, span, secrets)

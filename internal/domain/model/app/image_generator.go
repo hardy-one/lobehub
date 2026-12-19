@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -23,16 +24,12 @@ import (
 )
 
 // imageOverrideGapProviders lists providers whose baseline createImage is a
-// dedicated provider override that is not implemented yet. The eleven
-// dedicated createImage.ts overrides are dispatched before this check; the
-// remaining five inline implementations (azure/fal/replicate/vertexai/comfyui)
-// still return ErrorKindImageUnsupported (see README.md for the baseline map).
+// dedicated provider override that is not implemented yet. The fifteen
+// implemented dedicated createImage overrides are dispatched before this
+// check; comfyui remains a dedicated adapter/workflow engine outside the
+// standard image runtime and returns ErrorKindImageUnsupported (see README.md).
 var imageOverrideGapProviders = map[string]string{
-	"azure":     "azureOpenai/index.ts createImage",
-	"comfyui":   "comfyui/index.ts createImage",
-	"fal":       "fal/index.ts createImage",
-	"replicate": "replicate/index.ts createImage",
-	"vertexai":  "google/createImage.ts (Vertex AI)",
+	"comfyui": "comfyui/index.ts createImage",
 }
 
 // ImageGenerator is the OpenAI-compatible image generation runtime surface.
@@ -40,17 +37,25 @@ var imageOverrideGapProviders = map[string]string{
 // overrides, auth headers, base URL priority, SSRF guard, tracing) and adds
 // Images API (generations/edits) plus chat-completions image modes.
 type ImageGenerator struct {
-	assembler        Assembler
-	registry         *providers.Registry
-	credentials      model.CredentialResolver
-	modelIDMapping   map[string]string
-	tracer           trace.Tracer
-	httpClient       *http.Client
-	ssrfClient       *ssrf.Client
-	logger           *slog.Logger
-	limits           ImageReferenceLimits
-	polling          ImagePollingOptions
-	maxResponseBytes int64
+	assembler          Assembler
+	registry           *providers.Registry
+	credentials        model.CredentialResolver
+	modelIDMapping     map[string]string
+	tracer             trace.Tracer
+	httpClient         *http.Client
+	ssrfClient         *ssrf.Client
+	logger             *slog.Logger
+	limits             ImageReferenceLimits
+	polling            ImagePollingOptions
+	maxResponseBytes   int64
+	falQueueBaseURL    string
+	falModelsAPIURL    string
+	loadFalInputSchema FalInputSchemaLoader
+	falSchemaMu        sync.Mutex
+	falSchemaCache     map[string]falInputSchemaCacheEntry
+	vertexTokenURL     string
+	vertexTokenMu      sync.Mutex
+	vertexTokens       map[string]vertexAccessTokenEntry
 }
 
 // NewImageGenerator constructs an ImageGenerator. A nil Registry loads the
@@ -102,18 +107,36 @@ func NewImageGenerator(options ImageOptions) (*ImageGenerator, error) {
 	if maxResponseBytes <= 0 {
 		maxResponseBytes = maxImageResponseBytes
 	}
+	falQueueBaseURL := normalizeTrailingSlashes(options.FalQueueBaseURL)
+	if falQueueBaseURL == "" {
+		falQueueBaseURL = FalQueueBaseURL
+	}
+	falModelsAPIURL := strings.TrimSpace(options.FalModelsAPIURL)
+	if falModelsAPIURL == "" {
+		falModelsAPIURL = FalModelsAPIURL
+	}
+	vertexTokenURL := strings.TrimSpace(options.VertexTokenURL)
+	if vertexTokenURL == "" {
+		vertexTokenURL = vertexAITokenURL
+	}
 	return &ImageGenerator{
-		assembler:        Assembler{Registry: registry},
-		registry:         registry,
-		credentials:      options.CredentialResolver,
-		modelIDMapping:   cloneModelIDMapping(options.ModelIDMapping),
-		tracer:           tracer,
-		httpClient:       options.HTTPClient,
-		ssrfClient:       ssrfClient,
-		logger:           logger,
-		limits:           options.ReferenceLimits.withDefaults(),
-		polling:          options.Polling.withDefaults(),
-		maxResponseBytes: maxResponseBytes,
+		assembler:          Assembler{Registry: registry},
+		registry:           registry,
+		credentials:        options.CredentialResolver,
+		modelIDMapping:     cloneModelIDMapping(options.ModelIDMapping),
+		tracer:             tracer,
+		httpClient:         options.HTTPClient,
+		ssrfClient:         ssrfClient,
+		logger:             logger,
+		limits:             options.ReferenceLimits.withDefaults(),
+		polling:            options.Polling.withDefaults(),
+		maxResponseBytes:   maxResponseBytes,
+		falQueueBaseURL:    falQueueBaseURL,
+		falModelsAPIURL:    falModelsAPIURL,
+		loadFalInputSchema: options.LoadFalInputSchema,
+		falSchemaCache:     make(map[string]falInputSchemaCacheEntry),
+		vertexTokenURL:     vertexTokenURL,
+		vertexTokens:       make(map[string]vertexAccessTokenEntry),
 	}, nil
 }
 

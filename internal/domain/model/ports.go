@@ -67,6 +67,13 @@ type Credential struct {
 	// AppID is the legacy provider App ID paired with AccessToken (Doubao
 	// Speech). It is not a secret on its own but is only sent with its token.
 	AppID string
+	// Project is an optional provider project identifier (Vertex AI). It is
+	// not a secret; when empty Vertex AI derives the project from the service
+	// account credentials.
+	Project string
+	// Region is an optional provider region/location (Vertex AI keyVaults
+	// `region`). It is not a secret and defaults to `global` for Vertex AI.
+	Region string
 }
 
 // CredentialResolver is the injectable cross-domain port used to resolve a

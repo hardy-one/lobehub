@@ -19,7 +19,7 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
-// imageOverrideConfig is the resolved provider assembly shared by the eleven
+// imageOverrideConfig is the resolved provider assembly shared by the fifteen
 // dedicated image provider overrides. It mirrors speechOverrideConfig and
 // bypasses the OpenAI-family protocol gate because these providers use native
 // endpoints (adapter manifests, Gemini, or provider-specific REST paths).
@@ -89,6 +89,29 @@ func (g *ImageGenerator) setupImageOverride(
 	secrets *[]string,
 	normalizeBaseURL func(string) string,
 ) (*imageOverrideConfig, *Error) {
+	return g.setupImageOverrideWithDefaults(
+		ctx, span, req, manifest, info, secrets, normalizeBaseURL, nil,
+	)
+}
+
+// imageOverrideDefaultBaseURL computes a provider default base URL after the
+// credentials are resolved (Vertex AI derives its endpoint from project and
+// location; fal defaults to the queue API base).
+type imageOverrideDefaultBaseURL func(cred model.Credential, info *runtimeErrorInfo) (string, *Error)
+
+// setupImageOverrideWithDefaults is setupImageOverride with an optional
+// fallback base URL computed from the resolved credentials. It runs after
+// the model override and credential BaseURL priority.
+func (g *ImageGenerator) setupImageOverrideWithDefaults(
+	ctx context.Context,
+	span trace.Span,
+	req CreateImageRequest,
+	manifest providers.Provider,
+	info *runtimeErrorInfo,
+	secrets *[]string,
+	normalizeBaseURL func(string) string,
+	defaultBaseURL imageOverrideDefaultBaseURL,
+) (*imageOverrideConfig, *Error) {
 	modelID := strings.TrimSpace(req.Model)
 	info.provider = manifest.ID
 	info.authScheme = manifest.AuthScheme
@@ -148,6 +171,17 @@ func (g *ImageGenerator) setupImageOverride(
 		baseURL = trimmed
 	} else if manifest.DefaultBaseURL != "" {
 		baseURL = manifest.DefaultBaseURL
+	}
+	fallbackBaseURL := ""
+	if defaultBaseURL != nil {
+		fallback, fallbackErr := defaultBaseURL(cred, info)
+		if fallbackErr != nil {
+			return nil, fallbackErr
+		}
+		fallbackBaseURL = fallback
+	}
+	if baseURL == "" {
+		baseURL = fallbackBaseURL
 	}
 	if normalizeBaseURL != nil && baseURL != "" {
 		baseURL = normalizeBaseURL(baseURL)

@@ -602,7 +602,7 @@ func falFormatNumber(value float64) string {
 // rejects fields its schema does not define.
 // Baseline: coerceFalInput (schema.ts:356-380).
 func CoerceFalInput(input map[string]any, schema *FalJSONSchema) map[string]any {
-	if schema == nil || len(schema.Properties) == 0 {
+	if schema == nil || schema.Properties == nil {
 		return input
 	}
 	out := make(map[string]any, len(input))

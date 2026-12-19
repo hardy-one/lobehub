@@ -112,6 +112,7 @@ func NewDocumentStore(db *sql.DB, opts DocumentStoreOptions) *DocumentStore
 
 // L3-8 读模型 / CTE
 func (s *DocumentStore) FindByID(ctx context.Context, id string) (*DocumentRecord, error)
+func (s *DocumentStore) FindByIDFull(ctx context.Context, id string) (*DocumentRecord, error)
 func (s *DocumentStore) FindByIDWithTrashed(ctx context.Context, id string) (*DocumentRecord, error)
 func (s *DocumentStore) FindByIDs(ctx context.Context, ids []string) ([]*DocumentRecord, error)
 func (s *DocumentStore) IsAncestorOf(ctx context.Context, ancestorID, nodeID string) (bool, error)
@@ -144,9 +145,11 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
   对象时解码为 map（SQL NULL、JSON `null` 与非对象 JSON 得到 nil map；作用域判断仍在 SQL 内完成）。
 - `Content` 区分 SQL NULL（nil）与空串（`&""`）；`EditorData` / `Pages` 为 nil 表示 SQL NULL。
   `FindByID` / `FindByIDs` 保留 L3-8 的 summary 投影（不读取 `content` / `editor_data` / `pages`
-  及写入侧列，仍为零值）；`Create` / `FindOrCreateFolder` / `FindBySlug` / `FindByFileID` 返回完整行。
-- `FindByID` 不存在、不可见、已删除返回 `(*DocumentRecord)(nil), nil`；数据库 / 上下文错误用 `%w`
-  原样包装，绝不转成 not-found。
+  及写入侧列，仍为零值）；`FindByIDFull`（L3-17 API 读取需要）与 `Create` /
+  `FindOrCreateFolder` / `FindBySlug` / `FindByFileID` 返回完整行。`FindByIDFull` 复用与 `FindByID`
+  相同的作用域 / 软删 / agentShare provenance 谓词（并尊重 `IncludeTrashed`），不改变 `FindByID` 契约。
+- `FindByID` / `FindByIDFull` 不存在、不可见、已删除返回 `(*DocumentRecord)(nil), nil`；数据库 /
+  上下文错误用 `%w` 原样包装，绝不转成 not-found。
 - `FindByIDWithTrashed` 仅跳过 `is_deleted IS NOT TRUE`，作用域 / 可见性 /agent-share provenance
   仍生效；`IncludeTrashed: true` 让普通 `FindByID` 采用同样语义。
 - nil `*sql.DB` 返回 `ErrNilDB`；nil `*DocumentParentLookup` 或其 store 返回

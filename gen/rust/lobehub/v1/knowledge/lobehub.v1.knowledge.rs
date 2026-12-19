@@ -184,6 +184,174 @@ pub struct KnowledgeBaseFile {
     #[prost(message, optional, tag="5")]
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
 }
+/// Document mirrors a documents row returned by DocumentModel.findById
+/// (baseline getDocumentById) including the full body columns.
+///
+/// Nullable text columns that the store collapses to an empty string are
+/// encoded as unset when empty. content preserves SQL NULL (unset) versus an
+/// empty string (present) because the store keeps that distinction. metadata
+/// and editor_data keep JSON presence: nil => unset, non-nil map (including
+/// `{}`) => a Struct message. pages is a JSON array value.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Document {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub knowledge_base_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="DocumentVisibility", tag="8")]
+    pub visibility: i32,
+    #[prost(string, optional, tag="9")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub filename: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="13")]
+    pub source: ::prost::alloc::string::String,
+    #[prost(string, tag="14")]
+    pub source_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="15")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub created_by_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="18")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="19")]
+    pub editor_data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="20")]
+    pub pages: ::core::option::Option<::prost_types::ListValue>,
+    #[prost(int32, tag="21")]
+    pub total_char_count: i32,
+    #[prost(int32, tag="22")]
+    pub total_line_count: i32,
+    #[prost(bool, optional, tag="23")]
+    pub is_deleted: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="24")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="25")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="26")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="27")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetDocumentRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<Document>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListDocumentHistoryRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    /// Page size; defaults to 50 and is capped at 100. Must be >= 1 when set.
+    #[prost(int32, optional, tag="2")]
+    pub limit: ::core::option::Option<i32>,
+    /// Whether to include the synthetic "head" item; defaults to true.
+    #[prost(bool, optional, tag="3")]
+    pub include_current: ::core::option::Option<bool>,
+    /// Exclusive pagination cursor. before_id and before_saved_at must be
+    /// provided together (baseline zod refine).
+    #[prost(string, optional, tag="4")]
+    pub before_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub before_saved_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// DocumentHistoryListItem mirrors DocumentHistoryListItem in the baseline
+/// service: metadata only, without editorData.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DocumentHistoryListItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub is_current: bool,
+    #[prost(enumeration="DocumentHistorySaveSource", tag="3")]
+    pub save_source: i32,
+    #[prost(message, optional, tag="4")]
+    pub saved_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, tag="5")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="7")]
+    pub editor_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListDocumentHistoryResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<DocumentHistoryListItem>,
+    /// Cursor for the next page; unset when there are no more rows.
+    #[prost(string, optional, tag="2")]
+    pub next_before_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub next_before_saved_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// DocumentHistoryItem mirrors DocumentHistoryItemResult and
+/// CompareHistoryItemState in the baseline service.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DocumentHistoryItem {
+    /// Editor state; unset encodes SQL NULL / invalid editor data.
+    #[prost(message, optional, tag="1")]
+    pub editor_data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub is_current: bool,
+    #[prost(enumeration="DocumentHistorySaveSource", tag="4")]
+    pub save_source: i32,
+    #[prost(message, optional, tag="5")]
+    pub saved_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetDocumentHistoryItemRequest {
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    /// History row id or the literal "head" for the current document state.
+    #[prost(string, tag="2")]
+    pub history_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetDocumentHistoryItemResponse {
+    #[prost(message, optional, tag="1")]
+    pub item: ::core::option::Option<DocumentHistoryItem>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompareDocumentHistoryItemsRequest {
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub from_history_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub to_history_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompareDocumentHistoryItemsResponse {
+    #[prost(message, optional, tag="1")]
+    pub from: ::core::option::Option<DocumentHistoryItem>,
+    #[prost(message, optional, tag="2")]
+    pub to: ::core::option::Option<DocumentHistoryItem>,
+}
 /// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
 /// database schema (`private` | `public`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -211,6 +379,77 @@ impl KnowledgeBaseVisibility {
             "KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
             "KNOWLEDGE_BASE_VISIBILITY_PRIVATE" => Some(Self::Private),
             "KNOWLEDGE_BASE_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// DocumentVisibility mirrors the documents.visibility enum (`private` |
+/// `public`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum DocumentVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl DocumentVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DOCUMENT_VISIBILITY_UNSPECIFIED",
+            Self::Private => "DOCUMENT_VISIBILITY_PRIVATE",
+            Self::Public => "DOCUMENT_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DOCUMENT_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "DOCUMENT_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "DOCUMENT_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// DocumentHistorySaveSource mirrors the baseline documentHistorySaveSourceSchema
+/// enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum DocumentHistorySaveSource {
+    Unspecified = 0,
+    Autosave = 1,
+    Manual = 2,
+    Restore = 3,
+    System = 4,
+    LlmCall = 5,
+}
+impl DocumentHistorySaveSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED",
+            Self::Autosave => "DOCUMENT_HISTORY_SAVE_SOURCE_AUTOSAVE",
+            Self::Manual => "DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL",
+            Self::Restore => "DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE",
+            Self::System => "DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM",
+            Self::LlmCall => "DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "DOCUMENT_HISTORY_SAVE_SOURCE_AUTOSAVE" => Some(Self::Autosave),
+            "DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL" => Some(Self::Manual),
+            "DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE" => Some(Self::Restore),
+            "DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM" => Some(Self::System),
+            "DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL" => Some(Self::LlmCall),
             _ => None,
         }
     }

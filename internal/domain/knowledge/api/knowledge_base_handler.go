@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -27,14 +28,35 @@ type knowledgeBaseStore interface {
 
 type knowledgeBaseStoreFactory func(*sql.DB, store.KnowledgeBaseStoreOptions) knowledgeBaseStore
 
-// KnowledgeBaseHandler adapts the knowledge KnowledgeService KnowledgeBase
-// RPCs to the PostgreSQL knowledge base store. Actor and workspace come
-// exclusively from the kernel.ActorContext injected into the request context
-// by the edge authn layer; request messages never carry identity. A new
-// scoped store is constructed for every request.
+// documentStore is the per-request document read surface consumed by the
+// handler. *store.DocumentStore satisfies it.
+type documentStore interface {
+	FindByIDFull(ctx context.Context, id string) (*store.DocumentRecord, error)
+}
+
+// documentHistoryStore is the per-request document history surface consumed
+// by the handler. *store.DocumentHistoryStore satisfies it.
+type documentHistoryStore interface {
+	GetHistory(ctx context.Context, documentID string, historyID string, options ...store.DocumentHistoryAccessOptions) (*store.DocumentHistoryItem, error)
+	GetHistoryItems(ctx context.Context, documentID string, fromHistoryID string, toHistoryID string, options ...store.DocumentHistoryAccessOptions) (store.CompareDocumentHistoryItemsResult, error)
+	ListHistory(ctx context.Context, input store.ListDocumentHistoryInput, options ...store.DocumentHistoryAccessOptions) (store.ListDocumentHistoryResult, error)
+}
+
+type documentStoreFactory func(*sql.DB, store.DocumentStoreOptions) documentStore
+
+type documentHistoryStoreFactory func(*sql.DB, store.DocumentHistoryStoreOptions) documentHistoryStore
+
+// KnowledgeBaseHandler adapts the knowledge KnowledgeService RPCs to the
+// PostgreSQL knowledge base, document and document history stores. Actor and
+// workspace come exclusively from the kernel.ActorContext injected into the
+// request context by the edge authn layer; request messages never carry
+// identity. A new scoped store is constructed for every request.
 type KnowledgeBaseHandler struct {
-	db       *sql.DB
-	newStore knowledgeBaseStoreFactory
+	db               *sql.DB
+	newStore         knowledgeBaseStoreFactory
+	newDocumentStore documentStoreFactory
+	newHistoryStore  documentHistoryStoreFactory
+	now              func() time.Time
 }
 
 var _ knowledgev1connect.KnowledgeServiceHandler = (*KnowledgeBaseHandler)(nil)
@@ -46,6 +68,13 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 		newStore: func(db *sql.DB, opts store.KnowledgeBaseStoreOptions) knowledgeBaseStore {
 			return store.NewKnowledgeBaseStore(db, opts)
 		},
+		newDocumentStore: func(db *sql.DB, opts store.DocumentStoreOptions) documentStore {
+			return store.NewDocumentStore(db, opts)
+		},
+		newHistoryStore: func(db *sql.DB, opts store.DocumentHistoryStoreOptions) documentHistoryStore {
+			return store.NewDocumentHistoryStore(db, opts)
+		},
+		now: time.Now,
 	}
 }
 

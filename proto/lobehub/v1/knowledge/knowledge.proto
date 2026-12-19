@@ -49,6 +49,27 @@ service KnowledgeService {
   // Unlinks files and documents from a visible knowledge base (baseline
   // removeFilesFromKnowledgeBase).
   rpc RemoveFilesFromKnowledgeBase(RemoveFilesFromKnowledgeBaseRequest) returns (RemoveFilesFromKnowledgeBaseResponse);
+
+  // Returns one document visible in the caller's scope with its complete
+  // content and editor state (baseline getDocumentById). Missing,
+  // soft-deleted or out-of-scope rows return NotFound.
+  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse);
+
+  // Lists reverse-chronological history versions for a visible document
+  // (baseline listDocumentHistory), optionally including the synthetic head.
+  // A missing or out-of-scope document returns an empty list, matching the
+  // baseline.
+  rpc ListDocumentHistory(ListDocumentHistoryRequest) returns (ListDocumentHistoryResponse);
+
+  // Returns one history version (or the synthetic "head" snapshot) for a
+  // visible document (baseline getDocumentHistoryItem). Missing documents or
+  // history rows outside the caller's scope/window return NotFound.
+  rpc GetDocumentHistoryItem(GetDocumentHistoryItemRequest) returns (GetDocumentHistoryItemResponse);
+
+  // Reads two history versions (or "head") of a visible document for
+  // comparison (baseline compareDocumentHistoryItems). Computing the diff is
+  // left to the caller.
+  rpc CompareDocumentHistoryItems(CompareDocumentHistoryItemsRequest) returns (CompareDocumentHistoryItemsResponse);
 }
 
 // KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
@@ -194,4 +215,134 @@ message KnowledgeBaseFile {
   string user_id = 3;
   optional string workspace_id = 4;
   google.protobuf.Timestamp created_at = 5;
+}
+
+// DocumentVisibility mirrors the documents.visibility enum (`private` |
+// `public`).
+enum DocumentVisibility {
+  DOCUMENT_VISIBILITY_UNSPECIFIED = 0;
+  DOCUMENT_VISIBILITY_PRIVATE = 1;
+  DOCUMENT_VISIBILITY_PUBLIC = 2;
+}
+
+// DocumentHistorySaveSource mirrors the baseline documentHistorySaveSourceSchema
+// enum.
+enum DocumentHistorySaveSource {
+  DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED = 0;
+  DOCUMENT_HISTORY_SAVE_SOURCE_AUTOSAVE = 1;
+  DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL = 2;
+  DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE = 3;
+  DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM = 4;
+  DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL = 5;
+}
+
+// Document mirrors a documents row returned by DocumentModel.findById
+// (baseline getDocumentById) including the full body columns.
+//
+// Nullable text columns that the store collapses to an empty string are
+// encoded as unset when empty. content preserves SQL NULL (unset) versus an
+// empty string (present) because the store keeps that distinction. metadata
+// and editor_data keep JSON presence: nil => unset, non-nil map (including
+// `{}`) => a Struct message. pages is a JSON array value.
+message Document {
+  string id = 1;
+  optional string knowledge_base_id = 2;
+  optional string parent_id = 3;
+  optional string file_id = 4;
+  string file_type = 5;
+  string user_id = 6;
+  optional string workspace_id = 7;
+  DocumentVisibility visibility = 8;
+  optional string title = 9;
+  optional string description = 10;
+  optional string content = 11;
+  optional string filename = 12;
+  string source = 13;
+  string source_type = 14;
+  optional string client_id = 15;
+  optional string slug = 16;
+  optional string created_by_agent_id = 17;
+  google.protobuf.Struct metadata = 18;
+  google.protobuf.Struct editor_data = 19;
+  google.protobuf.ListValue pages = 20;
+  int32 total_char_count = 21;
+  int32 total_line_count = 22;
+  optional bool is_deleted = 23;
+  google.protobuf.Timestamp deleted_at = 24;
+  google.protobuf.Timestamp accessed_at = 25;
+  google.protobuf.Timestamp created_at = 26;
+  google.protobuf.Timestamp updated_at = 27;
+}
+
+message GetDocumentRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message GetDocumentResponse {
+  Document document = 1;
+}
+
+message ListDocumentHistoryRequest {
+  // Document id. Never carries user/workspace identity.
+  string document_id = 1;
+  // Page size; defaults to 50 and is capped at 100. Must be >= 1 when set.
+  optional int32 limit = 2;
+  // Whether to include the synthetic "head" item; defaults to true.
+  optional bool include_current = 3;
+  // Exclusive pagination cursor. before_id and before_saved_at must be
+  // provided together (baseline zod refine).
+  optional string before_id = 4;
+  google.protobuf.Timestamp before_saved_at = 5;
+}
+
+// DocumentHistoryListItem mirrors DocumentHistoryListItem in the baseline
+// service: metadata only, without editorData.
+message DocumentHistoryListItem {
+  string id = 1;
+  bool is_current = 2;
+  DocumentHistorySaveSource save_source = 3;
+  google.protobuf.Timestamp saved_at = 4;
+  string user_id = 5;
+  optional string agent_id = 6;
+  repeated string editor_ids = 7;
+}
+
+message ListDocumentHistoryResponse {
+  repeated DocumentHistoryListItem items = 1;
+  // Cursor for the next page; unset when there are no more rows.
+  optional string next_before_id = 2;
+  google.protobuf.Timestamp next_before_saved_at = 3;
+}
+
+// DocumentHistoryItem mirrors DocumentHistoryItemResult and
+// CompareHistoryItemState in the baseline service.
+message DocumentHistoryItem {
+  // Editor state; unset encodes SQL NULL / invalid editor data.
+  google.protobuf.Struct editor_data = 1;
+  string id = 2;
+  bool is_current = 3;
+  DocumentHistorySaveSource save_source = 4;
+  google.protobuf.Timestamp saved_at = 5;
+}
+
+message GetDocumentHistoryItemRequest {
+  string document_id = 1;
+  // History row id or the literal "head" for the current document state.
+  string history_id = 2;
+}
+
+message GetDocumentHistoryItemResponse {
+  DocumentHistoryItem item = 1;
+}
+
+message CompareDocumentHistoryItemsRequest {
+  string document_id = 1;
+  string from_history_id = 2;
+  string to_history_id = 3;
+}
+
+message CompareDocumentHistoryItemsResponse {
+  DocumentHistoryItem from = 1;
+  DocumentHistoryItem to = 2;
 }

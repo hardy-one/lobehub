@@ -23,6 +23,14 @@ func notFoundError() error {
 	return newConnectError(connect.CodeNotFound, "knowledge base not found")
 }
 
+func documentNotFoundError() error {
+	return newConnectError(connect.CodeNotFound, "document not found")
+}
+
+func documentHistoryNotFoundError() error {
+	return newConnectError(connect.CodeNotFound, "document history not found")
+}
+
 func unauthenticatedError() error {
 	return newConnectError(connect.CodeUnauthenticated, "authentication required")
 }
@@ -40,6 +48,8 @@ func internalError() error {
 // mapStoreError maps a knowledge store error onto its ConnectRPC code without
 // forwarding SQL text, bound values or driver messages:
 //   - context.Canceled / DeadlineExceeded -> Canceled / DeadlineExceeded
+//   - ErrDocumentNotFound -> NotFound with a fixed safe message
+//   - ErrHistoryNotFound -> NotFound with a fixed safe message
 //   - ErrInvalidInput -> InvalidArgument with a fixed safe message
 //   - ErrConflict -> AlreadyExists with a fixed safe message
 //   - ErrReferenceViolation -> NotFound with a fixed safe message
@@ -55,6 +65,10 @@ func mapStoreError(err error) error {
 		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	}
 	switch {
+	case errors.Is(err, store.ErrDocumentNotFound):
+		return documentNotFoundError()
+	case errors.Is(err, store.ErrHistoryNotFound):
+		return documentHistoryNotFoundError()
 	case errors.Is(err, store.ErrInvalidInput):
 		return invalidArgument("invalid knowledge base input")
 	case errors.Is(err, store.ErrConflict):

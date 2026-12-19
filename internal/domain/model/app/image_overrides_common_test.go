@@ -132,18 +132,11 @@ func TestImageDispatchKeepsGenericAndRemainingGaps(t *testing.T) {
 		}
 	})
 
-	t.Run("comfyui gap and unknown provider stay typed errors", func(t *testing.T) {
+	t.Run("unknown provider stays a typed error", func(t *testing.T) {
 		generator := newEmbeddedImageGenerator(t, app.ImageOptions{})
-		req := baseImageRequest("comfyui", "image-model", "http://127.0.0.1:9/v1")
-		req.Params = app.ImageParams{Prompt: "p"}
-		_, err := generator.CreateImage(context.Background(), req)
-		typed := requireErrorKind(t, err, app.ErrorKindImageUnsupported)
-		if !strings.Contains(typed.Message, "dedicated override") {
-			t.Fatalf("message = %q", typed.Message)
-		}
 		unknown := baseImageRequest("missing-provider", "m", "http://127.0.0.1:9/v1")
 		unknown.Params = app.ImageParams{Prompt: "p"}
-		_, err = generator.CreateImage(context.Background(), unknown)
+		_, err := generator.CreateImage(context.Background(), unknown)
 		requireErrorKind(t, err, app.ErrorKindUnknownProvider)
 	})
 }

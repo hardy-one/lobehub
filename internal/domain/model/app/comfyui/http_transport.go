@@ -135,7 +135,11 @@ func (e *requestExecutor) do(
 	var cancel context.CancelFunc
 	if e.requestTimeout > 0 {
 		requestCtx, cancel = context.WithTimeout(ctx, e.requestTimeout)
-		defer cancel()
+	}
+	stopCancel := func() {
+		if cancel != nil {
+			cancel()
+		}
 	}
 
 	currentURL := rawURL
@@ -148,33 +152,50 @@ func (e *requestExecutor) do(
 
 	for redirects := 0; ; redirects++ {
 		if err := e.validateURL(requestCtx, parentCtx, currentURL); err != nil {
+			stopCancel()
 			return nil, err
 		}
 		req, err := buildHTTPRequest(requestCtx, currentMethod, currentURL, currentBody, currentHeaders)
 		if err != nil {
+			stopCancel()
 			return nil, fmt.Errorf("comfyui build request: %w", err)
 		}
 
 		client := e.client()
 		resp, err := client.Do(req)
 		if err != nil {
+			stopCancel()
 			return nil, classifyTransportError(parentCtx, requestCtx, e.requestTimeout, err)
 		}
 		if resp == nil {
+			stopCancel()
 			return nil, fmt.Errorf("comfyui request failed: empty response")
 		}
 
 		location := resp.Header.Get("Location")
 		if !isRedirectStatus(resp.StatusCode) || location == "" {
+			// The response body is read after do() returns, so the
+			// per-request timeout must stay alive until the caller closes the
+			// body. Canceling here (as the old defer did) aborts larger body
+			// reads with context.Canceled.
+			if cancel != nil {
+				if resp.Body != nil {
+					resp.Body = &cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancel}
+				} else {
+					cancel()
+				}
+			}
 			return resp, nil
 		}
 		if redirects >= e.maxRedirects {
+			stopCancel()
 			closeResponse(resp)
 			return nil, fmt.Errorf("comfyui request stopped after %d redirects", e.maxRedirects)
 		}
 
 		nextURL, parseErr := resolveRedirectURL(resp, currentURL, location)
 		if parseErr != nil {
+			stopCancel()
 			closeResponse(resp)
 			return nil, fmt.Errorf("comfyui invalid redirect location: %w", parseErr)
 		}
@@ -209,6 +230,21 @@ func (e *requestExecutor) do(
 		currentBody = nextBody
 		currentHeaders = nextHeaders
 	}
+}
+
+// cancelOnCloseBody cancels the request context only when the response body
+// is closed, keeping it alive for the body read that follows do().
+type cancelOnCloseBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (b *cancelOnCloseBody) Close() error {
+	err := b.ReadCloser.Close()
+	if b.cancel != nil {
+		b.cancel()
+	}
+	return err
 }
 
 func (e *requestExecutor) client() *http.Client {

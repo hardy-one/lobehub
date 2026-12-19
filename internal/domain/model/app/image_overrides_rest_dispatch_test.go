@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -106,18 +105,11 @@ func TestImageOverrideDispatchRemainingFourProviders(t *testing.T) {
 		}
 	})
 
-	t.Run("comfyui remains unsupported and unknown provider stays typed", func(t *testing.T) {
+	t.Run("unknown provider stays typed", func(t *testing.T) {
 		generator := newEmbeddedImageGenerator(t, app.ImageOptions{})
-		req := baseImageRequest("comfyui", "image-model", "http://127.0.0.1:9")
-		req.Params = app.ImageParams{Prompt: "p"}
-		_, err := generator.CreateImage(context.Background(), req)
-		typed := requireErrorKind(t, err, app.ErrorKindImageUnsupported)
-		if !strings.Contains(typed.Message, "dedicated override") {
-			t.Fatalf("comfyui error = %+v", typed)
-		}
 		unknown := baseImageRequest("missing-provider", "m", "http://127.0.0.1:9")
 		unknown.Params = app.ImageParams{Prompt: "p"}
-		_, err = generator.CreateImage(context.Background(), unknown)
+		_, err := generator.CreateImage(context.Background(), unknown)
 		requireErrorKind(t, err, app.ErrorKindUnknownProvider)
 	})
 }

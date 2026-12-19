@@ -174,6 +174,19 @@ func (s *ConnectionService) ValidateConnection(
 	baseURL string,
 	authHeaders ...map[string]string,
 ) (bool, error) {
+	return s.validateConnection(ctx, baseURL, nil, authHeaders...)
+}
+
+// validateConnection is the shared implementation behind ValidateConnection.
+// extraHeaders (ClientOptions.ExtraHeaders) are applied after the auth headers,
+// matching Client.FetchAPI precedence, so trace/extra headers reach
+// /system_stats as well.
+func (s *ConnectionService) validateConnection(
+	ctx context.Context,
+	baseURL string,
+	extraHeaders http.Header,
+	authHeaders ...map[string]string,
+) (bool, error) {
 	if s == nil {
 		return false, NewServicesError(
 			"Connection service is not configured",
@@ -203,6 +216,12 @@ func (s *ConnectionService) ValidateConnection(
 	if len(authHeaders) > 0 {
 		for _, key := range sortedStringKeys(authHeaders[0]) {
 			headers.Set(key, authHeaders[0][key])
+		}
+	}
+	for key, values := range extraHeaders {
+		headers.Del(key)
+		for _, value := range values {
+			headers.Add(key, value)
 		}
 	}
 

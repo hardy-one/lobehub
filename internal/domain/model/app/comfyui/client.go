@@ -27,9 +27,14 @@ const (
 
 // ClientOptions configures a ComfyUI Client.
 type ClientOptions struct {
-	Auth             AuthOptions
-	AuthService      *AuthService
-	BaseURL          string
+	Auth        AuthOptions
+	AuthService *AuthService
+	BaseURL     string
+	// ExtraHeaders are merged onto every FetchAPI request after the auth
+	// headers (caller overrides win). Protected reference-image downloads do
+	// not receive them, so ComfyUI credentials are never forwarded to a
+	// user-supplied reference host.
+	ExtraHeaders     http.Header
 	SSRFClient       *ssrf.Client
 	HTTPClient       *http.Client
 	RequestTimeout   time.Duration
@@ -108,6 +113,7 @@ type Client struct {
 	connection       *ConnectionService
 	cache            *TTLCacheManager
 	errorHandler     *ErrorHandler
+	extraHeaders     http.Header
 	clientID         string
 	pollInterval     time.Duration
 	pollTimeout      time.Duration
@@ -210,6 +216,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 		connection:       newConnectionServiceWithExecutor(executor, 0, now),
 		cache:            NewTTLCacheManager(cacheTTL, cacheOptions...),
 		errorHandler:     handler,
+		extraHeaders:     cloneHTTPHeader(options.ExtraHeaders),
 		clientID:         clientID,
 		pollInterval:     pollInterval,
 		pollTimeout:      pollTimeout,
@@ -289,7 +296,12 @@ func (c *Client) ValidateConnection(ctx context.Context) (bool, error) {
 			nil,
 		))
 	}
-	ok, err := c.connection.ValidateConnection(ctx, c.baseURL, c.auth.GetAuthHeaders())
+	ok, err := c.connection.validateConnection(
+		ctx,
+		c.baseURL,
+		c.extraHeaders,
+		c.auth.GetAuthHeaders(),
+	)
 	if err != nil {
 		return false, c.errorHandler.HandleError(err)
 	}
@@ -330,6 +342,12 @@ func (c *Client) FetchAPI(
 		headers.Set("Content-Type", "application/json")
 	}
 	c.auth.ApplyToHTTPHeader(headers)
+	for key, values := range c.extraHeaders {
+		headers.Del(key)
+		for _, value := range values {
+			headers.Add(key, value)
+		}
+	}
 
 	response, err := c.executor.do(ctx, method, c.ResolveURL(route), resolved.Body, headers)
 	if err != nil {

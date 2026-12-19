@@ -302,14 +302,12 @@ Dispatch order in `ImageGenerator.CreateImage`:
    fifteen providers that ship an independent baseline `createImage.ts` or
    inline `createImage` implementation (`azure`, `bfl`, `fal`, `google`,
    `hunyuan`, `minimax`, `qwen`, `replicate`, `siliconcloud`, `stepfun`,
-   `vertexai`, `volcengine`, `wenxin`, `xai`, `zhipu`). Overrides reuse
-   credentials, base URL priority, headers, SSRF validation, tracing, and
-   redaction through `setupImageOverride` / `executeImageOverrideRequest`.
-2. The remaining gap provider (`comfyui`, whose baseline image path is a
-   dedicated workflow adapter outside the standard image runtime) still
-   returns `ErrorKindImageUnsupported` with the baseline file map in the
-   message.
-3. Generic OpenAI-compatible providers continue through the original path:
+   `vertexai`, `volcengine`, `wenxin`, `xai`, `zhipu`), plus `comfyui`
+   (`image_override_comfyui.go`), whose baseline `createImage` forwards to the
+   ComfyUI workflow service. Overrides reuse credentials, base URL priority,
+   headers, SSRF validation, tracing, and redaction through the shared helpers
+   (or the ComfyUI-specific adapter documented below).
+2. Generic OpenAI-compatible providers continue through the original path:
    - **Chat image mode** is selected when `Model` ends with `:image`. The
      manifest must advertise `capabilities.image_output` or
      `capabilities.image_generation` and an OpenAI-compatible protocol.
@@ -324,7 +322,7 @@ Dispatch order in `ImageGenerator.CreateImage`:
      `ErrorKindImageUnsupported`. No reference images -> JSON
      `POST /images/generations`; at least one reference image -> multipart
      `POST /images/edits`.
-4. Unknown provider -> `ErrorKindUnknownProvider`. Missing provider/model/prompt,
+3. Unknown provider -> `ErrorKindUnknownProvider`. Missing provider/model/prompt,
    conflicting references, GIF edit, too many references -> `ErrorKindInvalidInput`.
 
 Provider coverage in the embedded manifests:
@@ -338,8 +336,8 @@ Provider coverage in the embedded manifests:
   `openai`, `sensenova`.
 - Chat-only image output (`image_output = true`, `image_generation = false`),
   usable only with `:image`: `openrouter`, `zenmux`.
-- Remaining dedicated-override gap (returns `ErrorKindImageUnsupported`):
-  `comfyui` (`comfyui/index.ts createImage`).
+- Dedicated ComfyUI workflow adapter: `comfyui` (`protocol = adapter`,
+  `auth_scheme = none`; ComfyUI keyVaults supply baseURL and auth).
 - Dedicated adapter providers (`protocol = adapter`) without an override are
   rejected.
 
@@ -389,6 +387,120 @@ Zhipu uses constant backoff). Provider-specific extension options:
 `ImageOptions.VertexTokenURL` (Vertex OAuth token endpoint override; token
 cache per generator). Vertex AI also uses `model.Credential.Project` and
 `model.Credential.Region` (populated from KeyVaults `project`/`region`).
+
+### ComfyUI adapter (LOBE-674)
+
+`comfyui` is dispatched by `dispatchImageOverride` before the adapter/protocol
+gate, so it no longer returns `ErrorKindImageUnsupported`; there are no
+remaining image override gaps. The adapter constructs per request (no shared
+mutable state, concurrency-safe): `comfyui.NewClient` →
+`NewModelResolverService` → `NewWorkflowBuilderService` → `NewImageService`
+and calls `ImageService.CreateImage` directly instead of the baseline internal
+`/webapi/create-image/comfyui` hop. This trades a per-request
+`GET /system_stats` and `/object_info` fetch for the 5-minute connection cache
+and 60-second resolver cache living inside the request; a config-keyed bounded
+client cache could recover that cost later.
+
+**Credential resolution.** `model.Credential` gains additive
+`AuthType`/`Username`/`Password`/`CustomHeaders` fields and
+`resolveCredentialValues` reads `authType`, `username`,
+`password`, and `customHeaders` from decrypted keyVaults; inline
+`Credentials` override vaults field-by-field (non-empty string / non-empty
+map). Base URL priority is: manifest model override → keyVaults/inline
+`BaseURL` → `COMFYUI_DEFAULT_URL` → manifest `default_base_url`
+(`http://localhost:8188`) → `ComfyUIDefaults.BaseURL`. Existing
+chat/image/speech/video/music credential semantics are unchanged.
+
+| Auth type | Required fields | Headers |
+| --- | --- | --- |
+| `none` (default/unknown) | — | none |
+| `basic` | `username`, `password` | `Authorization: Basic base64(user:password)` |
+| `bearer` | `apiKey` | `Authorization: Bearer <apiKey>` |
+| `custom` | non-empty `customHeaders` | each custom header |
+
+`ComfyUIAuthHeaders` exposes the same `getAuthHeaders()` resolution without
+network I/O for callers downloading a returned `/view` URL. Custom headers are
+validated (header-name token, no CR/LF/NUL) and bounded (64 headers, 16 KiB
+total). `ExtraHeaders` (validated like other overrides) and `traceparent` are
+applied after auth headers on `/system_stats`, `/prompt`, `/history`, `/view`,
+and uploads, but never on user-supplied reference-image downloads (no ComfyUI
+credentials leave to the reference host).
+
+**Parameter mapping** (`ImageParams` → `comfyui.WorkflowBuildParams`):
+`Prompt`, `NegativePrompt` (accepted; baseline SD builders ignore it),
+`Width`/`Height`, `Steps`, `CFG`, `Seed`, `Strength`, `ImageURL`/`ImageURLs`
+(first effective reference is fetched, resized, uploaded, and replaces the
+ComfyUI filename), `SamplerName`, `Scheduler`, `AspectRatio` (accepted;
+baseline builders do not inject it), and B-only `cfgScale`/`denoise`/
+`inputImage` via `Params.Extra`. `Model` is passed directly as
+`CreateImagePayload.Model` (B strips one `comfyui/` prefix);
+`RequestModel`/`ModelIDMapping` are not applied (the baseline ComfyUI runtime
+has no model mapping). Unmapped image fields (`Size`, `Quality`,
+`OutputFormat`, `N`, `ResponseFormat`, `InputFidelity`, …) are ignored like the
+baseline builders. The reference guardrails reuse `ReferenceLimits.MaxImageBytes`
+(20 MiB default) and `MaxResponseBytes` (64 MiB default) for output/response
+caps; cancellation and deadlines propagate through the B transport and poll
+loop.
+
+**Response mapping.** `comfyui.CreateImageResponse` → `ImageURL` (B's
+`{baseURL}/view?...` path; if a response ever carries `ImageData` without a URL
+it becomes a size-checked `data:<mime>;base64,...`), `Width`/`Height` (decoded
+output dimensions), `ModelUsage`/`Layers` (nil/empty for ComfyUI; converted
+when present). B's `PromptID`/`Usage` are internal because the baseline
+`CreateImageResponse` has no such fields.
+
+**Error mapping** (`comfyui.RuntimeError` → `*app.Error`):
+
+| ComfyUI RuntimeErrorType | `ErrorKind` | `ErrorType` |
+| --- | --- | --- |
+| `InvalidProviderAPIKey` (with status) | `upstream_http` | `invalid_api_key` |
+| `PermissionDenied` (with status) | `upstream_http` | `permission_denied` |
+| `ModelNotFound`, `ComfyUIModelError` | `upstream_biz` | `model_not_found` |
+| `InvalidComfyUIArgs` | `invalid_input` | `provider_biz_error` |
+| `ProviderContentPolicyViolation` | `upstream_biz` | `provider_content_policy_violation` |
+| `ComfyUIServiceUnavailable` (network) | `upstream_network` | `provider_network_error` |
+| `ComfyUIServiceUnavailable` (HTTP ≥500) | `upstream_http` | `provider_biz_error` |
+| `ComfyUIWorkflowError`/`ComfyUIUploadFailed`/`ComfyUIBizError` (HTTP) | `upstream_http` | `provider_biz_error` |
+| `EMPTY_RESULT`/`IMAGE_TOO_LARGE`/`RESPONSE_TOO_LARGE`/output-image `INVALID_RESPONSE` | `image_response_invalid` | `provider_biz_error` |
+| other `ComfyUIBizError`/workflow/upload errors | `upstream_biz` | `provider_biz_error` |
+| direct reference URL blocked | `image_reference_blocked` | `provider_biz_error` |
+| base URL/redirect SSRF block | `ssrf_blocked` | `provider_biz_error` |
+| reference fetch/decode failure | `image_reference_failed` | `provider_biz_error` |
+| `context.Canceled`/`DeadlineExceeded` | `canceled` | — |
+
+`StatusCode`, `Code` (body `code`), `Message` (ComfyUI message), `UpstreamType`
+(body `error.type`), `ProviderReason` (exact `ComfyUI…` type), and
+`ReasonCode` (B internal reason such as `EMPTY_RESULT`/`MODEL_NOT_FOUND`) are
+preserved and redacted. Cancellation/deadline wins first and unwraps
+`context.Canceled`/`context.DeadlineExceeded`; SSRF/reference classification
+runs before B error types. Per baseline, any non-2xx `/system_stats`
+connection failure maps to `InvalidProviderAPIKey` even for 403/500 (the
+connection service emits `CONNECTION_FAILED`); response-body status mapping
+applies on `/prompt`, `/history`, and `/view` (`403 → permission_denied`,
+`5xx → ComfyUIServiceUnavailable`). A `ComfyUIBizError` without an HTTP status
+or matching reason is `upstream_biz`. Secrets (API key, password, custom
+header values, Basic/Bearer header) and the base/reference URL/host are added
+to redaction lists so errors, causes, and `model.image.generate` span
+error/status attributes do not leak them. `BaseURL`/reference URLs are
+SSRF-validated before the client is created; B re-validates every request and
+redirect hop, and reference downloads never forward credentials or extra
+headers. Span attributes add `protocol=adapter` and `comfyui.auth_type`;
+`traceparent` is propagated on all requests.
+
+Baseline references:
+`packages/model-runtime/src/providers/comfyui/index.ts:15-67,71-145`
+(baseURL/getAuthHeaders/createImage), `utils/comfyuiErrorParser.ts:1-292`,
+`apps/server/src/routers/lambda/comfyui.ts:29-66`,
+`apps/server/src/services/comfyui/core/imageService.ts:42-160`,
+`packages/types/src/user/settings/keyVaults.ts:52-59`,
+`core/comfyUIAuthService.ts:27-145`, `core/comfyUIClientService.ts:98-199`.
+
+Known differences / not done: no `/webapi/create-image/comfyui` HTTP/Connect
+route, no `cmd/lobe-core` assembly, no UI/DB/billing/async task integration
+(later tasks); B uses HTTP polling rather than WebSocket previews; local
+reference/output handling uses Go's PNG/JPEG/GIF codecs rather than `sharp`.
+`apps/server` connection errors deliberately keep the baseline
+`InvalidProviderAPIKey` classification for non-2xx `/system_stats`.
 
 ### Parameter mapping (Images mode)
 
@@ -529,9 +641,12 @@ Existing kinds (`unknown_provider`, `invalid_input`, `credentials_missing`,
 
 ### Not implemented here / known deviations
 
-- Remaining image provider gap: `comfyui` (`comfyui/index.ts` dedicated
-  workflow adapter). Dedicated adapter providers without an override still
-  return `ErrorKindImageUnsupported`.
+- ComfyUI is implemented by `image_override_comfyui.go` (see the ComfyUI
+  adapter section): the former gap is gone, the image runtime talks to the B
+  service layer directly, and the baseline `/webapi/create-image/comfyui`
+  route, `cmd/lobe-core` wiring, UI/DB/billing, and WebSocket preview remain
+  out of scope for this layer. Dedicated adapter providers without an
+  override still return `ErrorKindImageUnsupported`.
 - Vertex AI ambient ADC / workload identity / external-account credentials and
   server environment fallbacks (`VERTEXAI_PROJECT`, `VERTEXAI_LOCATION`,
   ambient metadata) are not implemented; the override supports service
@@ -556,9 +671,9 @@ Existing kinds (`unknown_provider`, `invalid_input`, `credentials_missing`,
   strategy; public and data-URI references are forwarded directly; no
   Replicate webhook or model catalog listing is implemented here. Replicate
   error mapping is message-based per its manifest (no HTTP-status shortcuts).
-- Pricing/cost calculation on Google/Vertex image usage (token usage is
-  normalized, `cost` is left unset), ComfyUI workflows, and background async
-  image job polling beyond the provider overrides above.
+- Pricing/cost calculation on Google/Vertex/ComfyUI image usage (`cost` is
+  left unset) and background async image job polling beyond the provider
+  overrides above.
 - Video, music, TTS, and ASR (covered by their own runtime sections).
 - Reference image cross-request cache and generation tracing persistence
   (other layers own these).
@@ -1529,7 +1644,8 @@ Implemented:
   and async usage recording with a wait barrier.
 - OpenAI-compatible image generation runtime (`ImageGenerator`): Images API
   generations/edits, chat-completions `:image` mode, reference image data
-  URI/SSRF-protected URL conversion, usage normalization, and typed errors.
+  URI/SSRF-protected URL conversion, usage normalization, typed errors, and
+  the ComfyUI workflow dispatch adapter.
 - OpenAI-compatible speech runtime (`SpeechRuntime`): TTS `/audio/speech`
   binary + SSE (`speech.audio.delta`/`speech.audio.done`/`[DONE]`/error),
   Fish Audio gateway validation and usage, MiniMax character billing, and ASR
@@ -1552,8 +1668,8 @@ Gaps intentionally left for later layers:
 - SigV4 signing, Google Vertex ADC, GitHub token exchange, and OAuth token
   refresh.
 - Dedicated adapter providers (`adapter` protocol) outside the implemented
-  fal music/video surfaces, such as remaining image/speech providers and
-  Copilot.
+  ComfyUI image, fal music, and video surfaces, such as remaining speech
+  providers and Copilot.
 - Quota, rate-limit, credential store, and usage persistence implementations
   (only the ports exist here).
 - Non-streaming response decoding and multimodal/embedding surfaces beyond the

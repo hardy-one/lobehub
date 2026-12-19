@@ -90,16 +90,6 @@ func TestImageProviderCapabilitiesAndTypedErrors(t *testing.T) {
 			contains: "does not support image generation",
 		},
 		{
-			name: "dedicated override gap",
-			req: app.CreateImageRequest{
-				Provider: "comfyui", Model: "m",
-				Credentials: model.Credential{APIKey: testAPIKey},
-				Params:      app.ImageParams{Prompt: "p"},
-			},
-			kind:     app.ErrorKindImageUnsupported,
-			contains: "dedicated override",
-		},
-		{
 			name: "adapter provider",
 			req: app.CreateImageRequest{
 				Provider: "adapter", Model: "m",
@@ -139,25 +129,25 @@ func TestImageProviderCapabilitiesAndTypedErrors(t *testing.T) {
 	}
 }
 
-func TestImageOverrideGapWithEmbeddedRegistry(t *testing.T) {
+func TestComfyUIDispatchWithEmbeddedRegistry(t *testing.T) {
 	registry, err := providers.Load()
 	if err != nil {
 		t.Fatalf("load embedded manifests: %v", err)
 	}
 	generator := newImageGenerator(t, app.ImageOptions{Registry: registry})
-	for _, providerID := range []string{"comfyui"} {
-		t.Run(providerID, func(t *testing.T) {
-			_, err := generator.CreateImage(context.Background(), app.CreateImageRequest{
-				Provider:    providerID,
-				Model:       "image-model",
-				Credentials: model.Credential{APIKey: testAPIKey},
-				Params:      app.ImageParams{Prompt: "p"},
-			})
-			typed := requireErrorKind(t, err, app.ErrorKindImageUnsupported)
-			if !strings.Contains(typed.Message, "not implemented") {
-				t.Fatalf("message = %q", typed.Message)
-			}
-		})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err = generator.CreateImage(ctx, app.CreateImageRequest{
+		Provider: "comfyui",
+		Model:    "image-model",
+		Credentials: model.Credential{
+			BaseURL: "http://127.0.0.1:9",
+		},
+		Params: app.ImageParams{Prompt: "p"},
+	})
+	typed := requireErrorKind(t, err, app.ErrorKindUpstreamNetwork)
+	if strings.Contains(typed.Message, "127.0.0.1") {
+		t.Fatalf("error leaked internal URL: %q", typed.Message)
 	}
 }
 

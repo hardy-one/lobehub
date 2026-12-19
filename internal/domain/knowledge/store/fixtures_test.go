@@ -18,6 +18,7 @@ func testContext(t *testing.T) context.Context {
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		knowledge_base_files,
 		documents,
 		files,
 		knowledge_bases,
@@ -61,8 +62,148 @@ func insertWorkspace(t *testing.T, id, primaryOwnerID string) {
 
 func insertKnowledgeBase(t *testing.T, id, ownerID string, workspaceID *string) {
 	t.Helper()
-	execSQL(t, `INSERT INTO knowledge_bases (id, name, user_id, workspace_id)
-		VALUES ($1, $1, $2, $3)`, id, ownerID, nullStringPtr(workspaceID))
+	insertKnowledgeBaseRow(t, knowledgeBaseFixture{
+		ID:          id,
+		UserID:      ownerID,
+		WorkspaceID: workspaceID,
+	})
+}
+
+type knowledgeBaseFixture struct {
+	ID          string
+	Name        string
+	Description string
+	Avatar      string
+	Type        string
+	UserID      string
+	ClientID    string
+	IsPublic    *bool
+	Settings    any
+	WorkspaceID *string
+	Visibility  string
+	IsDeleted   *bool
+	DeletedAt   *time.Time
+	CreatedAt   *time.Time
+	UpdatedAt   *time.Time
+	AccessedAt  *time.Time
+}
+
+func insertKnowledgeBaseRow(t *testing.T, fixture knowledgeBaseFixture) {
+	t.Helper()
+	name := fixture.Name
+	if name == "" {
+		name = fixture.ID
+	}
+	visibility := fixture.Visibility
+	if visibility == "" {
+		visibility = "public"
+	}
+	isPublic := sql.NullBool{}
+	if fixture.IsPublic != nil {
+		isPublic = sql.NullBool{Bool: *fixture.IsPublic, Valid: true}
+	}
+	isDeleted := sql.NullBool{}
+	if fixture.IsDeleted != nil {
+		isDeleted = sql.NullBool{Bool: *fixture.IsDeleted, Valid: true}
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	createdAt := now
+	if fixture.CreatedAt != nil {
+		createdAt = *fixture.CreatedAt
+	}
+	updatedAt := createdAt
+	if fixture.UpdatedAt != nil {
+		updatedAt = *fixture.UpdatedAt
+	}
+	accessedAt := createdAt
+	if fixture.AccessedAt != nil {
+		accessedAt = *fixture.AccessedAt
+	}
+
+	execSQL(t, `INSERT INTO knowledge_bases
+		(id, name, description, avatar, type, user_id, client_id, is_public, settings,
+		 workspace_id, visibility, is_deleted, deleted_at, accessed_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		fixture.ID,
+		name,
+		nullString(fixture.Description),
+		nullString(fixture.Avatar),
+		nullString(fixture.Type),
+		fixture.UserID,
+		nullString(fixture.ClientID),
+		isPublic,
+		jsonbArg(t, fixture.Settings),
+		nullStringPtr(fixture.WorkspaceID),
+		visibility,
+		isDeleted,
+		nullTime(fixture.DeletedAt),
+		accessedAt,
+		createdAt,
+		updatedAt,
+	)
+}
+
+func insertKnowledgeBaseFile(
+	t *testing.T,
+	knowledgeBaseID string,
+	fileID string,
+	ownerID string,
+	workspaceID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO knowledge_base_files
+		(knowledge_base_id, file_id, user_id, workspace_id)
+		VALUES ($1, $2, $3, $4)`,
+		knowledgeBaseID, fileID, ownerID, nullStringPtr(workspaceID))
+}
+
+type fileFixture struct {
+	ID          string
+	UserID      string
+	WorkspaceID *string
+	Name        string
+	Size        int
+	URL         string
+	Metadata    any
+	Visibility  string
+	IsDeleted   *bool
+	DeletedAt   *time.Time
+}
+
+func insertFileRow(t *testing.T, fixture fileFixture) {
+	t.Helper()
+	name := fixture.Name
+	if name == "" {
+		name = fixture.ID
+	}
+	url := fixture.URL
+	if url == "" {
+		url = "https://example.test/" + fixture.ID
+	}
+	visibility := fixture.Visibility
+	if visibility == "" {
+		visibility = "public"
+	}
+	isDeleted := sql.NullBool{}
+	if fixture.IsDeleted != nil {
+		isDeleted = sql.NullBool{Bool: *fixture.IsDeleted, Valid: true}
+	}
+
+	execSQL(t, `INSERT INTO files
+		(id, user_id, file_type, name, size, url, metadata, workspace_id, visibility,
+		 is_deleted, deleted_at)
+		VALUES ($1, $2, 'application/pdf', $3, $4, $5, $6, $7, $8, $9, $10)`,
+		fixture.ID,
+		fixture.UserID,
+		name,
+		fixture.Size,
+		url,
+		jsonbArg(t, fixture.Metadata),
+		nullStringPtr(fixture.WorkspaceID),
+		visibility,
+		isDeleted,
+		nullTime(fixture.DeletedAt),
+	)
 }
 
 func jsonbArg(t *testing.T, value any) any {
@@ -150,4 +291,11 @@ func setDocumentParent(t *testing.T, documentID, parentID string) {
 
 func boolPtr(value bool) *bool {
 	return &value
+}
+
+func nullTime(value *time.Time) sql.NullTime {
+	if value == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *value, Valid: true}
 }

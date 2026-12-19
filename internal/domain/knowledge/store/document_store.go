@@ -49,36 +49,96 @@ type readScope struct {
 }
 
 func newReadScope(opts DocumentStoreOptions) readScope {
-	workspaceID := ""
-	if opts.WorkspaceID != nil {
-		workspaceID = strings.TrimSpace(*opts.WorkspaceID)
+	return makeReadScope(opts.UserID, opts.WorkspaceID, opts.CallerAgentVisibility)
+}
+
+func makeReadScope(
+	userID string,
+	workspaceID *string,
+	callerAgentVisibility CallerAgentVisibility,
+) readScope {
+	normalizedWorkspaceID := ""
+	if workspaceID != nil {
+		normalizedWorkspaceID = strings.TrimSpace(*workspaceID)
 	}
-	if workspaceID == "" {
-		return readScope{kind: scopePersonal, userID: opts.UserID}
+	if normalizedWorkspaceID == "" {
+		return readScope{kind: scopePersonal, userID: userID}
 	}
-	if opts.CallerAgentVisibility == CallerAgentVisibilityPublic {
-		return readScope{kind: scopeWorkspacePublic, workspaceID: workspaceID}
+	if callerAgentVisibility == CallerAgentVisibilityPublic {
+		return readScope{
+			kind:        scopeWorkspacePublic,
+			userID:      userID,
+			workspaceID: normalizedWorkspaceID,
+		}
 	}
-	return readScope{kind: scopeWorkspace, userID: opts.UserID, workspaceID: workspaceID}
+	return readScope{
+		kind:        scopeWorkspace,
+		userID:      userID,
+		workspaceID: normalizedWorkspaceID,
+	}
 }
 
 // predicate renders the scope SQL using the given starting placeholder index.
 // Only fixed fragments and integer placeholder numbers are formatted; caller
 // values are always passed as bind parameters.
 func (r readScope) predicate(start int) (string, []any) {
+	return r.buildPredicate(start, "user_id", "workspace_id", "visibility")
+}
+
+// buildPredicate renders the scope SQL against the supplied column names.
+// Only fixed fragments, fixed column identifiers supplied by the package and
+// integer placeholder numbers are formatted; caller values are always passed
+// as bind parameters.
+//
+// An empty visibilityCol is used for tables without a visibility column (such
+// as knowledge_base_files). In that case team mode matches workspace_id alone,
+// while personal mode still requires workspace_id IS NULL and user_id.
+func (r readScope) buildPredicate(
+	start int,
+	userCol string,
+	workspaceCol string,
+	visibilityCol string,
+) (string, []any) {
 	switch r.kind {
 	case scopePersonal:
-		return fmt.Sprintf("user_id = $%d AND workspace_id IS NULL", start), []any{r.userID}
+		return fmt.Sprintf("%s = $%d AND %s IS NULL", userCol, start, workspaceCol), []any{r.userID}
 	case scopeWorkspacePublic:
+		if visibilityCol == "" {
+			return fmt.Sprintf("%s = $%d", workspaceCol, start), []any{r.workspaceID}
+		}
 		return fmt.Sprintf(
-			"workspace_id = $%d AND (visibility IS NULL OR visibility = 'public')",
-			start,
+			"%s = $%d AND (%s IS NULL OR %s = 'public')",
+			workspaceCol, start, visibilityCol, visibilityCol,
 		), []any{r.workspaceID}
 	default:
+		if visibilityCol == "" {
+			return fmt.Sprintf("%s = $%d", workspaceCol, start), []any{r.workspaceID}
+		}
 		return fmt.Sprintf(
-			"workspace_id = $%d AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private', 'owner') AND user_id = $%d))",
-			start, start+1,
+			"%s = $%d AND (%s IS NULL OR %s = 'public' OR (%s IN ('private', 'owner') AND %s = $%d))",
+			workspaceCol, start, visibilityCol, visibilityCol, visibilityCol, userCol, start+1,
 		), []any{r.workspaceID, r.userID}
+	}
+}
+
+// withCallerAgentVisibility returns a copy of r using the given per-call
+// callerAgentVisibility override. Personal scopes ignore the value, matching
+// buildScopeWhere. Any value other than "public" selects the standard filter.
+func (r readScope) withCallerAgentVisibility(callerAgentVisibility CallerAgentVisibility) readScope {
+	if r.kind == scopePersonal {
+		return r
+	}
+	if callerAgentVisibility == CallerAgentVisibilityPublic {
+		return readScope{
+			kind:        scopeWorkspacePublic,
+			userID:      r.userID,
+			workspaceID: r.workspaceID,
+		}
+	}
+	return readScope{
+		kind:        scopeWorkspace,
+		userID:      r.userID,
+		workspaceID: r.workspaceID,
 	}
 }
 

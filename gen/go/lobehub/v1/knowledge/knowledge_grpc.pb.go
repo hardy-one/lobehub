@@ -7,7 +7,10 @@
 package knowledgev1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,56 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	KnowledgeService_CreateKnowledgeBase_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/CreateKnowledgeBase"
+	KnowledgeService_GetKnowledgeBase_FullMethodName             = "/lobehub.v1.knowledge.KnowledgeService/GetKnowledgeBase"
+	KnowledgeService_ListKnowledgeBases_FullMethodName           = "/lobehub.v1.knowledge.KnowledgeService/ListKnowledgeBases"
+	KnowledgeService_UpdateKnowledgeBase_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/UpdateKnowledgeBase"
+	KnowledgeService_DeleteKnowledgeBase_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/DeleteKnowledgeBase"
+	KnowledgeService_DeleteAllKnowledgeBases_FullMethodName      = "/lobehub.v1.knowledge.KnowledgeService/DeleteAllKnowledgeBases"
+	KnowledgeService_AddFilesToKnowledgeBase_FullMethodName      = "/lobehub.v1.knowledge.KnowledgeService/AddFilesToKnowledgeBase"
+	KnowledgeService_RemoveFilesFromKnowledgeBase_FullMethodName = "/lobehub.v1.knowledge.KnowledgeService/RemoveFilesFromKnowledgeBase"
+)
+
 // KnowledgeServiceClient is the client API for KnowledgeService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// KnowledgeService is the top-level ConnectRPC contract for the knowledge bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// KnowledgeService is the top-level ConnectRPC contract for the knowledge
+// bounded context. The KnowledgeBase surface mirrors the baseline tRPC
+// `knowledgeBase` router procedures backed by KnowledgeBaseModel.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
 type KnowledgeServiceClient interface {
+	// Creates a knowledge base in the caller's personal or workspace scope and
+	// returns its generated id (baseline createKnowledgeBase).
+	CreateKnowledgeBase(ctx context.Context, in *CreateKnowledgeBaseRequest, opts ...grpc.CallOption) (*CreateKnowledgeBaseResponse, error)
+	// Returns one knowledge base visible in the caller's scope (baseline
+	// getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+	// NotFound.
+	GetKnowledgeBase(ctx context.Context, in *GetKnowledgeBaseRequest, opts ...grpc.CallOption) (*GetKnowledgeBaseResponse, error)
+	// Lists user knowledge bases visible in the caller's scope ordered by
+	// updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+	// libraries are excluded.
+	ListKnowledgeBases(ctx context.Context, in *ListKnowledgeBasesRequest, opts ...grpc.CallOption) (*ListKnowledgeBasesResponse, error)
+	// Updates the presentation fields of a visible knowledge base (baseline
+	// updateKnowledgeBase).
+	UpdateKnowledgeBase(ctx context.Context, in *UpdateKnowledgeBaseRequest, opts ...grpc.CallOption) (*UpdateKnowledgeBaseResponse, error)
+	// Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+	// database delete; linked file/database cascade is left to PostgreSQL).
+	DeleteKnowledgeBase(ctx context.Context, in *DeleteKnowledgeBaseRequest, opts ...grpc.CallOption) (*DeleteKnowledgeBaseResponse, error)
+	// Hard-deletes every live knowledge base in the caller's scope (baseline
+	// removeAllKnowledgeBases; see the API README for the file-storage and
+	// permission-filtering gaps).
+	DeleteAllKnowledgeBases(ctx context.Context, in *DeleteAllKnowledgeBasesRequest, opts ...grpc.CallOption) (*DeleteAllKnowledgeBasesResponse, error)
+	// Links files and documents to a visible knowledge base (baseline
+	// addFilesToKnowledgeBase).
+	AddFilesToKnowledgeBase(ctx context.Context, in *AddFilesToKnowledgeBaseRequest, opts ...grpc.CallOption) (*AddFilesToKnowledgeBaseResponse, error)
+	// Unlinks files and documents from a visible knowledge base (baseline
+	// removeFilesFromKnowledgeBase).
+	RemoveFilesFromKnowledgeBase(ctx context.Context, in *RemoveFilesFromKnowledgeBaseRequest, opts ...grpc.CallOption) (*RemoveFilesFromKnowledgeBaseResponse, error)
 }
 
 type knowledgeServiceClient struct {
@@ -32,13 +78,125 @@ func NewKnowledgeServiceClient(cc grpc.ClientConnInterface) KnowledgeServiceClie
 	return &knowledgeServiceClient{cc}
 }
 
+func (c *knowledgeServiceClient) CreateKnowledgeBase(ctx context.Context, in *CreateKnowledgeBaseRequest, opts ...grpc.CallOption) (*CreateKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_CreateKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) GetKnowledgeBase(ctx context.Context, in *GetKnowledgeBaseRequest, opts ...grpc.CallOption) (*GetKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_GetKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) ListKnowledgeBases(ctx context.Context, in *ListKnowledgeBasesRequest, opts ...grpc.CallOption) (*ListKnowledgeBasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListKnowledgeBasesResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_ListKnowledgeBases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) UpdateKnowledgeBase(ctx context.Context, in *UpdateKnowledgeBaseRequest, opts ...grpc.CallOption) (*UpdateKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_UpdateKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) DeleteKnowledgeBase(ctx context.Context, in *DeleteKnowledgeBaseRequest, opts ...grpc.CallOption) (*DeleteKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_DeleteKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) DeleteAllKnowledgeBases(ctx context.Context, in *DeleteAllKnowledgeBasesRequest, opts ...grpc.CallOption) (*DeleteAllKnowledgeBasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllKnowledgeBasesResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_DeleteAllKnowledgeBases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) AddFilesToKnowledgeBase(ctx context.Context, in *AddFilesToKnowledgeBaseRequest, opts ...grpc.CallOption) (*AddFilesToKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddFilesToKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_AddFilesToKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) RemoveFilesFromKnowledgeBase(ctx context.Context, in *RemoveFilesFromKnowledgeBaseRequest, opts ...grpc.CallOption) (*RemoveFilesFromKnowledgeBaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveFilesFromKnowledgeBaseResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_RemoveFilesFromKnowledgeBase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // KnowledgeServiceServer is the server API for KnowledgeService service.
 // All implementations must embed UnimplementedKnowledgeServiceServer
 // for forward compatibility.
 //
-// KnowledgeService is the top-level ConnectRPC contract for the knowledge bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// KnowledgeService is the top-level ConnectRPC contract for the knowledge
+// bounded context. The KnowledgeBase surface mirrors the baseline tRPC
+// `knowledgeBase` router procedures backed by KnowledgeBaseModel.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
 type KnowledgeServiceServer interface {
+	// Creates a knowledge base in the caller's personal or workspace scope and
+	// returns its generated id (baseline createKnowledgeBase).
+	CreateKnowledgeBase(context.Context, *CreateKnowledgeBaseRequest) (*CreateKnowledgeBaseResponse, error)
+	// Returns one knowledge base visible in the caller's scope (baseline
+	// getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+	// NotFound.
+	GetKnowledgeBase(context.Context, *GetKnowledgeBaseRequest) (*GetKnowledgeBaseResponse, error)
+	// Lists user knowledge bases visible in the caller's scope ordered by
+	// updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+	// libraries are excluded.
+	ListKnowledgeBases(context.Context, *ListKnowledgeBasesRequest) (*ListKnowledgeBasesResponse, error)
+	// Updates the presentation fields of a visible knowledge base (baseline
+	// updateKnowledgeBase).
+	UpdateKnowledgeBase(context.Context, *UpdateKnowledgeBaseRequest) (*UpdateKnowledgeBaseResponse, error)
+	// Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+	// database delete; linked file/database cascade is left to PostgreSQL).
+	DeleteKnowledgeBase(context.Context, *DeleteKnowledgeBaseRequest) (*DeleteKnowledgeBaseResponse, error)
+	// Hard-deletes every live knowledge base in the caller's scope (baseline
+	// removeAllKnowledgeBases; see the API README for the file-storage and
+	// permission-filtering gaps).
+	DeleteAllKnowledgeBases(context.Context, *DeleteAllKnowledgeBasesRequest) (*DeleteAllKnowledgeBasesResponse, error)
+	// Links files and documents to a visible knowledge base (baseline
+	// addFilesToKnowledgeBase).
+	AddFilesToKnowledgeBase(context.Context, *AddFilesToKnowledgeBaseRequest) (*AddFilesToKnowledgeBaseResponse, error)
+	// Unlinks files and documents from a visible knowledge base (baseline
+	// removeFilesFromKnowledgeBase).
+	RemoveFilesFromKnowledgeBase(context.Context, *RemoveFilesFromKnowledgeBaseRequest) (*RemoveFilesFromKnowledgeBaseResponse, error)
 	mustEmbedUnimplementedKnowledgeServiceServer()
 }
 
@@ -49,6 +207,30 @@ type KnowledgeServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedKnowledgeServiceServer struct{}
 
+func (UnimplementedKnowledgeServiceServer) CreateKnowledgeBase(context.Context, *CreateKnowledgeBaseRequest) (*CreateKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) GetKnowledgeBase(context.Context, *GetKnowledgeBaseRequest) (*GetKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) ListKnowledgeBases(context.Context, *ListKnowledgeBasesRequest) (*ListKnowledgeBasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListKnowledgeBases not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) UpdateKnowledgeBase(context.Context, *UpdateKnowledgeBaseRequest) (*UpdateKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) DeleteKnowledgeBase(context.Context, *DeleteKnowledgeBaseRequest) (*DeleteKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) DeleteAllKnowledgeBases(context.Context, *DeleteAllKnowledgeBasesRequest) (*DeleteAllKnowledgeBasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllKnowledgeBases not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) AddFilesToKnowledgeBase(context.Context, *AddFilesToKnowledgeBaseRequest) (*AddFilesToKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddFilesToKnowledgeBase not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) RemoveFilesFromKnowledgeBase(context.Context, *RemoveFilesFromKnowledgeBaseRequest) (*RemoveFilesFromKnowledgeBaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveFilesFromKnowledgeBase not implemented")
+}
 func (UnimplementedKnowledgeServiceServer) mustEmbedUnimplementedKnowledgeServiceServer() {}
 func (UnimplementedKnowledgeServiceServer) testEmbeddedByValue()                          {}
 
@@ -70,13 +252,190 @@ func RegisterKnowledgeServiceServer(s grpc.ServiceRegistrar, srv KnowledgeServic
 	s.RegisterService(&KnowledgeService_ServiceDesc, srv)
 }
 
+func _KnowledgeService_CreateKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).CreateKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_CreateKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).CreateKnowledgeBase(ctx, req.(*CreateKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_GetKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).GetKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_GetKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).GetKnowledgeBase(ctx, req.(*GetKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_ListKnowledgeBases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListKnowledgeBasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).ListKnowledgeBases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_ListKnowledgeBases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).ListKnowledgeBases(ctx, req.(*ListKnowledgeBasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_UpdateKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).UpdateKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_UpdateKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).UpdateKnowledgeBase(ctx, req.(*UpdateKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_DeleteKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).DeleteKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_DeleteKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).DeleteKnowledgeBase(ctx, req.(*DeleteKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_DeleteAllKnowledgeBases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllKnowledgeBasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).DeleteAllKnowledgeBases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_DeleteAllKnowledgeBases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).DeleteAllKnowledgeBases(ctx, req.(*DeleteAllKnowledgeBasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_AddFilesToKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddFilesToKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).AddFilesToKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_AddFilesToKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).AddFilesToKnowledgeBase(ctx, req.(*AddFilesToKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_RemoveFilesFromKnowledgeBase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveFilesFromKnowledgeBaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).RemoveFilesFromKnowledgeBase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_RemoveFilesFromKnowledgeBase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).RemoveFilesFromKnowledgeBase(ctx, req.(*RemoveFilesFromKnowledgeBaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // KnowledgeService_ServiceDesc is the grpc.ServiceDesc for KnowledgeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var KnowledgeService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.knowledge.KnowledgeService",
 	HandlerType: (*KnowledgeServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/knowledge/knowledge.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "CreateKnowledgeBase",
+			Handler:    _KnowledgeService_CreateKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "GetKnowledgeBase",
+			Handler:    _KnowledgeService_GetKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "ListKnowledgeBases",
+			Handler:    _KnowledgeService_ListKnowledgeBases_Handler,
+		},
+		{
+			MethodName: "UpdateKnowledgeBase",
+			Handler:    _KnowledgeService_UpdateKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "DeleteKnowledgeBase",
+			Handler:    _KnowledgeService_DeleteKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "DeleteAllKnowledgeBases",
+			Handler:    _KnowledgeService_DeleteAllKnowledgeBases_Handler,
+		},
+		{
+			MethodName: "AddFilesToKnowledgeBase",
+			Handler:    _KnowledgeService_AddFilesToKnowledgeBase_Handler,
+		},
+		{
+			MethodName: "RemoveFilesFromKnowledgeBase",
+			Handler:    _KnowledgeService_RemoveFilesFromKnowledgeBase_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/knowledge/knowledge.proto",
 }

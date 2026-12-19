@@ -1,0 +1,67 @@
+package api
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
+)
+
+// newConnectError builds a ConnectRPC status with a caller-safe message only.
+// Causes (which may be store/SQL details) are never attached.
+func newConnectError(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func invalidArgument(message string) error {
+	return newConnectError(connect.CodeInvalidArgument, message)
+}
+
+func notFoundError() error {
+	return newConnectError(connect.CodeNotFound, "knowledge base not found")
+}
+
+func unauthenticatedError() error {
+	return newConnectError(connect.CodeUnauthenticated, "authentication required")
+}
+
+func permissionDenied(message string) error {
+	return newConnectError(connect.CodePermissionDenied, message)
+}
+
+// internalError returns Connect CodeInternal with a fixed generic message so
+// no store/SQL detail or wrapped cause can leak to the caller.
+func internalError() error {
+	return newConnectError(connect.CodeInternal, "internal error")
+}
+
+// mapStoreError maps a knowledge store error onto its ConnectRPC code without
+// forwarding SQL text, bound values or driver messages:
+//   - context.Canceled / DeadlineExceeded -> Canceled / DeadlineExceeded
+//   - ErrInvalidInput -> InvalidArgument with a fixed safe message
+//   - ErrConflict -> AlreadyExists with a fixed safe message
+//   - ErrReferenceViolation -> NotFound with a fixed safe message
+//   - ErrNilDB, ErrDatabase and unknown/non-typed errors -> Internal generic
+func mapStoreError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
+	}
+	switch {
+	case errors.Is(err, store.ErrInvalidInput):
+		return invalidArgument("invalid knowledge base input")
+	case errors.Is(err, store.ErrConflict):
+		return newConnectError(connect.CodeAlreadyExists, "knowledge base resource already exists")
+	case errors.Is(err, store.ErrReferenceViolation):
+		return newConnectError(connect.CodeNotFound, "referenced resource not found")
+	default:
+		return internalError()
+	}
+}

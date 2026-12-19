@@ -9,7 +9,10 @@ package knowledgev1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +23,1339 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
+// database schema (`private` | `public`).
+type KnowledgeBaseVisibility int32
+
+const (
+	KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED KnowledgeBaseVisibility = 0
+	KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_PRIVATE     KnowledgeBaseVisibility = 1
+	KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_PUBLIC      KnowledgeBaseVisibility = 2
+)
+
+// Enum value maps for KnowledgeBaseVisibility.
+var (
+	KnowledgeBaseVisibility_name = map[int32]string{
+		0: "KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED",
+		1: "KNOWLEDGE_BASE_VISIBILITY_PRIVATE",
+		2: "KNOWLEDGE_BASE_VISIBILITY_PUBLIC",
+	}
+	KnowledgeBaseVisibility_value = map[string]int32{
+		"KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED": 0,
+		"KNOWLEDGE_BASE_VISIBILITY_PRIVATE":     1,
+		"KNOWLEDGE_BASE_VISIBILITY_PUBLIC":      2,
+	}
+)
+
+func (x KnowledgeBaseVisibility) Enum() *KnowledgeBaseVisibility {
+	p := new(KnowledgeBaseVisibility)
+	*p = x
+	return p
+}
+
+func (x KnowledgeBaseVisibility) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (KnowledgeBaseVisibility) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_knowledge_knowledge_proto_enumTypes[0].Descriptor()
+}
+
+func (KnowledgeBaseVisibility) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_knowledge_knowledge_proto_enumTypes[0]
+}
+
+func (x KnowledgeBaseVisibility) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use KnowledgeBaseVisibility.Descriptor instead.
+func (KnowledgeBaseVisibility) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{0}
+}
+
+type CreateKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Display name (z.string() in the baseline; required).
+	Name        string  `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Avatar      *string `protobuf:"bytes,2,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	Description *string `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// Cover image preset key or URL. Stored as settings.cover when non-empty.
+	Cover *string `protobuf:"bytes,4,opt,name=cover,proto3,oneof" json:"cover,omitempty"`
+	// Workspace visibility; unset uses the schema default `public`.
+	Visibility    *KnowledgeBaseVisibility `protobuf:"varint,5,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.KnowledgeBaseVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateKnowledgeBaseRequest) Reset() {
+	*x = CreateKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *CreateKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*CreateKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *CreateKnowledgeBaseRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateKnowledgeBaseRequest) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *CreateKnowledgeBaseRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *CreateKnowledgeBaseRequest) GetCover() string {
+	if x != nil && x.Cover != nil {
+		return *x.Cover
+	}
+	return ""
+}
+
+func (x *CreateKnowledgeBaseRequest) GetVisibility() KnowledgeBaseVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED
+}
+
+type CreateKnowledgeBaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Generated knowledge base id (kb_<12>), mirroring `data?.id`.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateKnowledgeBaseResponse) Reset() {
+	*x = CreateKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *CreateKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*CreateKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *CreateKnowledgeBaseResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Knowledge base id. Never carries user/workspace identity.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKnowledgeBaseRequest) Reset() {
+	*x = GetKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *GetKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*GetKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetKnowledgeBaseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetKnowledgeBaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	KnowledgeBase *KnowledgeBase         `protobuf:"bytes,1,opt,name=knowledge_base,json=knowledgeBase,proto3" json:"knowledge_base,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKnowledgeBaseResponse) Reset() {
+	*x = GetKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *GetKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*GetKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetKnowledgeBaseResponse) GetKnowledgeBase() *KnowledgeBase {
+	if x != nil {
+		return x.KnowledgeBase
+	}
+	return nil
+}
+
+type ListKnowledgeBasesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional visibility filter; unset returns both private and public rows.
+	Visibility    *KnowledgeBaseVisibility `protobuf:"varint,1,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.KnowledgeBaseVisibility,oneof" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListKnowledgeBasesRequest) Reset() {
+	*x = ListKnowledgeBasesRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListKnowledgeBasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListKnowledgeBasesRequest) ProtoMessage() {}
+
+func (x *ListKnowledgeBasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListKnowledgeBasesRequest.ProtoReflect.Descriptor instead.
+func (*ListKnowledgeBasesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListKnowledgeBasesRequest) GetVisibility() KnowledgeBaseVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED
+}
+
+type ListKnowledgeBasesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Rows ordered by updated_at DESC. Always present and possibly empty.
+	KnowledgeBases []*KnowledgeBase `protobuf:"bytes,1,rep,name=knowledge_bases,json=knowledgeBases,proto3" json:"knowledge_bases,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListKnowledgeBasesResponse) Reset() {
+	*x = ListKnowledgeBasesResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListKnowledgeBasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListKnowledgeBasesResponse) ProtoMessage() {}
+
+func (x *ListKnowledgeBasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListKnowledgeBasesResponse.ProtoReflect.Descriptor instead.
+func (*ListKnowledgeBasesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListKnowledgeBasesResponse) GetKnowledgeBases() []*KnowledgeBase {
+	if x != nil {
+		return x.KnowledgeBases
+	}
+	return nil
+}
+
+// UpdateKnowledgeBaseValue mirrors the baseline updatableKnowledgeBaseFields
+// object: avatar, cover, description and name.
+type UpdateKnowledgeBaseValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Avatar        *string                `protobuf:"bytes,1,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	Cover         *string                `protobuf:"bytes,2,opt,name=cover,proto3,oneof" json:"cover,omitempty"`
+	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Name          *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateKnowledgeBaseValue) Reset() {
+	*x = UpdateKnowledgeBaseValue{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateKnowledgeBaseValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateKnowledgeBaseValue) ProtoMessage() {}
+
+func (x *UpdateKnowledgeBaseValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateKnowledgeBaseValue.ProtoReflect.Descriptor instead.
+func (*UpdateKnowledgeBaseValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateKnowledgeBaseValue) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *UpdateKnowledgeBaseValue) GetCover() string {
+	if x != nil && x.Cover != nil {
+		return *x.Cover
+	}
+	return ""
+}
+
+func (x *UpdateKnowledgeBaseValue) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *UpdateKnowledgeBaseValue) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+type UpdateKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Knowledge base id. Never carries user/workspace identity.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Field patch. Must be present; an empty message still refreshes updated_at,
+	// matching the baseline generic update.
+	Value         *UpdateKnowledgeBaseValue `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateKnowledgeBaseRequest) Reset() {
+	*x = UpdateKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *UpdateKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*UpdateKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UpdateKnowledgeBaseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateKnowledgeBaseRequest) GetValue() *UpdateKnowledgeBaseValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateKnowledgeBaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count from the baseline update result (1 for a visible
+	// live row under the current check-then-update flow).
+	Updated       int64 `protobuf:"varint,1,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateKnowledgeBaseResponse) Reset() {
+	*x = UpdateKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *UpdateKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*UpdateKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpdateKnowledgeBaseResponse) GetUpdated() int64 {
+	if x != nil {
+		return x.Updated
+	}
+	return 0
+}
+
+type DeleteKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Knowledge base id. Never carries user/workspace identity.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteKnowledgeBaseRequest) Reset() {
+	*x = DeleteKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *DeleteKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*DeleteKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DeleteKnowledgeBaseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteKnowledgeBaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count from the baseline delete result (1 for a deleted
+	// visible live row).
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteKnowledgeBaseResponse) Reset() {
+	*x = DeleteKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *DeleteKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*DeleteKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DeleteKnowledgeBaseResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type DeleteAllKnowledgeBasesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllKnowledgeBasesRequest) Reset() {
+	*x = DeleteAllKnowledgeBasesRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllKnowledgeBasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllKnowledgeBasesRequest) ProtoMessage() {}
+
+func (x *DeleteAllKnowledgeBasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllKnowledgeBasesRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAllKnowledgeBasesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{11}
+}
+
+type DeleteAllKnowledgeBasesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count from the baseline deleteAll result.
+	Deleted       int64 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAllKnowledgeBasesResponse) Reset() {
+	*x = DeleteAllKnowledgeBasesResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAllKnowledgeBasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAllKnowledgeBasesResponse) ProtoMessage() {}
+
+func (x *DeleteAllKnowledgeBasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAllKnowledgeBasesResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAllKnowledgeBasesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *DeleteAllKnowledgeBasesResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type AddFilesToKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Target knowledge base id.
+	KnowledgeBaseId string `protobuf:"bytes,1,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3" json:"knowledge_base_id,omitempty"`
+	// File ids and/or `docs_*` document ids to link.
+	Ids           []string `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddFilesToKnowledgeBaseRequest) Reset() {
+	*x = AddFilesToKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddFilesToKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddFilesToKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *AddFilesToKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddFilesToKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*AddFilesToKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AddFilesToKnowledgeBaseRequest) GetKnowledgeBaseId() string {
+	if x != nil {
+		return x.KnowledgeBaseId
+	}
+	return ""
+}
+
+func (x *AddFilesToKnowledgeBaseRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type AddFilesToKnowledgeBaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Inserted knowledge_base_files rows returned by the baseline `.returning()`.
+	Files         []*KnowledgeBaseFile `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddFilesToKnowledgeBaseResponse) Reset() {
+	*x = AddFilesToKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddFilesToKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddFilesToKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *AddFilesToKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddFilesToKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*AddFilesToKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AddFilesToKnowledgeBaseResponse) GetFiles() []*KnowledgeBaseFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+type RemoveFilesFromKnowledgeBaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Target knowledge base id.
+	KnowledgeBaseId string `protobuf:"bytes,1,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3" json:"knowledge_base_id,omitempty"`
+	// File ids and/or `docs_*` document ids to unlink.
+	Ids           []string `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveFilesFromKnowledgeBaseRequest) Reset() {
+	*x = RemoveFilesFromKnowledgeBaseRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveFilesFromKnowledgeBaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveFilesFromKnowledgeBaseRequest) ProtoMessage() {}
+
+func (x *RemoveFilesFromKnowledgeBaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveFilesFromKnowledgeBaseRequest.ProtoReflect.Descriptor instead.
+func (*RemoveFilesFromKnowledgeBaseRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RemoveFilesFromKnowledgeBaseRequest) GetKnowledgeBaseId() string {
+	if x != nil {
+		return x.KnowledgeBaseId
+	}
+	return ""
+}
+
+func (x *RemoveFilesFromKnowledgeBaseRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type RemoveFilesFromKnowledgeBaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SQL affected row count from the baseline delete result.
+	Removed       int64 `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveFilesFromKnowledgeBaseResponse) Reset() {
+	*x = RemoveFilesFromKnowledgeBaseResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveFilesFromKnowledgeBaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveFilesFromKnowledgeBaseResponse) ProtoMessage() {}
+
+func (x *RemoveFilesFromKnowledgeBaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveFilesFromKnowledgeBaseResponse.ProtoReflect.Descriptor instead.
+func (*RemoveFilesFromKnowledgeBaseResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RemoveFilesFromKnowledgeBaseResponse) GetRemoved() int64 {
+	if x != nil {
+		return x.Removed
+	}
+	return 0
+}
+
+// KnowledgeBase mirrors a knowledge_bases row exposed by KnowledgeBaseModel
+// findById/query (superset: the store read model returns the full projection).
+//
+// Nullable text columns that the store collapses to an empty string are
+// encoded as unset when empty. settings keeps JSON object presence: nil map =>
+// unset, non-nil map (including `{}`) => a Struct message.
+type KnowledgeBase struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   *string                 `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar        *string                 `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	Type          *string                 `protobuf:"bytes,5,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	UserId        string                  `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ClientId      *string                 `protobuf:"bytes,7,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	IsPublic      *bool                   `protobuf:"varint,8,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
+	Settings      *structpb.Struct        `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
+	WorkspaceId   *string                 `protobuf:"bytes,10,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility    KnowledgeBaseVisibility `protobuf:"varint,11,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.KnowledgeBaseVisibility" json:"visibility,omitempty"`
+	IsDeleted     *bool                   `protobuf:"varint,12,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
+	DeletedAt     *timestamppb.Timestamp  `protobuf:"bytes,13,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	AccessedAt    *timestamppb.Timestamp  `protobuf:"bytes,14,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	CreatedAt     *timestamppb.Timestamp  `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp  `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KnowledgeBase) Reset() {
+	*x = KnowledgeBase{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnowledgeBase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnowledgeBase) ProtoMessage() {}
+
+func (x *KnowledgeBase) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnowledgeBase.ProtoReflect.Descriptor instead.
+func (*KnowledgeBase) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *KnowledgeBase) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetIsPublic() bool {
+	if x != nil && x.IsPublic != nil {
+		return *x.IsPublic
+	}
+	return false
+}
+
+func (x *KnowledgeBase) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *KnowledgeBase) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *KnowledgeBase) GetVisibility() KnowledgeBaseVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return KnowledgeBaseVisibility_KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED
+}
+
+func (x *KnowledgeBase) GetIsDeleted() bool {
+	if x != nil && x.IsDeleted != nil {
+		return *x.IsDeleted
+	}
+	return false
+}
+
+func (x *KnowledgeBase) GetDeletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return nil
+}
+
+func (x *KnowledgeBase) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+func (x *KnowledgeBase) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *KnowledgeBase) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// KnowledgeBaseFile mirrors a knowledge_base_files row returned by
+// KnowledgeBaseModel.addFilesToKnowledgeBase.
+type KnowledgeBaseFile struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	KnowledgeBaseId string                 `protobuf:"bytes,1,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3" json:"knowledge_base_id,omitempty"`
+	FileId          string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	UserId          string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WorkspaceId     *string                `protobuf:"bytes,4,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *KnowledgeBaseFile) Reset() {
+	*x = KnowledgeBaseFile{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnowledgeBaseFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnowledgeBaseFile) ProtoMessage() {}
+
+func (x *KnowledgeBaseFile) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnowledgeBaseFile.ProtoReflect.Descriptor instead.
+func (*KnowledgeBaseFile) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *KnowledgeBaseFile) GetKnowledgeBaseId() string {
+	if x != nil {
+		return x.KnowledgeBaseId
+	}
+	return ""
+}
+
+func (x *KnowledgeBaseFile) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
+}
+
+func (x *KnowledgeBaseFile) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *KnowledgeBaseFile) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *KnowledgeBaseFile) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 var File_lobehub_v1_knowledge_knowledge_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\n" +
-	"$lobehub/v1/knowledge/knowledge.proto\x12\x14lobehub.v1.knowledge2\x12\n" +
-	"\x10KnowledgeServiceBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1b\x06proto3"
+	"$lobehub/v1/knowledge/knowledge.proto\x12\x14lobehub.v1.knowledge\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x02\n" +
+	"\x1aCreateKnowledgeBaseRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
+	"\x06avatar\x18\x02 \x01(\tH\x00R\x06avatar\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x19\n" +
+	"\x05cover\x18\x04 \x01(\tH\x02R\x05cover\x88\x01\x01\x12R\n" +
+	"\n" +
+	"visibility\x18\x05 \x01(\x0e2-.lobehub.v1.knowledge.KnowledgeBaseVisibilityH\x03R\n" +
+	"visibility\x88\x01\x01B\t\n" +
+	"\a_avatarB\x0e\n" +
+	"\f_descriptionB\b\n" +
+	"\x06_coverB\r\n" +
+	"\v_visibility\"-\n" +
+	"\x1bCreateKnowledgeBaseResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\")\n" +
+	"\x17GetKnowledgeBaseRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"f\n" +
+	"\x18GetKnowledgeBaseResponse\x12J\n" +
+	"\x0eknowledge_base\x18\x01 \x01(\v2#.lobehub.v1.knowledge.KnowledgeBaseR\rknowledgeBase\"~\n" +
+	"\x19ListKnowledgeBasesRequest\x12R\n" +
+	"\n" +
+	"visibility\x18\x01 \x01(\x0e2-.lobehub.v1.knowledge.KnowledgeBaseVisibilityH\x00R\n" +
+	"visibility\x88\x01\x01B\r\n" +
+	"\v_visibility\"j\n" +
+	"\x1aListKnowledgeBasesResponse\x12L\n" +
+	"\x0fknowledge_bases\x18\x01 \x03(\v2#.lobehub.v1.knowledge.KnowledgeBaseR\x0eknowledgeBases\"\xc0\x01\n" +
+	"\x18UpdateKnowledgeBaseValue\x12\x1b\n" +
+	"\x06avatar\x18\x01 \x01(\tH\x00R\x06avatar\x88\x01\x01\x12\x19\n" +
+	"\x05cover\x18\x02 \x01(\tH\x01R\x05cover\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x02R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x04 \x01(\tH\x03R\x04name\x88\x01\x01B\t\n" +
+	"\a_avatarB\b\n" +
+	"\x06_coverB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_name\"r\n" +
+	"\x1aUpdateKnowledgeBaseRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12D\n" +
+	"\x05value\x18\x02 \x01(\v2..lobehub.v1.knowledge.UpdateKnowledgeBaseValueR\x05value\"7\n" +
+	"\x1bUpdateKnowledgeBaseResponse\x12\x18\n" +
+	"\aupdated\x18\x01 \x01(\x03R\aupdated\",\n" +
+	"\x1aDeleteKnowledgeBaseRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"7\n" +
+	"\x1bDeleteKnowledgeBaseResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\" \n" +
+	"\x1eDeleteAllKnowledgeBasesRequest\";\n" +
+	"\x1fDeleteAllKnowledgeBasesResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"^\n" +
+	"\x1eAddFilesToKnowledgeBaseRequest\x12*\n" +
+	"\x11knowledge_base_id\x18\x01 \x01(\tR\x0fknowledgeBaseId\x12\x10\n" +
+	"\x03ids\x18\x02 \x03(\tR\x03ids\"`\n" +
+	"\x1fAddFilesToKnowledgeBaseResponse\x12=\n" +
+	"\x05files\x18\x01 \x03(\v2'.lobehub.v1.knowledge.KnowledgeBaseFileR\x05files\"c\n" +
+	"#RemoveFilesFromKnowledgeBaseRequest\x12*\n" +
+	"\x11knowledge_base_id\x18\x01 \x01(\tR\x0fknowledgeBaseId\x12\x10\n" +
+	"\x03ids\x18\x02 \x03(\tR\x03ids\"@\n" +
+	"$RemoveFilesFromKnowledgeBaseResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\x03R\aremoved\"\x8b\x06\n" +
+	"\rKnowledgeBase\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x04 \x01(\tH\x01R\x06avatar\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x05 \x01(\tH\x02R\x04type\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\x06 \x01(\tR\x06userId\x12 \n" +
+	"\tclient_id\x18\a \x01(\tH\x03R\bclientId\x88\x01\x01\x12 \n" +
+	"\tis_public\x18\b \x01(\bH\x04R\bisPublic\x88\x01\x01\x123\n" +
+	"\bsettings\x18\t \x01(\v2\x17.google.protobuf.StructR\bsettings\x12&\n" +
+	"\fworkspace_id\x18\n" +
+	" \x01(\tH\x05R\vworkspaceId\x88\x01\x01\x12M\n" +
+	"\n" +
+	"visibility\x18\v \x01(\x0e2-.lobehub.v1.knowledge.KnowledgeBaseVisibilityR\n" +
+	"visibility\x12\"\n" +
+	"\n" +
+	"is_deleted\x18\f \x01(\bH\x06R\tisDeleted\x88\x01\x01\x129\n" +
+	"\n" +
+	"deleted_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x12;\n" +
+	"\vaccessed_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAt\x129\n" +
+	"\n" +
+	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	"\f_descriptionB\t\n" +
+	"\a_avatarB\a\n" +
+	"\x05_typeB\f\n" +
+	"\n" +
+	"_client_idB\f\n" +
+	"\n" +
+	"_is_publicB\x0f\n" +
+	"\r_workspace_idB\r\n" +
+	"\v_is_deleted\"\xe5\x01\n" +
+	"\x11KnowledgeBaseFile\x12*\n" +
+	"\x11knowledge_base_id\x18\x01 \x01(\tR\x0fknowledgeBaseId\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12&\n" +
+	"\fworkspace_id\x18\x04 \x01(\tH\x00R\vworkspaceId\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAtB\x0f\n" +
+	"\r_workspace_id*\x91\x01\n" +
+	"\x17KnowledgeBaseVisibility\x12)\n" +
+	"%KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED\x10\x00\x12%\n" +
+	"!KNOWLEDGE_BASE_VISIBILITY_PRIVATE\x10\x01\x12$\n" +
+	" KNOWLEDGE_BASE_VISIBILITY_PUBLIC\x10\x022\x9c\b\n" +
+	"\x10KnowledgeService\x12z\n" +
+	"\x13CreateKnowledgeBase\x120.lobehub.v1.knowledge.CreateKnowledgeBaseRequest\x1a1.lobehub.v1.knowledge.CreateKnowledgeBaseResponse\x12q\n" +
+	"\x10GetKnowledgeBase\x12-.lobehub.v1.knowledge.GetKnowledgeBaseRequest\x1a..lobehub.v1.knowledge.GetKnowledgeBaseResponse\x12w\n" +
+	"\x12ListKnowledgeBases\x12/.lobehub.v1.knowledge.ListKnowledgeBasesRequest\x1a0.lobehub.v1.knowledge.ListKnowledgeBasesResponse\x12z\n" +
+	"\x13UpdateKnowledgeBase\x120.lobehub.v1.knowledge.UpdateKnowledgeBaseRequest\x1a1.lobehub.v1.knowledge.UpdateKnowledgeBaseResponse\x12z\n" +
+	"\x13DeleteKnowledgeBase\x120.lobehub.v1.knowledge.DeleteKnowledgeBaseRequest\x1a1.lobehub.v1.knowledge.DeleteKnowledgeBaseResponse\x12\x86\x01\n" +
+	"\x17DeleteAllKnowledgeBases\x124.lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest\x1a5.lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse\x12\x86\x01\n" +
+	"\x17AddFilesToKnowledgeBase\x124.lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest\x1a5.lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse\x12\x95\x01\n" +
+	"\x1cRemoveFilesFromKnowledgeBase\x129.lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest\x1a:.lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1b\x06proto3"
 
-var file_lobehub_v1_knowledge_knowledge_proto_goTypes = []any{}
+var (
+	file_lobehub_v1_knowledge_knowledge_proto_rawDescOnce sync.Once
+	file_lobehub_v1_knowledge_knowledge_proto_rawDescData []byte
+)
+
+func file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP() []byte {
+	file_lobehub_v1_knowledge_knowledge_proto_rawDescOnce.Do(func() {
+		file_lobehub_v1_knowledge_knowledge_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_v1_knowledge_knowledge_proto_rawDesc), len(file_lobehub_v1_knowledge_knowledge_proto_rawDesc)))
+	})
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescData
+}
+
+var file_lobehub_v1_knowledge_knowledge_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_lobehub_v1_knowledge_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_lobehub_v1_knowledge_knowledge_proto_goTypes = []any{
+	(KnowledgeBaseVisibility)(0),                 // 0: lobehub.v1.knowledge.KnowledgeBaseVisibility
+	(*CreateKnowledgeBaseRequest)(nil),           // 1: lobehub.v1.knowledge.CreateKnowledgeBaseRequest
+	(*CreateKnowledgeBaseResponse)(nil),          // 2: lobehub.v1.knowledge.CreateKnowledgeBaseResponse
+	(*GetKnowledgeBaseRequest)(nil),              // 3: lobehub.v1.knowledge.GetKnowledgeBaseRequest
+	(*GetKnowledgeBaseResponse)(nil),             // 4: lobehub.v1.knowledge.GetKnowledgeBaseResponse
+	(*ListKnowledgeBasesRequest)(nil),            // 5: lobehub.v1.knowledge.ListKnowledgeBasesRequest
+	(*ListKnowledgeBasesResponse)(nil),           // 6: lobehub.v1.knowledge.ListKnowledgeBasesResponse
+	(*UpdateKnowledgeBaseValue)(nil),             // 7: lobehub.v1.knowledge.UpdateKnowledgeBaseValue
+	(*UpdateKnowledgeBaseRequest)(nil),           // 8: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
+	(*UpdateKnowledgeBaseResponse)(nil),          // 9: lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
+	(*DeleteKnowledgeBaseRequest)(nil),           // 10: lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
+	(*DeleteKnowledgeBaseResponse)(nil),          // 11: lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
+	(*DeleteAllKnowledgeBasesRequest)(nil),       // 12: lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
+	(*DeleteAllKnowledgeBasesResponse)(nil),      // 13: lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
+	(*AddFilesToKnowledgeBaseRequest)(nil),       // 14: lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
+	(*AddFilesToKnowledgeBaseResponse)(nil),      // 15: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
+	(*RemoveFilesFromKnowledgeBaseRequest)(nil),  // 16: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
+	(*RemoveFilesFromKnowledgeBaseResponse)(nil), // 17: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
+	(*KnowledgeBase)(nil),                        // 18: lobehub.v1.knowledge.KnowledgeBase
+	(*KnowledgeBaseFile)(nil),                    // 19: lobehub.v1.knowledge.KnowledgeBaseFile
+	(*structpb.Struct)(nil),                      // 20: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                // 21: google.protobuf.Timestamp
+}
 var file_lobehub_v1_knowledge_knowledge_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: lobehub.v1.knowledge.CreateKnowledgeBaseRequest.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
+	18, // 1: lobehub.v1.knowledge.GetKnowledgeBaseResponse.knowledge_base:type_name -> lobehub.v1.knowledge.KnowledgeBase
+	0,  // 2: lobehub.v1.knowledge.ListKnowledgeBasesRequest.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
+	18, // 3: lobehub.v1.knowledge.ListKnowledgeBasesResponse.knowledge_bases:type_name -> lobehub.v1.knowledge.KnowledgeBase
+	7,  // 4: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest.value:type_name -> lobehub.v1.knowledge.UpdateKnowledgeBaseValue
+	19, // 5: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse.files:type_name -> lobehub.v1.knowledge.KnowledgeBaseFile
+	20, // 6: lobehub.v1.knowledge.KnowledgeBase.settings:type_name -> google.protobuf.Struct
+	0,  // 7: lobehub.v1.knowledge.KnowledgeBase.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
+	21, // 8: lobehub.v1.knowledge.KnowledgeBase.deleted_at:type_name -> google.protobuf.Timestamp
+	21, // 9: lobehub.v1.knowledge.KnowledgeBase.accessed_at:type_name -> google.protobuf.Timestamp
+	21, // 10: lobehub.v1.knowledge.KnowledgeBase.created_at:type_name -> google.protobuf.Timestamp
+	21, // 11: lobehub.v1.knowledge.KnowledgeBase.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 12: lobehub.v1.knowledge.KnowledgeBaseFile.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 13: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:input_type -> lobehub.v1.knowledge.CreateKnowledgeBaseRequest
+	3,  // 14: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:input_type -> lobehub.v1.knowledge.GetKnowledgeBaseRequest
+	5,  // 15: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:input_type -> lobehub.v1.knowledge.ListKnowledgeBasesRequest
+	8,  // 16: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:input_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
+	10, // 17: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:input_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
+	12, // 18: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:input_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
+	14, // 19: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:input_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
+	16, // 20: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:input_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
+	2,  // 21: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:output_type -> lobehub.v1.knowledge.CreateKnowledgeBaseResponse
+	4,  // 22: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:output_type -> lobehub.v1.knowledge.GetKnowledgeBaseResponse
+	6,  // 23: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:output_type -> lobehub.v1.knowledge.ListKnowledgeBasesResponse
+	9,  // 24: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:output_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
+	11, // 25: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:output_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
+	13, // 26: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:output_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
+	15, // 27: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:output_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
+	17, // 28: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:output_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
+	21, // [21:29] is the sub-list for method output_type
+	13, // [13:21] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_knowledge_knowledge_proto_init() }
@@ -41,18 +1363,25 @@ func file_lobehub_v1_knowledge_knowledge_proto_init() {
 	if File_lobehub_v1_knowledge_knowledge_proto != nil {
 		return
 	}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[6].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[17].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_knowledge_knowledge_proto_rawDesc), len(file_lobehub_v1_knowledge_knowledge_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   0,
+			NumEnums:      1,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_v1_knowledge_knowledge_proto_goTypes,
 		DependencyIndexes: file_lobehub_v1_knowledge_knowledge_proto_depIdxs,
+		EnumInfos:         file_lobehub_v1_knowledge_knowledge_proto_enumTypes,
+		MessageInfos:      file_lobehub_v1_knowledge_knowledge_proto_msgTypes,
 	}.Build()
 	File_lobehub_v1_knowledge_knowledge_proto = out.File
 	file_lobehub_v1_knowledge_knowledge_proto_goTypes = nil

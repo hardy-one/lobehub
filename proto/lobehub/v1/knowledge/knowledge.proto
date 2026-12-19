@@ -2,8 +2,196 @@ syntax = "proto3";
 
 package lobehub.v1.knowledge;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
 
-// KnowledgeService is the top-level ConnectRPC contract for the knowledge bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service KnowledgeService {}
+// KnowledgeService is the top-level ConnectRPC contract for the knowledge
+// bounded context. The KnowledgeBase surface mirrors the baseline tRPC
+// `knowledgeBase` router procedures backed by KnowledgeBaseModel.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+service KnowledgeService {
+  // Creates a knowledge base in the caller's personal or workspace scope and
+  // returns its generated id (baseline createKnowledgeBase).
+  rpc CreateKnowledgeBase(CreateKnowledgeBaseRequest) returns (CreateKnowledgeBaseResponse);
+
+  // Returns one knowledge base visible in the caller's scope (baseline
+  // getKnowledgeBaseById). Missing, soft-deleted or out-of-scope rows return
+  // NotFound.
+  rpc GetKnowledgeBase(GetKnowledgeBaseRequest) returns (GetKnowledgeBaseResponse);
+
+  // Lists user knowledge bases visible in the caller's scope ordered by
+  // updated_at DESC (baseline getKnowledgeBases). Dedicated agent/project
+  // libraries are excluded.
+  rpc ListKnowledgeBases(ListKnowledgeBasesRequest) returns (ListKnowledgeBasesResponse);
+
+  // Updates the presentation fields of a visible knowledge base (baseline
+  // updateKnowledgeBase).
+  rpc UpdateKnowledgeBase(UpdateKnowledgeBaseRequest) returns (UpdateKnowledgeBaseResponse);
+
+  // Hard-deletes one visible knowledge base (baseline removeKnowledgeBase's
+  // database delete; linked file/database cascade is left to PostgreSQL).
+  rpc DeleteKnowledgeBase(DeleteKnowledgeBaseRequest) returns (DeleteKnowledgeBaseResponse);
+
+  // Hard-deletes every live knowledge base in the caller's scope (baseline
+  // removeAllKnowledgeBases; see the API README for the file-storage and
+  // permission-filtering gaps).
+  rpc DeleteAllKnowledgeBases(DeleteAllKnowledgeBasesRequest) returns (DeleteAllKnowledgeBasesResponse);
+
+  // Links files and documents to a visible knowledge base (baseline
+  // addFilesToKnowledgeBase).
+  rpc AddFilesToKnowledgeBase(AddFilesToKnowledgeBaseRequest) returns (AddFilesToKnowledgeBaseResponse);
+
+  // Unlinks files and documents from a visible knowledge base (baseline
+  // removeFilesFromKnowledgeBase).
+  rpc RemoveFilesFromKnowledgeBase(RemoveFilesFromKnowledgeBaseRequest) returns (RemoveFilesFromKnowledgeBaseResponse);
+}
+
+// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
+// database schema (`private` | `public`).
+enum KnowledgeBaseVisibility {
+  KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED = 0;
+  KNOWLEDGE_BASE_VISIBILITY_PRIVATE = 1;
+  KNOWLEDGE_BASE_VISIBILITY_PUBLIC = 2;
+}
+
+message CreateKnowledgeBaseRequest {
+  // Display name (z.string() in the baseline; required).
+  string name = 1;
+  optional string avatar = 2;
+  optional string description = 3;
+  // Cover image preset key or URL. Stored as settings.cover when non-empty.
+  optional string cover = 4;
+  // Workspace visibility; unset uses the schema default `public`.
+  optional KnowledgeBaseVisibility visibility = 5;
+}
+
+message CreateKnowledgeBaseResponse {
+  // Generated knowledge base id (kb_<12>), mirroring `data?.id`.
+  string id = 1;
+}
+
+message GetKnowledgeBaseRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message GetKnowledgeBaseResponse {
+  KnowledgeBase knowledge_base = 1;
+}
+
+message ListKnowledgeBasesRequest {
+  // Optional visibility filter; unset returns both private and public rows.
+  optional KnowledgeBaseVisibility visibility = 1;
+}
+
+message ListKnowledgeBasesResponse {
+  // Rows ordered by updated_at DESC. Always present and possibly empty.
+  repeated KnowledgeBase knowledge_bases = 1;
+}
+
+// UpdateKnowledgeBaseValue mirrors the baseline updatableKnowledgeBaseFields
+// object: avatar, cover, description and name.
+message UpdateKnowledgeBaseValue {
+  optional string avatar = 1;
+  optional string cover = 2;
+  optional string description = 3;
+  optional string name = 4;
+}
+
+message UpdateKnowledgeBaseRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+  // Field patch. Must be present; an empty message still refreshes updated_at,
+  // matching the baseline generic update.
+  UpdateKnowledgeBaseValue value = 2;
+}
+
+message UpdateKnowledgeBaseResponse {
+  // SQL affected row count from the baseline update result (1 for a visible
+  // live row under the current check-then-update flow).
+  int64 updated = 1;
+}
+
+message DeleteKnowledgeBaseRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message DeleteKnowledgeBaseResponse {
+  // SQL affected row count from the baseline delete result (1 for a deleted
+  // visible live row).
+  int64 deleted = 1;
+}
+
+message DeleteAllKnowledgeBasesRequest {
+  // Empty marker; identity is derived from kernel.ActorContext.
+}
+
+message DeleteAllKnowledgeBasesResponse {
+  // SQL affected row count from the baseline deleteAll result.
+  int64 deleted = 1;
+}
+
+message AddFilesToKnowledgeBaseRequest {
+  // Target knowledge base id.
+  string knowledge_base_id = 1;
+  // File ids and/or `docs_*` document ids to link.
+  repeated string ids = 2;
+}
+
+message AddFilesToKnowledgeBaseResponse {
+  // Inserted knowledge_base_files rows returned by the baseline `.returning()`.
+  repeated KnowledgeBaseFile files = 1;
+}
+
+message RemoveFilesFromKnowledgeBaseRequest {
+  // Target knowledge base id.
+  string knowledge_base_id = 1;
+  // File ids and/or `docs_*` document ids to unlink.
+  repeated string ids = 2;
+}
+
+message RemoveFilesFromKnowledgeBaseResponse {
+  // SQL affected row count from the baseline delete result.
+  int64 removed = 1;
+}
+
+// KnowledgeBase mirrors a knowledge_bases row exposed by KnowledgeBaseModel
+// findById/query (superset: the store read model returns the full projection).
+//
+// Nullable text columns that the store collapses to an empty string are
+// encoded as unset when empty. settings keeps JSON object presence: nil map =>
+// unset, non-nil map (including `{}`) => a Struct message.
+message KnowledgeBase {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string avatar = 4;
+  optional string type = 5;
+  string user_id = 6;
+  optional string client_id = 7;
+  optional bool is_public = 8;
+  google.protobuf.Struct settings = 9;
+  optional string workspace_id = 10;
+  KnowledgeBaseVisibility visibility = 11;
+  optional bool is_deleted = 12;
+  google.protobuf.Timestamp deleted_at = 13;
+  google.protobuf.Timestamp accessed_at = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+// KnowledgeBaseFile mirrors a knowledge_base_files row returned by
+// KnowledgeBaseModel.addFilesToKnowledgeBase.
+message KnowledgeBaseFile {
+  string knowledge_base_id = 1;
+  string file_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+}

@@ -394,3 +394,26 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+
+## Expertise app 编排（LOBE-735）
+
+`expertise_service.go` 新增 `ExpertiseService`，只依赖 `expertise_ports.go` 定义的
+`ExpertiseDomainPort` / `ExpertiseLessonPort` / `ExpertiseMetricsPort`，不访问 SQL/HTTP：
+
+- `ListByAgent`：组合 `ListDomainsForAgent` + `LatestSnapshots` + `SeriesForDomains` +
+  `ReliabilitySeries` + `ListLessonsWithRecent`，从 `AnchorCandidates[0].layerCanonRef` 提取
+  `layer_canon_ref`，以最新 snapshot 的 `capturedAt` / `runIndex` 投影 `last_practiced_at` / `run_count`。
+- `GetDomain`：组合 domain、snapshots、run count、human flags、lesson stats、layer/canon counts，
+  并用 `core.ProjectExpertiseMaturity`（纯规则，4 分支 + `speculative`）投影 maturity，
+  `tailGain` 取最后 6 个 snapshot 的首尾 activeCount 差（基线 <=1 时为 0）。
+- `ListLessons` 先 `FindDomain`，缺失/越权返回空列表（对齐基线路由）。
+- 写路径：`CreateRule` / `UpdateRule` / `TeachLesson` / `ReviseLesson` / `MoveRule` /
+  `MergeRules` / `RestoreLesson` / `RetireLesson` / `ReorderRule` / `CreateDomain` /
+  `DeleteDomain` / `CreateRuleGroup` / `UpdateRuleGroup` / `SetHitDecision` 负责校验结果并在
+  store 返回 nil 时映射 `app.NotFound`（`NotFound` Connect code）；`CommitDistilledRules` 在
+  app 校验 material 与 item 形状后交给 store 单事务。
+- bindings / insights 透传 store 结果并补 NotFound 映射；所有方法在端口缺失时返回
+  `ErrExpertisePortsRequired`（Internal）。
+- `expertise_types.go` 定义 portrait / detail / rules / lesson detail 视图类型；
+  测试由 api 真实 PG 测试按端口全链路覆盖（无单独 fake 单测，核心纯规则在 `../core/expertise_test.go`）。

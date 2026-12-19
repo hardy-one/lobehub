@@ -1,0 +1,853 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// ExpertiseService is the ConnectRPC contract for the knowledge bounded
+// context's SCLPT expertise domain, backed by the PostgreSQL tables
+// expertise_domains, expertise_bindings, expertise_lessons,
+// expertise_lesson_revisions, expertise_runs, expertise_hits,
+// expertise_domain_snapshots and expertise_insights.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
+//
+// Out of scope in this coarse-grained revision: model-backed drafting and
+// distillation (DraftDomain, DraftRule, DraftRuleGroup, DistillRules,
+// JudgeRuleDirections), historical topic ingestion (CountHistory,
+// ListHistoryTopics, IngestHistory) and background River workflows. The
+// persistence half of reviewer-kept distilled rules is exposed through
+// CommitDistilledRules so no LLM is required to exercise it.
+service ExpertiseService {
+  // Returns the L0 growth portrait: enabled domains mounted on an authorized
+  // agent together with their latest snapshot, series, reliability and active
+  // lessons (baseline listByAgent).
+  rpc ListByAgent(ListByAgentRequest) returns (ListByAgentResponse);
+
+  // Returns the L1 domain detail: domain state, snapshot series, run count,
+  // human flags, lesson stats, layer/canon coverage and mature-only maturity
+  // projection (baseline getDomain). Missing or out-of-scope ids return
+  // NotFound.
+  rpc GetDomain(GetDomainRequest) returns (GetDomainResponse);
+
+  // Lists active lessons in a visible domain ordered by hit_count DESC, code
+  // ASC with server-computed usage tiers (baseline listLessons).
+  rpc ListLessons(ListLessonsRequest) returns (ListLessonsResponse);
+
+  // Returns one lesson visible in caller scope together with its recent hits
+  // (baseline getLesson). Missing or out-of-scope ids return NotFound.
+  rpc GetLesson(GetLessonRequest) returns (GetLessonResponse);
+
+  // Lists rule groups with their lessons, owner, scopes and undistilled
+  // rejection backlog (baseline listRules). Lessons include active and
+  // retired rows.
+  rpc ListRules(ListRulesRequest) returns (ListRulesResponse);
+
+  // Returns the evidence lineage hits backing one lesson (baseline
+  // ruleSources), with lineage expansion through merges and re-files.
+  rpc RuleSources(RuleSourcesRequest) returns (RuleSourcesResponse);
+
+  // Lists the edit history of one lesson newest-first (baseline
+  // ruleRevisions), following salvagedFromId re-files.
+  rpc RuleRevisions(RuleRevisionsRequest) returns (RuleRevisionsResponse);
+
+  // Creates one hand-written rule in a visible domain with a domain-unique
+  // P-nn code (baseline createRule).
+  rpc CreateRule(CreateRuleRequest) returns (CreateRuleResponse);
+
+  // Field-level edits from the rule document; title/body wording edits are
+  // versioned, switches are not (baseline updateRule). Missing lessons return
+  // NotFound.
+  rpc UpdateRule(UpdateRuleRequest) returns (UpdateRuleResponse);
+
+  // Reorders one active rule inside its group before before_id, or to the end
+  // when before_id is absent (baseline reorderRule).
+  rpc ReorderRule(ReorderRuleRequest) returns (ReorderRuleResponse);
+
+  // Files a rule under another group of the same reach (baseline moveRule).
+  // A rule with hits is re-created in the target with salvaged_from_id set.
+  rpc MoveRule(MoveRuleRequest) returns (MoveRuleResponse);
+
+  // Folds one active rule into another of the same reach (baseline
+  // mergeRules): counts move, the target receives a generalize revision and
+  // the source is retired with merged-into provenance.
+  rpc MergeRules(MergeRulesRequest) returns (MergeRulesResponse);
+
+  // Restores a retired lesson into active status (baseline restoreLesson).
+  // A rule archived by a merge is not restorable and returns NotFound.
+  rpc RestoreLesson(RestoreLessonRequest) returns (RestoreLessonResponse);
+
+  // Retires one visible lesson (baseline retireLesson); the row is kept.
+  rpc RetireLesson(RetireLessonRequest) returns (RetireLessonResponse);
+
+  // Stores a lesson taught directly by the user with a domain-unique P-nn
+  // code (baseline teachLesson).
+  rpc TeachLesson(TeachLessonRequest) returns (TeachLessonResponse);
+
+  // Records a user's correction as a new lesson revision and folds it into
+  // the lesson's limits section (baseline reviseLesson).
+  rpc ReviseLesson(ReviseLessonRequest) returns (ReviseLessonResponse);
+
+  // Sets or clears a person's verdict on one hit in caller scope (baseline
+  // setHitDecision). Missing or out-of-scope hits return NotFound.
+  rpc SetHitDecision(SetHitDecisionRequest) returns (SetHitDecisionResponse);
+
+  // Opens a reviewer rule group mounted on the caller (baseline
+  // createRuleGroup). A title already used by an owned group returns that
+  // group's id.
+  rpc CreateRuleGroup(CreateRuleGroupRequest) returns (CreateRuleGroupResponse);
+
+  // Renames a group or rewrites its gate question / exclusion (baseline
+  // updateRuleGroup).
+  rpc UpdateRuleGroup(UpdateRuleGroupRequest) returns (UpdateRuleGroupResponse);
+
+  // Persists a reviewed domain anchor and mounts it on an agent (baseline
+  // createDomain / ExpertiseDomainService.create). No LLM draft is run.
+  rpc CreateDomain(CreateDomainRequest) returns (CreateDomainResponse);
+
+  // Deletes one visible domain; bindings, lessons, runs, hits, snapshots and
+  // insights cascade in PostgreSQL (baseline deleteDomain).
+  rpc DeleteDomain(DeleteDomainRequest) returns (DeleteDomainResponse);
+
+  // Persists reviewer-kept distilled candidates from one material atomically
+  // (baseline ExpertiseRuleRepository.commitDistilled without an LLM call).
+  rpc CommitDistilledRules(CommitDistilledRulesRequest) returns (CommitDistilledRulesResponse);
+
+  // Lists active insights for the requested domains (or cross-domain insights
+  // with domain_id NULL) in caller scope (baseline listInsights).
+  rpc ListInsights(ListInsightsRequest) returns (ListInsightsResponse);
+
+  // Dismisses one visible insight with an optional reason (baseline
+  // dismissInsight). Missing or out-of-scope ids return NotFound.
+  rpc DismissInsight(DismissInsightRequest) returns (DismissInsightResponse);
+
+  // Lists bindings mounted on one visible domain (native coarse-grained
+  // extension over expertise_bindings).
+  rpc ListBindings(ListBindingsRequest) returns (ListBindingsResponse);
+
+  // Creates a binding on one visible domain for exactly one carrier (native
+  // coarse-grained extension over expertise_bindings).
+  rpc CreateBinding(CreateBindingRequest) returns (CreateBindingResponse);
+
+  // Updates the contribution mode, enabled flag and sort order of one
+  // visible binding (native coarse-grained extension over expertise_bindings).
+  rpc UpdateBinding(UpdateBindingRequest) returns (UpdateBindingResponse);
+
+  // Deletes one visible binding (native coarse-grained extension over
+  // expertise_bindings).
+  rpc DeleteBinding(DeleteBindingRequest) returns (DeleteBindingResponse);
+}
+
+// ---------------------------------------------------------------------------
+// Enums mirroring packages/database/src/schemas/expertise.ts.
+// ---------------------------------------------------------------------------
+
+enum ExpertiseHitUserDecision {
+  EXPERTISE_HIT_USER_DECISION_UNSPECIFIED = 0;
+  EXPERTISE_HIT_USER_DECISION_AGREE = 1;
+  EXPERTISE_HIT_USER_DECISION_REJECT = 2;
+  EXPERTISE_HIT_USER_DECISION_INCIDENT = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Core entity messages. Nullable columns map to proto3 optional; JSONB columns
+// map to google.protobuf.Value (nil for SQL NULL, decoded JSON otherwise).
+// ---------------------------------------------------------------------------
+
+message ExpertiseDomain {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  optional string description = 4;
+  string user_id = 5;
+  optional string workspace_id = 6;
+  string visibility = 7;
+  string source = 8;
+  optional string parent_domain_id = 9;
+  string domain_filter = 10;
+  optional string out_of_scope = 11;
+  google.protobuf.Value layers = 12;
+  string layer_source = 13;
+  google.protobuf.Value canon_entries = 14;
+  optional string canon_document_id = 15;
+  google.protobuf.Value flow = 16;
+  google.protobuf.Value evidence_spec = 17;
+  optional string lesson_base_document_id = 18;
+  google.protobuf.Value anchor_candidates = 19;
+  optional google.protobuf.Timestamp anchor_chosen_at = 20;
+  optional string anchor_chosen_by_user_id = 21;
+  string seed_state = 22;
+  optional string seed_run_id = 23;
+  google.protobuf.Timestamp accessed_at = 24;
+  google.protobuf.Timestamp created_at = 25;
+  google.protobuf.Timestamp updated_at = 26;
+}
+
+message ExpertiseBinding {
+  string id = 1;
+  string domain_id = 2;
+  optional string agent_id = 3;
+  optional string project_id = 4;
+  optional string bound_workspace_id = 5;
+  optional string bound_user_id = 6;
+  string contribution_mode = 7;
+  optional string added_by_user_id = 8;
+  optional string workspace_id = 9;
+  bool enabled = 10;
+  int32 sort_order = 11;
+  google.protobuf.Timestamp accessed_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message ExpertiseLesson {
+  string id = 1;
+  string domain_id = 2;
+  optional string created_by_user_id = 3;
+  string code = 4;
+  string polarity = 5;
+  string title = 6;
+  google.protobuf.Value sections = 7;
+  optional string layer = 8;
+  repeated string tags = 9;
+  optional string canon_anchor = 10;
+  optional string origin_run_id = 11;
+  optional string origin_hit_id = 12;
+  string status = 13;
+  optional string rejected_reason = 14;
+  optional string salvaged_from_id = 15;
+  optional google.protobuf.Timestamp retired_at = 16;
+  string compilability = 17;
+  optional string compiled_criterion_id = 18;
+  int32 hit_count = 19;
+  int32 hit_run_count = 20;
+  int32 false_positive_count = 21;
+  optional google.protobuf.Timestamp last_hit_at = 22;
+  optional string last_hit_run_id = 23;
+  google.protobuf.Value generalized_from_ids = 24;
+  optional string specificity = 25;
+  int32 example_count = 26;
+  int32 current_revision = 27;
+  google.protobuf.Timestamp accessed_at = 28;
+  google.protobuf.Timestamp created_at = 29;
+  google.protobuf.Timestamp updated_at = 30;
+  optional string reason_kind = 31;
+  optional string reason_source = 32;
+  google.protobuf.Value backtest = 33;
+  optional int32 sort_order = 34;
+  optional string enforcement = 35;
+  optional string direction = 36;
+}
+
+message ExpertiseLessonRevisionView {
+  string id = 1;
+  int32 revision = 2;
+  optional string feedback = 3;
+  string changed_by = 4;
+  string kind = 5;
+  optional string prev_title = 6;
+  google.protobuf.Timestamp created_at = 7;
+  bool by_viewer = 8;
+}
+
+message ExpertiseRun {
+  string id = 1;
+  string domain_id = 2;
+  int32 run_index = 3;
+  bool is_seed_run = 4;
+  string actor_type = 5;
+  string actor_id = 6;
+  string subject_type = 7;
+  string subject_id = 8;
+  optional google.protobuf.Timestamp window_start = 9;
+  optional google.protobuf.Timestamp window_end = 10;
+  optional string reflection_key = 11;
+  bool had_human_in_loop = 12;
+  optional string user_id = 13;
+  optional string workspace_id = 14;
+  int32 instance_count = 15;
+  int32 refine_count = 16;
+  int32 new_count = 17;
+  google.protobuf.Timestamp started_at = 18;
+  optional google.protobuf.Timestamp completed_at = 19;
+  google.protobuf.Timestamp accessed_at = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+}
+
+message ExpertiseHit {
+  string id = 1;
+  string run_id = 2;
+  string lesson_id = 3;
+  string domain_id = 4;
+  string outcome = 5;
+  optional string where = 6;
+  optional string note = 7;
+  optional string example = 8;
+  optional string severity = 9;
+  optional string evidence_id = 10;
+  optional string operation_id = 11;
+  optional string source_check_result_id = 12;
+  optional string source_message_id = 13;
+  optional string user_decision = 14;
+  optional google.protobuf.Timestamp user_decision_at = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message ExpertiseDomainSnapshot {
+  string id = 1;
+  string domain_id = 2;
+  optional string run_id = 3;
+  int32 run_index = 4;
+  int32 learned_total = 5;
+  int32 retired_total = 6;
+  int32 active_count = 7;
+  int32 compiled_count = 8;
+  google.protobuf.Value layer_counts = 9;
+  optional double p_inf = 10;
+  optional double tau = 11;
+  optional double maturity = 12;
+  optional int32 fit_sample_size = 13;
+  optional double fit_r2 = 14;
+  optional string fit_confidence = 15;
+  optional google.protobuf.Timestamp fit_computed_at = 16;
+  bool tau_pinned = 17;
+  optional double observed_span = 18;
+  optional string plateau_kind = 19;
+  optional double layer_coverage = 20;
+  optional double canon_coverage = 21;
+  optional double active_rate = 22;
+  google.protobuf.Timestamp captured_at = 23;
+}
+
+message ExpertiseInsight {
+  string id = 1;
+  optional string domain_id = 2;
+  optional string user_id = 3;
+  optional string workspace_id = 4;
+  string kind = 5;
+  string headline = 6;
+  string body = 7;
+  optional string action_label = 8;
+  google.protobuf.Value action_target = 9;
+  google.protobuf.Value evidence = 10;
+  optional double confidence = 11;
+  string status = 12;
+  optional string dismiss_reason = 13;
+  optional int32 stale_after_run_index = 14;
+  optional string generated_by_operation_id = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+// ---------------------------------------------------------------------------
+// L0 / L1 view messages.
+// ---------------------------------------------------------------------------
+
+message ExpertiseRecentOutcome {
+  bool pass = 1;
+  int32 run_index = 2;
+  string subject_id = 3;
+  optional string subject_title = 4;
+  string subject_type = 5;
+}
+
+message ExpertisePortraitLesson {
+  string code = 1;
+  google.protobuf.Timestamp created_at = 2;
+  int32 hit_count = 3;
+  string id = 4;
+  optional google.protobuf.Timestamp last_hit_at = 5;
+  optional string layer = 6;
+  repeated ExpertiseRecentOutcome recent = 7;
+  bool taught_by_user = 8;
+  string title = 9;
+}
+
+message ExpertiseReliabilityPoint {
+  int32 run_index = 1;
+  int32 pass = 2;
+  int32 violation = 3;
+}
+
+message ExpertiseSeriesPoint {
+  int32 run_index = 1;
+  int32 active_count = 2;
+  int32 learned_total = 3;
+  int32 compiled_count = 4;
+  bool had_human_in_loop = 5;
+}
+
+message ExpertisePortraitDomain {
+  ExpertiseDomain domain = 1;
+  optional string layer_canon_ref = 2;
+  optional google.protobuf.Timestamp last_practiced_at = 3;
+  repeated ExpertisePortraitLesson lessons = 4;
+  repeated ExpertiseReliabilityPoint reliability = 5;
+  int32 run_count = 6;
+  repeated ExpertiseSeriesPoint series = 7;
+}
+
+message ListByAgentRequest {
+  string agent_id = 1;
+}
+
+message ListByAgentResponse {
+  repeated ExpertisePortraitDomain domains = 1;
+}
+
+message ExpertiseLessonStats {
+  int32 total = 1;
+  int32 hits = 2;
+  int32 unused = 3;
+}
+
+message ExpertiseMaturity {
+  bool usable = 1;
+  string reason = 2;
+  optional double maturity = 3;
+  optional double tau = 4;
+  optional double p_inf = 5;
+  optional double fit_r2 = 6;
+  optional int32 fit_sample_size = 7;
+  optional double observed_span = 8;
+  optional string plateau_kind = 9;
+  bool speculative = 10;
+}
+
+message GetDomainRequest {
+  string domain_id = 1;
+}
+
+message GetDomainResponse {
+  ExpertiseDomain domain = 1;
+  repeated ExpertiseSeriesPoint series = 2;
+  int32 run_count = 3;
+  ExpertiseLessonStats lesson_stats = 4;
+  map<string, int32> layer_counts = 5;
+  int32 unanchored_count = 6;
+  ExpertiseMaturity maturity = 7;
+  int32 tail_gain = 8;
+  map<string, int32> canon_anchor_counts = 9;
+}
+
+// ---------------------------------------------------------------------------
+// Lessons and rule views.
+// ---------------------------------------------------------------------------
+
+message ExpertiseLessonWithTier {
+  ExpertiseLesson lesson = 1;
+  string tier = 2;
+}
+
+message ListLessonsRequest {
+  string domain_id = 1;
+  optional string layer = 2;
+  optional string search = 3;
+}
+
+message ListLessonsResponse {
+  repeated ExpertiseLessonWithTier lessons = 1;
+}
+
+message ExpertiseLessonHit {
+  google.protobuf.Timestamp created_at = 1;
+  optional string example = 2;
+  optional string note = 3;
+  string outcome = 4;
+  int32 run_index = 5;
+  string run_title = 6;
+  optional string severity = 7;
+  string subject_id = 8;
+  string subject_type = 9;
+  optional string where = 10;
+}
+
+message GetLessonRequest {
+  string lesson_id = 1;
+}
+
+message GetLessonResponse {
+  ExpertiseLesson lesson = 1;
+  repeated ExpertiseLessonHit hits = 2;
+}
+
+message ExpertiseGroupAgent {
+  optional string avatar = 1;
+  optional string background_color = 2;
+  string id = 3;
+  optional string title = 4;
+}
+
+message ExpertiseGroupOwner {
+  string kind = 1;
+  optional ExpertiseGroupAgent agent = 2;
+}
+
+message ExpertiseRuleDomain {
+  string id = 1;
+  string title = 2;
+  string domain_filter = 3;
+  optional string out_of_scope = 4;
+}
+
+message ExpertiseRuleView {
+  ExpertiseLesson lesson = 1;
+  int32 conversation_hit_count = 2;
+  int32 material_hit_count = 3;
+  int32 rejection_hit_count = 4;
+  bool authored = 5;
+}
+
+message ExpertiseRuleScope {
+  string id = 1;
+  string kind = 2;
+  optional string title = 3;
+}
+
+message ExpertiseRuleGroup {
+  ExpertiseGroupOwner owner = 1;
+  ExpertiseRuleDomain domain = 2;
+  repeated ExpertiseRuleView rules = 3;
+  repeated ExpertiseRuleScope scopes = 4;
+}
+
+message ListRulesRequest {}
+
+message ListRulesResponse {
+  int32 backlog_rounds = 1;
+  repeated ExpertiseRuleGroup groups = 2;
+}
+
+message ExpertiseLessonSource {
+  optional string acceptance_id = 1;
+  optional string check_title = 2;
+  google.protobuf.Timestamp created_at = 3;
+  optional string example = 4;
+  optional string document_file_id = 5;
+  optional string document_id = 6;
+  bool from_acceptance = 7;
+  optional string material_type = 8;
+  string id = 9;
+  optional string message_id = 10;
+  optional string reviewer_comment = 11;
+  optional int32 round_index = 12;
+  optional string severity = 13;
+  optional string topic_agent_id = 14;
+  optional string topic_id = 15;
+  optional string user_decision = 16;
+  optional string where = 17;
+}
+
+message RuleSourcesRequest {
+  string lesson_id = 1;
+  optional int32 limit = 2;
+}
+
+message RuleSourcesResponse {
+  repeated ExpertiseLessonSource sources = 1;
+}
+
+message RuleRevisionsRequest {
+  string lesson_id = 1;
+  optional int32 limit = 2;
+}
+
+message RuleRevisionsResponse {
+  repeated ExpertiseLessonRevisionView revisions = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Lesson and rule mutations.
+// ---------------------------------------------------------------------------
+
+message CreateRuleRequest {
+  string domain_id = 1;
+  string title = 2;
+  optional string why = 3;
+  optional string how = 4;
+  optional string limits = 5;
+  optional string enforcement = 6;
+  optional string direction = 7;
+  optional string compilability = 8;
+  optional string origin_run_id = 9;
+}
+
+message CreateRuleResponse {
+  string id = 1;
+  string code = 2;
+}
+
+// A present section with an empty string clears that section; an absent
+// section leaves it unchanged.
+message ExpertiseRuleSectionPatch {
+  optional string rule = 1;
+  optional string why = 2;
+  optional string how = 3;
+  optional string limits = 4;
+}
+
+message UpdateRuleRequest {
+  string lesson_id = 1;
+  optional string title = 2;
+  optional string enforcement = 3;
+  optional string direction = 4;
+  optional string compilability = 5;
+  optional string reason_kind = 6;
+  optional ExpertiseRuleSectionPatch sections = 7;
+}
+
+message UpdateRuleResponse {
+  string id = 1;
+  int32 revision = 2;
+}
+
+message ReorderRuleRequest {
+  string domain_id = 1;
+  string lesson_id = 2;
+  optional string before_id = 3;
+}
+
+message ReorderRuleResponse {
+  string domain_id = 1;
+  repeated string order = 2;
+}
+
+message MoveRuleRequest {
+  string lesson_id = 1;
+  string domain_id = 2;
+}
+
+message MoveRuleResponse {
+  string id = 1;
+  string domain_id = 2;
+}
+
+message MergeRulesRequest {
+  string from_id = 1;
+  string into_id = 2;
+}
+
+message MergeRulesResponse {
+  string from_id = 1;
+  string into_id = 2;
+  int32 revision = 3;
+}
+
+message RestoreLessonRequest {
+  string lesson_id = 1;
+}
+
+message RestoreLessonResponse {
+  string id = 1;
+}
+
+message RetireLessonRequest {
+  string lesson_id = 1;
+}
+
+message RetireLessonResponse {
+  string id = 1;
+}
+
+message TeachLessonRequest {
+  string domain_id = 1;
+  string text = 2;
+}
+
+message TeachLessonResponse {
+  string id = 1;
+  string code = 2;
+}
+
+message ReviseLessonRequest {
+  string lesson_id = 1;
+  string text = 2;
+}
+
+message ReviseLessonResponse {
+  string id = 1;
+  int32 revision = 2;
+}
+
+message SetHitDecisionRequest {
+  string hit_id = 1;
+  optional ExpertiseHitUserDecision decision = 2;
+  bool clear = 3;
+}
+
+message SetHitDecisionResponse {
+  string id = 1;
+  optional string user_decision = 2;
+  optional google.protobuf.Timestamp user_decision_at = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Domain and group mutations.
+// ---------------------------------------------------------------------------
+
+message CreateRuleGroupRequest {
+  string title = 1;
+  string gate = 2;
+  optional string out_of_scope = 3;
+}
+
+message CreateRuleGroupResponse {
+  string id = 1;
+}
+
+message UpdateRuleGroupRequest {
+  string domain_id = 1;
+  optional string title = 2;
+  optional string gate = 3;
+  optional string out_of_scope = 4;
+}
+
+message UpdateRuleGroupResponse {
+  string id = 1;
+}
+
+message CreateDomainRequest {
+  string agent_id = 1;
+  string brief = 2;
+  string title = 3;
+  string domain_filter = 4;
+  optional string out_of_scope = 5;
+  google.protobuf.Value layers = 6;
+  google.protobuf.Value canon_entries = 7;
+  google.protobuf.Value flow = 8;
+  google.protobuf.Value evidence_spec = 9;
+  optional string layer_source = 10;
+  optional string layer_canon_ref = 11;
+  optional string rationale = 12;
+}
+
+message CreateDomainResponse {
+  string id = 1;
+  string slug = 2;
+}
+
+message DeleteDomainRequest {
+  string domain_id = 1;
+}
+
+message DeleteDomainResponse {
+  string id = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Distilled material commit (persistence half, no LLM).
+// ---------------------------------------------------------------------------
+
+message ExpertiseDistilledMaterial {
+  optional string subject_id = 1;
+  string subject_type = 2;
+  string title = 3;
+  string type = 4;
+}
+
+message ExpertiseNewRuleGroup {
+  string gate = 1;
+  string title = 2;
+}
+
+message ExpertiseDistilledRule {
+  string title = 1;
+  optional string why = 2;
+  optional string how = 3;
+  optional string limits = 4;
+  optional string enforcement = 5;
+  optional string compilability = 6;
+}
+
+message ExpertiseDistilledItem {
+  string kind = 1;
+  optional string domain_id = 2;
+  optional ExpertiseNewRuleGroup new_group = 3;
+  string quote = 4;
+  optional ExpertiseDistilledRule rule = 5;
+  optional string into_id = 6;
+}
+
+message CommitDistilledRulesRequest {
+  ExpertiseDistilledMaterial material = 1;
+  repeated ExpertiseDistilledItem items = 2;
+}
+
+message ExpertiseDistilledResult {
+  string id = 1;
+  string kind = 2;
+}
+
+message CommitDistilledRulesResponse {
+  repeated ExpertiseDistilledResult results = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Insights.
+// ---------------------------------------------------------------------------
+
+message ListInsightsRequest {
+  repeated string domain_ids = 1;
+}
+
+message ListInsightsResponse {
+  repeated ExpertiseInsight insights = 1;
+}
+
+message DismissInsightRequest {
+  string insight_id = 1;
+  optional string reason = 2;
+}
+
+message DismissInsightResponse {}
+
+// ---------------------------------------------------------------------------
+// Binding CRUD (native extension).
+// ---------------------------------------------------------------------------
+
+message ListBindingsRequest {
+  string domain_id = 1;
+}
+
+message ListBindingsResponse {
+  repeated ExpertiseBinding bindings = 1;
+}
+
+message CreateBindingRequest {
+  string domain_id = 1;
+  // One of agent, project, workspace, user.
+  string carrier_type = 2;
+  string carrier_id = 3;
+  optional string contribution_mode = 4;
+  optional bool enabled = 5;
+  optional int32 sort_order = 6;
+}
+
+message CreateBindingResponse {
+  ExpertiseBinding binding = 1;
+}
+
+message UpdateBindingRequest {
+  string binding_id = 1;
+  optional string contribution_mode = 2;
+  optional bool enabled = 3;
+  optional int32 sort_order = 4;
+}
+
+message UpdateBindingResponse {
+  ExpertiseBinding binding = 1;
+}
+
+message DeleteBindingRequest {
+  string binding_id = 1;
+}
+
+message DeleteBindingResponse {
+  bool deleted = 1;
+}

@@ -782,3 +782,90 @@ LOBE-727/728/729 三个 merge）。
 6. **detail/delete 细节**：`GetMemoryDetail` 在缺失/越权时返回 `NotFound`（基线 tRPC 返回 `null`）；`GetContextStory` 缺失仍返回未设置 `story`（对齐基线 null）。`DeleteMemory` 可硬删已软删的自有行（便于 purge），child delete 仍只匹配可见父记忆。`UpdateMemory` 允许对 `rejected/superseded` 但未软删的行做状态恢复（基线 generic update 被 `memoryWhere` 隐藏）。
 7. **identity `labels`**：proto 保留基线输入字段；本层将其写入 identity metadata（基线 router 实际忽略该字段），便于调用方保留结构化标签；`extracted_labels` 继续映射为 tags。
 8. **source 解析**：GetMemoryDetail 与 context story evidence 只在 `metadata.sourceId` 指向当前用户未删除 topic 时返回 source；其它 source 类型/外部系统未接。
+
+## 8. ExpertiseService（LOBE-735，独立 `expertise.proto`）
+
+本任务新增 `proto/lobehub/v1/knowledge/expertise.proto`（不改动 `knowledge.proto`）定义
+`lobehub.v1.knowledge.ExpertiseService`，共 28 个 unary RPC，生成物覆盖 Go
+（`expertise.pb.go` / `expertise_grpc.pb.go` / `knowledgev1connect/expertise.connect.go`）、
+Rust（同一 package 的 `lobehub.v1.knowledge.rs` / `.tonic.rs` 新增内容）与 TS
+（`expertise_pb.ts` / `expertise_connect.ts`）。`make gen && make gen-check` 零差异。
+
+新增 `expertise_handler.go`、`expertise_mapping.go` 与 `expertise_handler_pg_test.go`；
+`errors.go` 的 `mapStoreError` 新增通用 `store.ErrNotFound -> NotFound` 分支（既有
+`ErrDocumentNotFound` / `ErrHistoryNotFound` 分支顺序不变）。
+
+### 1. RPC ↔ 基线映射
+
+| Proto RPC | 基线 procedure / 模型 | 本层实现 |
+| --- | --- | --- |
+| `ListByAgent` | `expertise.listByAgent`（`routers/lambda/expertise.ts:121`）→ `ExpertiseModel.listDomainsForAgent` + `latestSnapshots` / `seriesForDomains` / `reliabilitySeries` / `listLessonsWithRecent` | `app.ExpertiseService.ListByAgent` → `ExpertiseDomainStore.ListDomainsForAgent` + `ExpertiseMetricsStore.LatestSnapshots/SeriesForDomains/ReliabilitySeries` + `ExpertiseLessonStore.ListLessonsWithRecent` |
+| `GetDomain` | `expertise.getDomain`（`:188`）→ `findDomain` / `listSnapshots` / `countRuns` / `runHumanFlags` / `lessonStats` / `layerCounts` / `canonAnchorCounts` + router `toMaturity`（`:71-95`） | `GetDomain` + `core.ProjectExpertiseMaturity`（纯逻辑） |
+| `ListLessons` | `expertise.listLessons`（`:230`）→ `ExpertiseModel.listLessons` | `ListLessons` + `core.ExpertiseLessonTier` |
+| `GetLesson` | `expertise.getLesson`（`:248`）→ `findLesson` + `listLessonHits` | `GetLesson` |
+| `ListRules` | `expertise.listRules`（`:262`）→ `listRules` + `countUndistilledRejectionRounds` | `ListRules` + `CountUndistilledRejectionRounds` |
+| `RuleSources` | `expertise.ruleSources`（`:271`）→ `listLessonSources` | `RuleSources`（lineage 展开） |
+| `RuleRevisions` | `expertise.ruleRevisions`（`:276`）→ `listLessonRevisions` | `RuleRevisions` |
+| `CreateRule` / `UpdateRule` | `createRule`（`:358`）/ `updateRule`（`:375`） | `CreateRule` / `UpdateRule`（`core.ApplyExpertiseRuleUpdate`） |
+| `ReorderRule` / `MoveRule` / `MergeRules` | `:402` / `:411` / `:418` | `ReorderRule` / `MoveRule` / `MergeRules` |
+| `RestoreLesson` / `RetireLesson` | `:425` / `:545` | `RestoreLesson` / `RetireLesson` |
+| `TeachLesson` / `ReviseLesson` | `:513` / `:520` | `TeachLesson` / `ReviseLesson` |
+| `SetHitDecision` | `:531` | `SetHitDecision`（`Clear=true` 或 decision enum；互斥校验） |
+| `CreateRuleGroup` / `UpdateRuleGroup` | `:430` / `:441` | `CreateRuleGroup` / `UpdateRuleGroup` |
+| `CreateDomain` / `DeleteDomain` | `:468` / `:473`（`ExpertiseDomainService.create` → `createDomain`） | `CreateDomain`（agent carrier；不跑 LLM draft）/ `DeleteDomain` |
+| `CommitDistilledRules` | `commitDistilledRules`（`:314`）→ `ExpertiseRuleRepository.commitDistilled`（无 LLM 的落库半段） | `CommitDistilledRules`（app 校验 + store 单事务） |
+| `ListInsights` / `DismissInsight` | `ExpertiseModel.listInsights` / `dismissInsight`（`:600` 为 dismiss） | `ListInsights` / `DismissInsight` |
+| `ListBindings` / `CreateBinding` / `UpdateBinding` / `DeleteBinding` | 原生粗粒度扩展（基线无 router，用于覆盖 `expertise_bindings` CRUD） | `ExpertiseDomainStore` binding 方法 |
+
+### 2. Actor、作用域与错误
+
+- 每个 RPC 先 `resolveActor`：缺失/匿名/非法 principal → `Unauthenticated`；请求体不含
+  `user_id` / `workspace_id`，作用域只来自 `kernel.ActorContext`。实测 `X-User-Id` /
+  `X-Workspace-Id` 伪造头不影响身份（见 `TestExpertiseServicePGConnectLifecycle`）。
+- 每请求按 actor 构造 personal（workspace 空白/nil）或 workspace store；跨用户/跨 workspace
+  读写一律 `NotFound` 或空列表，不泄露存在性。
+- 错误映射：`app` `BadRequest` → `InvalidArgument`、`NotFound` → `NotFound`；
+  store `ErrInvalidInput` → `InvalidArgument`、`ErrConflict` → `AlreadyExists`、
+  `ErrReferenceViolation` → `NotFound`、`ErrNotFound` → `NotFound`；`ErrNilDB` / 未知错误 →
+  固定 `Internal "internal error"`，不转发 SQL/绑定值；`context.Canceled` / `DeadlineExceeded`
+  映射为对应 Connect code。
+- 请求校验：单资源 id / 必填文本在 handler 前置校验（`InvalidArgument`）；`RuleSources` /
+  `RuleRevisions` 负 `limit` 拒绝，0 使用 store 默认（20 / 10）；`SetHitDecision` 要求
+  `clear` 与 `decision` 互斥且至少一个（`UNSPECIFIED` 拒绝）。
+- JSONB 列（layers / canon_entries / flow / evidence_spec / anchor_candidates / sections /
+  generalized_from_ids / backtest / action_target / evidence / layer_counts）映射为
+  `google.protobuf.Value`：SQL NULL → unset，其他值按 JSON 往返；可空列用 proto3 `optional`。
+
+### 3. 真实 PG 测试
+
+`expertise_handler_pg_test.go` 复用 `main_test.go` 临时库
+`lobe_native_knowledge_api_<pid>_<token>_main` 与全量 Goose 迁移：
+
+- `TestExpertiseServicePGConnectLifecycle`：ConnectRPC client + httptest h2c 驱动真实 handler：
+  `CreateDomain` / `GetDomain`、workspace private 隔离与伪造头无效、`CreateRuleGroup` 重复名 /
+  `UpdateRuleGroup`、`CreateRule` / `ListLessons` / `GetLesson` / `UpdateRule` / `RuleRevisions` /
+  `TeachLesson` / `ReviseLesson`、bindings 4 RPC、seed 真实 runs/hits/snapshots 后
+  `ListByAgent` / `GetDomain` 系列与 maturity、`GetLesson` hits、`SetHitDecision` agree/clear/
+  跨用户 NotFound、`RuleSources`、`ReorderRule` / `MoveRule` / `MergeRules` / `RestoreLesson`
+  （merged-into NotFound）/ `RetireLesson`、`ListRules` backlog、`CommitDistilledRules`、
+  insights 列表与 dismiss、`DeleteDomain` 级联与删除后 `ListByAgent`。
+- `TestExpertiseHandlerUnauthenticatedValidationAndNilDB`：全部 28 个 RPC 在缺失 actor /
+  anonymous 下返回 `Unauthenticated`；nil DB 的固定 `Internal "internal error"`；请求参数、
+  枚举、互斥、负 limit 等 `InvalidArgument`；缺失引用 `NotFound`。
+
+### 4. 差异与缺口
+
+- 不实现模型 / 后台流程：`DraftDomain`、`DraftRule`、`DraftRuleGroup`、`DistillRules`、
+  `JudgeRuleDirections`、`CountHistory`、`ListHistoryTopics`、`IngestHistory`、
+  `expertise-history` / `expertise-rejection` River workflow 均不在本任务；因此 proto
+  未定义这些 RPC（`CommitDistilledRules` 仅提供无 LLM 的持久化半段）。
+- `expertise_lessons` 的 `reason_kind` / `enforcement` / `direction` / `sections` 等 JSON
+  形状在 proto 中以 `Value` + optional string 表达，不逐字段建模为强类型消息。
+- `ListByAgent` 的 series 点额外携带 `learned_total` / `compiled_count`（基线该查询仅回传
+  activeCount/runIndex）；`had_human_in_loop` 在 L0 series 恒为 false（基线该列表不含该字段）。
+- 基线 `listLessonRevisions` 默认 limit=10、`listLessonHits`=20、`listLessonSources`=20，
+  本层一致；未接 tRPC 的 workspace `wsCompatProcedure` / RBAC `withScopedPermission` 中间件，
+  角色校验仍由 edge authn 注入的 actor + identity 域承担（store 只做 scope）。
+- `SetHitDecision` 的 proto 形态为 `decision enum / clear bool`，与基线 `decision: enum|null`
+  等价但请求形状不同；`UpdateRule.sections` 里空字符串清空 section（proto3 optional 区分未提供）。
+- `Store` 层 `GetDomain` 的 layer/canon counts 与 `ListByAgent` 依赖 DB 实时查询；未接缓存。

@@ -294,3 +294,95 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## 8. L3-28 knowledge app search（KnowledgeBaseSearchService + fileEmbeddingModel 编排）
+
+本任务在不修改既有 writeFlow / chunk 行为的前提下，把基线 `apps/server/src/services/knowledgeBase/index.ts` 的 `KnowledgeBaseSearchService`（`semanticSearchForChat`、`getFileContents`）与 `fileEmbeddingModel.ts` 的 `resolveFileEmbeddingModel` 移植为纯编排 + 可注入端口。全部数据库、权限、向量/BM25、embedding provider、文件解析与配置读取都经端口注入；app 层不访问 DB、HTTP、Redis、store 或全局 env。
+
+### 8.1 文件与导出 API
+
+| 文件 | 导出 API | 职责 |
+| --- | --- | --- |
+| `search_types.go` | `KnowledgeBaseSearchServiceConfig` 之外的结果/输入/配置类型：`SemanticSearchInput`、`ChatSemanticSearchChunk`、`FileSearchResult`/`FileSearchResultChunk`、`FtsSearchKnowledgeBaseDocumentHit`、`SemanticSearchForChatResult`、`SemanticSearchErrors`、`SemanticSearchRejections`、`FileContentResult`、`GetFileContentsOptions`、`UsableKnowledgeBaseResolver`、`SearchScope`、`SearchDocumentRecord`、`SearchFileRecord`、`ParsedFileDocument`、`FilesConfigItem`/`FilesConfig`、`UserSettings`/`UserSystemAgentSettings` | 基线类型投影；常量 `DefaultSemanticSearchTopK=20`、`EmbeddingDimensions=1024`、`RequestTriggerSemanticSearch="semantic_search"`、`KnowledgeBaseFTSUsage="knowledge_base"`、`SearchQueryEmbeddingMaxChars=8000`、`DefaultFileEmbeddingModel="text-embedding-3-small"`、`DefaultFileEmbeddingProvider="openai"`、`CustomDocumentFileType="custom/document"`、`DefaultFileEmbeddingModelItem` |
+| `search_ports.go` | `SearchKnowledgeBaseFileStore`、`SemanticChunkSearcher`、`KnowledgeBaseDocumentSearcher`、`SearchEmbeddingGenerator`、`SearchDocumentStore`、`SearchFileStore`、`SearchFileParser`、`SearchAccessChecker`、`EnterpriseContentScopeResolver`、`UserSettingsReader`、`DeploymentFilesConfigReader` 及参数类型 | 全部 I/O 端口 |
+| `file_embedding_model.go` | `FileEmbeddingModelDependencies`、`ResolveFileEmbeddingModel(ctx, deps, userID, workspaceID)`；方法 `(*KnowledgeBaseSearchService).ResolveFileEmbeddingModel(ctx, userID, workspaceID)` | 嵌入模型选择与回退 |
+| `search_service.go` | `KnowledgeBaseSearchServiceConfig`、`NewKnowledgeBaseSearchService(config)`、`(*KnowledgeBaseSearchService).SemanticSearchForChat(ctx, input)`、`groupAndRankFiles`（内部）、UTF-16/查询截断 helpers | 双路径检索编排、结果映射与文件聚合排序 |
+| `search_content.go` | `(*KnowledgeBaseSearchService).GetFileContents(ctx, ids, options...)`、`readScopedContents`、`readDocumentContent`、`readFileContent`、`isFileBackedPlaceholder`、`readOriginalCharCount` | 文件/文档内容读取、访问校验、企业作用域与错误条目 |
+| `search_errors.go` | 缺端口/空 embedding 响应哨兵错误（包在 INTERNAL `*app.Error` 中，`errors.Is` 可检测；`ErrEmptyEmbeddingResponse` 作为路径错误原样保留） | 配置与错误语义 |
+
+所有方法接受 `context.Context` 作为第一个参数并传入每次端口调用；`nil` context 视为 `context.Background()`；入口及关键步骤前检查 `ctx.Err()`，已取消/超时返回原始 `ctx.Err()`（不包成 `*app.Error`）。service 不可变，`GetFileContents` 通过浅拷贝派生不同 owner/workspace scope 的子 service，不修改自身，可并发调用（端口需并发安全）。
+
+### 8.2 基线 file:line 对照
+
+| 本仓库 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `file_embedding_model.go` `ResolveFileEmbeddingModel` | `apps/server/src/services/knowledgeBase/fileEmbeddingModel.ts:12-38`；`packages/database/src/utils/workspace.ts:136-140` | workspace 经 `normalizeWorkspaceId`（trim 后为空=personal）；personal 读 `UserSettings.SystemAgent.FileEmbedding`，`model` 与 `provider` 均非空才命中且不读部署配置；否则读 `getServerDefaultFilesConfig().embeddingModel`；缺失回退 `DEFAULT_FILE_EMBEDDING_MODEL_ITEM`；workspace 统一读部署默认；端口错误传播 |
+| `search_service.go` `SemanticSearchForChat` | `apps/server/src/services/knowledgeBase/index.ts:137-238` | `Promise.allSettled([vectorPath, bm25Path])` 并发；`topK = input.topK ?? 20`；`knowledgeIds ?? []`；仅一条路径失败仍返回另一条；`errors`/`rejections` 仅失败时存在；`totalResults = chunks.length + documents.length` |
+| `search_service.go` `vectorPath` | `knowledgeBase/index.ts:143-186` | 解析 embedding 模型 → 初始化 runtime/embedding → 查询截断 8000 → `embeddings({dimensions:1024,input,model},{metadata:{trigger:'semantic_search'},user})` → `knowledgeIds` 非空时按 caller/workspace 展开 `knowledge_base_files`（结果在前、`input.fileIds` 在后）→ `chunkModel.semanticSearchForChat({embedding: embeddings[0],fileIds,query,topK})` |
+| `search_service.go` `bm25Path` | `knowledgeBase/index.ts:189-205` | `knowledgeIds` 为空直接返回 `[]` 且不创建 FTS repo；否则以 `callerAgentVisibility`、`usage:'knowledge_base'`、`userId`、`workspaceId` 调 `searchKnowledgeBaseDocuments(query, knowledgeIds, topK)` |
+| `search_service.go` `groupAndRankFiles` | `knowledgeBase/index.ts:58-90` | 按 `fileId || 'unknown'` 分组（首次出现顺序），`fileName || 'File <fileId>'`；每组 `topChunks` 按 similarity 降序稳定排序，取前 3，`relevanceScore` 为这前 3 的均值；文件按 `relevanceScore` 降序稳定排序后 `slice(0, topK)`；无相似度阈值、无跨 chunk 去重；`chunks` 原样透传（不被 topK 截断） |
+| `search_content.go` `GetFileContents` | `knowledgeBase/index.ts:24-37,240-296` | 批量先校验：workspace 下 `assertContentsNotInRestrictedKnowledgeBase`（actor userId=`askerId ?? userId`，带 optional `resolveUsableKnowledgeBaseIds`）→ `resolveEnterpriseContentScopes`（actor userId=`askerId`，workspace 同请求）→ 有 scopes 时逐项读；否则 `askerId && askerId !== userId` 切到 asker scope 读同 workspace；否则当前 scope 读 |
+| `search_content.go` `readScopedContents` | `knowledgeBase/index.ts:301-368` | 先对 batch 内 `docs_*` 一次性 `AgentDocumentModel.listRevokedFromAllAgents(docIds)`；逐项：`docs_*` 走 `documentModel.findById`，其余走文件读取；顺序保持输入顺序 |
+| `search_content.go` `readDocumentContent` | `knowledgeBase/index.ts:312-343` | 文档缺失或 revoked → `{content:"", error:"Document not found", fileId:id, filename:"Unknown document <id>"}`；`isFileBackedPlaceholder` 时改用 backing `fileId` 读取（filename 优先 `title || filename`，resultId 保持 `docs_*` id）；普通文档内容为 `content ?? ''`，filename 回退 `title || filename || "Untitled"`，返回 metadata / originalCharCount / preview / totalCharCount / totalLineCount |
+| `search_content.go` `readFileContent` | `knowledgeBase/index.ts:375-403` | `fileModel.findById` 缺失 → `{content:"", error:"File not found", fileId:resultId, filename: filename ?? "Unknown file <resultId>"}`；`documentModel.findByFileId` 命中直接返回；未命中调 `documentService.parseFile`，失败转为 `{error:"Failed to parse file: <message>", fileId:resultId, filename: filename ?? file.name}` 条目（不抛出）；成功返回解析内容与 metadata/计数 |
+| `search_content.go` `isFileBackedPlaceholder` | `packages/database/src/utils/fileBackedPlaceholder.ts:19-23` | `sourceType === 'file' && fileId 非空 && content 空/null && fileType !== 'custom/document'` |
+| `search_content.go` `readOriginalCharCount` | `packages/database/src/utils/parsedDocument.ts:5-10` | 仅接受有限数值（NaN/Inf/字符串/对象视为缺失） |
+| `search_service.go` `previewAndCounts` / `truncateUTF16` | 基线 `content.length`、`content.split('\n')`、`query.slice(0,8000)` | UTF-16 码元计数；空内容 `split('\n').length === 1`；embedding 查询仅截断 UTF-16 单元到 8000，chunk/BM25 仍收到原 query |
+
+### 8.3 端口语义
+
+| 端口 | 替代基线依赖 | 语义 |
+| --- | --- | --- |
+| `SearchKnowledgeBaseFileStore.FindFileIDsByKnowledgeBaseIDs(ctx, actor, kbIDs)` | `knowledgeBaseFiles.findMany` + `buildWorkspaceWhere({userId,workspaceId})` | 仅 `knowledgeIds` 非空时调用；actor 为 service scope 的 UserID/WorkspaceID（不传 callerAgentVisibility，与基线一致）；返回行顺序 fileId（保留重复/空值），向量路径拼接为 `resolved + input.fileIds` |
+| `SemanticChunkSearcher.SemanticSearchForChat(ctx, scope, params)` | `ChunkModel.semanticSearchForChat` | scope 携带 userId/workspaceId（基线 ChunkModel 不消费 visibility，adapter 可忽略）；params 为 first embedding、最终 fileIds、原 query、topK；实现负责文件/chunk ownership 过滤；fileIds 为空返回空 |
+| `KnowledgeBaseDocumentSearcher.SearchKnowledgeBaseDocuments(ctx, scope, params)` | `createFtsSearchRepo` + `searchKnowledgeBaseDocuments` | 仅 knowledgeIds 非空时调用；scope 含 CallerAgentVisibility 用于 provider 选择与 public-agent gate；params 含 `Usage:'knowledge_base'`、query、knowledgeIds、topK |
+| `SearchEmbeddingGenerator.Embed(ctx, params)` | `initModelRuntimeFromDB(db,userId,provider,workspaceId)` + `runtime.embeddings(...)` | params 含 UserID/WorkspaceID/Provider/Model/Input(截断后)/Dimensions=1024/Trigger=`semantic_search`；返回 `Embeddings [][]float32`，编排取 `[0]`，空数组按向量路径失败（`ErrEmptyEmbeddingResponse`） |
+| `SearchDocumentStore.FindByID/FindByFileID/ListRevokedFromAllAgents(ctx, scope, id(s))` | `DocumentModel.findById/findByFileId`、`AgentDocumentModel.listRevokedFromAllAgents` | `FindByID` 用完整 scope（含 CallerAgentVisibility）且缺失返回 `(nil,nil)`；`FindByFileID` 只返回非 placeholder 的最老解析缓存行（adapter 负责 `notFileBackedPlaceholder`/`created_at,id` 排序）；revoked lookup 基线仅用 userId/workspaceId，adapter 可忽略 visibility；无结果为空列表 |
+| `SearchFileStore.FindByID(ctx, scope, fileID)` | `FileModel.findById` | scope 为 owner/workspace；缺失或不可见返回 `(nil,nil)`；adapter 负责 soft-delete/ownership 与 ordinary file accessScope |
+| `SearchFileParser.ParseFile(ctx, scope, fileID)` | `DocumentService.parseFile` | 缓存 miss 时调用，adapter 应幂等（可再次检查 findByFileId）并持久化解析行；返回 `{content, metadata}`；任何错误被编排转为结果条目 `Failed to parse file: <err.Error()>`（context 取消除外） |
+| `SearchAccessChecker.AssertContentsNotInRestrictedKnowledgeBase(ctx, actor, ids, resolveUsable)` | `assertContentsNotInRestrictedKnowledgeBase` | 仅 workspace 且 ids 非空时调用；actor.UserID=`askerId || userId`；`resolveUsable` 为调用方可选 resolver 原样传递；实现需按基线对 file/document 抛出 FORBIDDEN 具体消息；错误原样传播 |
+| `EnterpriseContentScopeResolver.ResolveEnterpriseContentScopes(ctx, actor, ids)` | `resolveEnterpriseContentScopes` | 每个非空 batch 都调用（adapter 自己按 workspace/enterprise toggle 早退，与基线一致）；actor.UserID=`askerId`（可为空），WorkspaceID=请求 workspace；返回 id→ownerId，非空 map 才能进入企业 owner 读取分支；错误应已映射基线 NOT_FOUND |
+| `UserSettingsReader.GetUserSettings(ctx, userID)` | `new UserModel(db,userId).getUserSettings()` | 仅 personal 作用域调用；无行返回 `(nil,nil)`；只消费 `SystemAgent.FileEmbedding.Model/Provider` |
+| `DeploymentFilesConfigReader.GetServerDefaultFilesConfig(ctx)` | `getServerDefaultFilesConfig()` | personal 无完整 pick 或 workspace 时调用；返回 nil config 或 `EmbeddingModel==nil` 回退代码默认；返回 error 原样传播（对应基线 env 解析抛错） |
+
+### 8.4 执行顺序、短路与错误语义
+
+- **SemanticSearchForChat**：入口检查 context / nil service。vector 与 BM25 用两个 goroutine 并发执行，主流程等待两者（等价 `Promise.allSettled`，不互相取消）。vector 路径先检查 `Chunks`/`Embeddings` 端口，再解析 embedding 模型（personal 命中 pick 则跳过部署读取），再生成 embedding，再按 `knowledgeIds` 展开 fileIds，最后 chunk search；BM25 路径 `knowledgeIds` 为空直接返回空且不触碰 FTS 端口。任一端口错误作为该路径失败写入 `Errors`/`Rejections`（`rejections` 保存原始 error 值，可 type assert/`errors.Is`），另一路径结果保留；两路都失败时返回空 chunks/documents/fileResults 与两路错误。向量错误消息回退顺序：`err.Error()` → 可选 `ErrorType() string` → `"Vector search failed"`；BM25 回退 `"BM25 search failed"`。缺端口/模型解析失败/embedding 空响应等路径内错误按路径失败捕获，不导致整个方法报错；context 取消则在最终返回原始 `ctx.Err()` 且不返回部分结果。
+- **GetFileContents**：`ids` 为空立即返回非 nil 空切片且不触碰端口。非空时：workspace 要求 access 端口并执行批量访问校验；任一校验 error 立即返回且不调用 enterprise/读取端口。随后调用 enterprise resolver（若注入；nil 视为未启用企业 scopes）。scopes 非空时对每个 id 按 `scopes[id]`（缺失则回退 `askerId || userId`）构造子 service，**workspace 置空**、UserID=owner、保持 CallerAgentVisibility 与 asker，仅执行 `readScopedContents([id])`（不再访问校验/enterprise）；否则若 `askerId != "" && askerId != userId`，子 service 用 UserID=asker、WorkspaceID 保持原值读取整批；否则当前 scope 读取。`readScopedContents` 先批量查 revoked docs（仅存在 `docs_*` 时），再按输入顺序逐项读取。`docs_*` 命中 revoked 或缺失返回 `Document not found` 条目；placeholder 转 backing file 且 resultId 保留原 docs id；文件缺失返回 `File not found` 条目；解析失败转为 `Failed to parse file: ...` 条目（不抛错）。端口查询错误与 context 取消原样返回（顶层 error，不转条目）。缺 `Documents`/`Files`/`FileParser` 端口返回包着对应哨兵的 INTERNAL 配置错误；workspace 缺 access 端口同理。
+- **ResolveFileEmbeddingModel**：workspace 值 trim 后为空才走 personal；personal 读取用户设置，`model` 与 `provider` 均为非空字符串才返回该项（不调用部署读取）；否则调用部署默认读取，返回非 nil `EmbeddingModel` 项；config nil/项 nil 返回 `DefaultFileEmbeddingModelItem`（`text-embedding-3-small/openai`）；workspace 永远跳过用户设置。settings/deployment 端口错误原样传播；缺端口返回 INTERNAL 配置哨兵；预取消返回 `ctx.Err()` 且不调用端口。
+- **content 计数与预览**：`content` 空字符串/null 视为 `""`；`lines = split('\n')`（空串仍为 1 行）；`preview` 取前 5 行 join；`totalCharCount` 为 UTF-16 码元数（emoji 计 2）；`originalCharCount` 仅接受有限数值（float/int/json.Number），字符串/NaN/Inf 忽略。错误条目只含 `content:""`、`error`、`fileId`、`filename`，计数/metadata 保持零值并因 `omitempty` 省略。
+
+### 8.5 与基线的差异 / 已知缺口
+
+1. **无真实实现与接线**：不包含 vector ANN/SQL 检索、BM25/FTS repo、真实 embedding provider 或 `initModelRuntimeFromDB`、Postgres Document/File/AgentDocument 查询、知识库文件展开 SQL、RBAC 受限知识库判断、企业 content scope 解析、文件解析 worker/持久化、用户设置与部署 env 解析的实际适配器；也不新增 proto/ConnectRPC/HTTP 路由或 store 表（后续 L3 接线任务实现端口适配）。
+2. **GetFileContents 并发**：基线 `pMap(..., {concurrency:3})`（含企业 scopes 分支）改为按输入顺序串行读取；结果顺序与首个错误即失败语义一致，差异在于并发度与错误后已启动任务数量。SemanticSearchForChat 保留双路径并发（goroutine）。
+3. **GetFileContents 无分页/limit**：基线 `getFileContents` 只接受 `fileIds` 与可选 `resolveUsableKnowledgeBaseIds`，没有 offset/limit/分页参数，本移植同样没有；`SemanticSearchForChat` 的 limit 为 `topK`（默认 20），且没有 similarity 阈值或跨 chunk 去重参数；`slice(0, topK)` 的负数 JS 语义（从尾部排除）也按 `sliceToTopK` 复刻。
+4. **configured context 扩展**：基线无显式取消；Go 在入口/端口间检查 `ctx.Err()`，并在 SemanticSearchForChat 两路结束后若 context 已取消则返回 `ctx.Err()` 而非把取消编码进 `Errors`。端口自身返回的 context error 在 GetFileContents 中按端口错误传播；解析失败若同时 context 已取消也返回 `ctx.Err()` 而非 error 条目。
+5. **配置错误归属**：`SemanticSearchForChat` 中缺端口/模型解析/空 embedding 等属于路径内失败，按基线 `allSettled` 捕获进 `errors/rejections`；`GetFileContents` 与独立 `ResolveFileEmbeddingModel` 的缺端口是顶层 INTERNAL `*app.Error`。`SearchAccessChecker` 缺失只在 workspace 非空批触发错误，personal/空批不要求。
+6. **askerId 空串语义**：基线 `askerId` 为 `string | null | undefined`，`??` 只对 null/undefined 回退；Go 用空字符串表示缺失，因此空串 `AskerID` 等同 undefined（不会作为显式空身份）。非空 askerId 行为与基线一致。
+7. **错误消息提取**：基线向量失败取 `error.message || errorType || fallback`；Go 端口错误为 `error`，使用 `Error()`，并在实现 `ErrorType() string` 时回退（`errorTypeOf` 通过 `errors.As` 穿透 wrapper）。解析失败消息使用 `err.Error()`；`error` 非 Go `Error` 对象时无额外字段。
+8. **JSON 结构细节**：`FileContentResult` 的成功空 `preview`/零计数、nil `metadata` 在 JSON 中因 `omitempty` 省略，而基线 JS 对象可能保留 `preview:''`/`metadata:null`；Go 结构字段本身完整可读。`ChatSemanticSearchChunk` 保留基线运行时返回的 `index` 等可选字段。`Errors`/`Rejections` 仅在失败时非 nil；`Rejections` 的 `any` 保存原始 Go error 值，不做 JS 对象字段序列化。`FileID`/`FileName`/`Text` 为可空指针以保留 SQL null/undefined 语义。
+9. **UTF-16 截断**：查询截断按 UTF-16 码元，若第 8000 个码元切在代理对中间，Go 字符串转换会产生 U+FFFD（无孤立代理项）；与 JS 产生孤立代理项后经 JSON/UTF-8 传输的效果相近，极端代理对边界有码元表示差异。`utf16UnitLength` 对无效 UTF-8 字节按 Go RuneError 计 1。
+10. **日志**：基线两个失败分支调用 `console.error`；app 层不输出日志，由调用方/端口适配层记录。
+11. **metadata `originalCharCount` 类型**：额外接受 Go 整数类型与 `json.Number`（数值等价），仍拒绝字符串/NaN/Inf/对象，符合基线 `typeof value === 'number' && Number.isFinite` 的本意。
+12. **Enterprise 解析失败归一化**：基线 `resolveEnterpriseContentScopes` 内部 catch 后统一抛 `TRPCError NOT_FOUND`；本包端口负责该语义，app 原样传播端口 error。
+
+### 8.6 测试覆盖与门禁
+
+全部测试离线、无 DB/网络/真实 embedding API，使用线程安全 fake 端口记录调用、参数与顺序：
+
+- `file_embedding_model_test.go`：personal 完整 pick 压过部署默认且不读部署（即使部署端口报错）；workspace 多成员不同个人 pick 统一部署默认且不读设置；缺/半套 pick、缺设置行回退部署；部署配置无 `embeddingModel` 或 nil config 回退代码默认（`text-embedding-3-small/openai`）；部署解析错误在无 pick/workspace 下传播；用户设置错误先于部署传播；缺端口配置哨兵（部署缺端口在 pick 命中时不需要）；nil service；预取消 context 不触端口；trim 空 workspace 走 personal。
+- `search_service_test.go`：workspace 解析部署模型后 embedding 参数（provider/model/user/workspace/input/1024/semantic_search）与 chunk 参数；personal pick 与端口调用顺序（设置→embedding→chunk，不读部署）；callerAgentVisibility 与 `usage:'knowledge_base'` 透传 FTS；chunk 分组/排序/前 3 均值/topK 截断/chunks 不截断；`unknown` 回退与默认文件名/text 空；无 knowledgeIds 完全跳过 FTS 且向量路径仍执行；knowledgeIds→fileIds 展开顺序（展开在前输入在后）与调用先后（embedding→KB 展开→chunk）；向量失败保留 BM25；BM25 失败保留 chunks；双路失败空结果双错误；错误消息回退（message/errorType/generic）；空 embedding 响应；模型解析错误/知识库文件查询错误捕获；长 query 向量输入截到 8000（含 emoji UTF-16）而 chunk/FTS 仍收原 query；topK=0 透传且 fileResults 为空；预取消/embedding 期间取消/nil context；缺 Chunks/FTS/KB 端口按路径捕获；输入切片不被修改/别名；两并发 scope 隔离。
+- `search_content_test.go`：docs 直读与 metadata/originalCharCount/preview/UTF-16 计数/行数；file-backed placeholder 解析 backing file、复用 parse 缓存、编辑过/自定义类型行不走 placeholder；revoked agent document 批量查询与拒绝条目；缺失文档/文件条目；file 解析缓存命中与 miss 解析回退；解析失败条目（含 nil 解析结果）；混合 batch 顺序；6 行预览与空内容行数/非法 originalCharCount 忽略；workspace access 拒绝短路（不调 enterprise/读取）、asker 身份与 usable resolver 透传、personal 跳过 access、缺 access 端口；enterprise scopes owner personal 读取（workspace 清空）与未映射 id 回退 asker/user、resolver 错误传播；distinct asker scope 切换与相同的 asker 不派生；空 ids、nil service、缺 store/parser 端口、各查询端口错误传播、预取消、读取/解析期间取消、nil context。
+
+验证命令：
+
+```bash
+gofmt -l internal/domain/knowledge/app
+go test -count=1 -p 1 ./internal/domain/knowledge/...
+go vet ./internal/domain/knowledge/...
+golangci-lint run ./internal/domain/knowledge/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

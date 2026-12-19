@@ -196,3 +196,96 @@ go build ./...
 - 每 workspace 自定义 RBAC 角色（基线 workspace 模式不读取 `rbac_user_roles.workspace_id = current` / `rbac_roles.workspace_id` 行）。
 - share token 哈希/过期/撤销字段（当前 schema 不存在）。
 - 个人空间完整 `PERSONAL_DEFAULT_PERMISSIONS` 权限码装配（core 个人路径基于所有权，不依赖权限码）。
+
+## 6. Session / SessionGroup 持久化（L3-25）
+
+在 identity store 同一目录新增 `session_records.go`、`session_store.go`、`session_group_store.go`，对齐基线 `SessionModel` 与 `SessionGroupModel`。不新增 proto/API/RPC，不改现有 loader/writer/权限表查询。
+
+### 6.1 导出 API
+
+```go
+// SessionStore：per-request，UserID + WorkspaceID（nil/空白=个人）+ 可选 Clock
+sessions := store.NewSessionStore(db, store.SessionStoreOptions{
+    UserID: "user", WorkspaceID: &wsID, Clock: func() time.Time { return now },
+})
+
+sessions.Query(ctx, store.SessionQueryOptions{Current: 0, PageSize: 9999}) // []SessionWithRelations
+sessions.FindByIdOrSlug(ctx, idOrSlug)        // *SessionDetail, 不可见/缺失=(nil,nil)
+sessions.HasMoreThanN(ctx, n)                 // bool
+sessions.Create(ctx, store.CreateSessionParams{ID, Type, Slug, Session, Config})
+sessions.CreateInbox(ctx, config)             // 已存在时返回现有 inbox 行
+sessions.Delete(ctx, id)                      // SessionDeleteResult{OrphanedAgentIDs, Count}
+sessions.BatchDelete(ctx, ids)                // SessionDeleteResult
+sessions.DeleteAll(ctx)                       // int64（删除的 session 行数）
+sessions.DeleteEmptyShellsByIDs(ctx, ids)     // int64
+sessions.Update(ctx, id, store.SessionUpdate) // *SessionRecord, 不可见=None
+
+// SessionGroupStore：同 scope 模式
+groups := store.NewSessionGroupStore(db, store.SessionGroupStoreOptions{UserID, WorkspaceID, Clock})
+groups.Create(ctx, store.SessionGroupCreateInput{ID, Name, Sort, Visibility}) // *SessionGroupRecord
+groups.Delete(ctx, id)                 // int64 affected
+groups.DeleteAll(ctx)                  // int64 affected
+groups.Query(ctx)                      // []SessionGroupRecord（sort ASC, created_at DESC）
+groups.FindByID(ctx, id)               // *SessionGroupRecord, 不可见/缺失=(nil,nil)
+groups.Update(ctx, id, store.SessionGroupUpdate{Name, Sort}) // int64 affected
+groups.PublishToWorkspace(ctx, id)     // int64 affected，private 子项拒绝
+groups.UpdateOrder(ctx, []store.SessionGroupSort) // 事务内逐条 update sort/updated_at
+```
+
+记录类型 `SessionRecord` / `SessionAgentRecord` / `SessionGroupRecord` 的 nullable 列用指针表达 SQL NULL；JSON 列解码为 map/slice（SQL NULL、JSON null、非对象 JSON → nil；空 JSON 对象/数组 → 空非 nil 容器）；`agents.opening_questions` 通过 `array_to_json(...)::text` 读取，保留 SQL NULL 与空数组的区别。
+
+### 6.2 表 / schema / 基线依据
+
+| 项 | 真实 schema | 基线 file:line |
+| --- | --- | --- |
+| `sessions`（无 `is_deleted`/`deleted_at`/`visibility`；slug 分别按个人/workspace 唯一） | `db/schema.sql:4457-4474`；`packages/database/src/schemas/session.ts:85-141` | `packages/database/src/models/session.ts:20-483` |
+| `session_groups`（含 soft-delete 列 + `visibility`） | `db/schema.sql:4437-4454`；`schemas/session.ts:19-66` | `models/sessionGroup.ts:9-142` |
+| `agents`（软删/visibility/JSON/模型字段） | `db/schema.sql:1278-1318` | `models/session.ts:175-306`（create 映射） |
+| `agents_to_sessions`（链接表，无软删） | `db/schema.sql:1354-1359` | `models/session.ts:175-306,326-474` |
+| `session_groups` FK `ON DELETE SET NULL` | `db/schema.sql:18486-18490,19454-19458,22118-22122` | `models/sessionGroup.ts:52-58` |
+| workspace scope/visibility payload | `packages/database/src/utils/workspace.ts:88-210` | `buildWorkspaceWhere` / `buildWorkspacePayload` |
+
+关键基线语义（已由真实 PG 测试锁定）：
+
+- **scope**：`WorkspaceID` nil/空白 → 个人：`user_id = caller AND workspace_id IS NULL`；非空 → workspace：`workspace_id = ws`（sessions 无 visibility 过滤，任何同 workspace 调用方可见，对齐 `buildWorkspaceWhere`）。`session_groups` workspace 模式额外带 visibility：`NULL/public` 所有成员可见，`private`/`owner` 仅 `user_id = caller` 可见。session group 的所有 ownership 查询都带 `is_deleted IS NOT TRUE`。
+- **sessions 软删/恢复**：`sessions` 自身没有回收站列；可见性由关联 agent 决定。`noTrashedAgent` = 没有任何关联 agent `is_deleted = true`；`visible` = `noTrashedAgent OR (type='group' AND 存在 live 关联 agent)`。有任意 trashed 关联 agent 的非 group shell 从读/写/计数隐藏；legacy group shell 只要还有 live agent 即可见，但读关联 agent 时过滤掉 trashed agent。把 agent 置 trashed 即隐藏 shell，恢复 agent（清 `is_deleted`/`deleted_at`）后 shell 重新可见。
+- **写/删 ownership**：`Update` 用 `scope + visible`；`Delete`/`BatchDelete`/`DeleteAll` 解析目标用 `scope + noTrashedAgent`（存在任意 trashed 关联 agent 的 shell 不可删）。`Query` 默认 `current=0, pageSize=9999`，排除 `slug = 'inbox'`，按 `updated_at DESC`，`offset = current*pageSize`；`HasMoreThanN` 与基线一致**不**排除 inbox。
+- **Create**：`type` 默认 `agent`；`group` 只插 sessions 行；`agent` 在一个事务内插入 `agents`（`agt_<12>`，config 映射：title/description/tags/avatar/backgroundColor/model/params/systemRole/provider/plugins/openingMessage/openingQuestions/tts/chatConfig/fewShots/editorData/marketIdentifier，默认 tags=`[]`、chatConfig/params/tts=`{}`、openingQuestions=`[]`、其余可空 JSON 为 NULL）、sessions（`ssn_<12>`）与 `agents_to_sessions`。非空 `Slug` 先在 bare scope（含 trash）探测，存在则返回已有 session。生成 id 前缀来自 `internal/kernel`（`ssn`/`sg`/`agt`）。
+- **删除与孤儿 agent**：`Delete`/`BatchDelete` 先解析可写目标，删除调用方 ats scope 内的链接与 session，再 `clearOrphanAgents`：剩余链接查询**不**按 scope 过滤，孤儿列表返回给调用方，但 agents 仅在 `agents` scope 内删除（个人：`user_id + workspace_id IS NULL + is_deleted IS NOT TRUE`；workspace：`workspace_id + visibility 过滤 + is_deleted IS NOT TRUE`）。因此 workspace 成员删除包含他人 private agent 的 shell 会报告 orphan 但保留该 agent；`DeleteAll` 按基线会删除调用方 agents scope 内**全部** live agent（不仅是当前 session 关联的）。`DeleteEmptyShellsByIDs` 只删无 topics 且无 messages 引用的 scoped session。
+- **Update**：sessions 显式 patch（slug/title/description/avatar/backgroundColor/type/groupId/clientId/pinned/updatedAt/accessedAt），不隐式 bump `updated_at`，空 patch 返回 `ErrEmptyUpdate`，不可见行返回 `(nil, nil)`；`session_groups` 只接受 `name`/`sort`（sort 可显式置 NULL），总是刷新 `updated_at`，返回 affected rows。
+- **SessionGroup publish**：`PublishToWorkspace` 先统计该 group 下 `visibility='private'` 的 agents 与 chat_groups（基线不过滤软删行），任一 >0 返回 `*SessionGroupPublishError`（`errors.Is` → `ErrSessionGroupHasPrivateChildren`）；否则单向后置 `visibility='public'`，限定 ownership、`user_id = caller`、当前 `visibility='private'`。
+- **SessionGroup 删除**：硬删除（基线无 softDelete/restore 方法）；`sessions.group_id`、`agents.session_group_id`、`chat_groups.group_id` 由 FK `ON DELETE SET NULL` 清理，测试已核验。
+- **不存在的语义**：不可见/跨 scope/缺失 id 的读取返回 `(nil,nil)` 或空切片；`Update` 返回 `(nil,nil)`（单行）或 `affected=0`（group）；`Delete`/`DeleteAll`/`UpdateOrder` 的越权行静默 no-op；数据库错误统一 `fmt.Errorf("identity/store: ...: %w", err)`，不伪造 not-found。`nil db` 返回 `ErrNilDB`；取消 context 传播 `context.Canceled`。
+
+### 6.3 与基线差异 / 缺口（如实记录）
+
+1. **Slug 生成**：基线 `randomSlug()` 使用 `random-words` 英文词典两词拼接；Go store 用 crypto/rand 生成 `6字母-6字母` 小写 slug（形状为两段 `-` 连接，满足唯一索引与 NOT NULL），不依赖英文词表。显式提供 `Slug` 时完全沿用。
+2. **CreateInbox 返回值**：基线已存在时返回 `undefined`；Go store 返回已有 inbox `*SessionRecord`（便于调用方拿到行），且未内置 `DEFAULT_AGENT_CONFIG` 合并（默认 config 由调用方传入，store 仅落库）。`inbox` 判定与 Query 排除一致。
+3. **时间戳**：Go store 的 `Clock` 同时用于 created_at/updated_at/accessed_at（基线 sessions create 用 JS `new Date()` 而 accessed_at 走 DB default now()；session_groups 走 DB default）。仅影响测试确定性，列语义一致。
+4. **排序 tie-break**：`FindByIdOrSlug` 取首个 live agent、`Query` 关联 agents 按 `agent_id` 排序（基线 left join 顺序未指定）；同 `updated_at` 的 session 排序、同 sort 的 group 由 created_at DESC 决定，与基线一致但同值最终顺序由 PG 决定。
+5. **session left join session_groups**：基线 `query`/`findByIdOrSlug` 的 `leftJoin(sessionGroups)` 不带 group scope/软删过滤；本实现同样直接按 `group_id` 读取（软删 group 仍通过 session join 返回，测试已锁定）。
+6. **Partial patch 列覆盖**：`SessionUpdate` 未开放 `id`/`user_id`/`workspace_id`/`created_at`（基线 `Partial<SessionItem>` 理论上可传，但属越权/主键改写）；`SessionGroupUpdate` 按基线只开放 name/sort；`clientId` 未纳入 group create（基线模型也不接受）。
+7. **未扩写**：未实现 topic/message/agent 独立 store，仅按基线做链接/可见性/孤儿清理所必需的 SQL；未接入 proto/API/RPC、路由权限中间件与 trash/recovery 接口（基线这两个 model 也没有 restore 方法）。`SessionStore`/`SessionGroupStore` 的 `SessionGroupCreateInput.ID` 为可选扩展（空值按基线生成 `sg_<12>`）。
+
+### 6.4 新增真实 PG 测试
+
+- `session_store_test.go`
+  - `TestSessionStorePersonalScopeCRUDAndVisibility`：create（agent/group/slug probe/defaults/JSON 与 NULL 映射）、FindByIdOrSlug、Query 排序/分页/inbox 排除、HasMoreThanN、Update/clear 字段/空 patch、跨用户隔离、agent 软删隐藏与恢复。
+  - `TestSessionStoreWorkspaceScopeAndAgentsIsolation`：workspace/personal 隔离、跨 workspace 不可见、空白 workspace 归一化个人、workspace agent visibility 对孤儿删除的影响。
+  - `TestSessionStoreDeleteBatchDeleteDeleteAllAndEmptyShells`：单删/批量删/越权 no-op、共享 agent 非孤儿、孤儿 agent 删除、空 shell（topics/messages 保护）、DeleteAll scope。
+  - `TestSessionStoreGroupShellVisibilityAndGroupJoin`：group shell live/trashed agent 规则、非 group 软删隐藏、无关联 shell、group join 与软删 group left join。
+  - `TestSessionStoreNilDBAndCanceledContext`：nil db 全部方法 + 取消 context 的错误传播（session/group 两 store）。
+- `session_group_store_test.go`
+  - `TestSessionGroupStorePersonalScopeCRUDAndOrdering`：生成 id/默认值/NULL sort、Query 排序（sort ASC NULLS LAST, created_at DESC）、CRUD、跨用户隔离、显式清 NULL、UpdateOrder 事务与越权忽略、软删行过滤与 DeleteAll 保留软删行。
+  - `TestSessionGroupStoreWorkspaceScopeAndPublish`：workspace visibility（public/private/owner）、成员共享管理、跨 workspace/personal/空白隔离、publish 单向/子项拒绝（private agents 与 private chat_groups）。
+  - `TestSessionGroupStoreDeleteCascadeAndScope`：删除 group 触发 sessions/agents/chat_groups 外键 SET NULL、跨用户 Delete no-op、DeleteAll scope。
+
+测试仍复用 `main_test.go` 临时库 harness（每个 run 建库、迁移、结束 `DROP DATABASE ... WITH (FORCE)` 并检查残留）。复跑命令：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/identity/...
+go vet ./internal/domain/identity/...
+golangci-lint run ./internal/domain/identity/...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

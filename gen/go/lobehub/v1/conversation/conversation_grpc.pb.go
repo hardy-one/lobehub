@@ -40,6 +40,25 @@ const (
 	ConversationService_RestoreTopics_FullMethodName                = "/lobehub.v1.conversation.ConversationService/RestoreTopics"
 	ConversationService_ListTrashedTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/ListTrashedTopics"
 	ConversationService_PurgeTopics_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+	ConversationService_GetMessageDetail_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetMessageDetail"
+	ConversationService_GetMessagesByIds_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetMessagesByIds"
+	ConversationService_GetMessages_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/GetMessages"
+	ConversationService_GetMessagesBySessionId_FullMethodName       = "/lobehub.v1.conversation.ConversationService/GetMessagesBySessionId"
+	ConversationService_GetMessageByClientId_FullMethodName         = "/lobehub.v1.conversation.ConversationService/GetMessageByClientId"
+	ConversationService_GetTopicMessageTree_FullMethodName          = "/lobehub.v1.conversation.ConversationService/GetTopicMessageTree"
+	ConversationService_GetMessageChildren_FullMethodName           = "/lobehub.v1.conversation.ConversationService/GetMessageChildren"
+	ConversationService_CheckMessageDescendant_FullMethodName       = "/lobehub.v1.conversation.ConversationService/CheckMessageDescendant"
+	ConversationService_CreateMessage_FullMethodName                = "/lobehub.v1.conversation.ConversationService/CreateMessage"
+	ConversationService_BatchCreateMessages_FullMethodName          = "/lobehub.v1.conversation.ConversationService/BatchCreateMessages"
+	ConversationService_UpdateMessage_FullMethodName                = "/lobehub.v1.conversation.ConversationService/UpdateMessage"
+	ConversationService_UpdateMessageMetadata_FullMethodName        = "/lobehub.v1.conversation.ConversationService/UpdateMessageMetadata"
+	ConversationService_DeleteMessage_FullMethodName                = "/lobehub.v1.conversation.ConversationService/DeleteMessage"
+	ConversationService_DeleteMessages_FullMethodName               = "/lobehub.v1.conversation.ConversationService/DeleteMessages"
+	ConversationService_DeleteAllMessages_FullMethodName            = "/lobehub.v1.conversation.ConversationService/DeleteAllMessages"
+	ConversationService_SoftDeleteMessages_FullMethodName           = "/lobehub.v1.conversation.ConversationService/SoftDeleteMessages"
+	ConversationService_RestoreMessages_FullMethodName              = "/lobehub.v1.conversation.ConversationService/RestoreMessages"
+	ConversationService_ListTrashedMessages_FullMethodName          = "/lobehub.v1.conversation.ConversationService/ListTrashedMessages"
+	ConversationService_PurgeMessages_FullMethodName                = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
 )
 
 // ConversationServiceClient is the client API for ConversationService service.
@@ -48,7 +67,8 @@ const (
 //
 // ConversationService is the top-level ConnectRPC contract for the
 // conversation bounded context. This revision exposes the Topic surface backed
-// by the native conversation TopicStore (public.topics); Message, Thread,
+// by the native conversation TopicStore (public.topics) and Message surface
+// backed by the native conversation MessageStore (public.messages); Thread,
 // TopicShare and other conversation resources are added by later tasks.
 //
 // Every RPC derives its actor and workspace scope exclusively from the
@@ -125,6 +145,68 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(ctx context.Context, in *PurgeTopicsRequest, opts ...grpc.CallOption) (*PurgeTopicsResponse, error)
+	// Returns one visible live message by id (baseline
+	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetMessageDetail(ctx context.Context, in *GetMessageDetailRequest, opts ...grpc.CallOption) (*GetMessageDetailResponse, error)
+	// Returns the visible live messages among ids, preserving first-seen input
+	// order and deduplicating ids (MessageStore.FindByIDs native extension).
+	GetMessagesByIds(ctx context.Context, in *GetMessagesByIdsRequest, opts ...grpc.CallOption) (*GetMessagesByIdsResponse, error)
+	// Lists visible live messages through the baseline MessageModel.query
+	// filters (topic/session/group/agent/parent/role/thread), newest-first page
+	// ordering returned ascending inside the page, and pagination.
+	GetMessages(ctx context.Context, in *GetMessagesRequest, opts ...grpc.CallOption) (*GetMessagesResponse, error)
+	// Returns all visible live messages attached to a session, oldest first
+	// (baseline MessageModel.queryBySessionId).
+	GetMessagesBySessionId(ctx context.Context, in *GetMessagesBySessionIdRequest, opts ...grpc.CallOption) (*GetMessagesBySessionIdResponse, error)
+	// Returns the visible live message matching a client id in caller scope
+	// (baseline MessageModel.findByClientId).
+	GetMessageByClientId(ctx context.Context, in *GetMessageByClientIdRequest, opts ...grpc.CallOption) (*GetMessageByClientIdResponse, error)
+	// Returns lightweight id/parentId/messageGroupId links for a topic's
+	// message tree (baseline MessageModel.queryTopicMessageTree).
+	GetTopicMessageTree(ctx context.Context, in *GetTopicMessageTreeRequest, opts ...grpc.CallOption) (*GetTopicMessageTreeResponse, error)
+	// Returns the visible live direct children of a message, ordered oldest
+	// first.
+	GetMessageChildren(ctx context.Context, in *GetMessageChildrenRequest, opts ...grpc.CallOption) (*GetMessageChildrenResponse, error)
+	// Reports whether descendant_id belongs to the branch rooted at
+	// ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+	CheckMessageDescendant(ctx context.Context, in *CheckMessageDescendantRequest, opts ...grpc.CallOption) (*CheckMessageDescendantResponse, error)
+	// Creates one message in caller scope (baseline MessageModel.create).
+	// Topic/session/agent/group/thread/parent references must exist in caller
+	// scope.
+	CreateMessage(ctx context.Context, in *CreateMessageRequest, opts ...grpc.CallOption) (*CreateMessageResponse, error)
+	// Creates several messages atomically in input order.
+	BatchCreateMessages(ctx context.Context, in *BatchCreateMessagesRequest, opts ...grpc.CallOption) (*BatchCreateMessagesResponse, error)
+	// Applies a partial update to one visible live message (baseline
+	// MessageModel.update). Omitted fields stay unchanged; tri-state fields
+	// support explicit SQL NULL clearing.
+	UpdateMessage(ctx context.Context, in *UpdateMessageRequest, opts ...grpc.CallOption) (*UpdateMessageResponse, error)
+	// Merges a metadata patch into one visible live message under a row lock
+	// (baseline MessageModel.updateMetadata) without advancing updated_at.
+	UpdateMessageMetadata(ctx context.Context, in *UpdateMessageMetadataRequest, opts ...grpc.CallOption) (*UpdateMessageMetadataResponse, error)
+	// Hard-deletes one visible live message, re-parents its children and pulls
+	// in its tool-result companion rows (baseline MessageModel.deleteMessage).
+	// Missing, already-deleted or invisible ids return NotFound.
+	DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*DeleteMessageResponse, error)
+	// Hard-deletes the visible live messages among ids and re-parents children
+	// to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+	DeleteMessages(ctx context.Context, in *DeleteMessagesRequest, opts ...grpc.CallOption) (*DeleteMessagesResponse, error)
+	// Hard-deletes every live message visible in caller scope (baseline
+	// MessageModel.deleteAllMessages).
+	DeleteAllMessages(ctx context.Context, in *DeleteAllMessagesRequest, opts ...grpc.CallOption) (*DeleteAllMessagesResponse, error)
+	// Soft-deletes the visible live messages among ids, pulling in tool-result
+	// companions and re-parenting children (baseline
+	// MessageModel.softDeleteMessages), and returns the stamped entries.
+	SoftDeleteMessages(ctx context.Context, in *SoftDeleteMessagesRequest, opts ...grpc.CallOption) (*SoftDeleteMessagesResponse, error)
+	// Restores trashed messages in caller scope and re-parents recorded child
+	// ids (baseline MessageModel.restoreMessages).
+	RestoreMessages(ctx context.Context, in *RestoreMessagesRequest, opts ...grpc.CallOption) (*RestoreMessagesResponse, error)
+	// Returns trashed messages in caller scope by id, preserving input order
+	// and deduplicating ids.
+	ListTrashedMessages(ctx context.Context, in *ListTrashedMessagesRequest, opts ...grpc.CallOption) (*ListTrashedMessagesResponse, error)
+	// Permanently deletes trashed messages in caller scope and returns removed
+	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+	PurgeMessages(ctx context.Context, in *PurgeMessagesRequest, opts ...grpc.CallOption) (*PurgeMessagesResponse, error)
 }
 
 type conversationServiceClient struct {
@@ -345,13 +427,204 @@ func (c *conversationServiceClient) PurgeTopics(ctx context.Context, in *PurgeTo
 	return out, nil
 }
 
+func (c *conversationServiceClient) GetMessageDetail(ctx context.Context, in *GetMessageDetailRequest, opts ...grpc.CallOption) (*GetMessageDetailResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessageDetailResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessageDetail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessagesByIds(ctx context.Context, in *GetMessagesByIdsRequest, opts ...grpc.CallOption) (*GetMessagesByIdsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessagesByIdsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessagesByIds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessages(ctx context.Context, in *GetMessagesRequest, opts ...grpc.CallOption) (*GetMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessagesBySessionId(ctx context.Context, in *GetMessagesBySessionIdRequest, opts ...grpc.CallOption) (*GetMessagesBySessionIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessagesBySessionIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessagesBySessionId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessageByClientId(ctx context.Context, in *GetMessageByClientIdRequest, opts ...grpc.CallOption) (*GetMessageByClientIdResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessageByClientIdResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessageByClientId_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicMessageTree(ctx context.Context, in *GetTopicMessageTreeRequest, opts ...grpc.CallOption) (*GetTopicMessageTreeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicMessageTreeResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicMessageTree_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessageChildren(ctx context.Context, in *GetMessageChildrenRequest, opts ...grpc.CallOption) (*GetMessageChildrenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessageChildrenResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessageChildren_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CheckMessageDescendant(ctx context.Context, in *CheckMessageDescendantRequest, opts ...grpc.CallOption) (*CheckMessageDescendantResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckMessageDescendantResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CheckMessageDescendant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateMessage(ctx context.Context, in *CreateMessageRequest, opts ...grpc.CallOption) (*CreateMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchCreateMessages(ctx context.Context, in *BatchCreateMessagesRequest, opts ...grpc.CallOption) (*BatchCreateMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchCreateMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchCreateMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateMessage(ctx context.Context, in *UpdateMessageRequest, opts ...grpc.CallOption) (*UpdateMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateMessageMetadata(ctx context.Context, in *UpdateMessageMetadataRequest, opts ...grpc.CallOption) (*UpdateMessageMetadataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMessageMetadataResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateMessageMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*DeleteMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteMessages(ctx context.Context, in *DeleteMessagesRequest, opts ...grpc.CallOption) (*DeleteMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteAllMessages(ctx context.Context, in *DeleteAllMessagesRequest, opts ...grpc.CallOption) (*DeleteAllMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteAllMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SoftDeleteMessages(ctx context.Context, in *SoftDeleteMessagesRequest, opts ...grpc.CallOption) (*SoftDeleteMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SoftDeleteMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SoftDeleteMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RestoreMessages(ctx context.Context, in *RestoreMessagesRequest, opts ...grpc.CallOption) (*RestoreMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RestoreMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListTrashedMessages(ctx context.Context, in *ListTrashedMessagesRequest, opts ...grpc.CallOption) (*ListTrashedMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTrashedMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListTrashedMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) PurgeMessages(ctx context.Context, in *PurgeMessagesRequest, opts ...grpc.CallOption) (*PurgeMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_PurgeMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConversationServiceServer is the server API for ConversationService service.
 // All implementations must embed UnimplementedConversationServiceServer
 // for forward compatibility.
 //
 // ConversationService is the top-level ConnectRPC contract for the
 // conversation bounded context. This revision exposes the Topic surface backed
-// by the native conversation TopicStore (public.topics); Message, Thread,
+// by the native conversation TopicStore (public.topics) and Message surface
+// backed by the native conversation MessageStore (public.messages); Thread,
 // TopicShare and other conversation resources are added by later tasks.
 //
 // Every RPC derives its actor and workspace scope exclusively from the
@@ -428,6 +701,68 @@ type ConversationServiceServer interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error)
+	// Returns one visible live message by id (baseline
+	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+	// NotFound.
+	GetMessageDetail(context.Context, *GetMessageDetailRequest) (*GetMessageDetailResponse, error)
+	// Returns the visible live messages among ids, preserving first-seen input
+	// order and deduplicating ids (MessageStore.FindByIDs native extension).
+	GetMessagesByIds(context.Context, *GetMessagesByIdsRequest) (*GetMessagesByIdsResponse, error)
+	// Lists visible live messages through the baseline MessageModel.query
+	// filters (topic/session/group/agent/parent/role/thread), newest-first page
+	// ordering returned ascending inside the page, and pagination.
+	GetMessages(context.Context, *GetMessagesRequest) (*GetMessagesResponse, error)
+	// Returns all visible live messages attached to a session, oldest first
+	// (baseline MessageModel.queryBySessionId).
+	GetMessagesBySessionId(context.Context, *GetMessagesBySessionIdRequest) (*GetMessagesBySessionIdResponse, error)
+	// Returns the visible live message matching a client id in caller scope
+	// (baseline MessageModel.findByClientId).
+	GetMessageByClientId(context.Context, *GetMessageByClientIdRequest) (*GetMessageByClientIdResponse, error)
+	// Returns lightweight id/parentId/messageGroupId links for a topic's
+	// message tree (baseline MessageModel.queryTopicMessageTree).
+	GetTopicMessageTree(context.Context, *GetTopicMessageTreeRequest) (*GetTopicMessageTreeResponse, error)
+	// Returns the visible live direct children of a message, ordered oldest
+	// first.
+	GetMessageChildren(context.Context, *GetMessageChildrenRequest) (*GetMessageChildrenResponse, error)
+	// Reports whether descendant_id belongs to the branch rooted at
+	// ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+	CheckMessageDescendant(context.Context, *CheckMessageDescendantRequest) (*CheckMessageDescendantResponse, error)
+	// Creates one message in caller scope (baseline MessageModel.create).
+	// Topic/session/agent/group/thread/parent references must exist in caller
+	// scope.
+	CreateMessage(context.Context, *CreateMessageRequest) (*CreateMessageResponse, error)
+	// Creates several messages atomically in input order.
+	BatchCreateMessages(context.Context, *BatchCreateMessagesRequest) (*BatchCreateMessagesResponse, error)
+	// Applies a partial update to one visible live message (baseline
+	// MessageModel.update). Omitted fields stay unchanged; tri-state fields
+	// support explicit SQL NULL clearing.
+	UpdateMessage(context.Context, *UpdateMessageRequest) (*UpdateMessageResponse, error)
+	// Merges a metadata patch into one visible live message under a row lock
+	// (baseline MessageModel.updateMetadata) without advancing updated_at.
+	UpdateMessageMetadata(context.Context, *UpdateMessageMetadataRequest) (*UpdateMessageMetadataResponse, error)
+	// Hard-deletes one visible live message, re-parents its children and pulls
+	// in its tool-result companion rows (baseline MessageModel.deleteMessage).
+	// Missing, already-deleted or invisible ids return NotFound.
+	DeleteMessage(context.Context, *DeleteMessageRequest) (*DeleteMessageResponse, error)
+	// Hard-deletes the visible live messages among ids and re-parents children
+	// to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+	DeleteMessages(context.Context, *DeleteMessagesRequest) (*DeleteMessagesResponse, error)
+	// Hard-deletes every live message visible in caller scope (baseline
+	// MessageModel.deleteAllMessages).
+	DeleteAllMessages(context.Context, *DeleteAllMessagesRequest) (*DeleteAllMessagesResponse, error)
+	// Soft-deletes the visible live messages among ids, pulling in tool-result
+	// companions and re-parenting children (baseline
+	// MessageModel.softDeleteMessages), and returns the stamped entries.
+	SoftDeleteMessages(context.Context, *SoftDeleteMessagesRequest) (*SoftDeleteMessagesResponse, error)
+	// Restores trashed messages in caller scope and re-parents recorded child
+	// ids (baseline MessageModel.restoreMessages).
+	RestoreMessages(context.Context, *RestoreMessagesRequest) (*RestoreMessagesResponse, error)
+	// Returns trashed messages in caller scope by id, preserving input order
+	// and deduplicating ids.
+	ListTrashedMessages(context.Context, *ListTrashedMessagesRequest) (*ListTrashedMessagesResponse, error)
+	// Permanently deletes trashed messages in caller scope and returns removed
+	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+	PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error)
 	mustEmbedUnimplementedConversationServiceServer()
 }
 
@@ -500,6 +835,63 @@ func (UnimplementedConversationServiceServer) ListTrashedTopics(context.Context,
 }
 func (UnimplementedConversationServiceServer) PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessageDetail(context.Context, *GetMessageDetailRequest) (*GetMessageDetailResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessageDetail not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessagesByIds(context.Context, *GetMessagesByIdsRequest) (*GetMessagesByIdsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessagesByIds not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessages(context.Context, *GetMessagesRequest) (*GetMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessagesBySessionId(context.Context, *GetMessagesBySessionIdRequest) (*GetMessagesBySessionIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessagesBySessionId not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessageByClientId(context.Context, *GetMessageByClientIdRequest) (*GetMessageByClientIdResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessageByClientId not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicMessageTree(context.Context, *GetTopicMessageTreeRequest) (*GetTopicMessageTreeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicMessageTree not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessageChildren(context.Context, *GetMessageChildrenRequest) (*GetMessageChildrenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessageChildren not implemented")
+}
+func (UnimplementedConversationServiceServer) CheckMessageDescendant(context.Context, *CheckMessageDescendantRequest) (*CheckMessageDescendantResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckMessageDescendant not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateMessage(context.Context, *CreateMessageRequest) (*CreateMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchCreateMessages(context.Context, *BatchCreateMessagesRequest) (*BatchCreateMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchCreateMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateMessage(context.Context, *UpdateMessageRequest) (*UpdateMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateMessageMetadata(context.Context, *UpdateMessageMetadataRequest) (*UpdateMessageMetadataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMessageMetadata not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteMessage(context.Context, *DeleteMessageRequest) (*DeleteMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteMessages(context.Context, *DeleteMessagesRequest) (*DeleteMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteAllMessages(context.Context, *DeleteAllMessagesRequest) (*DeleteAllMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) SoftDeleteMessages(context.Context, *SoftDeleteMessagesRequest) (*SoftDeleteMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SoftDeleteMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) RestoreMessages(context.Context, *RestoreMessagesRequest) (*RestoreMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) ListTrashedMessages(context.Context, *ListTrashedMessagesRequest) (*ListTrashedMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTrashedMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeMessages not implemented")
 }
 func (UnimplementedConversationServiceServer) mustEmbedUnimplementedConversationServiceServer() {}
 func (UnimplementedConversationServiceServer) testEmbeddedByValue()                             {}
@@ -900,6 +1292,348 @@ func _ConversationService_PurgeTopics_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConversationService_GetMessageDetail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageDetailRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessageDetail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessageDetail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessageDetail(ctx, req.(*GetMessageDetailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessagesByIds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessagesByIdsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessagesByIds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessagesByIds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessagesByIds(ctx, req.(*GetMessagesByIdsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessages(ctx, req.(*GetMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessagesBySessionId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessagesBySessionIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessagesBySessionId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessagesBySessionId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessagesBySessionId(ctx, req.(*GetMessagesBySessionIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessageByClientId_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageByClientIdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessageByClientId(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessageByClientId_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessageByClientId(ctx, req.(*GetMessageByClientIdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicMessageTree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicMessageTreeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicMessageTree(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicMessageTree_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicMessageTree(ctx, req.(*GetTopicMessageTreeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessageChildren_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageChildrenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessageChildren(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessageChildren_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessageChildren(ctx, req.(*GetMessageChildrenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CheckMessageDescendant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckMessageDescendantRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CheckMessageDescendant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CheckMessageDescendant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CheckMessageDescendant(ctx, req.(*CheckMessageDescendantRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateMessage(ctx, req.(*CreateMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchCreateMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchCreateMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchCreateMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchCreateMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchCreateMessages(ctx, req.(*BatchCreateMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateMessage(ctx, req.(*UpdateMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateMessageMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMessageMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateMessageMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateMessageMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateMessageMetadata(ctx, req.(*UpdateMessageMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteMessage(ctx, req.(*DeleteMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteMessages(ctx, req.(*DeleteMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteAllMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteAllMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteAllMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteAllMessages(ctx, req.(*DeleteAllMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SoftDeleteMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SoftDeleteMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SoftDeleteMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SoftDeleteMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SoftDeleteMessages(ctx, req.(*SoftDeleteMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RestoreMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RestoreMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RestoreMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RestoreMessages(ctx, req.(*RestoreMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListTrashedMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTrashedMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListTrashedMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListTrashedMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListTrashedMessages(ctx, req.(*ListTrashedMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_PurgeMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).PurgeMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_PurgeMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).PurgeMessages(ctx, req.(*PurgeMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConversationService_ServiceDesc is the grpc.ServiceDesc for ConversationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -990,6 +1724,82 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeTopics",
 			Handler:    _ConversationService_PurgeTopics_Handler,
+		},
+		{
+			MethodName: "GetMessageDetail",
+			Handler:    _ConversationService_GetMessageDetail_Handler,
+		},
+		{
+			MethodName: "GetMessagesByIds",
+			Handler:    _ConversationService_GetMessagesByIds_Handler,
+		},
+		{
+			MethodName: "GetMessages",
+			Handler:    _ConversationService_GetMessages_Handler,
+		},
+		{
+			MethodName: "GetMessagesBySessionId",
+			Handler:    _ConversationService_GetMessagesBySessionId_Handler,
+		},
+		{
+			MethodName: "GetMessageByClientId",
+			Handler:    _ConversationService_GetMessageByClientId_Handler,
+		},
+		{
+			MethodName: "GetTopicMessageTree",
+			Handler:    _ConversationService_GetTopicMessageTree_Handler,
+		},
+		{
+			MethodName: "GetMessageChildren",
+			Handler:    _ConversationService_GetMessageChildren_Handler,
+		},
+		{
+			MethodName: "CheckMessageDescendant",
+			Handler:    _ConversationService_CheckMessageDescendant_Handler,
+		},
+		{
+			MethodName: "CreateMessage",
+			Handler:    _ConversationService_CreateMessage_Handler,
+		},
+		{
+			MethodName: "BatchCreateMessages",
+			Handler:    _ConversationService_BatchCreateMessages_Handler,
+		},
+		{
+			MethodName: "UpdateMessage",
+			Handler:    _ConversationService_UpdateMessage_Handler,
+		},
+		{
+			MethodName: "UpdateMessageMetadata",
+			Handler:    _ConversationService_UpdateMessageMetadata_Handler,
+		},
+		{
+			MethodName: "DeleteMessage",
+			Handler:    _ConversationService_DeleteMessage_Handler,
+		},
+		{
+			MethodName: "DeleteMessages",
+			Handler:    _ConversationService_DeleteMessages_Handler,
+		},
+		{
+			MethodName: "DeleteAllMessages",
+			Handler:    _ConversationService_DeleteAllMessages_Handler,
+		},
+		{
+			MethodName: "SoftDeleteMessages",
+			Handler:    _ConversationService_SoftDeleteMessages_Handler,
+		},
+		{
+			MethodName: "RestoreMessages",
+			Handler:    _ConversationService_RestoreMessages_Handler,
+		},
+		{
+			MethodName: "ListTrashedMessages",
+			Handler:    _ConversationService_ListTrashedMessages_Handler,
+		},
+		{
+			MethodName: "PurgeMessages",
+			Handler:    _ConversationService_PurgeMessages_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

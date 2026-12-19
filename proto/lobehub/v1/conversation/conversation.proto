@@ -9,7 +9,8 @@ option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conve
 
 // ConversationService is the top-level ConnectRPC contract for the
 // conversation bounded context. This revision exposes the Topic surface backed
-// by the native conversation TopicStore (public.topics); Message, Thread,
+// by the native conversation TopicStore (public.topics) and Message surface
+// backed by the native conversation MessageStore (public.messages); Thread,
 // TopicShare and other conversation resources are added by later tasks.
 //
 // Every RPC derives its actor and workspace scope exclusively from the
@@ -106,6 +107,87 @@ service ConversationService {
   // Permanently deletes trashed topics in caller scope and returns removed ids
   // (baseline TopicModel.purge). Live rows are never touched.
   rpc PurgeTopics(PurgeTopicsRequest) returns (PurgeTopicsResponse);
+
+  // Returns one visible live message by id (baseline
+  // MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
+  // NotFound.
+  rpc GetMessageDetail(GetMessageDetailRequest) returns (GetMessageDetailResponse);
+
+  // Returns the visible live messages among ids, preserving first-seen input
+  // order and deduplicating ids (MessageStore.FindByIDs native extension).
+  rpc GetMessagesByIds(GetMessagesByIdsRequest) returns (GetMessagesByIdsResponse);
+
+  // Lists visible live messages through the baseline MessageModel.query
+  // filters (topic/session/group/agent/parent/role/thread), newest-first page
+  // ordering returned ascending inside the page, and pagination.
+  rpc GetMessages(GetMessagesRequest) returns (GetMessagesResponse);
+
+  // Returns all visible live messages attached to a session, oldest first
+  // (baseline MessageModel.queryBySessionId).
+  rpc GetMessagesBySessionId(GetMessagesBySessionIdRequest) returns (GetMessagesBySessionIdResponse);
+
+  // Returns the visible live message matching a client id in caller scope
+  // (baseline MessageModel.findByClientId).
+  rpc GetMessageByClientId(GetMessageByClientIdRequest) returns (GetMessageByClientIdResponse);
+
+  // Returns lightweight id/parentId/messageGroupId links for a topic's
+  // message tree (baseline MessageModel.queryTopicMessageTree).
+  rpc GetTopicMessageTree(GetTopicMessageTreeRequest) returns (GetTopicMessageTreeResponse);
+
+  // Returns the visible live direct children of a message, ordered oldest
+  // first.
+  rpc GetMessageChildren(GetMessageChildrenRequest) returns (GetMessageChildrenResponse);
+
+  // Reports whether descendant_id belongs to the branch rooted at
+  // ancestor_id inside a topic (baseline MessageModel.isMessageDescendantOf).
+  rpc CheckMessageDescendant(CheckMessageDescendantRequest) returns (CheckMessageDescendantResponse);
+
+  // Creates one message in caller scope (baseline MessageModel.create).
+  // Topic/session/agent/group/thread/parent references must exist in caller
+  // scope.
+  rpc CreateMessage(CreateMessageRequest) returns (CreateMessageResponse);
+
+  // Creates several messages atomically in input order.
+  rpc BatchCreateMessages(BatchCreateMessagesRequest) returns (BatchCreateMessagesResponse);
+
+  // Applies a partial update to one visible live message (baseline
+  // MessageModel.update). Omitted fields stay unchanged; tri-state fields
+  // support explicit SQL NULL clearing.
+  rpc UpdateMessage(UpdateMessageRequest) returns (UpdateMessageResponse);
+
+  // Merges a metadata patch into one visible live message under a row lock
+  // (baseline MessageModel.updateMetadata) without advancing updated_at.
+  rpc UpdateMessageMetadata(UpdateMessageMetadataRequest) returns (UpdateMessageMetadataResponse);
+
+  // Hard-deletes one visible live message, re-parents its children and pulls
+  // in its tool-result companion rows (baseline MessageModel.deleteMessage).
+  // Missing, already-deleted or invisible ids return NotFound.
+  rpc DeleteMessage(DeleteMessageRequest) returns (DeleteMessageResponse);
+
+  // Hard-deletes the visible live messages among ids and re-parents children
+  // to the nearest surviving ancestor (baseline MessageModel.deleteMessages).
+  rpc DeleteMessages(DeleteMessagesRequest) returns (DeleteMessagesResponse);
+
+  // Hard-deletes every live message visible in caller scope (baseline
+  // MessageModel.deleteAllMessages).
+  rpc DeleteAllMessages(DeleteAllMessagesRequest) returns (DeleteAllMessagesResponse);
+
+  // Soft-deletes the visible live messages among ids, pulling in tool-result
+  // companions and re-parenting children (baseline
+  // MessageModel.softDeleteMessages), and returns the stamped entries.
+  rpc SoftDeleteMessages(SoftDeleteMessagesRequest) returns (SoftDeleteMessagesResponse);
+
+  // Restores trashed messages in caller scope and re-parents recorded child
+  // ids (baseline MessageModel.restoreMessages).
+  rpc RestoreMessages(RestoreMessagesRequest) returns (RestoreMessagesResponse);
+
+  // Returns trashed messages in caller scope by id, preserving input order
+  // and deduplicating ids.
+  rpc ListTrashedMessages(ListTrashedMessagesRequest) returns (ListTrashedMessagesResponse);
+
+  // Permanently deletes trashed messages in caller scope and returns removed
+  // ids (baseline MessageModel.purgeMessages). Live rows are never touched.
+  rpc PurgeMessages(PurgeMessagesRequest) returns (PurgeMessagesResponse);
 }
 
 // TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
@@ -512,5 +594,313 @@ message PurgeTopicsRequest {
 }
 
 message PurgeTopicsResponse {
+  repeated string removed_ids = 1;
+}
+
+// Message mirrors one public.messages row returned by MessageStore. Nullable
+// columns use proto3 optional so SQL NULL stays distinct from zero values;
+// metadata/usage JSONB objects decode into Struct (unset means SQL NULL or a
+// non-object value) and error/tools/reasoning/search/editor_data decode into
+// Value.
+message Message {
+  string id = 1;
+  string role = 2;
+  optional string content = 3;
+  google.protobuf.Value editor_data = 4;
+  optional string summary = 5;
+  google.protobuf.Value reasoning = 6;
+  google.protobuf.Value search = 7;
+  google.protobuf.Struct metadata = 8;
+  google.protobuf.Struct usage = 9;
+  optional string model = 10;
+  optional string provider = 11;
+  optional bool favorite = 12;
+  google.protobuf.Value error = 13;
+  google.protobuf.Value tools = 14;
+  optional string trace_id = 15;
+  optional string observation_id = 16;
+  optional string client_id = 17;
+  string user_id = 18;
+  optional string session_id = 19;
+  optional string topic_id = 20;
+  optional string parent_id = 21;
+  optional string quota_id = 22;
+  optional string agent_id = 23;
+  optional string group_id = 24;
+  optional string target_id = 25;
+  optional string message_group_id = 26;
+  optional string thread_id = 27;
+  optional string workspace_id = 28;
+  google.protobuf.Timestamp created_at = 29;
+  google.protobuf.Timestamp updated_at = 30;
+  google.protobuf.Timestamp accessed_at = 31;
+  google.protobuf.Timestamp deleted_at = 32;
+  optional bool is_deleted = 33;
+}
+
+// MessageCreateInput is the writable payload for CreateMessage /
+// BatchCreateMessages. Ownership columns, accessed_at and the soft-delete pair
+// are owned by the store; metadata.usage is promoted into the dedicated usage
+// column and a non-empty group_id clears session_id, matching MessageModel.
+message MessageCreateInput {
+  optional string id = 1;
+  string role = 2;
+  optional string content = 3;
+  google.protobuf.Value editor_data = 4;
+  optional string summary = 5;
+  google.protobuf.Value reasoning = 6;
+  google.protobuf.Value search = 7;
+  google.protobuf.Struct metadata = 8;
+  optional string model = 9;
+  optional string provider = 10;
+  optional bool favorite = 11;
+  google.protobuf.Value error = 12;
+  google.protobuf.Value tools = 13;
+  optional string trace_id = 14;
+  optional string observation_id = 15;
+  optional string client_id = 16;
+  optional string session_id = 17;
+  optional string topic_id = 18;
+  optional string parent_id = 19;
+  optional string quota_id = 20;
+  optional string agent_id = 21;
+  optional string group_id = 22;
+  optional string target_id = 23;
+  optional string message_group_id = 24;
+  optional string thread_id = 25;
+  google.protobuf.Struct usage = 26;
+  google.protobuf.Timestamp created_at = 27;
+  google.protobuf.Timestamp updated_at = 28;
+}
+
+// MessageUpdateValue is the partial update payload for UpdateMessage. Every
+// field is tri-state (absent = unchanged, present without value = clear to
+// NULL). role maps to a NOT NULL column and cannot be cleared.
+message MessageUpdateValue {
+  NullableString content = 1;
+  NullableValue editor_data = 2;
+  NullableValue error = 3;
+  NullableStruct metadata = 4;
+  NullableString model = 5;
+  NullableString provider = 6;
+  NullableString observation_id = 7;
+  NullableValue reasoning = 8;
+  NullableString role = 9;
+  NullableValue search = 10;
+  NullableValue tools = 11;
+  NullableString trace_id = 12;
+  NullableStruct usage = 13;
+}
+
+// MessageCursor is the (created_at, id) round cursor for GetMessages.
+message MessageCursor {
+  google.protobuf.Timestamp created_at = 1;
+  string id = 2;
+}
+
+// MessageTreeNode is the lightweight tree link projection returned by
+// GetTopicMessageTree.
+message MessageTreeNode {
+  string id = 1;
+  optional string parent_id = 2;
+  optional string message_group_id = 3;
+}
+
+// SoftDeletedMessage describes one row stamped by SoftDeleteMessages,
+// matching the baseline SoftDeletedMessage entry returned by
+// MessageModel.softDeleteMessages.
+message SoftDeletedMessage {
+  string id = 1;
+  optional string parent_id = 2;
+  optional string topic_id = 3;
+  optional string project_id = 4;
+  string role = 5;
+  optional string content = 6;
+  optional string owner_id = 7;
+  bool is_companion = 8;
+  repeated string child_ids = 9;
+}
+
+// RestoreMessageEntry names one trashed message to restore; child_ids lists
+// live children that were re-parented away at trash time and should be
+// re-parented back.
+message RestoreMessageEntry {
+  string id = 1;
+  repeated string child_ids = 2;
+}
+
+message GetMessageDetailRequest {
+  string id = 1;
+}
+
+message GetMessageDetailResponse {
+  Message message = 1;
+}
+
+message GetMessagesByIdsRequest {
+  repeated string ids = 1;
+}
+
+message GetMessagesByIdsResponse {
+  repeated Message messages = 1;
+}
+
+message GetMessagesRequest {
+  // Absent/empty topic, session, group and thread match SQL NULL, mirroring
+  // MessageModel.query. thread_id selects the thread plus its parent messages.
+  optional string topic_id = 1;
+  optional string session_id = 2;
+  optional string group_id = 3;
+  optional string thread_id = 4;
+  optional string agent_id = 5;
+  // Native filters: parent_id absent = no parent filter, present empty =
+  // parent_id IS NULL; role applies only when non-empty.
+  optional string parent_id = 6;
+  optional string role = 7;
+  // Native message-group filter. When set, grouped rows of that group are
+  // returned; otherwise grouped rows are excluded like MessageModel.query.
+  optional string message_group_id = 8;
+  // Only rows strictly older than this (created_at, id) tuple.
+  MessageCursor before = 9;
+  // Zero-based page index (default 0).
+  optional int32 current = 10;
+  // Page size (default 1000; the handler clamps present values to 1..1000).
+  optional int32 page_size = 11;
+}
+
+message GetMessagesResponse {
+  repeated Message items = 1;
+  // Native extension: total matching rows before LIMIT/OFFSET.
+  int64 total = 2;
+}
+
+message GetMessagesBySessionIdRequest {
+  optional string session_id = 1;
+}
+
+message GetMessagesBySessionIdResponse {
+  repeated Message messages = 1;
+}
+
+message GetMessageByClientIdRequest {
+  string client_id = 1;
+}
+
+message GetMessageByClientIdResponse {
+  Message message = 1;
+}
+
+message GetTopicMessageTreeRequest {
+  string topic_id = 1;
+  optional string thread_id = 2;
+}
+
+message GetTopicMessageTreeResponse {
+  repeated MessageTreeNode nodes = 1;
+}
+
+message GetMessageChildrenRequest {
+  string parent_id = 1;
+}
+
+message GetMessageChildrenResponse {
+  repeated Message messages = 1;
+}
+
+message CheckMessageDescendantRequest {
+  string topic_id = 1;
+  string ancestor_id = 2;
+  string descendant_id = 3;
+}
+
+message CheckMessageDescendantResponse {
+  bool is_descendant = 1;
+}
+
+message CreateMessageRequest {
+  MessageCreateInput input = 1;
+}
+
+message CreateMessageResponse {
+  Message message = 1;
+}
+
+message BatchCreateMessagesRequest {
+  repeated MessageCreateInput inputs = 1;
+}
+
+message BatchCreateMessagesResponse {
+  repeated Message messages = 1;
+}
+
+message UpdateMessageRequest {
+  string id = 1;
+  MessageUpdateValue value = 2;
+}
+
+message UpdateMessageResponse {
+  Message message = 1;
+}
+
+message UpdateMessageMetadataRequest {
+  string id = 1;
+  google.protobuf.Struct metadata = 2;
+}
+
+message UpdateMessageMetadataResponse {
+  Message message = 1;
+}
+
+message DeleteMessageRequest {
+  string id = 1;
+}
+
+message DeleteMessageResponse {
+  int64 deleted = 1;
+}
+
+message DeleteMessagesRequest {
+  repeated string ids = 1;
+}
+
+message DeleteMessagesResponse {
+  int64 deleted = 1;
+}
+
+message DeleteAllMessagesRequest {}
+
+message DeleteAllMessagesResponse {
+  int64 deleted = 1;
+}
+
+message SoftDeleteMessagesRequest {
+  repeated string ids = 1;
+}
+
+message SoftDeleteMessagesResponse {
+  repeated SoftDeletedMessage messages = 1;
+}
+
+message RestoreMessagesRequest {
+  repeated RestoreMessageEntry entries = 1;
+}
+
+message RestoreMessagesResponse {
+  repeated Message messages = 1;
+}
+
+message ListTrashedMessagesRequest {
+  repeated string ids = 1;
+}
+
+message ListTrashedMessagesResponse {
+  repeated Message messages = 1;
+}
+
+message PurgeMessagesRequest {
+  repeated string ids = 1;
+}
+
+message PurgeMessagesResponse {
   repeated string removed_ids = 1;
 }

@@ -37,6 +37,10 @@ var (
 	ErrClientIDConflict = errors.New("conversation/store: topic client id already exists for user")
 	// ErrTopicIDConflict matches topics_pkey.
 	ErrTopicIDConflict = errors.New("conversation/store: topic id already exists")
+	// ErrMessageClientIDConflict matches message_client_id_user_unique.
+	ErrMessageClientIDConflict = errors.New("conversation/store: message client id already exists for user")
+	// ErrMessageIDConflict matches messages_pkey.
+	ErrMessageIDConflict = errors.New("conversation/store: message id already exists")
 	// ErrReferenceViolation matches foreign-key violations and referenced
 	// rows missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("conversation/store: missing reference")
@@ -157,6 +161,10 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrClientIDConflict)
 	case "topics_pkey":
 		sentinels = append(sentinels, ErrTopicIDConflict)
+	case "message_client_id_user_unique":
+		sentinels = append(sentinels, ErrMessageClientIDConflict)
+	case "messages_pkey":
+		sentinels = append(sentinels, ErrMessageIDConflict)
 	}
 	return sentinels
 }

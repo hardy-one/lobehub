@@ -533,6 +533,458 @@ pub struct PurgeTopicsResponse {
     #[prost(string, repeated, tag="1")]
     pub removed_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// Message mirrors one public.messages row returned by MessageStore. Nullable
+/// columns use proto3 optional so SQL NULL stays distinct from zero values;
+/// metadata/usage JSONB objects decode into Struct (unset means SQL NULL or a
+/// non-object value) and error/tools/reasoning/search/editor_data decode into
+/// Value.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Message {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="5")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub reasoning: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="7")]
+    pub search: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="9")]
+    pub usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="10")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="12")]
+    pub favorite: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="13")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="14")]
+    pub tools: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="15")]
+    pub trace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub observation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="18")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="19")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="20")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="21")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="22")]
+    pub quota_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="23")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="24")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="25")]
+    pub target_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="26")]
+    pub message_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="27")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="28")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="29")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="30")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="31")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="32")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="33")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+/// MessageCreateInput is the writable payload for CreateMessage /
+/// BatchCreateMessages. Ownership columns, accessed_at and the soft-delete pair
+/// are owned by the store; metadata.usage is promoted into the dedicated usage
+/// column and a non-empty group_id clears session_id, matching MessageModel.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageCreateInput {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="5")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub reasoning: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="7")]
+    pub search: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="9")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="11")]
+    pub favorite: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="12")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="13")]
+    pub tools: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="14")]
+    pub trace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub observation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="19")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="20")]
+    pub quota_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="21")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="22")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="23")]
+    pub target_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="24")]
+    pub message_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="25")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="26")]
+    pub usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="27")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="28")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MessageUpdateValue is the partial update payload for UpdateMessage. Every
+/// field is tri-state (absent = unchanged, present without value = clear to
+/// NULL). role maps to a NOT NULL column and cannot be cleared.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageUpdateValue {
+    #[prost(message, optional, tag="1")]
+    pub content: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="2")]
+    pub editor_data: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="3")]
+    pub error: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="5")]
+    pub model: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub provider: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="7")]
+    pub observation_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="8")]
+    pub reasoning: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="9")]
+    pub role: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="10")]
+    pub search: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="11")]
+    pub tools: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="12")]
+    pub trace_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="13")]
+    pub usage: ::core::option::Option<NullableStruct>,
+}
+/// MessageCursor is the (created_at, id) round cursor for GetMessages.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageCursor {
+    #[prost(message, optional, tag="1")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+/// MessageTreeNode is the lightweight tree link projection returned by
+/// GetTopicMessageTree.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageTreeNode {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub message_group_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// SoftDeletedMessage describes one row stamped by SoftDeleteMessages,
+/// matching the baseline SoftDeletedMessage entry returned by
+/// MessageModel.softDeleteMessages.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SoftDeletedMessage {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub owner_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub is_companion: bool,
+    #[prost(string, repeated, tag="9")]
+    pub child_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// RestoreMessageEntry names one trashed message to restore; child_ids lists
+/// live children that were re-parented away at trash time and should be
+/// re-parented back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreMessageEntry {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub child_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessageDetailRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessageDetailResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessagesByIdsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessagesByIdsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessagesRequest {
+    /// Absent/empty topic, session, group and thread match SQL NULL, mirroring
+    /// MessageModel.query. thread_id selects the thread plus its parent messages.
+    #[prost(string, optional, tag="1")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Native filters: parent_id absent = no parent filter, present empty =
+    /// parent_id IS NULL; role applies only when non-empty.
+    #[prost(string, optional, tag="6")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    /// Native message-group filter. When set, grouped rows of that group are
+    /// returned; otherwise grouped rows are excluded like MessageModel.query.
+    #[prost(string, optional, tag="8")]
+    pub message_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Only rows strictly older than this (created_at, id) tuple.
+    #[prost(message, optional, tag="9")]
+    pub before: ::core::option::Option<MessageCursor>,
+    /// Zero-based page index (default 0).
+    #[prost(int32, optional, tag="10")]
+    pub current: ::core::option::Option<i32>,
+    /// Page size (default 1000; the handler clamps present values to 1..1000).
+    #[prost(int32, optional, tag="11")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Message>,
+    /// Native extension: total matching rows before LIMIT/OFFSET.
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessagesBySessionIdRequest {
+    #[prost(string, optional, tag="1")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessagesBySessionIdResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessageByClientIdRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessageByClientIdResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicMessageTreeRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTopicMessageTreeResponse {
+    #[prost(message, repeated, tag="1")]
+    pub nodes: ::prost::alloc::vec::Vec<MessageTreeNode>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessageChildrenRequest {
+    #[prost(string, tag="1")]
+    pub parent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessageChildrenResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckMessageDescendantRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub ancestor_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub descendant_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckMessageDescendantResponse {
+    #[prost(bool, tag="1")]
+    pub is_descendant: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMessageRequest {
+    #[prost(message, optional, tag="1")]
+    pub input: ::core::option::Option<MessageCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchCreateMessagesRequest {
+    #[prost(message, repeated, tag="1")]
+    pub inputs: ::prost::alloc::vec::Vec<MessageCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchCreateMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<MessageUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageMetadataRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageMetadataResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMessageResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMessagesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMessagesResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllMessagesRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllMessagesResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SoftDeleteMessagesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SoftDeleteMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<SoftDeletedMessage>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreMessagesRequest {
+    #[prost(message, repeated, tag="1")]
+    pub entries: ::prost::alloc::vec::Vec<RestoreMessageEntry>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTrashedMessagesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTrashedMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeMessagesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeMessagesResponse {
+    #[prost(string, repeated, tag="1")]
+    pub removed_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]

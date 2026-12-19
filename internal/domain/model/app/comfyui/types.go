@@ -87,7 +87,8 @@ type ModelResolver interface {
 
 // WorkflowContext carries the dependencies and per-request variant for a
 // workflow build. ClientService is intentionally absent: graph construction
-// never touches ComfyUI HTTP endpoints; the follow-up service slice adds it.
+// never touches ComfyUI HTTP endpoints. Queueing, polling and output retrieval
+// are handled by Client/ImageService.
 type WorkflowContext struct {
 	ModelResolver ModelResolver
 	Variant       string

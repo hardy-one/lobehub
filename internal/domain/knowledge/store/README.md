@@ -1,6 +1,6 @@
-# knowledge/store — Document / KnowledgeBase / File / DocumentHistory 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15）
+# knowledge/store — Document / KnowledgeBase / File / DocumentHistory / AsyncTask 存储模型（L3-8 / L3-10 / L3-12 / L3-13 / store E / L3-15 / L3-18）
 
-本目录是 `knowledge` 限界上下文的存储层，包含六部分：
+本目录是 `knowledge` 限界上下文的存储层，包含七部分：
 
 - **L3-8（store A）**：从真实 PostgreSQL `public.documents` / `public.files` 读取调用者作用域内的
   文档，并实现基线 `DocumentModel.isAncestorOf` / `isFileOnParentChain` 的递归 CTE。
@@ -20,11 +20,14 @@
 - **L3-15（store F）**：`DocumentHistoryStore` 读写 `public.document_histories`，覆盖基线
   `DocumentHistoryService` 的创建 / 合并（llm_call 与 autosave 窗口）/ 列表分页 / 读取 / 比较读取 /
   裁剪，以及与 `DocumentHistoryModel.findLatestByDocumentId` 对应的 latest 读取。
+- **L3-18（store G）**：`AsyncTaskStore` 读写 `public.async_tasks`（create / findById / update 的真实
+  持久化原语），并在现有 `FileStore` 上补充 `UpdateTaskIDs` 以写入 `files.chunk_task_id` /
+  `embedding_task_id`，对齐基线 `AsyncTaskModel` 与 `FileModel.update` 的 scope / 字段语义。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
 `setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
-`deleteAllWithFiles`、成员权限、文件写入 / 上传与 S3 签名、文档解析器、RAG、API/ConnectRPC，
+`deleteAllWithFiles`、成员权限、完整文件创建/上传/删除与 S3 签名、文档解析器、RAG、API/ConnectRPC，
 也不在 store 里实现 app 层权限 / 父节点校验。核心规则仍在 `internal/domain/knowledge/core`；
 `store` 仅在 `FileStoreAttachmentLookup` 适配 `core.AttachmentFileLookup` 与
 `DocumentHistoryStore` 复用 `core.IsValidEditorData` 时 import core（比较 diff 复用
@@ -372,6 +375,108 @@ var _ core.AttachmentFileLookup = (*FileStoreAttachmentLookup)(nil)
   `core.ErrInvalidFileAccessScope`（`errors.Is` 可匹配）；ordinary scope 走真实 `FileStore.FindByIDs`
   并映射为 `core.AttachmentFileRecord`（`Size` 非 nil，指向行内 size）；`agentShare` scope 返回
   `ErrAgentShareScopeUnsupported`，绝不静默退回 ordinary；nil lookup / nil store 返回 `ErrNilDB`。
+
+### AsyncTaskStore 与 FileStore task-id 写入（L3-18）导出 API
+
+```go
+type AsyncTaskStatus string
+const (
+    AsyncTaskStatusError      AsyncTaskStatus = "error"
+    AsyncTaskStatusPending    AsyncTaskStatus = "pending"
+    AsyncTaskStatusProcessing AsyncTaskStatus = "processing"
+    AsyncTaskStatusSuccess    AsyncTaskStatus = "success"
+)
+
+type AsyncTaskType string
+const (
+    AsyncTaskTypeChunking                 AsyncTaskType = "chunk"
+    AsyncTaskTypeDataExport               AsyncTaskType = "data_export"
+    AsyncTaskTypeEmbedding                AsyncTaskType = "embedding"
+    AsyncTaskTypeImageGeneration          AsyncTaskType = "image_generation"
+    AsyncTaskTypeLinearIssueSync          AsyncTaskType = "linear_issue_sync"
+    AsyncTaskTypeMusicGeneration          AsyncTaskType = "music_generation"
+    AsyncTaskTypeUserMemoryExtractionHour AsyncTaskType = "user_memory_extraction:hourly"
+    AsyncTaskTypeUserMemoryExtractionChat AsyncTaskType = "user_memory_extraction:chat_topic"
+    AsyncTaskTypeVideoGeneration          AsyncTaskType = "video_generation"
+)
+
+var (
+    ErrAsyncTaskNotFound = fmt.Errorf("%w: async task", ErrNotFound)
+    ErrFileNotFound      = fmt.Errorf("%w: file", ErrNotFound)
+)
+
+type AsyncTaskStoreOptions struct {
+    UserID      string
+    WorkspaceID *string // nil 或空白 = personal；非空按基线 trim
+    Clock       func() time.Time // nil → time.Now
+}
+
+type AsyncTaskRecord struct {
+    ID, UserID, WorkspaceID, ParentID, InferenceID string
+    Type                                           AsyncTaskType
+    Status                                         AsyncTaskStatus
+    Error                                          any // jsonb；SQL NULL / JSON null → nil
+    Metadata                                       map[string]any
+    Duration                                       *int // SQL NULL → nil
+    CreatedAt, UpdatedAt, AccessedAt               time.Time
+}
+
+type AsyncTaskCreate struct {
+    Type     AsyncTaskType
+    Status   AsyncTaskStatus
+    Metadata map[string]any
+    ParentID *string
+}
+
+type AsyncTaskUpdate struct {
+    Type        Optional[AsyncTaskType]
+    Status      Optional[AsyncTaskStatus]
+    Error       Optional[any]
+    ParentID    Optional[*string]
+    Metadata    Optional[map[string]any]
+    InferenceID Optional[*string]
+    Duration    Optional[*int]
+    AccessedAt  Optional[*time.Time]
+    CreatedAt   Optional[*time.Time]
+}
+
+func NewAsyncTaskStore(db *sql.DB, opts AsyncTaskStoreOptions) *AsyncTaskStore
+func (s *AsyncTaskStore) CreateTask(ctx context.Context, input AsyncTaskCreate) (string, error)
+func (s *AsyncTaskStore) FindTaskByID(ctx context.Context, taskID string) (*AsyncTaskRecord, error)
+func (s *AsyncTaskStore) UpdateTask(ctx context.Context, taskID string, patch AsyncTaskUpdate) error
+
+type FileTaskUpdate struct {
+    ChunkTaskID     Optional[*string]
+    EmbeddingTaskID Optional[*string]
+}
+func (s *FileStore) UpdateTaskIDs(ctx context.Context, fileID string, patch FileTaskUpdate) error
+```
+
+约定：
+
+- `AsyncTaskStore` 的 `UserID` / `WorkspaceID` 只取自 options：personal 写/读
+  `user_id = caller AND workspace_id IS NULL`；workspace 只按 `workspace_id` 匹配，与基线
+  `buildScopeWhere` 一致（同 workspace 成员共享任务，无 visibility 列）。空/纯空白 workspace 归 personal，
+  非空 workspace trim。
+- `CreateTask` 由 PostgreSQL `gen_random_uuid()` 生成 `id` 并返回；`metadata` 未提供写 `{}`（对齐
+  schema 默认）；`type` / `status` 空串写 SQL NULL。`created_at` / `updated_at` / `accessed_at` 使用注入
+  `Clock`（默认 `time.Now`）。`FindTaskByID` 不存在/越权返回 `(nil, nil)`。
+- `UpdateTask` 用 `Optional` 区分未提供与显式清空（`ClearOptionalAny()` 写 `error = NULL`）；
+  每次更新都刷新 `updated_at`。缺失、跨用户（personal）或跨 workspace 的任务返回
+  `ErrAsyncTaskNotFound`（`errors.Is` 可匹配 `ErrNotFound`），不伪装成功；`id` / `user_id` /
+  `workspace_id` / `updated_at` 不可 patch。
+- JSON 映射：`error` 保留任意 JSON（对象、字符串、数组、嵌套）并在读取侧解码为 `any`；SQL NULL 与
+  JSON `null` 均得到 nil。`metadata` 仅把 JSON 对象解码为 `map[string]any`，SQL NULL / JSON `null` /
+  非对象得到 nil map。基线 schema 的 `metadata` 为 `NOT NULL`，因此清除 metadata 会得到
+  `WriteErrorInvalidInput`。
+- `FileStore.UpdateTaskIDs` 只改 `chunk_task_id` / `embedding_task_id` 与 `updated_at`；支持显式写值
+  与 `ClearOptional` 置 NULL。它复用 `FileStore` 的 `UserID` / `WorkspaceID` read scope，并额外套用
+  与 `FindByID` 相同的 ordinary `agentShare` provenance 过滤和 `is_deleted IS NOT TRUE`。不存在、不可见、
+  已软删或带 `agentShare` 的文件返回 `ErrFileNotFound`（不伪装成功）；FK 不存在任务 ID 返回
+  `WriteErrorReference`，非法 UUID 返回 `WriteErrorInvalidInput`。`IncludeTrashed` 仅影响读，不放开写。
+- nil store / nil `*sql.DB` 全部返回 `ErrNilDB`；写路径 SQL / 上下文错误由 `mapWriteError` 处理，
+  `context.Canceled` / `context.DeadlineExceeded` 可用 `errors.Is` 判断；`FindTaskByID` 读写错误用 `%w`
+  传播，绝不转成 not-found。
 
 ### DocumentHistoryStore（L3-15）导出 API
 
@@ -800,6 +905,22 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `TrimHistoryBySource` | `trimHistoryBySource` `history.ts:307-341` | 按 source 取 offset=limit、batch=100 的 id，再按同一 ownership + source 删除 |
 | schema / 列映射 | `packages/database/src/schemas/documentHistory.ts:11-34`、`db/schema.sql:2239-2250` | 10 列全覆盖；`editor_data` jsonb、`editor_ids text[]`、`workspace_id` / `operation_id` / `agent_id` 可空 |
 
+## 5.5 AsyncTask 与 File task-id 基线映射（L3-18）
+
+基线：`packages/database/src/schemas/asyncTask.ts:7-39`、`db/schema.sql:1608-1622`、
+`packages/database/src/models/asyncTask.ts:25-58,117-122`、
+`packages/types/src/asyncTask.ts:3-22`、`packages/database/src/models/file.ts:718-722`、
+`db/schema.sql:2699-2720,20294-20306`。
+
+| 本层（`async_task_store.go` / `file_task.go`） | 基线（file:line） | 语义 |
+| --- | --- | --- |
+| `AsyncTaskStatus` / `AsyncTaskType` | `packages/types/src/asyncTask.ts:3-22` | 全量枚举值与基线一致；schema 列为可空 `text`，空值映射 SQL NULL |
+| `NewAsyncTaskStore` / scope | `AsyncTaskModel` constructor + `ownership` `asyncTask.ts:25-32`、`buildWorkspaceWhere` / `normalizeWorkspaceId` `workspace.ts:88-177` | personal：`user_id = caller AND workspace_id IS NULL`；workspace：仅 `workspace_id = ws`（`async_tasks` 无 visibility 列） |
+| `CreateTask` | `AsyncTaskModel.create` `asyncTask.ts:34-48`；schema `asyncTask.ts:10-25`、`db/schema.sql:1608-1622` | `user_id` / `workspace_id` 取 store scope；写 `type` / `status` / `metadata` / `parent_id`；UUID 由 `gen_random_uuid()` 返回；`metadata` 缺省 `{}` |
+| `FindTaskByID` | `AsyncTaskModel.findById` `asyncTask.ts:54-58` | `id = ? AND ownership`；不存在 / 不可见返回 `(nil, nil)`；全列回读含 jsonb error/metadata 与 nullable duration |
+| `UpdateTask` | `AsyncTaskModel.update` `asyncTask.ts:117-122` | `id + ownership` 内 patch，始终刷新 `updated_at`；不存在/越权显式 `ErrAsyncTaskNotFound`（基线无 returning，不暴露 0 行） |
+| `FileStore.UpdateTaskIDs` | `FileModel.update` `file.ts:718-722`；`files` 列与 FK `db/schema.sql:2699-2720,20294-20306` | 写 `chunk_task_id` / `embedding_task_id` + `updated_at`；FK 指向 `async_tasks(id)` `ON DELETE SET NULL`；scope + `is_deleted IS NOT TRUE`，并按 `FileStore.FindByID` 排除 `agentShare` provenance；未命中显式 `ErrFileNotFound` |
+
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
 测试 harness（`main_test.go`）与 `identity/store` 相同：优先 `LOBE_NATIVE_TEST_POSTGRES_DSN`，否则
@@ -940,6 +1061,20 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `TestDocumentHistoryGetHistoryItems` | from/to 两个历史快照读取；与 head 组合；与 `core.CreateJSONPatch` 衔接（store 不求 diff）；无效 head editor_data → nil；缺失 id / 文档 |
 | `TestDocumentHistoryNilDBAndErrors` | nil store / nil db 全方法 `ErrNilDB`；取消 context 返回 `context.Canceled` 且不伪装 not-found；关闭连接池返回真实 DB 错误；注入样式 id 参数化不扩权 |
 
+## 6.6 AsyncTaskStore 与 File task-id 写入真实 PG 测试矩阵（L3-18）
+
+全部用例在真实 PostgreSQL 17 临时库（`main_test.go` harness，全部 Goose 迁移，结束
+`DROP DATABASE ... WITH (FORCE)` 并校验无残留）执行，不 skip，不触碰 `lobechat_test_hl`。若并发环境
+出现 `SQLSTATE 53200`，以 `-p 1` 串行复跑并记录。
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestAsyncTaskStoreCreateFindUpdateAndJSONRoundTrip` | DB 生成 UUID；scope 写入 `user_id` / `workspace_id`；固定 `Clock` 的 `created_at` / `updated_at` / `accessed_at`；`metadata` 缺省 `{}` 与对象往返；`status` / `error` / `duration` / `accessed_at` / `metadata` / `inference_id` patch；任意 JSON error（字符串与嵌套对象）往返；`ClearOptionalAny` 写 SQL NULL；JSON-null metadata 解码 nil；`metadata NOT NULL` 错误归类 `WriteErrorInvalidInput`；非法 UUID 输入 |
+| `TestAsyncTaskStoreScopeIsolationAndNotFound` | alice/bob/carol + ws1/ws2：personal 仅见本人 personal；workspace 仅按 workspace（同 workspace 成员共享，跨 workspace 隔离）；空白 workspace 归 personal、带空格 workspace trim；缺失/越权 `FindTaskByID` 为 `(nil, nil)`；缺失/越权 `UpdateTask` 返回 `ErrAsyncTaskNotFound` 且不改行 |
+| `TestAsyncTaskStoreNilDBAndContextCancellation` | nil store / nil db 三方法均 `ErrNilDB`；缺失 id 返回 `(nil, nil)`；取消 context 的 Create / Find / Update 返回 `context.Canceled` 且不落行 |
+| `TestFileStoreUpdateTaskIDsAndScopeIsolation` | `chunk_task_id` / `embedding_task_id` 写入与 `ClearOptional` 置 NULL；刷新 `updated_at`；personal ↔ workspace、workspace 成员 public/own-private 与跨 workspace 隔离；他人 private、已软删（含 `IncludeTrashed` 读 store）、`agentShare` provenance、缺失文件均 `ErrFileNotFound` 且不修改；FK 缺失任务 → `WriteErrorReference`，非法 UUID → `WriteErrorInvalidInput`；空 patch 仅刷新 `updated_at` |
+| `TestFileStoreUpdateTaskIDsNilDBAndCancellation` | nil store / nil db → `ErrNilDB`；缺失文件 → `ErrFileNotFound`；取消 context → `context.Canceled` 且不改行 |
+
 ## 7. 明确未做 / 已知差异与限制
 
 **未做（后续任务）**：
@@ -953,8 +1088,11 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
   `FileModel.deleteMany` 与文件记录/对象存储删除（含 `deleteWithFiles` 的 exclusive file 清理）；
   成员权限 / 资源权限校验。本任务已交付 `create` / `update` / `delete` / `deleteAll` /
   `addFilesToKnowledgeBase` / `removeFilesFromKnowledgeBase`（L3-13）。
-- `files` 写入 / 上传 / 创建 / 更新 / 删除与 `deleteMany`、S3 签名或 `FileURLAccessor` 实现、文档解析器、
-  RAG/chunk/embedding（只读 `FileStore` 与 ordinary 附件查找已由 store E 交付）。
+- `files` 的完整写入 / 上传 / 创建 / 更新 / 删除与 `deleteMany`、S3 签名或 `FileURLAccessor` 实现、
+  文档解析器、RAG/chunk/embedding（只读 `FileStore` 与 ordinary 附件查找已由 store E 交付，L3-18 仅补
+  `UpdateTaskIDs` 的 task-id 写入）。
+- `AsyncTask` 列表查询 / 删除 / 认领与取消、异步路由、队列 / worker / River 触发、chunk/embedding 编排
+  wiring；L3-18 只提供 `CreateTask` / `FindTaskByID` / `UpdateTask` 持久化原语。
 - API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索。
 - `agentShare` 访问作用域（文档 `DocumentAccessScope` 与文件 `FileAccessScope` 的 agentShare 变体均未实现；
   文件侧返回 `ErrAgentShareScopeUnsupported`，不静默退回 ordinary）。
@@ -1126,10 +1264,37 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
     `routers/lambda/document.ts:57,303-329` 的 30 天窗口不在 store）；restricted-KB、资源权限 /
     RBAC、`delete` / `deleteByDocumentId` / `deleteAll`（`DocumentHistoryModel` 的删除方法）与
     RESTORE 后的历史清理均不在本层范围。
+
+**AsyncTaskStore / File task-id 写入已知差异 / 限制（L3-18）**：
+
+49. **创建时间戳来源**：基线 `AsyncTaskModel.create` 依赖数据库 `now()` 默认值；本层用注入
+    `AsyncTaskStoreOptions.Clock` 显式写 `created_at` / `updated_at` / `accessed_at`（默认 `time.Now`），
+    以便测试和调用方控制时间；UUID 仍由 PostgreSQL `gen_random_uuid()` 生成。
+50. **空 `type` / `status` 写 NULL**：基线 TS 类型通常传非空枚举，但 schema 两列为可空 `text`。本层
+    `CreateTask` / `UpdateTask` 将零值空串映射为 SQL NULL；`UpdateTask` 通过 `Optional` 区分未提供、
+    显式值与清空。
+51. **`UpdateTask` 不暴露所有权列且不返回 affected count**：`id` / `user_id` / `workspace_id` /
+    `updated_at` 保持不可 patch（`updated_at` 恒由 clock 刷新）；基线的 `Partial<AsyncTaskSelectItem>`
+    理论上可 spread 这些列，本层按 store 所有权约定收紧。缺失/越权返回 `ErrAsyncTaskNotFound`，而不是
+    基线的无 returning 静默 0 行。
+52. **`error` 为无损 JSON、`metadata` 仅对象 map**：`AsyncTaskRecord.Error` 使用 `any` 解码任意 jsonb
+    （对象、字符串、数组等），写入侧用 `SetOptionalAny` / `ClearOptionalAny`；`Metadata` 沿用
+    `map[string]any` 约定，非对象 JSON 读取为 nil，不能通过 `CreateTask` / `UpdateTask` 写入 JSON 数组或
+    标量 metadata。schema 的 `metadata NOT NULL` 使显式清空返回 `WriteErrorInvalidInput`。
+53. **workspace 成员共享任务**：`AsyncTaskStore` 严格按 `buildWorkspaceWhere`，workspace 模式只匹配
+    `workspace_id`，不额外加 `user_id` 过滤；因此同一 workspace 成员可读写彼此任务，跨 workspace 与
+    personal 模式仍隔离。若后续产品要求成员私有任务，需要先有 schema/基线变化，不在本层发明。
+54. **task-id 写入额外收紧 `agentShare` provenance**：基线 `FileModel.update` 只套 `ownership()`（含
+    `is_deleted IS NOT TRUE`），不套 `fileMatchesAccessScope`；本层 `UpdateTaskIDs` 为与 `FileStore`
+    读语义一致并避免对不可见文件写入，额外排除 metadata 带 `agentShare` 键的行。`IncludeTrashed`
+    不放开写路径；缺失/不可见返回 `ErrFileNotFound` 而非 `0, nil`。
+55. **只做 task-id 字段写入**：不实现文件创建 / 上传 / 删除 / `deleteMany` / `setVisibility` / S3
+    签名，也不实现异步任务的列表、删除、认领、取消、队列/worker 触发或 ConnectRPC；task-id 写入只依赖
+    PostgreSQL 的两个 FK（`ON DELETE SET NULL`），不额外校验 task 的 type/status/scope。
 ## 8. 质量门禁
 
 ```bash
-go test -timeout 300s -count=1 ./internal/domain/knowledge/... ./internal/kernel/...
+go test -p 1 -timeout 300s -count=1 ./internal/domain/knowledge/...
 gofmt -l internal/domain/knowledge/store
 go vet ./internal/domain/knowledge/...
 golangci-lint run ./internal/domain/knowledge/...

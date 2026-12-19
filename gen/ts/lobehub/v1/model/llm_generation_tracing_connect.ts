@@ -3,13 +3,15 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { RecordFeedbackRequest, RecordFeedbackResponse } from "./llm_generation_tracing_pb.js";
+import { GetTracingRequest, GetTracingResponse, ListRecentTracingsRequest, ListRecentTracingsResponse, RecordFeedbackRequest, RecordFeedbackResponse } from "./llm_generation_tracing_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
  * LLMGenerationTracingService is the ConnectRPC contract for LLM generation
- * tracing feedback. It exposes the baseline tRPC `llmGenerationTracing`
- * router's single `recordFeedback` mutation.
+ * tracing feedback and read access. It exposes the baseline tRPC
+ * `llmGenerationTracing` router's `recordFeedback` mutation plus the tracing
+ * store/model read capabilities (FindByID / listRecent) that the baseline
+ * `LlmGenerationTracingModel` provides.
  *
  * Every RPC derives its actor and workspace exclusively from the verified
  * kernel.ActorContext injected by the edge authn layer. Request messages never
@@ -29,6 +31,33 @@ export const LLMGenerationTracingService = {
       name: "RecordFeedback",
       I: RecordFeedbackRequest,
       O: RecordFeedbackResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one full tracing row visible to the caller's user/workspace scope.
+     * A missing or out-of-scope row returns NotFound; a malformed tracing_id
+     * returns InvalidArgument.
+     *
+     * @generated from rpc lobehub.v1.model.LLMGenerationTracingService.GetTracing
+     */
+    getTracing: {
+      name: "GetTracing",
+      I: GetTracingRequest,
+      O: GetTracingResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns caller-scoped tracing rows ordered by created_at DESC. An unset
+     * or non-positive limit uses DefaultListLimit (50); the limit is otherwise
+     * passed through without an artificial upper bound (clamped to MaxInt32 by
+     * the app layer).
+     *
+     * @generated from rpc lobehub.v1.model.LLMGenerationTracingService.ListRecentTracings
+     */
+    listRecentTracings: {
+      name: "ListRecentTracings",
+      I: ListRecentTracingsRequest,
+      O: ListRecentTracingsResponse,
       kind: MethodKind.Unary,
     },
   }

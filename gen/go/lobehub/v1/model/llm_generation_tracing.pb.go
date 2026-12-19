@@ -10,6 +10,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -204,11 +205,519 @@ func (x *RecordFeedbackResponse) GetOk() bool {
 	return false
 }
 
+type GetTracingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Tracing row id (UUID). Missing or malformed values are rejected with
+	// InvalidArgument. Never carries user/workspace identity.
+	TracingId     string `protobuf:"bytes,1,opt,name=tracing_id,json=tracingId,proto3" json:"tracing_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTracingRequest) Reset() {
+	*x = GetTracingRequest{}
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTracingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTracingRequest) ProtoMessage() {}
+
+func (x *GetTracingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTracingRequest.ProtoReflect.Descriptor instead.
+func (*GetTracingRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetTracingRequest) GetTracingId() string {
+	if x != nil {
+		return x.TracingId
+	}
+	return ""
+}
+
+type GetTracingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Full tracing row in the caller's scope.
+	Tracing       *LlmGenerationTracing `protobuf:"bytes,1,opt,name=tracing,proto3" json:"tracing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTracingResponse) Reset() {
+	*x = GetTracingResponse{}
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTracingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTracingResponse) ProtoMessage() {}
+
+func (x *GetTracingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTracingResponse.ProtoReflect.Descriptor instead.
+func (*GetTracingResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetTracingResponse) GetTracing() *LlmGenerationTracing {
+	if x != nil {
+		return x.Tracing
+	}
+	return nil
+}
+
+type ListRecentTracingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Maximum number of rows to return. Presence is preserved: unset (nil) and
+	// values <= 0 use DefaultListLimit (50), matching
+	// LlmGenerationTracingModel.listRecent(limit = 50).
+	Limit         *int32 `protobuf:"varint,1,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecentTracingsRequest) Reset() {
+	*x = ListRecentTracingsRequest{}
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecentTracingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecentTracingsRequest) ProtoMessage() {}
+
+func (x *ListRecentTracingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecentTracingsRequest.ProtoReflect.Descriptor instead.
+func (*ListRecentTracingsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListRecentTracingsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type ListRecentTracingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Rows ordered by created_at DESC. Always present and possibly empty; a
+	// null/empty repository result is encoded as an empty repeated field.
+	Tracings      []*LlmGenerationTracing `protobuf:"bytes,1,rep,name=tracings,proto3" json:"tracings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecentTracingsResponse) Reset() {
+	*x = ListRecentTracingsResponse{}
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecentTracingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecentTracingsResponse) ProtoMessage() {}
+
+func (x *ListRecentTracingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecentTracingsResponse.ProtoReflect.Descriptor instead.
+func (*ListRecentTracingsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListRecentTracingsResponse) GetTracings() []*LlmGenerationTracing {
+	if x != nil {
+		return x.Tracings
+	}
+	return nil
+}
+
+// LlmGenerationTracing is the full llm_generation_tracing row.
+//
+// Presence semantics:
+//   - Nullable scalar columns are `optional`: an unset field means the SQL
+//     column is NULL (or the row field was a nil pointer).
+//   - Required columns (id, scenario, prompt_version, prompt_hash, user_id,
+//     success, validation_failed, created_at) are always populated; their
+//     proto3 default values (empty string / false) are real values.
+//   - `feedback_data` and `metadata` use google.protobuf.Struct: unset means
+//     the row's map was nil (for metadata: SQL NULL; for feedback_data: never
+//     written), while a present message with zero fields represents an
+//     explicit `{}` JSON object.
+//   - `created_at` is always populated from the row's timestamptz; a zero Go
+//     time encodes as 0001-01-01T00:00:00Z. `feedback_updated_at` is unset
+//     when the SQL column is NULL (feedback never recorded), otherwise set to
+//     the stored instant with nanosecond precision preserved.
+//   - `cost_usd` and `feedback_score` stay decimal strings (not double) to
+//     preserve PostgreSQL numeric precision/scale exactly (cost_usd numeric
+//     (12,8), feedback_score numeric(3,2)).
+type LlmGenerationTracing struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Primary key (UUID, canonical lowercase).
+	Id               string  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Scenario         string  `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	PromptVersion    string  `protobuf:"bytes,3,opt,name=prompt_version,json=promptVersion,proto3" json:"prompt_version,omitempty"`
+	PromptHash       string  `protobuf:"bytes,4,opt,name=prompt_hash,json=promptHash,proto3" json:"prompt_hash,omitempty"`
+	SchemaName       *string `protobuf:"bytes,5,opt,name=schema_name,json=schemaName,proto3,oneof" json:"schema_name,omitempty"`
+	UserId           string  `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AgentId          *string `protobuf:"bytes,7,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	TopicId          *string `protobuf:"bytes,8,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
+	Trigger          *string `protobuf:"bytes,9,opt,name=trigger,proto3,oneof" json:"trigger,omitempty"`
+	ParentTracingId  *string `protobuf:"bytes,10,opt,name=parent_tracing_id,json=parentTracingId,proto3,oneof" json:"parent_tracing_id,omitempty"`
+	Provider         *string `protobuf:"bytes,11,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	Model            *string `protobuf:"bytes,12,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	Success          bool    `protobuf:"varint,13,opt,name=success,proto3" json:"success,omitempty"`
+	ErrorCode        *string `protobuf:"bytes,14,opt,name=error_code,json=errorCode,proto3,oneof" json:"error_code,omitempty"`
+	ErrorDetail      *string `protobuf:"bytes,15,opt,name=error_detail,json=errorDetail,proto3,oneof" json:"error_detail,omitempty"`
+	ValidationFailed bool    `protobuf:"varint,16,opt,name=validation_failed,json=validationFailed,proto3" json:"validation_failed,omitempty"`
+	InputHash        *string `protobuf:"bytes,17,opt,name=input_hash,json=inputHash,proto3,oneof" json:"input_hash,omitempty"`
+	InputHint        *string `protobuf:"bytes,18,opt,name=input_hint,json=inputHint,proto3,oneof" json:"input_hint,omitempty"`
+	LatencyMs        *int32  `protobuf:"varint,19,opt,name=latency_ms,json=latencyMs,proto3,oneof" json:"latency_ms,omitempty"`
+	InputTokens      *int32  `protobuf:"varint,20,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
+	OutputTokens     *int32  `protobuf:"varint,21,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
+	// Decimal string from numeric(12,8), e.g. "0.00123456".
+	CostUsd    *string `protobuf:"bytes,22,opt,name=cost_usd,json=costUsd,proto3,oneof" json:"cost_usd,omitempty"`
+	StorageKey *string `protobuf:"bytes,23,opt,name=storage_key,json=storageKey,proto3,oneof" json:"storage_key,omitempty"`
+	// Free-form feedback signal/score/source columns. signal/source are kept
+	// as strings to preserve the exact persisted baseline values; score is the
+	// numeric(3,2) decimal string e.g. "0.75".
+	FeedbackSignal    *string                `protobuf:"bytes,24,opt,name=feedback_signal,json=feedbackSignal,proto3,oneof" json:"feedback_signal,omitempty"`
+	FeedbackScore     *string                `protobuf:"bytes,25,opt,name=feedback_score,json=feedbackScore,proto3,oneof" json:"feedback_score,omitempty"`
+	FeedbackSource    *string                `protobuf:"bytes,26,opt,name=feedback_source,json=feedbackSource,proto3,oneof" json:"feedback_source,omitempty"`
+	FeedbackData      *structpb.Struct       `protobuf:"bytes,27,opt,name=feedback_data,json=feedbackData,proto3" json:"feedback_data,omitempty"`
+	FeedbackUpdatedAt *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=feedback_updated_at,json=feedbackUpdatedAt,proto3" json:"feedback_updated_at,omitempty"`
+	TraceId           *string                `protobuf:"bytes,29,opt,name=trace_id,json=traceId,proto3,oneof" json:"trace_id,omitempty"`
+	SpanId            *string                `protobuf:"bytes,30,opt,name=span_id,json=spanId,proto3,oneof" json:"span_id,omitempty"`
+	Metadata          *structpb.Struct       `protobuf:"bytes,31,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,32,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	WorkspaceId       *string                `protobuf:"bytes,33,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *LlmGenerationTracing) Reset() {
+	*x = LlmGenerationTracing{}
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LlmGenerationTracing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LlmGenerationTracing) ProtoMessage() {}
+
+func (x *LlmGenerationTracing) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LlmGenerationTracing.ProtoReflect.Descriptor instead.
+func (*LlmGenerationTracing) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *LlmGenerationTracing) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetPromptVersion() string {
+	if x != nil {
+		return x.PromptVersion
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetPromptHash() string {
+	if x != nil {
+		return x.PromptHash
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetSchemaName() string {
+	if x != nil && x.SchemaName != nil {
+		return *x.SchemaName
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetTrigger() string {
+	if x != nil && x.Trigger != nil {
+		return *x.Trigger
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetParentTracingId() string {
+	if x != nil && x.ParentTracingId != nil {
+		return *x.ParentTracingId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *LlmGenerationTracing) GetErrorCode() string {
+	if x != nil && x.ErrorCode != nil {
+		return *x.ErrorCode
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetErrorDetail() string {
+	if x != nil && x.ErrorDetail != nil {
+		return *x.ErrorDetail
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetValidationFailed() bool {
+	if x != nil {
+		return x.ValidationFailed
+	}
+	return false
+}
+
+func (x *LlmGenerationTracing) GetInputHash() string {
+	if x != nil && x.InputHash != nil {
+		return *x.InputHash
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetInputHint() string {
+	if x != nil && x.InputHint != nil {
+		return *x.InputHint
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetLatencyMs() int32 {
+	if x != nil && x.LatencyMs != nil {
+		return *x.LatencyMs
+	}
+	return 0
+}
+
+func (x *LlmGenerationTracing) GetInputTokens() int32 {
+	if x != nil && x.InputTokens != nil {
+		return *x.InputTokens
+	}
+	return 0
+}
+
+func (x *LlmGenerationTracing) GetOutputTokens() int32 {
+	if x != nil && x.OutputTokens != nil {
+		return *x.OutputTokens
+	}
+	return 0
+}
+
+func (x *LlmGenerationTracing) GetCostUsd() string {
+	if x != nil && x.CostUsd != nil {
+		return *x.CostUsd
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetStorageKey() string {
+	if x != nil && x.StorageKey != nil {
+		return *x.StorageKey
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetFeedbackSignal() string {
+	if x != nil && x.FeedbackSignal != nil {
+		return *x.FeedbackSignal
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetFeedbackScore() string {
+	if x != nil && x.FeedbackScore != nil {
+		return *x.FeedbackScore
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetFeedbackSource() string {
+	if x != nil && x.FeedbackSource != nil {
+		return *x.FeedbackSource
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetFeedbackData() *structpb.Struct {
+	if x != nil {
+		return x.FeedbackData
+	}
+	return nil
+}
+
+func (x *LlmGenerationTracing) GetFeedbackUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FeedbackUpdatedAt
+	}
+	return nil
+}
+
+func (x *LlmGenerationTracing) GetTraceId() string {
+	if x != nil && x.TraceId != nil {
+		return *x.TraceId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetSpanId() string {
+	if x != nil && x.SpanId != nil {
+		return *x.SpanId
+	}
+	return ""
+}
+
+func (x *LlmGenerationTracing) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *LlmGenerationTracing) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *LlmGenerationTracing) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
 var File_lobehub_v1_model_llm_generation_tracing_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_model_llm_generation_tracing_proto_rawDesc = "" +
 	"\n" +
-	"-lobehub/v1/model/llm_generation_tracing.proto\x12\x10lobehub.v1.model\x1a\x1cgoogle/protobuf/struct.proto\"\xda\x01\n" +
+	"-lobehub/v1/model/llm_generation_tracing.proto\x12\x10lobehub.v1.model\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xda\x01\n" +
 	"\x15RecordFeedbackRequest\x12\x1d\n" +
 	"\n" +
 	"tracing_id\x18\x01 \x01(\tR\ttracingId\x128\n" +
@@ -218,14 +727,95 @@ const file_lobehub_v1_model_llm_generation_tracing_proto_rawDesc = "" +
 	"\x04data\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x04dataB\b\n" +
 	"\x06_score\"(\n" +
 	"\x16RecordFeedbackResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok*\x8a\x01\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"2\n" +
+	"\x11GetTracingRequest\x12\x1d\n" +
+	"\n" +
+	"tracing_id\x18\x01 \x01(\tR\ttracingId\"V\n" +
+	"\x12GetTracingResponse\x12@\n" +
+	"\atracing\x18\x01 \x01(\v2&.lobehub.v1.model.LlmGenerationTracingR\atracing\"@\n" +
+	"\x19ListRecentTracingsRequest\x12\x19\n" +
+	"\x05limit\x18\x01 \x01(\x05H\x00R\x05limit\x88\x01\x01B\b\n" +
+	"\x06_limit\"`\n" +
+	"\x1aListRecentTracingsResponse\x12B\n" +
+	"\btracings\x18\x01 \x03(\v2&.lobehub.v1.model.LlmGenerationTracingR\btracings\"\xe9\f\n" +
+	"\x14LlmGenerationTracing\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12%\n" +
+	"\x0eprompt_version\x18\x03 \x01(\tR\rpromptVersion\x12\x1f\n" +
+	"\vprompt_hash\x18\x04 \x01(\tR\n" +
+	"promptHash\x12$\n" +
+	"\vschema_name\x18\x05 \x01(\tH\x00R\n" +
+	"schemaName\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\x06 \x01(\tR\x06userId\x12\x1e\n" +
+	"\bagent_id\x18\a \x01(\tH\x01R\aagentId\x88\x01\x01\x12\x1e\n" +
+	"\btopic_id\x18\b \x01(\tH\x02R\atopicId\x88\x01\x01\x12\x1d\n" +
+	"\atrigger\x18\t \x01(\tH\x03R\atrigger\x88\x01\x01\x12/\n" +
+	"\x11parent_tracing_id\x18\n" +
+	" \x01(\tH\x04R\x0fparentTracingId\x88\x01\x01\x12\x1f\n" +
+	"\bprovider\x18\v \x01(\tH\x05R\bprovider\x88\x01\x01\x12\x19\n" +
+	"\x05model\x18\f \x01(\tH\x06R\x05model\x88\x01\x01\x12\x18\n" +
+	"\asuccess\x18\r \x01(\bR\asuccess\x12\"\n" +
+	"\n" +
+	"error_code\x18\x0e \x01(\tH\aR\terrorCode\x88\x01\x01\x12&\n" +
+	"\ferror_detail\x18\x0f \x01(\tH\bR\verrorDetail\x88\x01\x01\x12+\n" +
+	"\x11validation_failed\x18\x10 \x01(\bR\x10validationFailed\x12\"\n" +
+	"\n" +
+	"input_hash\x18\x11 \x01(\tH\tR\tinputHash\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"input_hint\x18\x12 \x01(\tH\n" +
+	"R\tinputHint\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"latency_ms\x18\x13 \x01(\x05H\vR\tlatencyMs\x88\x01\x01\x12&\n" +
+	"\finput_tokens\x18\x14 \x01(\x05H\fR\vinputTokens\x88\x01\x01\x12(\n" +
+	"\routput_tokens\x18\x15 \x01(\x05H\rR\foutputTokens\x88\x01\x01\x12\x1e\n" +
+	"\bcost_usd\x18\x16 \x01(\tH\x0eR\acostUsd\x88\x01\x01\x12$\n" +
+	"\vstorage_key\x18\x17 \x01(\tH\x0fR\n" +
+	"storageKey\x88\x01\x01\x12,\n" +
+	"\x0ffeedback_signal\x18\x18 \x01(\tH\x10R\x0efeedbackSignal\x88\x01\x01\x12*\n" +
+	"\x0efeedback_score\x18\x19 \x01(\tH\x11R\rfeedbackScore\x88\x01\x01\x12,\n" +
+	"\x0ffeedback_source\x18\x1a \x01(\tH\x12R\x0efeedbackSource\x88\x01\x01\x12<\n" +
+	"\rfeedback_data\x18\x1b \x01(\v2\x17.google.protobuf.StructR\ffeedbackData\x12J\n" +
+	"\x13feedback_updated_at\x18\x1c \x01(\v2\x1a.google.protobuf.TimestampR\x11feedbackUpdatedAt\x12\x1e\n" +
+	"\btrace_id\x18\x1d \x01(\tH\x13R\atraceId\x88\x01\x01\x12\x1c\n" +
+	"\aspan_id\x18\x1e \x01(\tH\x14R\x06spanId\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\x1f \x01(\v2\x17.google.protobuf.StructR\bmetadata\x129\n" +
+	"\n" +
+	"created_at\x18  \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12&\n" +
+	"\fworkspace_id\x18! \x01(\tH\x15R\vworkspaceId\x88\x01\x01B\x0e\n" +
+	"\f_schema_nameB\v\n" +
+	"\t_agent_idB\v\n" +
+	"\t_topic_idB\n" +
+	"\n" +
+	"\b_triggerB\x14\n" +
+	"\x12_parent_tracing_idB\v\n" +
+	"\t_providerB\b\n" +
+	"\x06_modelB\r\n" +
+	"\v_error_codeB\x0f\n" +
+	"\r_error_detailB\r\n" +
+	"\v_input_hashB\r\n" +
+	"\v_input_hintB\r\n" +
+	"\v_latency_msB\x0f\n" +
+	"\r_input_tokensB\x10\n" +
+	"\x0e_output_tokensB\v\n" +
+	"\t_cost_usdB\x0e\n" +
+	"\f_storage_keyB\x12\n" +
+	"\x10_feedback_signalB\x11\n" +
+	"\x0f_feedback_scoreB\x12\n" +
+	"\x10_feedback_sourceB\v\n" +
+	"\t_trace_idB\n" +
+	"\n" +
+	"\b_span_idB\x0f\n" +
+	"\r_workspace_id*\x8a\x01\n" +
 	"\x0eFeedbackSignal\x12\x1f\n" +
 	"\x1bFEEDBACK_SIGNAL_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18FEEDBACK_SIGNAL_POSITIVE\x10\x01\x12\x1c\n" +
 	"\x18FEEDBACK_SIGNAL_NEGATIVE\x10\x02\x12\x1b\n" +
-	"\x17FEEDBACK_SIGNAL_NEUTRAL\x10\x032\x82\x01\n" +
+	"\x17FEEDBACK_SIGNAL_NEUTRAL\x10\x032\xcc\x02\n" +
 	"\x1bLLMGenerationTracingService\x12c\n" +
-	"\x0eRecordFeedback\x12'.lobehub.v1.model.RecordFeedbackRequest\x1a(.lobehub.v1.model.RecordFeedbackResponseBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1b\x06proto3"
+	"\x0eRecordFeedback\x12'.lobehub.v1.model.RecordFeedbackRequest\x1a(.lobehub.v1.model.RecordFeedbackResponse\x12W\n" +
+	"\n" +
+	"GetTracing\x12#.lobehub.v1.model.GetTracingRequest\x1a$.lobehub.v1.model.GetTracingResponse\x12o\n" +
+	"\x12ListRecentTracings\x12+.lobehub.v1.model.ListRecentTracingsRequest\x1a,.lobehub.v1.model.ListRecentTracingsResponseBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1b\x06proto3"
 
 var (
 	file_lobehub_v1_model_llm_generation_tracing_proto_rawDescOnce sync.Once
@@ -240,23 +830,39 @@ func file_lobehub_v1_model_llm_generation_tracing_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_model_llm_generation_tracing_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_lobehub_v1_model_llm_generation_tracing_proto_goTypes = []any{
-	(FeedbackSignal)(0),            // 0: lobehub.v1.model.FeedbackSignal
-	(*RecordFeedbackRequest)(nil),  // 1: lobehub.v1.model.RecordFeedbackRequest
-	(*RecordFeedbackResponse)(nil), // 2: lobehub.v1.model.RecordFeedbackResponse
-	(*structpb.Struct)(nil),        // 3: google.protobuf.Struct
+	(FeedbackSignal)(0),                // 0: lobehub.v1.model.FeedbackSignal
+	(*RecordFeedbackRequest)(nil),      // 1: lobehub.v1.model.RecordFeedbackRequest
+	(*RecordFeedbackResponse)(nil),     // 2: lobehub.v1.model.RecordFeedbackResponse
+	(*GetTracingRequest)(nil),          // 3: lobehub.v1.model.GetTracingRequest
+	(*GetTracingResponse)(nil),         // 4: lobehub.v1.model.GetTracingResponse
+	(*ListRecentTracingsRequest)(nil),  // 5: lobehub.v1.model.ListRecentTracingsRequest
+	(*ListRecentTracingsResponse)(nil), // 6: lobehub.v1.model.ListRecentTracingsResponse
+	(*LlmGenerationTracing)(nil),       // 7: lobehub.v1.model.LlmGenerationTracing
+	(*structpb.Struct)(nil),            // 8: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),      // 9: google.protobuf.Timestamp
 }
 var file_lobehub_v1_model_llm_generation_tracing_proto_depIdxs = []int32{
-	0, // 0: lobehub.v1.model.RecordFeedbackRequest.signal:type_name -> lobehub.v1.model.FeedbackSignal
-	3, // 1: lobehub.v1.model.RecordFeedbackRequest.data:type_name -> google.protobuf.Struct
-	1, // 2: lobehub.v1.model.LLMGenerationTracingService.RecordFeedback:input_type -> lobehub.v1.model.RecordFeedbackRequest
-	2, // 3: lobehub.v1.model.LLMGenerationTracingService.RecordFeedback:output_type -> lobehub.v1.model.RecordFeedbackResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: lobehub.v1.model.RecordFeedbackRequest.signal:type_name -> lobehub.v1.model.FeedbackSignal
+	8,  // 1: lobehub.v1.model.RecordFeedbackRequest.data:type_name -> google.protobuf.Struct
+	7,  // 2: lobehub.v1.model.GetTracingResponse.tracing:type_name -> lobehub.v1.model.LlmGenerationTracing
+	7,  // 3: lobehub.v1.model.ListRecentTracingsResponse.tracings:type_name -> lobehub.v1.model.LlmGenerationTracing
+	8,  // 4: lobehub.v1.model.LlmGenerationTracing.feedback_data:type_name -> google.protobuf.Struct
+	9,  // 5: lobehub.v1.model.LlmGenerationTracing.feedback_updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 6: lobehub.v1.model.LlmGenerationTracing.metadata:type_name -> google.protobuf.Struct
+	9,  // 7: lobehub.v1.model.LlmGenerationTracing.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 8: lobehub.v1.model.LLMGenerationTracingService.RecordFeedback:input_type -> lobehub.v1.model.RecordFeedbackRequest
+	3,  // 9: lobehub.v1.model.LLMGenerationTracingService.GetTracing:input_type -> lobehub.v1.model.GetTracingRequest
+	5,  // 10: lobehub.v1.model.LLMGenerationTracingService.ListRecentTracings:input_type -> lobehub.v1.model.ListRecentTracingsRequest
+	2,  // 11: lobehub.v1.model.LLMGenerationTracingService.RecordFeedback:output_type -> lobehub.v1.model.RecordFeedbackResponse
+	4,  // 12: lobehub.v1.model.LLMGenerationTracingService.GetTracing:output_type -> lobehub.v1.model.GetTracingResponse
+	6,  // 13: lobehub.v1.model.LLMGenerationTracingService.ListRecentTracings:output_type -> lobehub.v1.model.ListRecentTracingsResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_model_llm_generation_tracing_proto_init() }
@@ -265,13 +871,15 @@ func file_lobehub_v1_model_llm_generation_tracing_proto_init() {
 		return
 	}
 	file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lobehub_v1_model_llm_generation_tracing_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_model_llm_generation_tracing_proto_rawDesc), len(file_lobehub_v1_model_llm_generation_tracing_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

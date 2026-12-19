@@ -26,6 +26,127 @@ pub struct RecordFeedbackResponse {
     #[prost(bool, tag="1")]
     pub ok: bool,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTracingRequest {
+    /// Tracing row id (UUID). Missing or malformed values are rejected with
+    /// InvalidArgument. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub tracing_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTracingResponse {
+    /// Full tracing row in the caller's scope.
+    #[prost(message, optional, tag="1")]
+    pub tracing: ::core::option::Option<LlmGenerationTracing>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListRecentTracingsRequest {
+    /// Maximum number of rows to return. Presence is preserved: unset (nil) and
+    /// values <= 0 use DefaultListLimit (50), matching
+    /// LlmGenerationTracingModel.listRecent(limit = 50).
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListRecentTracingsResponse {
+    /// Rows ordered by created_at DESC. Always present and possibly empty; a
+    /// null/empty repository result is encoded as an empty repeated field.
+    #[prost(message, repeated, tag="1")]
+    pub tracings: ::prost::alloc::vec::Vec<LlmGenerationTracing>,
+}
+/// LlmGenerationTracing is the full llm_generation_tracing row.
+///
+/// Presence semantics:
+///    - Nullable scalar columns are `optional`: an unset field means the SQL
+///      column is NULL (or the row field was a nil pointer).
+///    - Required columns (id, scenario, prompt_version, prompt_hash, user_id,
+///      success, validation_failed, created_at) are always populated; their
+///      proto3 default values (empty string / false) are real values.
+///    - `feedback_data` and `metadata` use google.protobuf.Struct: unset means
+///      the row's map was nil (for metadata: SQL NULL; for feedback_data: never
+///      written), while a present message with zero fields represents an
+///      explicit `{}` JSON object.
+///    - `created_at` is always populated from the row's timestamptz; a zero Go
+///      time encodes as 0001-01-01T00:00:00Z. `feedback_updated_at` is unset
+///      when the SQL column is NULL (feedback never recorded), otherwise set to
+///      the stored instant with nanosecond precision preserved.
+///    - `cost_usd` and `feedback_score` stay decimal strings (not double) to
+///      preserve PostgreSQL numeric precision/scale exactly (cost_usd numeric
+///      (12,8), feedback_score numeric(3,2)).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct LlmGenerationTracing {
+    /// Primary key (UUID, canonical lowercase).
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub scenario: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub prompt_version: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub prompt_hash: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub schema_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub trigger: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub parent_tracing_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="13")]
+    pub success: bool,
+    #[prost(string, optional, tag="14")]
+    pub error_code: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub error_detail: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="16")]
+    pub validation_failed: bool,
+    #[prost(string, optional, tag="17")]
+    pub input_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub input_hint: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="19")]
+    pub latency_ms: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="20")]
+    pub input_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="21")]
+    pub output_tokens: ::core::option::Option<i32>,
+    /// Decimal string from numeric(12,8), e.g. "0.00123456".
+    #[prost(string, optional, tag="22")]
+    pub cost_usd: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="23")]
+    pub storage_key: ::core::option::Option<::prost::alloc::string::String>,
+    /// Free-form feedback signal/score/source columns. signal/source are kept
+    /// as strings to preserve the exact persisted baseline values; score is the
+    /// numeric(3,2) decimal string e.g. "0.75".
+    #[prost(string, optional, tag="24")]
+    pub feedback_signal: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="25")]
+    pub feedback_score: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="26")]
+    pub feedback_source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="27")]
+    pub feedback_data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="28")]
+    pub feedback_updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="29")]
+    pub trace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="30")]
+    pub span_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="31")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="32")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="33")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
 /// FeedbackSignal mirrors the baseline tRPC zod enum
 /// \['positive', 'negative', 'neutral'\].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]

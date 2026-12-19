@@ -121,6 +121,64 @@ pub mod llm_generation_tracing_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn get_tracing(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetTracingRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetTracingResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.model.LLMGenerationTracingService/GetTracing",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.model.LLMGenerationTracingService",
+                        "GetTracing",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_recent_tracings(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListRecentTracingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListRecentTracingsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.model.LLMGenerationTracingService/ListRecentTracings",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.model.LLMGenerationTracingService",
+                        "ListRecentTracings",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -141,6 +199,20 @@ pub mod llm_generation_tracing_service_server {
             request: tonic::Request<super::RecordFeedbackRequest>,
         ) -> std::result::Result<
             tonic::Response<super::RecordFeedbackResponse>,
+            tonic::Status,
+        >;
+        async fn get_tracing(
+            &self,
+            request: tonic::Request<super::GetTracingRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetTracingResponse>,
+            tonic::Status,
+        >;
+        async fn list_recent_tracings(
+            &self,
+            request: tonic::Request<super::ListRecentTracingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListRecentTracingsResponse>,
             tonic::Status,
         >;
     }
@@ -255,6 +327,106 @@ pub mod llm_generation_tracing_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = RecordFeedbackSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.model.LLMGenerationTracingService/GetTracing" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetTracingSvc<T: LlmGenerationTracingService>(pub Arc<T>);
+                    impl<
+                        T: LlmGenerationTracingService,
+                    > tonic::server::UnaryService<super::GetTracingRequest>
+                    for GetTracingSvc<T> {
+                        type Response = super::GetTracingResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetTracingRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as LlmGenerationTracingService>::get_tracing(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetTracingSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.model.LLMGenerationTracingService/ListRecentTracings" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListRecentTracingsSvc<T: LlmGenerationTracingService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: LlmGenerationTracingService,
+                    > tonic::server::UnaryService<super::ListRecentTracingsRequest>
+                    for ListRecentTracingsSvc<T> {
+                        type Response = super::ListRecentTracingsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListRecentTracingsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as LlmGenerationTracingService>::list_recent_tracings(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListRecentTracingsSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

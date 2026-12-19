@@ -18,6 +18,10 @@ func invalidArgument(message string) error {
 	return newConnectError(connect.CodeInvalidArgument, message)
 }
 
+func notFoundError() error {
+	return newConnectError(connect.CodeNotFound, "tracing row not found")
+}
+
 func unauthenticatedError() error {
 	return newConnectError(connect.CodeUnauthenticated, "authentication required")
 }

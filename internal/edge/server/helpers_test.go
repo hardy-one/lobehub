@@ -160,6 +160,14 @@ func (f *fakeModelService) RecordFeedback(
 	return f.err
 }
 
+func (f *fakeModelService) FindByID(context.Context, string, string, string) (*tracing.Record, error) {
+	return nil, nil
+}
+
+func (f *fakeModelService) ListRecent(context.Context, string, string, int) ([]tracing.Record, error) {
+	return nil, nil
+}
+
 func (f *fakeModelService) snapshot() []recordFeedbackCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()

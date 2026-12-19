@@ -69,6 +69,18 @@ const (
 	// KnowledgeServiceCompareDocumentHistoryItemsProcedure is the fully-qualified name of the
 	// KnowledgeService's CompareDocumentHistoryItems RPC.
 	KnowledgeServiceCompareDocumentHistoryItemsProcedure = "/lobehub.v1.knowledge.KnowledgeService/CompareDocumentHistoryItems"
+	// KnowledgeServiceQueryDocumentsProcedure is the fully-qualified name of the KnowledgeService's
+	// QueryDocuments RPC.
+	KnowledgeServiceQueryDocumentsProcedure = "/lobehub.v1.knowledge.KnowledgeService/QueryDocuments"
+	// KnowledgeServiceGetFolderBreadcrumbProcedure is the fully-qualified name of the
+	// KnowledgeService's GetFolderBreadcrumb RPC.
+	KnowledgeServiceGetFolderBreadcrumbProcedure = "/lobehub.v1.knowledge.KnowledgeService/GetFolderBreadcrumb"
+	// KnowledgeServiceSaveDocumentHistoryProcedure is the fully-qualified name of the
+	// KnowledgeService's SaveDocumentHistory RPC.
+	KnowledgeServiceSaveDocumentHistoryProcedure = "/lobehub.v1.knowledge.KnowledgeService/SaveDocumentHistory"
+	// KnowledgeServiceSnapshotPageVersionProcedure is the fully-qualified name of the
+	// KnowledgeService's SnapshotPageVersion RPC.
+	KnowledgeServiceSnapshotPageVersionProcedure = "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion"
 	// KnowledgeServiceCreateDocumentProcedure is the fully-qualified name of the KnowledgeService's
 	// CreateDocument RPC.
 	KnowledgeServiceCreateDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
@@ -132,6 +144,25 @@ type KnowledgeServiceClient interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
+	// Lists documents visible in the caller's scope through the baseline
+	// DocumentModel.query filters, ordering, pagination and total count
+	// (baseline queryDocuments). The workspace restricted knowledge-base
+	// exclusion is not applied yet (see the API README).
+	QueryDocuments(context.Context, *connect.Request[knowledge.QueryDocumentsRequest]) (*connect.Response[knowledge.QueryDocumentsResponse], error)
+	// Resolves a folder id or legacy slug and returns its ancestor chain from
+	// root to the target document (baseline getFolderBreadcrumb). Missing or
+	// invisible targets return NotFound.
+	GetFolderBreadcrumb(context.Context, *connect.Request[knowledge.GetFolderBreadcrumbRequest]) (*connect.Response[knowledge.GetFolderBreadcrumbResponse], error)
+	// Saves one document history version for a visible document (baseline
+	// saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+	// bucket and per-source retention is trimmed. The collaborative edit-lock
+	// guard is not applied yet (see the API README).
+	SaveDocumentHistory(context.Context, *connect.Request[knowledge.SaveDocumentHistoryRequest]) (*connect.Response[knowledge.SaveDocumentHistoryResponse], error)
+	// Stores the page's live collaboration room as a version (baseline
+	// snapshotPageVersion). The caller must have edit access to the visible
+	// document. Without a live collaboration room this returns recorded=false,
+	// matching the baseline fallback; native rooms are not wired yet.
+	SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -244,6 +275,30 @@ func NewKnowledgeServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
 			connect.WithClientOptions(opts...),
 		),
+		queryDocuments: connect.NewClient[knowledge.QueryDocumentsRequest, knowledge.QueryDocumentsResponse](
+			httpClient,
+			baseURL+KnowledgeServiceQueryDocumentsProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("QueryDocuments")),
+			connect.WithClientOptions(opts...),
+		),
+		getFolderBreadcrumb: connect.NewClient[knowledge.GetFolderBreadcrumbRequest, knowledge.GetFolderBreadcrumbResponse](
+			httpClient,
+			baseURL+KnowledgeServiceGetFolderBreadcrumbProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("GetFolderBreadcrumb")),
+			connect.WithClientOptions(opts...),
+		),
+		saveDocumentHistory: connect.NewClient[knowledge.SaveDocumentHistoryRequest, knowledge.SaveDocumentHistoryResponse](
+			httpClient,
+			baseURL+KnowledgeServiceSaveDocumentHistoryProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("SaveDocumentHistory")),
+			connect.WithClientOptions(opts...),
+		),
+		snapshotPageVersion: connect.NewClient[knowledge.SnapshotPageVersionRequest, knowledge.SnapshotPageVersionResponse](
+			httpClient,
+			baseURL+KnowledgeServiceSnapshotPageVersionProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("SnapshotPageVersion")),
+			connect.WithClientOptions(opts...),
+		),
 		createDocument: connect.NewClient[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse](
 			httpClient,
 			baseURL+KnowledgeServiceCreateDocumentProcedure,
@@ -291,6 +346,10 @@ type knowledgeServiceClient struct {
 	listDocumentHistory          *connect.Client[knowledge.ListDocumentHistoryRequest, knowledge.ListDocumentHistoryResponse]
 	getDocumentHistoryItem       *connect.Client[knowledge.GetDocumentHistoryItemRequest, knowledge.GetDocumentHistoryItemResponse]
 	compareDocumentHistoryItems  *connect.Client[knowledge.CompareDocumentHistoryItemsRequest, knowledge.CompareDocumentHistoryItemsResponse]
+	queryDocuments               *connect.Client[knowledge.QueryDocumentsRequest, knowledge.QueryDocumentsResponse]
+	getFolderBreadcrumb          *connect.Client[knowledge.GetFolderBreadcrumbRequest, knowledge.GetFolderBreadcrumbResponse]
+	saveDocumentHistory          *connect.Client[knowledge.SaveDocumentHistoryRequest, knowledge.SaveDocumentHistoryResponse]
+	snapshotPageVersion          *connect.Client[knowledge.SnapshotPageVersionRequest, knowledge.SnapshotPageVersionResponse]
 	createDocument               *connect.Client[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse]
 	createDocuments              *connect.Client[knowledge.CreateDocumentsRequest, knowledge.CreateDocumentsResponse]
 	updateDocument               *connect.Client[knowledge.UpdateDocumentRequest, knowledge.UpdateDocumentResponse]
@@ -358,6 +417,26 @@ func (c *knowledgeServiceClient) GetDocumentHistoryItem(ctx context.Context, req
 // lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems.
 func (c *knowledgeServiceClient) CompareDocumentHistoryItems(ctx context.Context, req *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error) {
 	return c.compareDocumentHistoryItems.CallUnary(ctx, req)
+}
+
+// QueryDocuments calls lobehub.v1.knowledge.KnowledgeService.QueryDocuments.
+func (c *knowledgeServiceClient) QueryDocuments(ctx context.Context, req *connect.Request[knowledge.QueryDocumentsRequest]) (*connect.Response[knowledge.QueryDocumentsResponse], error) {
+	return c.queryDocuments.CallUnary(ctx, req)
+}
+
+// GetFolderBreadcrumb calls lobehub.v1.knowledge.KnowledgeService.GetFolderBreadcrumb.
+func (c *knowledgeServiceClient) GetFolderBreadcrumb(ctx context.Context, req *connect.Request[knowledge.GetFolderBreadcrumbRequest]) (*connect.Response[knowledge.GetFolderBreadcrumbResponse], error) {
+	return c.getFolderBreadcrumb.CallUnary(ctx, req)
+}
+
+// SaveDocumentHistory calls lobehub.v1.knowledge.KnowledgeService.SaveDocumentHistory.
+func (c *knowledgeServiceClient) SaveDocumentHistory(ctx context.Context, req *connect.Request[knowledge.SaveDocumentHistoryRequest]) (*connect.Response[knowledge.SaveDocumentHistoryResponse], error) {
+	return c.saveDocumentHistory.CallUnary(ctx, req)
+}
+
+// SnapshotPageVersion calls lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion.
+func (c *knowledgeServiceClient) SnapshotPageVersion(ctx context.Context, req *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error) {
+	return c.snapshotPageVersion.CallUnary(ctx, req)
 }
 
 // CreateDocument calls lobehub.v1.knowledge.KnowledgeService.CreateDocument.
@@ -432,6 +511,25 @@ type KnowledgeServiceHandler interface {
 	// comparison (baseline compareDocumentHistoryItems). Computing the diff is
 	// left to the caller.
 	CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error)
+	// Lists documents visible in the caller's scope through the baseline
+	// DocumentModel.query filters, ordering, pagination and total count
+	// (baseline queryDocuments). The workspace restricted knowledge-base
+	// exclusion is not applied yet (see the API README).
+	QueryDocuments(context.Context, *connect.Request[knowledge.QueryDocumentsRequest]) (*connect.Response[knowledge.QueryDocumentsResponse], error)
+	// Resolves a folder id or legacy slug and returns its ancestor chain from
+	// root to the target document (baseline getFolderBreadcrumb). Missing or
+	// invisible targets return NotFound.
+	GetFolderBreadcrumb(context.Context, *connect.Request[knowledge.GetFolderBreadcrumbRequest]) (*connect.Response[knowledge.GetFolderBreadcrumbResponse], error)
+	// Saves one document history version for a visible document (baseline
+	// saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+	// bucket and per-source retention is trimmed. The collaborative edit-lock
+	// guard is not applied yet (see the API README).
+	SaveDocumentHistory(context.Context, *connect.Request[knowledge.SaveDocumentHistoryRequest]) (*connect.Response[knowledge.SaveDocumentHistoryResponse], error)
+	// Stores the page's live collaboration room as a version (baseline
+	// snapshotPageVersion). The caller must have edit access to the visible
+	// document. Without a live collaboration room this returns recorded=false,
+	// matching the baseline fallback; native rooms are not wired yet.
+	SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -540,6 +638,30 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 		connect.WithSchema(knowledgeServiceMethods.ByName("CompareDocumentHistoryItems")),
 		connect.WithHandlerOptions(opts...),
 	)
+	knowledgeServiceQueryDocumentsHandler := connect.NewUnaryHandler(
+		KnowledgeServiceQueryDocumentsProcedure,
+		svc.QueryDocuments,
+		connect.WithSchema(knowledgeServiceMethods.ByName("QueryDocuments")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceGetFolderBreadcrumbHandler := connect.NewUnaryHandler(
+		KnowledgeServiceGetFolderBreadcrumbProcedure,
+		svc.GetFolderBreadcrumb,
+		connect.WithSchema(knowledgeServiceMethods.ByName("GetFolderBreadcrumb")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceSaveDocumentHistoryHandler := connect.NewUnaryHandler(
+		KnowledgeServiceSaveDocumentHistoryProcedure,
+		svc.SaveDocumentHistory,
+		connect.WithSchema(knowledgeServiceMethods.ByName("SaveDocumentHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceSnapshotPageVersionHandler := connect.NewUnaryHandler(
+		KnowledgeServiceSnapshotPageVersionProcedure,
+		svc.SnapshotPageVersion,
+		connect.WithSchema(knowledgeServiceMethods.ByName("SnapshotPageVersion")),
+		connect.WithHandlerOptions(opts...),
+	)
 	knowledgeServiceCreateDocumentHandler := connect.NewUnaryHandler(
 		KnowledgeServiceCreateDocumentProcedure,
 		svc.CreateDocument,
@@ -596,6 +718,14 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 			knowledgeServiceGetDocumentHistoryItemHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCompareDocumentHistoryItemsProcedure:
 			knowledgeServiceCompareDocumentHistoryItemsHandler.ServeHTTP(w, r)
+		case KnowledgeServiceQueryDocumentsProcedure:
+			knowledgeServiceQueryDocumentsHandler.ServeHTTP(w, r)
+		case KnowledgeServiceGetFolderBreadcrumbProcedure:
+			knowledgeServiceGetFolderBreadcrumbHandler.ServeHTTP(w, r)
+		case KnowledgeServiceSaveDocumentHistoryProcedure:
+			knowledgeServiceSaveDocumentHistoryHandler.ServeHTTP(w, r)
+		case KnowledgeServiceSnapshotPageVersionProcedure:
+			knowledgeServiceSnapshotPageVersionHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCreateDocumentProcedure:
 			knowledgeServiceCreateDocumentHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCreateDocumentsProcedure:
@@ -661,6 +791,22 @@ func (UnimplementedKnowledgeServiceHandler) GetDocumentHistoryItem(context.Conte
 
 func (UnimplementedKnowledgeServiceHandler) CompareDocumentHistoryItems(context.Context, *connect.Request[knowledge.CompareDocumentHistoryItemsRequest]) (*connect.Response[knowledge.CompareDocumentHistoryItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) QueryDocuments(context.Context, *connect.Request[knowledge.QueryDocumentsRequest]) (*connect.Response[knowledge.QueryDocumentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.QueryDocuments is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) GetFolderBreadcrumb(context.Context, *connect.Request[knowledge.GetFolderBreadcrumbRequest]) (*connect.Response[knowledge.GetFolderBreadcrumbResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.GetFolderBreadcrumb is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) SaveDocumentHistory(context.Context, *connect.Request[knowledge.SaveDocumentHistoryRequest]) (*connect.Response[knowledge.SaveDocumentHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.SaveDocumentHistory is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion is not implemented"))
 }
 
 func (UnimplementedKnowledgeServiceHandler) CreateDocument(context.Context, *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error) {

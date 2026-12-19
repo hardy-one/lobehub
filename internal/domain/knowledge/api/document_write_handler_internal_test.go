@@ -311,6 +311,20 @@ func (f *fakeSequenceDocumentStore) FindByIDFull(
 	return f.records[id], nil
 }
 
+func (f *fakeSequenceDocumentStore) QueryDocuments(
+	_ context.Context,
+	_ store.QueryDocumentsParams,
+) (store.QueryDocumentsResult, error) {
+	return store.QueryDocumentsResult{}, nil
+}
+
+func (f *fakeSequenceDocumentStore) FolderBreadcrumb(
+	_ context.Context,
+	_ string,
+) ([]store.FolderBreadcrumbItem, error) {
+	return nil, nil
+}
+
 type documentWriteTestEnv struct {
 	handler      *KnowledgeBaseHandler
 	lookup       *fakeWriteDocumentLookup

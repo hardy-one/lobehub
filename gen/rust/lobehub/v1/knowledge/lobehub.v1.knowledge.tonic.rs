@@ -438,6 +438,122 @@ pub mod knowledge_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn query_documents(
+            &mut self,
+            request: impl tonic::IntoRequest<super::QueryDocumentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::QueryDocumentsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeService/QueryDocuments",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeService",
+                        "QueryDocuments",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_folder_breadcrumb(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetFolderBreadcrumbRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetFolderBreadcrumbResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeService/GetFolderBreadcrumb",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeService",
+                        "GetFolderBreadcrumb",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn save_document_history(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SaveDocumentHistoryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SaveDocumentHistoryResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeService/SaveDocumentHistory",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeService",
+                        "SaveDocumentHistory",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn snapshot_page_version(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SnapshotPageVersionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SnapshotPageVersionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeService",
+                        "SnapshotPageVersion",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn create_document(
             &mut self,
             request: impl tonic::IntoRequest<super::CreateDocumentRequest>,
@@ -680,6 +796,34 @@ pub mod knowledge_service_server {
             request: tonic::Request<super::CompareDocumentHistoryItemsRequest>,
         ) -> std::result::Result<
             tonic::Response<super::CompareDocumentHistoryItemsResponse>,
+            tonic::Status,
+        >;
+        async fn query_documents(
+            &self,
+            request: tonic::Request<super::QueryDocumentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::QueryDocumentsResponse>,
+            tonic::Status,
+        >;
+        async fn get_folder_breadcrumb(
+            &self,
+            request: tonic::Request<super::GetFolderBreadcrumbRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetFolderBreadcrumbResponse>,
+            tonic::Status,
+        >;
+        async fn save_document_history(
+            &self,
+            request: tonic::Request<super::SaveDocumentHistoryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SaveDocumentHistoryResponse>,
+            tonic::Status,
+        >;
+        async fn snapshot_page_version(
+            &self,
+            request: tonic::Request<super::SnapshotPageVersionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SnapshotPageVersionResponse>,
             tonic::Status,
         >;
         async fn create_document(
@@ -1374,6 +1518,199 @@ pub mod knowledge_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = CompareDocumentHistoryItemsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeService/QueryDocuments" => {
+                    #[allow(non_camel_case_types)]
+                    struct QueryDocumentsSvc<T: KnowledgeService>(pub Arc<T>);
+                    impl<
+                        T: KnowledgeService,
+                    > tonic::server::UnaryService<super::QueryDocumentsRequest>
+                    for QueryDocumentsSvc<T> {
+                        type Response = super::QueryDocumentsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::QueryDocumentsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeService>::query_documents(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = QueryDocumentsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeService/GetFolderBreadcrumb" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetFolderBreadcrumbSvc<T: KnowledgeService>(pub Arc<T>);
+                    impl<
+                        T: KnowledgeService,
+                    > tonic::server::UnaryService<super::GetFolderBreadcrumbRequest>
+                    for GetFolderBreadcrumbSvc<T> {
+                        type Response = super::GetFolderBreadcrumbResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetFolderBreadcrumbRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeService>::get_folder_breadcrumb(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetFolderBreadcrumbSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeService/SaveDocumentHistory" => {
+                    #[allow(non_camel_case_types)]
+                    struct SaveDocumentHistorySvc<T: KnowledgeService>(pub Arc<T>);
+                    impl<
+                        T: KnowledgeService,
+                    > tonic::server::UnaryService<super::SaveDocumentHistoryRequest>
+                    for SaveDocumentHistorySvc<T> {
+                        type Response = super::SaveDocumentHistoryResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SaveDocumentHistoryRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeService>::save_document_history(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SaveDocumentHistorySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion" => {
+                    #[allow(non_camel_case_types)]
+                    struct SnapshotPageVersionSvc<T: KnowledgeService>(pub Arc<T>);
+                    impl<
+                        T: KnowledgeService,
+                    > tonic::server::UnaryService<super::SnapshotPageVersionRequest>
+                    for SnapshotPageVersionSvc<T> {
+                        type Response = super::SnapshotPageVersionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SnapshotPageVersionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeService>::snapshot_page_version(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SnapshotPageVersionSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

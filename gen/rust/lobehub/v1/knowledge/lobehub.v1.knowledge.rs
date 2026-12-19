@@ -510,6 +510,111 @@ pub struct DeleteDocumentsResponse {
     #[prost(int64, tag="1")]
     pub deleted: i64,
 }
+/// QueryDocumentsRequest mirrors the baseline tRPC queryDocuments input. The
+/// whole baseline input object is optional; proto fields are individually
+/// optional and omitted/empty values apply no filter.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryDocumentsRequest {
+    /// Narrow to the caller's own documents (`self`) or other members' (`others`).
+    #[prost(enumeration="DocumentQueryCreator", optional, tag="1")]
+    pub creator: ::core::option::Option<i32>,
+    /// Zero-based page index; defaults to 0. Negative values are rejected.
+    #[prost(int32, optional, tag="2")]
+    pub current: ::core::option::Option<i32>,
+    /// Restrict to these documents.file_type values.
+    #[prost(string, repeated, tag="3")]
+    pub file_types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Page size; defaults to the store default (9999) when unset, capped at 100
+    /// by the baseline router when set. Negative values are rejected.
+    #[prost(int32, optional, tag="4")]
+    pub page_size: ::core::option::Option<i32>,
+    /// Ordering; defaults to updatedAt (newest first).
+    #[prost(enumeration="DocumentQuerySortBy", optional, tag="5")]
+    pub sort_by: ::core::option::Option<i32>,
+    /// Restrict to these documents.source_type values. When empty, agent
+    /// artifact source types are excluded, matching the baseline.
+    #[prost(string, repeated, tag="6")]
+    pub source_types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Keep only documents outside every knowledge base.
+    #[prost(bool, optional, tag="7")]
+    pub standalone_only: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryDocumentsResponse {
+    /// Summary Document rows in query order. content, editor_data and pages are
+    /// unset, matching the baseline query projection.
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Document>,
+    /// Total matching rows before LIMIT/OFFSET.
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetFolderBreadcrumbRequest {
+    /// Folder id or legacy slug. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub slug: ::prost::alloc::string::String,
+}
+/// FolderBreadcrumbItem mirrors one object returned by getFolderBreadcrumb:
+/// { id, name: title || filename || 'Untitled', slug: slug || id }.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FolderBreadcrumbItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub slug: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetFolderBreadcrumbResponse {
+    /// Chain ordered root -> target document inclusive.
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<FolderBreadcrumbItem>,
+}
+/// SaveDocumentHistoryRequest mirrors saveDocumentHistoryInputSchema in
+/// apps/server/src/routers/lambda/_schema/documentHistory.ts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SaveDocumentHistoryRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    /// Serialized Lexical editor JSON; UTF-16 length is capped at 50,000,000
+    /// code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+    #[prost(string, tag="2")]
+    pub editor_data: ::prost::alloc::string::String,
+    /// Edit-session id proving the client still holds the workspace page lease.
+    /// Accepted for baseline input parity; edit locks are not wired yet.
+    #[prost(string, optional, tag="3")]
+    pub lock_owner_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Required. Must be a known save source other than UNSPECIFIED.
+    #[prost(enumeration="DocumentHistorySaveSource", tag="4")]
+    pub save_source: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SaveDocumentHistoryResponse {
+    /// Generated history row id (or the coalesced autosave row id).
+    #[prost(string, tag="1")]
+    pub history_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub saved_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// SnapshotPageVersionRequest mirrors the baseline snapshotPageVersion input.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SnapshotPageVersionRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    /// Only MANUAL is accepted, matching the baseline z.enum(\['manual'\]).
+    #[prost(enumeration="DocumentHistorySaveSource", tag="2")]
+    pub save_source: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SnapshotPageVersionResponse {
+    /// True only when a live collaboration room was persisted as a version.
+    #[prost(bool, tag="1")]
+    pub recorded: bool,
+}
 /// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
 /// database schema (`private` | `public`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -608,6 +713,71 @@ impl DocumentHistorySaveSource {
             "DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE" => Some(Self::Restore),
             "DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM" => Some(Self::System),
             "DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL" => Some(Self::LlmCall),
+            _ => None,
+        }
+    }
+}
+/// DocumentQueryCreator mirrors the baseline creator option of queryDocuments
+/// ('self' | 'others').
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum DocumentQueryCreator {
+    Unspecified = 0,
+    Self_ = 1,
+    Others = 2,
+}
+impl DocumentQueryCreator {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DOCUMENT_QUERY_CREATOR_UNSPECIFIED",
+            Self::Self_ => "DOCUMENT_QUERY_CREATOR_SELF",
+            Self::Others => "DOCUMENT_QUERY_CREATOR_OTHERS",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DOCUMENT_QUERY_CREATOR_UNSPECIFIED" => Some(Self::Unspecified),
+            "DOCUMENT_QUERY_CREATOR_SELF" => Some(Self::Self_),
+            "DOCUMENT_QUERY_CREATOR_OTHERS" => Some(Self::Others),
+            _ => None,
+        }
+    }
+}
+/// DocumentQuerySortBy mirrors the baseline sortBy option of queryDocuments
+/// ('updatedAt' | 'createdAt' | 'title').
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum DocumentQuerySortBy {
+    Unspecified = 0,
+    UpdatedAt = 1,
+    CreatedAt = 2,
+    Title = 3,
+}
+impl DocumentQuerySortBy {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DOCUMENT_QUERY_SORT_BY_UNSPECIFIED",
+            Self::UpdatedAt => "DOCUMENT_QUERY_SORT_BY_UPDATED_AT",
+            Self::CreatedAt => "DOCUMENT_QUERY_SORT_BY_CREATED_AT",
+            Self::Title => "DOCUMENT_QUERY_SORT_BY_TITLE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DOCUMENT_QUERY_SORT_BY_UNSPECIFIED" => Some(Self::Unspecified),
+            "DOCUMENT_QUERY_SORT_BY_UPDATED_AT" => Some(Self::UpdatedAt),
+            "DOCUMENT_QUERY_SORT_BY_CREATED_AT" => Some(Self::CreatedAt),
+            "DOCUMENT_QUERY_SORT_BY_TITLE" => Some(Self::Title),
             _ => None,
         }
     }

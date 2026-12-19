@@ -185,6 +185,111 @@ func (DocumentHistorySaveSource) EnumDescriptor() ([]byte, []int) {
 	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{2}
 }
 
+// DocumentQueryCreator mirrors the baseline creator option of queryDocuments
+// ('self' | 'others').
+type DocumentQueryCreator int32
+
+const (
+	DocumentQueryCreator_DOCUMENT_QUERY_CREATOR_UNSPECIFIED DocumentQueryCreator = 0
+	DocumentQueryCreator_DOCUMENT_QUERY_CREATOR_SELF        DocumentQueryCreator = 1
+	DocumentQueryCreator_DOCUMENT_QUERY_CREATOR_OTHERS      DocumentQueryCreator = 2
+)
+
+// Enum value maps for DocumentQueryCreator.
+var (
+	DocumentQueryCreator_name = map[int32]string{
+		0: "DOCUMENT_QUERY_CREATOR_UNSPECIFIED",
+		1: "DOCUMENT_QUERY_CREATOR_SELF",
+		2: "DOCUMENT_QUERY_CREATOR_OTHERS",
+	}
+	DocumentQueryCreator_value = map[string]int32{
+		"DOCUMENT_QUERY_CREATOR_UNSPECIFIED": 0,
+		"DOCUMENT_QUERY_CREATOR_SELF":        1,
+		"DOCUMENT_QUERY_CREATOR_OTHERS":      2,
+	}
+)
+
+func (x DocumentQueryCreator) Enum() *DocumentQueryCreator {
+	p := new(DocumentQueryCreator)
+	*p = x
+	return p
+}
+
+func (x DocumentQueryCreator) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DocumentQueryCreator) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_knowledge_knowledge_proto_enumTypes[3].Descriptor()
+}
+
+func (DocumentQueryCreator) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_knowledge_knowledge_proto_enumTypes[3]
+}
+
+func (x DocumentQueryCreator) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DocumentQueryCreator.Descriptor instead.
+func (DocumentQueryCreator) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{3}
+}
+
+// DocumentQuerySortBy mirrors the baseline sortBy option of queryDocuments
+// ('updatedAt' | 'createdAt' | 'title').
+type DocumentQuerySortBy int32
+
+const (
+	DocumentQuerySortBy_DOCUMENT_QUERY_SORT_BY_UNSPECIFIED DocumentQuerySortBy = 0
+	DocumentQuerySortBy_DOCUMENT_QUERY_SORT_BY_UPDATED_AT  DocumentQuerySortBy = 1
+	DocumentQuerySortBy_DOCUMENT_QUERY_SORT_BY_CREATED_AT  DocumentQuerySortBy = 2
+	DocumentQuerySortBy_DOCUMENT_QUERY_SORT_BY_TITLE       DocumentQuerySortBy = 3
+)
+
+// Enum value maps for DocumentQuerySortBy.
+var (
+	DocumentQuerySortBy_name = map[int32]string{
+		0: "DOCUMENT_QUERY_SORT_BY_UNSPECIFIED",
+		1: "DOCUMENT_QUERY_SORT_BY_UPDATED_AT",
+		2: "DOCUMENT_QUERY_SORT_BY_CREATED_AT",
+		3: "DOCUMENT_QUERY_SORT_BY_TITLE",
+	}
+	DocumentQuerySortBy_value = map[string]int32{
+		"DOCUMENT_QUERY_SORT_BY_UNSPECIFIED": 0,
+		"DOCUMENT_QUERY_SORT_BY_UPDATED_AT":  1,
+		"DOCUMENT_QUERY_SORT_BY_CREATED_AT":  2,
+		"DOCUMENT_QUERY_SORT_BY_TITLE":       3,
+	}
+)
+
+func (x DocumentQuerySortBy) Enum() *DocumentQuerySortBy {
+	p := new(DocumentQuerySortBy)
+	*p = x
+	return p
+}
+
+func (x DocumentQuerySortBy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DocumentQuerySortBy) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_knowledge_knowledge_proto_enumTypes[4].Descriptor()
+}
+
+func (DocumentQuerySortBy) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_knowledge_knowledge_proto_enumTypes[4]
+}
+
+func (x DocumentQuerySortBy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DocumentQuerySortBy.Descriptor instead.
+func (DocumentQuerySortBy) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{4}
+}
+
 type CreateKnowledgeBaseRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Display name (z.string() in the baseline; required).
@@ -2935,6 +3040,546 @@ func (x *DeleteDocumentsResponse) GetDeleted() int64 {
 	return 0
 }
 
+// QueryDocumentsRequest mirrors the baseline tRPC queryDocuments input. The
+// whole baseline input object is optional; proto fields are individually
+// optional and omitted/empty values apply no filter.
+type QueryDocumentsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Narrow to the caller's own documents (`self`) or other members' (`others`).
+	Creator *DocumentQueryCreator `protobuf:"varint,1,opt,name=creator,proto3,enum=lobehub.v1.knowledge.DocumentQueryCreator,oneof" json:"creator,omitempty"`
+	// Zero-based page index; defaults to 0. Negative values are rejected.
+	Current *int32 `protobuf:"varint,2,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	// Restrict to these documents.file_type values.
+	FileTypes []string `protobuf:"bytes,3,rep,name=file_types,json=fileTypes,proto3" json:"file_types,omitempty"`
+	// Page size; defaults to the store default (9999) when unset, capped at 100
+	// by the baseline router when set. Negative values are rejected.
+	PageSize *int32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
+	// Ordering; defaults to updatedAt (newest first).
+	SortBy *DocumentQuerySortBy `protobuf:"varint,5,opt,name=sort_by,json=sortBy,proto3,enum=lobehub.v1.knowledge.DocumentQuerySortBy,oneof" json:"sort_by,omitempty"`
+	// Restrict to these documents.source_type values. When empty, agent
+	// artifact source types are excluded, matching the baseline.
+	SourceTypes []string `protobuf:"bytes,6,rep,name=source_types,json=sourceTypes,proto3" json:"source_types,omitempty"`
+	// Keep only documents outside every knowledge base.
+	StandaloneOnly *bool `protobuf:"varint,7,opt,name=standalone_only,json=standaloneOnly,proto3,oneof" json:"standalone_only,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *QueryDocumentsRequest) Reset() {
+	*x = QueryDocumentsRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryDocumentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryDocumentsRequest) ProtoMessage() {}
+
+func (x *QueryDocumentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryDocumentsRequest.ProtoReflect.Descriptor instead.
+func (*QueryDocumentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *QueryDocumentsRequest) GetCreator() DocumentQueryCreator {
+	if x != nil && x.Creator != nil {
+		return *x.Creator
+	}
+	return DocumentQueryCreator_DOCUMENT_QUERY_CREATOR_UNSPECIFIED
+}
+
+func (x *QueryDocumentsRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *QueryDocumentsRequest) GetFileTypes() []string {
+	if x != nil {
+		return x.FileTypes
+	}
+	return nil
+}
+
+func (x *QueryDocumentsRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
+}
+
+func (x *QueryDocumentsRequest) GetSortBy() DocumentQuerySortBy {
+	if x != nil && x.SortBy != nil {
+		return *x.SortBy
+	}
+	return DocumentQuerySortBy_DOCUMENT_QUERY_SORT_BY_UNSPECIFIED
+}
+
+func (x *QueryDocumentsRequest) GetSourceTypes() []string {
+	if x != nil {
+		return x.SourceTypes
+	}
+	return nil
+}
+
+func (x *QueryDocumentsRequest) GetStandaloneOnly() bool {
+	if x != nil && x.StandaloneOnly != nil {
+		return *x.StandaloneOnly
+	}
+	return false
+}
+
+type QueryDocumentsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Summary Document rows in query order. content, editor_data and pages are
+	// unset, matching the baseline query projection.
+	Items []*Document `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Total matching rows before LIMIT/OFFSET.
+	Total         int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryDocumentsResponse) Reset() {
+	*x = QueryDocumentsResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryDocumentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryDocumentsResponse) ProtoMessage() {}
+
+func (x *QueryDocumentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryDocumentsResponse.ProtoReflect.Descriptor instead.
+func (*QueryDocumentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *QueryDocumentsResponse) GetItems() []*Document {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *QueryDocumentsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type GetFolderBreadcrumbRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Folder id or legacy slug. Never carries user/workspace identity.
+	Slug          string `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderBreadcrumbRequest) Reset() {
+	*x = GetFolderBreadcrumbRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderBreadcrumbRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderBreadcrumbRequest) ProtoMessage() {}
+
+func (x *GetFolderBreadcrumbRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderBreadcrumbRequest.ProtoReflect.Descriptor instead.
+func (*GetFolderBreadcrumbRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *GetFolderBreadcrumbRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+// FolderBreadcrumbItem mirrors one object returned by getFolderBreadcrumb:
+// { id, name: title || filename || 'Untitled', slug: slug || id }.
+type FolderBreadcrumbItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Slug          string                 `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderBreadcrumbItem) Reset() {
+	*x = FolderBreadcrumbItem{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderBreadcrumbItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderBreadcrumbItem) ProtoMessage() {}
+
+func (x *FolderBreadcrumbItem) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderBreadcrumbItem.ProtoReflect.Descriptor instead.
+func (*FolderBreadcrumbItem) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *FolderBreadcrumbItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FolderBreadcrumbItem) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FolderBreadcrumbItem) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+type GetFolderBreadcrumbResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Chain ordered root -> target document inclusive.
+	Items         []*FolderBreadcrumbItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderBreadcrumbResponse) Reset() {
+	*x = GetFolderBreadcrumbResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderBreadcrumbResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderBreadcrumbResponse) ProtoMessage() {}
+
+func (x *GetFolderBreadcrumbResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderBreadcrumbResponse.ProtoReflect.Descriptor instead.
+func (*GetFolderBreadcrumbResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *GetFolderBreadcrumbResponse) GetItems() []*FolderBreadcrumbItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// SaveDocumentHistoryRequest mirrors saveDocumentHistoryInputSchema in
+// apps/server/src/routers/lambda/_schema/documentHistory.ts.
+type SaveDocumentHistoryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Document id. Never carries user/workspace identity.
+	DocumentId string `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	// Serialized Lexical editor JSON; UTF-16 length is capped at 50,000,000
+	// code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+	EditorData string `protobuf:"bytes,2,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
+	// Edit-session id proving the client still holds the workspace page lease.
+	// Accepted for baseline input parity; edit locks are not wired yet.
+	LockOwnerId *string `protobuf:"bytes,3,opt,name=lock_owner_id,json=lockOwnerId,proto3,oneof" json:"lock_owner_id,omitempty"`
+	// Required. Must be a known save source other than UNSPECIFIED.
+	SaveSource    DocumentHistorySaveSource `protobuf:"varint,4,opt,name=save_source,json=saveSource,proto3,enum=lobehub.v1.knowledge.DocumentHistorySaveSource" json:"save_source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDocumentHistoryRequest) Reset() {
+	*x = SaveDocumentHistoryRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDocumentHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDocumentHistoryRequest) ProtoMessage() {}
+
+func (x *SaveDocumentHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDocumentHistoryRequest.ProtoReflect.Descriptor instead.
+func (*SaveDocumentHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *SaveDocumentHistoryRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *SaveDocumentHistoryRequest) GetEditorData() string {
+	if x != nil {
+		return x.EditorData
+	}
+	return ""
+}
+
+func (x *SaveDocumentHistoryRequest) GetLockOwnerId() string {
+	if x != nil && x.LockOwnerId != nil {
+		return *x.LockOwnerId
+	}
+	return ""
+}
+
+func (x *SaveDocumentHistoryRequest) GetSaveSource() DocumentHistorySaveSource {
+	if x != nil {
+		return x.SaveSource
+	}
+	return DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED
+}
+
+type SaveDocumentHistoryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Generated history row id (or the coalesced autosave row id).
+	HistoryId     string                 `protobuf:"bytes,1,opt,name=history_id,json=historyId,proto3" json:"history_id,omitempty"`
+	SavedAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDocumentHistoryResponse) Reset() {
+	*x = SaveDocumentHistoryResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDocumentHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDocumentHistoryResponse) ProtoMessage() {}
+
+func (x *SaveDocumentHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDocumentHistoryResponse.ProtoReflect.Descriptor instead.
+func (*SaveDocumentHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *SaveDocumentHistoryResponse) GetHistoryId() string {
+	if x != nil {
+		return x.HistoryId
+	}
+	return ""
+}
+
+func (x *SaveDocumentHistoryResponse) GetSavedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SavedAt
+	}
+	return nil
+}
+
+// SnapshotPageVersionRequest mirrors the baseline snapshotPageVersion input.
+type SnapshotPageVersionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Document id. Never carries user/workspace identity.
+	DocumentId string `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	// Only MANUAL is accepted, matching the baseline z.enum(['manual']).
+	SaveSource    DocumentHistorySaveSource `protobuf:"varint,2,opt,name=save_source,json=saveSource,proto3,enum=lobehub.v1.knowledge.DocumentHistorySaveSource" json:"save_source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotPageVersionRequest) Reset() {
+	*x = SnapshotPageVersionRequest{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotPageVersionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotPageVersionRequest) ProtoMessage() {}
+
+func (x *SnapshotPageVersionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotPageVersionRequest.ProtoReflect.Descriptor instead.
+func (*SnapshotPageVersionRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SnapshotPageVersionRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *SnapshotPageVersionRequest) GetSaveSource() DocumentHistorySaveSource {
+	if x != nil {
+		return x.SaveSource
+	}
+	return DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_UNSPECIFIED
+}
+
+type SnapshotPageVersionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True only when a live collaboration room was persisted as a version.
+	Recorded      bool `protobuf:"varint,1,opt,name=recorded,proto3" json:"recorded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotPageVersionResponse) Reset() {
+	*x = SnapshotPageVersionResponse{}
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotPageVersionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotPageVersionResponse) ProtoMessage() {}
+
+func (x *SnapshotPageVersionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_knowledge_knowledge_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotPageVersionResponse.ProtoReflect.Descriptor instead.
+func (*SnapshotPageVersionResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SnapshotPageVersionResponse) GetRecorded() bool {
+	if x != nil {
+		return x.Recorded
+	}
+	return false
+}
+
 var File_lobehub_v1_knowledge_knowledge_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
@@ -3252,7 +3897,56 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\x16DeleteDocumentsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"3\n" +
 	"\x17DeleteDocumentsResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\x03R\adeleted*\x91\x01\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\xa2\x03\n" +
+	"\x15QueryDocumentsRequest\x12I\n" +
+	"\acreator\x18\x01 \x01(\x0e2*.lobehub.v1.knowledge.DocumentQueryCreatorH\x00R\acreator\x88\x01\x01\x12\x1d\n" +
+	"\acurrent\x18\x02 \x01(\x05H\x01R\acurrent\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"file_types\x18\x03 \x03(\tR\tfileTypes\x12 \n" +
+	"\tpage_size\x18\x04 \x01(\x05H\x02R\bpageSize\x88\x01\x01\x12G\n" +
+	"\asort_by\x18\x05 \x01(\x0e2).lobehub.v1.knowledge.DocumentQuerySortByH\x03R\x06sortBy\x88\x01\x01\x12!\n" +
+	"\fsource_types\x18\x06 \x03(\tR\vsourceTypes\x12,\n" +
+	"\x0fstandalone_only\x18\a \x01(\bH\x04R\x0estandaloneOnly\x88\x01\x01B\n" +
+	"\n" +
+	"\b_creatorB\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_sizeB\n" +
+	"\n" +
+	"\b_sort_byB\x12\n" +
+	"\x10_standalone_only\"d\n" +
+	"\x16QueryDocumentsResponse\x124\n" +
+	"\x05items\x18\x01 \x03(\v2\x1e.lobehub.v1.knowledge.DocumentR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"0\n" +
+	"\x1aGetFolderBreadcrumbRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\"N\n" +
+	"\x14FolderBreadcrumbItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\"_\n" +
+	"\x1bGetFolderBreadcrumbResponse\x12@\n" +
+	"\x05items\x18\x01 \x03(\v2*.lobehub.v1.knowledge.FolderBreadcrumbItemR\x05items\"\xeb\x01\n" +
+	"\x1aSaveDocumentHistoryRequest\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\x12\x1f\n" +
+	"\veditor_data\x18\x02 \x01(\tR\n" +
+	"editorData\x12'\n" +
+	"\rlock_owner_id\x18\x03 \x01(\tH\x00R\vlockOwnerId\x88\x01\x01\x12P\n" +
+	"\vsave_source\x18\x04 \x01(\x0e2/.lobehub.v1.knowledge.DocumentHistorySaveSourceR\n" +
+	"saveSourceB\x10\n" +
+	"\x0e_lock_owner_id\"s\n" +
+	"\x1bSaveDocumentHistoryResponse\x12\x1d\n" +
+	"\n" +
+	"history_id\x18\x01 \x01(\tR\thistoryId\x125\n" +
+	"\bsaved_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\"\x8f\x01\n" +
+	"\x1aSnapshotPageVersionRequest\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\x12P\n" +
+	"\vsave_source\x18\x02 \x01(\x0e2/.lobehub.v1.knowledge.DocumentHistorySaveSourceR\n" +
+	"saveSource\"9\n" +
+	"\x1bSnapshotPageVersionResponse\x12\x1a\n" +
+	"\brecorded\x18\x01 \x01(\bR\brecorded*\x91\x01\n" +
 	"\x17KnowledgeBaseVisibility\x12)\n" +
 	"%KNOWLEDGE_BASE_VISIBILITY_UNSPECIFIED\x10\x00\x12%\n" +
 	"!KNOWLEDGE_BASE_VISIBILITY_PRIVATE\x10\x01\x12$\n" +
@@ -3267,7 +3961,16 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"#DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL\x10\x02\x12(\n" +
 	"$DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE\x10\x03\x12'\n" +
 	"#DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM\x10\x04\x12)\n" +
-	"%DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL\x10\x052\xbe\x10\n" +
+	"%DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL\x10\x05*\x82\x01\n" +
+	"\x14DocumentQueryCreator\x12&\n" +
+	"\"DOCUMENT_QUERY_CREATOR_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bDOCUMENT_QUERY_CREATOR_SELF\x10\x01\x12!\n" +
+	"\x1dDOCUMENT_QUERY_CREATOR_OTHERS\x10\x02*\xad\x01\n" +
+	"\x13DocumentQuerySortBy\x12&\n" +
+	"\"DOCUMENT_QUERY_SORT_BY_UNSPECIFIED\x10\x00\x12%\n" +
+	"!DOCUMENT_QUERY_SORT_BY_UPDATED_AT\x10\x01\x12%\n" +
+	"!DOCUMENT_QUERY_SORT_BY_CREATED_AT\x10\x02\x12 \n" +
+	"\x1cDOCUMENT_QUERY_SORT_BY_TITLE\x10\x032\x9f\x14\n" +
 	"\x10KnowledgeService\x12z\n" +
 	"\x13CreateKnowledgeBase\x120.lobehub.v1.knowledge.CreateKnowledgeBaseRequest\x1a1.lobehub.v1.knowledge.CreateKnowledgeBaseResponse\x12q\n" +
 	"\x10GetKnowledgeBase\x12-.lobehub.v1.knowledge.GetKnowledgeBaseRequest\x1a..lobehub.v1.knowledge.GetKnowledgeBaseResponse\x12w\n" +
@@ -3281,6 +3984,10 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\x13ListDocumentHistory\x120.lobehub.v1.knowledge.ListDocumentHistoryRequest\x1a1.lobehub.v1.knowledge.ListDocumentHistoryResponse\x12\x83\x01\n" +
 	"\x16GetDocumentHistoryItem\x123.lobehub.v1.knowledge.GetDocumentHistoryItemRequest\x1a4.lobehub.v1.knowledge.GetDocumentHistoryItemResponse\x12\x92\x01\n" +
 	"\x1bCompareDocumentHistoryItems\x128.lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest\x1a9.lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse\x12k\n" +
+	"\x0eQueryDocuments\x12+.lobehub.v1.knowledge.QueryDocumentsRequest\x1a,.lobehub.v1.knowledge.QueryDocumentsResponse\x12z\n" +
+	"\x13GetFolderBreadcrumb\x120.lobehub.v1.knowledge.GetFolderBreadcrumbRequest\x1a1.lobehub.v1.knowledge.GetFolderBreadcrumbResponse\x12z\n" +
+	"\x13SaveDocumentHistory\x120.lobehub.v1.knowledge.SaveDocumentHistoryRequest\x1a1.lobehub.v1.knowledge.SaveDocumentHistoryResponse\x12z\n" +
+	"\x13SnapshotPageVersion\x120.lobehub.v1.knowledge.SnapshotPageVersionRequest\x1a1.lobehub.v1.knowledge.SnapshotPageVersionResponse\x12k\n" +
 	"\x0eCreateDocument\x12+.lobehub.v1.knowledge.CreateDocumentRequest\x1a,.lobehub.v1.knowledge.CreateDocumentResponse\x12n\n" +
 	"\x0fCreateDocuments\x12,.lobehub.v1.knowledge.CreateDocumentsRequest\x1a-.lobehub.v1.knowledge.CreateDocumentsResponse\x12k\n" +
 	"\x0eUpdateDocument\x12+.lobehub.v1.knowledge.UpdateDocumentRequest\x1a,.lobehub.v1.knowledge.UpdateDocumentResponse\x12k\n" +
@@ -3299,142 +4006,168 @@ func file_lobehub_v1_knowledge_knowledge_proto_rawDescGZIP() []byte {
 	return file_lobehub_v1_knowledge_knowledge_proto_rawDescData
 }
 
-var file_lobehub_v1_knowledge_knowledge_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_lobehub_v1_knowledge_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_lobehub_v1_knowledge_knowledge_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_lobehub_v1_knowledge_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_lobehub_v1_knowledge_knowledge_proto_goTypes = []any{
 	(KnowledgeBaseVisibility)(0),                 // 0: lobehub.v1.knowledge.KnowledgeBaseVisibility
 	(DocumentVisibility)(0),                      // 1: lobehub.v1.knowledge.DocumentVisibility
 	(DocumentHistorySaveSource)(0),               // 2: lobehub.v1.knowledge.DocumentHistorySaveSource
-	(*CreateKnowledgeBaseRequest)(nil),           // 3: lobehub.v1.knowledge.CreateKnowledgeBaseRequest
-	(*CreateKnowledgeBaseResponse)(nil),          // 4: lobehub.v1.knowledge.CreateKnowledgeBaseResponse
-	(*GetKnowledgeBaseRequest)(nil),              // 5: lobehub.v1.knowledge.GetKnowledgeBaseRequest
-	(*GetKnowledgeBaseResponse)(nil),             // 6: lobehub.v1.knowledge.GetKnowledgeBaseResponse
-	(*ListKnowledgeBasesRequest)(nil),            // 7: lobehub.v1.knowledge.ListKnowledgeBasesRequest
-	(*ListKnowledgeBasesResponse)(nil),           // 8: lobehub.v1.knowledge.ListKnowledgeBasesResponse
-	(*UpdateKnowledgeBaseValue)(nil),             // 9: lobehub.v1.knowledge.UpdateKnowledgeBaseValue
-	(*UpdateKnowledgeBaseRequest)(nil),           // 10: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
-	(*UpdateKnowledgeBaseResponse)(nil),          // 11: lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
-	(*DeleteKnowledgeBaseRequest)(nil),           // 12: lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
-	(*DeleteKnowledgeBaseResponse)(nil),          // 13: lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
-	(*DeleteAllKnowledgeBasesRequest)(nil),       // 14: lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
-	(*DeleteAllKnowledgeBasesResponse)(nil),      // 15: lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
-	(*AddFilesToKnowledgeBaseRequest)(nil),       // 16: lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
-	(*AddFilesToKnowledgeBaseResponse)(nil),      // 17: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
-	(*RemoveFilesFromKnowledgeBaseRequest)(nil),  // 18: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
-	(*RemoveFilesFromKnowledgeBaseResponse)(nil), // 19: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
-	(*KnowledgeBase)(nil),                        // 20: lobehub.v1.knowledge.KnowledgeBase
-	(*KnowledgeBaseFile)(nil),                    // 21: lobehub.v1.knowledge.KnowledgeBaseFile
-	(*Document)(nil),                             // 22: lobehub.v1.knowledge.Document
-	(*GetDocumentRequest)(nil),                   // 23: lobehub.v1.knowledge.GetDocumentRequest
-	(*GetDocumentResponse)(nil),                  // 24: lobehub.v1.knowledge.GetDocumentResponse
-	(*ListDocumentHistoryRequest)(nil),           // 25: lobehub.v1.knowledge.ListDocumentHistoryRequest
-	(*DocumentHistoryListItem)(nil),              // 26: lobehub.v1.knowledge.DocumentHistoryListItem
-	(*ListDocumentHistoryResponse)(nil),          // 27: lobehub.v1.knowledge.ListDocumentHistoryResponse
-	(*DocumentHistoryItem)(nil),                  // 28: lobehub.v1.knowledge.DocumentHistoryItem
-	(*GetDocumentHistoryItemRequest)(nil),        // 29: lobehub.v1.knowledge.GetDocumentHistoryItemRequest
-	(*GetDocumentHistoryItemResponse)(nil),       // 30: lobehub.v1.knowledge.GetDocumentHistoryItemResponse
-	(*CompareDocumentHistoryItemsRequest)(nil),   // 31: lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
-	(*CompareDocumentHistoryItemsResponse)(nil),  // 32: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
-	(*CreateDocumentRequest)(nil),                // 33: lobehub.v1.knowledge.CreateDocumentRequest
-	(*CreateDocumentResponse)(nil),               // 34: lobehub.v1.knowledge.CreateDocumentResponse
-	(*CreateDocumentInput)(nil),                  // 35: lobehub.v1.knowledge.CreateDocumentInput
-	(*CreateDocumentsRequest)(nil),               // 36: lobehub.v1.knowledge.CreateDocumentsRequest
-	(*CreateDocumentsResponse)(nil),              // 37: lobehub.v1.knowledge.CreateDocumentsResponse
-	(*UpdateDocumentRequest)(nil),                // 38: lobehub.v1.knowledge.UpdateDocumentRequest
-	(*UpdateDocumentResponse)(nil),               // 39: lobehub.v1.knowledge.UpdateDocumentResponse
-	(*DeleteDocumentRequest)(nil),                // 40: lobehub.v1.knowledge.DeleteDocumentRequest
-	(*DeleteDocumentResponse)(nil),               // 41: lobehub.v1.knowledge.DeleteDocumentResponse
-	(*DeleteDocumentsRequest)(nil),               // 42: lobehub.v1.knowledge.DeleteDocumentsRequest
-	(*DeleteDocumentsResponse)(nil),              // 43: lobehub.v1.knowledge.DeleteDocumentsResponse
-	(*structpb.Struct)(nil),                      // 44: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                // 45: google.protobuf.Timestamp
-	(*structpb.ListValue)(nil),                   // 46: google.protobuf.ListValue
+	(DocumentQueryCreator)(0),                    // 3: lobehub.v1.knowledge.DocumentQueryCreator
+	(DocumentQuerySortBy)(0),                     // 4: lobehub.v1.knowledge.DocumentQuerySortBy
+	(*CreateKnowledgeBaseRequest)(nil),           // 5: lobehub.v1.knowledge.CreateKnowledgeBaseRequest
+	(*CreateKnowledgeBaseResponse)(nil),          // 6: lobehub.v1.knowledge.CreateKnowledgeBaseResponse
+	(*GetKnowledgeBaseRequest)(nil),              // 7: lobehub.v1.knowledge.GetKnowledgeBaseRequest
+	(*GetKnowledgeBaseResponse)(nil),             // 8: lobehub.v1.knowledge.GetKnowledgeBaseResponse
+	(*ListKnowledgeBasesRequest)(nil),            // 9: lobehub.v1.knowledge.ListKnowledgeBasesRequest
+	(*ListKnowledgeBasesResponse)(nil),           // 10: lobehub.v1.knowledge.ListKnowledgeBasesResponse
+	(*UpdateKnowledgeBaseValue)(nil),             // 11: lobehub.v1.knowledge.UpdateKnowledgeBaseValue
+	(*UpdateKnowledgeBaseRequest)(nil),           // 12: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
+	(*UpdateKnowledgeBaseResponse)(nil),          // 13: lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
+	(*DeleteKnowledgeBaseRequest)(nil),           // 14: lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
+	(*DeleteKnowledgeBaseResponse)(nil),          // 15: lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
+	(*DeleteAllKnowledgeBasesRequest)(nil),       // 16: lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
+	(*DeleteAllKnowledgeBasesResponse)(nil),      // 17: lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
+	(*AddFilesToKnowledgeBaseRequest)(nil),       // 18: lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
+	(*AddFilesToKnowledgeBaseResponse)(nil),      // 19: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
+	(*RemoveFilesFromKnowledgeBaseRequest)(nil),  // 20: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
+	(*RemoveFilesFromKnowledgeBaseResponse)(nil), // 21: lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
+	(*KnowledgeBase)(nil),                        // 22: lobehub.v1.knowledge.KnowledgeBase
+	(*KnowledgeBaseFile)(nil),                    // 23: lobehub.v1.knowledge.KnowledgeBaseFile
+	(*Document)(nil),                             // 24: lobehub.v1.knowledge.Document
+	(*GetDocumentRequest)(nil),                   // 25: lobehub.v1.knowledge.GetDocumentRequest
+	(*GetDocumentResponse)(nil),                  // 26: lobehub.v1.knowledge.GetDocumentResponse
+	(*ListDocumentHistoryRequest)(nil),           // 27: lobehub.v1.knowledge.ListDocumentHistoryRequest
+	(*DocumentHistoryListItem)(nil),              // 28: lobehub.v1.knowledge.DocumentHistoryListItem
+	(*ListDocumentHistoryResponse)(nil),          // 29: lobehub.v1.knowledge.ListDocumentHistoryResponse
+	(*DocumentHistoryItem)(nil),                  // 30: lobehub.v1.knowledge.DocumentHistoryItem
+	(*GetDocumentHistoryItemRequest)(nil),        // 31: lobehub.v1.knowledge.GetDocumentHistoryItemRequest
+	(*GetDocumentHistoryItemResponse)(nil),       // 32: lobehub.v1.knowledge.GetDocumentHistoryItemResponse
+	(*CompareDocumentHistoryItemsRequest)(nil),   // 33: lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
+	(*CompareDocumentHistoryItemsResponse)(nil),  // 34: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
+	(*CreateDocumentRequest)(nil),                // 35: lobehub.v1.knowledge.CreateDocumentRequest
+	(*CreateDocumentResponse)(nil),               // 36: lobehub.v1.knowledge.CreateDocumentResponse
+	(*CreateDocumentInput)(nil),                  // 37: lobehub.v1.knowledge.CreateDocumentInput
+	(*CreateDocumentsRequest)(nil),               // 38: lobehub.v1.knowledge.CreateDocumentsRequest
+	(*CreateDocumentsResponse)(nil),              // 39: lobehub.v1.knowledge.CreateDocumentsResponse
+	(*UpdateDocumentRequest)(nil),                // 40: lobehub.v1.knowledge.UpdateDocumentRequest
+	(*UpdateDocumentResponse)(nil),               // 41: lobehub.v1.knowledge.UpdateDocumentResponse
+	(*DeleteDocumentRequest)(nil),                // 42: lobehub.v1.knowledge.DeleteDocumentRequest
+	(*DeleteDocumentResponse)(nil),               // 43: lobehub.v1.knowledge.DeleteDocumentResponse
+	(*DeleteDocumentsRequest)(nil),               // 44: lobehub.v1.knowledge.DeleteDocumentsRequest
+	(*DeleteDocumentsResponse)(nil),              // 45: lobehub.v1.knowledge.DeleteDocumentsResponse
+	(*QueryDocumentsRequest)(nil),                // 46: lobehub.v1.knowledge.QueryDocumentsRequest
+	(*QueryDocumentsResponse)(nil),               // 47: lobehub.v1.knowledge.QueryDocumentsResponse
+	(*GetFolderBreadcrumbRequest)(nil),           // 48: lobehub.v1.knowledge.GetFolderBreadcrumbRequest
+	(*FolderBreadcrumbItem)(nil),                 // 49: lobehub.v1.knowledge.FolderBreadcrumbItem
+	(*GetFolderBreadcrumbResponse)(nil),          // 50: lobehub.v1.knowledge.GetFolderBreadcrumbResponse
+	(*SaveDocumentHistoryRequest)(nil),           // 51: lobehub.v1.knowledge.SaveDocumentHistoryRequest
+	(*SaveDocumentHistoryResponse)(nil),          // 52: lobehub.v1.knowledge.SaveDocumentHistoryResponse
+	(*SnapshotPageVersionRequest)(nil),           // 53: lobehub.v1.knowledge.SnapshotPageVersionRequest
+	(*SnapshotPageVersionResponse)(nil),          // 54: lobehub.v1.knowledge.SnapshotPageVersionResponse
+	(*structpb.Struct)(nil),                      // 55: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                // 56: google.protobuf.Timestamp
+	(*structpb.ListValue)(nil),                   // 57: google.protobuf.ListValue
 }
 var file_lobehub_v1_knowledge_knowledge_proto_depIdxs = []int32{
 	0,  // 0: lobehub.v1.knowledge.CreateKnowledgeBaseRequest.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
-	20, // 1: lobehub.v1.knowledge.GetKnowledgeBaseResponse.knowledge_base:type_name -> lobehub.v1.knowledge.KnowledgeBase
+	22, // 1: lobehub.v1.knowledge.GetKnowledgeBaseResponse.knowledge_base:type_name -> lobehub.v1.knowledge.KnowledgeBase
 	0,  // 2: lobehub.v1.knowledge.ListKnowledgeBasesRequest.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
-	20, // 3: lobehub.v1.knowledge.ListKnowledgeBasesResponse.knowledge_bases:type_name -> lobehub.v1.knowledge.KnowledgeBase
-	9,  // 4: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest.value:type_name -> lobehub.v1.knowledge.UpdateKnowledgeBaseValue
-	21, // 5: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse.files:type_name -> lobehub.v1.knowledge.KnowledgeBaseFile
-	44, // 6: lobehub.v1.knowledge.KnowledgeBase.settings:type_name -> google.protobuf.Struct
+	22, // 3: lobehub.v1.knowledge.ListKnowledgeBasesResponse.knowledge_bases:type_name -> lobehub.v1.knowledge.KnowledgeBase
+	11, // 4: lobehub.v1.knowledge.UpdateKnowledgeBaseRequest.value:type_name -> lobehub.v1.knowledge.UpdateKnowledgeBaseValue
+	23, // 5: lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse.files:type_name -> lobehub.v1.knowledge.KnowledgeBaseFile
+	55, // 6: lobehub.v1.knowledge.KnowledgeBase.settings:type_name -> google.protobuf.Struct
 	0,  // 7: lobehub.v1.knowledge.KnowledgeBase.visibility:type_name -> lobehub.v1.knowledge.KnowledgeBaseVisibility
-	45, // 8: lobehub.v1.knowledge.KnowledgeBase.deleted_at:type_name -> google.protobuf.Timestamp
-	45, // 9: lobehub.v1.knowledge.KnowledgeBase.accessed_at:type_name -> google.protobuf.Timestamp
-	45, // 10: lobehub.v1.knowledge.KnowledgeBase.created_at:type_name -> google.protobuf.Timestamp
-	45, // 11: lobehub.v1.knowledge.KnowledgeBase.updated_at:type_name -> google.protobuf.Timestamp
-	45, // 12: lobehub.v1.knowledge.KnowledgeBaseFile.created_at:type_name -> google.protobuf.Timestamp
+	56, // 8: lobehub.v1.knowledge.KnowledgeBase.deleted_at:type_name -> google.protobuf.Timestamp
+	56, // 9: lobehub.v1.knowledge.KnowledgeBase.accessed_at:type_name -> google.protobuf.Timestamp
+	56, // 10: lobehub.v1.knowledge.KnowledgeBase.created_at:type_name -> google.protobuf.Timestamp
+	56, // 11: lobehub.v1.knowledge.KnowledgeBase.updated_at:type_name -> google.protobuf.Timestamp
+	56, // 12: lobehub.v1.knowledge.KnowledgeBaseFile.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 13: lobehub.v1.knowledge.Document.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
-	44, // 14: lobehub.v1.knowledge.Document.metadata:type_name -> google.protobuf.Struct
-	44, // 15: lobehub.v1.knowledge.Document.editor_data:type_name -> google.protobuf.Struct
-	46, // 16: lobehub.v1.knowledge.Document.pages:type_name -> google.protobuf.ListValue
-	45, // 17: lobehub.v1.knowledge.Document.deleted_at:type_name -> google.protobuf.Timestamp
-	45, // 18: lobehub.v1.knowledge.Document.accessed_at:type_name -> google.protobuf.Timestamp
-	45, // 19: lobehub.v1.knowledge.Document.created_at:type_name -> google.protobuf.Timestamp
-	45, // 20: lobehub.v1.knowledge.Document.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 21: lobehub.v1.knowledge.GetDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
-	45, // 22: lobehub.v1.knowledge.ListDocumentHistoryRequest.before_saved_at:type_name -> google.protobuf.Timestamp
+	55, // 14: lobehub.v1.knowledge.Document.metadata:type_name -> google.protobuf.Struct
+	55, // 15: lobehub.v1.knowledge.Document.editor_data:type_name -> google.protobuf.Struct
+	57, // 16: lobehub.v1.knowledge.Document.pages:type_name -> google.protobuf.ListValue
+	56, // 17: lobehub.v1.knowledge.Document.deleted_at:type_name -> google.protobuf.Timestamp
+	56, // 18: lobehub.v1.knowledge.Document.accessed_at:type_name -> google.protobuf.Timestamp
+	56, // 19: lobehub.v1.knowledge.Document.created_at:type_name -> google.protobuf.Timestamp
+	56, // 20: lobehub.v1.knowledge.Document.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 21: lobehub.v1.knowledge.GetDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
+	56, // 22: lobehub.v1.knowledge.ListDocumentHistoryRequest.before_saved_at:type_name -> google.protobuf.Timestamp
 	2,  // 23: lobehub.v1.knowledge.DocumentHistoryListItem.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
-	45, // 24: lobehub.v1.knowledge.DocumentHistoryListItem.saved_at:type_name -> google.protobuf.Timestamp
-	26, // 25: lobehub.v1.knowledge.ListDocumentHistoryResponse.items:type_name -> lobehub.v1.knowledge.DocumentHistoryListItem
-	45, // 26: lobehub.v1.knowledge.ListDocumentHistoryResponse.next_before_saved_at:type_name -> google.protobuf.Timestamp
-	44, // 27: lobehub.v1.knowledge.DocumentHistoryItem.editor_data:type_name -> google.protobuf.Struct
+	56, // 24: lobehub.v1.knowledge.DocumentHistoryListItem.saved_at:type_name -> google.protobuf.Timestamp
+	28, // 25: lobehub.v1.knowledge.ListDocumentHistoryResponse.items:type_name -> lobehub.v1.knowledge.DocumentHistoryListItem
+	56, // 26: lobehub.v1.knowledge.ListDocumentHistoryResponse.next_before_saved_at:type_name -> google.protobuf.Timestamp
+	55, // 27: lobehub.v1.knowledge.DocumentHistoryItem.editor_data:type_name -> google.protobuf.Struct
 	2,  // 28: lobehub.v1.knowledge.DocumentHistoryItem.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
-	45, // 29: lobehub.v1.knowledge.DocumentHistoryItem.saved_at:type_name -> google.protobuf.Timestamp
-	28, // 30: lobehub.v1.knowledge.GetDocumentHistoryItemResponse.item:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
-	28, // 31: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.from:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
-	28, // 32: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.to:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
-	44, // 33: lobehub.v1.knowledge.CreateDocumentRequest.metadata:type_name -> google.protobuf.Struct
+	56, // 29: lobehub.v1.knowledge.DocumentHistoryItem.saved_at:type_name -> google.protobuf.Timestamp
+	30, // 30: lobehub.v1.knowledge.GetDocumentHistoryItemResponse.item:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
+	30, // 31: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.from:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
+	30, // 32: lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse.to:type_name -> lobehub.v1.knowledge.DocumentHistoryItem
+	55, // 33: lobehub.v1.knowledge.CreateDocumentRequest.metadata:type_name -> google.protobuf.Struct
 	1,  // 34: lobehub.v1.knowledge.CreateDocumentRequest.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
-	22, // 35: lobehub.v1.knowledge.CreateDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
-	44, // 36: lobehub.v1.knowledge.CreateDocumentInput.metadata:type_name -> google.protobuf.Struct
+	24, // 35: lobehub.v1.knowledge.CreateDocumentResponse.document:type_name -> lobehub.v1.knowledge.Document
+	55, // 36: lobehub.v1.knowledge.CreateDocumentInput.metadata:type_name -> google.protobuf.Struct
 	1,  // 37: lobehub.v1.knowledge.CreateDocumentInput.visibility:type_name -> lobehub.v1.knowledge.DocumentVisibility
-	35, // 38: lobehub.v1.knowledge.CreateDocumentsRequest.documents:type_name -> lobehub.v1.knowledge.CreateDocumentInput
-	22, // 39: lobehub.v1.knowledge.CreateDocumentsResponse.documents:type_name -> lobehub.v1.knowledge.Document
-	45, // 40: lobehub.v1.knowledge.UpdateDocumentRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
-	44, // 41: lobehub.v1.knowledge.UpdateDocumentRequest.metadata:type_name -> google.protobuf.Struct
+	37, // 38: lobehub.v1.knowledge.CreateDocumentsRequest.documents:type_name -> lobehub.v1.knowledge.CreateDocumentInput
+	24, // 39: lobehub.v1.knowledge.CreateDocumentsResponse.documents:type_name -> lobehub.v1.knowledge.Document
+	56, // 40: lobehub.v1.knowledge.UpdateDocumentRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	55, // 41: lobehub.v1.knowledge.UpdateDocumentRequest.metadata:type_name -> google.protobuf.Struct
 	2,  // 42: lobehub.v1.knowledge.UpdateDocumentRequest.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
-	45, // 43: lobehub.v1.knowledge.UpdateDocumentResponse.saved_at:type_name -> google.protobuf.Timestamp
-	45, // 44: lobehub.v1.knowledge.UpdateDocumentResponse.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 45: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:input_type -> lobehub.v1.knowledge.CreateKnowledgeBaseRequest
-	5,  // 46: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:input_type -> lobehub.v1.knowledge.GetKnowledgeBaseRequest
-	7,  // 47: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:input_type -> lobehub.v1.knowledge.ListKnowledgeBasesRequest
-	10, // 48: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:input_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
-	12, // 49: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:input_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
-	14, // 50: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:input_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
-	16, // 51: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:input_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
-	18, // 52: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:input_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
-	23, // 53: lobehub.v1.knowledge.KnowledgeService.GetDocument:input_type -> lobehub.v1.knowledge.GetDocumentRequest
-	25, // 54: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:input_type -> lobehub.v1.knowledge.ListDocumentHistoryRequest
-	29, // 55: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:input_type -> lobehub.v1.knowledge.GetDocumentHistoryItemRequest
-	31, // 56: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:input_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
-	33, // 57: lobehub.v1.knowledge.KnowledgeService.CreateDocument:input_type -> lobehub.v1.knowledge.CreateDocumentRequest
-	36, // 58: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:input_type -> lobehub.v1.knowledge.CreateDocumentsRequest
-	38, // 59: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:input_type -> lobehub.v1.knowledge.UpdateDocumentRequest
-	40, // 60: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:input_type -> lobehub.v1.knowledge.DeleteDocumentRequest
-	42, // 61: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:input_type -> lobehub.v1.knowledge.DeleteDocumentsRequest
-	4,  // 62: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:output_type -> lobehub.v1.knowledge.CreateKnowledgeBaseResponse
-	6,  // 63: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:output_type -> lobehub.v1.knowledge.GetKnowledgeBaseResponse
-	8,  // 64: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:output_type -> lobehub.v1.knowledge.ListKnowledgeBasesResponse
-	11, // 65: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:output_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
-	13, // 66: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:output_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
-	15, // 67: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:output_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
-	17, // 68: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:output_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
-	19, // 69: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:output_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
-	24, // 70: lobehub.v1.knowledge.KnowledgeService.GetDocument:output_type -> lobehub.v1.knowledge.GetDocumentResponse
-	27, // 71: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:output_type -> lobehub.v1.knowledge.ListDocumentHistoryResponse
-	30, // 72: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:output_type -> lobehub.v1.knowledge.GetDocumentHistoryItemResponse
-	32, // 73: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:output_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
-	34, // 74: lobehub.v1.knowledge.KnowledgeService.CreateDocument:output_type -> lobehub.v1.knowledge.CreateDocumentResponse
-	37, // 75: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:output_type -> lobehub.v1.knowledge.CreateDocumentsResponse
-	39, // 76: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:output_type -> lobehub.v1.knowledge.UpdateDocumentResponse
-	41, // 77: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:output_type -> lobehub.v1.knowledge.DeleteDocumentResponse
-	43, // 78: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:output_type -> lobehub.v1.knowledge.DeleteDocumentsResponse
-	62, // [62:79] is the sub-list for method output_type
-	45, // [45:62] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	56, // 43: lobehub.v1.knowledge.UpdateDocumentResponse.saved_at:type_name -> google.protobuf.Timestamp
+	56, // 44: lobehub.v1.knowledge.UpdateDocumentResponse.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 45: lobehub.v1.knowledge.QueryDocumentsRequest.creator:type_name -> lobehub.v1.knowledge.DocumentQueryCreator
+	4,  // 46: lobehub.v1.knowledge.QueryDocumentsRequest.sort_by:type_name -> lobehub.v1.knowledge.DocumentQuerySortBy
+	24, // 47: lobehub.v1.knowledge.QueryDocumentsResponse.items:type_name -> lobehub.v1.knowledge.Document
+	49, // 48: lobehub.v1.knowledge.GetFolderBreadcrumbResponse.items:type_name -> lobehub.v1.knowledge.FolderBreadcrumbItem
+	2,  // 49: lobehub.v1.knowledge.SaveDocumentHistoryRequest.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
+	56, // 50: lobehub.v1.knowledge.SaveDocumentHistoryResponse.saved_at:type_name -> google.protobuf.Timestamp
+	2,  // 51: lobehub.v1.knowledge.SnapshotPageVersionRequest.save_source:type_name -> lobehub.v1.knowledge.DocumentHistorySaveSource
+	5,  // 52: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:input_type -> lobehub.v1.knowledge.CreateKnowledgeBaseRequest
+	7,  // 53: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:input_type -> lobehub.v1.knowledge.GetKnowledgeBaseRequest
+	9,  // 54: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:input_type -> lobehub.v1.knowledge.ListKnowledgeBasesRequest
+	12, // 55: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:input_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseRequest
+	14, // 56: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:input_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseRequest
+	16, // 57: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:input_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesRequest
+	18, // 58: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:input_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseRequest
+	20, // 59: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:input_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseRequest
+	25, // 60: lobehub.v1.knowledge.KnowledgeService.GetDocument:input_type -> lobehub.v1.knowledge.GetDocumentRequest
+	27, // 61: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:input_type -> lobehub.v1.knowledge.ListDocumentHistoryRequest
+	31, // 62: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:input_type -> lobehub.v1.knowledge.GetDocumentHistoryItemRequest
+	33, // 63: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:input_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsRequest
+	46, // 64: lobehub.v1.knowledge.KnowledgeService.QueryDocuments:input_type -> lobehub.v1.knowledge.QueryDocumentsRequest
+	48, // 65: lobehub.v1.knowledge.KnowledgeService.GetFolderBreadcrumb:input_type -> lobehub.v1.knowledge.GetFolderBreadcrumbRequest
+	51, // 66: lobehub.v1.knowledge.KnowledgeService.SaveDocumentHistory:input_type -> lobehub.v1.knowledge.SaveDocumentHistoryRequest
+	53, // 67: lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion:input_type -> lobehub.v1.knowledge.SnapshotPageVersionRequest
+	35, // 68: lobehub.v1.knowledge.KnowledgeService.CreateDocument:input_type -> lobehub.v1.knowledge.CreateDocumentRequest
+	38, // 69: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:input_type -> lobehub.v1.knowledge.CreateDocumentsRequest
+	40, // 70: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:input_type -> lobehub.v1.knowledge.UpdateDocumentRequest
+	42, // 71: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:input_type -> lobehub.v1.knowledge.DeleteDocumentRequest
+	44, // 72: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:input_type -> lobehub.v1.knowledge.DeleteDocumentsRequest
+	6,  // 73: lobehub.v1.knowledge.KnowledgeService.CreateKnowledgeBase:output_type -> lobehub.v1.knowledge.CreateKnowledgeBaseResponse
+	8,  // 74: lobehub.v1.knowledge.KnowledgeService.GetKnowledgeBase:output_type -> lobehub.v1.knowledge.GetKnowledgeBaseResponse
+	10, // 75: lobehub.v1.knowledge.KnowledgeService.ListKnowledgeBases:output_type -> lobehub.v1.knowledge.ListKnowledgeBasesResponse
+	13, // 76: lobehub.v1.knowledge.KnowledgeService.UpdateKnowledgeBase:output_type -> lobehub.v1.knowledge.UpdateKnowledgeBaseResponse
+	15, // 77: lobehub.v1.knowledge.KnowledgeService.DeleteKnowledgeBase:output_type -> lobehub.v1.knowledge.DeleteKnowledgeBaseResponse
+	17, // 78: lobehub.v1.knowledge.KnowledgeService.DeleteAllKnowledgeBases:output_type -> lobehub.v1.knowledge.DeleteAllKnowledgeBasesResponse
+	19, // 79: lobehub.v1.knowledge.KnowledgeService.AddFilesToKnowledgeBase:output_type -> lobehub.v1.knowledge.AddFilesToKnowledgeBaseResponse
+	21, // 80: lobehub.v1.knowledge.KnowledgeService.RemoveFilesFromKnowledgeBase:output_type -> lobehub.v1.knowledge.RemoveFilesFromKnowledgeBaseResponse
+	26, // 81: lobehub.v1.knowledge.KnowledgeService.GetDocument:output_type -> lobehub.v1.knowledge.GetDocumentResponse
+	29, // 82: lobehub.v1.knowledge.KnowledgeService.ListDocumentHistory:output_type -> lobehub.v1.knowledge.ListDocumentHistoryResponse
+	32, // 83: lobehub.v1.knowledge.KnowledgeService.GetDocumentHistoryItem:output_type -> lobehub.v1.knowledge.GetDocumentHistoryItemResponse
+	34, // 84: lobehub.v1.knowledge.KnowledgeService.CompareDocumentHistoryItems:output_type -> lobehub.v1.knowledge.CompareDocumentHistoryItemsResponse
+	47, // 85: lobehub.v1.knowledge.KnowledgeService.QueryDocuments:output_type -> lobehub.v1.knowledge.QueryDocumentsResponse
+	50, // 86: lobehub.v1.knowledge.KnowledgeService.GetFolderBreadcrumb:output_type -> lobehub.v1.knowledge.GetFolderBreadcrumbResponse
+	52, // 87: lobehub.v1.knowledge.KnowledgeService.SaveDocumentHistory:output_type -> lobehub.v1.knowledge.SaveDocumentHistoryResponse
+	54, // 88: lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion:output_type -> lobehub.v1.knowledge.SnapshotPageVersionResponse
+	36, // 89: lobehub.v1.knowledge.KnowledgeService.CreateDocument:output_type -> lobehub.v1.knowledge.CreateDocumentResponse
+	39, // 90: lobehub.v1.knowledge.KnowledgeService.CreateDocuments:output_type -> lobehub.v1.knowledge.CreateDocumentsResponse
+	41, // 91: lobehub.v1.knowledge.KnowledgeService.UpdateDocument:output_type -> lobehub.v1.knowledge.UpdateDocumentResponse
+	43, // 92: lobehub.v1.knowledge.KnowledgeService.DeleteDocument:output_type -> lobehub.v1.knowledge.DeleteDocumentResponse
+	45, // 93: lobehub.v1.knowledge.KnowledgeService.DeleteDocuments:output_type -> lobehub.v1.knowledge.DeleteDocumentsResponse
+	73, // [73:94] is the sub-list for method output_type
+	52, // [52:73] is the sub-list for method input_type
+	52, // [52:52] is the sub-list for extension type_name
+	52, // [52:52] is the sub-list for extension extendee
+	0,  // [0:52] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_knowledge_knowledge_proto_init() }
@@ -3455,13 +4188,15 @@ func file_lobehub_v1_knowledge_knowledge_proto_init() {
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[32].OneofWrappers = []any{}
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[35].OneofWrappers = []any{}
 	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[36].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[41].OneofWrappers = []any{}
+	file_lobehub_v1_knowledge_knowledge_proto_msgTypes[46].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_knowledge_knowledge_proto_rawDesc), len(file_lobehub_v1_knowledge_knowledge_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   41,
+			NumEnums:      5,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

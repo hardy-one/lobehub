@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
@@ -23,12 +24,46 @@ type fakeDocumentStore struct {
 	err    error
 	calls  int
 	gotID  string
+
+	queryResult store.QueryDocumentsResult
+	queryErr    error
+	queryCalls  int
+	queryParams store.QueryDocumentsParams
+
+	breadcrumbs     []store.FolderBreadcrumbItem
+	breadcrumbErr   error
+	breadcrumbCalls int
+	gotSlug         string
+
+	canEdit      bool
+	canEditErr   error
+	canEditCalls int
+	canEditDoc   string
+	canEditAddr  app.Actor
 }
 
 func (f *fakeDocumentStore) FindByIDFull(_ context.Context, id string) (*store.DocumentRecord, error) {
 	f.calls++
 	f.gotID = id
 	return f.record, f.err
+}
+
+func (f *fakeDocumentStore) QueryDocuments(
+	_ context.Context,
+	params store.QueryDocumentsParams,
+) (store.QueryDocumentsResult, error) {
+	f.queryCalls++
+	f.queryParams = params
+	return f.queryResult, f.queryErr
+}
+
+func (f *fakeDocumentStore) FolderBreadcrumb(
+	_ context.Context,
+	slugOrID string,
+) ([]store.FolderBreadcrumbItem, error) {
+	f.breadcrumbCalls++
+	f.gotSlug = slugOrID
+	return f.breadcrumbs, f.breadcrumbErr
 }
 
 type fakeDocumentHistoryStore struct {
@@ -53,6 +88,20 @@ type fakeDocumentHistoryStore struct {
 	gotFrom       string
 	gotTo         string
 	compareOpts   []store.DocumentHistoryAccessOptions
+
+	createResult *store.DocumentHistorySaveResult
+	createErr    error
+	createCalls  int
+	createInput  store.CreateDocumentHistoryInput
+}
+
+func (f *fakeDocumentHistoryStore) CreateHistory(
+	_ context.Context,
+	input store.CreateDocumentHistoryInput,
+) (*store.DocumentHistorySaveResult, error) {
+	f.createCalls++
+	f.createInput = input
+	return f.createResult, f.createErr
 }
 
 func (f *fakeDocumentHistoryStore) GetHistory(_ context.Context, documentID string, historyID string, options ...store.DocumentHistoryAccessOptions) (*store.DocumentHistoryItem, error) {
@@ -99,6 +148,12 @@ func newDocumentFakeHandler(doc *fakeDocumentStore, hist *fakeDocumentHistorySto
 			return hist
 		},
 		now: func() time.Time { return fixedDocumentNow },
+		canEditDocumentPage: func(_ context.Context, actor app.Actor, documentID string) (bool, error) {
+			doc.canEditCalls++
+			doc.canEditAddr = actor
+			doc.canEditDoc = documentID
+			return doc.canEdit, doc.canEditErr
+		},
 	}
 	return handler, &docSeen, &histSeen
 }

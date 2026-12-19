@@ -112,6 +112,70 @@ proto3.util.setEnumType(DocumentHistorySaveSource, "lobehub.v1.knowledge.Documen
 ]);
 
 /**
+ * DocumentQueryCreator mirrors the baseline creator option of queryDocuments
+ * ('self' | 'others').
+ *
+ * @generated from enum lobehub.v1.knowledge.DocumentQueryCreator
+ */
+export enum DocumentQueryCreator {
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_CREATOR_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_CREATOR_SELF = 1;
+   */
+  SELF = 1,
+
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_CREATOR_OTHERS = 2;
+   */
+  OTHERS = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(DocumentQueryCreator)
+proto3.util.setEnumType(DocumentQueryCreator, "lobehub.v1.knowledge.DocumentQueryCreator", [
+  { no: 0, name: "DOCUMENT_QUERY_CREATOR_UNSPECIFIED" },
+  { no: 1, name: "DOCUMENT_QUERY_CREATOR_SELF" },
+  { no: 2, name: "DOCUMENT_QUERY_CREATOR_OTHERS" },
+]);
+
+/**
+ * DocumentQuerySortBy mirrors the baseline sortBy option of queryDocuments
+ * ('updatedAt' | 'createdAt' | 'title').
+ *
+ * @generated from enum lobehub.v1.knowledge.DocumentQuerySortBy
+ */
+export enum DocumentQuerySortBy {
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_SORT_BY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_SORT_BY_UPDATED_AT = 1;
+   */
+  UPDATED_AT = 1,
+
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_SORT_BY_CREATED_AT = 2;
+   */
+  CREATED_AT = 2,
+
+  /**
+   * @generated from enum value: DOCUMENT_QUERY_SORT_BY_TITLE = 3;
+   */
+  TITLE = 3,
+}
+// Retrieve enum metadata with: proto3.getEnumType(DocumentQuerySortBy)
+proto3.util.setEnumType(DocumentQuerySortBy, "lobehub.v1.knowledge.DocumentQuerySortBy", [
+  { no: 0, name: "DOCUMENT_QUERY_SORT_BY_UNSPECIFIED" },
+  { no: 1, name: "DOCUMENT_QUERY_SORT_BY_UPDATED_AT" },
+  { no: 2, name: "DOCUMENT_QUERY_SORT_BY_CREATED_AT" },
+  { no: 3, name: "DOCUMENT_QUERY_SORT_BY_TITLE" },
+]);
+
+/**
  * @generated from message lobehub.v1.knowledge.CreateKnowledgeBaseRequest
  */
 export class CreateKnowledgeBaseRequest extends Message<CreateKnowledgeBaseRequest> {
@@ -2416,6 +2480,478 @@ export class DeleteDocumentsResponse extends Message<DeleteDocumentsResponse> {
 
   static equals(a: DeleteDocumentsResponse | PlainMessage<DeleteDocumentsResponse> | undefined, b: DeleteDocumentsResponse | PlainMessage<DeleteDocumentsResponse> | undefined): boolean {
     return proto3.util.equals(DeleteDocumentsResponse, a, b);
+  }
+}
+
+/**
+ * QueryDocumentsRequest mirrors the baseline tRPC queryDocuments input. The
+ * whole baseline input object is optional; proto fields are individually
+ * optional and omitted/empty values apply no filter.
+ *
+ * @generated from message lobehub.v1.knowledge.QueryDocumentsRequest
+ */
+export class QueryDocumentsRequest extends Message<QueryDocumentsRequest> {
+  /**
+   * Narrow to the caller's own documents (`self`) or other members' (`others`).
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentQueryCreator creator = 1;
+   */
+  creator?: DocumentQueryCreator;
+
+  /**
+   * Zero-based page index; defaults to 0. Negative values are rejected.
+   *
+   * @generated from field: optional int32 current = 2;
+   */
+  current?: number;
+
+  /**
+   * Restrict to these documents.file_type values.
+   *
+   * @generated from field: repeated string file_types = 3;
+   */
+  fileTypes: string[] = [];
+
+  /**
+   * Page size; defaults to the store default (9999) when unset, capped at 100
+   * by the baseline router when set. Negative values are rejected.
+   *
+   * @generated from field: optional int32 page_size = 4;
+   */
+  pageSize?: number;
+
+  /**
+   * Ordering; defaults to updatedAt (newest first).
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentQuerySortBy sort_by = 5;
+   */
+  sortBy?: DocumentQuerySortBy;
+
+  /**
+   * Restrict to these documents.source_type values. When empty, agent
+   * artifact source types are excluded, matching the baseline.
+   *
+   * @generated from field: repeated string source_types = 6;
+   */
+  sourceTypes: string[] = [];
+
+  /**
+   * Keep only documents outside every knowledge base.
+   *
+   * @generated from field: optional bool standalone_only = 7;
+   */
+  standaloneOnly?: boolean;
+
+  constructor(data?: PartialMessage<QueryDocumentsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.QueryDocumentsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "creator", kind: "enum", T: proto3.getEnumType(DocumentQueryCreator), opt: true },
+    { no: 2, name: "current", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 3, name: "file_types", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 5, name: "sort_by", kind: "enum", T: proto3.getEnumType(DocumentQuerySortBy), opt: true },
+    { no: 6, name: "source_types", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 7, name: "standalone_only", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryDocumentsRequest {
+    return new QueryDocumentsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryDocumentsRequest {
+    return new QueryDocumentsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryDocumentsRequest {
+    return new QueryDocumentsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryDocumentsRequest | PlainMessage<QueryDocumentsRequest> | undefined, b: QueryDocumentsRequest | PlainMessage<QueryDocumentsRequest> | undefined): boolean {
+    return proto3.util.equals(QueryDocumentsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.QueryDocumentsResponse
+ */
+export class QueryDocumentsResponse extends Message<QueryDocumentsResponse> {
+  /**
+   * Summary Document rows in query order. content, editor_data and pages are
+   * unset, matching the baseline query projection.
+   *
+   * @generated from field: repeated lobehub.v1.knowledge.Document items = 1;
+   */
+  items: Document[] = [];
+
+  /**
+   * Total matching rows before LIMIT/OFFSET.
+   *
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<QueryDocumentsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.QueryDocumentsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: Document, repeated: true },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryDocumentsResponse {
+    return new QueryDocumentsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryDocumentsResponse {
+    return new QueryDocumentsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryDocumentsResponse {
+    return new QueryDocumentsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryDocumentsResponse | PlainMessage<QueryDocumentsResponse> | undefined, b: QueryDocumentsResponse | PlainMessage<QueryDocumentsResponse> | undefined): boolean {
+    return proto3.util.equals(QueryDocumentsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.GetFolderBreadcrumbRequest
+ */
+export class GetFolderBreadcrumbRequest extends Message<GetFolderBreadcrumbRequest> {
+  /**
+   * Folder id or legacy slug. Never carries user/workspace identity.
+   *
+   * @generated from field: string slug = 1;
+   */
+  slug = "";
+
+  constructor(data?: PartialMessage<GetFolderBreadcrumbRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.GetFolderBreadcrumbRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetFolderBreadcrumbRequest {
+    return new GetFolderBreadcrumbRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetFolderBreadcrumbRequest {
+    return new GetFolderBreadcrumbRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetFolderBreadcrumbRequest {
+    return new GetFolderBreadcrumbRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetFolderBreadcrumbRequest | PlainMessage<GetFolderBreadcrumbRequest> | undefined, b: GetFolderBreadcrumbRequest | PlainMessage<GetFolderBreadcrumbRequest> | undefined): boolean {
+    return proto3.util.equals(GetFolderBreadcrumbRequest, a, b);
+  }
+}
+
+/**
+ * FolderBreadcrumbItem mirrors one object returned by getFolderBreadcrumb:
+ * { id, name: title || filename || 'Untitled', slug: slug || id }.
+ *
+ * @generated from message lobehub.v1.knowledge.FolderBreadcrumbItem
+ */
+export class FolderBreadcrumbItem extends Message<FolderBreadcrumbItem> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name = "";
+
+  /**
+   * @generated from field: string slug = 3;
+   */
+  slug = "";
+
+  constructor(data?: PartialMessage<FolderBreadcrumbItem>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.FolderBreadcrumbItem";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FolderBreadcrumbItem {
+    return new FolderBreadcrumbItem().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FolderBreadcrumbItem {
+    return new FolderBreadcrumbItem().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FolderBreadcrumbItem {
+    return new FolderBreadcrumbItem().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FolderBreadcrumbItem | PlainMessage<FolderBreadcrumbItem> | undefined, b: FolderBreadcrumbItem | PlainMessage<FolderBreadcrumbItem> | undefined): boolean {
+    return proto3.util.equals(FolderBreadcrumbItem, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.GetFolderBreadcrumbResponse
+ */
+export class GetFolderBreadcrumbResponse extends Message<GetFolderBreadcrumbResponse> {
+  /**
+   * Chain ordered root -> target document inclusive.
+   *
+   * @generated from field: repeated lobehub.v1.knowledge.FolderBreadcrumbItem items = 1;
+   */
+  items: FolderBreadcrumbItem[] = [];
+
+  constructor(data?: PartialMessage<GetFolderBreadcrumbResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.GetFolderBreadcrumbResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: FolderBreadcrumbItem, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetFolderBreadcrumbResponse {
+    return new GetFolderBreadcrumbResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetFolderBreadcrumbResponse {
+    return new GetFolderBreadcrumbResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetFolderBreadcrumbResponse {
+    return new GetFolderBreadcrumbResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetFolderBreadcrumbResponse | PlainMessage<GetFolderBreadcrumbResponse> | undefined, b: GetFolderBreadcrumbResponse | PlainMessage<GetFolderBreadcrumbResponse> | undefined): boolean {
+    return proto3.util.equals(GetFolderBreadcrumbResponse, a, b);
+  }
+}
+
+/**
+ * SaveDocumentHistoryRequest mirrors saveDocumentHistoryInputSchema in
+ * apps/server/src/routers/lambda/_schema/documentHistory.ts.
+ *
+ * @generated from message lobehub.v1.knowledge.SaveDocumentHistoryRequest
+ */
+export class SaveDocumentHistoryRequest extends Message<SaveDocumentHistoryRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string document_id = 1;
+   */
+  documentId = "";
+
+  /**
+   * Serialized Lexical editor JSON; UTF-16 length is capped at 50,000,000
+   * code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+   *
+   * @generated from field: string editor_data = 2;
+   */
+  editorData = "";
+
+  /**
+   * Edit-session id proving the client still holds the workspace page lease.
+   * Accepted for baseline input parity; edit locks are not wired yet.
+   *
+   * @generated from field: optional string lock_owner_id = 3;
+   */
+  lockOwnerId?: string;
+
+  /**
+   * Required. Must be a known save source other than UNSPECIFIED.
+   *
+   * @generated from field: lobehub.v1.knowledge.DocumentHistorySaveSource save_source = 4;
+   */
+  saveSource = DocumentHistorySaveSource.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<SaveDocumentHistoryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SaveDocumentHistoryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "editor_data", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "lock_owner_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "save_source", kind: "enum", T: proto3.getEnumType(DocumentHistorySaveSource) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveDocumentHistoryRequest {
+    return new SaveDocumentHistoryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveDocumentHistoryRequest {
+    return new SaveDocumentHistoryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveDocumentHistoryRequest {
+    return new SaveDocumentHistoryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveDocumentHistoryRequest | PlainMessage<SaveDocumentHistoryRequest> | undefined, b: SaveDocumentHistoryRequest | PlainMessage<SaveDocumentHistoryRequest> | undefined): boolean {
+    return proto3.util.equals(SaveDocumentHistoryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.SaveDocumentHistoryResponse
+ */
+export class SaveDocumentHistoryResponse extends Message<SaveDocumentHistoryResponse> {
+  /**
+   * Generated history row id (or the coalesced autosave row id).
+   *
+   * @generated from field: string history_id = 1;
+   */
+  historyId = "";
+
+  /**
+   * @generated from field: google.protobuf.Timestamp saved_at = 2;
+   */
+  savedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<SaveDocumentHistoryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SaveDocumentHistoryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "history_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "saved_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveDocumentHistoryResponse {
+    return new SaveDocumentHistoryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveDocumentHistoryResponse {
+    return new SaveDocumentHistoryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveDocumentHistoryResponse {
+    return new SaveDocumentHistoryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveDocumentHistoryResponse | PlainMessage<SaveDocumentHistoryResponse> | undefined, b: SaveDocumentHistoryResponse | PlainMessage<SaveDocumentHistoryResponse> | undefined): boolean {
+    return proto3.util.equals(SaveDocumentHistoryResponse, a, b);
+  }
+}
+
+/**
+ * SnapshotPageVersionRequest mirrors the baseline snapshotPageVersion input.
+ *
+ * @generated from message lobehub.v1.knowledge.SnapshotPageVersionRequest
+ */
+export class SnapshotPageVersionRequest extends Message<SnapshotPageVersionRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string document_id = 1;
+   */
+  documentId = "";
+
+  /**
+   * Only MANUAL is accepted, matching the baseline z.enum(['manual']).
+   *
+   * @generated from field: lobehub.v1.knowledge.DocumentHistorySaveSource save_source = 2;
+   */
+  saveSource = DocumentHistorySaveSource.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<SnapshotPageVersionRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SnapshotPageVersionRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "save_source", kind: "enum", T: proto3.getEnumType(DocumentHistorySaveSource) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SnapshotPageVersionRequest {
+    return new SnapshotPageVersionRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SnapshotPageVersionRequest {
+    return new SnapshotPageVersionRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SnapshotPageVersionRequest {
+    return new SnapshotPageVersionRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SnapshotPageVersionRequest | PlainMessage<SnapshotPageVersionRequest> | undefined, b: SnapshotPageVersionRequest | PlainMessage<SnapshotPageVersionRequest> | undefined): boolean {
+    return proto3.util.equals(SnapshotPageVersionRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.SnapshotPageVersionResponse
+ */
+export class SnapshotPageVersionResponse extends Message<SnapshotPageVersionResponse> {
+  /**
+   * True only when a live collaboration room was persisted as a version.
+   *
+   * @generated from field: bool recorded = 1;
+   */
+  recorded = false;
+
+  constructor(data?: PartialMessage<SnapshotPageVersionResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SnapshotPageVersionResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "recorded", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SnapshotPageVersionResponse {
+    return new SnapshotPageVersionResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SnapshotPageVersionResponse {
+    return new SnapshotPageVersionResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SnapshotPageVersionResponse {
+    return new SnapshotPageVersionResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SnapshotPageVersionResponse | PlainMessage<SnapshotPageVersionResponse> | undefined, b: SnapshotPageVersionResponse | PlainMessage<SnapshotPageVersionResponse> | undefined): boolean {
+    return proto3.util.equals(SnapshotPageVersionResponse, a, b);
   }
 }
 

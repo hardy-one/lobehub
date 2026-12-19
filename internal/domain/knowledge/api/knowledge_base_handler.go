@@ -31,19 +31,20 @@ type knowledgeBaseStore interface {
 type knowledgeBaseStoreFactory func(*sql.DB, store.KnowledgeBaseStoreOptions) knowledgeBaseStore
 
 // documentStore is the per-request document read surface consumed by the
-// handler. *store.DocumentStore satisfies it.
 type documentStore interface {
 	FindByIDFull(ctx context.Context, id string) (*store.DocumentRecord, error)
+	QueryDocuments(ctx context.Context, params store.QueryDocumentsParams) (store.QueryDocumentsResult, error)
+	FolderBreadcrumb(ctx context.Context, slugOrID string) ([]store.FolderBreadcrumbItem, error)
 }
 
 // documentHistoryStore is the per-request document history surface consumed
 // by the handler. *store.DocumentHistoryStore satisfies it.
 type documentHistoryStore interface {
+	CreateHistory(ctx context.Context, input store.CreateDocumentHistoryInput) (*store.DocumentHistorySaveResult, error)
 	GetHistory(ctx context.Context, documentID string, historyID string, options ...store.DocumentHistoryAccessOptions) (*store.DocumentHistoryItem, error)
 	GetHistoryItems(ctx context.Context, documentID string, fromHistoryID string, toHistoryID string, options ...store.DocumentHistoryAccessOptions) (store.CompareDocumentHistoryItemsResult, error)
 	ListHistory(ctx context.Context, input store.ListDocumentHistoryInput, options ...store.DocumentHistoryAccessOptions) (store.ListDocumentHistoryResult, error)
 }
-
 type documentStoreFactory func(*sql.DB, store.DocumentStoreOptions) documentStore
 
 type documentHistoryStoreFactory func(*sql.DB, store.DocumentHistoryStoreOptions) documentHistoryStore
@@ -54,18 +55,20 @@ type documentHistoryStoreFactory func(*sql.DB, store.DocumentHistoryStoreOptions
 // request context by the edge authn layer; request messages never carry
 // identity. A new scoped store is constructed for every request.
 type KnowledgeBaseHandler struct {
-	db               *sql.DB
-	newStore         knowledgeBaseStoreFactory
-	newDocumentStore documentStoreFactory
-	newHistoryStore  documentHistoryStoreFactory
-	newWriteContext  func(app.Actor) *app.DocumentWriteContext
-	now              func() time.Time
+	db                  *sql.DB
+	newStore            knowledgeBaseStoreFactory
+	newDocumentStore    documentStoreFactory
+	newHistoryStore     documentHistoryStoreFactory
+	newWriteContext     func(app.Actor) *app.DocumentWriteContext
+	canEditDocumentPage func(context.Context, app.Actor, string) (bool, error)
+	now                 func() time.Time
 }
 
 var _ knowledgev1connect.KnowledgeServiceHandler = (*KnowledgeBaseHandler)(nil)
 
 // NewKnowledgeBaseHandler builds a handler over the PostgreSQL pool.
 func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
+	pageAccess := wiring.NewPageAccessResolver(db)
 	return &KnowledgeBaseHandler{
 		db: db,
 		newStore: func(db *sql.DB, opts store.KnowledgeBaseStoreOptions) knowledgeBaseStore {
@@ -80,7 +83,8 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 		newWriteContext: func(actor app.Actor) *app.DocumentWriteContext {
 			return wiring.NewDocumentWriteContext(db, actor)
 		},
-		now: time.Now,
+		canEditDocumentPage: pageAccess.CanEditPage,
+		now:                 time.Now,
 	}
 }
 

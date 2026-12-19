@@ -71,6 +71,29 @@ service KnowledgeService {
   // left to the caller.
   rpc CompareDocumentHistoryItems(CompareDocumentHistoryItemsRequest) returns (CompareDocumentHistoryItemsResponse);
 
+  // Lists documents visible in the caller's scope through the baseline
+  // DocumentModel.query filters, ordering, pagination and total count
+  // (baseline queryDocuments). The workspace restricted knowledge-base
+  // exclusion is not applied yet (see the API README).
+  rpc QueryDocuments(QueryDocumentsRequest) returns (QueryDocumentsResponse);
+
+  // Resolves a folder id or legacy slug and returns its ancestor chain from
+  // root to the target document (baseline getFolderBreadcrumb). Missing or
+  // invisible targets return NotFound.
+  rpc GetFolderBreadcrumb(GetFolderBreadcrumbRequest) returns (GetFolderBreadcrumbResponse);
+
+  // Saves one document history version for a visible document (baseline
+  // saveDocumentHistory): autosave versions coalesce into the latest 10-minute
+  // bucket and per-source retention is trimmed. The collaborative edit-lock
+  // guard is not applied yet (see the API README).
+  rpc SaveDocumentHistory(SaveDocumentHistoryRequest) returns (SaveDocumentHistoryResponse);
+
+  // Stores the page's live collaboration room as a version (baseline
+  // snapshotPageVersion). The caller must have edit access to the visible
+  // document. Without a live collaboration room this returns recorded=false,
+  // matching the baseline fallback; native rooms are not wired yet.
+  rpc SnapshotPageVersion(SnapshotPageVersionRequest) returns (SnapshotPageVersionResponse);
+
   // Creates one document through the shared write flow (baseline
   // createDocument): slug parent resolution, parent/KB guards, Markdown ->
   // editorData resolution, character-limit check, knowledge-base visibility
@@ -266,6 +289,23 @@ enum DocumentHistorySaveSource {
   DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE = 3;
   DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM = 4;
   DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL = 5;
+}
+
+// DocumentQueryCreator mirrors the baseline creator option of queryDocuments
+// ('self' | 'others').
+enum DocumentQueryCreator {
+  DOCUMENT_QUERY_CREATOR_UNSPECIFIED = 0;
+  DOCUMENT_QUERY_CREATOR_SELF = 1;
+  DOCUMENT_QUERY_CREATOR_OTHERS = 2;
+}
+
+// DocumentQuerySortBy mirrors the baseline sortBy option of queryDocuments
+// ('updatedAt' | 'createdAt' | 'title').
+enum DocumentQuerySortBy {
+  DOCUMENT_QUERY_SORT_BY_UNSPECIFIED = 0;
+  DOCUMENT_QUERY_SORT_BY_UPDATED_AT = 1;
+  DOCUMENT_QUERY_SORT_BY_CREATED_AT = 2;
+  DOCUMENT_QUERY_SORT_BY_TITLE = 3;
 }
 
 // Document mirrors a documents row returned by DocumentModel.findById
@@ -491,4 +531,86 @@ message DeleteDocumentsResponse {
   // Number of documents rows hard-deleted across the requested roots,
   // including visible descendants removed by folder cascades.
   int64 deleted = 1;
+}
+
+// QueryDocumentsRequest mirrors the baseline tRPC queryDocuments input. The
+// whole baseline input object is optional; proto fields are individually
+// optional and omitted/empty values apply no filter.
+message QueryDocumentsRequest {
+  // Narrow to the caller's own documents (`self`) or other members' (`others`).
+  optional DocumentQueryCreator creator = 1;
+  // Zero-based page index; defaults to 0. Negative values are rejected.
+  optional int32 current = 2;
+  // Restrict to these documents.file_type values.
+  repeated string file_types = 3;
+  // Page size; defaults to the store default (9999) when unset, capped at 100
+  // by the baseline router when set. Negative values are rejected.
+  optional int32 page_size = 4;
+  // Ordering; defaults to updatedAt (newest first).
+  optional DocumentQuerySortBy sort_by = 5;
+  // Restrict to these documents.source_type values. When empty, agent
+  // artifact source types are excluded, matching the baseline.
+  repeated string source_types = 6;
+  // Keep only documents outside every knowledge base.
+  optional bool standalone_only = 7;
+}
+
+message QueryDocumentsResponse {
+  // Summary Document rows in query order. content, editor_data and pages are
+  // unset, matching the baseline query projection.
+  repeated Document items = 1;
+  // Total matching rows before LIMIT/OFFSET.
+  int64 total = 2;
+}
+
+message GetFolderBreadcrumbRequest {
+  // Folder id or legacy slug. Never carries user/workspace identity.
+  string slug = 1;
+}
+
+// FolderBreadcrumbItem mirrors one object returned by getFolderBreadcrumb:
+// { id, name: title || filename || 'Untitled', slug: slug || id }.
+message FolderBreadcrumbItem {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message GetFolderBreadcrumbResponse {
+  // Chain ordered root -> target document inclusive.
+  repeated FolderBreadcrumbItem items = 1;
+}
+
+// SaveDocumentHistoryRequest mirrors saveDocumentHistoryInputSchema in
+// apps/server/src/routers/lambda/_schema/documentHistory.ts.
+message SaveDocumentHistoryRequest {
+  // Document id. Never carries user/workspace identity.
+  string document_id = 1;
+  // Serialized Lexical editor JSON; UTF-16 length is capped at 50,000,000
+  // code units, matching DOCUMENT_EDITOR_DATA_MAX_LENGTH.
+  string editor_data = 2;
+  // Edit-session id proving the client still holds the workspace page lease.
+  // Accepted for baseline input parity; edit locks are not wired yet.
+  optional string lock_owner_id = 3;
+  // Required. Must be a known save source other than UNSPECIFIED.
+  DocumentHistorySaveSource save_source = 4;
+}
+
+message SaveDocumentHistoryResponse {
+  // Generated history row id (or the coalesced autosave row id).
+  string history_id = 1;
+  google.protobuf.Timestamp saved_at = 2;
+}
+
+// SnapshotPageVersionRequest mirrors the baseline snapshotPageVersion input.
+message SnapshotPageVersionRequest {
+  // Document id. Never carries user/workspace identity.
+  string document_id = 1;
+  // Only MANUAL is accepted, matching the baseline z.enum(['manual']).
+  DocumentHistorySaveSource save_source = 2;
+}
+
+message SnapshotPageVersionResponse {
+  // True only when a live collaboration room was persisted as a version.
+  bool recorded = 1;
 }

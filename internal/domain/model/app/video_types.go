@@ -228,4 +228,15 @@ type VideoOptions struct {
 	SSRFConfig     *ssrf.Config
 	Logger         *slog.Logger
 	Limits         VideoLimits
+	// FalQueueBaseURL and FalModelsAPIURL override the fal queue and catalog
+	// endpoints (defaults FalQueueBaseURL / FalModelsAPIURL).
+	FalQueueBaseURL string
+	FalModelsAPIURL string
+	// LoadFalInputSchema overrides the fal catalog schema loader used by
+	// generic fal video endpoints.
+	LoadFalInputSchema FalInputSchemaLoader
+	// ReferenceLimits overrides the reference image fetch guardrails used by
+	// the Google override. Zero values select the ImageReferenceLimits
+	// defaults.
+	ReferenceLimits ImageReferenceLimits
 }

@@ -25,22 +25,6 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
-// videoOverrideGapProviders lists providers whose baseline createVideo is a
-// dedicated provider override rather than the generic OpenAI-compatible path.
-// They return ErrorKindVideoUnsupported until their override is implemented.
-var videoOverrideGapProviders = map[string]string{
-	"fal":          "fal/createVideo.ts",
-	"google":       "google/createVideo.ts",
-	"hunyuan":      "hunyuan/createVideo.ts",
-	"minimax":      "minimax/createVideo.ts",
-	"qwen":         "qwen/createVideo.ts",
-	"siliconcloud": "siliconcloud/createVideo.ts",
-	"volcengine":   "volcengine/video/createVideo.ts",
-	"wenxin":       "wenxin/createVideo.ts",
-	"xai":          "xai/createVideo.ts",
-	"zhipu":        "zhipu/createVideo.ts",
-}
-
 const videoStatusResolutionModel = "__lobehub_video_status__"
 
 // VideoRuntime implements the OpenAI-compatible video runtime surface:
@@ -59,6 +43,7 @@ type VideoRuntime struct {
 	ssrfClient     *ssrf.Client
 	logger         *slog.Logger
 	limits         VideoLimits
+	overrides      videoOverrideState
 }
 
 // NewVideoRuntime constructs a VideoRuntime. A nil Registry loads the embedded
@@ -117,6 +102,7 @@ func NewVideoRuntime(options VideoOptions) (*VideoRuntime, error) {
 		ssrfClient:     ssrfClient,
 		logger:         logger,
 		limits:         options.Limits.withDefaults(),
+		overrides:      newVideoOverrideState(options),
 	}, nil
 }
 
@@ -150,8 +136,8 @@ func (v *VideoRuntime) resolveMappedModelID(model string) string {
 
 // Capabilities returns the completion modes supported by the common
 // OpenAI-compatible video path. The frozen baseline defaults to polling
-// (core/openaiCompatible/index.ts:129-135); no common-path provider declares
-// webhook-only completion, and provider overrides are out of scope here.
+// (core/openaiCompatible/index.ts:129-135). Provider-aware capabilities are
+// available through CapabilitiesFor.
 func (v *VideoRuntime) Capabilities(model string) VideoGenerationCapabilities {
 	if v != nil {
 		_ = v.resolveMappedModelID(model)
@@ -159,6 +145,23 @@ func (v *VideoRuntime) Capabilities(model string) VideoGenerationCapabilities {
 	return VideoGenerationCapabilities{
 		CompletionModes: []VideoGenerationCompletionMode{VideoGenerationCompletionModePolling},
 	}
+}
+
+// CapabilitiesFor returns the completion modes declared by the provider
+// runtime for a routing model, mirroring the baseline
+// getVideoGenerationCapabilities hook with modelIdMapping applied.
+//
+//   - google + Gemini Omni: polling and webhook
+//     (providers/google/index.ts:421-430)
+//   - volcengine: webhook only (providers/volcengine/index.ts:137)
+//   - every other provider/model: polling
+func (v *VideoRuntime) CapabilitiesFor(provider, model string) VideoGenerationCapabilities {
+	if v == nil {
+		return VideoGenerationCapabilities{
+			CompletionModes: []VideoGenerationCompletionMode{VideoGenerationCompletionModePolling},
+		}
+	}
+	return v.capabilitiesForProvider(provider, model)
 }
 
 // ResolveVideoCompletionMode mirrors resolveVideoCompletionMode
@@ -246,16 +249,15 @@ func (v *VideoRuntime) validateVideoProvider(
 	info.authScheme = manifest.AuthScheme
 	info.protocol = manifest.Protocol
 
-	if gap, exists := videoOverrideGapProviders[manifest.ID]; exists {
-		return providers.Provider{}, info.err(
-			ErrorKindVideoUnsupported,
-			fmt.Sprintf(
-				"provider %q video generation path requires a dedicated override (%s) that is not implemented",
-				manifest.ID,
-				gap,
-			),
-			nil,
-		)
+	if _, isOverride := videoOverrides[manifest.ID]; isOverride {
+		if !manifest.Capabilities.VideoGeneration {
+			return providers.Provider{}, info.err(
+				ErrorKindVideoUnsupported,
+				fmt.Sprintf("provider %q does not support video generation", manifest.ID),
+				nil,
+			)
+		}
+		return manifest, nil
 	}
 	if manifest.Protocol == providers.ProtocolAdapter {
 		return providers.Provider{}, info.err(
@@ -666,7 +668,7 @@ func (v *VideoRuntime) createVideo(
 	}
 
 	completionMode, modeErr := ResolveVideoCompletionMode(
-		v.Capabilities(modelID),
+		v.capabilitiesForProvider(manifest.ID, modelID),
 		req.PreferredCompletionMode,
 		req.CallbackURL,
 	)
@@ -680,6 +682,18 @@ func (v *VideoRuntime) createVideo(
 			return nil, &copied
 		}
 		return nil, info.err(ErrorKindInvalidInput, modeErr.Error(), nil)
+	}
+
+	if handler, ok := v.videoOverride(manifest.ID); ok {
+		return v.createVideoOverride(
+			ctx,
+			req,
+			manifest,
+			handler,
+			completionMode,
+			info,
+			secrets,
+		)
 	}
 
 	if req.Params.ImageURL != nil {
@@ -763,6 +777,59 @@ func (v *VideoRuntime) createVideo(
 	}
 	return &CreateVideoResponse{
 		CreateVideoResult: *created,
+		CompletionMode:    completionMode,
+	}, nil
+}
+
+func (v *VideoRuntime) createVideoOverride(
+	ctx context.Context,
+	req CreateVideoRequest,
+	manifest providers.Provider,
+	handler *videoOverrideHandler,
+	completionMode VideoGenerationCompletionMode,
+	info runtimeErrorInfo,
+	secrets *[]string,
+) (*CreateVideoResponse, *Error) {
+	modelID := strings.TrimSpace(req.Model)
+	if refErr := v.validateVideoOverrideReferences(ctx, req.Params, info); refErr != nil {
+		return nil, refErr
+	}
+	call, typedErr := v.prepareVideoOverrideCall(
+		ctx,
+		manifest,
+		modelID,
+		req.Credentials,
+		req.EncryptedKeyVaults,
+		req.ExtraHeaders,
+		req.UserID,
+		req.WorkspaceID,
+		&info,
+		secrets,
+	)
+	if typedErr != nil {
+		return nil, typedErr
+	}
+	callbackURL := ""
+	if completionMode == VideoGenerationCompletionModeWebhook {
+		callbackURL = req.CallbackURL
+	}
+	overrideReq := req
+	overrideReq.CallbackURL = callbackURL
+
+	result, typedErr := handler.create(
+		v,
+		ctx,
+		overrideReq,
+		call,
+		modelID,
+		completionMode,
+		info,
+	)
+	if typedErr != nil {
+		return nil, typedErr
+	}
+	return &CreateVideoResponse{
+		CreateVideoResult: *result,
 		CompletionMode:    completionMode,
 	}, nil
 }

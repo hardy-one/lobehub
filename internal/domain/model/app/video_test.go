@@ -672,12 +672,8 @@ func TestVideoProviderCoverageAndCompletionModes(t *testing.T) {
 		})
 	}
 
-	overrideGaps := []string{
-		"fal", "google", "hunyuan", "minimax", "qwen",
-		"siliconcloud", "volcengine", "wenxin", "xai", "zhipu",
-	}
-	for _, providerID := range overrideGaps {
-		t.Run("override gap "+providerID, func(t *testing.T) {
+	for _, providerID := range []string{"anthropic", "vertexai"} {
+		t.Run("unsupported provider "+providerID, func(t *testing.T) {
 			_, callErr := runtime.CreateVideo(context.Background(), app.CreateVideoRequest{
 				Provider: providerID,
 				Model:    "video-model",
@@ -687,12 +683,21 @@ func TestVideoProviderCoverageAndCompletionModes(t *testing.T) {
 					BaseURL: "https://example.test/v1",
 				},
 			})
-			typed := requireErrorKind(t, callErr, app.ErrorKindVideoUnsupported)
-			if !strings.Contains(typed.Message, "dedicated override") {
-				t.Fatalf("message = %q", typed.Message)
-			}
+			requireErrorKind(t, callErr, app.ErrorKindVideoUnsupported)
 		})
 	}
+	t.Run("unknown provider", func(t *testing.T) {
+		_, callErr := runtime.CreateVideo(context.Background(), app.CreateVideoRequest{
+			Provider: "does-not-exist",
+			Model:    "video-model",
+			Params:   app.RuntimeVideoGenParams{Prompt: "p"},
+			Credentials: model.Credential{
+				APIKey:  testAPIKey,
+				BaseURL: "https://example.test/v1",
+			},
+		})
+		requireErrorKind(t, callErr, app.ErrorKindUnknownProvider)
+	})
 
 	cases := []struct {
 		name         string

@@ -176,6 +176,96 @@ type capturedVideoRequest struct {
 	Body    []byte
 }
 
+type capturedVideoCall struct {
+	Method      string
+	Path        string
+	EscapedPath string
+	RawQuery    string
+	Headers     http.Header
+	Body        []byte
+}
+
+type videoSequenceResponse struct {
+	Status  int
+	Body    string
+	Headers map[string]string
+}
+
+func newVideoSequenceServer(
+	t *testing.T,
+	responses ...videoSequenceResponse,
+) (*httptest.Server, <-chan capturedVideoCall) {
+	t.Helper()
+	requests := make(chan capturedVideoCall, 16)
+	index := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		requests <- capturedVideoCall{
+			Method:      r.Method,
+			Path:        r.URL.Path,
+			EscapedPath: r.URL.EscapedPath(),
+			RawQuery:    r.URL.RawQuery,
+			Headers:     r.Header.Clone(),
+			Body:        body,
+		}
+		response := videoSequenceResponse{
+			Status: http.StatusInternalServerError,
+			Body:   `{"error":{"message":"unexpected request"}}`,
+		}
+		if index < len(responses) {
+			response = responses[index]
+			index++
+		}
+		for key, value := range response.Headers {
+			w.Header().Set(key, value)
+		}
+		if w.Header().Get("Content-Type") == "" {
+			w.Header().Set("Content-Type", "application/json")
+		}
+		status := response.Status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(response.Body))
+	}))
+	t.Cleanup(server.Close)
+	return server, requests
+}
+
+func nextVideoCall(t *testing.T, requests <-chan capturedVideoCall) capturedVideoCall {
+	t.Helper()
+	select {
+	case request := <-requests:
+		return request
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for captured override request")
+		return capturedVideoCall{}
+	}
+}
+
+func newOverrideVideoRuntime(t *testing.T, options app.VideoOptions) *app.VideoRuntime {
+	t.Helper()
+	if options.Registry == nil {
+		registry, err := providers.Load()
+		if err != nil {
+			t.Fatalf("load embedded provider manifests: %v", err)
+		}
+		options.Registry = registry
+	}
+	if options.SSRFClient == nil {
+		options.SSRFClient = allowLoopbackSSRF(t)
+	}
+	if options.Logger == nil {
+		options.Logger = discardLogger()
+	}
+	runtime, err := app.NewVideoRuntime(options)
+	if err != nil {
+		t.Fatalf("new video runtime: %v", err)
+	}
+	return runtime
+}
+
 func newVideoCaptureServer(
 	t *testing.T,
 	responseBody string,

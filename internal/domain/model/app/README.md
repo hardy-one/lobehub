@@ -936,8 +936,12 @@ the deadline, sleeps with cancellation, and maps:
 - `PollVideoStatus`: one status query normalized to
   `pending` / `success` / `failed`; it never starts a background polling loop
   or retry cycle.
-- `Capabilities(model)` and `ResolveVideoCompletionMode`: polling-only
-  capability metadata for the common path.
+- Provider override dispatch for `fal`, `google`, `hunyuan`, `minimax`,
+  `qwen`, `siliconcloud`, `volcengine`, `wenxin`, `xai`, and `zhipu`
+  (`video_override_<provider>.go`). The common OpenAI-compatible path still
+  serves `openai` and `magpie`.
+- `Capabilities(model)` (common-path default), `CapabilitiesFor(provider, model)`
+  (provider-aware), and `ResolveVideoCompletionMode`.
 
 ```go
 runtime, err := app.NewVideoRuntime(app.VideoOptions{
@@ -1123,48 +1127,94 @@ changing the baseline fields.
 
 - `VideoGenerationCapabilities.CompletionModes` mirrors
   `VideoGenerationCapabilities` (`types/video.ts:46-48`).
-- `Capabilities(model)` returns `["polling"]`, matching the default
-  `getVideoGenerationCapabilities` behavior
-  (`core/openaiCompatible/index.ts:129-135`). The common path has no
-  model-specific capability table.
+- `Capabilities(model)` keeps the provider-less common-path default
+  `["polling"]`, matching `core/openaiCompatible/index.ts:129-135`.
+- `CapabilitiesFor(provider, model)` applies the provider hook with
+  `ModelIDMapping` applied first:
+
+| Provider / model | Completion modes | Baseline |
+| --- | --- | --- |
+| `google` + `gemini-omni-1.1-flash` | `polling`, `webhook` | `providers/google/index.ts:421-430` |
+| `google` + any other model | `polling` | `providers/google/index.ts:428-430` |
+| `volcengine` + any model | `webhook` | `providers/volcengine/index.ts:137` |
+| `fal` and the remaining override providers | `polling` | `providers/fal/index.ts:158-160`; common default |
+| common OpenAI-compatible providers | `polling` | `core/openaiCompatible/index.ts:129-135` |
+
 - `ResolveVideoCompletionMode` mirrors
   `utils/videoCompletionMode.ts:23-42`: deployment preference is best-effort,
   webhook mode requires a callback URL, and the runtime falls back to its
   supported mode.
-- Webhook execution, webhook parsing, and provider-specific webhook providers
-  are not implemented by this common path.
+- Callback transmission follows `prepareVideoPayload`
+  (`utils/videoCompletionMode.ts:44-52`): `CreateVideo` strips `CallbackURL`
+  unless the resolved completion mode is `webhook`. Google Omni writes it to
+  `webhook_config.uris`; Volcengine writes it to `callback_url`; every other
+  override sends no callback field.
+- Webhook reception/parsing, background polling loops, and async task
+  persistence remain out of scope.
 
-### Provider coverage and override gaps
+### Provider override dispatch
 
-Embedded manifests with `capabilities.video_generation = true` and an
-OpenAI-family protocol:
+`CreateVideo`, `QueryVideoStatus`, and `PollVideoStatus` dispatch on the
+manifest provider ID:
 
-- Generic `/videos` common path: `openai`, `magpie`.
-- Dedicated override gaps that return `video_unsupported`:
-  - `fal` (`providers/fal/createVideo.ts`, `providers/fal/index.ts:162-189`)
-  - `google` (`providers/google/createVideo.ts`, `providers/google/index.ts:405-423,483-489`)
-  - `hunyuan` (`providers/hunyuan/createVideo.ts`, `providers/hunyuan/index.ts:63-67`)
-  - `minimax` (`providers/minimax/createVideo.ts`, `providers/minimax/index.ts:404-415`)
-  - `qwen` (`providers/qwen/createVideo.ts`, `providers/qwen/index.ts:148-154`)
-  - `siliconcloud` (`providers/siliconcloud/createVideo.ts`, `providers/siliconcloud/index.ts:133-139`)
-  - `volcengine` (`providers/volcengine/video/createVideo.ts`, `providers/volcengine/index.ts:102-107,137`)
-  - `wenxin` (`providers/wenxin/createVideo.ts`, `providers/wenxin/index.ts:40-46`)
-  - `xai` (`providers/xai/createVideo.ts`, `providers/xai/index.ts:140-146`)
-  - `zhipu` (`providers/zhipu/createVideo.ts`, `providers/zhipu/index.ts:210-216`)
-- Providers without `capabilities.video_generation` return
-  `video_unsupported`.
-- `protocol = adapter` and non-OpenAI-family protocols return
-  `video_unsupported`.
+- Override providers (`fal`, `google`, `hunyuan`, `minimax`, `qwen`,
+  `siliconcloud`, `volcengine`, `wenxin`, `xai`, `zhipu`) are checked against
+  `capabilities.video_generation` and then routed to their dedicated
+  implementation. They bypass the OpenAI-family protocol check because `fal`
+  is an `adapter` manifest and `google` uses the `gemini` protocol.
+- Every other provider keeps the existing checks: `protocol = adapter`,
+  non-OpenAI-family protocols, and missing `video_generation` return
+  `video_unsupported`. Unknown providers return `unknown_provider`.
+- Overrides reuse `resolveCredentialValues`, manifest/model/caller header
+  assembly, `resolveBaseURL`, `platform/ssrf.Client`, traceparent injection,
+  bounded responses, `mapProviderUpstreamError`, and `recordSpanError`.
+- `QueryVideoStatus`/`PollVideoStatus` for `volcengine` return
+  `video_unsupported` before any credential/base-URL work because the
+  baseline has no polling hook for it (webhook only).
+- `ModelIDMapping` is applied only where the baseline applies it: `fal`,
+  `google`, `minimax` (request model/H3 detection), and `zhipu`. The other
+  providers send the routing model unchanged.
+- Reference URLs (`imageUrl`, `imageUrls`, `endImageUrl`) are validated
+  through the SSRF guard before any provider call. Google additionally
+  downloads reference images through the protected bounded fetcher.
+- Provider failures use the shared typed errors: non-2xx → `upstream_http`
+  (with manifest error mapping), 2xx business-error envelopes →
+  `upstream_biz`, malformed 2xx payloads → `video_response_invalid`,
+  SSRF → `ssrf_blocked`, cancellation/deadline → `canceled`.
 - The provider catalog is the native manifest source of truth
   (`internal/domain/model/providers/types.go:147-166`); all provider names
   above are also present in the embedded provider files.
+
+### Provider override mapping
+
+| Provider / model | Create request | Status query / poll | Special semantics | Baseline |
+| --- | --- | --- | --- | --- |
+| `fal` task-routed: `bytedance/seedance-2.5`, `minimax/h3-max` | `POST <queue>/<model>/<task>` (`text-to-video`, `image-to-video`, `reference-to-video`) | `GET <queue>/<appId>/requests/<id>/status?logs=0`; on `COMPLETED` `GET <queue>/<appId>/requests/<id>` | Seedance string duration + `generate_audio`; H3 `enable_safety_checker=false`, `prompt_expansion_mode`, `reference_image_urls`; frames fold into the reference pool; inference id `<appId>/requests/<id>` | `providers/fal/createVideo.ts:25-202`, `providers/fal/index.ts:158-180` |
+| `fal` generic endpoint | `POST <queue>/<endpoint>` | Same queue status/result paths | `buildGenericFalVideoInput` + `CoerceFalInput` using the fal catalog schema (silently falls back when unavailable) | `providers/fal/createVideo.ts:117-150` |
+| `google` `gemini-omni-1.1-flash` | `POST <base>/v1beta/interactions` | `GET <base>/v1beta/interactions/<escaped id>`; may then `GET <base>/v1beta/files/<id>` | Inferred task (`text_to_video`, `image_to_video`, `reference_to_video`, frame interpolation, `edit` continuation); data-URI/HTTP image conversion; `webhook_config.uris`; inline data URI or Gemini file download; usage conversion with modality breakdown | `providers/google/createVideo.ts:53-152,154-223,304-373`, `providers/google/index.ts:405-430` |
+| `google` other models | `POST <base>/v1beta/models/<model>:predictLongRunning` | `GET <base>/v1beta/<operation name>` | `instances[0]` prompt/image/lastFrame/referenceImages; `parameters`; raw MLDev `generateVideoResponse.generatedSamples` and camelCase `generatedVideos`; RAI reasons; `x-goog-api-key` download header | `providers/google/createVideo.ts:225-302,375-468`, `providers/google/index.ts:483-489` |
+| `hunyuan` | `POST <base>/api/video/submit` | `POST <base>/api/video/query` | Body `image.url`, `resolution`, `logo_add`; inference id `model::taskId`; query sends `{model,id}` | `providers/hunyuan/createVideo.ts:44-200`, `providers/hunyuan/index.ts:63-67` |
+| `minimax` legacy | `POST <base>/video_generation` | `GET <base>/query/video_generation?task_id=...`; on `Success` `GET <base>/files/retrieve?file_id=...` | `aigc_watermark`, `prompt_optimizer`, `first_frame_image`, `last_frame_image`, `S2V-01` subject reference; file download URL retrieval | `providers/minimax/createVideo.ts:86-157,163-223,225-352` |
+| `minimax` `MiniMax-H3` | `POST <derived v2 base>/video_generation` | `GET <derived v2 base>/query/video_generation/<escaped taskId>` | `<v1>` → `<v2>` rewrite; content array, reference/first/last frame roles, `adaptive` ratio, 9-reference cap; inference id `MiniMax-H3::taskId` | `providers/minimax/createVideo.ts:77-84,109-128,163-190,225-324`, `providers/minimax/index.ts:404-415` |
+| `qwen` (`vidu/`, `kling/`, `pixverse/`, `wan2.7`, `happyhorse`, reference/keyframe/i2v patterns) | `POST <dashscope>/api/v1/services/aigc/<video-generation\|image2video>/video-synthesis` | `GET <dashscope>/api/v1/tasks/<taskId>` | `/compatible-mode/v1` suffix removal; model-pattern task selection and validation; media role mapping; size `x`→`*`; Kling resolution→`mode`; `X-DashScope-Async: enable` | `providers/qwen/createVideo.ts:29-38,43-110,112-366,368-414`, `providers/qwen/index.ts:148-154` |
+| `siliconcloud` | `POST <base>/video/submit` | `POST <base>/video/status` (`{requestId}`) | `image_size`, `seed`, `image`; `results.videos[0].url`; `reason`/`error.message` | `providers/siliconcloud/createVideo.ts:30-93,95-152`, `providers/siliconcloud/index.ts:133-139` |
+| `volcengine` | `POST <base>/contents/generations/tasks` | Not supported (`video_unsupported`; webhook only) | Content array first/last/reference roles; `ratio`, `duration`, `generate_audio`, `seed`, `resolution`, `camera_fixed`, `tools[web_search]`, `callback_url`; webhook-only capability requires a callback URL | `providers/volcengine/video/createVideo.ts:12-99`, `providers/volcengine/index.ts:102-107,137` |
+| `wenxin` | `POST <base>/video/generations` | `GET <base>/video/generations?task_id=...` | `/v2` suffix removal; content array; `aspect_ratio`, `duration`, `generate_audio`, `prompt_extend`, `watermark`; `content.video_url` | `providers/wenxin/createVideo.ts:27-87,89-163`, `providers/wenxin/index.ts:40-46` |
+| `xai` | `POST <base>/videos/generations` | `GET <base>/videos/<requestId>` | `image.url`, `aspect_ratio`, `duration`, `resolution`, `size`; `video.url` on `done` | `providers/xai/createVideo.ts:25-84,86-156`, `providers/xai/index.ts:140-146` |
+| `zhipu` | `POST <base>/videos/generations` | `GET <base>/async-result/<inferenceId>` | `image_url` array (first frame, references, last frame); `with_audio`, `size`, `quality`, `watermark_enabled`; `video_result[0].url` | `providers/zhipu/createVideo.ts:31-87,89-173`, `providers/zhipu/index.ts:210-216` |
+
+Providers without `capabilities.video_generation` return `video_unsupported`
+(including `vertexai`, which does not advertise video in the frozen baseline).
 
 ### Reuse of Layer 2B assembly and security
 
 `NewVideoRuntime` reuses `providers.Registry`, `app.Assembler`,
 `resolveCredentialValues`, `Resolution.Build`, `platform/ssrf.Client`,
-traceparent injection, `mapProviderUpstreamError`, and `recordSpanError`.
-Therefore:
+traceparent injection, `mapProviderUpstreamError`, and `recordSpanError`. The
+common path uses `Assembler.Resolve` + `Resolution.Build`; provider overrides
+use `prepareVideoOverrideCall`, which applies the same base-URL priority,
+manifest/model/caller header order, auth schemes, KeyVaults decryption, and
+SSRF checks without requiring an OpenAI-family protocol engine. Therefore:
 
 - model-override base URLs and headers, manifest headers, caller headers,
   auth schemes (`bearer`, `header`, `none`), KeyVaults decryption, and inline
@@ -1175,34 +1225,44 @@ Therefore:
   request URL with `platform/ssrf` and sends through `ssrf.Client.Do` (or an
   injected test/custom `HTTPClient` after the same validation). There is no
   direct `http.DefaultClient`, `http.Get`, or `http.Post` call;
-- for `Params.ImageURL` with an `http` or `https` scheme, the reference URL is
-  validated through the SSRF client before it is forwarded to the provider.
-  Data URIs and other opaque reference strings are passed through unchanged.
-  This is an additive Go guard because the baseline common path forwards the
-  reference string without fetching it;
+- for the common path, `Params.ImageURL` with an `http` or `https` scheme is
+  validated through the SSRF client before it is forwarded. For overrides,
+  every non-empty `imageUrl`, `imageUrls`, and `endImageUrl` entry is validated;
+  Google also downloads reference images through `fetchProtectedResource`
+  (20 MiB/image, 64 MiB total, 30s default timeout). Data URIs pass through
+  unchanged. This is an additive Go guard because most baseline providers
+  forward reference strings without fetching them;
 - upstream response bodies are read through a bounded reader (default 64 MiB),
   closed unconditionally for success and error paths, and canceled requests
   propagate context cancellation/deadline errors;
 - API keys are redacted from error messages, codes, upstream types, request
   IDs, response bodies, and status failure messages; errors do not echo
   internal target URLs.
+- `VideoOptions.FalQueueBaseURL` / `FalModelsAPIURL` / `LoadFalInputSchema`
+  override the fal queue, catalog, and schema loader (defaults
+  `https://queue.fal.run` and `https://api.fal.ai/v1/models`, catalog cached
+  for one hour); `VideoOptions.ReferenceLimits` overrides the Google reference
+  download guardrails.
 
 ### Video limits and typed errors
 
 | Limit | Default | Option |
 | --- | --- | --- |
 | Create/status response body | 64 MiB | `Limits.MaxResponseBytes` |
+| Google reference image download | 20 MiB/image, 64 MiB/request, 30s | `ReferenceLimits` (`ImageReferenceLimits`) |
+| fal catalog schema fetch | 64 MiB response cap, 1h cache | `FalModelsAPIURL`, `LoadFalInputSchema` |
 
 New kinds:
 
 | Kind | Meaning |
 | --- | --- |
-| `video_unsupported` | Missing capability, non-OpenAI protocol, adapter-only provider, or unimplemented provider override |
-| `video_response_invalid` | 2xx create/status payload is empty, malformed, missing required fields, has malformed usage/error, or exceeds the response cap |
+| `video_unsupported` | Missing capability, non-OpenAI protocol, adapter-only common provider, or status query/poll on a webhook-only override (`volcengine`) |
+| `video_response_invalid` | 2xx create/status payload is empty, malformed, missing required fields, has malformed usage/error, or exceeds the response cap (common path and overrides) |
 
 Existing kinds reused: `invalid_input`, `unknown_provider`,
 `credentials_missing`, `credentials_invalid`, `unsupported_credentials`,
-`ssrf_blocked`, `upstream_http`, `upstream_network`, and `canceled`.
+`ssrf_blocked`, `upstream_http`, `upstream_biz`, `upstream_network`, and
+`canceled`.
 
 ### Video baseline references
 
@@ -1217,22 +1277,27 @@ Existing kinds reused: `invalid_input`, `unknown_provider`,
 - Video generation parameters:
   `packages/model-bank/src/standard-parameters/video.ts:42-219`.
 - Async video metadata/route types: `packages/types/src/asyncTask.ts:227,266-276`.
-- Provider override call sites: see the provider list above.
+- Provider override implementations:
+  `packages/model-runtime/src/providers/{fal,google,hunyuan,minimax,qwen,siliconcloud,wenxin,xai,zhipu}/createVideo.ts`,
+  `packages/model-runtime/src/providers/volcengine/video/createVideo.ts`, and
+  their `providers/*/index.ts` dispatch/capability hooks (see the mapping table
+  above for exact line ranges).
 
 ### Not implemented in the video runtime
 
-- All ten dedicated provider video overrides listed above (Google, fal,
-  Hunyuan, MiniMax, Qwen, SiliconCloud, Volcengine, Wenxin, xAI, Zhipu) and
-  their provider-specific payloads, polling, and error codes.
 - Webhook handling/providers, background polling daemons, retry loops, async
   task persistence, completion charging, and callback URL delivery.
-- Music generation, ComfyUI workflows, generation APIs/endpoints, and
-  pricing/cost calculation (`Cost` remains unset).
+- Volcengine status polling (`QueryVideoStatus`/`PollVideoStatus` return
+  `video_unsupported`; only webhook submission is implemented).
+- Google Vertex video generation (`vertexai` does not advertise
+  `video_generation` in the frozen baseline) and Gemini Omni on Vertex.
 - Provider-specific model-card validation and any request behavior outside
-  the frozen `createVideo.ts` common path (`prompt`, `imageUrl`, `size`,
-  `duration`, model mapping, `input_reference`, and the baseline headers).
-- `callbackUrl` and `previousInteractionId` transmission; both are accepted
-  for type parity but are not sent by the common path.
+  the frozen baseline provider files (for example pricing/cost calculation,
+  where `Cost` remains unset).
+- Common-path `callbackUrl` and `previousInteractionId` transmission; both are
+  accepted for type parity but are not sent by the common path. Provider
+  overrides send `callbackUrl` only in webhook mode (Google Omni,
+  Volcengine) and `previousInteractionId` only for Google Omni continuations.
 
 ## Baseline references (`5270b46b30a`)
 
@@ -1288,14 +1353,18 @@ Implemented:
 - OpenAI-compatible video runtime (`VideoRuntime`): `/videos` creation,
   single-shot `/videos/{id}` query and polling normalization, model-ID mapping,
   provider-specific `input_reference` shape, optional usage mapping, SSRF-safe
-  HTTP, response caps, completion capabilities, and typed errors.
+  HTTP, response caps, provider-aware completion capabilities, typed errors,
+  and dedicated overrides for fal, Google (Omni + Veo), Hunyuan, MiniMax
+  (legacy + H3), Qwen, SiliconCloud, Volcengine (webhook submission), Wenxin,
+  xAI, and Zhipu.
 
 Gaps intentionally left for later layers:
 
 - SigV4 signing, Google Vertex ADC, GitHub token exchange, and OAuth token
   refresh.
-- Dedicated adapter providers (`adapter` protocol) such as generation, speech,
-  image/video, and Copilot.
+- Dedicated adapter providers (`adapter` protocol) outside the implemented
+  fal music/video surfaces, such as remaining image/speech providers and
+  Copilot.
 - Quota, rate-limit, credential store, and usage persistence implementations
   (only the ports exist here).
 - Non-streaming response decoding and multimodal/embedding surfaces beyond the

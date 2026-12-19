@@ -1,0 +1,93 @@
+package api
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/workspace/store"
+)
+
+// newConnectError builds a ConnectRPC status with a caller-safe message only.
+// Causes (which may be store/SQL details) are never attached.
+func newConnectError(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func invalidArgument(message string) error {
+	return newConnectError(connect.CodeInvalidArgument, message)
+}
+
+func unauthenticatedError() error {
+	return newConnectError(connect.CodeUnauthenticated, "authentication required")
+}
+
+func notFoundError(message string) error {
+	return newConnectError(connect.CodeNotFound, message)
+}
+
+// internalError returns Connect CodeInternal with a fixed generic message so
+// no store/SQL detail or wrapped cause can leak to the caller.
+func internalError() error {
+	return newConnectError(connect.CodeInternal, "internal error")
+}
+
+// mapWorkspaceStoreError maps workspace store errors onto ConnectRPC codes
+// without forwarding SQL text, bound values, driver messages or the raw store
+// error string. Context cancellation propagates as Canceled/DeadlineExceeded,
+// validation/conflict/permission sentinels map to their typed codes, and
+// everything else (including ErrNilDB and database failures) collapses to the
+// generic Internal message.
+func mapWorkspaceStoreError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
+	}
+	switch {
+	case errors.Is(err, store.ErrInvalidRole):
+		return invalidArgument("role must be admin, member or viewer")
+	case errors.Is(err, store.ErrSamePrimaryOwner):
+		return invalidArgument("new owner must be a different user")
+	case errors.Is(err, store.ErrInvalidInput):
+		return invalidArgument("invalid input")
+	case errors.Is(err, store.ErrSlugConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace slug already exists")
+	case errors.Is(err, store.ErrWorkspaceIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace id already exists")
+	case errors.Is(err, store.ErrMemberConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace member already exists")
+	case errors.Is(err, store.ErrActiveOwnerConflict):
+		return newConnectError(connect.CodeAlreadyExists, "workspace already has an active owner")
+	case errors.Is(err, store.ErrTeamIdentifierConflict):
+		return newConnectError(connect.CodeAlreadyExists, "team identifier already exists")
+	case errors.Is(err, store.ErrConflict):
+		return newConnectError(connect.CodeAlreadyExists, "resource already exists")
+	case errors.Is(err, store.ErrReferenceViolation):
+		return notFoundError("referenced record not found")
+	case errors.Is(err, store.ErrTargetNotMember):
+		return notFoundError("target user is not an active member")
+	case errors.Is(err, store.ErrTargetNotAdmin):
+		return newConnectError(connect.CodeFailedPrecondition, "target user must be an admin")
+	case errors.Is(err, store.ErrOwnerCannotBeRemoved):
+		return newConnectError(connect.CodeFailedPrecondition, "primary owner cannot be removed")
+	case errors.Is(err, store.ErrOwnerCannotBeDemoted):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"primary owner role changes only through ownership transfer")
+	case errors.Is(err, store.ErrNotFound):
+		return notFoundError("resource not found")
+	case errors.Is(err, store.ErrPermissionDenied):
+		return newConnectError(connect.CodePermissionDenied, "permission denied")
+	case errors.Is(err, store.ErrScopeMismatch):
+		// Cross-workspace targets are reported as missing so a caller scoped
+		// to one workspace cannot probe other workspaces.
+		return notFoundError("workspace not found")
+	default:
+		return internalError()
+	}
+}

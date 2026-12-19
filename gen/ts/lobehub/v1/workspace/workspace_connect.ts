@@ -3,15 +3,225 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { AddWorkspaceMemberRequest, AddWorkspaceMemberResponse, CheckWorkspaceSlugAvailableRequest, CheckWorkspaceSlugAvailableResponse, CreateWorkspaceRequest, CreateWorkspaceResponse, DeleteWorkspaceRequest, DeleteWorkspaceResponse, GetWorkspaceBySlugRequest, GetWorkspaceBySlugResponse, GetWorkspaceMemberRequest, GetWorkspaceMemberResponse, GetWorkspaceRequest, GetWorkspaceResponse, ListWorkspaceMembersRequest, ListWorkspaceMembersResponse, ListWorkspacesRequest, ListWorkspacesResponse, PurgeWorkspaceMemberRequest, PurgeWorkspaceMemberResponse, RemoveWorkspaceMemberRequest, RemoveWorkspaceMemberResponse, RestoreWorkspaceMemberRequest, RestoreWorkspaceMemberResponse, TransferWorkspaceOwnershipRequest, TransferWorkspaceOwnershipResponse, UpdateWorkspaceMemberProfileRequest, UpdateWorkspaceMemberProfileResponse, UpdateWorkspaceMemberRoleRequest, UpdateWorkspaceMemberRoleResponse, UpdateWorkspaceRequest, UpdateWorkspaceResponse } from "./workspace_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * WorkspaceService is the top-level ConnectRPC contract for the workspace bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * WorkspaceService is the top-level ConnectRPC contract for the workspace
+ * bounded context. It mirrors the baseline WorkspaceModel
+ * (packages/database/src/models/workspace.ts) and WorkspaceMemberModel
+ * (packages/database/src/models/workspaceMember.ts) for the operations backed
+ * by the native WorkspaceStore / WorkspaceMemberStore.
+ *
+ * Every RPC derives its actor and workspace scope exclusively from the
+ * verified kernel.ActorContext injected by the edge authn layer. Request
+ * messages never carry a caller user id; a workspace id in a request is only
+ * ever a target the scoped store validates against the actor's scope.
  *
  * @generated from service lobehub.v1.workspace.WorkspaceService
  */
 export const WorkspaceService = {
   typeName: "lobehub.v1.workspace.WorkspaceService",
   methods: {
+    /**
+     * Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable
+     */
+    checkWorkspaceSlugAvailable: {
+      name: "CheckWorkspaceSlugAvailable",
+      I: CheckWorkspaceSlugAvailableRequest,
+      O: CheckWorkspaceSlugAvailableResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a workspace with the caller as primary owner plus the owner
+     * membership and default team (baseline WorkspaceModel.create).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.CreateWorkspace
+     */
+    createWorkspace: {
+      name: "CreateWorkspace",
+      I: CreateWorkspaceRequest,
+      O: CreateWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one workspace visible to the caller by id (baseline
+     * workspace.getById). Missing, out-of-scope or non-member workspaces return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspace
+     */
+    getWorkspace: {
+      name: "GetWorkspace",
+      I: GetWorkspaceRequest,
+      O: GetWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one workspace visible to the caller by its global unique slug
+     * (baseline WorkspaceModel.findBySlug).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug
+     */
+    getWorkspaceBySlug: {
+      name: "GetWorkspaceBySlug",
+      I: GetWorkspaceBySlugRequest,
+      O: GetWorkspaceBySlugResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists workspaces where the caller holds an active membership together with
+     * the caller's role, ordered by updated_at DESC (baseline
+     * WorkspaceModel.listUserWorkspaces / workspace.list).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspaces
+     */
+    listWorkspaces: {
+      name: "ListWorkspaces",
+      I: ListWorkspacesRequest,
+      O: ListWorkspacesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Patches name, slug, description and avatar (baseline workspace.update).
+     * Requires an active Admin/Owner membership.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspace
+     */
+    updateWorkspace: {
+      name: "UpdateWorkspace",
+      I: UpdateWorkspaceRequest,
+      O: UpdateWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes a workspace owned by the caller; foreign keys cascade
+     * (baseline WorkspaceModel.delete). Non-owner callers return
+     * PermissionDenied; missing workspaces return NotFound.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.DeleteWorkspace
+     */
+    deleteWorkspace: {
+      name: "DeleteWorkspace",
+      I: DeleteWorkspaceRequest,
+      O: DeleteWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Transfers primary ownership to an active Admin (or legacy co-owner label)
+     * and swaps the owner/admin roles in one transaction (baseline
+     * WorkspaceModel.transferPrimaryOwnership).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership
+     */
+    transferWorkspaceOwnership: {
+      name: "TransferWorkspaceOwnership",
+      I: TransferWorkspaceOwnershipRequest,
+      O: TransferWorkspaceOwnershipResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one active membership visible to an active workspace member
+     * (baseline WorkspaceMemberModel.getMember).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember
+     */
+    getWorkspaceMember: {
+      name: "GetWorkspaceMember",
+      I: GetWorkspaceMemberRequest,
+      O: GetWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists workspace memberships, optionally including soft-deleted tombstones
+     * (baseline WorkspaceMemberModel.listMembers).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers
+     */
+    listWorkspaceMembers: {
+      name: "ListWorkspaceMembers",
+      I: ListWorkspaceMembersRequest,
+      O: ListWorkspaceMembersResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Adds a member or revives a soft-deleted membership through the
+     * (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+     * Requires an active Admin/Owner membership.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember
+     */
+    addWorkspaceMember: {
+      name: "AddWorkspaceMember",
+      I: AddWorkspaceMemberRequest,
+      O: AddWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Changes an active non-owner member's role; owner changes only through
+     * ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole
+     */
+    updateWorkspaceMemberRole: {
+      name: "UpdateWorkspaceMemberRole",
+      I: UpdateWorkspaceMemberRoleRequest,
+      O: UpdateWorkspaceMemberRoleResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates title/responsibilities and the nickname/badgeColor config keys
+     * (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+     * their own profile; editing another member requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile
+     */
+    updateWorkspaceMemberProfile: {
+      name: "UpdateWorkspaceMemberProfile",
+      I: UpdateWorkspaceMemberProfileRequest,
+      O: UpdateWorkspaceMemberProfileResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-deletes an active non-primary-owner membership, clears its profile
+     * and removes its workspace team memberships (baseline
+     * WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember
+     */
+    removeWorkspaceMember: {
+      name: "RemoveWorkspaceMember",
+      I: RemoveWorkspaceMemberRequest,
+      O: RemoveWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Revives a soft-deleted membership with a new role (baseline
+     * WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember
+     */
+    restoreWorkspaceMember: {
+      name: "RestoreWorkspaceMember",
+      I: RestoreWorkspaceMemberRequest,
+      O: RestoreWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes a soft-deleted membership tombstone (baseline
+     * WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+     * touched. Requires Admin/Owner.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember
+     */
+    purgeWorkspaceMember: {
+      name: "PurgeWorkspaceMember",
+      I: PurgeWorkspaceMemberRequest,
+      O: PurgeWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

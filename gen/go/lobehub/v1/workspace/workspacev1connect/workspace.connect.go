@@ -6,8 +6,11 @@ package workspacev1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace"
+	context "context"
+	errors "errors"
+	workspace "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,8 +25,121 @@ const (
 	WorkspaceServiceName = "lobehub.v1.workspace.WorkspaceService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// WorkspaceServiceCheckWorkspaceSlugAvailableProcedure is the fully-qualified name of the
+	// WorkspaceService's CheckWorkspaceSlugAvailable RPC.
+	WorkspaceServiceCheckWorkspaceSlugAvailableProcedure = "/lobehub.v1.workspace.WorkspaceService/CheckWorkspaceSlugAvailable"
+	// WorkspaceServiceCreateWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// CreateWorkspace RPC.
+	WorkspaceServiceCreateWorkspaceProcedure = "/lobehub.v1.workspace.WorkspaceService/CreateWorkspace"
+	// WorkspaceServiceGetWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// GetWorkspace RPC.
+	WorkspaceServiceGetWorkspaceProcedure = "/lobehub.v1.workspace.WorkspaceService/GetWorkspace"
+	// WorkspaceServiceGetWorkspaceBySlugProcedure is the fully-qualified name of the WorkspaceService's
+	// GetWorkspaceBySlug RPC.
+	WorkspaceServiceGetWorkspaceBySlugProcedure = "/lobehub.v1.workspace.WorkspaceService/GetWorkspaceBySlug"
+	// WorkspaceServiceListWorkspacesProcedure is the fully-qualified name of the WorkspaceService's
+	// ListWorkspaces RPC.
+	WorkspaceServiceListWorkspacesProcedure = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaces"
+	// WorkspaceServiceUpdateWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// UpdateWorkspace RPC.
+	WorkspaceServiceUpdateWorkspaceProcedure = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspace"
+	// WorkspaceServiceDeleteWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// DeleteWorkspace RPC.
+	WorkspaceServiceDeleteWorkspaceProcedure = "/lobehub.v1.workspace.WorkspaceService/DeleteWorkspace"
+	// WorkspaceServiceTransferWorkspaceOwnershipProcedure is the fully-qualified name of the
+	// WorkspaceService's TransferWorkspaceOwnership RPC.
+	WorkspaceServiceTransferWorkspaceOwnershipProcedure = "/lobehub.v1.workspace.WorkspaceService/TransferWorkspaceOwnership"
+	// WorkspaceServiceGetWorkspaceMemberProcedure is the fully-qualified name of the WorkspaceService's
+	// GetWorkspaceMember RPC.
+	WorkspaceServiceGetWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/GetWorkspaceMember"
+	// WorkspaceServiceListWorkspaceMembersProcedure is the fully-qualified name of the
+	// WorkspaceService's ListWorkspaceMembers RPC.
+	WorkspaceServiceListWorkspaceMembersProcedure = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceMembers"
+	// WorkspaceServiceAddWorkspaceMemberProcedure is the fully-qualified name of the WorkspaceService's
+	// AddWorkspaceMember RPC.
+	WorkspaceServiceAddWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/AddWorkspaceMember"
+	// WorkspaceServiceUpdateWorkspaceMemberRoleProcedure is the fully-qualified name of the
+	// WorkspaceService's UpdateWorkspaceMemberRole RPC.
+	WorkspaceServiceUpdateWorkspaceMemberRoleProcedure = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberRole"
+	// WorkspaceServiceUpdateWorkspaceMemberProfileProcedure is the fully-qualified name of the
+	// WorkspaceService's UpdateWorkspaceMemberProfile RPC.
+	WorkspaceServiceUpdateWorkspaceMemberProfileProcedure = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberProfile"
+	// WorkspaceServiceRemoveWorkspaceMemberProcedure is the fully-qualified name of the
+	// WorkspaceService's RemoveWorkspaceMember RPC.
+	WorkspaceServiceRemoveWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceMember"
+	// WorkspaceServiceRestoreWorkspaceMemberProcedure is the fully-qualified name of the
+	// WorkspaceService's RestoreWorkspaceMember RPC.
+	WorkspaceServiceRestoreWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember"
+	// WorkspaceServicePurgeWorkspaceMemberProcedure is the fully-qualified name of the
+	// WorkspaceService's PurgeWorkspaceMember RPC.
+	WorkspaceServicePurgeWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember"
+)
+
 // WorkspaceServiceClient is a client for the lobehub.v1.workspace.WorkspaceService service.
 type WorkspaceServiceClient interface {
+	// Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+	CheckWorkspaceSlugAvailable(context.Context, *connect.Request[workspace.CheckWorkspaceSlugAvailableRequest]) (*connect.Response[workspace.CheckWorkspaceSlugAvailableResponse], error)
+	// Creates a workspace with the caller as primary owner plus the owner
+	// membership and default team (baseline WorkspaceModel.create).
+	CreateWorkspace(context.Context, *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error)
+	// Returns one workspace visible to the caller by id (baseline
+	// workspace.getById). Missing, out-of-scope or non-member workspaces return
+	// NotFound.
+	GetWorkspace(context.Context, *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error)
+	// Returns one workspace visible to the caller by its global unique slug
+	// (baseline WorkspaceModel.findBySlug).
+	GetWorkspaceBySlug(context.Context, *connect.Request[workspace.GetWorkspaceBySlugRequest]) (*connect.Response[workspace.GetWorkspaceBySlugResponse], error)
+	// Lists workspaces where the caller holds an active membership together with
+	// the caller's role, ordered by updated_at DESC (baseline
+	// WorkspaceModel.listUserWorkspaces / workspace.list).
+	ListWorkspaces(context.Context, *connect.Request[workspace.ListWorkspacesRequest]) (*connect.Response[workspace.ListWorkspacesResponse], error)
+	// Patches name, slug, description and avatar (baseline workspace.update).
+	// Requires an active Admin/Owner membership.
+	UpdateWorkspace(context.Context, *connect.Request[workspace.UpdateWorkspaceRequest]) (*connect.Response[workspace.UpdateWorkspaceResponse], error)
+	// Hard-deletes a workspace owned by the caller; foreign keys cascade
+	// (baseline WorkspaceModel.delete). Non-owner callers return
+	// PermissionDenied; missing workspaces return NotFound.
+	DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error)
+	// Transfers primary ownership to an active Admin (or legacy co-owner label)
+	// and swaps the owner/admin roles in one transaction (baseline
+	// WorkspaceModel.transferPrimaryOwnership).
+	TransferWorkspaceOwnership(context.Context, *connect.Request[workspace.TransferWorkspaceOwnershipRequest]) (*connect.Response[workspace.TransferWorkspaceOwnershipResponse], error)
+	// Returns one active membership visible to an active workspace member
+	// (baseline WorkspaceMemberModel.getMember).
+	GetWorkspaceMember(context.Context, *connect.Request[workspace.GetWorkspaceMemberRequest]) (*connect.Response[workspace.GetWorkspaceMemberResponse], error)
+	// Lists workspace memberships, optionally including soft-deleted tombstones
+	// (baseline WorkspaceMemberModel.listMembers).
+	ListWorkspaceMembers(context.Context, *connect.Request[workspace.ListWorkspaceMembersRequest]) (*connect.Response[workspace.ListWorkspaceMembersResponse], error)
+	// Adds a member or revives a soft-deleted membership through the
+	// (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+	// Requires an active Admin/Owner membership.
+	AddWorkspaceMember(context.Context, *connect.Request[workspace.AddWorkspaceMemberRequest]) (*connect.Response[workspace.AddWorkspaceMemberResponse], error)
+	// Changes an active non-owner member's role; owner changes only through
+	// ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+	UpdateWorkspaceMemberRole(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberRoleRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberRoleResponse], error)
+	// Updates title/responsibilities and the nickname/badgeColor config keys
+	// (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+	// their own profile; editing another member requires Admin/Owner.
+	UpdateWorkspaceMemberProfile(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error)
+	// Soft-deletes an active non-primary-owner membership, clears its profile
+	// and removes its workspace team memberships (baseline
+	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error)
+	// Revives a soft-deleted membership with a new role (baseline
+	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+	RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error)
+	// Hard-deletes a soft-deleted membership tombstone (baseline
+	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+	// touched. Requires Admin/Owner.
+	PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error)
 }
 
 // NewWorkspaceServiceClient constructs a client for the lobehub.v1.workspace.WorkspaceService
@@ -34,16 +150,269 @@ type WorkspaceServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) WorkspaceServiceClient {
-	return &workspaceServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	workspaceServiceMethods := workspace.File_lobehub_v1_workspace_workspace_proto.Services().ByName("WorkspaceService").Methods()
+	return &workspaceServiceClient{
+		checkWorkspaceSlugAvailable: connect.NewClient[workspace.CheckWorkspaceSlugAvailableRequest, workspace.CheckWorkspaceSlugAvailableResponse](
+			httpClient,
+			baseURL+WorkspaceServiceCheckWorkspaceSlugAvailableProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("CheckWorkspaceSlugAvailable")),
+			connect.WithClientOptions(opts...),
+		),
+		createWorkspace: connect.NewClient[workspace.CreateWorkspaceRequest, workspace.CreateWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceCreateWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkspace: connect.NewClient[workspace.GetWorkspaceRequest, workspace.GetWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceGetWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkspaceBySlug: connect.NewClient[workspace.GetWorkspaceBySlugRequest, workspace.GetWorkspaceBySlugResponse](
+			httpClient,
+			baseURL+WorkspaceServiceGetWorkspaceBySlugProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceBySlug")),
+			connect.WithClientOptions(opts...),
+		),
+		listWorkspaces: connect.NewClient[workspace.ListWorkspacesRequest, workspace.ListWorkspacesResponse](
+			httpClient,
+			baseURL+WorkspaceServiceListWorkspacesProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaces")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWorkspace: connect.NewClient[workspace.UpdateWorkspaceRequest, workspace.UpdateWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceUpdateWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteWorkspace: connect.NewClient[workspace.DeleteWorkspaceRequest, workspace.DeleteWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceDeleteWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("DeleteWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		transferWorkspaceOwnership: connect.NewClient[workspace.TransferWorkspaceOwnershipRequest, workspace.TransferWorkspaceOwnershipResponse](
+			httpClient,
+			baseURL+WorkspaceServiceTransferWorkspaceOwnershipProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("TransferWorkspaceOwnership")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkspaceMember: connect.NewClient[workspace.GetWorkspaceMemberRequest, workspace.GetWorkspaceMemberResponse](
+			httpClient,
+			baseURL+WorkspaceServiceGetWorkspaceMemberProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+		listWorkspaceMembers: connect.NewClient[workspace.ListWorkspaceMembersRequest, workspace.ListWorkspaceMembersResponse](
+			httpClient,
+			baseURL+WorkspaceServiceListWorkspaceMembersProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaceMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		addWorkspaceMember: connect.NewClient[workspace.AddWorkspaceMemberRequest, workspace.AddWorkspaceMemberResponse](
+			httpClient,
+			baseURL+WorkspaceServiceAddWorkspaceMemberProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("AddWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWorkspaceMemberRole: connect.NewClient[workspace.UpdateWorkspaceMemberRoleRequest, workspace.UpdateWorkspaceMemberRoleResponse](
+			httpClient,
+			baseURL+WorkspaceServiceUpdateWorkspaceMemberRoleProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspaceMemberRole")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWorkspaceMemberProfile: connect.NewClient[workspace.UpdateWorkspaceMemberProfileRequest, workspace.UpdateWorkspaceMemberProfileResponse](
+			httpClient,
+			baseURL+WorkspaceServiceUpdateWorkspaceMemberProfileProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspaceMemberProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		removeWorkspaceMember: connect.NewClient[workspace.RemoveWorkspaceMemberRequest, workspace.RemoveWorkspaceMemberResponse](
+			httpClient,
+			baseURL+WorkspaceServiceRemoveWorkspaceMemberProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("RemoveWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreWorkspaceMember: connect.NewClient[workspace.RestoreWorkspaceMemberRequest, workspace.RestoreWorkspaceMemberResponse](
+			httpClient,
+			baseURL+WorkspaceServiceRestoreWorkspaceMemberProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("RestoreWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeWorkspaceMember: connect.NewClient[workspace.PurgeWorkspaceMemberRequest, workspace.PurgeWorkspaceMemberResponse](
+			httpClient,
+			baseURL+WorkspaceServicePurgeWorkspaceMemberProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("PurgeWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // workspaceServiceClient implements WorkspaceServiceClient.
 type workspaceServiceClient struct {
+	checkWorkspaceSlugAvailable  *connect.Client[workspace.CheckWorkspaceSlugAvailableRequest, workspace.CheckWorkspaceSlugAvailableResponse]
+	createWorkspace              *connect.Client[workspace.CreateWorkspaceRequest, workspace.CreateWorkspaceResponse]
+	getWorkspace                 *connect.Client[workspace.GetWorkspaceRequest, workspace.GetWorkspaceResponse]
+	getWorkspaceBySlug           *connect.Client[workspace.GetWorkspaceBySlugRequest, workspace.GetWorkspaceBySlugResponse]
+	listWorkspaces               *connect.Client[workspace.ListWorkspacesRequest, workspace.ListWorkspacesResponse]
+	updateWorkspace              *connect.Client[workspace.UpdateWorkspaceRequest, workspace.UpdateWorkspaceResponse]
+	deleteWorkspace              *connect.Client[workspace.DeleteWorkspaceRequest, workspace.DeleteWorkspaceResponse]
+	transferWorkspaceOwnership   *connect.Client[workspace.TransferWorkspaceOwnershipRequest, workspace.TransferWorkspaceOwnershipResponse]
+	getWorkspaceMember           *connect.Client[workspace.GetWorkspaceMemberRequest, workspace.GetWorkspaceMemberResponse]
+	listWorkspaceMembers         *connect.Client[workspace.ListWorkspaceMembersRequest, workspace.ListWorkspaceMembersResponse]
+	addWorkspaceMember           *connect.Client[workspace.AddWorkspaceMemberRequest, workspace.AddWorkspaceMemberResponse]
+	updateWorkspaceMemberRole    *connect.Client[workspace.UpdateWorkspaceMemberRoleRequest, workspace.UpdateWorkspaceMemberRoleResponse]
+	updateWorkspaceMemberProfile *connect.Client[workspace.UpdateWorkspaceMemberProfileRequest, workspace.UpdateWorkspaceMemberProfileResponse]
+	removeWorkspaceMember        *connect.Client[workspace.RemoveWorkspaceMemberRequest, workspace.RemoveWorkspaceMemberResponse]
+	restoreWorkspaceMember       *connect.Client[workspace.RestoreWorkspaceMemberRequest, workspace.RestoreWorkspaceMemberResponse]
+	purgeWorkspaceMember         *connect.Client[workspace.PurgeWorkspaceMemberRequest, workspace.PurgeWorkspaceMemberResponse]
+}
+
+// CheckWorkspaceSlugAvailable calls
+// lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable.
+func (c *workspaceServiceClient) CheckWorkspaceSlugAvailable(ctx context.Context, req *connect.Request[workspace.CheckWorkspaceSlugAvailableRequest]) (*connect.Response[workspace.CheckWorkspaceSlugAvailableResponse], error) {
+	return c.checkWorkspaceSlugAvailable.CallUnary(ctx, req)
+}
+
+// CreateWorkspace calls lobehub.v1.workspace.WorkspaceService.CreateWorkspace.
+func (c *workspaceServiceClient) CreateWorkspace(ctx context.Context, req *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error) {
+	return c.createWorkspace.CallUnary(ctx, req)
+}
+
+// GetWorkspace calls lobehub.v1.workspace.WorkspaceService.GetWorkspace.
+func (c *workspaceServiceClient) GetWorkspace(ctx context.Context, req *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error) {
+	return c.getWorkspace.CallUnary(ctx, req)
+}
+
+// GetWorkspaceBySlug calls lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug.
+func (c *workspaceServiceClient) GetWorkspaceBySlug(ctx context.Context, req *connect.Request[workspace.GetWorkspaceBySlugRequest]) (*connect.Response[workspace.GetWorkspaceBySlugResponse], error) {
+	return c.getWorkspaceBySlug.CallUnary(ctx, req)
+}
+
+// ListWorkspaces calls lobehub.v1.workspace.WorkspaceService.ListWorkspaces.
+func (c *workspaceServiceClient) ListWorkspaces(ctx context.Context, req *connect.Request[workspace.ListWorkspacesRequest]) (*connect.Response[workspace.ListWorkspacesResponse], error) {
+	return c.listWorkspaces.CallUnary(ctx, req)
+}
+
+// UpdateWorkspace calls lobehub.v1.workspace.WorkspaceService.UpdateWorkspace.
+func (c *workspaceServiceClient) UpdateWorkspace(ctx context.Context, req *connect.Request[workspace.UpdateWorkspaceRequest]) (*connect.Response[workspace.UpdateWorkspaceResponse], error) {
+	return c.updateWorkspace.CallUnary(ctx, req)
+}
+
+// DeleteWorkspace calls lobehub.v1.workspace.WorkspaceService.DeleteWorkspace.
+func (c *workspaceServiceClient) DeleteWorkspace(ctx context.Context, req *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error) {
+	return c.deleteWorkspace.CallUnary(ctx, req)
+}
+
+// TransferWorkspaceOwnership calls
+// lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership.
+func (c *workspaceServiceClient) TransferWorkspaceOwnership(ctx context.Context, req *connect.Request[workspace.TransferWorkspaceOwnershipRequest]) (*connect.Response[workspace.TransferWorkspaceOwnershipResponse], error) {
+	return c.transferWorkspaceOwnership.CallUnary(ctx, req)
+}
+
+// GetWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember.
+func (c *workspaceServiceClient) GetWorkspaceMember(ctx context.Context, req *connect.Request[workspace.GetWorkspaceMemberRequest]) (*connect.Response[workspace.GetWorkspaceMemberResponse], error) {
+	return c.getWorkspaceMember.CallUnary(ctx, req)
+}
+
+// ListWorkspaceMembers calls lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers.
+func (c *workspaceServiceClient) ListWorkspaceMembers(ctx context.Context, req *connect.Request[workspace.ListWorkspaceMembersRequest]) (*connect.Response[workspace.ListWorkspaceMembersResponse], error) {
+	return c.listWorkspaceMembers.CallUnary(ctx, req)
+}
+
+// AddWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember.
+func (c *workspaceServiceClient) AddWorkspaceMember(ctx context.Context, req *connect.Request[workspace.AddWorkspaceMemberRequest]) (*connect.Response[workspace.AddWorkspaceMemberResponse], error) {
+	return c.addWorkspaceMember.CallUnary(ctx, req)
+}
+
+// UpdateWorkspaceMemberRole calls lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole.
+func (c *workspaceServiceClient) UpdateWorkspaceMemberRole(ctx context.Context, req *connect.Request[workspace.UpdateWorkspaceMemberRoleRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberRoleResponse], error) {
+	return c.updateWorkspaceMemberRole.CallUnary(ctx, req)
+}
+
+// UpdateWorkspaceMemberProfile calls
+// lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile.
+func (c *workspaceServiceClient) UpdateWorkspaceMemberProfile(ctx context.Context, req *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error) {
+	return c.updateWorkspaceMemberProfile.CallUnary(ctx, req)
+}
+
+// RemoveWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember.
+func (c *workspaceServiceClient) RemoveWorkspaceMember(ctx context.Context, req *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error) {
+	return c.removeWorkspaceMember.CallUnary(ctx, req)
+}
+
+// RestoreWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember.
+func (c *workspaceServiceClient) RestoreWorkspaceMember(ctx context.Context, req *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error) {
+	return c.restoreWorkspaceMember.CallUnary(ctx, req)
+}
+
+// PurgeWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember.
+func (c *workspaceServiceClient) PurgeWorkspaceMember(ctx context.Context, req *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error) {
+	return c.purgeWorkspaceMember.CallUnary(ctx, req)
 }
 
 // WorkspaceServiceHandler is an implementation of the lobehub.v1.workspace.WorkspaceService
 // service.
 type WorkspaceServiceHandler interface {
+	// Reports whether a slug is free (baseline workspace.checkSlugAvailable).
+	CheckWorkspaceSlugAvailable(context.Context, *connect.Request[workspace.CheckWorkspaceSlugAvailableRequest]) (*connect.Response[workspace.CheckWorkspaceSlugAvailableResponse], error)
+	// Creates a workspace with the caller as primary owner plus the owner
+	// membership and default team (baseline WorkspaceModel.create).
+	CreateWorkspace(context.Context, *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error)
+	// Returns one workspace visible to the caller by id (baseline
+	// workspace.getById). Missing, out-of-scope or non-member workspaces return
+	// NotFound.
+	GetWorkspace(context.Context, *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error)
+	// Returns one workspace visible to the caller by its global unique slug
+	// (baseline WorkspaceModel.findBySlug).
+	GetWorkspaceBySlug(context.Context, *connect.Request[workspace.GetWorkspaceBySlugRequest]) (*connect.Response[workspace.GetWorkspaceBySlugResponse], error)
+	// Lists workspaces where the caller holds an active membership together with
+	// the caller's role, ordered by updated_at DESC (baseline
+	// WorkspaceModel.listUserWorkspaces / workspace.list).
+	ListWorkspaces(context.Context, *connect.Request[workspace.ListWorkspacesRequest]) (*connect.Response[workspace.ListWorkspacesResponse], error)
+	// Patches name, slug, description and avatar (baseline workspace.update).
+	// Requires an active Admin/Owner membership.
+	UpdateWorkspace(context.Context, *connect.Request[workspace.UpdateWorkspaceRequest]) (*connect.Response[workspace.UpdateWorkspaceResponse], error)
+	// Hard-deletes a workspace owned by the caller; foreign keys cascade
+	// (baseline WorkspaceModel.delete). Non-owner callers return
+	// PermissionDenied; missing workspaces return NotFound.
+	DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error)
+	// Transfers primary ownership to an active Admin (or legacy co-owner label)
+	// and swaps the owner/admin roles in one transaction (baseline
+	// WorkspaceModel.transferPrimaryOwnership).
+	TransferWorkspaceOwnership(context.Context, *connect.Request[workspace.TransferWorkspaceOwnershipRequest]) (*connect.Response[workspace.TransferWorkspaceOwnershipResponse], error)
+	// Returns one active membership visible to an active workspace member
+	// (baseline WorkspaceMemberModel.getMember).
+	GetWorkspaceMember(context.Context, *connect.Request[workspace.GetWorkspaceMemberRequest]) (*connect.Response[workspace.GetWorkspaceMemberResponse], error)
+	// Lists workspace memberships, optionally including soft-deleted tombstones
+	// (baseline WorkspaceMemberModel.listMembers).
+	ListWorkspaceMembers(context.Context, *connect.Request[workspace.ListWorkspaceMembersRequest]) (*connect.Response[workspace.ListWorkspaceMembersResponse], error)
+	// Adds a member or revives a soft-deleted membership through the
+	// (workspace_id, user_id) upsert (baseline WorkspaceMemberModel.addMember).
+	// Requires an active Admin/Owner membership.
+	AddWorkspaceMember(context.Context, *connect.Request[workspace.AddWorkspaceMemberRequest]) (*connect.Response[workspace.AddWorkspaceMemberResponse], error)
+	// Changes an active non-owner member's role; owner changes only through
+	// ownership transfer (baseline WorkspaceMemberModel.updateMemberRole).
+	UpdateWorkspaceMemberRole(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberRoleRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberRoleResponse], error)
+	// Updates title/responsibilities and the nickname/badgeColor config keys
+	// (baseline WorkspaceMemberModel.updateMemberProfile). A member may edit
+	// their own profile; editing another member requires Admin/Owner.
+	UpdateWorkspaceMemberProfile(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error)
+	// Soft-deletes an active non-primary-owner membership, clears its profile
+	// and removes its workspace team memberships (baseline
+	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error)
+	// Revives a soft-deleted membership with a new role (baseline
+	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
+	RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error)
+	// Hard-deletes a soft-deleted membership tombstone (baseline
+	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
+	// touched. Requires Admin/Owner.
+	PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error)
 }
 
 // NewWorkspaceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -52,8 +421,137 @@ type WorkspaceServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	workspaceServiceMethods := workspace.File_lobehub_v1_workspace_workspace_proto.Services().ByName("WorkspaceService").Methods()
+	workspaceServiceCheckWorkspaceSlugAvailableHandler := connect.NewUnaryHandler(
+		WorkspaceServiceCheckWorkspaceSlugAvailableProcedure,
+		svc.CheckWorkspaceSlugAvailable,
+		connect.WithSchema(workspaceServiceMethods.ByName("CheckWorkspaceSlugAvailable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceCreateWorkspaceHandler := connect.NewUnaryHandler(
+		WorkspaceServiceCreateWorkspaceProcedure,
+		svc.CreateWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceGetWorkspaceHandler := connect.NewUnaryHandler(
+		WorkspaceServiceGetWorkspaceProcedure,
+		svc.GetWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceGetWorkspaceBySlugHandler := connect.NewUnaryHandler(
+		WorkspaceServiceGetWorkspaceBySlugProcedure,
+		svc.GetWorkspaceBySlug,
+		connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceBySlug")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceListWorkspacesHandler := connect.NewUnaryHandler(
+		WorkspaceServiceListWorkspacesProcedure,
+		svc.ListWorkspaces,
+		connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaces")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceUpdateWorkspaceHandler := connect.NewUnaryHandler(
+		WorkspaceServiceUpdateWorkspaceProcedure,
+		svc.UpdateWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceDeleteWorkspaceHandler := connect.NewUnaryHandler(
+		WorkspaceServiceDeleteWorkspaceProcedure,
+		svc.DeleteWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("DeleteWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceTransferWorkspaceOwnershipHandler := connect.NewUnaryHandler(
+		WorkspaceServiceTransferWorkspaceOwnershipProcedure,
+		svc.TransferWorkspaceOwnership,
+		connect.WithSchema(workspaceServiceMethods.ByName("TransferWorkspaceOwnership")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceGetWorkspaceMemberHandler := connect.NewUnaryHandler(
+		WorkspaceServiceGetWorkspaceMemberProcedure,
+		svc.GetWorkspaceMember,
+		connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceListWorkspaceMembersHandler := connect.NewUnaryHandler(
+		WorkspaceServiceListWorkspaceMembersProcedure,
+		svc.ListWorkspaceMembers,
+		connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaceMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceAddWorkspaceMemberHandler := connect.NewUnaryHandler(
+		WorkspaceServiceAddWorkspaceMemberProcedure,
+		svc.AddWorkspaceMember,
+		connect.WithSchema(workspaceServiceMethods.ByName("AddWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceUpdateWorkspaceMemberRoleHandler := connect.NewUnaryHandler(
+		WorkspaceServiceUpdateWorkspaceMemberRoleProcedure,
+		svc.UpdateWorkspaceMemberRole,
+		connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspaceMemberRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceUpdateWorkspaceMemberProfileHandler := connect.NewUnaryHandler(
+		WorkspaceServiceUpdateWorkspaceMemberProfileProcedure,
+		svc.UpdateWorkspaceMemberProfile,
+		connect.WithSchema(workspaceServiceMethods.ByName("UpdateWorkspaceMemberProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceRemoveWorkspaceMemberHandler := connect.NewUnaryHandler(
+		WorkspaceServiceRemoveWorkspaceMemberProcedure,
+		svc.RemoveWorkspaceMember,
+		connect.WithSchema(workspaceServiceMethods.ByName("RemoveWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceRestoreWorkspaceMemberHandler := connect.NewUnaryHandler(
+		WorkspaceServiceRestoreWorkspaceMemberProcedure,
+		svc.RestoreWorkspaceMember,
+		connect.WithSchema(workspaceServiceMethods.ByName("RestoreWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServicePurgeWorkspaceMemberHandler := connect.NewUnaryHandler(
+		WorkspaceServicePurgeWorkspaceMemberProcedure,
+		svc.PurgeWorkspaceMember,
+		connect.WithSchema(workspaceServiceMethods.ByName("PurgeWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.workspace.WorkspaceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case WorkspaceServiceCheckWorkspaceSlugAvailableProcedure:
+			workspaceServiceCheckWorkspaceSlugAvailableHandler.ServeHTTP(w, r)
+		case WorkspaceServiceCreateWorkspaceProcedure:
+			workspaceServiceCreateWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceGetWorkspaceProcedure:
+			workspaceServiceGetWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceGetWorkspaceBySlugProcedure:
+			workspaceServiceGetWorkspaceBySlugHandler.ServeHTTP(w, r)
+		case WorkspaceServiceListWorkspacesProcedure:
+			workspaceServiceListWorkspacesHandler.ServeHTTP(w, r)
+		case WorkspaceServiceUpdateWorkspaceProcedure:
+			workspaceServiceUpdateWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceDeleteWorkspaceProcedure:
+			workspaceServiceDeleteWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceTransferWorkspaceOwnershipProcedure:
+			workspaceServiceTransferWorkspaceOwnershipHandler.ServeHTTP(w, r)
+		case WorkspaceServiceGetWorkspaceMemberProcedure:
+			workspaceServiceGetWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceListWorkspaceMembersProcedure:
+			workspaceServiceListWorkspaceMembersHandler.ServeHTTP(w, r)
+		case WorkspaceServiceAddWorkspaceMemberProcedure:
+			workspaceServiceAddWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceUpdateWorkspaceMemberRoleProcedure:
+			workspaceServiceUpdateWorkspaceMemberRoleHandler.ServeHTTP(w, r)
+		case WorkspaceServiceUpdateWorkspaceMemberProfileProcedure:
+			workspaceServiceUpdateWorkspaceMemberProfileHandler.ServeHTTP(w, r)
+		case WorkspaceServiceRemoveWorkspaceMemberProcedure:
+			workspaceServiceRemoveWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceRestoreWorkspaceMemberProcedure:
+			workspaceServiceRestoreWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServicePurgeWorkspaceMemberProcedure:
+			workspaceServicePurgeWorkspaceMemberHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -62,3 +560,67 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 
 // UnimplementedWorkspaceServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkspaceServiceHandler struct{}
+
+func (UnimplementedWorkspaceServiceHandler) CheckWorkspaceSlugAvailable(context.Context, *connect.Request[workspace.CheckWorkspaceSlugAvailableRequest]) (*connect.Response[workspace.CheckWorkspaceSlugAvailableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.CheckWorkspaceSlugAvailable is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) CreateWorkspace(context.Context, *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.CreateWorkspace is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) GetWorkspace(context.Context, *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.GetWorkspace is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) GetWorkspaceBySlug(context.Context, *connect.Request[workspace.GetWorkspaceBySlugRequest]) (*connect.Response[workspace.GetWorkspaceBySlugResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.GetWorkspaceBySlug is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) ListWorkspaces(context.Context, *connect.Request[workspace.ListWorkspacesRequest]) (*connect.Response[workspace.ListWorkspacesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.ListWorkspaces is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) UpdateWorkspace(context.Context, *connect.Request[workspace.UpdateWorkspaceRequest]) (*connect.Response[workspace.UpdateWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.UpdateWorkspace is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.DeleteWorkspace is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) TransferWorkspaceOwnership(context.Context, *connect.Request[workspace.TransferWorkspaceOwnershipRequest]) (*connect.Response[workspace.TransferWorkspaceOwnershipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.TransferWorkspaceOwnership is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) GetWorkspaceMember(context.Context, *connect.Request[workspace.GetWorkspaceMemberRequest]) (*connect.Response[workspace.GetWorkspaceMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.GetWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) ListWorkspaceMembers(context.Context, *connect.Request[workspace.ListWorkspaceMembersRequest]) (*connect.Response[workspace.ListWorkspaceMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.ListWorkspaceMembers is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) AddWorkspaceMember(context.Context, *connect.Request[workspace.AddWorkspaceMemberRequest]) (*connect.Response[workspace.AddWorkspaceMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.AddWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) UpdateWorkspaceMemberRole(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberRoleRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberRole is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) UpdateWorkspaceMemberProfile(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.UpdateWorkspaceMemberProfile is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember is not implemented"))
+}

@@ -140,10 +140,209 @@ make gen && make gen-check
 ## 7. 缺口 / 不在本任务范围
 
 - 其余 18 个 identity service（`UserService`、`ApiKeyService` 等）仍未定义；`IdentityService`
-  仍是 Layer 0 空占位。
+  已扩展为 Session / SessionGroup RPC（见 §8），其余 RPC 待后续任务。
 - API key scope 限制、workspace membership 路由守卫、限流/tracing 等 edge 中间件尚未接线。
 - 基线 `listCollaborators` 返回完整数组（OpenAPI 分页 schema 未在 tRPC 路由实现），proto 也
   不做分页；后续如需要再加 cursor/page 字段。
 - 响应 `visibility` 仅暴露基线的 `private`/`public`；内部 `owner` 等非 schema 值会按
   `Internal` 处理，不对外暴露。
 - `AddCollaborators` 批量写入仍由 app 逐条事务 upsert（≤100），不在 handler 层合并。
+
+## 8. Session / SessionGroup ConnectRPC（L3-26 identity API A）
+
+`proto/lobehub/v1/identity/identity.proto` 的 `IdentityService` 已由 Layer 0 空占位扩展为
+18 个 unary RPC，把 L3-25 合入的 `store.SessionStore` / `store.SessionGroupStore`
+接到 ConnectRPC。`ResourcePermissionService`（`resource_permission.proto` +
+`resource_permission_handler.go` + `service.go`）保持原有 API 与行为不变。
+
+基线 checkout：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基线 `5270b46b30a`），主要依据：
+
+- `packages/database/src/models/session.ts` / `sessionGroup.ts`（store 逐方法对齐的基线模型）
+- `apps/server/src/routers/lambda/session.ts`（当前基线仅剩 `createSession` / `updateSession`
+  兼容适配器）
+- `apps/server/src/routers/lambda/sessionGroup.ts`（`createSessionGroup` /
+  `publishSessionGroupToWorkspace` / `getSessionGroup` / `removeSessionGroup` /
+  `updateSessionGroup` / `updateSessionGroupOrder`）
+- `internal/domain/identity/store/session_store.go` / `session_group_store.go` /
+  `session_records.go` 及其 README §6（作用域、软删/可见性、孤儿清理、发布与 FK 语义）
+
+命名说明：`docs/development/native-migration-contract-map.md` §3.2 把 Session / SessionGroup
+规划在 `lobehub.v1.conversation.SessionService` / `SessionGroupService`；本任务
+（LOBE-719）明确要求扩展 `proto/lobehub/v1/identity/identity.proto` 的 `IdentityService`，
+且 L3-25 存储位于 `internal/domain/identity/store`，因此本实现按任务口径落在
+`IdentityService`。后续如按 contract-map 拆出 conversation service，可迁移/别名化而不改变
+store 语义。
+
+基线服务层对应（可复核）：`apps/server/src/services/` 下不存在独立的 Session / SessionGroup
+service 文件；`apps/server/src/routers/lambda/session.ts` 当前只定义 `createSession`
+（经 `AgentService.createAgent` + `createAgentDirectChannel` 适配，并直接拒绝 `type='group'`）
+与 `updateSession`（`resolveAgentReference` + `assertCanUseConversationTargets` +
+`AgentModel.touchUpdatedAt`），其余 Session 能力位于 `SessionModel`（store 对齐的
+`query/findByIdOrSlug/hasMoreThanN/create/createInbox/update/delete/batchDelete/deleteAll/
+deleteEmptyShellsByIds`）；`sessionGroup.ts` 的 6 个 procedure 直接调用 `SessionGroupModel`
+（`create/query/findById/update/updateOrder/publishToWorkspace/delete`），REST 层
+`packages/openapi/src/services/session-group.service.ts` 只是对这些 procedure 的复用，不引入
+新的存储语义。本实现对这些 `session.ts` / `sessionGroup.ts` procedure 的映射见 §8.2 表，
+对无 router 入口但 store/model 已支撑的操作直接暴露同名语义 RPC 并标注。
+
+### 8.1 文件
+
+| 文件 | 职责 |
+| --- | --- |
+| `session_handler.go` | `SessionHandler`：实现生成的 `IdentityServiceHandler` 接口（18 个 RPC）、`NewSessionHandler(db)`、`Handler`/`Mount`、`resolveActor`、按 actor 每请求构造 `SessionStore` / `SessionGroupStore` |
+| `session_mapping.go` | `store.SessionRecord` / `SessionAgentRecord` / `SessionGroupRecord` → proto 映射；proto 请求 → store 输入 / `SessionUpdate` / `SessionGroupUpdate`；JSON（`Struct`/`Value`）、Timestamp、nullable 与 tri-state patch 映射 |
+| `session_errors.go` | session store 错误 → ConnectRPC code：`InvalidArgument` / `NotFound` / `FailedPrecondition` / `Canceled` / `DeadlineExceeded` / 固定 `Internal`，不转发 SQL/cause |
+| `session_test_support_test.go` | 测试共用：`startSessionServer`（h2c/httptest + 注入 `kernel.ActorContext`）、struct/value helper、通用 `Internal` 断言 |
+| `session_handler_auth_test.go` | 全部 18 RPC：缺失 actor / anonymous → `Unauthenticated`；nil DB → 固定 `Internal "internal error"`；各类参数/枚举/空 patch 校验 → `InvalidArgument` |
+| `session_handler_pg_test.go` | 真实 PG：session 创建（agent/group/默认配置/完整 config/JSON 字段/slug probe）、详情、列表/分页/关系、inbox、`HasMoreThanN`、更新（set/clear/NULL/时间戳）、单删/批量删/全部删、空 shell 删除、个人作用域跨用户隔离、孤儿 agent 清理 |
+| `session_handler_workspace_pg_test.go` | 真实 PG：workspace 创建归属、同 workspace 成员可见/可更新、跨 workspace 与 personal 隔离 `NotFound`、伪造 `X-User-Id`/`X-Workspace-Id` 头无效、workspace `DeleteAllSessions` 范围 |
+| `session_group_handler_pg_test.go` | 真实 PG：group 创建默认值/可见性、列表排序（sort ASC NULLS LAST, created_at DESC）、查找、更新/清空 sort、批量排序（忽略越权 id）、软删隐藏、单删/全部删；workspace public/private/legacy owner 可见性、publish 单向与 private 子项拒绝、删除 FK `SET NULL` 清理、跨 workspace/personal 隔离 |
+
+### 8.2 文件/字段与 RPC ↔ 基线/store 映射
+
+Proto 新增枚举与消息（`package lobehub.v1.identity`）：
+
+- `SessionType`：`AGENT` / `GROUP` ↔ 基线 `SESSION_TYPE` `'agent'` / `'group'`。
+- `SessionGroupVisibility`：`PRIVATE` / `PUBLIC` ↔ 基线 `SESSION_GROUP_VISIBILITY`；
+  `OWNER` 为旧数据只读值（`session_groups.visibility='owner'`），响应可映射，create 拒绝。
+- `NullableString` / `NullableBool` / `NullableInt32` / `NullableSessionType`：
+  tri-state patch 包装（消息缺失=不改；消息存在但内部 `value` 缺失=写 SQL NULL；有值=赋值，
+  包含空串/0/false），用于 `UpdateSession` 与 `UpdateSessionGroup.sort`。
+- `Session`：`sessions` 全列（`id, slug, title, description, avatar, background_color, type,
+  user_id, group_id, pinned, client_id, workspace_id, created_at, updated_at, accessed_at`），
+  可空列用 proto3 `optional` 保留 SQL NULL 与值的区别。
+- `SessionAgent`：`agents` 经 `agents_to_sessions` 读取的完整投影（36 字段，含 tags/
+  chat_config/plugins/few_shots/params/tts/opening_questions/editor_data/pinned/
+  session_group_id/agency_config/workspace_id/visibility/name/metadata/profile/society_id/
+  deleted_at/is_deleted 等）；JSON 对象用 `Struct`、任意 JSON 用 `Value`，`nil` 表示 SQL NULL。
+- `SessionGroup`：`session_groups` 全列（`id, name, sort, user_id, client_id, workspace_id,
+  visibility, deleted_at, is_deleted, accessed_at, created_at, updated_at`），`sort` 为
+  `optional int32` 区分 NULL 与 0。
+- `SessionWithRelations`（列表项：session + 关联 agents + joined group）、`SessionDetail`
+  （详情：session + 首个 live agent + group）。
+- 创建请求映射 store 的 `CreateSessionParams` / `AgentCreateConfig` / `SessionCreateFields`；
+  `id`/`slug` 是 store 支持的可选扩展（空值由 store 生成 `ssn_<12>` / 随机两段 slug），
+  `AgentCreateConfig` 覆盖 `SessionModel.create` 映射的 17 个 agent config 字段。
+
+| Proto RPC | 基线方法 / procedure | store 方法 | 请求 → 响应 |
+| --- | --- | --- | --- |
+| `ListSessions` | `SessionModel.query`（基线 `{current?, pageSize?}` 默认 0/9999） | `SessionStore.Query` | `{current?, page_size?}` → `{items: SessionWithRelations[]}`（排除 `inbox`，`updated_at DESC`） |
+| `GetSession` | `SessionModel.findByIdOrSlug` | `SessionStore.FindByIdOrSlug` | `{id_or_slug}` → `{detail: SessionDetail}`；缺失/不可见/软删 → `NotFound` |
+| `HasMoreThanNSessions` | `SessionModel.hasMoreThanN` | `SessionStore.HasMoreThanN` | `{n}` → `{has_more}`；`n < 0` → `InvalidArgument`；与基线一致不排除 inbox |
+| `CreateSession` | `SessionModel.create`（基线 `session.createSession` 当前为 AgentService 适配器） | `SessionStore.Create` | `{id?, slug?, type, session?, config?}` → `{session: Session}`；`type` 必填；slug 命中同 scope 现有行时返回已有行 |
+| `CreateInboxSession` | `SessionModel.createInbox` | `SessionStore.CreateInbox` | `{config?}` → `{session}`；已存在时返回现有行（基线返回 `undefined`） |
+| `UpdateSession` | `SessionModel.update`（基线 `session.updateSession` 当前为 agent 触达适配器） | `SessionStore.Update` | `{id, value{...}}` → `{session}`；`value` 必填且至少一字段，不隐式 bump `updated_at`；不可见/缺失 → `NotFound` |
+| `DeleteSession` | `SessionModel.delete` | `SessionStore.Delete` | `{id}` → `{orphaned_agent_ids[], deleted}`；缺失/跨 scope → `NotFound` |
+| `BatchDeleteSessions` | `SessionModel.batchDelete` | `SessionStore.BatchDelete` | `{ids[]}` → `{orphaned_agent_ids[], deleted}`；空列表 no-op；非空全不可见 → `NotFound`；部分越权 id 按基线跳过 |
+| `DeleteAllSessions` | `SessionModel.deleteAll` | `SessionStore.DeleteAll` | `{}` → `{deleted}`（按 store 语义删除 caller agents scope 内全部 live agents） |
+| `DeleteEmptySessionShells` | `SessionModel.deleteEmptyShellsByIds` | `SessionStore.DeleteEmptyShellsByIDs` | `{ids[]}` → `{deleted}`（有 topics 或 messages 引用则保留） |
+| `GetSessionGroup` | 基线 procedure `sessionGroup.getSessionGroup` / `SessionGroupModel.query` | `SessionGroupStore.Query` | `{}` → `{groups[]}`（`sort ASC NULLS LAST, created_at DESC`） |
+| `FindSessionGroup` | `SessionGroupModel.findById` | `SessionGroupStore.FindByID` | `{id}` → `{group}`；缺失/软删/不可见 → `NotFound` |
+| `CreateSessionGroup` | 基线 procedure `sessionGroup.createSessionGroup` / `SessionGroupModel.create` | `SessionGroupStore.Create` | `{name, sort?, visibility?}` → `{group}`；`name` 非空；`visibility` 缺省 public，拒绝 OWNER/UNSPECIFIED |
+| `UpdateSessionGroup` | 基线 procedure `sessionGroup.updateSessionGroup` / `SessionGroupModel.update` | `SessionGroupStore.Update` | `{id, value{name?, sort?}}` → `{updated}`；只允许 name/sort；空 patch 仍刷新 `updated_at`；不可见/缺失 → `NotFound` |
+| `UpdateSessionGroupOrder` | 基线 procedure `sessionGroup.updateSessionGroupOrder` / `SessionGroupModel.updateOrder` | `SessionGroupStore.UpdateOrder` | `{sort_map[{id, sort}]}` → `{}`；事务内逐条更新，越权/缺失 id 静默忽略 |
+| `RemoveSessionGroup` | 基线 procedure `sessionGroup.removeSessionGroup` / `SessionGroupModel.delete` | `SessionGroupStore.Delete` | `{id}` → `{deleted}`；硬删，FK 将 sessions.group_id / agents.session_group_id / chat_groups.group_id 置 NULL；不可见/缺失 → `NotFound` |
+| `DeleteAllSessionGroups` | `SessionGroupModel.deleteAll` | `SessionGroupStore.DeleteAll` | `{}` → `{deleted}`；保留软删行与其他 scope 行 |
+| `PublishSessionGroupToWorkspace` | 基线 procedure `sessionGroup.publishSessionGroupToWorkspace` / `SessionGroupModel.publishToWorkspace` | `SessionGroupStore.PublishToWorkspace`（+ 0 更新时 `FindByID` 区分 NotFound） | `{id}` → `{updated}`；含 private agent/chat_group 子项 → `FailedPrecondition`；不可见/缺失 → `NotFound`；已 public/非 private → `updated=0` |
+
+补充说明：
+
+- `UpdateSession` 的 `value` 支持 `slug`、`title`、`description`、`avatar`、
+  `background_color`、`type`、`group_id`、`client_id`、`pinned`、`updated_at`、`accessed_at`；
+  可空字段通过 `Nullable*` 显式置 NULL；`updated_at`/`accessed_at` 使用 `Timestamp` 且需
+  `CheckValid()`。
+- `RemoveSessionGroup` 不暴露基线 zod 中未使用的 `removeChildren` 字段（`SessionGroupModel.delete`
+  不读取它，删除由数据库 FK 清理）。
+- `ListSessions` 不返回 total/has_more；需要时单独调用 `HasMoreThanNSessions`，与 store 能力一致。
+- `SessionAgent.tags` / `opening_questions` 的 repeated 无法区分 SQL NULL 与空数组，响应中两者都
+  表现为空列表；store 的 `nil`/空 slice 差异在 proto 层折叠。
+
+### 8.3 Actor 来源、每请求 store 与错误码
+
+- Handler 每个 RPC 先 `kernel.ActorContextFrom(ctx)`：
+  - 无 actor、`anonymous`、无 `UserID`（含 `webhook`）、未知 principal → 返回
+    `Unauthenticated "authentication required"`，不构造/调用 store；
+  - 验证通过后从 actor 取 `UserID()` 与 `WorkspaceID()`，每请求构造
+    `store.NewSessionStore(db, SessionStoreOptions{UserID, WorkspaceID})` /
+    `store.NewSessionGroupStore(...)`；`WorkspaceID` 为空视为 personal scope，非空传指针；
+  - 请求体、请求头（包括 `X-User-Id` / `X-Workspace-Id`）不参与身份或作用域。
+- 本任务不额外查询 workspace membership/RBAC；作用域隔离由 store 的 `user_id`/`workspace_id`/
+  `visibility` 谓词完成（与 store Pg 测试语义一致）。
+
+| 条件 | ConnectRPC code | 消息/说明 |
+| --- | --- | --- |
+| 无 actor / anonymous | `Unauthenticated` | `"authentication required"` |
+| nil request、缺必填 id/name、空 `value`、空 patch（store `ErrEmptyUpdate`）、空批删 id、负数分页/`n`、`type/visibility` 非法 | `InvalidArgument` | handler 校验或 `mapSessionStoreError` 的固定安全消息 |
+| 记录缺失、跨用户、跨 workspace、软删、不可见、单删/批删/更新/删除/发布 0 命中且不存在 | `NotFound` | `"session not found"` / `"session group not found"` |
+| session group publish 仍有 private agent/chat_group 子项 | `FailedPrecondition` | 基线拒绝消息（`ErrSessionGroupHasPrivateChildren`） |
+| `context.Canceled` / `DeadlineExceeded` | `Canceled` / `DeadlineExceeded` | 固定安全消息 |
+| nil DB（`ErrNilDB`）、SQL/驱动错误、未知错误 | `Internal` | 固定 `"internal error"`，不携带 cause/SQL/绑定值 |
+
+### 8.4 Handler 用法
+
+```go
+mux := http.NewServeMux()
+api.NewSessionHandler(db).Mount(mux) // 挂载 lobehub.v1.identity.IdentityService 的 18 个 RPC
+// ResourcePermissionService 保持独立挂载，互不影响：
+api.NewResourcePermissionHandler(app.NewResourcePermissionService(db)).Mount(mux)
+```
+
+与 ResourcePermission 相同，edge 层需在请求进入 mux 前完成认证并通过
+`kernel.WithActorContext(r.Context(), outcome.Actor)` 注入已验证的 actor；公开/匿名请求不注入。
+
+### 8.5 真实 PG 测试
+
+- 测试复用 `main_test.go` 的临时 PG harness：每次测试运行创建唯一库
+  `lobe_native_identity_api_<pid>_<token>_main`，通过 `migrate.Up` 应用全量 Goose 迁移，
+  结束后 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留；不会删除 `lobechat_test_hl`。
+- `session_handler_pg_test.go` 覆盖：session CRUD（列表/分页/排序/详情/关系/JSON/配置/
+  slug probe/inbox/`HasMoreThanN`/更新含清空 NULL/单删/批删/全部删/空 shell 保留
+  topics+messages）、personal 跨用户隔离、孤儿 agent 清理与 `DeleteAll` scope。
+- `session_handler_workspace_pg_test.go` 覆盖：workspace/personal 隔离、同 workspace 成员
+  可见性与更新、跨 workspace `NotFound`、伪造请求头无效、workspace `DeleteAllSessions`。
+- `session_group_handler_pg_test.go` 覆盖：group 列表排序、创建/查找/更新/清空 sort/排序/
+  软删隐藏/删除/全部删、跨用户隔离；workspace public/private/legacy owner 可见性、publish
+  单向与 private 子项拒绝、删除 FK `SET NULL` 清理、跨 workspace/personal 隔离。
+- `session_handler_auth_test.go` 覆盖全部 18 RPC 的缺失/匿名 actor、nil DB 脱敏、参数校验。
+- 运行（若遇 `SQLSTATE 53200` 保留串行 `-p 1`；本任务测试即用串行）：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/identity/...
+go vet ./internal/domain/identity/...
+golangci-lint run ./internal/domain/identity/...
+CGO_ENABLED=0 go build ./...
+go build ./...
+make gen && make gen-check
+```
+
+### 8.6 缺口与已知限制
+
+- **基线适配器差异**：冻结基线 `session.ts` 只剩 `createSession`（转 `AgentService` 并
+  `createAgentDirectChannel`）与 `updateSession`（resolve agent + `touchUpdatedAt`）；
+  `sessionGroup.ts` 的 6 个 procedure 已全部映射。本任务按 store 支撑的模型能力提供完整
+  Session 生命周期 RPC（列表/删除/批删/全部删/删除空 shell/inbox/hasMoreThanN 来自
+  `SessionModel` 与 `SessionStore`），不实现 `createAgentDirectChannel` 等 AgentService
+  副作用、`withScopedPermission` RBAC 检查或 REST/OpenAPI 层逻辑；后续接入 Agent/权限中间件时
+  需在 handler 或 edge 层补齐（当前仅 actor 作用域与 store 语义）。
+- **未实现**：topic/message/agent 独立存储与 RPC、OIDC/Passkey/用户资料 API；
+  `ResourcePermissionService` 未改动；`IdentityService` 其他 identity service 仍占位。
+- **JSON 空值表达**：`plugins`/`few_shots`/`editor_data` 使用 `google.protobuf.Value`，SQL NULL
+  映射为未设置；若 DB 存 JSON `null`，经 store `decodeJSONValue` 也折叠为 nil（与「未设置」不可区分）。
+  对象字段 `chat_config`/`params`/`tts`/`agency_config`/`metadata`/`profile` 使用 `Struct`，
+  SQL NULL 与 JSON null 同样折叠为未设置。`tags`/`opening_questions` 的 NULL 与空数组折叠为空列表。
+- **Agent visibility**：`ResourceVisibility` 仅 `private`/`public`；`agents` schema 也只允许这两值，
+  若历史非法值出现映射失败返回固定 `Internal`。
+- **SessionGroup OWNER**：`SESSION_GROUP_VISIBILITY_OWNER` 仅用于兼容读取历史
+  `visibility='owner'` 行；create/update 不提供该值（update 本就不允许改 visibility）。
+- **DB 约束错误**：例如创建/更新 session 时 `group_id` 指向不存在/跨 scope group、重复 slug 或
+  `client_id` 唯一冲突，store 返回原始 PG 错误，handler 统一映射为固定 `Internal`（不泄漏 SQL）；
+  尚未细分为 `InvalidArgument`/`NotFound`/`AlreadyExists`。
+- **列表分页响应**：只返回当前页 `items`，不返回 total/has_more；无 cursor 分页。分页参数语义
+  继承 store（`page_size=0` 默认 9999，`offset=current*pageSize`）。
+- **批量删除/排序的越权行为**：`BatchDeleteSessions` 与 `UpdateSessionGroupOrder` 对越权/缺失
+  id 按基线/store 静默跳过（批删若全不可见才由 handler 转 `NotFound`）；`UpdateSessionGroupOrder`
+  不逐条校验可见性。
+- **CreateInbox**：基线已存在时返回 `undefined`，本 RPC 与 store 一致返回已有行；`inbox` 的
+  Query 排除与 `HasMoreThanN` 计入语义见 store README。
+- **store 语义未改**：未新增 store 方法、未修改 store 查询/slug 生成/孤儿清理/时间戳语义；
+  slug 随机形状差异与软删/孤儿规则详见 `../store/README.md` §6.3。

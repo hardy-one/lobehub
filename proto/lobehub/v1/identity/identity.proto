@@ -2,8 +2,475 @@ syntax = "proto3";
 
 package lobehub.v1.identity;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/identity/resource_permission.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
 
-// IdentityService is the top-level ConnectRPC contract for the identity bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service IdentityService {}
+// IdentityService is the top-level ConnectRPC contract for the identity
+// bounded context. The Session / SessionGroup surface mirrors the baseline
+// SessionModel (packages/database/src/models/session.ts) and SessionGroupModel
+// (packages/database/src/models/sessionGroup.ts) backed by the identity
+// SessionStore / SessionGroupStore.
+//
+// Every RPC derives its actor and scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id; an absent workspace on the actor
+// selects personal mode.
+//
+// ResourcePermissionService remains a separate service (see
+// resource_permission.proto) and is unchanged by these RPCs.
+service IdentityService {
+  // Lists visible sessions in caller scope ordered by updated_at DESC,
+  // excluding the `inbox` slug (baseline SessionModel.query).
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+
+  // Resolves one visible session by id or slug together with its first live
+  // linked agent and joined session group (baseline
+  // SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+
+  // Reports whether more than n visible sessions exist in caller scope
+  // (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+  // baseline).
+  rpc HasMoreThanNSessions(HasMoreThanNSessionsRequest) returns (HasMoreThanNSessionsResponse);
+
+  // Creates a session in caller scope (baseline SessionModel.create): an
+  // `agent` session also creates the linked agent and agents_to_sessions row
+  // in one transaction; a `group` session creates only the session row. A
+  // non-empty slug found in caller scope returns the existing session row.
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+
+  // Ensures the caller's visible `inbox` session exists and returns it
+  // (baseline SessionModel.createInbox; unlike the baseline, an existing row
+  // is returned instead of undefined).
+  rpc CreateInboxSession(CreateInboxSessionRequest) returns (CreateInboxSessionResponse);
+
+  // Applies a partial update to a visible session (baseline
+  // SessionModel.update). Timestamps are not bumped implicitly. Missing or
+  // out-of-scope rows return NotFound.
+  rpc UpdateSession(UpdateSessionRequest) returns (UpdateSessionResponse);
+
+  // Hard-deletes one visible session, removes scoped agents_to_sessions links
+  // and deletes orphaned agents inside caller scope (baseline
+  // SessionModel.delete). Missing or out-of-scope rows return NotFound.
+  rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
+
+  // Hard-deletes several sessions, skipping ids outside caller scope, and
+  // deletes orphaned agents inside caller scope (baseline
+  // SessionModel.batchDelete). An empty id list is a no-op; an empty result
+  // for a non-empty id list returns NotFound.
+  rpc BatchDeleteSessions(BatchDeleteSessionsRequest) returns (BatchDeleteSessionsResponse);
+
+  // Hard-deletes all visible sessions and caller-scope agents (baseline
+  // SessionModel.deleteAll) and returns the affected session row count.
+  rpc DeleteAllSessions(DeleteAllSessionsRequest) returns (DeleteAllSessionsResponse);
+
+  // Deletes visible sessions that have no topics and no messages referencing
+  // them (baseline SessionModel.deleteEmptyShellsByIds).
+  rpc DeleteEmptySessionShells(DeleteEmptySessionShellsRequest) returns (DeleteEmptySessionShellsResponse);
+
+  // Lists visible session groups in caller scope ordered by sort ASC (NULLS
+  // LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+  // the baseline procedure name `getSessionGroup`, whose response is the
+  // complete list.
+  rpc GetSessionGroup(GetSessionGroupRequest) returns (GetSessionGroupResponse);
+
+  // Returns one visible session group by id (baseline
+  // SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+  // return NotFound.
+  rpc FindSessionGroup(FindSessionGroupRequest) returns (FindSessionGroupResponse);
+
+  // Creates a session group in caller scope (baseline
+  // SessionGroupModel.create). visibility unset uses the schema default
+  // `public`.
+  rpc CreateSessionGroup(CreateSessionGroupRequest) returns (CreateSessionGroupResponse);
+
+  // Renames and/or reorders a visible session group (baseline
+  // SessionGroupModel.update). Ownership columns are never patchable.
+  // Missing, soft-deleted or out-of-scope rows return NotFound.
+  rpc UpdateSessionGroup(UpdateSessionGroupRequest) returns (UpdateSessionGroupResponse);
+
+  // Writes each entry's sort value inside caller scope in one transaction
+  // (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+  // are silently ignored, matching the baseline.
+  rpc UpdateSessionGroupOrder(UpdateSessionGroupOrderRequest) returns (UpdateSessionGroupOrderResponse);
+
+  // Hard-deletes one visible session group; foreign keys set linked
+  // sessions.group_id, agents.session_group_id and chat_groups.group_id to
+  // NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+  // out-of-scope rows return NotFound.
+  rpc RemoveSessionGroup(RemoveSessionGroupRequest) returns (RemoveSessionGroupResponse);
+
+  // Hard-deletes all visible session groups in caller scope (baseline
+  // SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+  rpc DeleteAllSessionGroups(DeleteAllSessionGroupsRequest) returns (DeleteAllSessionGroupsResponse);
+
+  // Promotes a creator-private folder to workspace-public (baseline
+  // SessionGroupModel.publishToWorkspace). One-way; refuses with
+  // FailedPrecondition when the folder still holds a private agent or private
+  // chat group. Missing/out-of-scope rows return NotFound; an already public
+  // or non-private row returns updated=0.
+  rpc PublishSessionGroupToWorkspace(PublishSessionGroupToWorkspaceRequest) returns (PublishSessionGroupToWorkspaceResponse);
+}
+
+// SessionType mirrors SESSION_TYPE in the baseline session schema
+// (`agent` | `group`).
+enum SessionType {
+  SESSION_TYPE_UNSPECIFIED = 0;
+  SESSION_TYPE_AGENT = 1;
+  SESSION_TYPE_GROUP = 2;
+}
+
+// SessionGroupVisibility mirrors SESSION_GROUP_VISIBILITY in the baseline
+// schema (`private` | `public`). OWNER is a read-only legacy database value:
+// it is accepted when mapping stored rows but rejected on create/update.
+enum SessionGroupVisibility {
+  SESSION_GROUP_VISIBILITY_UNSPECIFIED = 0;
+  SESSION_GROUP_VISIBILITY_PRIVATE = 1;
+  SESSION_GROUP_VISIBILITY_PUBLIC = 2;
+  SESSION_GROUP_VISIBILITY_OWNER = 3;
+}
+
+// NullableString is a tri-state patch field: an absent message leaves the
+// column unchanged, a present message with unset value clears the nullable
+// column to SQL NULL, and a present value sets it (including the empty string).
+message NullableString {
+  optional string value = 1;
+}
+
+// NullableBool is the tri-state boolean counterpart of NullableString.
+message NullableBool {
+  optional bool value = 1;
+}
+
+// NullableInt32 is the tri-state integer counterpart of NullableString.
+message NullableInt32 {
+  optional int32 value = 1;
+}
+
+// NullableSessionType is the tri-state SessionType counterpart used by
+// session updates.
+message NullableSessionType {
+  optional SessionType value = 1;
+}
+
+// Session mirrors one public.sessions row returned by SessionModel/SessionStore.
+message Session {
+  string id = 1;
+  string slug = 2;
+  optional string title = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  optional string background_color = 6;
+  optional SessionType type = 7;
+  string user_id = 8;
+  optional string group_id = 9;
+  optional bool pinned = 10;
+  optional string client_id = 11;
+  optional string workspace_id = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  google.protobuf.Timestamp accessed_at = 15;
+}
+
+// SessionAgent mirrors the linked public.agents row loaded through
+// agents_to_sessions by SessionModel/SessionStore. Nullable columns use proto3
+// optional; JSON columns are decoded into Struct / Value (nil means SQL NULL).
+message SessionAgent {
+  string id = 1;
+  optional string slug = 2;
+  optional string title = 3;
+  optional string description = 4;
+  repeated string tags = 5;
+  optional string avatar = 6;
+  optional string background_color = 7;
+  google.protobuf.Value plugins = 8;
+  string user_id = 9;
+  google.protobuf.Struct chat_config = 10;
+  google.protobuf.Value few_shots = 11;
+  optional string model = 12;
+  google.protobuf.Struct params = 13;
+  optional string provider = 14;
+  optional string system_role = 15;
+  google.protobuf.Struct tts = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  google.protobuf.Timestamp accessed_at = 19;
+  optional string client_id = 20;
+  optional string opening_message = 21;
+  repeated string opening_questions = 22;
+  optional bool virtual = 23;
+  optional string market_identifier = 24;
+  google.protobuf.Value editor_data = 25;
+  optional bool pinned = 26;
+  optional string session_group_id = 27;
+  google.protobuf.Struct agency_config = 28;
+  optional string workspace_id = 29;
+  ResourceVisibility visibility = 30;
+  optional string name = 31;
+  google.protobuf.Struct metadata = 32;
+  google.protobuf.Struct profile = 33;
+  optional string society_id = 34;
+  google.protobuf.Timestamp deleted_at = 35;
+  optional bool is_deleted = 36;
+}
+
+// SessionGroup mirrors one public.session_groups row returned by
+// SessionGroupModel/SessionGroupStore.
+message SessionGroup {
+  string id = 1;
+  string name = 2;
+  optional int32 sort = 3;
+  string user_id = 4;
+  optional string client_id = 5;
+  optional string workspace_id = 6;
+  SessionGroupVisibility visibility = 7;
+  google.protobuf.Timestamp deleted_at = 8;
+  optional bool is_deleted = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// SessionWithRelations is one SessionModel.query list entry.
+message SessionWithRelations {
+  Session session = 1;
+  repeated SessionAgent agents = 2;
+  SessionGroup group = 3;
+}
+
+// SessionDetail is the single-row result of SessionModel.findByIdOrSlug.
+message SessionDetail {
+  Session session = 1;
+  SessionAgent agent = 2;
+  SessionGroup group = 3;
+}
+
+// SessionCreateFields mirrors the baseline SessionModel.create session fields.
+message SessionCreateFields {
+  optional string title = 1;
+  optional string description = 2;
+  optional string avatar = 3;
+  optional string background_color = 4;
+  optional string group_id = 5;
+  optional string client_id = 6;
+  optional bool pinned = 7;
+}
+
+// AgentCreateConfig mirrors the agent config fields mapped by
+// SessionModel.create when the linked agent row is inserted. JSON payloads use
+// Struct (objects) and Value (arbitrary JSON); absent means SQL NULL, except
+// tags and opening_questions whose store defaults are empty arrays.
+message AgentCreateConfig {
+  optional string title = 1;
+  optional string description = 2;
+  repeated string tags = 3;
+  optional string avatar = 4;
+  optional string background_color = 5;
+  optional string model = 6;
+  google.protobuf.Struct params = 7;
+  optional string system_role = 8;
+  optional string provider = 9;
+  google.protobuf.Value plugins = 10;
+  optional string opening_message = 11;
+  repeated string opening_questions = 12;
+  google.protobuf.Struct tts = 13;
+  google.protobuf.Struct chat_config = 14;
+  google.protobuf.Value few_shots = 15;
+  google.protobuf.Value editor_data = 16;
+  optional string market_identifier = 17;
+}
+
+message ListSessionsRequest {
+  // Baseline pagination: current defaults to 0, page_size defaults to 9999
+  // when 0. Negative values are rejected.
+  optional int32 current = 1;
+  optional int32 page_size = 2;
+}
+
+message ListSessionsResponse {
+  repeated SessionWithRelations items = 1;
+}
+
+message GetSessionRequest {
+  // Session id or slug. Never carries user/workspace identity.
+  string id_or_slug = 1;
+}
+
+message GetSessionResponse {
+  SessionDetail detail = 1;
+}
+
+message HasMoreThanNSessionsRequest {
+  // Must be non-negative.
+  int32 n = 1;
+}
+
+message HasMoreThanNSessionsResponse {
+  bool has_more = 1;
+}
+
+message CreateSessionRequest {
+  // Optional id extension supported by the native store; empty generates
+  // ssn_<12>.
+  optional string id = 1;
+  // Optional slug extension; empty generates a random two-part slug.
+  optional string slug = 2;
+  // Required session type (`agent` or `group`).
+  SessionType type = 3;
+  SessionCreateFields session = 4;
+  AgentCreateConfig config = 5;
+}
+
+message CreateSessionResponse {
+  Session session = 1;
+}
+
+message CreateInboxSessionRequest {
+  AgentCreateConfig config = 1;
+}
+
+message CreateInboxSessionResponse {
+  Session session = 1;
+}
+
+// UpdateSessionValue mirrors the SessionStore patch: absent fields are
+// unchanged; Nullable* wrappers distinguish explicit SQL NULL from a value.
+message UpdateSessionValue {
+  optional string slug = 1;
+  NullableString title = 2;
+  NullableString description = 3;
+  NullableString avatar = 4;
+  NullableString background_color = 5;
+  NullableSessionType type = 6;
+  NullableString group_id = 7;
+  NullableString client_id = 8;
+  NullableBool pinned = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+}
+
+message UpdateSessionRequest {
+  // Session id. Never carries user/workspace identity.
+  string id = 1;
+  // Field patch. Must be present and contain at least one field.
+  UpdateSessionValue value = 2;
+}
+
+message UpdateSessionResponse {
+  Session session = 1;
+}
+
+message DeleteSessionRequest {
+  string id = 1;
+}
+
+message DeleteSessionResponse {
+  repeated string orphaned_agent_ids = 1;
+  int64 deleted = 2;
+}
+
+message BatchDeleteSessionsRequest {
+  repeated string ids = 1;
+}
+
+message BatchDeleteSessionsResponse {
+  repeated string orphaned_agent_ids = 1;
+  int64 deleted = 2;
+}
+
+message DeleteAllSessionsRequest {}
+
+message DeleteAllSessionsResponse {
+  int64 deleted = 1;
+}
+
+message DeleteEmptySessionShellsRequest {
+  repeated string ids = 1;
+}
+
+message DeleteEmptySessionShellsResponse {
+  int64 deleted = 1;
+}
+
+message GetSessionGroupRequest {}
+
+message GetSessionGroupResponse {
+  repeated SessionGroup groups = 1;
+}
+
+message FindSessionGroupRequest {
+  string id = 1;
+}
+
+message FindSessionGroupResponse {
+  SessionGroup group = 1;
+}
+
+message CreateSessionGroupRequest {
+  // Non-empty display name (baseline z.string()).
+  string name = 1;
+  optional int32 sort = 2;
+  // Unset uses the schema default public. OWNER is rejected.
+  optional SessionGroupVisibility visibility = 3;
+}
+
+message CreateSessionGroupResponse {
+  SessionGroup group = 1;
+}
+
+message UpdateSessionGroupValue {
+  optional string name = 1;
+  // Absent leaves sort unchanged; present message with unset value clears
+  // sort to SQL NULL.
+  NullableInt32 sort = 2;
+}
+
+message UpdateSessionGroupRequest {
+  string id = 1;
+  // Field patch; must be present. An empty patch still refreshes updated_at,
+  // matching SessionGroupModel.update.
+  UpdateSessionGroupValue value = 2;
+}
+
+message UpdateSessionGroupResponse {
+  // SQL affected row count (1 for a visible live row).
+  int64 updated = 1;
+}
+
+message SessionGroupSortItem {
+  string id = 1;
+  int32 sort = 2;
+}
+
+message UpdateSessionGroupOrderRequest {
+  repeated SessionGroupSortItem sort_map = 1;
+}
+
+message UpdateSessionGroupOrderResponse {}
+
+message RemoveSessionGroupRequest {
+  string id = 1;
+}
+
+message RemoveSessionGroupResponse {
+  // SQL affected row count (1 for a visible live row).
+  int64 deleted = 1;
+}
+
+message DeleteAllSessionGroupsRequest {}
+
+message DeleteAllSessionGroupsResponse {
+  int64 deleted = 1;
+}
+
+message PublishSessionGroupToWorkspaceRequest {
+  string id = 1;
+}
+
+message PublishSessionGroupToWorkspaceResponse {
+  // SQL affected row count (1 when a caller-private folder became public).
+  int64 updated = 1;
+}

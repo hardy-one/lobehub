@@ -7,7 +7,10 @@
 package identityv1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,119 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	IdentityService_ListSessions_FullMethodName                   = "/lobehub.v1.identity.IdentityService/ListSessions"
+	IdentityService_GetSession_FullMethodName                     = "/lobehub.v1.identity.IdentityService/GetSession"
+	IdentityService_HasMoreThanNSessions_FullMethodName           = "/lobehub.v1.identity.IdentityService/HasMoreThanNSessions"
+	IdentityService_CreateSession_FullMethodName                  = "/lobehub.v1.identity.IdentityService/CreateSession"
+	IdentityService_CreateInboxSession_FullMethodName             = "/lobehub.v1.identity.IdentityService/CreateInboxSession"
+	IdentityService_UpdateSession_FullMethodName                  = "/lobehub.v1.identity.IdentityService/UpdateSession"
+	IdentityService_DeleteSession_FullMethodName                  = "/lobehub.v1.identity.IdentityService/DeleteSession"
+	IdentityService_BatchDeleteSessions_FullMethodName            = "/lobehub.v1.identity.IdentityService/BatchDeleteSessions"
+	IdentityService_DeleteAllSessions_FullMethodName              = "/lobehub.v1.identity.IdentityService/DeleteAllSessions"
+	IdentityService_DeleteEmptySessionShells_FullMethodName       = "/lobehub.v1.identity.IdentityService/DeleteEmptySessionShells"
+	IdentityService_GetSessionGroup_FullMethodName                = "/lobehub.v1.identity.IdentityService/GetSessionGroup"
+	IdentityService_FindSessionGroup_FullMethodName               = "/lobehub.v1.identity.IdentityService/FindSessionGroup"
+	IdentityService_CreateSessionGroup_FullMethodName             = "/lobehub.v1.identity.IdentityService/CreateSessionGroup"
+	IdentityService_UpdateSessionGroup_FullMethodName             = "/lobehub.v1.identity.IdentityService/UpdateSessionGroup"
+	IdentityService_UpdateSessionGroupOrder_FullMethodName        = "/lobehub.v1.identity.IdentityService/UpdateSessionGroupOrder"
+	IdentityService_RemoveSessionGroup_FullMethodName             = "/lobehub.v1.identity.IdentityService/RemoveSessionGroup"
+	IdentityService_DeleteAllSessionGroups_FullMethodName         = "/lobehub.v1.identity.IdentityService/DeleteAllSessionGroups"
+	IdentityService_PublishSessionGroupToWorkspace_FullMethodName = "/lobehub.v1.identity.IdentityService/PublishSessionGroupToWorkspace"
+)
+
 // IdentityServiceClient is the client API for IdentityService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// IdentityService is the top-level ConnectRPC contract for the identity bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// IdentityService is the top-level ConnectRPC contract for the identity
+// bounded context. The Session / SessionGroup surface mirrors the baseline
+// SessionModel (packages/database/src/models/session.ts) and SessionGroupModel
+// (packages/database/src/models/sessionGroup.ts) backed by the identity
+// SessionStore / SessionGroupStore.
+//
+// Every RPC derives its actor and scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id; an absent workspace on the actor
+// selects personal mode.
+//
+// ResourcePermissionService remains a separate service (see
+// resource_permission.proto) and is unchanged by these RPCs.
 type IdentityServiceClient interface {
+	// Lists visible sessions in caller scope ordered by updated_at DESC,
+	// excluding the `inbox` slug (baseline SessionModel.query).
+	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
+	// Resolves one visible session by id or slug together with its first live
+	// linked agent and joined session group (baseline
+	// SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+	GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error)
+	// Reports whether more than n visible sessions exist in caller scope
+	// (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+	// baseline).
+	HasMoreThanNSessions(ctx context.Context, in *HasMoreThanNSessionsRequest, opts ...grpc.CallOption) (*HasMoreThanNSessionsResponse, error)
+	// Creates a session in caller scope (baseline SessionModel.create): an
+	// `agent` session also creates the linked agent and agents_to_sessions row
+	// in one transaction; a `group` session creates only the session row. A
+	// non-empty slug found in caller scope returns the existing session row.
+	CreateSession(ctx context.Context, in *CreateSessionRequest, opts ...grpc.CallOption) (*CreateSessionResponse, error)
+	// Ensures the caller's visible `inbox` session exists and returns it
+	// (baseline SessionModel.createInbox; unlike the baseline, an existing row
+	// is returned instead of undefined).
+	CreateInboxSession(ctx context.Context, in *CreateInboxSessionRequest, opts ...grpc.CallOption) (*CreateInboxSessionResponse, error)
+	// Applies a partial update to a visible session (baseline
+	// SessionModel.update). Timestamps are not bumped implicitly. Missing or
+	// out-of-scope rows return NotFound.
+	UpdateSession(ctx context.Context, in *UpdateSessionRequest, opts ...grpc.CallOption) (*UpdateSessionResponse, error)
+	// Hard-deletes one visible session, removes scoped agents_to_sessions links
+	// and deletes orphaned agents inside caller scope (baseline
+	// SessionModel.delete). Missing or out-of-scope rows return NotFound.
+	DeleteSession(ctx context.Context, in *DeleteSessionRequest, opts ...grpc.CallOption) (*DeleteSessionResponse, error)
+	// Hard-deletes several sessions, skipping ids outside caller scope, and
+	// deletes orphaned agents inside caller scope (baseline
+	// SessionModel.batchDelete). An empty id list is a no-op; an empty result
+	// for a non-empty id list returns NotFound.
+	BatchDeleteSessions(ctx context.Context, in *BatchDeleteSessionsRequest, opts ...grpc.CallOption) (*BatchDeleteSessionsResponse, error)
+	// Hard-deletes all visible sessions and caller-scope agents (baseline
+	// SessionModel.deleteAll) and returns the affected session row count.
+	DeleteAllSessions(ctx context.Context, in *DeleteAllSessionsRequest, opts ...grpc.CallOption) (*DeleteAllSessionsResponse, error)
+	// Deletes visible sessions that have no topics and no messages referencing
+	// them (baseline SessionModel.deleteEmptyShellsByIds).
+	DeleteEmptySessionShells(ctx context.Context, in *DeleteEmptySessionShellsRequest, opts ...grpc.CallOption) (*DeleteEmptySessionShellsResponse, error)
+	// Lists visible session groups in caller scope ordered by sort ASC (NULLS
+	// LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+	// the baseline procedure name `getSessionGroup`, whose response is the
+	// complete list.
+	GetSessionGroup(ctx context.Context, in *GetSessionGroupRequest, opts ...grpc.CallOption) (*GetSessionGroupResponse, error)
+	// Returns one visible session group by id (baseline
+	// SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+	// return NotFound.
+	FindSessionGroup(ctx context.Context, in *FindSessionGroupRequest, opts ...grpc.CallOption) (*FindSessionGroupResponse, error)
+	// Creates a session group in caller scope (baseline
+	// SessionGroupModel.create). visibility unset uses the schema default
+	// `public`.
+	CreateSessionGroup(ctx context.Context, in *CreateSessionGroupRequest, opts ...grpc.CallOption) (*CreateSessionGroupResponse, error)
+	// Renames and/or reorders a visible session group (baseline
+	// SessionGroupModel.update). Ownership columns are never patchable.
+	// Missing, soft-deleted or out-of-scope rows return NotFound.
+	UpdateSessionGroup(ctx context.Context, in *UpdateSessionGroupRequest, opts ...grpc.CallOption) (*UpdateSessionGroupResponse, error)
+	// Writes each entry's sort value inside caller scope in one transaction
+	// (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+	// are silently ignored, matching the baseline.
+	UpdateSessionGroupOrder(ctx context.Context, in *UpdateSessionGroupOrderRequest, opts ...grpc.CallOption) (*UpdateSessionGroupOrderResponse, error)
+	// Hard-deletes one visible session group; foreign keys set linked
+	// sessions.group_id, agents.session_group_id and chat_groups.group_id to
+	// NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+	// out-of-scope rows return NotFound.
+	RemoveSessionGroup(ctx context.Context, in *RemoveSessionGroupRequest, opts ...grpc.CallOption) (*RemoveSessionGroupResponse, error)
+	// Hard-deletes all visible session groups in caller scope (baseline
+	// SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+	DeleteAllSessionGroups(ctx context.Context, in *DeleteAllSessionGroupsRequest, opts ...grpc.CallOption) (*DeleteAllSessionGroupsResponse, error)
+	// Promotes a creator-private folder to workspace-public (baseline
+	// SessionGroupModel.publishToWorkspace). One-way; refuses with
+	// FailedPrecondition when the folder still holds a private agent or private
+	// chat group. Missing/out-of-scope rows return NotFound; an already public
+	// or non-private row returns updated=0.
+	PublishSessionGroupToWorkspace(ctx context.Context, in *PublishSessionGroupToWorkspaceRequest, opts ...grpc.CallOption) (*PublishSessionGroupToWorkspaceResponse, error)
 }
 
 type identityServiceClient struct {
@@ -32,13 +141,278 @@ func NewIdentityServiceClient(cc grpc.ClientConnInterface) IdentityServiceClient
 	return &identityServiceClient{cc}
 }
 
+func (c *identityServiceClient) ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSessionsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ListSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSessionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) HasMoreThanNSessions(ctx context.Context, in *HasMoreThanNSessionsRequest, opts ...grpc.CallOption) (*HasMoreThanNSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasMoreThanNSessionsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_HasMoreThanNSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CreateSession(ctx context.Context, in *CreateSessionRequest, opts ...grpc.CallOption) (*CreateSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSessionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CreateSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CreateInboxSession(ctx context.Context, in *CreateInboxSessionRequest, opts ...grpc.CallOption) (*CreateInboxSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateInboxSessionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CreateInboxSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) UpdateSession(ctx context.Context, in *UpdateSessionRequest, opts ...grpc.CallOption) (*UpdateSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSessionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_UpdateSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeleteSession(ctx context.Context, in *DeleteSessionRequest, opts ...grpc.CallOption) (*DeleteSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSessionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeleteSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) BatchDeleteSessions(ctx context.Context, in *BatchDeleteSessionsRequest, opts ...grpc.CallOption) (*BatchDeleteSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteSessionsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_BatchDeleteSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeleteAllSessions(ctx context.Context, in *DeleteAllSessionsRequest, opts ...grpc.CallOption) (*DeleteAllSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllSessionsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeleteAllSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeleteEmptySessionShells(ctx context.Context, in *DeleteEmptySessionShellsRequest, opts ...grpc.CallOption) (*DeleteEmptySessionShellsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteEmptySessionShellsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeleteEmptySessionShells_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) GetSessionGroup(ctx context.Context, in *GetSessionGroupRequest, opts ...grpc.CallOption) (*GetSessionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSessionGroupResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetSessionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) FindSessionGroup(ctx context.Context, in *FindSessionGroupRequest, opts ...grpc.CallOption) (*FindSessionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FindSessionGroupResponse)
+	err := c.cc.Invoke(ctx, IdentityService_FindSessionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CreateSessionGroup(ctx context.Context, in *CreateSessionGroupRequest, opts ...grpc.CallOption) (*CreateSessionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSessionGroupResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CreateSessionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) UpdateSessionGroup(ctx context.Context, in *UpdateSessionGroupRequest, opts ...grpc.CallOption) (*UpdateSessionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSessionGroupResponse)
+	err := c.cc.Invoke(ctx, IdentityService_UpdateSessionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) UpdateSessionGroupOrder(ctx context.Context, in *UpdateSessionGroupOrderRequest, opts ...grpc.CallOption) (*UpdateSessionGroupOrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSessionGroupOrderResponse)
+	err := c.cc.Invoke(ctx, IdentityService_UpdateSessionGroupOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RemoveSessionGroup(ctx context.Context, in *RemoveSessionGroupRequest, opts ...grpc.CallOption) (*RemoveSessionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveSessionGroupResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RemoveSessionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeleteAllSessionGroups(ctx context.Context, in *DeleteAllSessionGroupsRequest, opts ...grpc.CallOption) (*DeleteAllSessionGroupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllSessionGroupsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeleteAllSessionGroups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) PublishSessionGroupToWorkspace(ctx context.Context, in *PublishSessionGroupToWorkspaceRequest, opts ...grpc.CallOption) (*PublishSessionGroupToWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishSessionGroupToWorkspaceResponse)
+	err := c.cc.Invoke(ctx, IdentityService_PublishSessionGroupToWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
 //
-// IdentityService is the top-level ConnectRPC contract for the identity bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// IdentityService is the top-level ConnectRPC contract for the identity
+// bounded context. The Session / SessionGroup surface mirrors the baseline
+// SessionModel (packages/database/src/models/session.ts) and SessionGroupModel
+// (packages/database/src/models/sessionGroup.ts) backed by the identity
+// SessionStore / SessionGroupStore.
+//
+// Every RPC derives its actor and scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id; an absent workspace on the actor
+// selects personal mode.
+//
+// ResourcePermissionService remains a separate service (see
+// resource_permission.proto) and is unchanged by these RPCs.
 type IdentityServiceServer interface {
+	// Lists visible sessions in caller scope ordered by updated_at DESC,
+	// excluding the `inbox` slug (baseline SessionModel.query).
+	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
+	// Resolves one visible session by id or slug together with its first live
+	// linked agent and joined session group (baseline
+	// SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
+	// Reports whether more than n visible sessions exist in caller scope
+	// (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+	// baseline).
+	HasMoreThanNSessions(context.Context, *HasMoreThanNSessionsRequest) (*HasMoreThanNSessionsResponse, error)
+	// Creates a session in caller scope (baseline SessionModel.create): an
+	// `agent` session also creates the linked agent and agents_to_sessions row
+	// in one transaction; a `group` session creates only the session row. A
+	// non-empty slug found in caller scope returns the existing session row.
+	CreateSession(context.Context, *CreateSessionRequest) (*CreateSessionResponse, error)
+	// Ensures the caller's visible `inbox` session exists and returns it
+	// (baseline SessionModel.createInbox; unlike the baseline, an existing row
+	// is returned instead of undefined).
+	CreateInboxSession(context.Context, *CreateInboxSessionRequest) (*CreateInboxSessionResponse, error)
+	// Applies a partial update to a visible session (baseline
+	// SessionModel.update). Timestamps are not bumped implicitly. Missing or
+	// out-of-scope rows return NotFound.
+	UpdateSession(context.Context, *UpdateSessionRequest) (*UpdateSessionResponse, error)
+	// Hard-deletes one visible session, removes scoped agents_to_sessions links
+	// and deletes orphaned agents inside caller scope (baseline
+	// SessionModel.delete). Missing or out-of-scope rows return NotFound.
+	DeleteSession(context.Context, *DeleteSessionRequest) (*DeleteSessionResponse, error)
+	// Hard-deletes several sessions, skipping ids outside caller scope, and
+	// deletes orphaned agents inside caller scope (baseline
+	// SessionModel.batchDelete). An empty id list is a no-op; an empty result
+	// for a non-empty id list returns NotFound.
+	BatchDeleteSessions(context.Context, *BatchDeleteSessionsRequest) (*BatchDeleteSessionsResponse, error)
+	// Hard-deletes all visible sessions and caller-scope agents (baseline
+	// SessionModel.deleteAll) and returns the affected session row count.
+	DeleteAllSessions(context.Context, *DeleteAllSessionsRequest) (*DeleteAllSessionsResponse, error)
+	// Deletes visible sessions that have no topics and no messages referencing
+	// them (baseline SessionModel.deleteEmptyShellsByIds).
+	DeleteEmptySessionShells(context.Context, *DeleteEmptySessionShellsRequest) (*DeleteEmptySessionShellsResponse, error)
+	// Lists visible session groups in caller scope ordered by sort ASC (NULLS
+	// LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+	// the baseline procedure name `getSessionGroup`, whose response is the
+	// complete list.
+	GetSessionGroup(context.Context, *GetSessionGroupRequest) (*GetSessionGroupResponse, error)
+	// Returns one visible session group by id (baseline
+	// SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+	// return NotFound.
+	FindSessionGroup(context.Context, *FindSessionGroupRequest) (*FindSessionGroupResponse, error)
+	// Creates a session group in caller scope (baseline
+	// SessionGroupModel.create). visibility unset uses the schema default
+	// `public`.
+	CreateSessionGroup(context.Context, *CreateSessionGroupRequest) (*CreateSessionGroupResponse, error)
+	// Renames and/or reorders a visible session group (baseline
+	// SessionGroupModel.update). Ownership columns are never patchable.
+	// Missing, soft-deleted or out-of-scope rows return NotFound.
+	UpdateSessionGroup(context.Context, *UpdateSessionGroupRequest) (*UpdateSessionGroupResponse, error)
+	// Writes each entry's sort value inside caller scope in one transaction
+	// (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+	// are silently ignored, matching the baseline.
+	UpdateSessionGroupOrder(context.Context, *UpdateSessionGroupOrderRequest) (*UpdateSessionGroupOrderResponse, error)
+	// Hard-deletes one visible session group; foreign keys set linked
+	// sessions.group_id, agents.session_group_id and chat_groups.group_id to
+	// NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+	// out-of-scope rows return NotFound.
+	RemoveSessionGroup(context.Context, *RemoveSessionGroupRequest) (*RemoveSessionGroupResponse, error)
+	// Hard-deletes all visible session groups in caller scope (baseline
+	// SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+	DeleteAllSessionGroups(context.Context, *DeleteAllSessionGroupsRequest) (*DeleteAllSessionGroupsResponse, error)
+	// Promotes a creator-private folder to workspace-public (baseline
+	// SessionGroupModel.publishToWorkspace). One-way; refuses with
+	// FailedPrecondition when the folder still holds a private agent or private
+	// chat group. Missing/out-of-scope rows return NotFound; an already public
+	// or non-private row returns updated=0.
+	PublishSessionGroupToWorkspace(context.Context, *PublishSessionGroupToWorkspaceRequest) (*PublishSessionGroupToWorkspaceResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -49,6 +423,60 @@ type IdentityServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedIdentityServiceServer struct{}
 
+func (UnimplementedIdentityServiceServer) ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSessions not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSession not implemented")
+}
+func (UnimplementedIdentityServiceServer) HasMoreThanNSessions(context.Context, *HasMoreThanNSessionsRequest) (*HasMoreThanNSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HasMoreThanNSessions not implemented")
+}
+func (UnimplementedIdentityServiceServer) CreateSession(context.Context, *CreateSessionRequest) (*CreateSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateSession not implemented")
+}
+func (UnimplementedIdentityServiceServer) CreateInboxSession(context.Context, *CreateInboxSessionRequest) (*CreateInboxSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateInboxSession not implemented")
+}
+func (UnimplementedIdentityServiceServer) UpdateSession(context.Context, *UpdateSessionRequest) (*UpdateSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateSession not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeleteSession(context.Context, *DeleteSessionRequest) (*DeleteSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSession not implemented")
+}
+func (UnimplementedIdentityServiceServer) BatchDeleteSessions(context.Context, *BatchDeleteSessionsRequest) (*BatchDeleteSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteSessions not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeleteAllSessions(context.Context, *DeleteAllSessionsRequest) (*DeleteAllSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllSessions not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeleteEmptySessionShells(context.Context, *DeleteEmptySessionShellsRequest) (*DeleteEmptySessionShellsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteEmptySessionShells not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetSessionGroup(context.Context, *GetSessionGroupRequest) (*GetSessionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSessionGroup not implemented")
+}
+func (UnimplementedIdentityServiceServer) FindSessionGroup(context.Context, *FindSessionGroupRequest) (*FindSessionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FindSessionGroup not implemented")
+}
+func (UnimplementedIdentityServiceServer) CreateSessionGroup(context.Context, *CreateSessionGroupRequest) (*CreateSessionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateSessionGroup not implemented")
+}
+func (UnimplementedIdentityServiceServer) UpdateSessionGroup(context.Context, *UpdateSessionGroupRequest) (*UpdateSessionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateSessionGroup not implemented")
+}
+func (UnimplementedIdentityServiceServer) UpdateSessionGroupOrder(context.Context, *UpdateSessionGroupOrderRequest) (*UpdateSessionGroupOrderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateSessionGroupOrder not implemented")
+}
+func (UnimplementedIdentityServiceServer) RemoveSessionGroup(context.Context, *RemoveSessionGroupRequest) (*RemoveSessionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveSessionGroup not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeleteAllSessionGroups(context.Context, *DeleteAllSessionGroupsRequest) (*DeleteAllSessionGroupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllSessionGroups not implemented")
+}
+func (UnimplementedIdentityServiceServer) PublishSessionGroupToWorkspace(context.Context, *PublishSessionGroupToWorkspaceRequest) (*PublishSessionGroupToWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishSessionGroupToWorkspace not implemented")
+}
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
 
@@ -70,13 +498,410 @@ func RegisterIdentityServiceServer(s grpc.ServiceRegistrar, srv IdentityServiceS
 	s.RegisterService(&IdentityService_ServiceDesc, srv)
 }
 
+func _IdentityService_ListSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ListSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ListSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ListSessions(ctx, req.(*ListSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_GetSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetSession(ctx, req.(*GetSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_HasMoreThanNSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasMoreThanNSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).HasMoreThanNSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_HasMoreThanNSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).HasMoreThanNSessions(ctx, req.(*HasMoreThanNSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CreateSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CreateSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CreateSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CreateSession(ctx, req.(*CreateSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CreateInboxSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateInboxSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CreateInboxSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CreateInboxSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CreateInboxSession(ctx, req.(*CreateInboxSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_UpdateSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).UpdateSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_UpdateSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).UpdateSession(ctx, req.(*UpdateSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeleteSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeleteSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeleteSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeleteSession(ctx, req.(*DeleteSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_BatchDeleteSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).BatchDeleteSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_BatchDeleteSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).BatchDeleteSessions(ctx, req.(*BatchDeleteSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeleteAllSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeleteAllSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeleteAllSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeleteAllSessions(ctx, req.(*DeleteAllSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeleteEmptySessionShells_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteEmptySessionShellsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeleteEmptySessionShells(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeleteEmptySessionShells_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeleteEmptySessionShells(ctx, req.(*DeleteEmptySessionShellsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_GetSessionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetSessionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetSessionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetSessionGroup(ctx, req.(*GetSessionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_FindSessionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FindSessionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).FindSessionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_FindSessionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).FindSessionGroup(ctx, req.(*FindSessionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CreateSessionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSessionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CreateSessionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CreateSessionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CreateSessionGroup(ctx, req.(*CreateSessionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_UpdateSessionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSessionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).UpdateSessionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_UpdateSessionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).UpdateSessionGroup(ctx, req.(*UpdateSessionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_UpdateSessionGroupOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSessionGroupOrderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).UpdateSessionGroupOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_UpdateSessionGroupOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).UpdateSessionGroupOrder(ctx, req.(*UpdateSessionGroupOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RemoveSessionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveSessionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RemoveSessionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RemoveSessionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RemoveSessionGroup(ctx, req.(*RemoveSessionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeleteAllSessionGroups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllSessionGroupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeleteAllSessionGroups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeleteAllSessionGroups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeleteAllSessionGroups(ctx, req.(*DeleteAllSessionGroupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_PublishSessionGroupToWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishSessionGroupToWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).PublishSessionGroupToWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_PublishSessionGroupToWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).PublishSessionGroupToWorkspace(ctx, req.(*PublishSessionGroupToWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var IdentityService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.identity.IdentityService",
 	HandlerType: (*IdentityServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/identity/identity.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListSessions",
+			Handler:    _IdentityService_ListSessions_Handler,
+		},
+		{
+			MethodName: "GetSession",
+			Handler:    _IdentityService_GetSession_Handler,
+		},
+		{
+			MethodName: "HasMoreThanNSessions",
+			Handler:    _IdentityService_HasMoreThanNSessions_Handler,
+		},
+		{
+			MethodName: "CreateSession",
+			Handler:    _IdentityService_CreateSession_Handler,
+		},
+		{
+			MethodName: "CreateInboxSession",
+			Handler:    _IdentityService_CreateInboxSession_Handler,
+		},
+		{
+			MethodName: "UpdateSession",
+			Handler:    _IdentityService_UpdateSession_Handler,
+		},
+		{
+			MethodName: "DeleteSession",
+			Handler:    _IdentityService_DeleteSession_Handler,
+		},
+		{
+			MethodName: "BatchDeleteSessions",
+			Handler:    _IdentityService_BatchDeleteSessions_Handler,
+		},
+		{
+			MethodName: "DeleteAllSessions",
+			Handler:    _IdentityService_DeleteAllSessions_Handler,
+		},
+		{
+			MethodName: "DeleteEmptySessionShells",
+			Handler:    _IdentityService_DeleteEmptySessionShells_Handler,
+		},
+		{
+			MethodName: "GetSessionGroup",
+			Handler:    _IdentityService_GetSessionGroup_Handler,
+		},
+		{
+			MethodName: "FindSessionGroup",
+			Handler:    _IdentityService_FindSessionGroup_Handler,
+		},
+		{
+			MethodName: "CreateSessionGroup",
+			Handler:    _IdentityService_CreateSessionGroup_Handler,
+		},
+		{
+			MethodName: "UpdateSessionGroup",
+			Handler:    _IdentityService_UpdateSessionGroup_Handler,
+		},
+		{
+			MethodName: "UpdateSessionGroupOrder",
+			Handler:    _IdentityService_UpdateSessionGroupOrder_Handler,
+		},
+		{
+			MethodName: "RemoveSessionGroup",
+			Handler:    _IdentityService_RemoveSessionGroup_Handler,
+		},
+		{
+			MethodName: "DeleteAllSessionGroups",
+			Handler:    _IdentityService_DeleteAllSessionGroups_Handler,
+		},
+		{
+			MethodName: "PublishSessionGroupToWorkspace",
+			Handler:    _IdentityService_PublishSessionGroupToWorkspace_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/identity/identity.proto",
 }

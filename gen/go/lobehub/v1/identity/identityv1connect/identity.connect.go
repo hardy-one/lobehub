@@ -6,8 +6,11 @@ package identityv1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity"
+	context "context"
+	errors "errors"
+	identity "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,8 +25,146 @@ const (
 	IdentityServiceName = "lobehub.v1.identity.IdentityService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// IdentityServiceListSessionsProcedure is the fully-qualified name of the IdentityService's
+	// ListSessions RPC.
+	IdentityServiceListSessionsProcedure = "/lobehub.v1.identity.IdentityService/ListSessions"
+	// IdentityServiceGetSessionProcedure is the fully-qualified name of the IdentityService's
+	// GetSession RPC.
+	IdentityServiceGetSessionProcedure = "/lobehub.v1.identity.IdentityService/GetSession"
+	// IdentityServiceHasMoreThanNSessionsProcedure is the fully-qualified name of the IdentityService's
+	// HasMoreThanNSessions RPC.
+	IdentityServiceHasMoreThanNSessionsProcedure = "/lobehub.v1.identity.IdentityService/HasMoreThanNSessions"
+	// IdentityServiceCreateSessionProcedure is the fully-qualified name of the IdentityService's
+	// CreateSession RPC.
+	IdentityServiceCreateSessionProcedure = "/lobehub.v1.identity.IdentityService/CreateSession"
+	// IdentityServiceCreateInboxSessionProcedure is the fully-qualified name of the IdentityService's
+	// CreateInboxSession RPC.
+	IdentityServiceCreateInboxSessionProcedure = "/lobehub.v1.identity.IdentityService/CreateInboxSession"
+	// IdentityServiceUpdateSessionProcedure is the fully-qualified name of the IdentityService's
+	// UpdateSession RPC.
+	IdentityServiceUpdateSessionProcedure = "/lobehub.v1.identity.IdentityService/UpdateSession"
+	// IdentityServiceDeleteSessionProcedure is the fully-qualified name of the IdentityService's
+	// DeleteSession RPC.
+	IdentityServiceDeleteSessionProcedure = "/lobehub.v1.identity.IdentityService/DeleteSession"
+	// IdentityServiceBatchDeleteSessionsProcedure is the fully-qualified name of the IdentityService's
+	// BatchDeleteSessions RPC.
+	IdentityServiceBatchDeleteSessionsProcedure = "/lobehub.v1.identity.IdentityService/BatchDeleteSessions"
+	// IdentityServiceDeleteAllSessionsProcedure is the fully-qualified name of the IdentityService's
+	// DeleteAllSessions RPC.
+	IdentityServiceDeleteAllSessionsProcedure = "/lobehub.v1.identity.IdentityService/DeleteAllSessions"
+	// IdentityServiceDeleteEmptySessionShellsProcedure is the fully-qualified name of the
+	// IdentityService's DeleteEmptySessionShells RPC.
+	IdentityServiceDeleteEmptySessionShellsProcedure = "/lobehub.v1.identity.IdentityService/DeleteEmptySessionShells"
+	// IdentityServiceGetSessionGroupProcedure is the fully-qualified name of the IdentityService's
+	// GetSessionGroup RPC.
+	IdentityServiceGetSessionGroupProcedure = "/lobehub.v1.identity.IdentityService/GetSessionGroup"
+	// IdentityServiceFindSessionGroupProcedure is the fully-qualified name of the IdentityService's
+	// FindSessionGroup RPC.
+	IdentityServiceFindSessionGroupProcedure = "/lobehub.v1.identity.IdentityService/FindSessionGroup"
+	// IdentityServiceCreateSessionGroupProcedure is the fully-qualified name of the IdentityService's
+	// CreateSessionGroup RPC.
+	IdentityServiceCreateSessionGroupProcedure = "/lobehub.v1.identity.IdentityService/CreateSessionGroup"
+	// IdentityServiceUpdateSessionGroupProcedure is the fully-qualified name of the IdentityService's
+	// UpdateSessionGroup RPC.
+	IdentityServiceUpdateSessionGroupProcedure = "/lobehub.v1.identity.IdentityService/UpdateSessionGroup"
+	// IdentityServiceUpdateSessionGroupOrderProcedure is the fully-qualified name of the
+	// IdentityService's UpdateSessionGroupOrder RPC.
+	IdentityServiceUpdateSessionGroupOrderProcedure = "/lobehub.v1.identity.IdentityService/UpdateSessionGroupOrder"
+	// IdentityServiceRemoveSessionGroupProcedure is the fully-qualified name of the IdentityService's
+	// RemoveSessionGroup RPC.
+	IdentityServiceRemoveSessionGroupProcedure = "/lobehub.v1.identity.IdentityService/RemoveSessionGroup"
+	// IdentityServiceDeleteAllSessionGroupsProcedure is the fully-qualified name of the
+	// IdentityService's DeleteAllSessionGroups RPC.
+	IdentityServiceDeleteAllSessionGroupsProcedure = "/lobehub.v1.identity.IdentityService/DeleteAllSessionGroups"
+	// IdentityServicePublishSessionGroupToWorkspaceProcedure is the fully-qualified name of the
+	// IdentityService's PublishSessionGroupToWorkspace RPC.
+	IdentityServicePublishSessionGroupToWorkspaceProcedure = "/lobehub.v1.identity.IdentityService/PublishSessionGroupToWorkspace"
+)
+
 // IdentityServiceClient is a client for the lobehub.v1.identity.IdentityService service.
 type IdentityServiceClient interface {
+	// Lists visible sessions in caller scope ordered by updated_at DESC,
+	// excluding the `inbox` slug (baseline SessionModel.query).
+	ListSessions(context.Context, *connect.Request[identity.ListSessionsRequest]) (*connect.Response[identity.ListSessionsResponse], error)
+	// Resolves one visible session by id or slug together with its first live
+	// linked agent and joined session group (baseline
+	// SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+	GetSession(context.Context, *connect.Request[identity.GetSessionRequest]) (*connect.Response[identity.GetSessionResponse], error)
+	// Reports whether more than n visible sessions exist in caller scope
+	// (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+	// baseline).
+	HasMoreThanNSessions(context.Context, *connect.Request[identity.HasMoreThanNSessionsRequest]) (*connect.Response[identity.HasMoreThanNSessionsResponse], error)
+	// Creates a session in caller scope (baseline SessionModel.create): an
+	// `agent` session also creates the linked agent and agents_to_sessions row
+	// in one transaction; a `group` session creates only the session row. A
+	// non-empty slug found in caller scope returns the existing session row.
+	CreateSession(context.Context, *connect.Request[identity.CreateSessionRequest]) (*connect.Response[identity.CreateSessionResponse], error)
+	// Ensures the caller's visible `inbox` session exists and returns it
+	// (baseline SessionModel.createInbox; unlike the baseline, an existing row
+	// is returned instead of undefined).
+	CreateInboxSession(context.Context, *connect.Request[identity.CreateInboxSessionRequest]) (*connect.Response[identity.CreateInboxSessionResponse], error)
+	// Applies a partial update to a visible session (baseline
+	// SessionModel.update). Timestamps are not bumped implicitly. Missing or
+	// out-of-scope rows return NotFound.
+	UpdateSession(context.Context, *connect.Request[identity.UpdateSessionRequest]) (*connect.Response[identity.UpdateSessionResponse], error)
+	// Hard-deletes one visible session, removes scoped agents_to_sessions links
+	// and deletes orphaned agents inside caller scope (baseline
+	// SessionModel.delete). Missing or out-of-scope rows return NotFound.
+	DeleteSession(context.Context, *connect.Request[identity.DeleteSessionRequest]) (*connect.Response[identity.DeleteSessionResponse], error)
+	// Hard-deletes several sessions, skipping ids outside caller scope, and
+	// deletes orphaned agents inside caller scope (baseline
+	// SessionModel.batchDelete). An empty id list is a no-op; an empty result
+	// for a non-empty id list returns NotFound.
+	BatchDeleteSessions(context.Context, *connect.Request[identity.BatchDeleteSessionsRequest]) (*connect.Response[identity.BatchDeleteSessionsResponse], error)
+	// Hard-deletes all visible sessions and caller-scope agents (baseline
+	// SessionModel.deleteAll) and returns the affected session row count.
+	DeleteAllSessions(context.Context, *connect.Request[identity.DeleteAllSessionsRequest]) (*connect.Response[identity.DeleteAllSessionsResponse], error)
+	// Deletes visible sessions that have no topics and no messages referencing
+	// them (baseline SessionModel.deleteEmptyShellsByIds).
+	DeleteEmptySessionShells(context.Context, *connect.Request[identity.DeleteEmptySessionShellsRequest]) (*connect.Response[identity.DeleteEmptySessionShellsResponse], error)
+	// Lists visible session groups in caller scope ordered by sort ASC (NULLS
+	// LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+	// the baseline procedure name `getSessionGroup`, whose response is the
+	// complete list.
+	GetSessionGroup(context.Context, *connect.Request[identity.GetSessionGroupRequest]) (*connect.Response[identity.GetSessionGroupResponse], error)
+	// Returns one visible session group by id (baseline
+	// SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+	// return NotFound.
+	FindSessionGroup(context.Context, *connect.Request[identity.FindSessionGroupRequest]) (*connect.Response[identity.FindSessionGroupResponse], error)
+	// Creates a session group in caller scope (baseline
+	// SessionGroupModel.create). visibility unset uses the schema default
+	// `public`.
+	CreateSessionGroup(context.Context, *connect.Request[identity.CreateSessionGroupRequest]) (*connect.Response[identity.CreateSessionGroupResponse], error)
+	// Renames and/or reorders a visible session group (baseline
+	// SessionGroupModel.update). Ownership columns are never patchable.
+	// Missing, soft-deleted or out-of-scope rows return NotFound.
+	UpdateSessionGroup(context.Context, *connect.Request[identity.UpdateSessionGroupRequest]) (*connect.Response[identity.UpdateSessionGroupResponse], error)
+	// Writes each entry's sort value inside caller scope in one transaction
+	// (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+	// are silently ignored, matching the baseline.
+	UpdateSessionGroupOrder(context.Context, *connect.Request[identity.UpdateSessionGroupOrderRequest]) (*connect.Response[identity.UpdateSessionGroupOrderResponse], error)
+	// Hard-deletes one visible session group; foreign keys set linked
+	// sessions.group_id, agents.session_group_id and chat_groups.group_id to
+	// NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+	// out-of-scope rows return NotFound.
+	RemoveSessionGroup(context.Context, *connect.Request[identity.RemoveSessionGroupRequest]) (*connect.Response[identity.RemoveSessionGroupResponse], error)
+	// Hard-deletes all visible session groups in caller scope (baseline
+	// SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+	DeleteAllSessionGroups(context.Context, *connect.Request[identity.DeleteAllSessionGroupsRequest]) (*connect.Response[identity.DeleteAllSessionGroupsResponse], error)
+	// Promotes a creator-private folder to workspace-public (baseline
+	// SessionGroupModel.publishToWorkspace). One-way; refuses with
+	// FailedPrecondition when the folder still holds a private agent or private
+	// chat group. Missing/out-of-scope rows return NotFound; an already public
+	// or non-private row returns updated=0.
+	PublishSessionGroupToWorkspace(context.Context, *connect.Request[identity.PublishSessionGroupToWorkspaceRequest]) (*connect.Response[identity.PublishSessionGroupToWorkspaceResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the lobehub.v1.identity.IdentityService service.
@@ -34,15 +175,309 @@ type IdentityServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) IdentityServiceClient {
-	return &identityServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	identityServiceMethods := identity.File_lobehub_v1_identity_identity_proto.Services().ByName("IdentityService").Methods()
+	return &identityServiceClient{
+		listSessions: connect.NewClient[identity.ListSessionsRequest, identity.ListSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceListSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ListSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		getSession: connect.NewClient[identity.GetSessionRequest, identity.GetSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceGetSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetSession")),
+			connect.WithClientOptions(opts...),
+		),
+		hasMoreThanNSessions: connect.NewClient[identity.HasMoreThanNSessionsRequest, identity.HasMoreThanNSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceHasMoreThanNSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("HasMoreThanNSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		createSession: connect.NewClient[identity.CreateSessionRequest, identity.CreateSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceCreateSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("CreateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		createInboxSession: connect.NewClient[identity.CreateInboxSessionRequest, identity.CreateInboxSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceCreateInboxSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("CreateInboxSession")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSession: connect.NewClient[identity.UpdateSessionRequest, identity.UpdateSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceUpdateSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("UpdateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSession: connect.NewClient[identity.DeleteSessionRequest, identity.DeleteSessionResponse](
+			httpClient,
+			baseURL+IdentityServiceDeleteSessionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("DeleteSession")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteSessions: connect.NewClient[identity.BatchDeleteSessionsRequest, identity.BatchDeleteSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceBatchDeleteSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("BatchDeleteSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllSessions: connect.NewClient[identity.DeleteAllSessionsRequest, identity.DeleteAllSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceDeleteAllSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("DeleteAllSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteEmptySessionShells: connect.NewClient[identity.DeleteEmptySessionShellsRequest, identity.DeleteEmptySessionShellsResponse](
+			httpClient,
+			baseURL+IdentityServiceDeleteEmptySessionShellsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("DeleteEmptySessionShells")),
+			connect.WithClientOptions(opts...),
+		),
+		getSessionGroup: connect.NewClient[identity.GetSessionGroupRequest, identity.GetSessionGroupResponse](
+			httpClient,
+			baseURL+IdentityServiceGetSessionGroupProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetSessionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		findSessionGroup: connect.NewClient[identity.FindSessionGroupRequest, identity.FindSessionGroupResponse](
+			httpClient,
+			baseURL+IdentityServiceFindSessionGroupProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("FindSessionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		createSessionGroup: connect.NewClient[identity.CreateSessionGroupRequest, identity.CreateSessionGroupResponse](
+			httpClient,
+			baseURL+IdentityServiceCreateSessionGroupProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("CreateSessionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSessionGroup: connect.NewClient[identity.UpdateSessionGroupRequest, identity.UpdateSessionGroupResponse](
+			httpClient,
+			baseURL+IdentityServiceUpdateSessionGroupProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("UpdateSessionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSessionGroupOrder: connect.NewClient[identity.UpdateSessionGroupOrderRequest, identity.UpdateSessionGroupOrderResponse](
+			httpClient,
+			baseURL+IdentityServiceUpdateSessionGroupOrderProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("UpdateSessionGroupOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		removeSessionGroup: connect.NewClient[identity.RemoveSessionGroupRequest, identity.RemoveSessionGroupResponse](
+			httpClient,
+			baseURL+IdentityServiceRemoveSessionGroupProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("RemoveSessionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllSessionGroups: connect.NewClient[identity.DeleteAllSessionGroupsRequest, identity.DeleteAllSessionGroupsResponse](
+			httpClient,
+			baseURL+IdentityServiceDeleteAllSessionGroupsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("DeleteAllSessionGroups")),
+			connect.WithClientOptions(opts...),
+		),
+		publishSessionGroupToWorkspace: connect.NewClient[identity.PublishSessionGroupToWorkspaceRequest, identity.PublishSessionGroupToWorkspaceResponse](
+			httpClient,
+			baseURL+IdentityServicePublishSessionGroupToWorkspaceProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("PublishSessionGroupToWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // identityServiceClient implements IdentityServiceClient.
 type identityServiceClient struct {
+	listSessions                   *connect.Client[identity.ListSessionsRequest, identity.ListSessionsResponse]
+	getSession                     *connect.Client[identity.GetSessionRequest, identity.GetSessionResponse]
+	hasMoreThanNSessions           *connect.Client[identity.HasMoreThanNSessionsRequest, identity.HasMoreThanNSessionsResponse]
+	createSession                  *connect.Client[identity.CreateSessionRequest, identity.CreateSessionResponse]
+	createInboxSession             *connect.Client[identity.CreateInboxSessionRequest, identity.CreateInboxSessionResponse]
+	updateSession                  *connect.Client[identity.UpdateSessionRequest, identity.UpdateSessionResponse]
+	deleteSession                  *connect.Client[identity.DeleteSessionRequest, identity.DeleteSessionResponse]
+	batchDeleteSessions            *connect.Client[identity.BatchDeleteSessionsRequest, identity.BatchDeleteSessionsResponse]
+	deleteAllSessions              *connect.Client[identity.DeleteAllSessionsRequest, identity.DeleteAllSessionsResponse]
+	deleteEmptySessionShells       *connect.Client[identity.DeleteEmptySessionShellsRequest, identity.DeleteEmptySessionShellsResponse]
+	getSessionGroup                *connect.Client[identity.GetSessionGroupRequest, identity.GetSessionGroupResponse]
+	findSessionGroup               *connect.Client[identity.FindSessionGroupRequest, identity.FindSessionGroupResponse]
+	createSessionGroup             *connect.Client[identity.CreateSessionGroupRequest, identity.CreateSessionGroupResponse]
+	updateSessionGroup             *connect.Client[identity.UpdateSessionGroupRequest, identity.UpdateSessionGroupResponse]
+	updateSessionGroupOrder        *connect.Client[identity.UpdateSessionGroupOrderRequest, identity.UpdateSessionGroupOrderResponse]
+	removeSessionGroup             *connect.Client[identity.RemoveSessionGroupRequest, identity.RemoveSessionGroupResponse]
+	deleteAllSessionGroups         *connect.Client[identity.DeleteAllSessionGroupsRequest, identity.DeleteAllSessionGroupsResponse]
+	publishSessionGroupToWorkspace *connect.Client[identity.PublishSessionGroupToWorkspaceRequest, identity.PublishSessionGroupToWorkspaceResponse]
+}
+
+// ListSessions calls lobehub.v1.identity.IdentityService.ListSessions.
+func (c *identityServiceClient) ListSessions(ctx context.Context, req *connect.Request[identity.ListSessionsRequest]) (*connect.Response[identity.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// GetSession calls lobehub.v1.identity.IdentityService.GetSession.
+func (c *identityServiceClient) GetSession(ctx context.Context, req *connect.Request[identity.GetSessionRequest]) (*connect.Response[identity.GetSessionResponse], error) {
+	return c.getSession.CallUnary(ctx, req)
+}
+
+// HasMoreThanNSessions calls lobehub.v1.identity.IdentityService.HasMoreThanNSessions.
+func (c *identityServiceClient) HasMoreThanNSessions(ctx context.Context, req *connect.Request[identity.HasMoreThanNSessionsRequest]) (*connect.Response[identity.HasMoreThanNSessionsResponse], error) {
+	return c.hasMoreThanNSessions.CallUnary(ctx, req)
+}
+
+// CreateSession calls lobehub.v1.identity.IdentityService.CreateSession.
+func (c *identityServiceClient) CreateSession(ctx context.Context, req *connect.Request[identity.CreateSessionRequest]) (*connect.Response[identity.CreateSessionResponse], error) {
+	return c.createSession.CallUnary(ctx, req)
+}
+
+// CreateInboxSession calls lobehub.v1.identity.IdentityService.CreateInboxSession.
+func (c *identityServiceClient) CreateInboxSession(ctx context.Context, req *connect.Request[identity.CreateInboxSessionRequest]) (*connect.Response[identity.CreateInboxSessionResponse], error) {
+	return c.createInboxSession.CallUnary(ctx, req)
+}
+
+// UpdateSession calls lobehub.v1.identity.IdentityService.UpdateSession.
+func (c *identityServiceClient) UpdateSession(ctx context.Context, req *connect.Request[identity.UpdateSessionRequest]) (*connect.Response[identity.UpdateSessionResponse], error) {
+	return c.updateSession.CallUnary(ctx, req)
+}
+
+// DeleteSession calls lobehub.v1.identity.IdentityService.DeleteSession.
+func (c *identityServiceClient) DeleteSession(ctx context.Context, req *connect.Request[identity.DeleteSessionRequest]) (*connect.Response[identity.DeleteSessionResponse], error) {
+	return c.deleteSession.CallUnary(ctx, req)
+}
+
+// BatchDeleteSessions calls lobehub.v1.identity.IdentityService.BatchDeleteSessions.
+func (c *identityServiceClient) BatchDeleteSessions(ctx context.Context, req *connect.Request[identity.BatchDeleteSessionsRequest]) (*connect.Response[identity.BatchDeleteSessionsResponse], error) {
+	return c.batchDeleteSessions.CallUnary(ctx, req)
+}
+
+// DeleteAllSessions calls lobehub.v1.identity.IdentityService.DeleteAllSessions.
+func (c *identityServiceClient) DeleteAllSessions(ctx context.Context, req *connect.Request[identity.DeleteAllSessionsRequest]) (*connect.Response[identity.DeleteAllSessionsResponse], error) {
+	return c.deleteAllSessions.CallUnary(ctx, req)
+}
+
+// DeleteEmptySessionShells calls lobehub.v1.identity.IdentityService.DeleteEmptySessionShells.
+func (c *identityServiceClient) DeleteEmptySessionShells(ctx context.Context, req *connect.Request[identity.DeleteEmptySessionShellsRequest]) (*connect.Response[identity.DeleteEmptySessionShellsResponse], error) {
+	return c.deleteEmptySessionShells.CallUnary(ctx, req)
+}
+
+// GetSessionGroup calls lobehub.v1.identity.IdentityService.GetSessionGroup.
+func (c *identityServiceClient) GetSessionGroup(ctx context.Context, req *connect.Request[identity.GetSessionGroupRequest]) (*connect.Response[identity.GetSessionGroupResponse], error) {
+	return c.getSessionGroup.CallUnary(ctx, req)
+}
+
+// FindSessionGroup calls lobehub.v1.identity.IdentityService.FindSessionGroup.
+func (c *identityServiceClient) FindSessionGroup(ctx context.Context, req *connect.Request[identity.FindSessionGroupRequest]) (*connect.Response[identity.FindSessionGroupResponse], error) {
+	return c.findSessionGroup.CallUnary(ctx, req)
+}
+
+// CreateSessionGroup calls lobehub.v1.identity.IdentityService.CreateSessionGroup.
+func (c *identityServiceClient) CreateSessionGroup(ctx context.Context, req *connect.Request[identity.CreateSessionGroupRequest]) (*connect.Response[identity.CreateSessionGroupResponse], error) {
+	return c.createSessionGroup.CallUnary(ctx, req)
+}
+
+// UpdateSessionGroup calls lobehub.v1.identity.IdentityService.UpdateSessionGroup.
+func (c *identityServiceClient) UpdateSessionGroup(ctx context.Context, req *connect.Request[identity.UpdateSessionGroupRequest]) (*connect.Response[identity.UpdateSessionGroupResponse], error) {
+	return c.updateSessionGroup.CallUnary(ctx, req)
+}
+
+// UpdateSessionGroupOrder calls lobehub.v1.identity.IdentityService.UpdateSessionGroupOrder.
+func (c *identityServiceClient) UpdateSessionGroupOrder(ctx context.Context, req *connect.Request[identity.UpdateSessionGroupOrderRequest]) (*connect.Response[identity.UpdateSessionGroupOrderResponse], error) {
+	return c.updateSessionGroupOrder.CallUnary(ctx, req)
+}
+
+// RemoveSessionGroup calls lobehub.v1.identity.IdentityService.RemoveSessionGroup.
+func (c *identityServiceClient) RemoveSessionGroup(ctx context.Context, req *connect.Request[identity.RemoveSessionGroupRequest]) (*connect.Response[identity.RemoveSessionGroupResponse], error) {
+	return c.removeSessionGroup.CallUnary(ctx, req)
+}
+
+// DeleteAllSessionGroups calls lobehub.v1.identity.IdentityService.DeleteAllSessionGroups.
+func (c *identityServiceClient) DeleteAllSessionGroups(ctx context.Context, req *connect.Request[identity.DeleteAllSessionGroupsRequest]) (*connect.Response[identity.DeleteAllSessionGroupsResponse], error) {
+	return c.deleteAllSessionGroups.CallUnary(ctx, req)
+}
+
+// PublishSessionGroupToWorkspace calls
+// lobehub.v1.identity.IdentityService.PublishSessionGroupToWorkspace.
+func (c *identityServiceClient) PublishSessionGroupToWorkspace(ctx context.Context, req *connect.Request[identity.PublishSessionGroupToWorkspaceRequest]) (*connect.Response[identity.PublishSessionGroupToWorkspaceResponse], error) {
+	return c.publishSessionGroupToWorkspace.CallUnary(ctx, req)
 }
 
 // IdentityServiceHandler is an implementation of the lobehub.v1.identity.IdentityService service.
 type IdentityServiceHandler interface {
+	// Lists visible sessions in caller scope ordered by updated_at DESC,
+	// excluding the `inbox` slug (baseline SessionModel.query).
+	ListSessions(context.Context, *connect.Request[identity.ListSessionsRequest]) (*connect.Response[identity.ListSessionsResponse], error)
+	// Resolves one visible session by id or slug together with its first live
+	// linked agent and joined session group (baseline
+	// SessionModel.findByIdOrSlug). Missing or out-of-scope rows return NotFound.
+	GetSession(context.Context, *connect.Request[identity.GetSessionRequest]) (*connect.Response[identity.GetSessionResponse], error)
+	// Reports whether more than n visible sessions exist in caller scope
+	// (baseline SessionModel.hasMoreThanN; `inbox` is not excluded, matching the
+	// baseline).
+	HasMoreThanNSessions(context.Context, *connect.Request[identity.HasMoreThanNSessionsRequest]) (*connect.Response[identity.HasMoreThanNSessionsResponse], error)
+	// Creates a session in caller scope (baseline SessionModel.create): an
+	// `agent` session also creates the linked agent and agents_to_sessions row
+	// in one transaction; a `group` session creates only the session row. A
+	// non-empty slug found in caller scope returns the existing session row.
+	CreateSession(context.Context, *connect.Request[identity.CreateSessionRequest]) (*connect.Response[identity.CreateSessionResponse], error)
+	// Ensures the caller's visible `inbox` session exists and returns it
+	// (baseline SessionModel.createInbox; unlike the baseline, an existing row
+	// is returned instead of undefined).
+	CreateInboxSession(context.Context, *connect.Request[identity.CreateInboxSessionRequest]) (*connect.Response[identity.CreateInboxSessionResponse], error)
+	// Applies a partial update to a visible session (baseline
+	// SessionModel.update). Timestamps are not bumped implicitly. Missing or
+	// out-of-scope rows return NotFound.
+	UpdateSession(context.Context, *connect.Request[identity.UpdateSessionRequest]) (*connect.Response[identity.UpdateSessionResponse], error)
+	// Hard-deletes one visible session, removes scoped agents_to_sessions links
+	// and deletes orphaned agents inside caller scope (baseline
+	// SessionModel.delete). Missing or out-of-scope rows return NotFound.
+	DeleteSession(context.Context, *connect.Request[identity.DeleteSessionRequest]) (*connect.Response[identity.DeleteSessionResponse], error)
+	// Hard-deletes several sessions, skipping ids outside caller scope, and
+	// deletes orphaned agents inside caller scope (baseline
+	// SessionModel.batchDelete). An empty id list is a no-op; an empty result
+	// for a non-empty id list returns NotFound.
+	BatchDeleteSessions(context.Context, *connect.Request[identity.BatchDeleteSessionsRequest]) (*connect.Response[identity.BatchDeleteSessionsResponse], error)
+	// Hard-deletes all visible sessions and caller-scope agents (baseline
+	// SessionModel.deleteAll) and returns the affected session row count.
+	DeleteAllSessions(context.Context, *connect.Request[identity.DeleteAllSessionsRequest]) (*connect.Response[identity.DeleteAllSessionsResponse], error)
+	// Deletes visible sessions that have no topics and no messages referencing
+	// them (baseline SessionModel.deleteEmptyShellsByIds).
+	DeleteEmptySessionShells(context.Context, *connect.Request[identity.DeleteEmptySessionShellsRequest]) (*connect.Response[identity.DeleteEmptySessionShellsResponse], error)
+	// Lists visible session groups in caller scope ordered by sort ASC (NULLS
+	// LAST) then created_at DESC (baseline SessionGroupModel.query). This keeps
+	// the baseline procedure name `getSessionGroup`, whose response is the
+	// complete list.
+	GetSessionGroup(context.Context, *connect.Request[identity.GetSessionGroupRequest]) (*connect.Response[identity.GetSessionGroupResponse], error)
+	// Returns one visible session group by id (baseline
+	// SessionGroupModel.findById). Missing, soft-deleted or out-of-scope rows
+	// return NotFound.
+	FindSessionGroup(context.Context, *connect.Request[identity.FindSessionGroupRequest]) (*connect.Response[identity.FindSessionGroupResponse], error)
+	// Creates a session group in caller scope (baseline
+	// SessionGroupModel.create). visibility unset uses the schema default
+	// `public`.
+	CreateSessionGroup(context.Context, *connect.Request[identity.CreateSessionGroupRequest]) (*connect.Response[identity.CreateSessionGroupResponse], error)
+	// Renames and/or reorders a visible session group (baseline
+	// SessionGroupModel.update). Ownership columns are never patchable.
+	// Missing, soft-deleted or out-of-scope rows return NotFound.
+	UpdateSessionGroup(context.Context, *connect.Request[identity.UpdateSessionGroupRequest]) (*connect.Response[identity.UpdateSessionGroupResponse], error)
+	// Writes each entry's sort value inside caller scope in one transaction
+	// (baseline SessionGroupModel.updateOrder). Entries outside caller scope
+	// are silently ignored, matching the baseline.
+	UpdateSessionGroupOrder(context.Context, *connect.Request[identity.UpdateSessionGroupOrderRequest]) (*connect.Response[identity.UpdateSessionGroupOrderResponse], error)
+	// Hard-deletes one visible session group; foreign keys set linked
+	// sessions.group_id, agents.session_group_id and chat_groups.group_id to
+	// NULL (baseline SessionGroupModel.delete). Missing, soft-deleted or
+	// out-of-scope rows return NotFound.
+	RemoveSessionGroup(context.Context, *connect.Request[identity.RemoveSessionGroupRequest]) (*connect.Response[identity.RemoveSessionGroupResponse], error)
+	// Hard-deletes all visible session groups in caller scope (baseline
+	// SessionGroupModel.deleteAll). Soft-deleted rows are preserved.
+	DeleteAllSessionGroups(context.Context, *connect.Request[identity.DeleteAllSessionGroupsRequest]) (*connect.Response[identity.DeleteAllSessionGroupsResponse], error)
+	// Promotes a creator-private folder to workspace-public (baseline
+	// SessionGroupModel.publishToWorkspace). One-way; refuses with
+	// FailedPrecondition when the folder still holds a private agent or private
+	// chat group. Missing/out-of-scope rows return NotFound; an already public
+	// or non-private row returns updated=0.
+	PublishSessionGroupToWorkspace(context.Context, *connect.Request[identity.PublishSessionGroupToWorkspaceRequest]) (*connect.Response[identity.PublishSessionGroupToWorkspaceResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -51,8 +486,153 @@ type IdentityServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	identityServiceMethods := identity.File_lobehub_v1_identity_identity_proto.Services().ByName("IdentityService").Methods()
+	identityServiceListSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(identityServiceMethods.ByName("ListSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceGetSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceGetSessionProcedure,
+		svc.GetSession,
+		connect.WithSchema(identityServiceMethods.ByName("GetSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceHasMoreThanNSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceHasMoreThanNSessionsProcedure,
+		svc.HasMoreThanNSessions,
+		connect.WithSchema(identityServiceMethods.ByName("HasMoreThanNSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceCreateSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceCreateSessionProcedure,
+		svc.CreateSession,
+		connect.WithSchema(identityServiceMethods.ByName("CreateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceCreateInboxSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceCreateInboxSessionProcedure,
+		svc.CreateInboxSession,
+		connect.WithSchema(identityServiceMethods.ByName("CreateInboxSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceUpdateSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceUpdateSessionProcedure,
+		svc.UpdateSession,
+		connect.WithSchema(identityServiceMethods.ByName("UpdateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceDeleteSessionHandler := connect.NewUnaryHandler(
+		IdentityServiceDeleteSessionProcedure,
+		svc.DeleteSession,
+		connect.WithSchema(identityServiceMethods.ByName("DeleteSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceBatchDeleteSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceBatchDeleteSessionsProcedure,
+		svc.BatchDeleteSessions,
+		connect.WithSchema(identityServiceMethods.ByName("BatchDeleteSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceDeleteAllSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceDeleteAllSessionsProcedure,
+		svc.DeleteAllSessions,
+		connect.WithSchema(identityServiceMethods.ByName("DeleteAllSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceDeleteEmptySessionShellsHandler := connect.NewUnaryHandler(
+		IdentityServiceDeleteEmptySessionShellsProcedure,
+		svc.DeleteEmptySessionShells,
+		connect.WithSchema(identityServiceMethods.ByName("DeleteEmptySessionShells")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceGetSessionGroupHandler := connect.NewUnaryHandler(
+		IdentityServiceGetSessionGroupProcedure,
+		svc.GetSessionGroup,
+		connect.WithSchema(identityServiceMethods.ByName("GetSessionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceFindSessionGroupHandler := connect.NewUnaryHandler(
+		IdentityServiceFindSessionGroupProcedure,
+		svc.FindSessionGroup,
+		connect.WithSchema(identityServiceMethods.ByName("FindSessionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceCreateSessionGroupHandler := connect.NewUnaryHandler(
+		IdentityServiceCreateSessionGroupProcedure,
+		svc.CreateSessionGroup,
+		connect.WithSchema(identityServiceMethods.ByName("CreateSessionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceUpdateSessionGroupHandler := connect.NewUnaryHandler(
+		IdentityServiceUpdateSessionGroupProcedure,
+		svc.UpdateSessionGroup,
+		connect.WithSchema(identityServiceMethods.ByName("UpdateSessionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceUpdateSessionGroupOrderHandler := connect.NewUnaryHandler(
+		IdentityServiceUpdateSessionGroupOrderProcedure,
+		svc.UpdateSessionGroupOrder,
+		connect.WithSchema(identityServiceMethods.ByName("UpdateSessionGroupOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceRemoveSessionGroupHandler := connect.NewUnaryHandler(
+		IdentityServiceRemoveSessionGroupProcedure,
+		svc.RemoveSessionGroup,
+		connect.WithSchema(identityServiceMethods.ByName("RemoveSessionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceDeleteAllSessionGroupsHandler := connect.NewUnaryHandler(
+		IdentityServiceDeleteAllSessionGroupsProcedure,
+		svc.DeleteAllSessionGroups,
+		connect.WithSchema(identityServiceMethods.ByName("DeleteAllSessionGroups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServicePublishSessionGroupToWorkspaceHandler := connect.NewUnaryHandler(
+		IdentityServicePublishSessionGroupToWorkspaceProcedure,
+		svc.PublishSessionGroupToWorkspace,
+		connect.WithSchema(identityServiceMethods.ByName("PublishSessionGroupToWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.identity.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case IdentityServiceListSessionsProcedure:
+			identityServiceListSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceGetSessionProcedure:
+			identityServiceGetSessionHandler.ServeHTTP(w, r)
+		case IdentityServiceHasMoreThanNSessionsProcedure:
+			identityServiceHasMoreThanNSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceCreateSessionProcedure:
+			identityServiceCreateSessionHandler.ServeHTTP(w, r)
+		case IdentityServiceCreateInboxSessionProcedure:
+			identityServiceCreateInboxSessionHandler.ServeHTTP(w, r)
+		case IdentityServiceUpdateSessionProcedure:
+			identityServiceUpdateSessionHandler.ServeHTTP(w, r)
+		case IdentityServiceDeleteSessionProcedure:
+			identityServiceDeleteSessionHandler.ServeHTTP(w, r)
+		case IdentityServiceBatchDeleteSessionsProcedure:
+			identityServiceBatchDeleteSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceDeleteAllSessionsProcedure:
+			identityServiceDeleteAllSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceDeleteEmptySessionShellsProcedure:
+			identityServiceDeleteEmptySessionShellsHandler.ServeHTTP(w, r)
+		case IdentityServiceGetSessionGroupProcedure:
+			identityServiceGetSessionGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceFindSessionGroupProcedure:
+			identityServiceFindSessionGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceCreateSessionGroupProcedure:
+			identityServiceCreateSessionGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceUpdateSessionGroupProcedure:
+			identityServiceUpdateSessionGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceUpdateSessionGroupOrderProcedure:
+			identityServiceUpdateSessionGroupOrderHandler.ServeHTTP(w, r)
+		case IdentityServiceRemoveSessionGroupProcedure:
+			identityServiceRemoveSessionGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceDeleteAllSessionGroupsProcedure:
+			identityServiceDeleteAllSessionGroupsHandler.ServeHTTP(w, r)
+		case IdentityServicePublishSessionGroupToWorkspaceProcedure:
+			identityServicePublishSessionGroupToWorkspaceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -61,3 +641,75 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 
 // UnimplementedIdentityServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedIdentityServiceHandler struct{}
+
+func (UnimplementedIdentityServiceHandler) ListSessions(context.Context, *connect.Request[identity.ListSessionsRequest]) (*connect.Response[identity.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.ListSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetSession(context.Context, *connect.Request[identity.GetSessionRequest]) (*connect.Response[identity.GetSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.GetSession is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) HasMoreThanNSessions(context.Context, *connect.Request[identity.HasMoreThanNSessionsRequest]) (*connect.Response[identity.HasMoreThanNSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.HasMoreThanNSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) CreateSession(context.Context, *connect.Request[identity.CreateSessionRequest]) (*connect.Response[identity.CreateSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.CreateSession is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) CreateInboxSession(context.Context, *connect.Request[identity.CreateInboxSessionRequest]) (*connect.Response[identity.CreateInboxSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.CreateInboxSession is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) UpdateSession(context.Context, *connect.Request[identity.UpdateSessionRequest]) (*connect.Response[identity.UpdateSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.UpdateSession is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) DeleteSession(context.Context, *connect.Request[identity.DeleteSessionRequest]) (*connect.Response[identity.DeleteSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.DeleteSession is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) BatchDeleteSessions(context.Context, *connect.Request[identity.BatchDeleteSessionsRequest]) (*connect.Response[identity.BatchDeleteSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.BatchDeleteSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) DeleteAllSessions(context.Context, *connect.Request[identity.DeleteAllSessionsRequest]) (*connect.Response[identity.DeleteAllSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.DeleteAllSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) DeleteEmptySessionShells(context.Context, *connect.Request[identity.DeleteEmptySessionShellsRequest]) (*connect.Response[identity.DeleteEmptySessionShellsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.DeleteEmptySessionShells is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetSessionGroup(context.Context, *connect.Request[identity.GetSessionGroupRequest]) (*connect.Response[identity.GetSessionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.GetSessionGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) FindSessionGroup(context.Context, *connect.Request[identity.FindSessionGroupRequest]) (*connect.Response[identity.FindSessionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.FindSessionGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) CreateSessionGroup(context.Context, *connect.Request[identity.CreateSessionGroupRequest]) (*connect.Response[identity.CreateSessionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.CreateSessionGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) UpdateSessionGroup(context.Context, *connect.Request[identity.UpdateSessionGroupRequest]) (*connect.Response[identity.UpdateSessionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.UpdateSessionGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) UpdateSessionGroupOrder(context.Context, *connect.Request[identity.UpdateSessionGroupOrderRequest]) (*connect.Response[identity.UpdateSessionGroupOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.UpdateSessionGroupOrder is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) RemoveSessionGroup(context.Context, *connect.Request[identity.RemoveSessionGroupRequest]) (*connect.Response[identity.RemoveSessionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.RemoveSessionGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) DeleteAllSessionGroups(context.Context, *connect.Request[identity.DeleteAllSessionGroupsRequest]) (*connect.Response[identity.DeleteAllSessionGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.DeleteAllSessionGroups is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) PublishSessionGroupToWorkspace(context.Context, *connect.Request[identity.PublishSessionGroupToWorkspaceRequest]) (*connect.Response[identity.PublishSessionGroupToWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.IdentityService.PublishSessionGroupToWorkspace is not implemented"))
+}

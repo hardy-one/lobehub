@@ -1,0 +1,17 @@
+# agent/core — 纯规则（无 I/O）
+
+- Agent：`AgentVisibility`（private/public + 遗留 owner），slug 规范化/正则/长度
+  （`^[a-z0-9]+(?:-[a-z0-9]+)*$`，≤100），title/name（≤255）、description（≤1000）
+  按 rune 计数，14 个内置 slug（`agent-builder` / `inbox` 等）与 `platform:` 平台
+  slug 判定，`ApplyWorkspaceAgencyDefaults`（三项选择策略默认 `member`）。
+- 权限：`IsActiveWorkspaceRole`、`CanWriteWorkspace`、`CanEditAgent`、
+  `CanDeleteAgent`、`CanChangeAgentVisibility`（粗粒度：创建者或 workspace
+  owner/admin；可见性仅创建者）。
+- 软删判定：`IsTrashed`（`is_deleted` 仅回收站行 stamp true，live 行为 NULL）。
+- AgentAccount：kind（mail/wallet/service + 只读遗留 phone）、status
+  provisioning/active/suspended/revoked、live 状态（active + provisioning）、
+  credential 记录非空且键非空、hint 仅允许 masked/username/expiresAt（rotatedAt
+  由服务端 stamp）。
+- 错误：`ValidationError{Field, Reason}`，只含固定英文片段。
+
+验证：`go test -count=1 ./internal/domain/agent/core/...`。

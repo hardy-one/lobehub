@@ -2,12 +2,14 @@
 
 本包把 `internal/domain/knowledge/app` 的 Document 写入端口接到真实 PostgreSQL store：
 `DocumentLookup`、`ResourceMetaReader`、`DocumentWriter`、`RoomWriter`，并补齐 WriteFlow 的
-两个真实权限适配器 `ResourcePermissionWriter`、`WorkspacePermissionsReader`。
-`app/write_flow.go` 的编排与端口契约保持不变；知识库访问、文档内容可见性、mention 通知等
-仍由调用方注入。
+`ResourcePermissionWriter`、`WorkspacePermissionsReader`、`KnowledgeBaseAccess`、
+`DocumentContentAccessChecker` 四个真实权限 / 访问控制适配器。`app/write_flow.go` 的编排与端口契约
+保持不变；mention 通知投递等仍由调用方注入。
 
 基线事实来自只读基线 `5270b46b30a`（`/home/hardy/Workspace/LobeHub/lobehub`），
-本次适配器实现基于主线 `7be1a474aeabe0eed50e1823926f56dbda6255cc`。
+既有适配器实现基于主线 `7be1a474aeabe0eed50e1823926f56dbda6255cc`；本次新增
+`KnowledgeBaseAccess` / `DocumentContentAccessChecker` 基于主线
+`adf7b246de0ca7880eb14fb6907c793f7fdc1ec9`（基线 `5270b46b30a`）。
 ## 1. 导出 API
 
 ```go
@@ -32,15 +34,30 @@ type WorkspacePermissionsReaderOption func(*WorkspacePermissionsReader)
 func WithWorkspacePermissionsClock(now func() time.Time) WorkspacePermissionsReaderOption
 func NewWorkspacePermissionsReader(db *sql.DB, actor app.Actor, opts ...WorkspacePermissionsReaderOption) *WorkspacePermissionsReader
 func (r *WorkspacePermissionsReader) GetWorkspaceUsersPermissions(ctx context.Context, params app.WorkspaceUsersPermissionsParams) (map[string][]string, error)
+
+type KnowledgeBaseAccessOption func(*KnowledgeBaseAccess)
+func WithKnowledgeBaseAccessClock(now func() time.Time) KnowledgeBaseAccessOption
+func NewKnowledgeBaseAccess(db *sql.DB, opts ...KnowledgeBaseAccessOption) *KnowledgeBaseAccess
+func (a *KnowledgeBaseAccess) AssertKnowledgeBaseBrowsable(ctx context.Context, actor app.Actor, knowledgeBaseID string) error
+func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBase(ctx context.Context, actor app.Actor, ids []string) error
+
+type DocumentContentAccessOption func(*DocumentContentAccessChecker)
+func WithDocumentContentAccessClock(now func() time.Time) DocumentContentAccessOption
+func NewDocumentContentAccessChecker(db *sql.DB, opts ...DocumentContentAccessOption) *DocumentContentAccessChecker
+func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Context, params app.CanViewDocumentContentParams) (bool, error)
 ```
 
 - 所有构造器都按请求创建不可变适配器，调用方应为每个已认证请求构造一组实例；`actor` 的
   `UserID` / `WorkspaceID` 决定 store 作用域。可选 `callerAgentVisibility` 透传
   `store.CallerAgentVisibilityPublic` 的 public-agent 收紧规则。
-- 六个类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
+- 八个类型在编译期断言实现 `app.DocumentLookup`、`app.ResourceMetaReader`、
   `app.DocumentWriter`、`app.RoomWriter`、`app.ResourcePermissionWriter`、
-  `app.WorkspacePermissionsReader`，可被 `app` 的外部调用方直接使用，也可直接注入
+  `app.WorkspacePermissionsReader`、`app.KnowledgeBaseAccess`、
+  `app.DocumentContentAccessChecker`，可被 `app` 的外部调用方直接使用，也可直接注入
   `app.DocumentWriteContext`。
+- `KnowledgeBaseAccess` 与 `DocumentContentAccessChecker` 的端口方法自带 `actor` / `params.UserID` /
+  `params.WorkspaceID` 作用域，`WithKnowledgeBaseAccessClock` / `WithDocumentContentAccessClock` 可注入
+  RBAC `expires_at` 判定时钟（默认 `time.Now()`）。
 - `RoomWriter.UpdateDocumentThroughRoom` 的 `actor` 参数非零时优先作为本次请求作用域；
   仅在调用方传入零值 `app.Actor{}` 时回退到构造器 `actor`。正常接线两者应一致。
 - 输入 `ctx == nil` 按 `context.Background()` 处理；已取消 / 超时的 context 在任何数据库调用前
@@ -61,6 +78,9 @@ func (r *WorkspacePermissionsReader) GetWorkspaceUsersPermissions(ctx context.Co
 | `app.CreateDocumentFromInput` / `app.UpdateDocumentFromInput` | `apps/server/src/services/document/writeFlow.ts:150-266`                                                                                                        | 未修改；通过真实适配器端到端执行父 slug 解析、父 / 知识库校验、editorData 解析、字符额度、权限默认回填与移动守卫                                                            |
 | `ResourcePermissionWriter.SetAccessLevel`                    | `packages/database/src/models/resourcePermission.ts:66-92` `setAccessLevel` + `apps/server/src/routers/lambda/resourcePermission.ts:330-350`                      | 知识域内参数化 SQL（等价 `db/queries/identity/resource_permissions_write.sql` `UpsertGeneralAccessLevel`）                                                         |
 | `WorkspacePermissionsReader.GetWorkspaceUsersPermissions`    | `packages/database/src/models/rbac.ts:131-159` `getWorkspaceUsersPermissions` + `:62-128` `loadWorkspacePermissions` + `packages/const/src/rbac.ts:649-652`      | 知识域内参数化 SQL（等价 `identity/store` 的成员与 `ListEffectivePermissionCodes` 查询）+ 顶层 `identity.ResolveWorkspacePermissionCodes` 内置角色矩阵（depguard 禁止 knowledge 直接 import identity/store）                                 |
+| `KnowledgeBaseAccess.AssertKnowledgeBaseBrowsable`           | `apps/server/src/services/knowledgeBaseAccess/index.ts:37-47` `assertKnowledgeBaseBrowsable` + `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`、`:214-347` `canPerformResourceAction` / `assertCanPerformResourceAction` | 无作用域读取未删除 `knowledge_bases` 元数据；workspace 不匹配或缺失返回 NOT_FOUND `"Resource not found"`；用 `identity.PermissionEvaluator` 评估 `knowledgeBase` `view`（等价 `edit` 级别），拒绝返回 FORBIDDEN `"You do not have permission to view this resource"` |
+| `KnowledgeBaseAccess.AssertContentsNotInRestrictedKnowledgeBase` | `apps/server/src/services/knowledgeBaseAccess/index.ts:95-146` `getRestrictedKnowledgeBaseIds` + `:298-374` `assertContentsNotInRestrictedKnowledgeBase`                                                              | workspace 内 public KB + workspace-wide (`user_id IS NULL`) `use` row，排除 KB 创建者、`knowledge_base:update:all` 持有者与 collaborator `edit` grant；`docs_` ids 查 `documents.knowledge_base_id` / `documents.file_id → knowledge_base_files`，其余查 `knowledge_base_files.file_id`，命中返回 FORBIDDEN 文件 / 文档消息 |
+| `DocumentContentAccessChecker.CanViewDocumentContent`        | `apps/server/src/services/documentAccess/index.ts:14-35` `canViewDocumentContent` + `apps/server/src/services/resourcePermission/index.ts:214-347` `canPerformResourceAction`                                              | 用 `grantedPermissions`（nil 时按基线 `??` 解析 active 成员角色 / 全局 DB 授权）+ `meta` + user/workspace 调 `identity.PermissionEvaluator` 评估 `document` `view`（基线 `effectiveAccessLevel='view'`）；拒绝返回 `false, nil`；再执行 restricted KB 检查，FORBIDDEN 映射为 `false, nil`，其余错误保留传播 |
 
 ## 3. `DocumentWriter` 行为
 
@@ -186,14 +206,79 @@ func (r *WorkspacePermissionsReader) GetWorkspaceUsersPermissions(ctx context.Co
   4. 与基线静态方法一样不校验调用者是否具备读取该 workspace 的权限（由上层路由/actor 负责），
      也不读取 per-workspace 自定义 RBAC 角色。
 
+### 6.3 `KnowledgeBaseAccess`
+
+- `AssertKnowledgeBaseBrowsable`：personal 作用域（`actor.WorkspaceID` 为空）直接通过；workspace 作用域
+  以无调用者作用域的只读查询读取未删除 `knowledge_bases` 元数据（`is_deleted IS NOT TRUE`），缺失或
+  `workspace_id` 不匹配返回 `NOT_FOUND "Resource not found"`。随后通过既有
+  `WorkspacePermissionsReader` 读取 caller 的 active 成员角色矩阵 + 未过期全局 DB 授权，读取
+  workspace-wide (`user_id IS NULL`) general access 行与 caller 的 collaborator grant，再用顶层
+  `identity.PermissionEvaluator` 评估 `knowledgeBase` 的 `view`（知识库没有 `view` 级别，required 为
+  `edit`）。因此 `use` general access 会挡住普通成员，但 creator、拥有
+  `knowledge_base:update:all` 的 workspace owner/admin、或持有 collaborator `edit` grant 的成员可通过；
+  拒绝返回 `FORBIDDEN "You do not have permission to view this resource"`。
+- `AssertContentsNotInRestrictedKnowledgeBase`：仅 workspace 作用域且 ids 非空时执行。restricted 集合
+  按基线规则：`resource_permissions` 中同 workspace、`resource_type='knowledgeBase'`、
+  `user_id IS NULL`、`access_level='use'`，且关联 `knowledge_bases.visibility='public'`、排除
+  `kb.user_id = caller` 的 KB；若 caller 为 active 成员且权限码含 `knowledge_base:update:all` 则返回空集；
+  否则再排除同 workspace 内 caller 的 collaborator `edit` grant。ids 按 `docs_` 前缀分成 documents 与
+  files 两组：files 查 `knowledge_base_files(file_id, knowledge_base_id)`，documents 查
+  `documents.knowledge_base_id` 或 `documents.file_id → knowledge_base_files`（左连接）；文件检查先于文档
+  检查，命中分别返回 `FORBIDDEN "Only knowledge base managers can view this file"` /
+  `"Only knowledge base managers can view this document"`。
+- **与基线差异 / 缺口**：
+  1. **不实现 agent/project mount usable resolver**：基线 `getKnowledgeBaseIdsMountedByBrowsers`
+     （`knowledgeBaseAccess/index.ts:171-260`）允许 agent 挂载者对受限 KB 的检索豁免；本端口签名没有
+     resolver 选项，因此 `assertContentsNotInRestrictedKnowledgeBase` 始终不应用挂载豁免，受限内容保持阻断。
+     基线中的 `UsableKnowledgeBaseResolver` 留待后续 agent 接线层实现。
+  2. 仅实现端口需要的 `assertKnowledgeBaseBrowsable` 与
+     `assertContentsNotInRestrictedKnowledgeBase`；未实现 `getUseLevelKnowledgeBaseIds`、
+     `assertFileNotInRestrictedKnowledgeBase`、`filterRestrictedKnowledgeBases`、
+     `assertKnowledgeItemsAccessible` 等基线便捷方法。
+  3. 元数据读取遵循基线 `getResourceMeta` 的 `is_deleted IS NOT TRUE`（不额外判断 `deleted_at`）；
+     restricted SQL 与基线 Drizzle 查询一致，不附加 `kb.workspace_id` / `kb.is_deleted` 过滤，只按
+     `visibility='public'` 与 `kb.user_id <> caller` 约束（额外 `DISTINCT` 去重不影响结果）。
+  4. 权限判定复用顶层 `identity.PermissionEvaluator`：`visibility` 为 `private` 或 `owner` 均按
+     creator-only 拒绝非创建者，未认证 / removed / 非成员被拒；基线 `canPerformResourceAction` 只显式判断
+     `=== 'private'`，owner 语义以 LOBE-616 identity 规则为准。
+  5. 每次调用由多个独立只读查询组成（成员 / RBAC、general access、collaborator grant、restricted 集合），
+     没有单事务快照；并发改写权限时可能观察到相邻时刻的组合，与基线 Drizzle 多次查询的边界一致。
+  6. SQL / driver 错误以操作上下文包装并保留 `%w`，不把 SQL 文本或 DSN / 密钥写入错误消息。
+
+### 6.4 `DocumentContentAccessChecker`
+
+- `CanViewDocumentContent`：按基线 `canViewDocumentContent`：workspace 为空或 `meta.WorkspaceID` 与
+  `params.WorkspaceID` 不一致时直接返回 `(false, nil)`；随后以 `grantedPermissions`、`meta`、user、
+  workspace 调用 `identity.PermissionEvaluator` 评估 `document` 的 `view`（基线传入
+  `effectiveAccessLevel: 'view'`，document required 为 `view`，所以 evaluator 默认 `edit` general access
+  即可满足，适配器不查询文档 general access / collaborator 行）。`grantedPermissions` 非 nil（含显式空切片）
+  时按调用方已解析的权限码信任并视为 active 成员，匹配基线 `grantedPermissions ?? resolveWorkspaceGrantedPermissions`
+  的信任边界；为 nil 时通过 `WorkspacePermissionsReader` 按 active 成员角色矩阵 + 全局 DB 授权解析（受
+  `WithDocumentContentAccessClock` 注入时钟影响），非成员被拒。权限判定为 false 返回 `(false, nil)`；
+  通过后对 `[]string{params.ResourceID}` 执行同一 restricted KB 检查：`app.IsForbidden` 映射为
+  `(false, nil)`，其他错误保持错误返回（包装操作上下文，不泄漏 SQL / 密钥）。
+- **与基线差异 / 缺口**：
+  1. 不实现文档分享（share token / `document_shares`）规则：端口参数只有 `meta` / granted permissions /
+     user / workspace / document id，mention 路径也不携带 share reference；只覆盖 workspace general access 与
+     restricted KB 检查。
+  2. 复用 6.3 的 restricted KB 集合逻辑，因此同样没有 agent/project mount usable resolver 与文档分享
+     豁免；`docs_*` → `knowledge_base_files` 的间接链接同样阻断。
+  3. identity evaluator 额外校验 `visibility`（`private` / `owner` 非 creator 拒绝）与未认证状态；
+     `GrantedPermissions` 非 nil 时视为 active 以对齐基线对传入权限码的信任，nil 时才会查询 active 成员。
+  4. 基线 `effectiveAccessLevel='view'` 使文档 general access 无法降到 view 以下；对合法存储级别与
+     evaluator 默认 `edit` 等价，不额外校验历史异常 `access_level` 行。
+  5. 受限检查的数据库错误直接传播给调用方（基线 `canViewDocumentContent` 只吞 `TRPCError(FORBIDDEN)`，
+     其他错误 rethrow），与基线一致。
+
 ## 7. 保持注入的端口与未实现范围
 
 本包**不实现**以下能力，调用方需继续注入（或后续任务实现）：
 
-- `app.KnowledgeBaseAccess`（知识库可浏览 / 受限知识库内容拒绝）；
-- `app.DocumentContentAccessChecker`、`app.DocumentMentionNotifier`、`app.AfterResponseScheduler`；
+- `app.DocumentMentionNotifier`、`app.AfterResponseScheduler`；
 - S3 存储、知识库 mirror file（因此创建出的文档 `file_id` 为 NULL）、文件上传 / 解析 / RAG、
   协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
+- `app.KnowledgeBaseAccess` / `app.DocumentContentAccessChecker` 的 agent/project mount usable resolver
+  （`getKnowledgeBaseIdsMountedByBrowsers`）与文档分享 token 规则（`document_shares`）未实现。
 
 其他已知差异 / 边界：
 
@@ -228,6 +313,16 @@ func (r *WorkspacePermissionsReader) GetWorkspaceUsersPermissions(ctx context.Co
     member/viewer、非 primary owner 降为 admin）、全局 DB 授权（active/future/过期边界/停用角色与
     权限/去重）、per-workspace 授权行忽略、`RequireMembership` true/false、removed/outsider/未知/
     空用户、空 UserIDs、跨 workspace 隔离、clock 注入与错误路径。
+  - `access_wiring_integration_test.go`：真实 PG 上 `KnowledgeBaseAccess` workspace 成员 / admin /
+    creator / collaborator edit/use 浏览矩阵、personal 直通、跨 workspace / 缺失 / 删除 /
+    removed/outsider 的非成员拒绝与 FORBIDDEN/NOT_FOUND 消息；restricted 集合的 workspace-wide `use`
+    vs 私有 KB / 他 workspace row / 成员级 grant 过滤、`docs_*` 与 file id 分类、直接 KB 与 file 间接链接、
+    多 KB 共享文件 over-hiding、混合 ids 顺序、creator/admin/collaborator edit 豁免、全局 RBAC
+    grant 注入时钟过期边界、个人作用域 / 空 ids / nil context / nil db / nil receiver / 取消 context，
+    以及 `app.CreateDocumentFromInput` 真实适配器拒绝受限 KB 且不落库；`DocumentContentAccessChecker`
+    allowed/denied/private/cross-workspace、restricted KB 直接与 file 链接返回 false、creator /
+    collaborator / admin 豁免、nil `GrantedPermissions` 解析 active 成员权限码、non-member 拒绝、
+    nil context、取消 context、closed DB 错误传播且不泄漏 SQL / DSN / 密码。
 门禁命令：
 
 ```bash

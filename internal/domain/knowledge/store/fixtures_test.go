@@ -25,6 +25,7 @@ func resetDatabase(t *testing.T) {
 		knowledge_base_files,
 		documents,
 		files,
+		global_files,
 		knowledge_bases,
 		agents,
 		workspaces,
@@ -183,20 +184,34 @@ func insertKnowledgeBaseFile(
 }
 
 type fileFixture struct {
-	ID          string
-	UserID      string
-	WorkspaceID *string
-	Name        string
-	Size        int
-	URL         string
-	Metadata    any
-	Visibility  string
-	IsDeleted   *bool
-	DeletedAt   *time.Time
+	ID              string
+	UserID          string
+	WorkspaceID     *string
+	FileType        string
+	Name            string
+	Size            int
+	URL             string
+	Metadata        any
+	Visibility      string
+	FileHash        string
+	ChunkTaskID     string
+	EmbeddingTaskID string
+	ClientID        string
+	Source          string
+	ParentID        string
+	AccessedAt      *time.Time
+	CreatedAt       *time.Time
+	UpdatedAt       *time.Time
+	IsDeleted       *bool
+	DeletedAt       *time.Time
 }
 
 func insertFileRow(t *testing.T, fixture fileFixture) {
 	t.Helper()
+	fileType := fixture.FileType
+	if fileType == "" {
+		fileType = "application/pdf"
+	}
 	name := fixture.Name
 	if name == "" {
 		name = fixture.ID
@@ -215,19 +230,35 @@ func insertFileRow(t *testing.T, fixture fileFixture) {
 	}
 
 	execSQL(t, `INSERT INTO files
-		(id, user_id, file_type, name, size, url, metadata, workspace_id, visibility,
-		 is_deleted, deleted_at)
-		VALUES ($1, $2, 'application/pdf', $3, $4, $5, $6, $7, $8, $9, $10)`,
+		(id, user_id, file_type, name, size, url, metadata,
+		 created_at, updated_at, file_hash, chunk_task_id, embedding_task_id,
+		 accessed_at, client_id, source, parent_id, workspace_id, visibility,
+		 deleted_at, is_deleted)
+		VALUES ($1, $2, $3, $4, $5, $6, $7,
+		 COALESCE($8::timestamptz, now()), COALESCE($9::timestamptz, now()),
+		 $10, $11::uuid, $12::uuid,
+		 COALESCE($13::timestamptz, now()), $14, $15, $16, $17, $18,
+		 $19, $20)`,
 		fixture.ID,
 		fixture.UserID,
+		fileType,
 		name,
 		fixture.Size,
 		url,
 		jsonbArg(t, fixture.Metadata),
+		nullableTimestamp(fixture.CreatedAt),
+		nullableTimestamp(fixture.UpdatedAt),
+		nullString(fixture.FileHash),
+		nullString(fixture.ChunkTaskID),
+		nullString(fixture.EmbeddingTaskID),
+		nullableTimestamp(fixture.AccessedAt),
+		nullString(fixture.ClientID),
+		nullString(fixture.Source),
+		nullString(fixture.ParentID),
 		nullStringPtr(fixture.WorkspaceID),
 		visibility,
-		isDeleted,
 		nullTime(fixture.DeletedAt),
+		isDeleted,
 	)
 }
 

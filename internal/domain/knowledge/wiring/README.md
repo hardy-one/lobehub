@@ -955,8 +955,12 @@ wiring 侧无需重复入队；`RoomWriter` 的空 patch（`hasPatch=false`）�
 - 不新增后台周期任务/自动 reschedule（`HasMore` 由调用方驱动后续入队），不接
   `cmd/lobe-core` 生命周期；不在本层实现全量重索引、dead-letter 运维 CLI。
 - LOBE-741 仅 `documents` 实体接入 outbox；LOBE-757 已补齐 `files` /
-  `knowledgeBases` 与 KB/文件关联写入（见 §14），`messages` / `topics` /
-  `userMemories` 等其它基线触发器仍为缺口。
+  `knowledgeBases` 与 KB/文件关联写入（见 §14）；LOBE-819 补齐 `messages` /
+  `topics` / `userMemories`（含 memory fanout 与 5 个 memory child 表）在
+  conversation / knowledge / agent / workspace store 事务内入队（见
+  `internal/domain/knowledge/store/README.md` §11.5 与各域 store README）。仍缺
+  `agents` / `chatGroups` 等其它实体触发器和 identity 域 session/user 删除级联；
+  Rust `lobe-fts-sync` drain、Elasticsearch 索引投影与 reindex CLI 仍不在本层。
 
 ## 13. FileURLAccessor 与 S3 预签名（LOBE-754）
 

@@ -1445,3 +1445,34 @@ func (s *TopicStore) BatchMoveToAgent(ctx context.Context, topicIDs []string, ta
   时做 `settleInFlight` 阻断（本层无 AgentRuntime 状态）。
 - 其余 LOBE-798 报告缺口（hetero importer、设备 worktree gateway、Redis 兜底、LLM
   摘要、legacy reasoning key 迁移、branch 其它子表复制）保持延后，见交付报告映射表。
+
+## 16. FTS Sync Outbox 写入（LOBE-819）
+
+基线 `capture_fts_search_sync_change` 对 `messages` / `topics` 的触发器语义在本层由
+`internal/platform/ftsoutbox` 与 `fts_outbox.go` 在业务事务内复刻。所有入队均经
+`queue.EnqueueSQLTx` 写 `fts_search_sync_outbox`（`ON CONFLICT (entity, document_id)`
+合并、priority 取 LEAST、分配新 revision），业务写失败或 outbox 失败时整体回滚。
+
+### 16.1 覆盖矩阵
+
+| 实体 | 写入路径 | 入队 |
+| --- | --- | --- |
+| `messages` | `MessageStore.Create` / `BatchCreate`（`insertMessage`） | 仅 `role <> 'tool'` 且 content/summary 含非空白时入队 `messages:<id>` 10 |
+| `messages` | `MessageStore.Update`（Role/Content/Summary） | 仅旧/新至少一方可搜索且搜索列实际变化时入队；`user_id`/`workspace_id` 变化为 0，否则 10；同值更新与 metadata/usage/model 等非触发列不写入 outbox |
+| `messages` | `Delete` / `DeleteMany` / `DeleteAll` / `Purge` | 同事务收集将被 FK 级联删除的 message（含 message_groups 闭包）并入队 0 |
+| `messages` | `MessageStore` 软删/恢复、`parent_id` re-parent | 不入队（v2 触发器列不含 `deleted_at`/`is_deleted`/`updated_at`/`parent_id`） |
+| `topics` | `Create` / `BatchCreate`（`insertTopic`）、`BranchAtMessage`、`DuplicateTopic`、`ImportTopic`、goal handoff | `topics:<id>` 10 |
+| `topics` | `Update`（触发列）、`MarkRead`、`CancelRateLimitContinuation`、`SettleRunningOperation`、`BatchMoveTopics` | 仅搜索列实际变化时入队 10；ownership 变化 0；同值更新/仅 metadata/model/provider 不触发 |
+| `topics` | `Delete` / `BatchDelete` / `DeleteAll` / `Purge` | 同事务入队 `topics:<id>` 0，并由 `ftsoutbox.CollectCascadeTx` 展开 topic → thread/message_group → message，级联 message 入队 0 |
+| 跨域 | `ThreadStore.Delete` / `DeleteAll` / `Purge` | 线程级联 message 入队 0；agent transfer/purge、workspace delete 的 hook 见对应域 README |
+
+### 16.2 语义与测试
+
+- `BatchMoveTopics` 移动话题及其消息时，旧/新 ownership、`agent_id`、`session_id`
+  变化按基线比较；只有搜索状态满足且搜索列实际变化的 message 入队（tool/空白消息排除）。
+- `BranchAtMessage` 的边界消息先复制入队 10，再按新 content 实际变化追加 revision；
+  重复写/重复删除由 upsert 合并为单行。
+- `fts_outbox_test.go`（真实 PG）覆盖：消息创建/更新/同值/非投影列/软删/恢复/硬删与
+  重复删除、tool 与 NBSP/空白可搜索性转换、话题创建/更新/MarkRead/软删/恢复/硬删与
+  message/tool 级联、BatchMoveTopics、thread 级联删除，以及故障触发器下
+  message/topic 的 create/update/delete 全部回滚。

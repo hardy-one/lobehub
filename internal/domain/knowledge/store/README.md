@@ -2240,9 +2240,13 @@ outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行�
   优先级 10，workspace visibility 变化 0 / 未变化 10）、KB 删除级联 fan-out 与
   `documents.knowledge_base_id` 置空、FileWriteStore create/update/link，以及故障
   触发器下各写入路径（含 Add/Remove 的业务行、可见性同步与关联行）全部回滚。
-- 缺口：`topics` / `messages` / `userMemories` 等其它实体触发器、`FileWriteStore`
-  软删除（基线硬删除触发器路径不同）以及 Rust `lobe-fts-sync` 消费/Elasticsearch
-  索引投影不在本层。
+- LOBE-819 新增 `user_memory_fts_outbox_test.go`：真实 PG 覆盖 `userMemories`
+  create/update/trash/restore/delete、memory fanout、5 个 memory child 表的
+  create/update/delete 与 `DeleteContext`、`DeleteAllMemories`、`personaDocuments`
+  upsert/delete，以及故障触发器下 create/update/delete 全部回滚。
+- 缺口：`agents` / `chatGroups` 等其它实体触发器、`FileWriteStore` 软删除（基线硬删除
+  触发器路径不同）、identity 域 session/user 删除级联以及 Rust `lobe-fts-sync`
+  消费/Elasticsearch 索引投影不在本层。
 
 ### 11.4 KB / 文件关联 outbox 覆盖（LOBE-757）
 
@@ -2259,6 +2263,28 @@ outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行�
 所有路径均使用 `BeginTx` + `defer Rollback`，业务写与 outbox 写入在同一事务提交；
 故障触发器下 Add/Remove/Create/Update/Delete 均整体回滚。去重、revision 递增、
 priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert 语义。
+
+### 11.5 messages / topics / userMemories outbox 覆盖（LOBE-819）
+
+基线 `capture_fts_search_sync_*` 对消息、主题与用户记忆的覆盖在本任务补齐。共享实现位于
+`internal/platform/ftsoutbox`：`EnqueueItemsTx` / `EnqueueIDsTx` 复用
+`queue.EnqueueSQLTx` 的 upsert，`MessageUpdateItem` / `TopicUpdateItem` 复刻
+`capture_fts_search_sync_change` 的搜索字段变化、消息可搜索性与 ownership 优先级判定，
+`CollectCascadeTx` 在删除前展开 FK 级联删除集合。
+
+| 实体 | 基线触发器语义（v2） | 本层写入路径与优先级 |
+| --- | --- | --- |
+| `messages` | INSERT 仅当 `role <> 'tool'` 且 content/summary 含非空白 → 10；UPDATE OF 搜索列（`agent_id,content,group_id,role,session_id,summary,thread_id,topic_id,user_id,workspace_id`）仅当旧/新至少一方可搜索且搜索列实际变化 → 10，`user_id`/`workspace_id` 变化 → 0；DELETE → 0（不做可搜索过滤） | `MessageStore.Create`/`BatchCreate`（10）；`Update` 的 Role/Content/Summary（10/0）；`Delete`/`DeleteMany`/`DeleteAll`/`Purge` 及 topic/thread/agent 级联（0）；`BatchMoveTopics`（10）；agent transfer（0/10）；soft-delete/restore 与 `parent_id` re-parent 不触发（v2 触发器不含这些列） |
+| `topics` | INSERT → 10；UPDATE OF 9 个搜索列，仅实际变化 → 10，ownership 变化 → 0；DELETE → 0 | `Create`/`BatchCreate`、`BranchAtMessage`、`DuplicateTopic`、`ImportTopic`、goal handoff（`insertTopic`）、`Update`、`MarkRead`、`CancelRateLimitContinuation`、`SettleRunningOperation`、`BatchMoveTopics`；`Delete`/`BatchDelete`/`DeleteAll`/`Purge` 与 agent purge / workspace delete 级联（0）；soft-delete/restore 不触发（v2 不含 `deleted_at/is_deleted/updated_at`） |
+| `userMemories` + fanout | INSERT → 10；UPDATE OF `captured_at,details,memory_category,memory_layer,status,summary,tags,title,updated_at,user_id`（含 `updated_at`，故 Go 的 `UpdateMemory`/`TrashMemory`/`RestoreMemory` 均入队 parent）；DELETE → 0；fanout 在 INSERT、UPDATE（除 `updated_at` 的同一列集合）与 DELETE 上将引用该 memory 的 fanout 行按同优先级入队 | `CreateMemory`/`insertMemory`（10 + fanout）；`UpdateMemory`（10，有 fanout 字段时 fanout）；`TrashMemory`/`RestoreMemory`（仅 parent 10，fanout 不触发）；`DeleteMemory` 与 child 删除（parent 0 + fanout 0）；`DeleteAllMemories`（全部 parent 0 + fanout 0 + persona 0） |
+| `memoryContexts` / `memoryPreferences` / `memoryActivities` / `memoryIdentities` / `memoryExperiences`、`personaDocuments` | 各表 INSERT / UPDATE OF（含 `updated_at`）→ 10，DELETE → 0 | `Create*Memory`（10）、`Update*`（10）、`Delete*` / `DeleteContext`（0）、`UpsertPersona` / `RestorePersonaVersion`（10）、`DeletePersona` / `DeleteAllMemories`（0） |
+
+- 所有路径都在业务写入的同一 `database/sql` 事务内完成 outbox 入队；outbox 写入失败时
+  业务行、关联行与 outbox 一起回滚。重复写/删除由 `queue.EnqueueSQLTx` 的
+  `ON CONFLICT (entity, document_id)` 合并为一行、取最低 priority 并递增 revision。
+- `userMemories` 的 `UpdateMemory` 始终追加 `updated_at`，因此主触发器必然触发；fanout
+  仅在 `captured_at/details/memory_category/memory_layer/status/summary/tags/title` 被
+  patch 时触发，与基线 fanout 触发器列集合一致。
 
 ## 12. FileUploadStore（LOBE-762）
 

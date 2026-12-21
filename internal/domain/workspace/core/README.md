@@ -25,3 +25,16 @@ Unicode 完整大小写折叠与 JS `toUpperCase` 在极端非拉丁码点上存
 | `IsProjectIDValid`、`IsProjectSlugValid`、`NormalizeProjectIdentifier`、`IsProjectIdentifierLengthValid`、`IsProjectIdentifierFormatValid` | `packages/types/src/project/index.ts:1-7`；`models/projectIdentifier.ts`；`apps/server/src/routers/lambda/project.ts` zod | ID `^prj_[0-9A-Za-z]{12}$`；slug 3 段式小写/数字/单个 `-`/`_`、≤100；identifier trim+大写后 3–6 位；API 用 `^[A-Z][A-Z0-9]{2,5}$`（store 只按 3–6 位归一化） |
 | `CanEditProjects`、`CanManageProjectMembers`、`ResolveProjectRole` | `apps/server/src/routers/lambda/project.ts` `projectWriteProcedure`；`ProjectModel.getPermissions/membersManageable`；`services/acceptanceReview/projectAccess.ts` | 活跃 workspace 角色的 owner/admin/member 可编辑，viewer 只读；项目成员覆盖管理需创作者或 workspace owner/admin；角色解析 override 优先并将 owner/admin 归一化为 admin |
 | `IsProjectMemberRole`、`IsProjectWorkingDirectoryPermission` | `packages/types/src/project/index.ts:41-60` | project member 仅 `viewer/member/admin`；目录权限仅 `readOnly/readWrite` |
+
+## Project 运营规则（LOBE-774）
+
+- `site_origin.go`：`NormalizeSiteOrigin` / `NormalizeSiteOrigins` 逐条对齐
+  `packages/utils/src/siteOrigin.ts`：仅 http/https、http 仅 loopback、拒绝 path/query/
+  fragment/凭据、单层 `*.` 通配且必须位于可注册域（`x/net/publicsuffix` 含私有后缀，
+  与 tldts `allowPrivateDomains:true` 对齐）、端口范围/默认端口归一化、去重保序；
+  `InvalidSiteOriginError` 输出基线 `invalidOrigin:<index>:<reason>`。
+- `project_ops_rules.go`：completion decision 校验、`CanRequestProjectCompletion`
+  （active/paused）、`CanReopenProject`（completed/archived + completed review）、
+  `CanWriteProjectContent`（project admin/member）、`CanManageProjectBindings`
+  （project admin，或非 viewer 的项目创建者）、`IsProjectSiteIDValid`
+  （`psite_<12>`）与 role/responsibility 文本上限（100/1000）。

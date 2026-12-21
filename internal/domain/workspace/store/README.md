@@ -970,3 +970,58 @@ revision、trace upsert/list 与删除级联。
   canvas/artboard 发布副作用、goal/delivery 引用守卫、trash 回收站登记/恢复期、审计与
   edge/cmd 挂载；`PublishVersion` 只切换本地 current 投影，不触发远端发布。持久化层不
   截断 description/content（保留完整快照，preview 截断留给展示层）。
+
+## 11. Project Completion Review / Site / Agent / ChatGroup 持久化（LOBE-774）
+
+新增 `store/project_ops_scope.go`、`store/project_completion_review_store.go`、
+`store/project_site_store.go`、`store/project_agent_store.go`、
+`store/project_chat_group_store.go`、`store/project_binding_helpers.go`；均使用冻结
+schema，无新表/迁移：
+
+- `projectOpsScope`（`project_ops_scope.go`）：在 `projectScope` 之上解析有效项目角色：
+  已加载可见项目（workspace/personal、private 仅创建者）后，活跃 workspace 成员角色
+  （owner/admin 归一为 admin）可被活跃 `project_members.role` 覆盖（对齐
+  `resolveProjectReviewRole`）。提供项目读/写/绑定管理三级守卫、可见 agent/chat group
+  查询（排除 deleted/软删与 scope 外），以及 acceptance 同 scope/项目可见性校验；
+  `mapProjectOpsError` 保留已知 sentinel 与 context 传播。
+- `ProjectCompletionReviewStore`（`project_completion_review_store.go`）：
+  `RequestCompletion`（active/paused → reviewing，锁项目行）；`Accept`/`Reject`
+  （仅 reviewing；项目行锁内取 `max(round)+1`；insert review 与更新项目状态/`completed_at`/
+  `completed_review_id` 同事务；reject 必须非空 comment 并回 active）；`Reopen`
+  （completed/archived 且存在 `completed_review_id` → active 并清空 completion 标记）；
+  `Get`（按 uuid 或 round，id 优先）；`List`（round DESC/created_at DESC/id，decision/
+  reviewer 过滤 + offset 分页 + total；默认 50、上限 100）。
+- `ProjectSiteStore`（`project_site_store.go`）：`Create`（空 id 生成
+  `psite_<12>`；name trim 1..255；origins 1..20/每条 ≤512，经 `core.NormalizeSiteOrigins`
+  归一化与去重；`acceptance_id` 校验同 scope/未绑定或同项目）、`List`（name ILIKE 搜索、
+  acceptance 过滤、`created_at, id` 排序 + offset 分页 + total）、`Get`/`Update`
+  （nullable `acceptance_id` 三态，origin 重算、缺失 `ErrProjectSiteNotFound`）、`Touch`
+  （`last_seen_at IS NULL OR < now-1h` 时更新，返回 site 与 changed，不改 `updated_at`）、
+  `Delete`（删除站点同事务仅删除 `subject_type='site' AND subject_id=site.id` 的自有
+  acceptance，FK 清理 `acceptance_reviews`）。PostgreSQL `text[]` 读取统一经
+  `array_to_json(origins)::text` 解码，写入以 `[]string` 参数绑定 `::text[]`。
+- `ProjectAgentStore`（`project_agent_store.go`）：`List`（join 可见 live agent；enabled/
+  role（空字符串匹配 NULL）/search（role/responsibility/title/name）过滤；coordinator
+  优先 + `sort_order, created_at, id`；offset 分页 + total）、`Get`（隐藏不可见 agent）、
+  `Add`（需项目绑定管理权限；可见 agent；public project 仅 public agent；coordinator
+  拒绝；`(project_id, agent_id)` upsert 保留 id/added_by/workspace/accessed_at/created_at；
+  显式 id 冲突 `ErrProjectAgentConflict`）、`Update`（三态 enabled/role/responsibility/
+  sort_order，coordinator 拒绝）、`Remove`（保留 agent 行；缺失返回 false）。
+- `ProjectChatGroupStore`（`project_chat_group_store.go`）：与 ProjectAgentStore 同构，
+  校验可见 live `chat_groups`（workspace：同 workspace 且 public/own private；personal：
+  workspace NULL 且本人）、public workspace project 仅接受 public chat group、无
+  coordinator 特例；upsert 保留原绑定身份字段；`chat_groups` / `projects` 删除由 FK 级联。
+- 错误与约束：新增 `ErrProjectNotFound`、completion review 缺失/冲突/状态/请求/重开、
+  site 缺失/冲突、agent 缺失/冲突/coordinator/agent 缺失/共享资源、chat group 缺失/
+  冲突/group 缺失/共享资源等 sentinel；`conflictSentinels` 补充
+  `project_completion_reviews_*`、`project_sites_pkey`、`project_agents_*`、
+  `project_chat_groups_*`。
+- 真实 PG 测试：`project_completion_review_store_test.go`、
+  `project_site_store_test.go`、`project_agent_store_test.go`、
+  `project_chat_group_store_test.go`、`project_ops_store_errors_test.go`
+  （共享 `project_ops_fixtures_test.go`），覆盖生命周期/round/状态守卫、列表过滤分页、
+  site origin 归一化与元数据/acceptance 链接/touch 节流、agent/chat group 可见性/
+  upsert/coordinator/共享项目/角色/冲突/级联、跨 workspace/personal、nil DB 与 context
+  cancel。
+- 缺口：不自动创建 acceptance/verify run 或站点部署；不执行自动评审/发布工作流；不写
+  audit log；不改既有 Project/Task/Goal/Work RPC；未挂载 edge/cmd 装配。

@@ -3,16 +3,18 @@
 本目录是 LobeHub native 后端的 `workspace` 限界上下文，覆盖 workspace / 成员 / 团队 /
 用户偏好 / 邀请，以及 LOBE-760 新增的 Task 聚合（`tasks`、`task_labels` /
 `task_label_links`、`task_dependencies`、`task_external_links`、`task_documents`、
-`task_topics`）和 LOBE-767 新增的 Work 聚合（`works`、`work_versions`、`project_works`、
-`project_knowledge_bases`）。所有持久化均基于共享冻结 schema `db/schema.sql`，不新增迁移或表。
+`task_topics`）、LOBE-767 新增的 Work 聚合（`works`、`work_versions`、`project_works`、
+`project_knowledge_bases`）与 LOBE-774 新增的项目运营实体（`project_completion_reviews`、
+`project_sites`、`project_agents`、`project_chat_groups`）。所有持久化均基于共享冻结
+schema `db/schema.sql`，不新增迁移或表。
 
 ## 分层
 
 | 层 | 目录 | 职责 |
 | --- | --- | --- |
 | core | `core/` | 不接触 I/O 的纯规则：role 归一化、slug/team identifier、task 状态/优先级/依赖类型、归档守卫、label 名称与颜色、分页默认值与上限 |
-| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore`、`WorkStore`、`ProjectWorkStore`、`ProjectKnowledgeBaseStore` 与关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
-| app | `app/` | `TaskService`、`WorkService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
+| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore`、`WorkStore`、`ProjectWorkStore`、`ProjectKnowledgeBaseStore`、`ProjectCompletionReviewStore`、`ProjectSiteStore`、`ProjectAgentStore`、`ProjectChatGroupStore` 与关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
+| app | `app/` | `TaskService`、`WorkService`、`ProjectOpsService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
 | api | `api/` | ConnectRPC handler：从 `kernel.ActorContext` 取 actor，校验请求，映射 store/app 错误为 Connect 状态码，并将行映射为 proto（不含 SQL/驱动细节） |
 
 ## Task 聚合（LOBE-760）
@@ -119,6 +121,53 @@
 - 测试与报告：真实 PG 测试见 store/api 同名 `goal_*_test.go`；完整基线映射、差异、
   缺口与门禁原始输出见 [`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)。
 
+## Project 运营聚合（LOBE-774）
+
+- Proto：`proto/lobehub/v1/workspace/project_ops.proto` 定义四个独立服务：
+  - `ProjectReviewService`（6 RPC）：`RequestProjectCompletion`、
+    `AcceptProjectCompletion`、`RejectProjectCompletion`、`ReopenProject`、
+    `GetProjectCompletionReview`、`ListProjectCompletionReviews`。
+  - `ProjectSiteService`（6 RPC）：`ListProjectSites`、`GetProjectSite`、
+    `CreateProjectSite`、`UpdateProjectSite`、`TouchProjectSite`、`DeleteProjectSite`。
+  - `ProjectAgentService`（5 RPC）：`ListProjectAgents`、`GetProjectAgent`、
+    `AddProjectAgent`、`UpdateProjectAgent`、`RemoveProjectAgent`。
+  - `ProjectChatGroupService`（5 RPC）：`ListProjectChatGroups`、`GetProjectChatGroup`、
+    `AddProjectChatGroup`、`UpdateProjectChatGroup`、`RemoveProjectChatGroup`。
+  生成物覆盖 Go、TypeScript 与 Rust；不修改既有 `ProjectService`/`TaskService`/
+  `GoalService`/`WorkService`/`WorkspaceService` 的 RPC。
+- Core：`core/site_origin.go` 逐条移植 `packages/utils/src/siteOrigin.ts` 的 origin
+  归一化/通配符规则（含 x/net/publicsuffix 私有后缀判定）；`core/project_ops_rules.go`
+  提供 completion decision、request/reopen 状态守卫、项目内容写/绑定管理角色判定、
+  site id 校验与 role/responsibility 上限。
+- 作用域与权限：actor/workspace 只来自 `kernel.ActorContext`；workspace 读需活跃成员
+  （viewer 可读），personal 按 user id 隔离；有效项目角色由活跃 workspace 角色叠加
+  `project_members` 覆盖（override 优先）得到。站点与 review 写要求有效角色
+  `admin`/`member`；agent/chat-group 绑定管理要求有效角色 `admin` 或非 viewer 的项目
+  创建者；public workspace 项目只接受 public agent/chat group。
+- 关键不变量：
+  - completion review 状态机：仅 active/paused 可 `RequestProjectCompletion` 进入
+    `reviewing`；仅 `reviewing` 可接受/拒绝；accept 置 `completed` + `completed_at` +
+    `completed_review_id`，reject 回到 `active` 并清空完成标记；round 在项目行锁内
+    `max(round)+1`；reject 必须带非空 comment；review 不可单独更新/删除，随项目删除级联。
+  - site：缺省生成 `psite_<12>`；name trim 后 1..255；origins 1..20、每条 ≤512、按基线
+    归一化并去重；`acceptance_id` 只能链接同 scope 可见且属于同一项目（或未绑定项目）的
+    acceptance；`TouchProjectSite` 仅在 `last_seen_at` 为空或超过 1 小时时写入；删除站点
+    只删除 `subject_type='site' AND subject_id=site.id` 的自有 acceptance，其余 acceptance
+    保留，`acceptance_reviews` 由 FK 级联。
+  - project agent/chat group：绑定按 `(project_id, agent_id/chat_group_id)` upsert，保留
+    id/creator/workspace/created_at/accessed_at；列表 join 可见且未删除的 agent/chat group，
+    分别按 coordinator 优先 + sort_order/created_at/id 与 sort_order/created_at/id 排序；
+    项目 coordinator 绑定不可通过该服务增改删；agent/chat group 删除与项目删除级联绑定。
+- 错误映射：项目缺失/不可见、review/site/binding 缺失、被引用 agent/chat group/acceptance
+  不可见 → `NotFound`；唯一冲突 → `AlreadyExists`；completion 状态守卫与 coordinator
+  绑定守卫 → `FailedPrecondition`；非法输入/枚举/origin（保留 `invalidOrigin:<i>:<reason>`）
+  与共享项目私有资源 → `InvalidArgument`；viewer/非创建者/非管理员 → `PermissionDenied`；
+  上下文取消/超时保持 `Canceled`/`DeadlineExceeded`；未知数据库错误 → 固定 `Internal`。
+- 测试与报告：真实 PG 测试见 `store/project_{completion_review,site,agent,chat_group}_store_test.go`
+  与 `api/project_{review,site,binding}_handler_pg_test.go`、`api/project_ops_handler_auth_test.go`；
+  完整基线映射、差异、缺口与门禁原始输出见
+  [`docs/development/native-layer3-workspace-project-i-report.md`](../../../docs/development/native-layer3-workspace-project-i-report.md)。
+
 ## 测试与门禁
 
 真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，
@@ -127,4 +176,6 @@
 [`TASK_REPORT.md`](./TASK_REPORT.md)；LOBE-767 映射、差异、缺口与原始输出见
 [`docs/development/native-layer3-workspace-work-h-report.md`](../../../docs/development/native-layer3-workspace-work-h-report.md)；
 LOBE-766 映射、差异、缺口与门禁原始输出见
-[`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)；store/api 细则见 `store/README.md` 与 `api/README.md`。
+[`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)；LOBE-774 映射、差异、缺口与门禁原始输出见
+[`docs/development/native-layer3-workspace-project-i-report.md`](../../../docs/development/native-layer3-workspace-project-i-report.md)；
+store/api 细则见 `store/README.md` 与 `api/README.md`。

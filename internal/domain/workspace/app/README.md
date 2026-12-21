@@ -13,4 +13,8 @@
   `ProjectWorkStore` / `ProjectKnowledgeBaseStore`，注入共享 `WithClock`，暴露 Work、
   WorkVersion、ProjectWork 与 ProjectKnowledgeBase 全部用例；分页默认值/上限与 actor 校验
   在 app 层完成，事务、scope、可见性与权限守卫在 store 层完成。
+- `project_ops_service.go`（LOBE-774）：`ProjectOpsService` 应用层门面，按 `Actor`
+  构造 completion review / site / project agent / project chat group 四个 store，注入
+  共享 `WithClock`，暴露 22 个 RPC 对应用例；actor 校验在 app 层，事务、项目有效角色、
+  workspace/project scope、可见性、唯一冲突与级联守卫在 store 层完成。
 - 事务边界与权限前移保留在各 store 内（见 `../store/README.md` §7）。

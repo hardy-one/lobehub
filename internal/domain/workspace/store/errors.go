@@ -141,6 +141,56 @@ var (
 	// ErrProjectMemberRequiresWorkspace is returned when a project member
 	// override is written for a personal (workspace-less) project.
 	ErrProjectMemberRequiresWorkspace = errors.New("workspace/store: project members require a workspace project")
+	// ErrProjectNotFound is returned when a project is absent, trashed, private
+	// to another user, or outside the caller's workspace/personal scope.
+	ErrProjectNotFound = errors.New("workspace/store: project not found")
+	// ErrProjectCompletionReviewNotFound is returned when a completion review
+	// is absent in a visible project.
+	ErrProjectCompletionReviewNotFound = errors.New("workspace/store: project completion review not found")
+	// ErrProjectCompletionReviewConflict matches project_completion_reviews
+	// primary key and (project_id, round) unique index.
+	ErrProjectCompletionReviewConflict = errors.New("workspace/store: project completion review already exists")
+	// ErrProjectCompletionState is returned when a completion decision targets
+	// a project that is not awaiting review.
+	ErrProjectCompletionState = errors.New("workspace/store: project is not awaiting completion review")
+	// ErrProjectCompletionNotRequestable is returned when a project status
+	// cannot enter reviewing.
+	ErrProjectCompletionNotRequestable = errors.New("workspace/store: project cannot request completion review")
+	// ErrProjectCompletionNotReopenable is returned when a project lacks the
+	// completed/archived state and completion review required to reopen.
+	ErrProjectCompletionNotReopenable = errors.New("workspace/store: project cannot be reopened")
+	// ErrProjectSiteNotFound is returned when a site is absent in a visible
+	// project.
+	ErrProjectSiteNotFound = errors.New("workspace/store: project site not found")
+	// ErrProjectSiteConflict matches project_sites_pkey.
+	ErrProjectSiteConflict = errors.New("workspace/store: project site already exists")
+	// ErrProjectAgentNotFound is returned when a project agent binding is absent
+	// or its agent is not visible in the project's scope.
+	ErrProjectAgentNotFound = errors.New("workspace/store: project agent binding not found")
+	// ErrProjectAgentConflict matches project_agents_pkey and
+	// (project_id, agent_id) uniqueness.
+	ErrProjectAgentConflict = errors.New("workspace/store: project agent binding already exists")
+	// ErrProjectAgentCoordinator is returned when a caller tries to add, update
+	// or remove the project's coordinator agent binding.
+	ErrProjectAgentCoordinator = errors.New("workspace/store: project coordinator agent is managed by the project")
+	// ErrProjectAgentAgentNotFound is returned when the agent to bind is absent
+	// or invisible in the project's scope.
+	ErrProjectAgentAgentNotFound = errors.New("workspace/store: agent not found in project scope")
+	// ErrProjectAgentSharedResource is returned when a public workspace project
+	// tries to bind a non-public agent.
+	ErrProjectAgentSharedResource = errors.New("workspace/store: shared project requires a public agent")
+	// ErrProjectChatGroupNotFound is returned when a project chat group binding
+	// is absent or its chat group is not visible in the project's scope.
+	ErrProjectChatGroupNotFound = errors.New("workspace/store: project chat group binding not found")
+	// ErrProjectChatGroupConflict matches project_chat_groups_pkey and
+	// (project_id, chat_group_id) uniqueness.
+	ErrProjectChatGroupConflict = errors.New("workspace/store: project chat group binding already exists")
+	// ErrProjectChatGroupChatGroupNotFound is returned when the chat group to
+	// bind is absent or invisible in the project's scope.
+	ErrProjectChatGroupChatGroupNotFound = errors.New("workspace/store: chat group not found in project scope")
+	// ErrProjectChatGroupSharedResource is returned when a public workspace
+	// project tries to bind a non-public chat group.
+	ErrProjectChatGroupSharedResource = errors.New("workspace/store: shared project requires a public chat group")
 
 	// ErrTaskNotFound is returned when a task is absent, trashed, or hidden by
 	// the caller's workspace/visibility scope.
@@ -440,6 +490,14 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrProjectEnvironmentConflict)
 	case "project_environments_project_default_unique":
 		sentinels = append(sentinels, ErrProjectEnvironmentDefaultConflict)
+	case "project_completion_reviews_pkey", "project_completion_reviews_project_id_round_unique":
+		sentinels = append(sentinels, ErrProjectCompletionReviewConflict)
+	case "project_sites_pkey":
+		sentinels = append(sentinels, ErrProjectSiteConflict)
+	case "project_agents_pkey", "project_agents_project_id_agent_id_unique":
+		sentinels = append(sentinels, ErrProjectAgentConflict)
+	case "project_chat_groups_pkey", "project_chat_groups_project_id_chat_group_id_unique":
+		sentinels = append(sentinels, ErrProjectChatGroupConflict)
 	case "tasks_pkey":
 		sentinels = append(sentinels, ErrTaskConflict)
 	case "tasks_identifier_idx", "tasks_identifier_workspace_id_unique":

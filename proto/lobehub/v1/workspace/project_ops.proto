@@ -1,0 +1,506 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/workspace/project.proto";
+import "lobehub/v1/workspace/workspace.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// ProjectReviewService is the workspace bounded-context contract for human
+// completion reviews and the project completion lifecycle. It persists
+// public.project_completion_reviews and settles public.projects status through
+// the same project-row transaction.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or a selectable workspace id.
+// Workspace reads require an active member (including viewer); writes require
+// an active project role of admin or member (project member overrides win over
+// the workspace role). Personal scope (empty actor workspace) isolates rows by
+// user id.
+//
+// Out of scope for this service: automatic review workflow dispatch, LLM
+// evaluation, acceptance verification runs, notifications and edge assembly.
+service ProjectReviewService {
+  // Moves an active or paused project into reviewing status
+  // (baseline ProjectModel.requestCompletion). The project row is locked so
+  // concurrent reviews serialize.
+  rpc RequestProjectCompletion(RequestProjectCompletionRequest) returns (RequestProjectCompletionResponse);
+
+  // Records an accepted completion review for a project awaiting review,
+  // marks the project completed, stamps completed_at and completed_review_id,
+  // and allocates the next 1-based review round in one transaction (baseline
+  // ProjectRepository.reviewCompletion).
+  rpc AcceptProjectCompletion(AcceptProjectCompletionRequest) returns (AcceptProjectCompletionResponse);
+
+  // Records a rejected completion review for a project awaiting review with a
+  // required comment, sends the project back to active and clears completed_at
+  // / completed_review_id in one transaction.
+  rpc RejectProjectCompletion(RejectProjectCompletionRequest) returns (RejectProjectCompletionResponse);
+
+  // Reopens a completed or archived completed project by clearing
+  // completed_review_id and completed_at and returning it to active (baseline
+  // ProjectModel.reopen).
+  rpc ReopenProject(ReopenProjectRequest) returns (ReopenProjectResponse);
+
+  // Resolves one completion review in a visible project by review row id or by
+  // its 1-based round number.
+  rpc GetProjectCompletionReview(GetProjectCompletionReviewRequest) returns (GetProjectCompletionReviewResponse);
+
+  // Lists completion reviews of one visible project, newest round first, with
+  // offset pagination and optional decision/reviewer filters.
+  rpc ListProjectCompletionReviews(ListProjectCompletionReviewsRequest) returns (ListProjectCompletionReviewsResponse);
+}
+
+// ProjectSiteService manages public.project_sites: the origin allow-list and
+// metadata linking a project's deployed sites to an optional acceptance.
+//
+// Origin normalization mirrors packages/utils/src/siteOrigin.ts: exact
+// http(s) origins (http only for loopback hosts), one-level wildcard subdomains
+// on registrable domains, no paths, queries, fragments or credentials.
+// Duplicate normalized origins collapse while preserving order. Creating or
+// deleting a site never creates or publishes a deployment; acceptance_id is an
+// explicit optional link to an existing acceptance in the same project scope.
+service ProjectSiteService {
+  // Lists a visible project's sites ordered by created_at ASC with optional
+  // name search and acceptance filter plus offset pagination.
+  rpc ListProjectSites(ListProjectSitesRequest) returns (ListProjectSitesResponse);
+
+  // Returns one site belonging to a visible project.
+  rpc GetProjectSite(GetProjectSiteRequest) returns (GetProjectSiteResponse);
+
+  // Creates a site in a writable project with a generated psite_ id when id is
+  // omitted. Names are trimmed and validated (1..255), origins are normalized
+  // and deduplicated, and an optional acceptance_id must resolve in the same
+  // project scope.
+  rpc CreateProjectSite(CreateProjectSiteRequest) returns (CreateProjectSiteResponse);
+
+  // Patches a site's name, normalized origin list and optional acceptance link
+  // (nullable wrapper supports clearing).
+  rpc UpdateProjectSite(UpdateProjectSiteRequest) returns (UpdateProjectSiteResponse);
+
+  // Stamps last_seen_at when it is NULL or older than one hour (baseline
+  // ProjectSiteModel.markSeen) and reports whether the row changed.
+  rpc TouchProjectSite(TouchProjectSiteRequest) returns (TouchProjectSiteResponse);
+
+  // Deletes one site from a writable project. A linked acceptance is deleted
+  // only when it is the site's own acceptance row (subject_type=site,
+  // subject_id=site.id); project_sites/acceptance_reviews foreign keys cascade.
+  rpc DeleteProjectSite(DeleteProjectSiteRequest) returns (DeleteProjectSiteResponse);
+}
+
+// ProjectAgentService manages public.project_agents, the direct agent
+// participation bindings of a project. Chat-group members are not duplicated
+// here.
+//
+// Reads show only agents visible in the caller's workspace/personal scope.
+// Writes require an active project role of admin or the project creator with a
+// non-viewer role. Bindings upsert on (project_id, agent_id); the project
+// coordinator agent is managed by the project row and cannot be added, updated
+// or removed here. A public workspace project only accepts public agents.
+service ProjectAgentService {
+  // Lists visible project agent bindings, coordinator first, then sort_order,
+  // created_at and id, with optional enabled/role filters, search and offset
+  // pagination.
+  rpc ListProjectAgents(ListProjectAgentsRequest) returns (ListProjectAgentsResponse);
+
+  // Returns one visible project agent binding.
+  rpc GetProjectAgent(GetProjectAgentRequest) returns (GetProjectAgentResponse);
+
+  // Binds one visible agent to a manageable project or updates its existing
+  // binding in place while preserving id, creator, workspace and created_at
+  // (baseline upsertProjectAgent).
+  rpc AddProjectAgent(AddProjectAgentRequest) returns (AddProjectAgentResponse);
+
+  // Patches enabled, role, responsibility and sort_order of one existing
+  // binding. Nullable role/responsibility wrappers support clearing to NULL.
+  rpc UpdateProjectAgent(UpdateProjectAgentRequest) returns (UpdateProjectAgentResponse);
+
+  // Removes one project agent binding without deleting the agent row.
+  rpc RemoveProjectAgent(RemoveProjectAgentRequest) returns (RemoveProjectAgentResponse);
+}
+
+// ProjectChatGroupService manages public.project_chat_groups, the reusable
+// multi-agent chat group bindings participating in a project.
+//
+// Visibility and permission rules match ProjectAgentService. Chat groups must
+// be live and visible in the project's scope; a public workspace project only
+// accepts public chat groups. Bindings upsert on (project_id, chat_group_id)
+// and cascade when the project or chat group is deleted.
+service ProjectChatGroupService {
+  // Lists visible project chat group bindings ordered by sort_order,
+  // created_at and id, with optional enabled/role filters, search and offset
+  // pagination.
+  rpc ListProjectChatGroups(ListProjectChatGroupsRequest) returns (ListProjectChatGroupsResponse);
+
+  // Returns one visible project chat group binding.
+  rpc GetProjectChatGroup(GetProjectChatGroupRequest) returns (GetProjectChatGroupResponse);
+
+  // Binds one visible chat group to a manageable project or updates its
+  // existing binding in place while preserving id, creator, workspace and
+  // created_at.
+  rpc AddProjectChatGroup(AddProjectChatGroupRequest) returns (AddProjectChatGroupResponse);
+
+  // Patches enabled, role, responsibility and sort_order of one existing
+  // binding. Nullable role/responsibility wrappers support clearing to NULL.
+  rpc UpdateProjectChatGroup(UpdateProjectChatGroupRequest) returns (UpdateProjectChatGroupResponse);
+
+  // Removes one project chat group binding without deleting the chat group
+  // row.
+  rpc RemoveProjectChatGroup(RemoveProjectChatGroupRequest) returns (RemoveProjectChatGroupResponse);
+}
+
+// ProjectCompletionDecision mirrors the baseline accepted/rejected completion
+// decisions stored in public.project_completion_reviews.decision.
+enum ProjectCompletionDecision {
+  PROJECT_COMPLETION_DECISION_UNSPECIFIED = 0;
+  PROJECT_COMPLETION_DECISION_ACCEPTED = 1;
+  PROJECT_COMPLETION_DECISION_REJECTED = 2;
+}
+
+// ProjectCompletionReview mirrors one public.project_completion_reviews row.
+message ProjectCompletionReview {
+  string id = 1;
+  string project_id = 2;
+  optional string reviewer_user_id = 3;
+  optional string workspace_id = 4;
+  int32 round = 5;
+  ProjectCompletionDecision decision = 6;
+  optional string comment = 7;
+  google.protobuf.Timestamp accessed_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message RequestProjectCompletionRequest {
+  string project_id = 1;
+}
+
+message RequestProjectCompletionResponse {
+  Project project = 1;
+}
+
+message AcceptProjectCompletionRequest {
+  string project_id = 1;
+  optional string comment = 2;
+}
+
+message AcceptProjectCompletionResponse {
+  Project project = 1;
+  ProjectCompletionReview review = 2;
+}
+
+message RejectProjectCompletionRequest {
+  string project_id = 1;
+  string comment = 2;
+}
+
+message RejectProjectCompletionResponse {
+  Project project = 1;
+  ProjectCompletionReview review = 2;
+}
+
+message ReopenProjectRequest {
+  string project_id = 1;
+}
+
+message ReopenProjectResponse {
+  Project project = 1;
+}
+
+message GetProjectCompletionReviewRequest {
+  string project_id = 1;
+  // Review row uuid; wins over round when both are set.
+  optional string id = 2;
+  // 1-based round number within the project.
+  optional int32 round = 3;
+}
+
+message GetProjectCompletionReviewResponse {
+  ProjectCompletionReview review = 1;
+}
+
+message ListProjectCompletionReviewsRequest {
+  string project_id = 1;
+  optional ProjectCompletionDecision decision = 2;
+  optional string reviewer_user_id = 3;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListProjectCompletionReviewsResponse {
+  repeated ProjectCompletionReview items = 1;
+  int64 total = 2;
+}
+
+// ProjectSite mirrors one public.project_sites row.
+message ProjectSite {
+  string id = 1;
+  string project_id = 2;
+  optional string workspace_id = 3;
+  optional string created_by_user_id = 4;
+  string name = 5;
+  repeated string origins = 6;
+  optional string acceptance_id = 7;
+  google.protobuf.Timestamp last_seen_at = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message ListProjectSitesRequest {
+  string project_id = 1;
+  // Case-insensitive name search.
+  optional string search = 2;
+  // Only sites linked to this acceptance uuid.
+  optional string acceptance_id = 3;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListProjectSitesResponse {
+  repeated ProjectSite items = 1;
+  int64 total = 2;
+}
+
+message GetProjectSiteRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message GetProjectSiteResponse {
+  ProjectSite site = 1;
+}
+
+message CreateProjectSiteRequest {
+  // Optional caller-reserved psite_ id; generated when omitted.
+  optional string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // 1..20 origins; each at most 512 characters before normalization.
+  repeated string origins = 4;
+  optional string acceptance_id = 5;
+}
+
+message CreateProjectSiteResponse {
+  ProjectSite site = 1;
+}
+
+// ProjectSiteOriginsPatch distinguishes an omitted origins list (nil message)
+// from a provided replacement list. A provided empty list is rejected.
+message ProjectSiteOriginsPatch {
+  repeated string origins = 1;
+}
+
+message UpdateProjectSiteRequest {
+  string project_id = 1;
+  string id = 2;
+  optional string name = 3;
+  ProjectSiteOriginsPatch origins = 4;
+  // Absent wrapper leaves acceptance_id unchanged; present without value
+  // clears it to SQL NULL.
+  NullableString acceptance_id = 5;
+}
+
+message UpdateProjectSiteResponse {
+  ProjectSite site = 1;
+}
+
+message TouchProjectSiteRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message TouchProjectSiteResponse {
+  ProjectSite site = 1;
+  bool updated = 2;
+}
+
+message DeleteProjectSiteRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message DeleteProjectSiteResponse {
+  bool deleted = 1;
+  string project_id = 2;
+  string id = 3;
+}
+
+// ProjectAgent mirrors one public.project_agents row.
+message ProjectAgent {
+  string id = 1;
+  string project_id = 2;
+  string agent_id = 3;
+  optional string added_by_user_id = 4;
+  optional string workspace_id = 5;
+  optional string role = 6;
+  optional string responsibility = 7;
+  bool enabled = 8;
+  int32 sort_order = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message ListProjectAgentsRequest {
+  string project_id = 1;
+  optional bool enabled = 2;
+  optional string role = 3;
+  // Case-insensitive search across binding role/responsibility and agent
+  // title/name.
+  string search = 4;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListProjectAgentsResponse {
+  repeated ProjectAgent items = 1;
+  int64 total = 2;
+}
+
+message GetProjectAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+}
+
+message GetProjectAgentResponse {
+  ProjectAgent binding = 1;
+}
+
+message AddProjectAgentRequest {
+  // Optional caller-reserved binding uuid; generated when omitted.
+  optional string id = 1;
+  string project_id = 2;
+  string agent_id = 3;
+  // At most 100 characters; empty clears to NULL.
+  optional string role = 4;
+  // At most 1000 characters; empty clears to NULL.
+  optional string responsibility = 5;
+  // Defaults to true when omitted.
+  optional bool enabled = 6;
+  // Defaults to 0 when omitted.
+  optional int32 sort_order = 7;
+}
+
+message AddProjectAgentResponse {
+  ProjectAgent binding = 1;
+}
+
+message UpdateProjectAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+  optional bool enabled = 3;
+  // Absent wrapper leaves the column unchanged; present without value clears
+  // it to SQL NULL.
+  NullableString role = 4;
+  NullableString responsibility = 5;
+  optional int32 sort_order = 6;
+}
+
+message UpdateProjectAgentResponse {
+  ProjectAgent binding = 1;
+}
+
+message RemoveProjectAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+}
+
+message RemoveProjectAgentResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string agent_id = 3;
+}
+
+// ProjectChatGroup mirrors one public.project_chat_groups row.
+message ProjectChatGroup {
+  string id = 1;
+  string project_id = 2;
+  string chat_group_id = 3;
+  optional string added_by_user_id = 4;
+  optional string workspace_id = 5;
+  optional string role = 6;
+  optional string responsibility = 7;
+  bool enabled = 8;
+  int32 sort_order = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message ListProjectChatGroupsRequest {
+  string project_id = 1;
+  optional bool enabled = 2;
+  optional string role = 3;
+  // Case-insensitive search across binding role/responsibility and chat group
+  // title.
+  string search = 4;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListProjectChatGroupsResponse {
+  repeated ProjectChatGroup items = 1;
+  int64 total = 2;
+}
+
+message GetProjectChatGroupRequest {
+  string project_id = 1;
+  string chat_group_id = 2;
+}
+
+message GetProjectChatGroupResponse {
+  ProjectChatGroup binding = 1;
+}
+
+message AddProjectChatGroupRequest {
+  // Optional caller-reserved binding uuid; generated when omitted.
+  optional string id = 1;
+  string project_id = 2;
+  string chat_group_id = 3;
+  // At most 100 characters; empty clears to NULL.
+  optional string role = 4;
+  // At most 1000 characters; empty clears to NULL.
+  optional string responsibility = 5;
+  // Defaults to true when omitted.
+  optional bool enabled = 6;
+  // Defaults to 0 when omitted.
+  optional int32 sort_order = 7;
+}
+
+message AddProjectChatGroupResponse {
+  ProjectChatGroup binding = 1;
+}
+
+message UpdateProjectChatGroupRequest {
+  string project_id = 1;
+  string chat_group_id = 2;
+  optional bool enabled = 3;
+  // Absent wrapper leaves the column unchanged; present without value clears
+  // it to SQL NULL.
+  NullableString role = 4;
+  NullableString responsibility = 5;
+  optional int32 sort_order = 6;
+}
+
+message UpdateProjectChatGroupResponse {
+  ProjectChatGroup binding = 1;
+}
+
+message RemoveProjectChatGroupRequest {
+  string project_id = 1;
+  string chat_group_id = 2;
+}
+
+message RemoveProjectChatGroupResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string chat_group_id = 3;
+}

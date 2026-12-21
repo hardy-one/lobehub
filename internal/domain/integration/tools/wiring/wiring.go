@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"time"
 
+	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/tools"
+	integrationwiring "github.com/hardy-one/lobehub-native/internal/domain/integration/wiring"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	workspacewiring "github.com/hardy-one/lobehub-native/internal/domain/workspace/wiring"
 )
@@ -17,6 +19,14 @@ import (
 type options struct {
 	knowledgeEmbedding knowledgewiring.EmbeddingProvider
 	now                func() time.Time
+
+	agentMarket   agentwiring.MarketToolSearcher
+	agentRuntime  agentwiring.AgentCallRuntime
+	groupRuntime  agentwiring.GroupDispatchRuntime
+	skillRunner   integrationwiring.SkillRunner
+	skillMarket   integrationwiring.SkillMarket
+	lobeRuntime   LobeRuntimePorts
+	liteXMLEditor agentwiring.LiteXMLNodeEditor
 }
 
 // Option customizes the builtin tools composition root.

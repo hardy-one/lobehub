@@ -39,6 +39,48 @@ const (
 func resetTables(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_documents,
+		agent_skill_bindings,
+		agent_skill_versions,
+		agent_skills,
+		agent_delivery_works,
+		project_works,
+		work_versions,
+		works,
+		workspace_audit_logs,
+		project_chat_groups,
+		project_agents,
+		project_sites,
+		project_completion_reviews,
+		project_knowledge_bases,
+		project_environments,
+		project_working_directories,
+		project_members,
+		projects,
+		environments,
+		devices,
+		chat_groups_agents,
+		chat_groups,
+		topic_documents,
+		topics,
+		briefs,
+		user_installed_plugins,
+		ai_models,
+		ai_providers,
+		user_memories_operations,
+		user_memories_context_projects,
+		user_memories_contexts,
+		user_memories_activities,
+		user_memories_identities,
+		user_memories_preferences,
+		user_memories_edges,
+		user_memories_entity_names,
+		user_memories_entities,
+		user_memories_dossiers,
+		user_memories_experiences,
+		user_memory_persona_document_histories,
+		user_memory_persona_documents,
+		user_memories,
 		goal_traces,
 		goal_subscriptions,
 		goal_shares,
@@ -283,4 +325,58 @@ func seedRestrictedKnowledgeBase(
 		(resource_type, resource_id, workspace_id, access_level, user_id)
 		VALUES ('knowledgeBase', $1, $2, 'use', NULL)`,
 		knowledgeBaseID, workspaceID)
+}
+
+func seedProject(t *testing.T, id, ownerID string, workspaceID *string, visibility string) {
+	t.Helper()
+	if visibility == "" {
+		visibility = "public"
+	}
+	execSQL(t, `INSERT INTO projects (id, slug, name, user_id, workspace_id, visibility)
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		id, "prj-"+id, "Project "+id, ownerID, nullableStringPtr(workspaceID), visibility)
+}
+
+func seedDevices(t *testing.T, deviceUUID, hardwareID, ownerID string, workspaceID *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO devices (
+			id, user_id, device_id, identity_source, hostname, platform,
+			friendly_name, workspace_id, last_seen_at, visibility
+		) VALUES ($1::uuid, $2, $3, 'device', $4, 'linux', $4, $5, now(), 'public')`,
+		deviceUUID, ownerID, hardwareID, "device-"+hardwareID,
+		nullableStringPtr(workspaceID))
+}
+
+func seedTopic(t *testing.T, id, ownerID string, workspaceID *string, projectID string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO topics (id, user_id, workspace_id, title, project_id)
+		VALUES ($1, $2, $3, $4, $5)`,
+		id, ownerID, nullableStringPtr(workspaceID), "Topic "+id, nullableString(projectID))
+}
+
+func seedProviderModel(
+	t *testing.T,
+	providerID, modelID, ownerID string,
+	workspaceID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO ai_providers (id, name, user_id, workspace_id, enabled, sort)
+		VALUES ($1, $2, $3, $4, true, 1)`,
+		providerID, "Provider "+providerID, ownerID, nullableStringPtr(workspaceID))
+	execSQL(t, `INSERT INTO ai_models (
+			id, display_name, provider_id, type, user_id, workspace_id, enabled, abilities
+		) VALUES ($1, $2, $3, 'chat', $4, $5, true, '{"functionCall":true}'::jsonb)`,
+		modelID, "Model "+modelID, providerID, ownerID, nullableStringPtr(workspaceID))
+}
+
+func seedInstalledPlugin(
+	t *testing.T,
+	identifier, ownerID string,
+	workspaceID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO user_installed_plugins (
+			user_id, identifier, type, manifest, workspace_id
+		) VALUES ($1, $2, 'plugin', '{}'::jsonb, $3)`,
+		ownerID, identifier, nullableStringPtr(workspaceID))
 }

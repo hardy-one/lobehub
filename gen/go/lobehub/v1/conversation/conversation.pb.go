@@ -491,13 +491,15 @@ func (TopicShareVisibility) EnumDescriptor() ([]byte, []int) {
 
 // TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
 // 'hard' removes the row, 'soft' keeps a tombstone while structural replies
-// remain.
+// remain, 'moderated' starts the recoverable moderation window for another
+// author's comment.
 type TopicCommentDeleteMode int32
 
 const (
 	TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED TopicCommentDeleteMode = 0
 	TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_HARD        TopicCommentDeleteMode = 1
 	TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_SOFT        TopicCommentDeleteMode = 2
+	TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_MODERATED   TopicCommentDeleteMode = 3
 )
 
 // Enum value maps for TopicCommentDeleteMode.
@@ -506,11 +508,13 @@ var (
 		0: "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED",
 		1: "TOPIC_COMMENT_DELETE_MODE_HARD",
 		2: "TOPIC_COMMENT_DELETE_MODE_SOFT",
+		3: "TOPIC_COMMENT_DELETE_MODE_MODERATED",
 	}
 	TopicCommentDeleteMode_value = map[string]int32{
 		"TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED": 0,
 		"TOPIC_COMMENT_DELETE_MODE_HARD":        1,
 		"TOPIC_COMMENT_DELETE_MODE_SOFT":        2,
+		"TOPIC_COMMENT_DELETE_MODE_MODERATED":   3,
 	}
 )
 
@@ -19562,8 +19566,10 @@ func (x *DeleteTopicCommentRequest) GetId() string {
 }
 
 type DeleteTopicCommentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mode          TopicCommentDeleteMode `protobuf:"varint,1,opt,name=mode,proto3,enum=lobehub.v1.conversation.TopicCommentDeleteMode" json:"mode,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Mode  TopicCommentDeleteMode `protobuf:"varint,1,opt,name=mode,proto3,enum=lobehub.v1.conversation.TopicCommentDeleteMode" json:"mode,omitempty"`
+	// Present when mode is TOPIC_COMMENT_DELETE_MODE_MODERATED.
+	Comment       *TopicComment `protobuf:"bytes,2,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19605,6 +19611,109 @@ func (x *DeleteTopicCommentResponse) GetMode() TopicCommentDeleteMode {
 	return TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED
 }
 
+func (x *DeleteTopicCommentResponse) GetComment() *TopicComment {
+	if x != nil {
+		return x.Comment
+	}
+	return nil
+}
+
+type ModerateRemoveTopicCommentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModerateRemoveTopicCommentRequest) Reset() {
+	*x = ModerateRemoveTopicCommentRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[310]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModerateRemoveTopicCommentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModerateRemoveTopicCommentRequest) ProtoMessage() {}
+
+func (x *ModerateRemoveTopicCommentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[310]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModerateRemoveTopicCommentRequest.ProtoReflect.Descriptor instead.
+func (*ModerateRemoveTopicCommentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{310}
+}
+
+func (x *ModerateRemoveTopicCommentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ModerateRemoveTopicCommentResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Comment             *TopicComment          `protobuf:"bytes,1,opt,name=comment,proto3" json:"comment,omitempty"`
+	ModerationExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=moderation_expires_at,json=moderationExpiresAt,proto3" json:"moderation_expires_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ModerateRemoveTopicCommentResponse) Reset() {
+	*x = ModerateRemoveTopicCommentResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[311]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModerateRemoveTopicCommentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModerateRemoveTopicCommentResponse) ProtoMessage() {}
+
+func (x *ModerateRemoveTopicCommentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[311]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModerateRemoveTopicCommentResponse.ProtoReflect.Descriptor instead.
+func (*ModerateRemoveTopicCommentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{311}
+}
+
+func (x *ModerateRemoveTopicCommentResponse) GetComment() *TopicComment {
+	if x != nil {
+		return x.Comment
+	}
+	return nil
+}
+
+func (x *ModerateRemoveTopicCommentResponse) GetModerationExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModerationExpiresAt
+	}
+	return nil
+}
+
 type RestoreTopicCommentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -19614,7 +19723,7 @@ type RestoreTopicCommentRequest struct {
 
 func (x *RestoreTopicCommentRequest) Reset() {
 	*x = RestoreTopicCommentRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[310]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[312]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19626,7 +19735,7 @@ func (x *RestoreTopicCommentRequest) String() string {
 func (*RestoreTopicCommentRequest) ProtoMessage() {}
 
 func (x *RestoreTopicCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[310]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[312]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19639,7 +19748,7 @@ func (x *RestoreTopicCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTopicCommentRequest.ProtoReflect.Descriptor instead.
 func (*RestoreTopicCommentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{310}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{312}
 }
 
 func (x *RestoreTopicCommentRequest) GetId() string {
@@ -19658,7 +19767,7 @@ type RestoreTopicCommentResponse struct {
 
 func (x *RestoreTopicCommentResponse) Reset() {
 	*x = RestoreTopicCommentResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[311]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[313]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19670,7 +19779,7 @@ func (x *RestoreTopicCommentResponse) String() string {
 func (*RestoreTopicCommentResponse) ProtoMessage() {}
 
 func (x *RestoreTopicCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[311]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[313]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19683,7 +19792,7 @@ func (x *RestoreTopicCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTopicCommentResponse.ProtoReflect.Descriptor instead.
 func (*RestoreTopicCommentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{311}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{313}
 }
 
 func (x *RestoreTopicCommentResponse) GetComment() *TopicComment {
@@ -19702,7 +19811,7 @@ type GetTopicCommentSummaryRequest struct {
 
 func (x *GetTopicCommentSummaryRequest) Reset() {
 	*x = GetTopicCommentSummaryRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[312]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[314]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19714,7 +19823,7 @@ func (x *GetTopicCommentSummaryRequest) String() string {
 func (*GetTopicCommentSummaryRequest) ProtoMessage() {}
 
 func (x *GetTopicCommentSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[312]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[314]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19727,7 +19836,7 @@ func (x *GetTopicCommentSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopicCommentSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetTopicCommentSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{312}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{314}
 }
 
 func (x *GetTopicCommentSummaryRequest) GetTopicId() string {
@@ -19746,7 +19855,7 @@ type GetTopicCommentSummaryResponse struct {
 
 func (x *GetTopicCommentSummaryResponse) Reset() {
 	*x = GetTopicCommentSummaryResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[313]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[315]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19758,7 +19867,7 @@ func (x *GetTopicCommentSummaryResponse) String() string {
 func (*GetTopicCommentSummaryResponse) ProtoMessage() {}
 
 func (x *GetTopicCommentSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[313]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[315]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19771,7 +19880,7 @@ func (x *GetTopicCommentSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopicCommentSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetTopicCommentSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{313}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{315}
 }
 
 func (x *GetTopicCommentSummaryResponse) GetSummary() *TopicCommentSummary {
@@ -19802,7 +19911,7 @@ type TopicDocument struct {
 
 func (x *TopicDocument) Reset() {
 	*x = TopicDocument{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[314]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[316]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19814,7 +19923,7 @@ func (x *TopicDocument) String() string {
 func (*TopicDocument) ProtoMessage() {}
 
 func (x *TopicDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[314]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[316]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19827,7 +19936,7 @@ func (x *TopicDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicDocument.ProtoReflect.Descriptor instead.
 func (*TopicDocument) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{314}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{316}
 }
 
 func (x *TopicDocument) GetId() string {
@@ -19921,7 +20030,7 @@ type TopicDocumentAssociation struct {
 
 func (x *TopicDocumentAssociation) Reset() {
 	*x = TopicDocumentAssociation{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[315]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[317]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19933,7 +20042,7 @@ func (x *TopicDocumentAssociation) String() string {
 func (*TopicDocumentAssociation) ProtoMessage() {}
 
 func (x *TopicDocumentAssociation) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[315]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[317]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19946,7 +20055,7 @@ func (x *TopicDocumentAssociation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicDocumentAssociation.ProtoReflect.Descriptor instead.
 func (*TopicDocumentAssociation) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{315}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{317}
 }
 
 func (x *TopicDocumentAssociation) GetDocumentId() string {
@@ -19994,7 +20103,7 @@ type AssociateTopicDocumentRequest struct {
 
 func (x *AssociateTopicDocumentRequest) Reset() {
 	*x = AssociateTopicDocumentRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[316]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[318]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20006,7 +20115,7 @@ func (x *AssociateTopicDocumentRequest) String() string {
 func (*AssociateTopicDocumentRequest) ProtoMessage() {}
 
 func (x *AssociateTopicDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[316]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[318]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20019,7 +20128,7 @@ func (x *AssociateTopicDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssociateTopicDocumentRequest.ProtoReflect.Descriptor instead.
 func (*AssociateTopicDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{316}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{318}
 }
 
 func (x *AssociateTopicDocumentRequest) GetTopicId() string {
@@ -20045,7 +20154,7 @@ type AssociateTopicDocumentResponse struct {
 
 func (x *AssociateTopicDocumentResponse) Reset() {
 	*x = AssociateTopicDocumentResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[317]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[319]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20057,7 +20166,7 @@ func (x *AssociateTopicDocumentResponse) String() string {
 func (*AssociateTopicDocumentResponse) ProtoMessage() {}
 
 func (x *AssociateTopicDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[317]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[319]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20070,10 +20179,172 @@ func (x *AssociateTopicDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssociateTopicDocumentResponse.ProtoReflect.Descriptor instead.
 func (*AssociateTopicDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{317}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{319}
 }
 
 func (x *AssociateTopicDocumentResponse) GetAssociation() *TopicDocumentAssociation {
+	if x != nil {
+		return x.Association
+	}
+	return nil
+}
+
+type CreateTopicDocumentRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TopicId     string                 `protobuf:"bytes,1,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
+	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Content     string                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	Description *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// Optional baseline file type; absent maps to "markdown".
+	Type     *string          `protobuf:"bytes,5,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	Metadata *structpb.Struct `protobuf:"bytes,6,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	// Optional provenance fields; absent map to "notebook" and "api".
+	Source        *string `protobuf:"bytes,7,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	SourceType    *string `protobuf:"bytes,8,opt,name=source_type,json=sourceType,proto3,oneof" json:"source_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTopicDocumentRequest) Reset() {
+	*x = CreateTopicDocumentRequest{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[320]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTopicDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTopicDocumentRequest) ProtoMessage() {}
+
+func (x *CreateTopicDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[320]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTopicDocumentRequest.ProtoReflect.Descriptor instead.
+func (*CreateTopicDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{320}
+}
+
+func (x *CreateTopicDocumentRequest) GetTopicId() string {
+	if x != nil {
+		return x.TopicId
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *CreateTopicDocumentRequest) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *CreateTopicDocumentRequest) GetSourceType() string {
+	if x != nil && x.SourceType != nil {
+		return *x.SourceType
+	}
+	return ""
+}
+
+type CreateTopicDocumentResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Document      *TopicDocument            `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	IsDuplicate   bool                      `protobuf:"varint,2,opt,name=is_duplicate,json=isDuplicate,proto3" json:"is_duplicate,omitempty"`
+	Association   *TopicDocumentAssociation `protobuf:"bytes,3,opt,name=association,proto3" json:"association,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTopicDocumentResponse) Reset() {
+	*x = CreateTopicDocumentResponse{}
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[321]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTopicDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTopicDocumentResponse) ProtoMessage() {}
+
+func (x *CreateTopicDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[321]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTopicDocumentResponse.ProtoReflect.Descriptor instead.
+func (*CreateTopicDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{321}
+}
+
+func (x *CreateTopicDocumentResponse) GetDocument() *TopicDocument {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+func (x *CreateTopicDocumentResponse) GetIsDuplicate() bool {
+	if x != nil {
+		return x.IsDuplicate
+	}
+	return false
+}
+
+func (x *CreateTopicDocumentResponse) GetAssociation() *TopicDocumentAssociation {
 	if x != nil {
 		return x.Association
 	}
@@ -20090,7 +20361,7 @@ type DisassociateTopicDocumentRequest struct {
 
 func (x *DisassociateTopicDocumentRequest) Reset() {
 	*x = DisassociateTopicDocumentRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[318]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[322]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20102,7 +20373,7 @@ func (x *DisassociateTopicDocumentRequest) String() string {
 func (*DisassociateTopicDocumentRequest) ProtoMessage() {}
 
 func (x *DisassociateTopicDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[318]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[322]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20115,7 +20386,7 @@ func (x *DisassociateTopicDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisassociateTopicDocumentRequest.ProtoReflect.Descriptor instead.
 func (*DisassociateTopicDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{318}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{322}
 }
 
 func (x *DisassociateTopicDocumentRequest) GetTopicId() string {
@@ -20141,7 +20412,7 @@ type DisassociateTopicDocumentResponse struct {
 
 func (x *DisassociateTopicDocumentResponse) Reset() {
 	*x = DisassociateTopicDocumentResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[319]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[323]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20153,7 +20424,7 @@ func (x *DisassociateTopicDocumentResponse) String() string {
 func (*DisassociateTopicDocumentResponse) ProtoMessage() {}
 
 func (x *DisassociateTopicDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[319]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[323]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20166,7 +20437,7 @@ func (x *DisassociateTopicDocumentResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DisassociateTopicDocumentResponse.ProtoReflect.Descriptor instead.
 func (*DisassociateTopicDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{319}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{323}
 }
 
 func (x *DisassociateTopicDocumentResponse) GetDeleted() int64 {
@@ -20186,7 +20457,7 @@ type GetTopicDocumentRequest struct {
 
 func (x *GetTopicDocumentRequest) Reset() {
 	*x = GetTopicDocumentRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[320]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[324]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20198,7 +20469,7 @@ func (x *GetTopicDocumentRequest) String() string {
 func (*GetTopicDocumentRequest) ProtoMessage() {}
 
 func (x *GetTopicDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[320]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[324]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20211,7 +20482,7 @@ func (x *GetTopicDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopicDocumentRequest.ProtoReflect.Descriptor instead.
 func (*GetTopicDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{320}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{324}
 }
 
 func (x *GetTopicDocumentRequest) GetTopicId() string {
@@ -20237,7 +20508,7 @@ type GetTopicDocumentResponse struct {
 
 func (x *GetTopicDocumentResponse) Reset() {
 	*x = GetTopicDocumentResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[321]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[325]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20249,7 +20520,7 @@ func (x *GetTopicDocumentResponse) String() string {
 func (*GetTopicDocumentResponse) ProtoMessage() {}
 
 func (x *GetTopicDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[321]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[325]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20262,7 +20533,7 @@ func (x *GetTopicDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopicDocumentResponse.ProtoReflect.Descriptor instead.
 func (*GetTopicDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{321}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{325}
 }
 
 func (x *GetTopicDocumentResponse) GetAssociation() *TopicDocumentAssociation {
@@ -20277,14 +20548,17 @@ type ListTopicDocumentsRequest struct {
 	TopicId string                 `protobuf:"bytes,1,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
 	// Optional baseline file-type filter; equivalent plain document kinds match
 	// each other.
-	Type          *string `protobuf:"bytes,2,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	Type   *string `protobuf:"bytes,2,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	Cursor *string `protobuf:"bytes,3,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	// Present must be 1..200; absent defaults to 50.
+	Limit         *int32 `protobuf:"varint,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTopicDocumentsRequest) Reset() {
 	*x = ListTopicDocumentsRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[322]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[326]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20296,7 +20570,7 @@ func (x *ListTopicDocumentsRequest) String() string {
 func (*ListTopicDocumentsRequest) ProtoMessage() {}
 
 func (x *ListTopicDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[322]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[326]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20309,7 +20583,7 @@ func (x *ListTopicDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopicDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{322}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{326}
 }
 
 func (x *ListTopicDocumentsRequest) GetTopicId() string {
@@ -20326,17 +20600,32 @@ func (x *ListTopicDocumentsRequest) GetType() string {
 	return ""
 }
 
+func (x *ListTopicDocumentsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListTopicDocumentsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
 type ListTopicDocumentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*TopicDocument       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	NextCursor    *string                `protobuf:"bytes,3,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTopicDocumentsResponse) Reset() {
 	*x = ListTopicDocumentsResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[323]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[327]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20348,7 +20637,7 @@ func (x *ListTopicDocumentsResponse) String() string {
 func (*ListTopicDocumentsResponse) ProtoMessage() {}
 
 func (x *ListTopicDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[323]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[327]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20361,7 +20650,7 @@ func (x *ListTopicDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopicDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{323}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{327}
 }
 
 func (x *ListTopicDocumentsResponse) GetItems() []*TopicDocument {
@@ -20378,16 +20667,25 @@ func (x *ListTopicDocumentsResponse) GetTotal() int64 {
 	return 0
 }
 
+func (x *ListTopicDocumentsResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
 type ListDocumentTopicsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DocumentId    string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DocumentId string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	// Optional topic id used to bind an Agent Share document access scope.
+	TopicId       *string `protobuf:"bytes,2,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListDocumentTopicsRequest) Reset() {
 	*x = ListDocumentTopicsRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[324]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[328]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20399,7 +20697,7 @@ func (x *ListDocumentTopicsRequest) String() string {
 func (*ListDocumentTopicsRequest) ProtoMessage() {}
 
 func (x *ListDocumentTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[324]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[328]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20412,12 +20710,19 @@ func (x *ListDocumentTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocumentTopicsRequest.ProtoReflect.Descriptor instead.
 func (*ListDocumentTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{324}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{328}
 }
 
 func (x *ListDocumentTopicsRequest) GetDocumentId() string {
 	if x != nil {
 		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *ListDocumentTopicsRequest) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
 	}
 	return ""
 }
@@ -20431,7 +20736,7 @@ type ListDocumentTopicsResponse struct {
 
 func (x *ListDocumentTopicsResponse) Reset() {
 	*x = ListDocumentTopicsResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[325]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[329]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20443,7 +20748,7 @@ func (x *ListDocumentTopicsResponse) String() string {
 func (*ListDocumentTopicsResponse) ProtoMessage() {}
 
 func (x *ListDocumentTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[325]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[329]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20456,7 +20761,7 @@ func (x *ListDocumentTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocumentTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListDocumentTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{325}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{329}
 }
 
 func (x *ListDocumentTopicsResponse) GetTopicIds() []string {
@@ -20480,7 +20785,7 @@ type TrashFailure struct {
 
 func (x *TrashFailure) Reset() {
 	*x = TrashFailure{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[326]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[330]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20492,7 +20797,7 @@ func (x *TrashFailure) String() string {
 func (*TrashFailure) ProtoMessage() {}
 
 func (x *TrashFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[326]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[330]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20505,7 +20810,7 @@ func (x *TrashFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashFailure.ProtoReflect.Descriptor instead.
 func (*TrashFailure) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{326}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{330}
 }
 
 func (x *TrashFailure) GetItemId() string {
@@ -20551,7 +20856,7 @@ type TrashItem struct {
 
 func (x *TrashItem) Reset() {
 	*x = TrashItem{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[327]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[331]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20563,7 +20868,7 @@ func (x *TrashItem) String() string {
 func (*TrashItem) ProtoMessage() {}
 
 func (x *TrashItem) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[327]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[331]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20576,7 +20881,7 @@ func (x *TrashItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashItem.ProtoReflect.Descriptor instead.
 func (*TrashItem) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{327}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{331}
 }
 
 func (x *TrashItem) GetId() string {
@@ -20681,7 +20986,7 @@ type TrashCursor struct {
 
 func (x *TrashCursor) Reset() {
 	*x = TrashCursor{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[328]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[332]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20693,7 +20998,7 @@ func (x *TrashCursor) String() string {
 func (*TrashCursor) ProtoMessage() {}
 
 func (x *TrashCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[328]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[332]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20706,7 +21011,7 @@ func (x *TrashCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashCursor.ProtoReflect.Descriptor instead.
 func (*TrashCursor) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{328}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{332}
 }
 
 func (x *TrashCursor) GetDeletedAt() *timestamppb.Timestamp {
@@ -20737,7 +21042,7 @@ type ListTrashItemsRequest struct {
 
 func (x *ListTrashItemsRequest) Reset() {
 	*x = ListTrashItemsRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[329]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[333]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20749,7 +21054,7 @@ func (x *ListTrashItemsRequest) String() string {
 func (*ListTrashItemsRequest) ProtoMessage() {}
 
 func (x *ListTrashItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[329]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[333]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20762,7 +21067,7 @@ func (x *ListTrashItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListTrashItemsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{329}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{333}
 }
 
 func (x *ListTrashItemsRequest) GetResourceTypes() []TrashResourceType {
@@ -20804,7 +21109,7 @@ type ListTrashItemsResponse struct {
 
 func (x *ListTrashItemsResponse) Reset() {
 	*x = ListTrashItemsResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[330]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[334]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20816,7 +21121,7 @@ func (x *ListTrashItemsResponse) String() string {
 func (*ListTrashItemsResponse) ProtoMessage() {}
 
 func (x *ListTrashItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[330]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[334]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20829,7 +21134,7 @@ func (x *ListTrashItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListTrashItemsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{330}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{334}
 }
 
 func (x *ListTrashItemsResponse) GetItems() []*TrashItem {
@@ -20863,7 +21168,7 @@ type CountTrashByTypeRequest struct {
 
 func (x *CountTrashByTypeRequest) Reset() {
 	*x = CountTrashByTypeRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[331]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[335]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20875,7 +21180,7 @@ func (x *CountTrashByTypeRequest) String() string {
 func (*CountTrashByTypeRequest) ProtoMessage() {}
 
 func (x *CountTrashByTypeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[331]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[335]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20888,7 +21193,7 @@ func (x *CountTrashByTypeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountTrashByTypeRequest.ProtoReflect.Descriptor instead.
 func (*CountTrashByTypeRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{331}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{335}
 }
 
 func (x *CountTrashByTypeRequest) GetResourceTypes() []TrashResourceType {
@@ -20917,7 +21222,7 @@ type CountTrashByTypeResponse struct {
 
 func (x *CountTrashByTypeResponse) Reset() {
 	*x = CountTrashByTypeResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[332]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[336]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20929,7 +21234,7 @@ func (x *CountTrashByTypeResponse) String() string {
 func (*CountTrashByTypeResponse) ProtoMessage() {}
 
 func (x *CountTrashByTypeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[332]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[336]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20942,7 +21247,7 @@ func (x *CountTrashByTypeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountTrashByTypeResponse.ProtoReflect.Descriptor instead.
 func (*CountTrashByTypeResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{332}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{336}
 }
 
 func (x *CountTrashByTypeResponse) GetCounts() map[string]int64 {
@@ -20968,7 +21273,7 @@ type RestoreTrashItemsRequest struct {
 
 func (x *RestoreTrashItemsRequest) Reset() {
 	*x = RestoreTrashItemsRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[333]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[337]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20980,7 +21285,7 @@ func (x *RestoreTrashItemsRequest) String() string {
 func (*RestoreTrashItemsRequest) ProtoMessage() {}
 
 func (x *RestoreTrashItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[333]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[337]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20993,7 +21298,7 @@ func (x *RestoreTrashItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTrashItemsRequest.ProtoReflect.Descriptor instead.
 func (*RestoreTrashItemsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{333}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{337}
 }
 
 func (x *RestoreTrashItemsRequest) GetIds() []string {
@@ -21014,7 +21319,7 @@ type RestoreTrashItemsResponse struct {
 
 func (x *RestoreTrashItemsResponse) Reset() {
 	*x = RestoreTrashItemsResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[334]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[338]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21026,7 +21331,7 @@ func (x *RestoreTrashItemsResponse) String() string {
 func (*RestoreTrashItemsResponse) ProtoMessage() {}
 
 func (x *RestoreTrashItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[334]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[338]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21039,7 +21344,7 @@ func (x *RestoreTrashItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTrashItemsResponse.ProtoReflect.Descriptor instead.
 func (*RestoreTrashItemsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{334}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{338}
 }
 
 func (x *RestoreTrashItemsResponse) GetItems() []*TrashItem {
@@ -21065,7 +21370,7 @@ type PurgeTrashItemsRequest struct {
 
 func (x *PurgeTrashItemsRequest) Reset() {
 	*x = PurgeTrashItemsRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[335]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[339]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21077,7 +21382,7 @@ func (x *PurgeTrashItemsRequest) String() string {
 func (*PurgeTrashItemsRequest) ProtoMessage() {}
 
 func (x *PurgeTrashItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[335]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[339]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21090,7 +21395,7 @@ func (x *PurgeTrashItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeTrashItemsRequest.ProtoReflect.Descriptor instead.
 func (*PurgeTrashItemsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{335}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{339}
 }
 
 func (x *PurgeTrashItemsRequest) GetIds() []string {
@@ -21112,7 +21417,7 @@ type PurgeTrashItemsResponse struct {
 
 func (x *PurgeTrashItemsResponse) Reset() {
 	*x = PurgeTrashItemsResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[336]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[340]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21124,7 +21429,7 @@ func (x *PurgeTrashItemsResponse) String() string {
 func (*PurgeTrashItemsResponse) ProtoMessage() {}
 
 func (x *PurgeTrashItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[336]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[340]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21137,7 +21442,7 @@ func (x *PurgeTrashItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeTrashItemsResponse.ProtoReflect.Descriptor instead.
 func (*PurgeTrashItemsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{336}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{340}
 }
 
 func (x *PurgeTrashItemsResponse) GetRemovedItemIds() []string {
@@ -21174,7 +21479,7 @@ type EmptyTrashRequest struct {
 
 func (x *EmptyTrashRequest) Reset() {
 	*x = EmptyTrashRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[337]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[341]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21186,7 +21491,7 @@ func (x *EmptyTrashRequest) String() string {
 func (*EmptyTrashRequest) ProtoMessage() {}
 
 func (x *EmptyTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[337]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[341]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21199,7 +21504,7 @@ func (x *EmptyTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmptyTrashRequest.ProtoReflect.Descriptor instead.
 func (*EmptyTrashRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{337}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{341}
 }
 
 func (x *EmptyTrashRequest) GetResourceTypes() []TrashResourceType {
@@ -21242,7 +21547,7 @@ type EmptyTrashResponse struct {
 
 func (x *EmptyTrashResponse) Reset() {
 	*x = EmptyTrashResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[338]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[342]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21254,7 +21559,7 @@ func (x *EmptyTrashResponse) String() string {
 func (*EmptyTrashResponse) ProtoMessage() {}
 
 func (x *EmptyTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[338]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[342]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21267,7 +21572,7 @@ func (x *EmptyTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmptyTrashResponse.ProtoReflect.Descriptor instead.
 func (*EmptyTrashResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{338}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{342}
 }
 
 func (x *EmptyTrashResponse) GetRemovedItemIds() []string {
@@ -21310,7 +21615,7 @@ type TrashResource struct {
 
 func (x *TrashResource) Reset() {
 	*x = TrashResource{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[339]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[343]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21322,7 +21627,7 @@ func (x *TrashResource) String() string {
 func (*TrashResource) ProtoMessage() {}
 
 func (x *TrashResource) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[339]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[343]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21335,7 +21640,7 @@ func (x *TrashResource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashResource.ProtoReflect.Descriptor instead.
 func (*TrashResource) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{339}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{343}
 }
 
 func (x *TrashResource) GetResourceType() TrashResourceType {
@@ -21361,7 +21666,7 @@ type TrashResourcesRequest struct {
 
 func (x *TrashResourcesRequest) Reset() {
 	*x = TrashResourcesRequest{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[340]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[344]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21373,7 +21678,7 @@ func (x *TrashResourcesRequest) String() string {
 func (*TrashResourcesRequest) ProtoMessage() {}
 
 func (x *TrashResourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[340]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[344]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21386,7 +21691,7 @@ func (x *TrashResourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashResourcesRequest.ProtoReflect.Descriptor instead.
 func (*TrashResourcesRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{340}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{344}
 }
 
 func (x *TrashResourcesRequest) GetResources() []*TrashResource {
@@ -21406,7 +21711,7 @@ type TrashResourcesResponse struct {
 
 func (x *TrashResourcesResponse) Reset() {
 	*x = TrashResourcesResponse{}
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[341]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[345]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21418,7 +21723,7 @@ func (x *TrashResourcesResponse) String() string {
 func (*TrashResourcesResponse) ProtoMessage() {}
 
 func (x *TrashResourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[341]
+	mi := &file_lobehub_v1_conversation_conversation_proto_msgTypes[345]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21431,7 +21736,7 @@ func (x *TrashResourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashResourcesResponse.ProtoReflect.Descriptor instead.
 func (*TrashResourcesResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{341}
+	return file_lobehub_v1_conversation_conversation_proto_rawDescGZIP(), []int{345}
 }
 
 func (x *TrashResourcesResponse) GetItems() []*TrashItem {
@@ -23304,9 +23609,17 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x1aUpdateTopicCommentResponse\x12?\n" +
 	"\acomment\x18\x01 \x01(\v2%.lobehub.v1.conversation.TopicCommentR\acomment\"+\n" +
 	"\x19DeleteTopicCommentRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"a\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb3\x01\n" +
 	"\x1aDeleteTopicCommentResponse\x12C\n" +
-	"\x04mode\x18\x01 \x01(\x0e2/.lobehub.v1.conversation.TopicCommentDeleteModeR\x04mode\",\n" +
+	"\x04mode\x18\x01 \x01(\x0e2/.lobehub.v1.conversation.TopicCommentDeleteModeR\x04mode\x12D\n" +
+	"\acomment\x18\x02 \x01(\v2%.lobehub.v1.conversation.TopicCommentH\x00R\acomment\x88\x01\x01B\n" +
+	"\n" +
+	"\b_comment\"3\n" +
+	"!ModerateRemoveTopicCommentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb5\x01\n" +
+	"\"ModerateRemoveTopicCommentResponse\x12?\n" +
+	"\acomment\x18\x01 \x01(\v2%.lobehub.v1.conversation.TopicCommentR\acomment\x12N\n" +
+	"\x15moderation_expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x13moderationExpiresAt\",\n" +
 	"\x1aRestoreTopicCommentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"^\n" +
 	"\x1bRestoreTopicCommentResponse\x12?\n" +
@@ -23348,7 +23661,25 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\"u\n" +
 	"\x1eAssociateTopicDocumentResponse\x12S\n" +
-	"\vassociation\x18\x01 \x01(\v21.lobehub.v1.conversation.TopicDocumentAssociationR\vassociation\"^\n" +
+	"\vassociation\x18\x01 \x01(\v21.lobehub.v1.conversation.TopicDocumentAssociationR\vassociation\"\xd3\x02\n" +
+	"\x1aCreateTopicDocumentRequest\x12\x19\n" +
+	"\btopic_id\x18\x01 \x01(\tR\atopicId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\tR\acontent\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x05 \x01(\tH\x01R\x04type\x88\x01\x01\x123\n" +
+	"\bmetadata\x18\x06 \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12\x1b\n" +
+	"\x06source\x18\a \x01(\tH\x02R\x06source\x88\x01\x01\x12$\n" +
+	"\vsource_type\x18\b \x01(\tH\x03R\n" +
+	"sourceType\x88\x01\x01B\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_typeB\t\n" +
+	"\a_sourceB\x0e\n" +
+	"\f_source_type\"\xd9\x01\n" +
+	"\x1bCreateTopicDocumentResponse\x12B\n" +
+	"\bdocument\x18\x01 \x01(\v2&.lobehub.v1.conversation.TopicDocumentR\bdocument\x12!\n" +
+	"\fis_duplicate\x18\x02 \x01(\bR\visDuplicate\x12S\n" +
+	"\vassociation\x18\x03 \x01(\v21.lobehub.v1.conversation.TopicDocumentAssociationR\vassociation\"^\n" +
 	" DisassociateTopicDocumentRequest\x12\x19\n" +
 	"\btopic_id\x18\x01 \x01(\tR\atopicId\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
@@ -23360,17 +23691,26 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\"o\n" +
 	"\x18GetTopicDocumentResponse\x12S\n" +
-	"\vassociation\x18\x01 \x01(\v21.lobehub.v1.conversation.TopicDocumentAssociationR\vassociation\"X\n" +
+	"\vassociation\x18\x01 \x01(\v21.lobehub.v1.conversation.TopicDocumentAssociationR\vassociation\"\xa5\x01\n" +
 	"\x19ListTopicDocumentsRequest\x12\x19\n" +
 	"\btopic_id\x18\x01 \x01(\tR\atopicId\x12\x17\n" +
-	"\x04type\x18\x02 \x01(\tH\x00R\x04type\x88\x01\x01B\a\n" +
-	"\x05_type\"p\n" +
+	"\x04type\x18\x02 \x01(\tH\x00R\x04type\x88\x01\x01\x12\x1b\n" +
+	"\x06cursor\x18\x03 \x01(\tH\x01R\x06cursor\x88\x01\x01\x12\x19\n" +
+	"\x05limit\x18\x04 \x01(\x05H\x02R\x05limit\x88\x01\x01B\a\n" +
+	"\x05_typeB\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"\xa6\x01\n" +
 	"\x1aListTopicDocumentsResponse\x12<\n" +
 	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.conversation.TopicDocumentR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"<\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12$\n" +
+	"\vnext_cursor\x18\x03 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"i\n" +
 	"\x19ListDocumentTopicsRequest\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
-	"documentId\"9\n" +
+	"documentId\x12\x1e\n" +
+	"\btopic_id\x18\x02 \x01(\tH\x00R\atopicId\x88\x01\x01B\v\n" +
+	"\t_topic_id\"9\n" +
 	"\x1aListDocumentTopicsResponse\x12\x1b\n" +
 	"\ttopic_ids\x18\x01 \x03(\tR\btopicIds\"U\n" +
 	"\fTrashFailure\x12\x17\n" +
@@ -23520,11 +23860,12 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x14TopicShareVisibility\x12&\n" +
 	"\"TOPIC_SHARE_VISIBILITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eTOPIC_SHARE_VISIBILITY_PRIVATE\x10\x01\x12\x1f\n" +
-	"\x1bTOPIC_SHARE_VISIBILITY_LINK\x10\x02*\x8b\x01\n" +
+	"\x1bTOPIC_SHARE_VISIBILITY_LINK\x10\x02*\xb4\x01\n" +
 	"\x16TopicCommentDeleteMode\x12)\n" +
 	"%TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eTOPIC_COMMENT_DELETE_MODE_HARD\x10\x01\x12\"\n" +
-	"\x1eTOPIC_COMMENT_DELETE_MODE_SOFT\x10\x02*n\n" +
+	"\x1eTOPIC_COMMENT_DELETE_MODE_SOFT\x10\x02\x12'\n" +
+	"#TOPIC_COMMENT_DELETE_MODE_MODERATED\x10\x03*n\n" +
 	"\x0fTrashVisibility\x12 \n" +
 	"\x1cTRASH_VISIBILITY_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17TRASH_VISIBILITY_PUBLIC\x10\x01\x12\x1c\n" +
@@ -23539,7 +23880,7 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x19TRASH_RESOURCE_TYPE_AGENT\x10\x06\x12 \n" +
 	"\x1cTRASH_RESOURCE_TYPE_DOCUMENT\x10\a\x12\x1c\n" +
 	"\x18TRASH_RESOURCE_TYPE_FILE\x10\b\x12&\n" +
-	"\"TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE\x10\t2\xc8|\n" +
+	"\"TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE\x10\t2\xe3~\n" +
 	"\x13ConversationService\x12q\n" +
 	"\x0eGetTopicDetail\x12..lobehub.v1.conversation.GetTopicDetailRequest\x1a/.lobehub.v1.conversation.GetTopicDetailResponse\x12b\n" +
 	"\tGetTopics\x12).lobehub.v1.conversation.GetTopicsRequest\x1a*.lobehub.v1.conversation.GetTopicsResponse\x12h\n" +
@@ -23667,10 +24008,12 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x17ListTopicCommentReplies\x127.lobehub.v1.conversation.ListTopicCommentRepliesRequest\x1a8.lobehub.v1.conversation.ListTopicCommentRepliesResponse\x12}\n" +
 	"\x12CreateTopicComment\x122.lobehub.v1.conversation.CreateTopicCommentRequest\x1a3.lobehub.v1.conversation.CreateTopicCommentResponse\x12}\n" +
 	"\x12UpdateTopicComment\x122.lobehub.v1.conversation.UpdateTopicCommentRequest\x1a3.lobehub.v1.conversation.UpdateTopicCommentResponse\x12}\n" +
-	"\x12DeleteTopicComment\x122.lobehub.v1.conversation.DeleteTopicCommentRequest\x1a3.lobehub.v1.conversation.DeleteTopicCommentResponse\x12\x80\x01\n" +
+	"\x12DeleteTopicComment\x122.lobehub.v1.conversation.DeleteTopicCommentRequest\x1a3.lobehub.v1.conversation.DeleteTopicCommentResponse\x12\x95\x01\n" +
+	"\x1aModerateRemoveTopicComment\x12:.lobehub.v1.conversation.ModerateRemoveTopicCommentRequest\x1a;.lobehub.v1.conversation.ModerateRemoveTopicCommentResponse\x12\x80\x01\n" +
 	"\x13RestoreTopicComment\x123.lobehub.v1.conversation.RestoreTopicCommentRequest\x1a4.lobehub.v1.conversation.RestoreTopicCommentResponse\x12\x89\x01\n" +
 	"\x16GetTopicCommentSummary\x126.lobehub.v1.conversation.GetTopicCommentSummaryRequest\x1a7.lobehub.v1.conversation.GetTopicCommentSummaryResponse\x12\x89\x01\n" +
-	"\x16AssociateTopicDocument\x126.lobehub.v1.conversation.AssociateTopicDocumentRequest\x1a7.lobehub.v1.conversation.AssociateTopicDocumentResponse\x12\x92\x01\n" +
+	"\x16AssociateTopicDocument\x126.lobehub.v1.conversation.AssociateTopicDocumentRequest\x1a7.lobehub.v1.conversation.AssociateTopicDocumentResponse\x12\x80\x01\n" +
+	"\x13CreateTopicDocument\x123.lobehub.v1.conversation.CreateTopicDocumentRequest\x1a4.lobehub.v1.conversation.CreateTopicDocumentResponse\x12\x92\x01\n" +
 	"\x19DisassociateTopicDocument\x129.lobehub.v1.conversation.DisassociateTopicDocumentRequest\x1a:.lobehub.v1.conversation.DisassociateTopicDocumentResponse\x12w\n" +
 	"\x10GetTopicDocument\x120.lobehub.v1.conversation.GetTopicDocumentRequest\x1a1.lobehub.v1.conversation.GetTopicDocumentResponse\x12}\n" +
 	"\x12ListTopicDocuments\x122.lobehub.v1.conversation.ListTopicDocumentsRequest\x1a3.lobehub.v1.conversation.ListTopicDocumentsResponse\x12}\n" +
@@ -23697,7 +24040,7 @@ func file_lobehub_v1_conversation_conversation_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_conversation_conversation_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_lobehub_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 345)
+var file_lobehub_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 349)
 var file_lobehub_v1_conversation_conversation_proto_goTypes = []any{
 	(TopicStatus)(0),                             // 0: lobehub.v1.conversation.TopicStatus
 	(TopicVisibility)(0),                         // 1: lobehub.v1.conversation.TopicVisibility
@@ -24020,68 +24363,72 @@ var file_lobehub_v1_conversation_conversation_proto_goTypes = []any{
 	(*UpdateTopicCommentResponse)(nil),           // 318: lobehub.v1.conversation.UpdateTopicCommentResponse
 	(*DeleteTopicCommentRequest)(nil),            // 319: lobehub.v1.conversation.DeleteTopicCommentRequest
 	(*DeleteTopicCommentResponse)(nil),           // 320: lobehub.v1.conversation.DeleteTopicCommentResponse
-	(*RestoreTopicCommentRequest)(nil),           // 321: lobehub.v1.conversation.RestoreTopicCommentRequest
-	(*RestoreTopicCommentResponse)(nil),          // 322: lobehub.v1.conversation.RestoreTopicCommentResponse
-	(*GetTopicCommentSummaryRequest)(nil),        // 323: lobehub.v1.conversation.GetTopicCommentSummaryRequest
-	(*GetTopicCommentSummaryResponse)(nil),       // 324: lobehub.v1.conversation.GetTopicCommentSummaryResponse
-	(*TopicDocument)(nil),                        // 325: lobehub.v1.conversation.TopicDocument
-	(*TopicDocumentAssociation)(nil),             // 326: lobehub.v1.conversation.TopicDocumentAssociation
-	(*AssociateTopicDocumentRequest)(nil),        // 327: lobehub.v1.conversation.AssociateTopicDocumentRequest
-	(*AssociateTopicDocumentResponse)(nil),       // 328: lobehub.v1.conversation.AssociateTopicDocumentResponse
-	(*DisassociateTopicDocumentRequest)(nil),     // 329: lobehub.v1.conversation.DisassociateTopicDocumentRequest
-	(*DisassociateTopicDocumentResponse)(nil),    // 330: lobehub.v1.conversation.DisassociateTopicDocumentResponse
-	(*GetTopicDocumentRequest)(nil),              // 331: lobehub.v1.conversation.GetTopicDocumentRequest
-	(*GetTopicDocumentResponse)(nil),             // 332: lobehub.v1.conversation.GetTopicDocumentResponse
-	(*ListTopicDocumentsRequest)(nil),            // 333: lobehub.v1.conversation.ListTopicDocumentsRequest
-	(*ListTopicDocumentsResponse)(nil),           // 334: lobehub.v1.conversation.ListTopicDocumentsResponse
-	(*ListDocumentTopicsRequest)(nil),            // 335: lobehub.v1.conversation.ListDocumentTopicsRequest
-	(*ListDocumentTopicsResponse)(nil),           // 336: lobehub.v1.conversation.ListDocumentTopicsResponse
-	(*TrashFailure)(nil),                         // 337: lobehub.v1.conversation.TrashFailure
-	(*TrashItem)(nil),                            // 338: lobehub.v1.conversation.TrashItem
-	(*TrashCursor)(nil),                          // 339: lobehub.v1.conversation.TrashCursor
-	(*ListTrashItemsRequest)(nil),                // 340: lobehub.v1.conversation.ListTrashItemsRequest
-	(*ListTrashItemsResponse)(nil),               // 341: lobehub.v1.conversation.ListTrashItemsResponse
-	(*CountTrashByTypeRequest)(nil),              // 342: lobehub.v1.conversation.CountTrashByTypeRequest
-	(*CountTrashByTypeResponse)(nil),             // 343: lobehub.v1.conversation.CountTrashByTypeResponse
-	(*RestoreTrashItemsRequest)(nil),             // 344: lobehub.v1.conversation.RestoreTrashItemsRequest
-	(*RestoreTrashItemsResponse)(nil),            // 345: lobehub.v1.conversation.RestoreTrashItemsResponse
-	(*PurgeTrashItemsRequest)(nil),               // 346: lobehub.v1.conversation.PurgeTrashItemsRequest
-	(*PurgeTrashItemsResponse)(nil),              // 347: lobehub.v1.conversation.PurgeTrashItemsResponse
-	(*EmptyTrashRequest)(nil),                    // 348: lobehub.v1.conversation.EmptyTrashRequest
-	(*EmptyTrashResponse)(nil),                   // 349: lobehub.v1.conversation.EmptyTrashResponse
-	(*TrashResource)(nil),                        // 350: lobehub.v1.conversation.TrashResource
-	(*TrashResourcesRequest)(nil),                // 351: lobehub.v1.conversation.TrashResourcesRequest
-	(*TrashResourcesResponse)(nil),               // 352: lobehub.v1.conversation.TrashResourcesResponse
-	nil,                                          // 353: lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry
-	nil,                                          // 354: lobehub.v1.conversation.TopicCommentSummary.CountByMessageEntry
-	nil,                                          // 355: lobehub.v1.conversation.CountTrashByTypeResponse.CountsEntry
-	(*timestamppb.Timestamp)(nil),                // 356: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                      // 357: google.protobuf.Struct
-	(*structpb.Value)(nil),                       // 358: google.protobuf.Value
+	(*ModerateRemoveTopicCommentRequest)(nil),    // 321: lobehub.v1.conversation.ModerateRemoveTopicCommentRequest
+	(*ModerateRemoveTopicCommentResponse)(nil),   // 322: lobehub.v1.conversation.ModerateRemoveTopicCommentResponse
+	(*RestoreTopicCommentRequest)(nil),           // 323: lobehub.v1.conversation.RestoreTopicCommentRequest
+	(*RestoreTopicCommentResponse)(nil),          // 324: lobehub.v1.conversation.RestoreTopicCommentResponse
+	(*GetTopicCommentSummaryRequest)(nil),        // 325: lobehub.v1.conversation.GetTopicCommentSummaryRequest
+	(*GetTopicCommentSummaryResponse)(nil),       // 326: lobehub.v1.conversation.GetTopicCommentSummaryResponse
+	(*TopicDocument)(nil),                        // 327: lobehub.v1.conversation.TopicDocument
+	(*TopicDocumentAssociation)(nil),             // 328: lobehub.v1.conversation.TopicDocumentAssociation
+	(*AssociateTopicDocumentRequest)(nil),        // 329: lobehub.v1.conversation.AssociateTopicDocumentRequest
+	(*AssociateTopicDocumentResponse)(nil),       // 330: lobehub.v1.conversation.AssociateTopicDocumentResponse
+	(*CreateTopicDocumentRequest)(nil),           // 331: lobehub.v1.conversation.CreateTopicDocumentRequest
+	(*CreateTopicDocumentResponse)(nil),          // 332: lobehub.v1.conversation.CreateTopicDocumentResponse
+	(*DisassociateTopicDocumentRequest)(nil),     // 333: lobehub.v1.conversation.DisassociateTopicDocumentRequest
+	(*DisassociateTopicDocumentResponse)(nil),    // 334: lobehub.v1.conversation.DisassociateTopicDocumentResponse
+	(*GetTopicDocumentRequest)(nil),              // 335: lobehub.v1.conversation.GetTopicDocumentRequest
+	(*GetTopicDocumentResponse)(nil),             // 336: lobehub.v1.conversation.GetTopicDocumentResponse
+	(*ListTopicDocumentsRequest)(nil),            // 337: lobehub.v1.conversation.ListTopicDocumentsRequest
+	(*ListTopicDocumentsResponse)(nil),           // 338: lobehub.v1.conversation.ListTopicDocumentsResponse
+	(*ListDocumentTopicsRequest)(nil),            // 339: lobehub.v1.conversation.ListDocumentTopicsRequest
+	(*ListDocumentTopicsResponse)(nil),           // 340: lobehub.v1.conversation.ListDocumentTopicsResponse
+	(*TrashFailure)(nil),                         // 341: lobehub.v1.conversation.TrashFailure
+	(*TrashItem)(nil),                            // 342: lobehub.v1.conversation.TrashItem
+	(*TrashCursor)(nil),                          // 343: lobehub.v1.conversation.TrashCursor
+	(*ListTrashItemsRequest)(nil),                // 344: lobehub.v1.conversation.ListTrashItemsRequest
+	(*ListTrashItemsResponse)(nil),               // 345: lobehub.v1.conversation.ListTrashItemsResponse
+	(*CountTrashByTypeRequest)(nil),              // 346: lobehub.v1.conversation.CountTrashByTypeRequest
+	(*CountTrashByTypeResponse)(nil),             // 347: lobehub.v1.conversation.CountTrashByTypeResponse
+	(*RestoreTrashItemsRequest)(nil),             // 348: lobehub.v1.conversation.RestoreTrashItemsRequest
+	(*RestoreTrashItemsResponse)(nil),            // 349: lobehub.v1.conversation.RestoreTrashItemsResponse
+	(*PurgeTrashItemsRequest)(nil),               // 350: lobehub.v1.conversation.PurgeTrashItemsRequest
+	(*PurgeTrashItemsResponse)(nil),              // 351: lobehub.v1.conversation.PurgeTrashItemsResponse
+	(*EmptyTrashRequest)(nil),                    // 352: lobehub.v1.conversation.EmptyTrashRequest
+	(*EmptyTrashResponse)(nil),                   // 353: lobehub.v1.conversation.EmptyTrashResponse
+	(*TrashResource)(nil),                        // 354: lobehub.v1.conversation.TrashResource
+	(*TrashResourcesRequest)(nil),                // 355: lobehub.v1.conversation.TrashResourcesRequest
+	(*TrashResourcesResponse)(nil),               // 356: lobehub.v1.conversation.TrashResourcesResponse
+	nil,                                          // 357: lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry
+	nil,                                          // 358: lobehub.v1.conversation.TopicCommentSummary.CountByMessageEntry
+	nil,                                          // 359: lobehub.v1.conversation.CountTrashByTypeResponse.CountsEntry
+	(*timestamppb.Timestamp)(nil),                // 360: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                      // 361: google.protobuf.Struct
+	(*structpb.Value)(nil),                       // 362: google.protobuf.Value
 }
 var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
-	356, // 0: lobehub.v1.conversation.NullableTimestamp.value:type_name -> google.protobuf.Timestamp
-	357, // 1: lobehub.v1.conversation.NullableStruct.value:type_name -> google.protobuf.Struct
-	358, // 2: lobehub.v1.conversation.NullableValue.value:type_name -> google.protobuf.Value
+	360, // 0: lobehub.v1.conversation.NullableTimestamp.value:type_name -> google.protobuf.Timestamp
+	361, // 1: lobehub.v1.conversation.NullableStruct.value:type_name -> google.protobuf.Struct
+	362, // 2: lobehub.v1.conversation.NullableValue.value:type_name -> google.protobuf.Value
 	0,   // 3: lobehub.v1.conversation.NullableTopicStatus.value:type_name -> lobehub.v1.conversation.TopicStatus
 	1,   // 4: lobehub.v1.conversation.NullableTopicVisibility.value:type_name -> lobehub.v1.conversation.TopicVisibility
-	356, // 5: lobehub.v1.conversation.Topic.created_at:type_name -> google.protobuf.Timestamp
-	356, // 6: lobehub.v1.conversation.Topic.updated_at:type_name -> google.protobuf.Timestamp
-	356, // 7: lobehub.v1.conversation.Topic.accessed_at:type_name -> google.protobuf.Timestamp
-	357, // 8: lobehub.v1.conversation.Topic.metadata:type_name -> google.protobuf.Struct
-	358, // 9: lobehub.v1.conversation.Topic.editor_data:type_name -> google.protobuf.Value
+	360, // 5: lobehub.v1.conversation.Topic.created_at:type_name -> google.protobuf.Timestamp
+	360, // 6: lobehub.v1.conversation.Topic.updated_at:type_name -> google.protobuf.Timestamp
+	360, // 7: lobehub.v1.conversation.Topic.accessed_at:type_name -> google.protobuf.Timestamp
+	361, // 8: lobehub.v1.conversation.Topic.metadata:type_name -> google.protobuf.Struct
+	362, // 9: lobehub.v1.conversation.Topic.editor_data:type_name -> google.protobuf.Value
 	0,   // 10: lobehub.v1.conversation.Topic.status:type_name -> lobehub.v1.conversation.TopicStatus
-	356, // 11: lobehub.v1.conversation.Topic.completed_at:type_name -> google.protobuf.Timestamp
-	357, // 12: lobehub.v1.conversation.Topic.cost:type_name -> google.protobuf.Struct
-	357, // 13: lobehub.v1.conversation.Topic.usage:type_name -> google.protobuf.Struct
-	356, // 14: lobehub.v1.conversation.Topic.deleted_at:type_name -> google.protobuf.Timestamp
+	360, // 11: lobehub.v1.conversation.Topic.completed_at:type_name -> google.protobuf.Timestamp
+	361, // 12: lobehub.v1.conversation.Topic.cost:type_name -> google.protobuf.Struct
+	361, // 13: lobehub.v1.conversation.Topic.usage:type_name -> google.protobuf.Struct
+	360, // 14: lobehub.v1.conversation.Topic.deleted_at:type_name -> google.protobuf.Timestamp
 	1,   // 15: lobehub.v1.conversation.Topic.visibility:type_name -> lobehub.v1.conversation.TopicVisibility
-	358, // 16: lobehub.v1.conversation.TopicCreateInput.editor_data:type_name -> google.protobuf.Value
-	357, // 17: lobehub.v1.conversation.TopicCreateInput.metadata:type_name -> google.protobuf.Struct
+	362, // 16: lobehub.v1.conversation.TopicCreateInput.editor_data:type_name -> google.protobuf.Value
+	361, // 17: lobehub.v1.conversation.TopicCreateInput.metadata:type_name -> google.protobuf.Struct
 	0,   // 18: lobehub.v1.conversation.TopicCreateInput.status:type_name -> lobehub.v1.conversation.TopicStatus
-	356, // 19: lobehub.v1.conversation.TopicCreateInput.completed_at:type_name -> google.protobuf.Timestamp
-	357, // 20: lobehub.v1.conversation.TopicCreateInput.cost:type_name -> google.protobuf.Struct
-	357, // 21: lobehub.v1.conversation.TopicCreateInput.usage:type_name -> google.protobuf.Struct
+	360, // 19: lobehub.v1.conversation.TopicCreateInput.completed_at:type_name -> google.protobuf.Timestamp
+	361, // 20: lobehub.v1.conversation.TopicCreateInput.cost:type_name -> google.protobuf.Struct
+	361, // 21: lobehub.v1.conversation.TopicCreateInput.usage:type_name -> google.protobuf.Struct
 	1,   // 22: lobehub.v1.conversation.TopicCreateInput.visibility:type_name -> lobehub.v1.conversation.TopicVisibility
 	11,  // 23: lobehub.v1.conversation.TopicUpdateValue.title:type_name -> lobehub.v1.conversation.NullableString
 	12,  // 24: lobehub.v1.conversation.TopicUpdateValue.favorite:type_name -> lobehub.v1.conversation.NullableBool
@@ -24117,7 +24464,7 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	2,   // 54: lobehub.v1.conversation.GetTopicsRequest.sort_by:type_name -> lobehub.v1.conversation.TopicQuerySortBy
 	21,  // 55: lobehub.v1.conversation.GetTopicsResponse.items:type_name -> lobehub.v1.conversation.Topic
 	21,  // 56: lobehub.v1.conversation.QueryTopicsItem.topic:type_name -> lobehub.v1.conversation.Topic
-	356, // 57: lobehub.v1.conversation.QueryTopicsItem.run_started_at:type_name -> google.protobuf.Timestamp
+	360, // 57: lobehub.v1.conversation.QueryTopicsItem.run_started_at:type_name -> google.protobuf.Timestamp
 	0,   // 58: lobehub.v1.conversation.QueryTopicsRequest.statuses:type_name -> lobehub.v1.conversation.TopicStatus
 	30,  // 59: lobehub.v1.conversation.QueryTopicsResponse.items:type_name -> lobehub.v1.conversation.QueryTopicsItem
 	22,  // 60: lobehub.v1.conversation.CreateTopicRequest.input:type_name -> lobehub.v1.conversation.TopicCreateInput
@@ -24126,7 +24473,7 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	21,  // 63: lobehub.v1.conversation.BatchCreateTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
 	23,  // 64: lobehub.v1.conversation.UpdateTopicRequest.value:type_name -> lobehub.v1.conversation.TopicUpdateValue
 	21,  // 65: lobehub.v1.conversation.UpdateTopicResponse.topic:type_name -> lobehub.v1.conversation.Topic
-	357, // 66: lobehub.v1.conversation.UpdateTopicMetadataRequest.metadata:type_name -> google.protobuf.Struct
+	361, // 66: lobehub.v1.conversation.UpdateTopicMetadataRequest.metadata:type_name -> google.protobuf.Struct
 	21,  // 67: lobehub.v1.conversation.UpdateTopicMetadataResponse.topic:type_name -> lobehub.v1.conversation.Topic
 	21,  // 68: lobehub.v1.conversation.MarkTopicReadResponse.topic:type_name -> lobehub.v1.conversation.Topic
 	3,   // 69: lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest.scope:type_name -> lobehub.v1.conversation.TopicBulkScope
@@ -24143,29 +24490,29 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	21,  // 80: lobehub.v1.conversation.ListTrashedTopicsResponse.topics:type_name -> lobehub.v1.conversation.Topic
 	77,  // 81: lobehub.v1.conversation.RankTopicsResponse.items:type_name -> lobehub.v1.conversation.TopicRankItem
 	81,  // 82: lobehub.v1.conversation.RecentTopicGroup.members:type_name -> lobehub.v1.conversation.RecentTopicGroupMember
-	356, // 83: lobehub.v1.conversation.RecentTopic.updated_at:type_name -> google.protobuf.Timestamp
+	360, // 83: lobehub.v1.conversation.RecentTopic.updated_at:type_name -> google.protobuf.Timestamp
 	80,  // 84: lobehub.v1.conversation.RecentTopic.agent:type_name -> lobehub.v1.conversation.RecentTopicAgent
 	82,  // 85: lobehub.v1.conversation.RecentTopic.group:type_name -> lobehub.v1.conversation.RecentTopicGroup
 	83,  // 86: lobehub.v1.conversation.RecentTopicsResponse.items:type_name -> lobehub.v1.conversation.RecentTopic
 	21,  // 87: lobehub.v1.conversation.SearchTopicsResponse.items:type_name -> lobehub.v1.conversation.Topic
-	358, // 88: lobehub.v1.conversation.TopicTranscriptMessage.error:type_name -> google.protobuf.Value
-	357, // 89: lobehub.v1.conversation.TopicTranscriptMessage.metadata:type_name -> google.protobuf.Struct
-	358, // 90: lobehub.v1.conversation.TopicTranscriptMessage.reasoning:type_name -> google.protobuf.Value
-	358, // 91: lobehub.v1.conversation.TopicTranscriptMessage.tools:type_name -> google.protobuf.Value
-	357, // 92: lobehub.v1.conversation.TopicTranscriptMessage.usage:type_name -> google.protobuf.Struct
-	358, // 93: lobehub.v1.conversation.TopicTranscriptMessage.plugin_error:type_name -> google.protobuf.Value
-	356, // 94: lobehub.v1.conversation.TopicTranscriptMessage.created_at:type_name -> google.protobuf.Timestamp
+	362, // 88: lobehub.v1.conversation.TopicTranscriptMessage.error:type_name -> google.protobuf.Value
+	361, // 89: lobehub.v1.conversation.TopicTranscriptMessage.metadata:type_name -> google.protobuf.Struct
+	362, // 90: lobehub.v1.conversation.TopicTranscriptMessage.reasoning:type_name -> google.protobuf.Value
+	362, // 91: lobehub.v1.conversation.TopicTranscriptMessage.tools:type_name -> google.protobuf.Value
+	361, // 92: lobehub.v1.conversation.TopicTranscriptMessage.usage:type_name -> google.protobuf.Struct
+	362, // 93: lobehub.v1.conversation.TopicTranscriptMessage.plugin_error:type_name -> google.protobuf.Value
+	360, // 94: lobehub.v1.conversation.TopicTranscriptMessage.created_at:type_name -> google.protobuf.Timestamp
 	21,  // 95: lobehub.v1.conversation.GetTopicTranscriptResponse.topic:type_name -> lobehub.v1.conversation.Topic
 	88,  // 96: lobehub.v1.conversation.GetTopicTranscriptResponse.items:type_name -> lobehub.v1.conversation.TopicTranscriptMessage
 	21,  // 97: lobehub.v1.conversation.GetTopicTranscriptOperationResponse.topic:type_name -> lobehub.v1.conversation.Topic
 	88,  // 98: lobehub.v1.conversation.GetTopicTranscriptOperationResponse.items:type_name -> lobehub.v1.conversation.TopicTranscriptMessage
-	358, // 99: lobehub.v1.conversation.BranchTopicAtMessageRequest.editor_data:type_name -> google.protobuf.Value
-	357, // 100: lobehub.v1.conversation.UpdateTopicModelRequest.metadata:type_name -> google.protobuf.Struct
+	362, // 99: lobehub.v1.conversation.BranchTopicAtMessageRequest.editor_data:type_name -> google.protobuf.Value
+	361, // 100: lobehub.v1.conversation.UpdateTopicModelRequest.metadata:type_name -> google.protobuf.Struct
 	21,  // 101: lobehub.v1.conversation.UpdateTopicModelResponse.topic:type_name -> lobehub.v1.conversation.Topic
-	357, // 102: lobehub.v1.conversation.CancelRateLimitContinuationResponse.metadata:type_name -> google.protobuf.Struct
+	361, // 102: lobehub.v1.conversation.CancelRateLimitContinuationResponse.metadata:type_name -> google.protobuf.Struct
 	0,   // 103: lobehub.v1.conversation.SettleRunningOperationRequest.status:type_name -> lobehub.v1.conversation.TopicStatus
 	4,   // 104: lobehub.v1.conversation.SettleRunningOperationResponse.outcome:type_name -> lobehub.v1.conversation.TopicSettleOutcome
-	358, // 105: lobehub.v1.conversation.SettleRunningOperationResponse.hooks:type_name -> google.protobuf.Value
+	362, // 105: lobehub.v1.conversation.SettleRunningOperationResponse.hooks:type_name -> google.protobuf.Value
 	112, // 106: lobehub.v1.conversation.IssueWorktreeReceiptResponse.receipt:type_name -> lobehub.v1.conversation.WorktreeReceipt
 	114, // 107: lobehub.v1.conversation.OwnedWorktree.cleanup:type_name -> lobehub.v1.conversation.OwnedWorktreeCleanup
 	115, // 108: lobehub.v1.conversation.DiscardOwnedWorktreeResponse.entry:type_name -> lobehub.v1.conversation.OwnedWorktree
@@ -24176,27 +24523,27 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	115, // 113: lobehub.v1.conversation.ReportOwnedWorktreeCleanupResponse.entry:type_name -> lobehub.v1.conversation.OwnedWorktree
 	126, // 114: lobehub.v1.conversation.RestoreOwnedWorktreeRequest.result:type_name -> lobehub.v1.conversation.OwnedWorktreeRestoreResult
 	126, // 115: lobehub.v1.conversation.RestoreOwnedWorktreeResponse.result:type_name -> lobehub.v1.conversation.OwnedWorktreeRestoreResult
-	358, // 116: lobehub.v1.conversation.Message.editor_data:type_name -> google.protobuf.Value
-	358, // 117: lobehub.v1.conversation.Message.reasoning:type_name -> google.protobuf.Value
-	358, // 118: lobehub.v1.conversation.Message.search:type_name -> google.protobuf.Value
-	357, // 119: lobehub.v1.conversation.Message.metadata:type_name -> google.protobuf.Struct
-	357, // 120: lobehub.v1.conversation.Message.usage:type_name -> google.protobuf.Struct
-	358, // 121: lobehub.v1.conversation.Message.error:type_name -> google.protobuf.Value
-	358, // 122: lobehub.v1.conversation.Message.tools:type_name -> google.protobuf.Value
-	356, // 123: lobehub.v1.conversation.Message.created_at:type_name -> google.protobuf.Timestamp
-	356, // 124: lobehub.v1.conversation.Message.updated_at:type_name -> google.protobuf.Timestamp
-	356, // 125: lobehub.v1.conversation.Message.accessed_at:type_name -> google.protobuf.Timestamp
-	356, // 126: lobehub.v1.conversation.Message.deleted_at:type_name -> google.protobuf.Timestamp
+	362, // 116: lobehub.v1.conversation.Message.editor_data:type_name -> google.protobuf.Value
+	362, // 117: lobehub.v1.conversation.Message.reasoning:type_name -> google.protobuf.Value
+	362, // 118: lobehub.v1.conversation.Message.search:type_name -> google.protobuf.Value
+	361, // 119: lobehub.v1.conversation.Message.metadata:type_name -> google.protobuf.Struct
+	361, // 120: lobehub.v1.conversation.Message.usage:type_name -> google.protobuf.Struct
+	362, // 121: lobehub.v1.conversation.Message.error:type_name -> google.protobuf.Value
+	362, // 122: lobehub.v1.conversation.Message.tools:type_name -> google.protobuf.Value
+	360, // 123: lobehub.v1.conversation.Message.created_at:type_name -> google.protobuf.Timestamp
+	360, // 124: lobehub.v1.conversation.Message.updated_at:type_name -> google.protobuf.Timestamp
+	360, // 125: lobehub.v1.conversation.Message.accessed_at:type_name -> google.protobuf.Timestamp
+	360, // 126: lobehub.v1.conversation.Message.deleted_at:type_name -> google.protobuf.Timestamp
 	182, // 127: lobehub.v1.conversation.Message.relations:type_name -> lobehub.v1.conversation.MessageRelations
-	358, // 128: lobehub.v1.conversation.MessageCreateInput.editor_data:type_name -> google.protobuf.Value
-	358, // 129: lobehub.v1.conversation.MessageCreateInput.reasoning:type_name -> google.protobuf.Value
-	358, // 130: lobehub.v1.conversation.MessageCreateInput.search:type_name -> google.protobuf.Value
-	357, // 131: lobehub.v1.conversation.MessageCreateInput.metadata:type_name -> google.protobuf.Struct
-	358, // 132: lobehub.v1.conversation.MessageCreateInput.error:type_name -> google.protobuf.Value
-	358, // 133: lobehub.v1.conversation.MessageCreateInput.tools:type_name -> google.protobuf.Value
-	357, // 134: lobehub.v1.conversation.MessageCreateInput.usage:type_name -> google.protobuf.Struct
-	356, // 135: lobehub.v1.conversation.MessageCreateInput.created_at:type_name -> google.protobuf.Timestamp
-	356, // 136: lobehub.v1.conversation.MessageCreateInput.updated_at:type_name -> google.protobuf.Timestamp
+	362, // 128: lobehub.v1.conversation.MessageCreateInput.editor_data:type_name -> google.protobuf.Value
+	362, // 129: lobehub.v1.conversation.MessageCreateInput.reasoning:type_name -> google.protobuf.Value
+	362, // 130: lobehub.v1.conversation.MessageCreateInput.search:type_name -> google.protobuf.Value
+	361, // 131: lobehub.v1.conversation.MessageCreateInput.metadata:type_name -> google.protobuf.Struct
+	362, // 132: lobehub.v1.conversation.MessageCreateInput.error:type_name -> google.protobuf.Value
+	362, // 133: lobehub.v1.conversation.MessageCreateInput.tools:type_name -> google.protobuf.Value
+	361, // 134: lobehub.v1.conversation.MessageCreateInput.usage:type_name -> google.protobuf.Struct
+	360, // 135: lobehub.v1.conversation.MessageCreateInput.created_at:type_name -> google.protobuf.Timestamp
+	360, // 136: lobehub.v1.conversation.MessageCreateInput.updated_at:type_name -> google.protobuf.Timestamp
 	11,  // 137: lobehub.v1.conversation.MessageUpdateValue.content:type_name -> lobehub.v1.conversation.NullableString
 	17,  // 138: lobehub.v1.conversation.MessageUpdateValue.editor_data:type_name -> lobehub.v1.conversation.NullableValue
 	17,  // 139: lobehub.v1.conversation.MessageUpdateValue.error:type_name -> lobehub.v1.conversation.NullableValue
@@ -24210,7 +24557,7 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	17,  // 147: lobehub.v1.conversation.MessageUpdateValue.tools:type_name -> lobehub.v1.conversation.NullableValue
 	11,  // 148: lobehub.v1.conversation.MessageUpdateValue.trace_id:type_name -> lobehub.v1.conversation.NullableString
 	16,  // 149: lobehub.v1.conversation.MessageUpdateValue.usage:type_name -> lobehub.v1.conversation.NullableStruct
-	356, // 150: lobehub.v1.conversation.MessageCursor.created_at:type_name -> google.protobuf.Timestamp
+	360, // 150: lobehub.v1.conversation.MessageCursor.created_at:type_name -> google.protobuf.Timestamp
 	129, // 151: lobehub.v1.conversation.GetMessageDetailResponse.message:type_name -> lobehub.v1.conversation.Message
 	129, // 152: lobehub.v1.conversation.GetMessagesByIdsResponse.messages:type_name -> lobehub.v1.conversation.Message
 	132, // 153: lobehub.v1.conversation.GetMessagesRequest.before:type_name -> lobehub.v1.conversation.MessageCursor
@@ -24225,22 +24572,22 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	129, // 162: lobehub.v1.conversation.BatchCreateMessagesResponse.messages:type_name -> lobehub.v1.conversation.Message
 	131, // 163: lobehub.v1.conversation.UpdateMessageRequest.value:type_name -> lobehub.v1.conversation.MessageUpdateValue
 	129, // 164: lobehub.v1.conversation.UpdateMessageResponse.message:type_name -> lobehub.v1.conversation.Message
-	357, // 165: lobehub.v1.conversation.UpdateMessageMetadataRequest.metadata:type_name -> google.protobuf.Struct
+	361, // 165: lobehub.v1.conversation.UpdateMessageMetadataRequest.metadata:type_name -> google.protobuf.Struct
 	129, // 166: lobehub.v1.conversation.UpdateMessageMetadataResponse.message:type_name -> lobehub.v1.conversation.Message
 	134, // 167: lobehub.v1.conversation.SoftDeleteMessagesResponse.messages:type_name -> lobehub.v1.conversation.SoftDeletedMessage
 	135, // 168: lobehub.v1.conversation.RestoreMessagesRequest.entries:type_name -> lobehub.v1.conversation.RestoreMessageEntry
 	129, // 169: lobehub.v1.conversation.RestoreMessagesResponse.messages:type_name -> lobehub.v1.conversation.Message
 	129, // 170: lobehub.v1.conversation.ListTrashedMessagesResponse.messages:type_name -> lobehub.v1.conversation.Message
-	358, // 171: lobehub.v1.conversation.MessagePlugin.state:type_name -> google.protobuf.Value
-	358, // 172: lobehub.v1.conversation.MessagePlugin.error:type_name -> google.protobuf.Value
-	358, // 173: lobehub.v1.conversation.MessagePlugin.intervention:type_name -> google.protobuf.Value
-	358, // 174: lobehub.v1.conversation.MessageRelatedFile.metadata:type_name -> google.protobuf.Value
-	358, // 175: lobehub.v1.conversation.MessageGroup.editor_data:type_name -> google.protobuf.Value
-	357, // 176: lobehub.v1.conversation.MessageGroup.metadata:type_name -> google.protobuf.Struct
-	356, // 177: lobehub.v1.conversation.MessageGroup.accessed_at:type_name -> google.protobuf.Timestamp
-	356, // 178: lobehub.v1.conversation.MessageGroup.created_at:type_name -> google.protobuf.Timestamp
-	356, // 179: lobehub.v1.conversation.MessageGroup.updated_at:type_name -> google.protobuf.Timestamp
-	357, // 180: lobehub.v1.conversation.MessageTaskDetail.metadata:type_name -> google.protobuf.Struct
+	362, // 171: lobehub.v1.conversation.MessagePlugin.state:type_name -> google.protobuf.Value
+	362, // 172: lobehub.v1.conversation.MessagePlugin.error:type_name -> google.protobuf.Value
+	362, // 173: lobehub.v1.conversation.MessagePlugin.intervention:type_name -> google.protobuf.Value
+	362, // 174: lobehub.v1.conversation.MessageRelatedFile.metadata:type_name -> google.protobuf.Value
+	362, // 175: lobehub.v1.conversation.MessageGroup.editor_data:type_name -> google.protobuf.Value
+	361, // 176: lobehub.v1.conversation.MessageGroup.metadata:type_name -> google.protobuf.Struct
+	360, // 177: lobehub.v1.conversation.MessageGroup.accessed_at:type_name -> google.protobuf.Timestamp
+	360, // 178: lobehub.v1.conversation.MessageGroup.created_at:type_name -> google.protobuf.Timestamp
+	360, // 179: lobehub.v1.conversation.MessageGroup.updated_at:type_name -> google.protobuf.Timestamp
+	361, // 180: lobehub.v1.conversation.MessageTaskDetail.metadata:type_name -> google.protobuf.Struct
 	174, // 181: lobehub.v1.conversation.MessageRelations.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
 	175, // 182: lobehub.v1.conversation.MessageRelations.files:type_name -> lobehub.v1.conversation.MessageRelatedFile
 	176, // 183: lobehub.v1.conversation.MessageRelations.message_group:type_name -> lobehub.v1.conversation.MessageGroup
@@ -24265,21 +24612,21 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	17,  // 202: lobehub.v1.conversation.MessagePluginUpdate.intervention:type_name -> lobehub.v1.conversation.NullableValue
 	190, // 203: lobehub.v1.conversation.UpdateMessagePluginRequest.value:type_name -> lobehub.v1.conversation.MessagePluginUpdate
 	174, // 204: lobehub.v1.conversation.UpdateMessagePluginResponse.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
-	357, // 205: lobehub.v1.conversation.UpdatePluginStateRequest.value:type_name -> google.protobuf.Struct
+	361, // 205: lobehub.v1.conversation.UpdatePluginStateRequest.value:type_name -> google.protobuf.Struct
 	174, // 206: lobehub.v1.conversation.UpdatePluginStateResponse.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
-	358, // 207: lobehub.v1.conversation.UpdatePluginErrorRequest.value:type_name -> google.protobuf.Value
+	362, // 207: lobehub.v1.conversation.UpdatePluginErrorRequest.value:type_name -> google.protobuf.Value
 	174, // 208: lobehub.v1.conversation.UpdatePluginErrorResponse.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
-	357, // 209: lobehub.v1.conversation.UpdateToolMessageValue.metadata:type_name -> google.protobuf.Struct
-	358, // 210: lobehub.v1.conversation.UpdateToolMessageValue.plugin_error:type_name -> google.protobuf.Value
-	357, // 211: lobehub.v1.conversation.UpdateToolMessageValue.plugin_state:type_name -> google.protobuf.Struct
+	361, // 209: lobehub.v1.conversation.UpdateToolMessageValue.metadata:type_name -> google.protobuf.Struct
+	362, // 210: lobehub.v1.conversation.UpdateToolMessageValue.plugin_error:type_name -> google.protobuf.Value
+	361, // 211: lobehub.v1.conversation.UpdateToolMessageValue.plugin_state:type_name -> google.protobuf.Struct
 	185, // 212: lobehub.v1.conversation.UpdateToolMessageValue.heterogeneous_tool_state:type_name -> lobehub.v1.conversation.HeterogeneousToolStateSnapshot
 	197, // 213: lobehub.v1.conversation.UpdateToolMessageRequest.value:type_name -> lobehub.v1.conversation.UpdateToolMessageValue
 	129, // 214: lobehub.v1.conversation.UpdateToolMessageResponse.message:type_name -> lobehub.v1.conversation.Message
 	174, // 215: lobehub.v1.conversation.UpdateToolMessageResponse.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
-	358, // 216: lobehub.v1.conversation.UpdateToolArgumentsRequest.value:type_name -> google.protobuf.Value
+	362, // 216: lobehub.v1.conversation.UpdateToolArgumentsRequest.value:type_name -> google.protobuf.Value
 	129, // 217: lobehub.v1.conversation.UpdateToolArgumentsResponse.parent_message:type_name -> lobehub.v1.conversation.Message
 	174, // 218: lobehub.v1.conversation.UpdateToolArgumentsResponse.plugin:type_name -> lobehub.v1.conversation.MessagePlugin
-	357, // 219: lobehub.v1.conversation.UpdateMessageGroupMetadataRequest.metadata:type_name -> google.protobuf.Struct
+	361, // 219: lobehub.v1.conversation.UpdateMessageGroupMetadataRequest.metadata:type_name -> google.protobuf.Struct
 	176, // 220: lobehub.v1.conversation.UpdateMessageGroupMetadataResponse.message_group:type_name -> lobehub.v1.conversation.MessageGroup
 	132, // 221: lobehub.v1.conversation.GetMessagesByCursorRequest.cursor:type_name -> lobehub.v1.conversation.MessageCursor
 	129, // 222: lobehub.v1.conversation.GetMessagesByCursorResponse.messages:type_name -> lobehub.v1.conversation.Message
@@ -24294,37 +24641,37 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	234, // 231: lobehub.v1.conversation.RankModelsResponse.items:type_name -> lobehub.v1.conversation.ModelRankItem
 	236, // 232: lobehub.v1.conversation.GetHeatmapsResponse.items:type_name -> lobehub.v1.conversation.HeatmapPoint
 	236, // 233: lobehub.v1.conversation.GetTokenHeatmapsResponse.items:type_name -> lobehub.v1.conversation.HeatmapPoint
-	353, // 234: lobehub.v1.conversation.GetReasoningsResponse.reasonings:type_name -> lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry
-	358, // 235: lobehub.v1.conversation.GetMessageOriginResponse.agent_sender:type_name -> google.protobuf.Value
-	358, // 236: lobehub.v1.conversation.GetToolResultPayloadResponse.plugin_state:type_name -> google.protobuf.Value
-	358, // 237: lobehub.v1.conversation.ToolResultPayload.plugin_state:type_name -> google.protobuf.Value
+	357, // 234: lobehub.v1.conversation.GetReasoningsResponse.reasonings:type_name -> lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry
+	362, // 235: lobehub.v1.conversation.GetMessageOriginResponse.agent_sender:type_name -> google.protobuf.Value
+	362, // 236: lobehub.v1.conversation.GetToolResultPayloadResponse.plugin_state:type_name -> google.protobuf.Value
+	362, // 237: lobehub.v1.conversation.ToolResultPayload.plugin_state:type_name -> google.protobuf.Value
 	248, // 238: lobehub.v1.conversation.GetToolResultPayloadsResponse.items:type_name -> lobehub.v1.conversation.ToolResultPayload
 	251, // 239: lobehub.v1.conversation.GetInterventionSnapshotResponse.statuses:type_name -> lobehub.v1.conversation.InterventionStatusEntry
-	356, // 240: lobehub.v1.conversation.TopicMessageSearchMatch.created_at:type_name -> google.protobuf.Timestamp
+	360, // 240: lobehub.v1.conversation.TopicMessageSearchMatch.created_at:type_name -> google.protobuf.Timestamp
 	254, // 241: lobehub.v1.conversation.SearchInTopicResponse.items:type_name -> lobehub.v1.conversation.TopicMessageSearchMatch
 	129, // 242: lobehub.v1.conversation.SearchMessagesResponse.items:type_name -> lobehub.v1.conversation.Message
-	356, // 243: lobehub.v1.conversation.SearchByKeywordRequest.start_date:type_name -> google.protobuf.Timestamp
-	356, // 244: lobehub.v1.conversation.SearchByKeywordRequest.end_date:type_name -> google.protobuf.Timestamp
-	356, // 245: lobehub.v1.conversation.SearchByKeywordItem.created_at:type_name -> google.protobuf.Timestamp
+	360, // 243: lobehub.v1.conversation.SearchByKeywordRequest.start_date:type_name -> google.protobuf.Timestamp
+	360, // 244: lobehub.v1.conversation.SearchByKeywordRequest.end_date:type_name -> google.protobuf.Timestamp
+	360, // 245: lobehub.v1.conversation.SearchByKeywordItem.created_at:type_name -> google.protobuf.Timestamp
 	259, // 246: lobehub.v1.conversation.SearchByKeywordResponse.items:type_name -> lobehub.v1.conversation.SearchByKeywordItem
 	129, // 247: lobehub.v1.conversation.CreateCompressionGroupResponse.messages_to_summarize:type_name -> lobehub.v1.conversation.Message
 	176, // 248: lobehub.v1.conversation.FinalizeCompressionResponse.message_group:type_name -> lobehub.v1.conversation.MessageGroup
 	129, // 249: lobehub.v1.conversation.GetCompressedGroupMembersResponse.messages:type_name -> lobehub.v1.conversation.Message
 	5,   // 250: lobehub.v1.conversation.NullableThreadType.value:type_name -> lobehub.v1.conversation.ThreadType
 	6,   // 251: lobehub.v1.conversation.NullableThreadStatus.value:type_name -> lobehub.v1.conversation.ThreadStatus
-	358, // 252: lobehub.v1.conversation.Thread.editor_data:type_name -> google.protobuf.Value
+	362, // 252: lobehub.v1.conversation.Thread.editor_data:type_name -> google.protobuf.Value
 	5,   // 253: lobehub.v1.conversation.Thread.type:type_name -> lobehub.v1.conversation.ThreadType
 	6,   // 254: lobehub.v1.conversation.Thread.status:type_name -> lobehub.v1.conversation.ThreadStatus
-	356, // 255: lobehub.v1.conversation.Thread.last_active_at:type_name -> google.protobuf.Timestamp
-	356, // 256: lobehub.v1.conversation.Thread.accessed_at:type_name -> google.protobuf.Timestamp
-	356, // 257: lobehub.v1.conversation.Thread.created_at:type_name -> google.protobuf.Timestamp
-	356, // 258: lobehub.v1.conversation.Thread.updated_at:type_name -> google.protobuf.Timestamp
-	357, // 259: lobehub.v1.conversation.Thread.metadata:type_name -> google.protobuf.Struct
-	356, // 260: lobehub.v1.conversation.Thread.deleted_at:type_name -> google.protobuf.Timestamp
-	358, // 261: lobehub.v1.conversation.ThreadCreateInput.editor_data:type_name -> google.protobuf.Value
+	360, // 255: lobehub.v1.conversation.Thread.last_active_at:type_name -> google.protobuf.Timestamp
+	360, // 256: lobehub.v1.conversation.Thread.accessed_at:type_name -> google.protobuf.Timestamp
+	360, // 257: lobehub.v1.conversation.Thread.created_at:type_name -> google.protobuf.Timestamp
+	360, // 258: lobehub.v1.conversation.Thread.updated_at:type_name -> google.protobuf.Timestamp
+	361, // 259: lobehub.v1.conversation.Thread.metadata:type_name -> google.protobuf.Struct
+	360, // 260: lobehub.v1.conversation.Thread.deleted_at:type_name -> google.protobuf.Timestamp
+	362, // 261: lobehub.v1.conversation.ThreadCreateInput.editor_data:type_name -> google.protobuf.Value
 	5,   // 262: lobehub.v1.conversation.ThreadCreateInput.type:type_name -> lobehub.v1.conversation.ThreadType
 	6,   // 263: lobehub.v1.conversation.ThreadCreateInput.status:type_name -> lobehub.v1.conversation.ThreadStatus
-	357, // 264: lobehub.v1.conversation.ThreadCreateInput.metadata:type_name -> google.protobuf.Struct
+	361, // 264: lobehub.v1.conversation.ThreadCreateInput.metadata:type_name -> google.protobuf.Struct
 	11,  // 265: lobehub.v1.conversation.ThreadUpdateValue.title:type_name -> lobehub.v1.conversation.NullableString
 	11,  // 266: lobehub.v1.conversation.ThreadUpdateValue.content:type_name -> lobehub.v1.conversation.NullableString
 	17,  // 267: lobehub.v1.conversation.ThreadUpdateValue.editor_data:type_name -> lobehub.v1.conversation.NullableValue
@@ -24345,9 +24692,9 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	279, // 282: lobehub.v1.conversation.UpdateThreadRequest.value:type_name -> lobehub.v1.conversation.ThreadUpdateValue
 	277, // 283: lobehub.v1.conversation.UpdateThreadResponse.thread:type_name -> lobehub.v1.conversation.Thread
 	7,   // 284: lobehub.v1.conversation.TopicShare.visibility:type_name -> lobehub.v1.conversation.TopicShareVisibility
-	356, // 285: lobehub.v1.conversation.TopicShare.accessed_at:type_name -> google.protobuf.Timestamp
-	356, // 286: lobehub.v1.conversation.TopicShare.created_at:type_name -> google.protobuf.Timestamp
-	356, // 287: lobehub.v1.conversation.TopicShare.updated_at:type_name -> google.protobuf.Timestamp
+	360, // 285: lobehub.v1.conversation.TopicShare.accessed_at:type_name -> google.protobuf.Timestamp
+	360, // 286: lobehub.v1.conversation.TopicShare.created_at:type_name -> google.protobuf.Timestamp
+	360, // 287: lobehub.v1.conversation.TopicShare.updated_at:type_name -> google.protobuf.Timestamp
 	7,   // 288: lobehub.v1.conversation.TopicShareAccessMetadata.visibility:type_name -> lobehub.v1.conversation.TopicShareVisibility
 	7,   // 289: lobehub.v1.conversation.EnableTopicShareRequest.visibility:type_name -> lobehub.v1.conversation.TopicShareVisibility
 	292, // 290: lobehub.v1.conversation.EnableTopicShareResponse.share:type_name -> lobehub.v1.conversation.TopicShare
@@ -24356,333 +24703,343 @@ var file_lobehub_v1_conversation_conversation_proto_depIdxs = []int32{
 	292, // 293: lobehub.v1.conversation.UpdateTopicShareVisibilityResponse.share:type_name -> lobehub.v1.conversation.TopicShare
 	293, // 294: lobehub.v1.conversation.GetTopicShareAccessResponse.metadata:type_name -> lobehub.v1.conversation.TopicShareAccessMetadata
 	292, // 295: lobehub.v1.conversation.RecordTopicShareViewResponse.share:type_name -> lobehub.v1.conversation.TopicShare
-	358, // 296: lobehub.v1.conversation.TopicComment.editor_data:type_name -> google.protobuf.Value
-	357, // 297: lobehub.v1.conversation.TopicComment.anchor_preview:type_name -> google.protobuf.Struct
-	356, // 298: lobehub.v1.conversation.TopicComment.deleted_at:type_name -> google.protobuf.Timestamp
-	356, // 299: lobehub.v1.conversation.TopicComment.moderated_at:type_name -> google.protobuf.Timestamp
-	356, // 300: lobehub.v1.conversation.TopicComment.moderation_expires_at:type_name -> google.protobuf.Timestamp
-	356, // 301: lobehub.v1.conversation.TopicComment.created_at:type_name -> google.protobuf.Timestamp
-	356, // 302: lobehub.v1.conversation.TopicComment.updated_at:type_name -> google.protobuf.Timestamp
+	362, // 296: lobehub.v1.conversation.TopicComment.editor_data:type_name -> google.protobuf.Value
+	361, // 297: lobehub.v1.conversation.TopicComment.anchor_preview:type_name -> google.protobuf.Struct
+	360, // 298: lobehub.v1.conversation.TopicComment.deleted_at:type_name -> google.protobuf.Timestamp
+	360, // 299: lobehub.v1.conversation.TopicComment.moderated_at:type_name -> google.protobuf.Timestamp
+	360, // 300: lobehub.v1.conversation.TopicComment.moderation_expires_at:type_name -> google.protobuf.Timestamp
+	360, // 301: lobehub.v1.conversation.TopicComment.created_at:type_name -> google.protobuf.Timestamp
+	360, // 302: lobehub.v1.conversation.TopicComment.updated_at:type_name -> google.protobuf.Timestamp
 	306, // 303: lobehub.v1.conversation.TopicCommentThread.root:type_name -> lobehub.v1.conversation.TopicComment
-	354, // 304: lobehub.v1.conversation.TopicCommentSummary.count_by_message:type_name -> lobehub.v1.conversation.TopicCommentSummary.CountByMessageEntry
+	358, // 304: lobehub.v1.conversation.TopicCommentSummary.count_by_message:type_name -> lobehub.v1.conversation.TopicCommentSummary.CountByMessageEntry
 	306, // 305: lobehub.v1.conversation.GetTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
 	307, // 306: lobehub.v1.conversation.ListTopicCommentThreadsResponse.items:type_name -> lobehub.v1.conversation.TopicCommentThread
 	306, // 307: lobehub.v1.conversation.ListTopicCommentRepliesResponse.items:type_name -> lobehub.v1.conversation.TopicComment
-	358, // 308: lobehub.v1.conversation.CreateTopicCommentRequest.editor_data:type_name -> google.protobuf.Value
+	362, // 308: lobehub.v1.conversation.CreateTopicCommentRequest.editor_data:type_name -> google.protobuf.Value
 	306, // 309: lobehub.v1.conversation.CreateTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
-	358, // 310: lobehub.v1.conversation.UpdateTopicCommentRequest.editor_data:type_name -> google.protobuf.Value
+	362, // 310: lobehub.v1.conversation.UpdateTopicCommentRequest.editor_data:type_name -> google.protobuf.Value
 	306, // 311: lobehub.v1.conversation.UpdateTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
 	8,   // 312: lobehub.v1.conversation.DeleteTopicCommentResponse.mode:type_name -> lobehub.v1.conversation.TopicCommentDeleteMode
-	306, // 313: lobehub.v1.conversation.RestoreTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
-	308, // 314: lobehub.v1.conversation.GetTopicCommentSummaryResponse.summary:type_name -> lobehub.v1.conversation.TopicCommentSummary
-	357, // 315: lobehub.v1.conversation.TopicDocument.metadata:type_name -> google.protobuf.Struct
-	356, // 316: lobehub.v1.conversation.TopicDocument.created_at:type_name -> google.protobuf.Timestamp
-	356, // 317: lobehub.v1.conversation.TopicDocument.updated_at:type_name -> google.protobuf.Timestamp
-	356, // 318: lobehub.v1.conversation.TopicDocument.associated_at:type_name -> google.protobuf.Timestamp
-	356, // 319: lobehub.v1.conversation.TopicDocumentAssociation.created_at:type_name -> google.protobuf.Timestamp
-	326, // 320: lobehub.v1.conversation.AssociateTopicDocumentResponse.association:type_name -> lobehub.v1.conversation.TopicDocumentAssociation
-	326, // 321: lobehub.v1.conversation.GetTopicDocumentResponse.association:type_name -> lobehub.v1.conversation.TopicDocumentAssociation
-	325, // 322: lobehub.v1.conversation.ListTopicDocumentsResponse.items:type_name -> lobehub.v1.conversation.TopicDocument
-	10,  // 323: lobehub.v1.conversation.TrashItem.resource_type:type_name -> lobehub.v1.conversation.TrashResourceType
-	357, // 324: lobehub.v1.conversation.TrashItem.meta:type_name -> google.protobuf.Struct
-	356, // 325: lobehub.v1.conversation.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
-	356, // 326: lobehub.v1.conversation.TrashItem.expires_at:type_name -> google.protobuf.Timestamp
-	356, // 327: lobehub.v1.conversation.TrashItem.created_at:type_name -> google.protobuf.Timestamp
-	356, // 328: lobehub.v1.conversation.TrashCursor.deleted_at:type_name -> google.protobuf.Timestamp
-	10,  // 329: lobehub.v1.conversation.ListTrashItemsRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
-	339, // 330: lobehub.v1.conversation.ListTrashItemsRequest.before:type_name -> lobehub.v1.conversation.TrashCursor
-	9,   // 331: lobehub.v1.conversation.ListTrashItemsRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
-	338, // 332: lobehub.v1.conversation.ListTrashItemsResponse.items:type_name -> lobehub.v1.conversation.TrashItem
-	339, // 333: lobehub.v1.conversation.ListTrashItemsResponse.next_cursor:type_name -> lobehub.v1.conversation.TrashCursor
-	10,  // 334: lobehub.v1.conversation.CountTrashByTypeRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
-	9,   // 335: lobehub.v1.conversation.CountTrashByTypeRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
-	355, // 336: lobehub.v1.conversation.CountTrashByTypeResponse.counts:type_name -> lobehub.v1.conversation.CountTrashByTypeResponse.CountsEntry
-	338, // 337: lobehub.v1.conversation.RestoreTrashItemsResponse.items:type_name -> lobehub.v1.conversation.TrashItem
-	337, // 338: lobehub.v1.conversation.RestoreTrashItemsResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
-	337, // 339: lobehub.v1.conversation.PurgeTrashItemsResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
-	10,  // 340: lobehub.v1.conversation.EmptyTrashRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
-	9,   // 341: lobehub.v1.conversation.EmptyTrashRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
-	337, // 342: lobehub.v1.conversation.EmptyTrashResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
-	10,  // 343: lobehub.v1.conversation.TrashResource.resource_type:type_name -> lobehub.v1.conversation.TrashResourceType
-	350, // 344: lobehub.v1.conversation.TrashResourcesRequest.resources:type_name -> lobehub.v1.conversation.TrashResource
-	338, // 345: lobehub.v1.conversation.TrashResourcesResponse.items:type_name -> lobehub.v1.conversation.TrashItem
-	337, // 346: lobehub.v1.conversation.TrashResourcesResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
-	358, // 347: lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry.value:type_name -> google.protobuf.Value
-	24,  // 348: lobehub.v1.conversation.ConversationService.GetTopicDetail:input_type -> lobehub.v1.conversation.GetTopicDetailRequest
-	28,  // 349: lobehub.v1.conversation.ConversationService.GetTopics:input_type -> lobehub.v1.conversation.GetTopicsRequest
-	31,  // 350: lobehub.v1.conversation.ConversationService.QueryTopics:input_type -> lobehub.v1.conversation.QueryTopicsRequest
-	26,  // 351: lobehub.v1.conversation.ConversationService.GetTopicsByIds:input_type -> lobehub.v1.conversation.GetTopicsByIdsRequest
-	33,  // 352: lobehub.v1.conversation.ConversationService.CreateTopic:input_type -> lobehub.v1.conversation.CreateTopicRequest
-	35,  // 353: lobehub.v1.conversation.ConversationService.BatchCreateTopics:input_type -> lobehub.v1.conversation.BatchCreateTopicsRequest
-	37,  // 354: lobehub.v1.conversation.ConversationService.UpdateTopic:input_type -> lobehub.v1.conversation.UpdateTopicRequest
-	39,  // 355: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:input_type -> lobehub.v1.conversation.UpdateTopicMetadataRequest
-	41,  // 356: lobehub.v1.conversation.ConversationService.MarkTopicRead:input_type -> lobehub.v1.conversation.MarkTopicReadRequest
-	43,  // 357: lobehub.v1.conversation.ConversationService.DeleteTopic:input_type -> lobehub.v1.conversation.DeleteTopicRequest
-	45,  // 358: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:input_type -> lobehub.v1.conversation.BatchDeleteTopicsRequest
-	47,  // 359: lobehub.v1.conversation.ConversationService.DeleteAllTopics:input_type -> lobehub.v1.conversation.DeleteAllTopicsRequest
-	49,  // 360: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest
-	51,  // 361: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest
-	53,  // 362: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest
-	55,  // 363: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:input_type -> lobehub.v1.conversation.SoftDeleteTopicsRequest
-	57,  // 364: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:input_type -> lobehub.v1.conversation.SoftDeleteAllTopicsRequest
-	59,  // 365: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest
-	61,  // 366: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest
-	63,  // 367: lobehub.v1.conversation.ConversationService.RestoreTopics:input_type -> lobehub.v1.conversation.RestoreTopicsRequest
-	65,  // 368: lobehub.v1.conversation.ConversationService.ListTrashedTopics:input_type -> lobehub.v1.conversation.ListTrashedTopicsRequest
-	67,  // 369: lobehub.v1.conversation.ConversationService.PurgeTopics:input_type -> lobehub.v1.conversation.PurgeTopicsRequest
-	69,  // 370: lobehub.v1.conversation.ConversationService.CountTopics:input_type -> lobehub.v1.conversation.CountTopicsRequest
-	71,  // 371: lobehub.v1.conversation.ConversationService.HasTopics:input_type -> lobehub.v1.conversation.HasTopicsRequest
-	73,  // 372: lobehub.v1.conversation.ConversationService.HasTopicFiles:input_type -> lobehub.v1.conversation.HasTopicFilesRequest
-	75,  // 373: lobehub.v1.conversation.ConversationService.GetMaxTaskDuration:input_type -> lobehub.v1.conversation.GetMaxTaskDurationRequest
-	78,  // 374: lobehub.v1.conversation.ConversationService.RankTopics:input_type -> lobehub.v1.conversation.RankTopicsRequest
-	84,  // 375: lobehub.v1.conversation.ConversationService.RecentTopics:input_type -> lobehub.v1.conversation.RecentTopicsRequest
-	86,  // 376: lobehub.v1.conversation.ConversationService.SearchTopics:input_type -> lobehub.v1.conversation.SearchTopicsRequest
-	89,  // 377: lobehub.v1.conversation.ConversationService.GetTopicTranscript:input_type -> lobehub.v1.conversation.GetTopicTranscriptRequest
-	91,  // 378: lobehub.v1.conversation.ConversationService.GetTopicContext:input_type -> lobehub.v1.conversation.GetTopicContextRequest
-	93,  // 379: lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation:input_type -> lobehub.v1.conversation.GetTopicTranscriptOperationRequest
-	95,  // 380: lobehub.v1.conversation.ConversationService.CloneTopic:input_type -> lobehub.v1.conversation.CloneTopicRequest
-	97,  // 381: lobehub.v1.conversation.ConversationService.ForkTopic:input_type -> lobehub.v1.conversation.ForkTopicRequest
-	99,  // 382: lobehub.v1.conversation.ConversationService.BranchTopicAtMessage:input_type -> lobehub.v1.conversation.BranchTopicAtMessageRequest
-	101, // 383: lobehub.v1.conversation.ConversationService.ImportTopic:input_type -> lobehub.v1.conversation.ImportTopicRequest
-	103, // 384: lobehub.v1.conversation.ConversationService.UpdateTopicModel:input_type -> lobehub.v1.conversation.UpdateTopicModelRequest
-	105, // 385: lobehub.v1.conversation.ConversationService.BatchMoveTopics:input_type -> lobehub.v1.conversation.BatchMoveTopicsRequest
-	107, // 386: lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation:input_type -> lobehub.v1.conversation.CancelRateLimitContinuationRequest
-	109, // 387: lobehub.v1.conversation.ConversationService.SettleRunningOperation:input_type -> lobehub.v1.conversation.SettleRunningOperationRequest
-	111, // 388: lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt:input_type -> lobehub.v1.conversation.IssueWorktreeReceiptRequest
-	116, // 389: lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree:input_type -> lobehub.v1.conversation.DiscardOwnedWorktreeRequest
-	118, // 390: lobehub.v1.conversation.ConversationService.KeepOwnedWorktree:input_type -> lobehub.v1.conversation.KeepOwnedWorktreeRequest
-	121, // 391: lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups:input_type -> lobehub.v1.conversation.ClaimLocalWorktreeCleanupsRequest
-	124, // 392: lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup:input_type -> lobehub.v1.conversation.ReportOwnedWorktreeCleanupRequest
-	127, // 393: lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree:input_type -> lobehub.v1.conversation.RestoreOwnedWorktreeRequest
-	136, // 394: lobehub.v1.conversation.ConversationService.GetMessageDetail:input_type -> lobehub.v1.conversation.GetMessageDetailRequest
-	138, // 395: lobehub.v1.conversation.ConversationService.GetMessagesByIds:input_type -> lobehub.v1.conversation.GetMessagesByIdsRequest
-	140, // 396: lobehub.v1.conversation.ConversationService.GetMessages:input_type -> lobehub.v1.conversation.GetMessagesRequest
-	142, // 397: lobehub.v1.conversation.ConversationService.GetMessagesBySessionId:input_type -> lobehub.v1.conversation.GetMessagesBySessionIdRequest
-	144, // 398: lobehub.v1.conversation.ConversationService.GetMessageByClientId:input_type -> lobehub.v1.conversation.GetMessageByClientIdRequest
-	146, // 399: lobehub.v1.conversation.ConversationService.GetTopicMessageTree:input_type -> lobehub.v1.conversation.GetTopicMessageTreeRequest
-	148, // 400: lobehub.v1.conversation.ConversationService.GetMessageChildren:input_type -> lobehub.v1.conversation.GetMessageChildrenRequest
-	150, // 401: lobehub.v1.conversation.ConversationService.CheckMessageDescendant:input_type -> lobehub.v1.conversation.CheckMessageDescendantRequest
-	152, // 402: lobehub.v1.conversation.ConversationService.CreateMessage:input_type -> lobehub.v1.conversation.CreateMessageRequest
-	154, // 403: lobehub.v1.conversation.ConversationService.BatchCreateMessages:input_type -> lobehub.v1.conversation.BatchCreateMessagesRequest
-	156, // 404: lobehub.v1.conversation.ConversationService.UpdateMessage:input_type -> lobehub.v1.conversation.UpdateMessageRequest
-	158, // 405: lobehub.v1.conversation.ConversationService.UpdateMessageMetadata:input_type -> lobehub.v1.conversation.UpdateMessageMetadataRequest
-	160, // 406: lobehub.v1.conversation.ConversationService.DeleteMessage:input_type -> lobehub.v1.conversation.DeleteMessageRequest
-	162, // 407: lobehub.v1.conversation.ConversationService.DeleteMessages:input_type -> lobehub.v1.conversation.DeleteMessagesRequest
-	164, // 408: lobehub.v1.conversation.ConversationService.DeleteAllMessages:input_type -> lobehub.v1.conversation.DeleteAllMessagesRequest
-	166, // 409: lobehub.v1.conversation.ConversationService.SoftDeleteMessages:input_type -> lobehub.v1.conversation.SoftDeleteMessagesRequest
-	168, // 410: lobehub.v1.conversation.ConversationService.RestoreMessages:input_type -> lobehub.v1.conversation.RestoreMessagesRequest
-	170, // 411: lobehub.v1.conversation.ConversationService.ListTrashedMessages:input_type -> lobehub.v1.conversation.ListTrashedMessagesRequest
-	172, // 412: lobehub.v1.conversation.ConversationService.PurgeMessages:input_type -> lobehub.v1.conversation.PurgeMessagesRequest
-	183, // 413: lobehub.v1.conversation.ConversationService.AddFilesToMessage:input_type -> lobehub.v1.conversation.AddFilesToMessageRequest
-	187, // 414: lobehub.v1.conversation.ConversationService.BatchMutate:input_type -> lobehub.v1.conversation.BatchMutateRequest
-	191, // 415: lobehub.v1.conversation.ConversationService.UpdateMessagePlugin:input_type -> lobehub.v1.conversation.UpdateMessagePluginRequest
-	193, // 416: lobehub.v1.conversation.ConversationService.UpdatePluginState:input_type -> lobehub.v1.conversation.UpdatePluginStateRequest
-	195, // 417: lobehub.v1.conversation.ConversationService.UpdatePluginError:input_type -> lobehub.v1.conversation.UpdatePluginErrorRequest
-	198, // 418: lobehub.v1.conversation.ConversationService.UpdateToolMessage:input_type -> lobehub.v1.conversation.UpdateToolMessageRequest
-	200, // 419: lobehub.v1.conversation.ConversationService.UpdateToolArguments:input_type -> lobehub.v1.conversation.UpdateToolArgumentsRequest
-	202, // 420: lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata:input_type -> lobehub.v1.conversation.UpdateMessageGroupMetadataRequest
-	204, // 421: lobehub.v1.conversation.ConversationService.UpdateMessageRAG:input_type -> lobehub.v1.conversation.UpdateMessageRAGRequest
-	206, // 422: lobehub.v1.conversation.ConversationService.UpdateTranslate:input_type -> lobehub.v1.conversation.UpdateTranslateRequest
-	208, // 423: lobehub.v1.conversation.ConversationService.UpdateTTS:input_type -> lobehub.v1.conversation.UpdateTTSRequest
-	210, // 424: lobehub.v1.conversation.ConversationService.AssertToolDispatch:input_type -> lobehub.v1.conversation.AssertToolDispatchRequest
-	212, // 425: lobehub.v1.conversation.ConversationService.DiagnoseTopic:input_type -> lobehub.v1.conversation.DiagnoseTopicRequest
-	214, // 426: lobehub.v1.conversation.ConversationService.RepairTopic:input_type -> lobehub.v1.conversation.RepairTopicRequest
-	218, // 427: lobehub.v1.conversation.ConversationService.GetMessagesByCursor:input_type -> lobehub.v1.conversation.GetMessagesByCursorRequest
-	221, // 428: lobehub.v1.conversation.ConversationService.ListAll:input_type -> lobehub.v1.conversation.ListAllRequest
-	223, // 429: lobehub.v1.conversation.ConversationService.Count:input_type -> lobehub.v1.conversation.CountRequest
-	225, // 430: lobehub.v1.conversation.ConversationService.CountByTopic:input_type -> lobehub.v1.conversation.CountByTopicRequest
-	228, // 431: lobehub.v1.conversation.ConversationService.CountWords:input_type -> lobehub.v1.conversation.CountWordsRequest
-	230, // 432: lobehub.v1.conversation.ConversationService.TopicStats:input_type -> lobehub.v1.conversation.TopicStatsRequest
-	233, // 433: lobehub.v1.conversation.ConversationService.RankModels:input_type -> lobehub.v1.conversation.RankModelsRequest
-	237, // 434: lobehub.v1.conversation.ConversationService.GetHeatmaps:input_type -> lobehub.v1.conversation.GetHeatmapsRequest
-	239, // 435: lobehub.v1.conversation.ConversationService.GetTokenHeatmaps:input_type -> lobehub.v1.conversation.GetTokenHeatmapsRequest
-	241, // 436: lobehub.v1.conversation.ConversationService.GetReasonings:input_type -> lobehub.v1.conversation.GetReasoningsRequest
-	243, // 437: lobehub.v1.conversation.ConversationService.GetMessageOrigin:input_type -> lobehub.v1.conversation.GetMessageOriginRequest
-	245, // 438: lobehub.v1.conversation.ConversationService.GetToolResultPayload:input_type -> lobehub.v1.conversation.GetToolResultPayloadRequest
-	247, // 439: lobehub.v1.conversation.ConversationService.GetToolResultPayloads:input_type -> lobehub.v1.conversation.GetToolResultPayloadsRequest
-	250, // 440: lobehub.v1.conversation.ConversationService.GetInterventionSnapshot:input_type -> lobehub.v1.conversation.GetInterventionSnapshotRequest
-	216, // 441: lobehub.v1.conversation.ConversationService.GetTopicPreviews:input_type -> lobehub.v1.conversation.GetTopicPreviewsRequest
-	253, // 442: lobehub.v1.conversation.ConversationService.SearchInTopic:input_type -> lobehub.v1.conversation.SearchInTopicRequest
-	256, // 443: lobehub.v1.conversation.ConversationService.SearchMessages:input_type -> lobehub.v1.conversation.SearchMessagesRequest
-	258, // 444: lobehub.v1.conversation.ConversationService.SearchByKeyword:input_type -> lobehub.v1.conversation.SearchByKeywordRequest
-	261, // 445: lobehub.v1.conversation.ConversationService.RemoveMessageQuery:input_type -> lobehub.v1.conversation.RemoveMessageQueryRequest
-	263, // 446: lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant:input_type -> lobehub.v1.conversation.RemoveMessagesByAssistantRequest
-	265, // 447: lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup:input_type -> lobehub.v1.conversation.RemoveMessagesByGroupRequest
-	267, // 448: lobehub.v1.conversation.ConversationService.CreateCompressionGroup:input_type -> lobehub.v1.conversation.CreateCompressionGroupRequest
-	269, // 449: lobehub.v1.conversation.ConversationService.FinalizeCompression:input_type -> lobehub.v1.conversation.FinalizeCompressionRequest
-	271, // 450: lobehub.v1.conversation.ConversationService.CancelCompression:input_type -> lobehub.v1.conversation.CancelCompressionRequest
-	273, // 451: lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers:input_type -> lobehub.v1.conversation.GetCompressedGroupMembersRequest
-	280, // 452: lobehub.v1.conversation.ConversationService.GetThread:input_type -> lobehub.v1.conversation.GetThreadRequest
-	282, // 453: lobehub.v1.conversation.ConversationService.ListThreads:input_type -> lobehub.v1.conversation.ListThreadsRequest
-	284, // 454: lobehub.v1.conversation.ConversationService.CreateThread:input_type -> lobehub.v1.conversation.CreateThreadRequest
-	286, // 455: lobehub.v1.conversation.ConversationService.UpdateThread:input_type -> lobehub.v1.conversation.UpdateThreadRequest
-	288, // 456: lobehub.v1.conversation.ConversationService.DeleteThread:input_type -> lobehub.v1.conversation.DeleteThreadRequest
-	290, // 457: lobehub.v1.conversation.ConversationService.DeleteAllThreads:input_type -> lobehub.v1.conversation.DeleteAllThreadsRequest
-	294, // 458: lobehub.v1.conversation.ConversationService.EnableTopicShare:input_type -> lobehub.v1.conversation.EnableTopicShareRequest
-	296, // 459: lobehub.v1.conversation.ConversationService.DisableTopicShare:input_type -> lobehub.v1.conversation.DisableTopicShareRequest
-	298, // 460: lobehub.v1.conversation.ConversationService.GetTopicShare:input_type -> lobehub.v1.conversation.GetTopicShareRequest
-	300, // 461: lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility:input_type -> lobehub.v1.conversation.UpdateTopicShareVisibilityRequest
-	302, // 462: lobehub.v1.conversation.ConversationService.GetTopicShareAccess:input_type -> lobehub.v1.conversation.GetTopicShareAccessRequest
-	304, // 463: lobehub.v1.conversation.ConversationService.RecordTopicShareView:input_type -> lobehub.v1.conversation.RecordTopicShareViewRequest
-	309, // 464: lobehub.v1.conversation.ConversationService.GetTopicComment:input_type -> lobehub.v1.conversation.GetTopicCommentRequest
-	311, // 465: lobehub.v1.conversation.ConversationService.ListTopicCommentThreads:input_type -> lobehub.v1.conversation.ListTopicCommentThreadsRequest
-	313, // 466: lobehub.v1.conversation.ConversationService.ListTopicCommentReplies:input_type -> lobehub.v1.conversation.ListTopicCommentRepliesRequest
-	315, // 467: lobehub.v1.conversation.ConversationService.CreateTopicComment:input_type -> lobehub.v1.conversation.CreateTopicCommentRequest
-	317, // 468: lobehub.v1.conversation.ConversationService.UpdateTopicComment:input_type -> lobehub.v1.conversation.UpdateTopicCommentRequest
-	319, // 469: lobehub.v1.conversation.ConversationService.DeleteTopicComment:input_type -> lobehub.v1.conversation.DeleteTopicCommentRequest
-	321, // 470: lobehub.v1.conversation.ConversationService.RestoreTopicComment:input_type -> lobehub.v1.conversation.RestoreTopicCommentRequest
-	323, // 471: lobehub.v1.conversation.ConversationService.GetTopicCommentSummary:input_type -> lobehub.v1.conversation.GetTopicCommentSummaryRequest
-	327, // 472: lobehub.v1.conversation.ConversationService.AssociateTopicDocument:input_type -> lobehub.v1.conversation.AssociateTopicDocumentRequest
-	329, // 473: lobehub.v1.conversation.ConversationService.DisassociateTopicDocument:input_type -> lobehub.v1.conversation.DisassociateTopicDocumentRequest
-	331, // 474: lobehub.v1.conversation.ConversationService.GetTopicDocument:input_type -> lobehub.v1.conversation.GetTopicDocumentRequest
-	333, // 475: lobehub.v1.conversation.ConversationService.ListTopicDocuments:input_type -> lobehub.v1.conversation.ListTopicDocumentsRequest
-	335, // 476: lobehub.v1.conversation.ConversationService.ListDocumentTopics:input_type -> lobehub.v1.conversation.ListDocumentTopicsRequest
-	340, // 477: lobehub.v1.conversation.TrashService.ListTrashItems:input_type -> lobehub.v1.conversation.ListTrashItemsRequest
-	342, // 478: lobehub.v1.conversation.TrashService.CountTrashByType:input_type -> lobehub.v1.conversation.CountTrashByTypeRequest
-	344, // 479: lobehub.v1.conversation.TrashService.RestoreTrashItems:input_type -> lobehub.v1.conversation.RestoreTrashItemsRequest
-	346, // 480: lobehub.v1.conversation.TrashService.PurgeTrashItems:input_type -> lobehub.v1.conversation.PurgeTrashItemsRequest
-	348, // 481: lobehub.v1.conversation.TrashService.EmptyTrash:input_type -> lobehub.v1.conversation.EmptyTrashRequest
-	351, // 482: lobehub.v1.conversation.TrashService.TrashResources:input_type -> lobehub.v1.conversation.TrashResourcesRequest
-	25,  // 483: lobehub.v1.conversation.ConversationService.GetTopicDetail:output_type -> lobehub.v1.conversation.GetTopicDetailResponse
-	29,  // 484: lobehub.v1.conversation.ConversationService.GetTopics:output_type -> lobehub.v1.conversation.GetTopicsResponse
-	32,  // 485: lobehub.v1.conversation.ConversationService.QueryTopics:output_type -> lobehub.v1.conversation.QueryTopicsResponse
-	27,  // 486: lobehub.v1.conversation.ConversationService.GetTopicsByIds:output_type -> lobehub.v1.conversation.GetTopicsByIdsResponse
-	34,  // 487: lobehub.v1.conversation.ConversationService.CreateTopic:output_type -> lobehub.v1.conversation.CreateTopicResponse
-	36,  // 488: lobehub.v1.conversation.ConversationService.BatchCreateTopics:output_type -> lobehub.v1.conversation.BatchCreateTopicsResponse
-	38,  // 489: lobehub.v1.conversation.ConversationService.UpdateTopic:output_type -> lobehub.v1.conversation.UpdateTopicResponse
-	40,  // 490: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:output_type -> lobehub.v1.conversation.UpdateTopicMetadataResponse
-	42,  // 491: lobehub.v1.conversation.ConversationService.MarkTopicRead:output_type -> lobehub.v1.conversation.MarkTopicReadResponse
-	44,  // 492: lobehub.v1.conversation.ConversationService.DeleteTopic:output_type -> lobehub.v1.conversation.DeleteTopicResponse
-	46,  // 493: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:output_type -> lobehub.v1.conversation.BatchDeleteTopicsResponse
-	48,  // 494: lobehub.v1.conversation.ConversationService.DeleteAllTopics:output_type -> lobehub.v1.conversation.DeleteAllTopicsResponse
-	50,  // 495: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdResponse
-	52,  // 496: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdResponse
-	54,  // 497: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdResponse
-	56,  // 498: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:output_type -> lobehub.v1.conversation.SoftDeleteTopicsResponse
-	58,  // 499: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:output_type -> lobehub.v1.conversation.SoftDeleteAllTopicsResponse
-	60,  // 500: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse
-	62,  // 501: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse
-	64,  // 502: lobehub.v1.conversation.ConversationService.RestoreTopics:output_type -> lobehub.v1.conversation.RestoreTopicsResponse
-	66,  // 503: lobehub.v1.conversation.ConversationService.ListTrashedTopics:output_type -> lobehub.v1.conversation.ListTrashedTopicsResponse
-	68,  // 504: lobehub.v1.conversation.ConversationService.PurgeTopics:output_type -> lobehub.v1.conversation.PurgeTopicsResponse
-	70,  // 505: lobehub.v1.conversation.ConversationService.CountTopics:output_type -> lobehub.v1.conversation.CountTopicsResponse
-	72,  // 506: lobehub.v1.conversation.ConversationService.HasTopics:output_type -> lobehub.v1.conversation.HasTopicsResponse
-	74,  // 507: lobehub.v1.conversation.ConversationService.HasTopicFiles:output_type -> lobehub.v1.conversation.HasTopicFilesResponse
-	76,  // 508: lobehub.v1.conversation.ConversationService.GetMaxTaskDuration:output_type -> lobehub.v1.conversation.GetMaxTaskDurationResponse
-	79,  // 509: lobehub.v1.conversation.ConversationService.RankTopics:output_type -> lobehub.v1.conversation.RankTopicsResponse
-	85,  // 510: lobehub.v1.conversation.ConversationService.RecentTopics:output_type -> lobehub.v1.conversation.RecentTopicsResponse
-	87,  // 511: lobehub.v1.conversation.ConversationService.SearchTopics:output_type -> lobehub.v1.conversation.SearchTopicsResponse
-	90,  // 512: lobehub.v1.conversation.ConversationService.GetTopicTranscript:output_type -> lobehub.v1.conversation.GetTopicTranscriptResponse
-	92,  // 513: lobehub.v1.conversation.ConversationService.GetTopicContext:output_type -> lobehub.v1.conversation.GetTopicContextResponse
-	94,  // 514: lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation:output_type -> lobehub.v1.conversation.GetTopicTranscriptOperationResponse
-	96,  // 515: lobehub.v1.conversation.ConversationService.CloneTopic:output_type -> lobehub.v1.conversation.CloneTopicResponse
-	98,  // 516: lobehub.v1.conversation.ConversationService.ForkTopic:output_type -> lobehub.v1.conversation.ForkTopicResponse
-	100, // 517: lobehub.v1.conversation.ConversationService.BranchTopicAtMessage:output_type -> lobehub.v1.conversation.BranchTopicAtMessageResponse
-	102, // 518: lobehub.v1.conversation.ConversationService.ImportTopic:output_type -> lobehub.v1.conversation.ImportTopicResponse
-	104, // 519: lobehub.v1.conversation.ConversationService.UpdateTopicModel:output_type -> lobehub.v1.conversation.UpdateTopicModelResponse
-	106, // 520: lobehub.v1.conversation.ConversationService.BatchMoveTopics:output_type -> lobehub.v1.conversation.BatchMoveTopicsResponse
-	108, // 521: lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation:output_type -> lobehub.v1.conversation.CancelRateLimitContinuationResponse
-	110, // 522: lobehub.v1.conversation.ConversationService.SettleRunningOperation:output_type -> lobehub.v1.conversation.SettleRunningOperationResponse
-	113, // 523: lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt:output_type -> lobehub.v1.conversation.IssueWorktreeReceiptResponse
-	117, // 524: lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree:output_type -> lobehub.v1.conversation.DiscardOwnedWorktreeResponse
-	119, // 525: lobehub.v1.conversation.ConversationService.KeepOwnedWorktree:output_type -> lobehub.v1.conversation.KeepOwnedWorktreeResponse
-	122, // 526: lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups:output_type -> lobehub.v1.conversation.ClaimLocalWorktreeCleanupsResponse
-	125, // 527: lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup:output_type -> lobehub.v1.conversation.ReportOwnedWorktreeCleanupResponse
-	128, // 528: lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree:output_type -> lobehub.v1.conversation.RestoreOwnedWorktreeResponse
-	137, // 529: lobehub.v1.conversation.ConversationService.GetMessageDetail:output_type -> lobehub.v1.conversation.GetMessageDetailResponse
-	139, // 530: lobehub.v1.conversation.ConversationService.GetMessagesByIds:output_type -> lobehub.v1.conversation.GetMessagesByIdsResponse
-	141, // 531: lobehub.v1.conversation.ConversationService.GetMessages:output_type -> lobehub.v1.conversation.GetMessagesResponse
-	143, // 532: lobehub.v1.conversation.ConversationService.GetMessagesBySessionId:output_type -> lobehub.v1.conversation.GetMessagesBySessionIdResponse
-	145, // 533: lobehub.v1.conversation.ConversationService.GetMessageByClientId:output_type -> lobehub.v1.conversation.GetMessageByClientIdResponse
-	147, // 534: lobehub.v1.conversation.ConversationService.GetTopicMessageTree:output_type -> lobehub.v1.conversation.GetTopicMessageTreeResponse
-	149, // 535: lobehub.v1.conversation.ConversationService.GetMessageChildren:output_type -> lobehub.v1.conversation.GetMessageChildrenResponse
-	151, // 536: lobehub.v1.conversation.ConversationService.CheckMessageDescendant:output_type -> lobehub.v1.conversation.CheckMessageDescendantResponse
-	153, // 537: lobehub.v1.conversation.ConversationService.CreateMessage:output_type -> lobehub.v1.conversation.CreateMessageResponse
-	155, // 538: lobehub.v1.conversation.ConversationService.BatchCreateMessages:output_type -> lobehub.v1.conversation.BatchCreateMessagesResponse
-	157, // 539: lobehub.v1.conversation.ConversationService.UpdateMessage:output_type -> lobehub.v1.conversation.UpdateMessageResponse
-	159, // 540: lobehub.v1.conversation.ConversationService.UpdateMessageMetadata:output_type -> lobehub.v1.conversation.UpdateMessageMetadataResponse
-	161, // 541: lobehub.v1.conversation.ConversationService.DeleteMessage:output_type -> lobehub.v1.conversation.DeleteMessageResponse
-	163, // 542: lobehub.v1.conversation.ConversationService.DeleteMessages:output_type -> lobehub.v1.conversation.DeleteMessagesResponse
-	165, // 543: lobehub.v1.conversation.ConversationService.DeleteAllMessages:output_type -> lobehub.v1.conversation.DeleteAllMessagesResponse
-	167, // 544: lobehub.v1.conversation.ConversationService.SoftDeleteMessages:output_type -> lobehub.v1.conversation.SoftDeleteMessagesResponse
-	169, // 545: lobehub.v1.conversation.ConversationService.RestoreMessages:output_type -> lobehub.v1.conversation.RestoreMessagesResponse
-	171, // 546: lobehub.v1.conversation.ConversationService.ListTrashedMessages:output_type -> lobehub.v1.conversation.ListTrashedMessagesResponse
-	173, // 547: lobehub.v1.conversation.ConversationService.PurgeMessages:output_type -> lobehub.v1.conversation.PurgeMessagesResponse
-	184, // 548: lobehub.v1.conversation.ConversationService.AddFilesToMessage:output_type -> lobehub.v1.conversation.AddFilesToMessageResponse
-	189, // 549: lobehub.v1.conversation.ConversationService.BatchMutate:output_type -> lobehub.v1.conversation.BatchMutateResponse
-	192, // 550: lobehub.v1.conversation.ConversationService.UpdateMessagePlugin:output_type -> lobehub.v1.conversation.UpdateMessagePluginResponse
-	194, // 551: lobehub.v1.conversation.ConversationService.UpdatePluginState:output_type -> lobehub.v1.conversation.UpdatePluginStateResponse
-	196, // 552: lobehub.v1.conversation.ConversationService.UpdatePluginError:output_type -> lobehub.v1.conversation.UpdatePluginErrorResponse
-	199, // 553: lobehub.v1.conversation.ConversationService.UpdateToolMessage:output_type -> lobehub.v1.conversation.UpdateToolMessageResponse
-	201, // 554: lobehub.v1.conversation.ConversationService.UpdateToolArguments:output_type -> lobehub.v1.conversation.UpdateToolArgumentsResponse
-	203, // 555: lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata:output_type -> lobehub.v1.conversation.UpdateMessageGroupMetadataResponse
-	205, // 556: lobehub.v1.conversation.ConversationService.UpdateMessageRAG:output_type -> lobehub.v1.conversation.UpdateMessageRAGResponse
-	207, // 557: lobehub.v1.conversation.ConversationService.UpdateTranslate:output_type -> lobehub.v1.conversation.UpdateTranslateResponse
-	209, // 558: lobehub.v1.conversation.ConversationService.UpdateTTS:output_type -> lobehub.v1.conversation.UpdateTTSResponse
-	211, // 559: lobehub.v1.conversation.ConversationService.AssertToolDispatch:output_type -> lobehub.v1.conversation.AssertToolDispatchResponse
-	213, // 560: lobehub.v1.conversation.ConversationService.DiagnoseTopic:output_type -> lobehub.v1.conversation.DiagnoseTopicResponse
-	215, // 561: lobehub.v1.conversation.ConversationService.RepairTopic:output_type -> lobehub.v1.conversation.RepairTopicResponse
-	219, // 562: lobehub.v1.conversation.ConversationService.GetMessagesByCursor:output_type -> lobehub.v1.conversation.GetMessagesByCursorResponse
-	222, // 563: lobehub.v1.conversation.ConversationService.ListAll:output_type -> lobehub.v1.conversation.ListAllResponse
-	224, // 564: lobehub.v1.conversation.ConversationService.Count:output_type -> lobehub.v1.conversation.CountResponse
-	227, // 565: lobehub.v1.conversation.ConversationService.CountByTopic:output_type -> lobehub.v1.conversation.CountByTopicResponse
-	229, // 566: lobehub.v1.conversation.ConversationService.CountWords:output_type -> lobehub.v1.conversation.CountWordsResponse
-	232, // 567: lobehub.v1.conversation.ConversationService.TopicStats:output_type -> lobehub.v1.conversation.TopicStatsResponse
-	235, // 568: lobehub.v1.conversation.ConversationService.RankModels:output_type -> lobehub.v1.conversation.RankModelsResponse
-	238, // 569: lobehub.v1.conversation.ConversationService.GetHeatmaps:output_type -> lobehub.v1.conversation.GetHeatmapsResponse
-	240, // 570: lobehub.v1.conversation.ConversationService.GetTokenHeatmaps:output_type -> lobehub.v1.conversation.GetTokenHeatmapsResponse
-	242, // 571: lobehub.v1.conversation.ConversationService.GetReasonings:output_type -> lobehub.v1.conversation.GetReasoningsResponse
-	244, // 572: lobehub.v1.conversation.ConversationService.GetMessageOrigin:output_type -> lobehub.v1.conversation.GetMessageOriginResponse
-	246, // 573: lobehub.v1.conversation.ConversationService.GetToolResultPayload:output_type -> lobehub.v1.conversation.GetToolResultPayloadResponse
-	249, // 574: lobehub.v1.conversation.ConversationService.GetToolResultPayloads:output_type -> lobehub.v1.conversation.GetToolResultPayloadsResponse
-	252, // 575: lobehub.v1.conversation.ConversationService.GetInterventionSnapshot:output_type -> lobehub.v1.conversation.GetInterventionSnapshotResponse
-	217, // 576: lobehub.v1.conversation.ConversationService.GetTopicPreviews:output_type -> lobehub.v1.conversation.GetTopicPreviewsResponse
-	255, // 577: lobehub.v1.conversation.ConversationService.SearchInTopic:output_type -> lobehub.v1.conversation.SearchInTopicResponse
-	257, // 578: lobehub.v1.conversation.ConversationService.SearchMessages:output_type -> lobehub.v1.conversation.SearchMessagesResponse
-	260, // 579: lobehub.v1.conversation.ConversationService.SearchByKeyword:output_type -> lobehub.v1.conversation.SearchByKeywordResponse
-	262, // 580: lobehub.v1.conversation.ConversationService.RemoveMessageQuery:output_type -> lobehub.v1.conversation.RemoveMessageQueryResponse
-	264, // 581: lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant:output_type -> lobehub.v1.conversation.RemoveMessagesByAssistantResponse
-	266, // 582: lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup:output_type -> lobehub.v1.conversation.RemoveMessagesByGroupResponse
-	268, // 583: lobehub.v1.conversation.ConversationService.CreateCompressionGroup:output_type -> lobehub.v1.conversation.CreateCompressionGroupResponse
-	270, // 584: lobehub.v1.conversation.ConversationService.FinalizeCompression:output_type -> lobehub.v1.conversation.FinalizeCompressionResponse
-	272, // 585: lobehub.v1.conversation.ConversationService.CancelCompression:output_type -> lobehub.v1.conversation.CancelCompressionResponse
-	274, // 586: lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers:output_type -> lobehub.v1.conversation.GetCompressedGroupMembersResponse
-	281, // 587: lobehub.v1.conversation.ConversationService.GetThread:output_type -> lobehub.v1.conversation.GetThreadResponse
-	283, // 588: lobehub.v1.conversation.ConversationService.ListThreads:output_type -> lobehub.v1.conversation.ListThreadsResponse
-	285, // 589: lobehub.v1.conversation.ConversationService.CreateThread:output_type -> lobehub.v1.conversation.CreateThreadResponse
-	287, // 590: lobehub.v1.conversation.ConversationService.UpdateThread:output_type -> lobehub.v1.conversation.UpdateThreadResponse
-	289, // 591: lobehub.v1.conversation.ConversationService.DeleteThread:output_type -> lobehub.v1.conversation.DeleteThreadResponse
-	291, // 592: lobehub.v1.conversation.ConversationService.DeleteAllThreads:output_type -> lobehub.v1.conversation.DeleteAllThreadsResponse
-	295, // 593: lobehub.v1.conversation.ConversationService.EnableTopicShare:output_type -> lobehub.v1.conversation.EnableTopicShareResponse
-	297, // 594: lobehub.v1.conversation.ConversationService.DisableTopicShare:output_type -> lobehub.v1.conversation.DisableTopicShareResponse
-	299, // 595: lobehub.v1.conversation.ConversationService.GetTopicShare:output_type -> lobehub.v1.conversation.GetTopicShareResponse
-	301, // 596: lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility:output_type -> lobehub.v1.conversation.UpdateTopicShareVisibilityResponse
-	303, // 597: lobehub.v1.conversation.ConversationService.GetTopicShareAccess:output_type -> lobehub.v1.conversation.GetTopicShareAccessResponse
-	305, // 598: lobehub.v1.conversation.ConversationService.RecordTopicShareView:output_type -> lobehub.v1.conversation.RecordTopicShareViewResponse
-	310, // 599: lobehub.v1.conversation.ConversationService.GetTopicComment:output_type -> lobehub.v1.conversation.GetTopicCommentResponse
-	312, // 600: lobehub.v1.conversation.ConversationService.ListTopicCommentThreads:output_type -> lobehub.v1.conversation.ListTopicCommentThreadsResponse
-	314, // 601: lobehub.v1.conversation.ConversationService.ListTopicCommentReplies:output_type -> lobehub.v1.conversation.ListTopicCommentRepliesResponse
-	316, // 602: lobehub.v1.conversation.ConversationService.CreateTopicComment:output_type -> lobehub.v1.conversation.CreateTopicCommentResponse
-	318, // 603: lobehub.v1.conversation.ConversationService.UpdateTopicComment:output_type -> lobehub.v1.conversation.UpdateTopicCommentResponse
-	320, // 604: lobehub.v1.conversation.ConversationService.DeleteTopicComment:output_type -> lobehub.v1.conversation.DeleteTopicCommentResponse
-	322, // 605: lobehub.v1.conversation.ConversationService.RestoreTopicComment:output_type -> lobehub.v1.conversation.RestoreTopicCommentResponse
-	324, // 606: lobehub.v1.conversation.ConversationService.GetTopicCommentSummary:output_type -> lobehub.v1.conversation.GetTopicCommentSummaryResponse
-	328, // 607: lobehub.v1.conversation.ConversationService.AssociateTopicDocument:output_type -> lobehub.v1.conversation.AssociateTopicDocumentResponse
-	330, // 608: lobehub.v1.conversation.ConversationService.DisassociateTopicDocument:output_type -> lobehub.v1.conversation.DisassociateTopicDocumentResponse
-	332, // 609: lobehub.v1.conversation.ConversationService.GetTopicDocument:output_type -> lobehub.v1.conversation.GetTopicDocumentResponse
-	334, // 610: lobehub.v1.conversation.ConversationService.ListTopicDocuments:output_type -> lobehub.v1.conversation.ListTopicDocumentsResponse
-	336, // 611: lobehub.v1.conversation.ConversationService.ListDocumentTopics:output_type -> lobehub.v1.conversation.ListDocumentTopicsResponse
-	341, // 612: lobehub.v1.conversation.TrashService.ListTrashItems:output_type -> lobehub.v1.conversation.ListTrashItemsResponse
-	343, // 613: lobehub.v1.conversation.TrashService.CountTrashByType:output_type -> lobehub.v1.conversation.CountTrashByTypeResponse
-	345, // 614: lobehub.v1.conversation.TrashService.RestoreTrashItems:output_type -> lobehub.v1.conversation.RestoreTrashItemsResponse
-	347, // 615: lobehub.v1.conversation.TrashService.PurgeTrashItems:output_type -> lobehub.v1.conversation.PurgeTrashItemsResponse
-	349, // 616: lobehub.v1.conversation.TrashService.EmptyTrash:output_type -> lobehub.v1.conversation.EmptyTrashResponse
-	352, // 617: lobehub.v1.conversation.TrashService.TrashResources:output_type -> lobehub.v1.conversation.TrashResourcesResponse
-	483, // [483:618] is the sub-list for method output_type
-	348, // [348:483] is the sub-list for method input_type
-	348, // [348:348] is the sub-list for extension type_name
-	348, // [348:348] is the sub-list for extension extendee
-	0,   // [0:348] is the sub-list for field type_name
+	306, // 313: lobehub.v1.conversation.DeleteTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
+	306, // 314: lobehub.v1.conversation.ModerateRemoveTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
+	360, // 315: lobehub.v1.conversation.ModerateRemoveTopicCommentResponse.moderation_expires_at:type_name -> google.protobuf.Timestamp
+	306, // 316: lobehub.v1.conversation.RestoreTopicCommentResponse.comment:type_name -> lobehub.v1.conversation.TopicComment
+	308, // 317: lobehub.v1.conversation.GetTopicCommentSummaryResponse.summary:type_name -> lobehub.v1.conversation.TopicCommentSummary
+	361, // 318: lobehub.v1.conversation.TopicDocument.metadata:type_name -> google.protobuf.Struct
+	360, // 319: lobehub.v1.conversation.TopicDocument.created_at:type_name -> google.protobuf.Timestamp
+	360, // 320: lobehub.v1.conversation.TopicDocument.updated_at:type_name -> google.protobuf.Timestamp
+	360, // 321: lobehub.v1.conversation.TopicDocument.associated_at:type_name -> google.protobuf.Timestamp
+	360, // 322: lobehub.v1.conversation.TopicDocumentAssociation.created_at:type_name -> google.protobuf.Timestamp
+	328, // 323: lobehub.v1.conversation.AssociateTopicDocumentResponse.association:type_name -> lobehub.v1.conversation.TopicDocumentAssociation
+	361, // 324: lobehub.v1.conversation.CreateTopicDocumentRequest.metadata:type_name -> google.protobuf.Struct
+	327, // 325: lobehub.v1.conversation.CreateTopicDocumentResponse.document:type_name -> lobehub.v1.conversation.TopicDocument
+	328, // 326: lobehub.v1.conversation.CreateTopicDocumentResponse.association:type_name -> lobehub.v1.conversation.TopicDocumentAssociation
+	328, // 327: lobehub.v1.conversation.GetTopicDocumentResponse.association:type_name -> lobehub.v1.conversation.TopicDocumentAssociation
+	327, // 328: lobehub.v1.conversation.ListTopicDocumentsResponse.items:type_name -> lobehub.v1.conversation.TopicDocument
+	10,  // 329: lobehub.v1.conversation.TrashItem.resource_type:type_name -> lobehub.v1.conversation.TrashResourceType
+	361, // 330: lobehub.v1.conversation.TrashItem.meta:type_name -> google.protobuf.Struct
+	360, // 331: lobehub.v1.conversation.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
+	360, // 332: lobehub.v1.conversation.TrashItem.expires_at:type_name -> google.protobuf.Timestamp
+	360, // 333: lobehub.v1.conversation.TrashItem.created_at:type_name -> google.protobuf.Timestamp
+	360, // 334: lobehub.v1.conversation.TrashCursor.deleted_at:type_name -> google.protobuf.Timestamp
+	10,  // 335: lobehub.v1.conversation.ListTrashItemsRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
+	343, // 336: lobehub.v1.conversation.ListTrashItemsRequest.before:type_name -> lobehub.v1.conversation.TrashCursor
+	9,   // 337: lobehub.v1.conversation.ListTrashItemsRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
+	342, // 338: lobehub.v1.conversation.ListTrashItemsResponse.items:type_name -> lobehub.v1.conversation.TrashItem
+	343, // 339: lobehub.v1.conversation.ListTrashItemsResponse.next_cursor:type_name -> lobehub.v1.conversation.TrashCursor
+	10,  // 340: lobehub.v1.conversation.CountTrashByTypeRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
+	9,   // 341: lobehub.v1.conversation.CountTrashByTypeRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
+	359, // 342: lobehub.v1.conversation.CountTrashByTypeResponse.counts:type_name -> lobehub.v1.conversation.CountTrashByTypeResponse.CountsEntry
+	342, // 343: lobehub.v1.conversation.RestoreTrashItemsResponse.items:type_name -> lobehub.v1.conversation.TrashItem
+	341, // 344: lobehub.v1.conversation.RestoreTrashItemsResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
+	341, // 345: lobehub.v1.conversation.PurgeTrashItemsResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
+	10,  // 346: lobehub.v1.conversation.EmptyTrashRequest.resource_types:type_name -> lobehub.v1.conversation.TrashResourceType
+	9,   // 347: lobehub.v1.conversation.EmptyTrashRequest.visibility:type_name -> lobehub.v1.conversation.TrashVisibility
+	341, // 348: lobehub.v1.conversation.EmptyTrashResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
+	10,  // 349: lobehub.v1.conversation.TrashResource.resource_type:type_name -> lobehub.v1.conversation.TrashResourceType
+	354, // 350: lobehub.v1.conversation.TrashResourcesRequest.resources:type_name -> lobehub.v1.conversation.TrashResource
+	342, // 351: lobehub.v1.conversation.TrashResourcesResponse.items:type_name -> lobehub.v1.conversation.TrashItem
+	341, // 352: lobehub.v1.conversation.TrashResourcesResponse.failures:type_name -> lobehub.v1.conversation.TrashFailure
+	362, // 353: lobehub.v1.conversation.GetReasoningsResponse.ReasoningsEntry.value:type_name -> google.protobuf.Value
+	24,  // 354: lobehub.v1.conversation.ConversationService.GetTopicDetail:input_type -> lobehub.v1.conversation.GetTopicDetailRequest
+	28,  // 355: lobehub.v1.conversation.ConversationService.GetTopics:input_type -> lobehub.v1.conversation.GetTopicsRequest
+	31,  // 356: lobehub.v1.conversation.ConversationService.QueryTopics:input_type -> lobehub.v1.conversation.QueryTopicsRequest
+	26,  // 357: lobehub.v1.conversation.ConversationService.GetTopicsByIds:input_type -> lobehub.v1.conversation.GetTopicsByIdsRequest
+	33,  // 358: lobehub.v1.conversation.ConversationService.CreateTopic:input_type -> lobehub.v1.conversation.CreateTopicRequest
+	35,  // 359: lobehub.v1.conversation.ConversationService.BatchCreateTopics:input_type -> lobehub.v1.conversation.BatchCreateTopicsRequest
+	37,  // 360: lobehub.v1.conversation.ConversationService.UpdateTopic:input_type -> lobehub.v1.conversation.UpdateTopicRequest
+	39,  // 361: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:input_type -> lobehub.v1.conversation.UpdateTopicMetadataRequest
+	41,  // 362: lobehub.v1.conversation.ConversationService.MarkTopicRead:input_type -> lobehub.v1.conversation.MarkTopicReadRequest
+	43,  // 363: lobehub.v1.conversation.ConversationService.DeleteTopic:input_type -> lobehub.v1.conversation.DeleteTopicRequest
+	45,  // 364: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:input_type -> lobehub.v1.conversation.BatchDeleteTopicsRequest
+	47,  // 365: lobehub.v1.conversation.ConversationService.DeleteAllTopics:input_type -> lobehub.v1.conversation.DeleteAllTopicsRequest
+	49,  // 366: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdRequest
+	51,  // 367: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdRequest
+	53,  // 368: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:input_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdRequest
+	55,  // 369: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:input_type -> lobehub.v1.conversation.SoftDeleteTopicsRequest
+	57,  // 370: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:input_type -> lobehub.v1.conversation.SoftDeleteAllTopicsRequest
+	59,  // 371: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdRequest
+	61,  // 372: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:input_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdRequest
+	63,  // 373: lobehub.v1.conversation.ConversationService.RestoreTopics:input_type -> lobehub.v1.conversation.RestoreTopicsRequest
+	65,  // 374: lobehub.v1.conversation.ConversationService.ListTrashedTopics:input_type -> lobehub.v1.conversation.ListTrashedTopicsRequest
+	67,  // 375: lobehub.v1.conversation.ConversationService.PurgeTopics:input_type -> lobehub.v1.conversation.PurgeTopicsRequest
+	69,  // 376: lobehub.v1.conversation.ConversationService.CountTopics:input_type -> lobehub.v1.conversation.CountTopicsRequest
+	71,  // 377: lobehub.v1.conversation.ConversationService.HasTopics:input_type -> lobehub.v1.conversation.HasTopicsRequest
+	73,  // 378: lobehub.v1.conversation.ConversationService.HasTopicFiles:input_type -> lobehub.v1.conversation.HasTopicFilesRequest
+	75,  // 379: lobehub.v1.conversation.ConversationService.GetMaxTaskDuration:input_type -> lobehub.v1.conversation.GetMaxTaskDurationRequest
+	78,  // 380: lobehub.v1.conversation.ConversationService.RankTopics:input_type -> lobehub.v1.conversation.RankTopicsRequest
+	84,  // 381: lobehub.v1.conversation.ConversationService.RecentTopics:input_type -> lobehub.v1.conversation.RecentTopicsRequest
+	86,  // 382: lobehub.v1.conversation.ConversationService.SearchTopics:input_type -> lobehub.v1.conversation.SearchTopicsRequest
+	89,  // 383: lobehub.v1.conversation.ConversationService.GetTopicTranscript:input_type -> lobehub.v1.conversation.GetTopicTranscriptRequest
+	91,  // 384: lobehub.v1.conversation.ConversationService.GetTopicContext:input_type -> lobehub.v1.conversation.GetTopicContextRequest
+	93,  // 385: lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation:input_type -> lobehub.v1.conversation.GetTopicTranscriptOperationRequest
+	95,  // 386: lobehub.v1.conversation.ConversationService.CloneTopic:input_type -> lobehub.v1.conversation.CloneTopicRequest
+	97,  // 387: lobehub.v1.conversation.ConversationService.ForkTopic:input_type -> lobehub.v1.conversation.ForkTopicRequest
+	99,  // 388: lobehub.v1.conversation.ConversationService.BranchTopicAtMessage:input_type -> lobehub.v1.conversation.BranchTopicAtMessageRequest
+	101, // 389: lobehub.v1.conversation.ConversationService.ImportTopic:input_type -> lobehub.v1.conversation.ImportTopicRequest
+	103, // 390: lobehub.v1.conversation.ConversationService.UpdateTopicModel:input_type -> lobehub.v1.conversation.UpdateTopicModelRequest
+	105, // 391: lobehub.v1.conversation.ConversationService.BatchMoveTopics:input_type -> lobehub.v1.conversation.BatchMoveTopicsRequest
+	107, // 392: lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation:input_type -> lobehub.v1.conversation.CancelRateLimitContinuationRequest
+	109, // 393: lobehub.v1.conversation.ConversationService.SettleRunningOperation:input_type -> lobehub.v1.conversation.SettleRunningOperationRequest
+	111, // 394: lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt:input_type -> lobehub.v1.conversation.IssueWorktreeReceiptRequest
+	116, // 395: lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree:input_type -> lobehub.v1.conversation.DiscardOwnedWorktreeRequest
+	118, // 396: lobehub.v1.conversation.ConversationService.KeepOwnedWorktree:input_type -> lobehub.v1.conversation.KeepOwnedWorktreeRequest
+	121, // 397: lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups:input_type -> lobehub.v1.conversation.ClaimLocalWorktreeCleanupsRequest
+	124, // 398: lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup:input_type -> lobehub.v1.conversation.ReportOwnedWorktreeCleanupRequest
+	127, // 399: lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree:input_type -> lobehub.v1.conversation.RestoreOwnedWorktreeRequest
+	136, // 400: lobehub.v1.conversation.ConversationService.GetMessageDetail:input_type -> lobehub.v1.conversation.GetMessageDetailRequest
+	138, // 401: lobehub.v1.conversation.ConversationService.GetMessagesByIds:input_type -> lobehub.v1.conversation.GetMessagesByIdsRequest
+	140, // 402: lobehub.v1.conversation.ConversationService.GetMessages:input_type -> lobehub.v1.conversation.GetMessagesRequest
+	142, // 403: lobehub.v1.conversation.ConversationService.GetMessagesBySessionId:input_type -> lobehub.v1.conversation.GetMessagesBySessionIdRequest
+	144, // 404: lobehub.v1.conversation.ConversationService.GetMessageByClientId:input_type -> lobehub.v1.conversation.GetMessageByClientIdRequest
+	146, // 405: lobehub.v1.conversation.ConversationService.GetTopicMessageTree:input_type -> lobehub.v1.conversation.GetTopicMessageTreeRequest
+	148, // 406: lobehub.v1.conversation.ConversationService.GetMessageChildren:input_type -> lobehub.v1.conversation.GetMessageChildrenRequest
+	150, // 407: lobehub.v1.conversation.ConversationService.CheckMessageDescendant:input_type -> lobehub.v1.conversation.CheckMessageDescendantRequest
+	152, // 408: lobehub.v1.conversation.ConversationService.CreateMessage:input_type -> lobehub.v1.conversation.CreateMessageRequest
+	154, // 409: lobehub.v1.conversation.ConversationService.BatchCreateMessages:input_type -> lobehub.v1.conversation.BatchCreateMessagesRequest
+	156, // 410: lobehub.v1.conversation.ConversationService.UpdateMessage:input_type -> lobehub.v1.conversation.UpdateMessageRequest
+	158, // 411: lobehub.v1.conversation.ConversationService.UpdateMessageMetadata:input_type -> lobehub.v1.conversation.UpdateMessageMetadataRequest
+	160, // 412: lobehub.v1.conversation.ConversationService.DeleteMessage:input_type -> lobehub.v1.conversation.DeleteMessageRequest
+	162, // 413: lobehub.v1.conversation.ConversationService.DeleteMessages:input_type -> lobehub.v1.conversation.DeleteMessagesRequest
+	164, // 414: lobehub.v1.conversation.ConversationService.DeleteAllMessages:input_type -> lobehub.v1.conversation.DeleteAllMessagesRequest
+	166, // 415: lobehub.v1.conversation.ConversationService.SoftDeleteMessages:input_type -> lobehub.v1.conversation.SoftDeleteMessagesRequest
+	168, // 416: lobehub.v1.conversation.ConversationService.RestoreMessages:input_type -> lobehub.v1.conversation.RestoreMessagesRequest
+	170, // 417: lobehub.v1.conversation.ConversationService.ListTrashedMessages:input_type -> lobehub.v1.conversation.ListTrashedMessagesRequest
+	172, // 418: lobehub.v1.conversation.ConversationService.PurgeMessages:input_type -> lobehub.v1.conversation.PurgeMessagesRequest
+	183, // 419: lobehub.v1.conversation.ConversationService.AddFilesToMessage:input_type -> lobehub.v1.conversation.AddFilesToMessageRequest
+	187, // 420: lobehub.v1.conversation.ConversationService.BatchMutate:input_type -> lobehub.v1.conversation.BatchMutateRequest
+	191, // 421: lobehub.v1.conversation.ConversationService.UpdateMessagePlugin:input_type -> lobehub.v1.conversation.UpdateMessagePluginRequest
+	193, // 422: lobehub.v1.conversation.ConversationService.UpdatePluginState:input_type -> lobehub.v1.conversation.UpdatePluginStateRequest
+	195, // 423: lobehub.v1.conversation.ConversationService.UpdatePluginError:input_type -> lobehub.v1.conversation.UpdatePluginErrorRequest
+	198, // 424: lobehub.v1.conversation.ConversationService.UpdateToolMessage:input_type -> lobehub.v1.conversation.UpdateToolMessageRequest
+	200, // 425: lobehub.v1.conversation.ConversationService.UpdateToolArguments:input_type -> lobehub.v1.conversation.UpdateToolArgumentsRequest
+	202, // 426: lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata:input_type -> lobehub.v1.conversation.UpdateMessageGroupMetadataRequest
+	204, // 427: lobehub.v1.conversation.ConversationService.UpdateMessageRAG:input_type -> lobehub.v1.conversation.UpdateMessageRAGRequest
+	206, // 428: lobehub.v1.conversation.ConversationService.UpdateTranslate:input_type -> lobehub.v1.conversation.UpdateTranslateRequest
+	208, // 429: lobehub.v1.conversation.ConversationService.UpdateTTS:input_type -> lobehub.v1.conversation.UpdateTTSRequest
+	210, // 430: lobehub.v1.conversation.ConversationService.AssertToolDispatch:input_type -> lobehub.v1.conversation.AssertToolDispatchRequest
+	212, // 431: lobehub.v1.conversation.ConversationService.DiagnoseTopic:input_type -> lobehub.v1.conversation.DiagnoseTopicRequest
+	214, // 432: lobehub.v1.conversation.ConversationService.RepairTopic:input_type -> lobehub.v1.conversation.RepairTopicRequest
+	218, // 433: lobehub.v1.conversation.ConversationService.GetMessagesByCursor:input_type -> lobehub.v1.conversation.GetMessagesByCursorRequest
+	221, // 434: lobehub.v1.conversation.ConversationService.ListAll:input_type -> lobehub.v1.conversation.ListAllRequest
+	223, // 435: lobehub.v1.conversation.ConversationService.Count:input_type -> lobehub.v1.conversation.CountRequest
+	225, // 436: lobehub.v1.conversation.ConversationService.CountByTopic:input_type -> lobehub.v1.conversation.CountByTopicRequest
+	228, // 437: lobehub.v1.conversation.ConversationService.CountWords:input_type -> lobehub.v1.conversation.CountWordsRequest
+	230, // 438: lobehub.v1.conversation.ConversationService.TopicStats:input_type -> lobehub.v1.conversation.TopicStatsRequest
+	233, // 439: lobehub.v1.conversation.ConversationService.RankModels:input_type -> lobehub.v1.conversation.RankModelsRequest
+	237, // 440: lobehub.v1.conversation.ConversationService.GetHeatmaps:input_type -> lobehub.v1.conversation.GetHeatmapsRequest
+	239, // 441: lobehub.v1.conversation.ConversationService.GetTokenHeatmaps:input_type -> lobehub.v1.conversation.GetTokenHeatmapsRequest
+	241, // 442: lobehub.v1.conversation.ConversationService.GetReasonings:input_type -> lobehub.v1.conversation.GetReasoningsRequest
+	243, // 443: lobehub.v1.conversation.ConversationService.GetMessageOrigin:input_type -> lobehub.v1.conversation.GetMessageOriginRequest
+	245, // 444: lobehub.v1.conversation.ConversationService.GetToolResultPayload:input_type -> lobehub.v1.conversation.GetToolResultPayloadRequest
+	247, // 445: lobehub.v1.conversation.ConversationService.GetToolResultPayloads:input_type -> lobehub.v1.conversation.GetToolResultPayloadsRequest
+	250, // 446: lobehub.v1.conversation.ConversationService.GetInterventionSnapshot:input_type -> lobehub.v1.conversation.GetInterventionSnapshotRequest
+	216, // 447: lobehub.v1.conversation.ConversationService.GetTopicPreviews:input_type -> lobehub.v1.conversation.GetTopicPreviewsRequest
+	253, // 448: lobehub.v1.conversation.ConversationService.SearchInTopic:input_type -> lobehub.v1.conversation.SearchInTopicRequest
+	256, // 449: lobehub.v1.conversation.ConversationService.SearchMessages:input_type -> lobehub.v1.conversation.SearchMessagesRequest
+	258, // 450: lobehub.v1.conversation.ConversationService.SearchByKeyword:input_type -> lobehub.v1.conversation.SearchByKeywordRequest
+	261, // 451: lobehub.v1.conversation.ConversationService.RemoveMessageQuery:input_type -> lobehub.v1.conversation.RemoveMessageQueryRequest
+	263, // 452: lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant:input_type -> lobehub.v1.conversation.RemoveMessagesByAssistantRequest
+	265, // 453: lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup:input_type -> lobehub.v1.conversation.RemoveMessagesByGroupRequest
+	267, // 454: lobehub.v1.conversation.ConversationService.CreateCompressionGroup:input_type -> lobehub.v1.conversation.CreateCompressionGroupRequest
+	269, // 455: lobehub.v1.conversation.ConversationService.FinalizeCompression:input_type -> lobehub.v1.conversation.FinalizeCompressionRequest
+	271, // 456: lobehub.v1.conversation.ConversationService.CancelCompression:input_type -> lobehub.v1.conversation.CancelCompressionRequest
+	273, // 457: lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers:input_type -> lobehub.v1.conversation.GetCompressedGroupMembersRequest
+	280, // 458: lobehub.v1.conversation.ConversationService.GetThread:input_type -> lobehub.v1.conversation.GetThreadRequest
+	282, // 459: lobehub.v1.conversation.ConversationService.ListThreads:input_type -> lobehub.v1.conversation.ListThreadsRequest
+	284, // 460: lobehub.v1.conversation.ConversationService.CreateThread:input_type -> lobehub.v1.conversation.CreateThreadRequest
+	286, // 461: lobehub.v1.conversation.ConversationService.UpdateThread:input_type -> lobehub.v1.conversation.UpdateThreadRequest
+	288, // 462: lobehub.v1.conversation.ConversationService.DeleteThread:input_type -> lobehub.v1.conversation.DeleteThreadRequest
+	290, // 463: lobehub.v1.conversation.ConversationService.DeleteAllThreads:input_type -> lobehub.v1.conversation.DeleteAllThreadsRequest
+	294, // 464: lobehub.v1.conversation.ConversationService.EnableTopicShare:input_type -> lobehub.v1.conversation.EnableTopicShareRequest
+	296, // 465: lobehub.v1.conversation.ConversationService.DisableTopicShare:input_type -> lobehub.v1.conversation.DisableTopicShareRequest
+	298, // 466: lobehub.v1.conversation.ConversationService.GetTopicShare:input_type -> lobehub.v1.conversation.GetTopicShareRequest
+	300, // 467: lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility:input_type -> lobehub.v1.conversation.UpdateTopicShareVisibilityRequest
+	302, // 468: lobehub.v1.conversation.ConversationService.GetTopicShareAccess:input_type -> lobehub.v1.conversation.GetTopicShareAccessRequest
+	304, // 469: lobehub.v1.conversation.ConversationService.RecordTopicShareView:input_type -> lobehub.v1.conversation.RecordTopicShareViewRequest
+	309, // 470: lobehub.v1.conversation.ConversationService.GetTopicComment:input_type -> lobehub.v1.conversation.GetTopicCommentRequest
+	311, // 471: lobehub.v1.conversation.ConversationService.ListTopicCommentThreads:input_type -> lobehub.v1.conversation.ListTopicCommentThreadsRequest
+	313, // 472: lobehub.v1.conversation.ConversationService.ListTopicCommentReplies:input_type -> lobehub.v1.conversation.ListTopicCommentRepliesRequest
+	315, // 473: lobehub.v1.conversation.ConversationService.CreateTopicComment:input_type -> lobehub.v1.conversation.CreateTopicCommentRequest
+	317, // 474: lobehub.v1.conversation.ConversationService.UpdateTopicComment:input_type -> lobehub.v1.conversation.UpdateTopicCommentRequest
+	319, // 475: lobehub.v1.conversation.ConversationService.DeleteTopicComment:input_type -> lobehub.v1.conversation.DeleteTopicCommentRequest
+	321, // 476: lobehub.v1.conversation.ConversationService.ModerateRemoveTopicComment:input_type -> lobehub.v1.conversation.ModerateRemoveTopicCommentRequest
+	323, // 477: lobehub.v1.conversation.ConversationService.RestoreTopicComment:input_type -> lobehub.v1.conversation.RestoreTopicCommentRequest
+	325, // 478: lobehub.v1.conversation.ConversationService.GetTopicCommentSummary:input_type -> lobehub.v1.conversation.GetTopicCommentSummaryRequest
+	329, // 479: lobehub.v1.conversation.ConversationService.AssociateTopicDocument:input_type -> lobehub.v1.conversation.AssociateTopicDocumentRequest
+	331, // 480: lobehub.v1.conversation.ConversationService.CreateTopicDocument:input_type -> lobehub.v1.conversation.CreateTopicDocumentRequest
+	333, // 481: lobehub.v1.conversation.ConversationService.DisassociateTopicDocument:input_type -> lobehub.v1.conversation.DisassociateTopicDocumentRequest
+	335, // 482: lobehub.v1.conversation.ConversationService.GetTopicDocument:input_type -> lobehub.v1.conversation.GetTopicDocumentRequest
+	337, // 483: lobehub.v1.conversation.ConversationService.ListTopicDocuments:input_type -> lobehub.v1.conversation.ListTopicDocumentsRequest
+	339, // 484: lobehub.v1.conversation.ConversationService.ListDocumentTopics:input_type -> lobehub.v1.conversation.ListDocumentTopicsRequest
+	344, // 485: lobehub.v1.conversation.TrashService.ListTrashItems:input_type -> lobehub.v1.conversation.ListTrashItemsRequest
+	346, // 486: lobehub.v1.conversation.TrashService.CountTrashByType:input_type -> lobehub.v1.conversation.CountTrashByTypeRequest
+	348, // 487: lobehub.v1.conversation.TrashService.RestoreTrashItems:input_type -> lobehub.v1.conversation.RestoreTrashItemsRequest
+	350, // 488: lobehub.v1.conversation.TrashService.PurgeTrashItems:input_type -> lobehub.v1.conversation.PurgeTrashItemsRequest
+	352, // 489: lobehub.v1.conversation.TrashService.EmptyTrash:input_type -> lobehub.v1.conversation.EmptyTrashRequest
+	355, // 490: lobehub.v1.conversation.TrashService.TrashResources:input_type -> lobehub.v1.conversation.TrashResourcesRequest
+	25,  // 491: lobehub.v1.conversation.ConversationService.GetTopicDetail:output_type -> lobehub.v1.conversation.GetTopicDetailResponse
+	29,  // 492: lobehub.v1.conversation.ConversationService.GetTopics:output_type -> lobehub.v1.conversation.GetTopicsResponse
+	32,  // 493: lobehub.v1.conversation.ConversationService.QueryTopics:output_type -> lobehub.v1.conversation.QueryTopicsResponse
+	27,  // 494: lobehub.v1.conversation.ConversationService.GetTopicsByIds:output_type -> lobehub.v1.conversation.GetTopicsByIdsResponse
+	34,  // 495: lobehub.v1.conversation.ConversationService.CreateTopic:output_type -> lobehub.v1.conversation.CreateTopicResponse
+	36,  // 496: lobehub.v1.conversation.ConversationService.BatchCreateTopics:output_type -> lobehub.v1.conversation.BatchCreateTopicsResponse
+	38,  // 497: lobehub.v1.conversation.ConversationService.UpdateTopic:output_type -> lobehub.v1.conversation.UpdateTopicResponse
+	40,  // 498: lobehub.v1.conversation.ConversationService.UpdateTopicMetadata:output_type -> lobehub.v1.conversation.UpdateTopicMetadataResponse
+	42,  // 499: lobehub.v1.conversation.ConversationService.MarkTopicRead:output_type -> lobehub.v1.conversation.MarkTopicReadResponse
+	44,  // 500: lobehub.v1.conversation.ConversationService.DeleteTopic:output_type -> lobehub.v1.conversation.DeleteTopicResponse
+	46,  // 501: lobehub.v1.conversation.ConversationService.BatchDeleteTopics:output_type -> lobehub.v1.conversation.BatchDeleteTopicsResponse
+	48,  // 502: lobehub.v1.conversation.ConversationService.DeleteAllTopics:output_type -> lobehub.v1.conversation.DeleteAllTopicsResponse
+	50,  // 503: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsBySessionIdResponse
+	52,  // 504: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByGroupIdResponse
+	54,  // 505: lobehub.v1.conversation.ConversationService.BatchDeleteTopicsByAgentId:output_type -> lobehub.v1.conversation.BatchDeleteTopicsByAgentIdResponse
+	56,  // 506: lobehub.v1.conversation.ConversationService.SoftDeleteTopics:output_type -> lobehub.v1.conversation.SoftDeleteTopicsResponse
+	58,  // 507: lobehub.v1.conversation.ConversationService.SoftDeleteAllTopics:output_type -> lobehub.v1.conversation.SoftDeleteAllTopicsResponse
+	60,  // 508: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsBySessionId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsBySessionIdResponse
+	62,  // 509: lobehub.v1.conversation.ConversationService.SoftDeleteTopicsByGroupId:output_type -> lobehub.v1.conversation.SoftDeleteTopicsByGroupIdResponse
+	64,  // 510: lobehub.v1.conversation.ConversationService.RestoreTopics:output_type -> lobehub.v1.conversation.RestoreTopicsResponse
+	66,  // 511: lobehub.v1.conversation.ConversationService.ListTrashedTopics:output_type -> lobehub.v1.conversation.ListTrashedTopicsResponse
+	68,  // 512: lobehub.v1.conversation.ConversationService.PurgeTopics:output_type -> lobehub.v1.conversation.PurgeTopicsResponse
+	70,  // 513: lobehub.v1.conversation.ConversationService.CountTopics:output_type -> lobehub.v1.conversation.CountTopicsResponse
+	72,  // 514: lobehub.v1.conversation.ConversationService.HasTopics:output_type -> lobehub.v1.conversation.HasTopicsResponse
+	74,  // 515: lobehub.v1.conversation.ConversationService.HasTopicFiles:output_type -> lobehub.v1.conversation.HasTopicFilesResponse
+	76,  // 516: lobehub.v1.conversation.ConversationService.GetMaxTaskDuration:output_type -> lobehub.v1.conversation.GetMaxTaskDurationResponse
+	79,  // 517: lobehub.v1.conversation.ConversationService.RankTopics:output_type -> lobehub.v1.conversation.RankTopicsResponse
+	85,  // 518: lobehub.v1.conversation.ConversationService.RecentTopics:output_type -> lobehub.v1.conversation.RecentTopicsResponse
+	87,  // 519: lobehub.v1.conversation.ConversationService.SearchTopics:output_type -> lobehub.v1.conversation.SearchTopicsResponse
+	90,  // 520: lobehub.v1.conversation.ConversationService.GetTopicTranscript:output_type -> lobehub.v1.conversation.GetTopicTranscriptResponse
+	92,  // 521: lobehub.v1.conversation.ConversationService.GetTopicContext:output_type -> lobehub.v1.conversation.GetTopicContextResponse
+	94,  // 522: lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation:output_type -> lobehub.v1.conversation.GetTopicTranscriptOperationResponse
+	96,  // 523: lobehub.v1.conversation.ConversationService.CloneTopic:output_type -> lobehub.v1.conversation.CloneTopicResponse
+	98,  // 524: lobehub.v1.conversation.ConversationService.ForkTopic:output_type -> lobehub.v1.conversation.ForkTopicResponse
+	100, // 525: lobehub.v1.conversation.ConversationService.BranchTopicAtMessage:output_type -> lobehub.v1.conversation.BranchTopicAtMessageResponse
+	102, // 526: lobehub.v1.conversation.ConversationService.ImportTopic:output_type -> lobehub.v1.conversation.ImportTopicResponse
+	104, // 527: lobehub.v1.conversation.ConversationService.UpdateTopicModel:output_type -> lobehub.v1.conversation.UpdateTopicModelResponse
+	106, // 528: lobehub.v1.conversation.ConversationService.BatchMoveTopics:output_type -> lobehub.v1.conversation.BatchMoveTopicsResponse
+	108, // 529: lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation:output_type -> lobehub.v1.conversation.CancelRateLimitContinuationResponse
+	110, // 530: lobehub.v1.conversation.ConversationService.SettleRunningOperation:output_type -> lobehub.v1.conversation.SettleRunningOperationResponse
+	113, // 531: lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt:output_type -> lobehub.v1.conversation.IssueWorktreeReceiptResponse
+	117, // 532: lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree:output_type -> lobehub.v1.conversation.DiscardOwnedWorktreeResponse
+	119, // 533: lobehub.v1.conversation.ConversationService.KeepOwnedWorktree:output_type -> lobehub.v1.conversation.KeepOwnedWorktreeResponse
+	122, // 534: lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups:output_type -> lobehub.v1.conversation.ClaimLocalWorktreeCleanupsResponse
+	125, // 535: lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup:output_type -> lobehub.v1.conversation.ReportOwnedWorktreeCleanupResponse
+	128, // 536: lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree:output_type -> lobehub.v1.conversation.RestoreOwnedWorktreeResponse
+	137, // 537: lobehub.v1.conversation.ConversationService.GetMessageDetail:output_type -> lobehub.v1.conversation.GetMessageDetailResponse
+	139, // 538: lobehub.v1.conversation.ConversationService.GetMessagesByIds:output_type -> lobehub.v1.conversation.GetMessagesByIdsResponse
+	141, // 539: lobehub.v1.conversation.ConversationService.GetMessages:output_type -> lobehub.v1.conversation.GetMessagesResponse
+	143, // 540: lobehub.v1.conversation.ConversationService.GetMessagesBySessionId:output_type -> lobehub.v1.conversation.GetMessagesBySessionIdResponse
+	145, // 541: lobehub.v1.conversation.ConversationService.GetMessageByClientId:output_type -> lobehub.v1.conversation.GetMessageByClientIdResponse
+	147, // 542: lobehub.v1.conversation.ConversationService.GetTopicMessageTree:output_type -> lobehub.v1.conversation.GetTopicMessageTreeResponse
+	149, // 543: lobehub.v1.conversation.ConversationService.GetMessageChildren:output_type -> lobehub.v1.conversation.GetMessageChildrenResponse
+	151, // 544: lobehub.v1.conversation.ConversationService.CheckMessageDescendant:output_type -> lobehub.v1.conversation.CheckMessageDescendantResponse
+	153, // 545: lobehub.v1.conversation.ConversationService.CreateMessage:output_type -> lobehub.v1.conversation.CreateMessageResponse
+	155, // 546: lobehub.v1.conversation.ConversationService.BatchCreateMessages:output_type -> lobehub.v1.conversation.BatchCreateMessagesResponse
+	157, // 547: lobehub.v1.conversation.ConversationService.UpdateMessage:output_type -> lobehub.v1.conversation.UpdateMessageResponse
+	159, // 548: lobehub.v1.conversation.ConversationService.UpdateMessageMetadata:output_type -> lobehub.v1.conversation.UpdateMessageMetadataResponse
+	161, // 549: lobehub.v1.conversation.ConversationService.DeleteMessage:output_type -> lobehub.v1.conversation.DeleteMessageResponse
+	163, // 550: lobehub.v1.conversation.ConversationService.DeleteMessages:output_type -> lobehub.v1.conversation.DeleteMessagesResponse
+	165, // 551: lobehub.v1.conversation.ConversationService.DeleteAllMessages:output_type -> lobehub.v1.conversation.DeleteAllMessagesResponse
+	167, // 552: lobehub.v1.conversation.ConversationService.SoftDeleteMessages:output_type -> lobehub.v1.conversation.SoftDeleteMessagesResponse
+	169, // 553: lobehub.v1.conversation.ConversationService.RestoreMessages:output_type -> lobehub.v1.conversation.RestoreMessagesResponse
+	171, // 554: lobehub.v1.conversation.ConversationService.ListTrashedMessages:output_type -> lobehub.v1.conversation.ListTrashedMessagesResponse
+	173, // 555: lobehub.v1.conversation.ConversationService.PurgeMessages:output_type -> lobehub.v1.conversation.PurgeMessagesResponse
+	184, // 556: lobehub.v1.conversation.ConversationService.AddFilesToMessage:output_type -> lobehub.v1.conversation.AddFilesToMessageResponse
+	189, // 557: lobehub.v1.conversation.ConversationService.BatchMutate:output_type -> lobehub.v1.conversation.BatchMutateResponse
+	192, // 558: lobehub.v1.conversation.ConversationService.UpdateMessagePlugin:output_type -> lobehub.v1.conversation.UpdateMessagePluginResponse
+	194, // 559: lobehub.v1.conversation.ConversationService.UpdatePluginState:output_type -> lobehub.v1.conversation.UpdatePluginStateResponse
+	196, // 560: lobehub.v1.conversation.ConversationService.UpdatePluginError:output_type -> lobehub.v1.conversation.UpdatePluginErrorResponse
+	199, // 561: lobehub.v1.conversation.ConversationService.UpdateToolMessage:output_type -> lobehub.v1.conversation.UpdateToolMessageResponse
+	201, // 562: lobehub.v1.conversation.ConversationService.UpdateToolArguments:output_type -> lobehub.v1.conversation.UpdateToolArgumentsResponse
+	203, // 563: lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata:output_type -> lobehub.v1.conversation.UpdateMessageGroupMetadataResponse
+	205, // 564: lobehub.v1.conversation.ConversationService.UpdateMessageRAG:output_type -> lobehub.v1.conversation.UpdateMessageRAGResponse
+	207, // 565: lobehub.v1.conversation.ConversationService.UpdateTranslate:output_type -> lobehub.v1.conversation.UpdateTranslateResponse
+	209, // 566: lobehub.v1.conversation.ConversationService.UpdateTTS:output_type -> lobehub.v1.conversation.UpdateTTSResponse
+	211, // 567: lobehub.v1.conversation.ConversationService.AssertToolDispatch:output_type -> lobehub.v1.conversation.AssertToolDispatchResponse
+	213, // 568: lobehub.v1.conversation.ConversationService.DiagnoseTopic:output_type -> lobehub.v1.conversation.DiagnoseTopicResponse
+	215, // 569: lobehub.v1.conversation.ConversationService.RepairTopic:output_type -> lobehub.v1.conversation.RepairTopicResponse
+	219, // 570: lobehub.v1.conversation.ConversationService.GetMessagesByCursor:output_type -> lobehub.v1.conversation.GetMessagesByCursorResponse
+	222, // 571: lobehub.v1.conversation.ConversationService.ListAll:output_type -> lobehub.v1.conversation.ListAllResponse
+	224, // 572: lobehub.v1.conversation.ConversationService.Count:output_type -> lobehub.v1.conversation.CountResponse
+	227, // 573: lobehub.v1.conversation.ConversationService.CountByTopic:output_type -> lobehub.v1.conversation.CountByTopicResponse
+	229, // 574: lobehub.v1.conversation.ConversationService.CountWords:output_type -> lobehub.v1.conversation.CountWordsResponse
+	232, // 575: lobehub.v1.conversation.ConversationService.TopicStats:output_type -> lobehub.v1.conversation.TopicStatsResponse
+	235, // 576: lobehub.v1.conversation.ConversationService.RankModels:output_type -> lobehub.v1.conversation.RankModelsResponse
+	238, // 577: lobehub.v1.conversation.ConversationService.GetHeatmaps:output_type -> lobehub.v1.conversation.GetHeatmapsResponse
+	240, // 578: lobehub.v1.conversation.ConversationService.GetTokenHeatmaps:output_type -> lobehub.v1.conversation.GetTokenHeatmapsResponse
+	242, // 579: lobehub.v1.conversation.ConversationService.GetReasonings:output_type -> lobehub.v1.conversation.GetReasoningsResponse
+	244, // 580: lobehub.v1.conversation.ConversationService.GetMessageOrigin:output_type -> lobehub.v1.conversation.GetMessageOriginResponse
+	246, // 581: lobehub.v1.conversation.ConversationService.GetToolResultPayload:output_type -> lobehub.v1.conversation.GetToolResultPayloadResponse
+	249, // 582: lobehub.v1.conversation.ConversationService.GetToolResultPayloads:output_type -> lobehub.v1.conversation.GetToolResultPayloadsResponse
+	252, // 583: lobehub.v1.conversation.ConversationService.GetInterventionSnapshot:output_type -> lobehub.v1.conversation.GetInterventionSnapshotResponse
+	217, // 584: lobehub.v1.conversation.ConversationService.GetTopicPreviews:output_type -> lobehub.v1.conversation.GetTopicPreviewsResponse
+	255, // 585: lobehub.v1.conversation.ConversationService.SearchInTopic:output_type -> lobehub.v1.conversation.SearchInTopicResponse
+	257, // 586: lobehub.v1.conversation.ConversationService.SearchMessages:output_type -> lobehub.v1.conversation.SearchMessagesResponse
+	260, // 587: lobehub.v1.conversation.ConversationService.SearchByKeyword:output_type -> lobehub.v1.conversation.SearchByKeywordResponse
+	262, // 588: lobehub.v1.conversation.ConversationService.RemoveMessageQuery:output_type -> lobehub.v1.conversation.RemoveMessageQueryResponse
+	264, // 589: lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant:output_type -> lobehub.v1.conversation.RemoveMessagesByAssistantResponse
+	266, // 590: lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup:output_type -> lobehub.v1.conversation.RemoveMessagesByGroupResponse
+	268, // 591: lobehub.v1.conversation.ConversationService.CreateCompressionGroup:output_type -> lobehub.v1.conversation.CreateCompressionGroupResponse
+	270, // 592: lobehub.v1.conversation.ConversationService.FinalizeCompression:output_type -> lobehub.v1.conversation.FinalizeCompressionResponse
+	272, // 593: lobehub.v1.conversation.ConversationService.CancelCompression:output_type -> lobehub.v1.conversation.CancelCompressionResponse
+	274, // 594: lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers:output_type -> lobehub.v1.conversation.GetCompressedGroupMembersResponse
+	281, // 595: lobehub.v1.conversation.ConversationService.GetThread:output_type -> lobehub.v1.conversation.GetThreadResponse
+	283, // 596: lobehub.v1.conversation.ConversationService.ListThreads:output_type -> lobehub.v1.conversation.ListThreadsResponse
+	285, // 597: lobehub.v1.conversation.ConversationService.CreateThread:output_type -> lobehub.v1.conversation.CreateThreadResponse
+	287, // 598: lobehub.v1.conversation.ConversationService.UpdateThread:output_type -> lobehub.v1.conversation.UpdateThreadResponse
+	289, // 599: lobehub.v1.conversation.ConversationService.DeleteThread:output_type -> lobehub.v1.conversation.DeleteThreadResponse
+	291, // 600: lobehub.v1.conversation.ConversationService.DeleteAllThreads:output_type -> lobehub.v1.conversation.DeleteAllThreadsResponse
+	295, // 601: lobehub.v1.conversation.ConversationService.EnableTopicShare:output_type -> lobehub.v1.conversation.EnableTopicShareResponse
+	297, // 602: lobehub.v1.conversation.ConversationService.DisableTopicShare:output_type -> lobehub.v1.conversation.DisableTopicShareResponse
+	299, // 603: lobehub.v1.conversation.ConversationService.GetTopicShare:output_type -> lobehub.v1.conversation.GetTopicShareResponse
+	301, // 604: lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility:output_type -> lobehub.v1.conversation.UpdateTopicShareVisibilityResponse
+	303, // 605: lobehub.v1.conversation.ConversationService.GetTopicShareAccess:output_type -> lobehub.v1.conversation.GetTopicShareAccessResponse
+	305, // 606: lobehub.v1.conversation.ConversationService.RecordTopicShareView:output_type -> lobehub.v1.conversation.RecordTopicShareViewResponse
+	310, // 607: lobehub.v1.conversation.ConversationService.GetTopicComment:output_type -> lobehub.v1.conversation.GetTopicCommentResponse
+	312, // 608: lobehub.v1.conversation.ConversationService.ListTopicCommentThreads:output_type -> lobehub.v1.conversation.ListTopicCommentThreadsResponse
+	314, // 609: lobehub.v1.conversation.ConversationService.ListTopicCommentReplies:output_type -> lobehub.v1.conversation.ListTopicCommentRepliesResponse
+	316, // 610: lobehub.v1.conversation.ConversationService.CreateTopicComment:output_type -> lobehub.v1.conversation.CreateTopicCommentResponse
+	318, // 611: lobehub.v1.conversation.ConversationService.UpdateTopicComment:output_type -> lobehub.v1.conversation.UpdateTopicCommentResponse
+	320, // 612: lobehub.v1.conversation.ConversationService.DeleteTopicComment:output_type -> lobehub.v1.conversation.DeleteTopicCommentResponse
+	322, // 613: lobehub.v1.conversation.ConversationService.ModerateRemoveTopicComment:output_type -> lobehub.v1.conversation.ModerateRemoveTopicCommentResponse
+	324, // 614: lobehub.v1.conversation.ConversationService.RestoreTopicComment:output_type -> lobehub.v1.conversation.RestoreTopicCommentResponse
+	326, // 615: lobehub.v1.conversation.ConversationService.GetTopicCommentSummary:output_type -> lobehub.v1.conversation.GetTopicCommentSummaryResponse
+	330, // 616: lobehub.v1.conversation.ConversationService.AssociateTopicDocument:output_type -> lobehub.v1.conversation.AssociateTopicDocumentResponse
+	332, // 617: lobehub.v1.conversation.ConversationService.CreateTopicDocument:output_type -> lobehub.v1.conversation.CreateTopicDocumentResponse
+	334, // 618: lobehub.v1.conversation.ConversationService.DisassociateTopicDocument:output_type -> lobehub.v1.conversation.DisassociateTopicDocumentResponse
+	336, // 619: lobehub.v1.conversation.ConversationService.GetTopicDocument:output_type -> lobehub.v1.conversation.GetTopicDocumentResponse
+	338, // 620: lobehub.v1.conversation.ConversationService.ListTopicDocuments:output_type -> lobehub.v1.conversation.ListTopicDocumentsResponse
+	340, // 621: lobehub.v1.conversation.ConversationService.ListDocumentTopics:output_type -> lobehub.v1.conversation.ListDocumentTopicsResponse
+	345, // 622: lobehub.v1.conversation.TrashService.ListTrashItems:output_type -> lobehub.v1.conversation.ListTrashItemsResponse
+	347, // 623: lobehub.v1.conversation.TrashService.CountTrashByType:output_type -> lobehub.v1.conversation.CountTrashByTypeResponse
+	349, // 624: lobehub.v1.conversation.TrashService.RestoreTrashItems:output_type -> lobehub.v1.conversation.RestoreTrashItemsResponse
+	351, // 625: lobehub.v1.conversation.TrashService.PurgeTrashItems:output_type -> lobehub.v1.conversation.PurgeTrashItemsResponse
+	353, // 626: lobehub.v1.conversation.TrashService.EmptyTrash:output_type -> lobehub.v1.conversation.EmptyTrashResponse
+	356, // 627: lobehub.v1.conversation.TrashService.TrashResources:output_type -> lobehub.v1.conversation.TrashResourcesResponse
+	491, // [491:628] is the sub-list for method output_type
+	354, // [354:491] is the sub-list for method input_type
+	354, // [354:354] is the sub-list for extension type_name
+	354, // [354:354] is the sub-list for extension extendee
+	0,   // [0:354] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_conversation_conversation_proto_init() }
@@ -24787,21 +25144,25 @@ func file_lobehub_v1_conversation_conversation_proto_init() {
 	file_lobehub_v1_conversation_conversation_proto_msgTypes[303].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_conversation_proto_msgTypes[304].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_conversation_proto_msgTypes[306].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[314].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[315].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[322].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[309].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[316].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[317].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[320].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[326].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_conversation_proto_msgTypes[327].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[329].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[330].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[328].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_conversation_proto_msgTypes[331].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_conversation_proto_msgTypes[337].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[333].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[334].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[335].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_conversation_proto_msgTypes[341].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_conversation_conversation_proto_rawDesc), len(file_lobehub_v1_conversation_conversation_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   345,
+			NumMessages:   349,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

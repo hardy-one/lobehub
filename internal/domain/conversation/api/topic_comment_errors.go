@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 )
 
@@ -27,6 +28,8 @@ func mapTopicCommentStoreError(err error) error {
 		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	}
 	switch {
+	case errors.Is(err, app.ErrTopicCommentForbidden):
+		return permissionDeniedError("insufficient topic comment permission")
 	case errors.Is(err, store.ErrTopicNotFound):
 		return topicNotFoundError()
 	case errors.Is(err, store.ErrModerationExpired):

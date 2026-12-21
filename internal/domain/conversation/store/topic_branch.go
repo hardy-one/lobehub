@@ -2,9 +2,7 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -591,15 +589,6 @@ func pairList(sourceIDs, targetIDs []string) [][]string {
 
 func deterministicToolID(newMessageID, sourceToolID string) string {
 	return "toolu_" + md5Prefix(newMessageID+sourceToolID, 24)
-}
-
-func hashPrefix(value string, length int) string {
-	sum := sha256.Sum256([]byte(value))
-	encoded := hex.EncodeToString(sum[:])
-	if length >= len(encoded) {
-		return encoded
-	}
-	return encoded[:length]
 }
 
 func clampToolIdentifier(value string) string {

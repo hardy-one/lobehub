@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	knowledgecore "github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 )
 
 // TopicDocumentStoreOptions configures a per-request TopicDocumentStore.
@@ -20,6 +21,11 @@ type TopicDocumentStoreOptions struct {
 	// WorkspaceID selects workspace mode when non-nil and non-blank. nil or a
 	// blank value selects personal mode.
 	WorkspaceID *string
+	// AccessScope selects the document provenance boundary. The zero value is
+	// ordinary (agentShare documents excluded); an explicit agentShare scope
+	// matches only documents stamped with the same shareId, topicId and
+	// visitorUserId (baseline DocumentAccessScope).
+	AccessScope knowledgecore.DocumentAccessScope
 	// Clock supplies timestamps written by the store. Nil means time.Now.
 	Clock func() time.Time
 }
@@ -55,10 +61,12 @@ type TopicDocumentRecord struct {
 // its document join reads. It is immutable after construction and safe for
 // concurrent use; construct one per request so UserID/WorkspaceID never leak.
 type TopicDocumentStore struct {
-	db          *sql.DB
-	userID      string
-	workspaceID string
-	now         func() time.Time
+	db             *sql.DB
+	userID         string
+	workspaceID    string
+	accessScope    knowledgecore.DocumentAccessScope
+	accessScopeErr error
+	now            func() time.Time
 }
 
 // NewTopicDocumentStore creates a per-request topic-document store. A nil db is
@@ -68,11 +76,19 @@ func NewTopicDocumentStore(db *sql.DB, opts TopicDocumentStoreOptions) *TopicDoc
 	if now == nil {
 		now = time.Now
 	}
+	accessScope := opts.AccessScope
+	if accessScope.Type == "" && accessScope.ShareID == "" &&
+		accessScope.TopicID == "" && accessScope.VisitorUserID == "" {
+		accessScope = knowledgecore.OrdinaryDocumentAccessScope()
+	}
+	accessScopeErr := accessScope.Validate()
 	return &TopicDocumentStore{
-		db:          db,
-		userID:      opts.UserID,
-		workspaceID: normalizeWorkspaceID(opts.WorkspaceID),
-		now:         now,
+		db:             db,
+		userID:         opts.UserID,
+		workspaceID:    normalizeWorkspaceID(opts.WorkspaceID),
+		accessScope:    accessScope,
+		accessScopeErr: accessScopeErr,
+		now:            now,
 	}
 }
 
@@ -82,6 +98,9 @@ func (s *TopicDocumentStore) ready(op string) error {
 	}
 	if strings.TrimSpace(s.userID) == "" {
 		return invalidInputError(op, "user id is required")
+	}
+	if s.accessScopeErr != nil {
+		return invalidInputError(op, "invalid document access scope")
 	}
 	return nil
 }
@@ -93,30 +112,69 @@ func (s *TopicDocumentStore) workspaceArg() any {
 	return s.workspaceID
 }
 
+func (s *TopicDocumentStore) isAgentShareScope() bool {
+	return s.accessScope.Type == knowledgecore.DocumentAccessScopeTypeAgentShare
+}
+
+// requireScopeTopic keeps an agent-share scope bound to the one visitor topic
+// it was resolved for (baseline TopicDocumentModel is constructed per topic).
+func (s *TopicDocumentStore) requireScopeTopic(op, topicID string) error {
+	if s.isAgentShareScope() && topicID != s.accessScope.TopicID {
+		return topicNotFoundStoreError(op)
+	}
+	return nil
+}
+
 // topicDocumentOwnershipSQL mirrors TopicDocumentModel.ownership:
 // buildWorkspaceWhere({userId, workspaceId}, topicDocuments). The junction has
-// no visibility column, so workspace mode matches workspace_id only.
+// no visibility column, so workspace mode matches workspace_id only. An
+// agent-share scope additionally confines the junction to its own topic.
 func (s *TopicDocumentStore) topicDocumentOwnershipSQL(b *queryBuilder) string {
+	var condition string
 	if s.workspaceID == "" {
 		userExpr := b.add(s.userID)
-		return fmt.Sprintf("(topic_documents.user_id = %s AND topic_documents.workspace_id IS NULL)", userExpr)
+		condition = fmt.Sprintf("(topic_documents.user_id = %s AND topic_documents.workspace_id IS NULL)", userExpr)
+	} else {
+		wsExpr := b.add(s.workspaceID)
+		condition = fmt.Sprintf("(topic_documents.workspace_id = %s)", wsExpr)
 	}
-	wsExpr := b.add(s.workspaceID)
-	return fmt.Sprintf("(topic_documents.workspace_id = %s)", wsExpr)
+	if s.isAgentShareScope() {
+		topicExpr := b.add(s.accessScope.TopicID)
+		condition += fmt.Sprintf(" AND topic_documents.topic_id = %s", topicExpr)
+	}
+	return condition
 }
 
 // documentOwnershipSQL mirrors buildWorkspaceWhere on public.documents
-// (visibility + is_deleted IS NOT TRUE) plus the ordinary access-scope guard
-// that drops agent-share documents (metadata ? 'agentShare').
+// (visibility + is_deleted IS NOT TRUE) plus documentMatchesAccessScope:
+// ordinary drops agent-share documents, agentShare matches the exact
+// shareId/topicId/visitorUserId provenance.
 func (s *TopicDocumentStore) documentOwnershipSQL(b *queryBuilder) string {
-	scope := b.workspaceScopeQualified("documents", s.userID, s.workspaceID, true, true, false)
+	return s.documentScopeSQL(b, false)
+}
+
+// documentScopeSQL is documentOwnershipSQL with an optional recycle-bin
+// relaxation so trash-inspection queries can still identify a trashed document.
+func (s *TopicDocumentStore) documentScopeSQL(b *queryBuilder, includeTrashed bool) string {
+	scope := b.workspaceScopeQualified("documents", s.userID, s.workspaceID, true, true, includeTrashed)
+	if s.isAgentShareScope() {
+		shareExpr := b.add(s.accessScope.ShareID)
+		visitorExpr := b.add(s.accessScope.VisitorUserID)
+		topicExpr := b.add(s.accessScope.TopicID)
+		return fmt.Sprintf(`(%s
+			AND documents.metadata -> 'agentShare' ->> 'shareId' = %s
+			AND documents.metadata -> 'agentShare' ->> 'visitorUserId' = %s
+			AND documents.metadata -> 'agentShare' ->> 'topicId' = %s)`,
+			scope, shareExpr, visitorExpr, topicExpr)
+	}
 	return "(" + scope + " AND NOT COALESCE(documents.metadata ? 'agentShare', false))"
 }
 
 // topicDocumentTopicFenceSQL requires the parent topic to be live and visible
-// in caller scope (personal or workspace visibility rules, non-visitor).
+// in caller scope. Agent-share scopes include visitor topics; ordinary scopes
+// exclude them.
 func (s *TopicDocumentStore) topicDocumentTopicFenceSQL(b *queryBuilder) string {
-	scope := b.topicOwnershipSQL(s.userID, s.workspaceID, false)
+	scope := b.topicOwnershipSQL(s.userID, s.workspaceID, s.isAgentShareScope())
 	return fmt.Sprintf(
 		"EXISTS (SELECT 1 FROM topics WHERE topics.id = topic_documents.topic_id AND %s)",
 		scope,
@@ -124,9 +182,12 @@ func (s *TopicDocumentStore) topicDocumentTopicFenceSQL(b *queryBuilder) string 
 }
 
 func (s *TopicDocumentStore) topicVisible(ctx context.Context, q dbTX, op, topicID string) (bool, error) {
+	if err := s.requireScopeTopic(op, topicID); err != nil {
+		return false, err
+	}
 	b := &queryBuilder{}
 	topicExpr := b.add(topicID)
-	scope := b.topicOwnershipSQL(s.userID, s.workspaceID, false)
+	scope := b.topicOwnershipSQL(s.userID, s.workspaceID, s.isAgentShareScope())
 	var found int
 	err := q.QueryRowContext(ctx, fmt.Sprintf(
 		`SELECT 1 FROM topics WHERE topics.id = %s AND %s LIMIT 1`, topicExpr, scope,
@@ -234,6 +295,9 @@ func (s *TopicDocumentStore) Associate(
 	if topicID == "" {
 		return nil, invalidInputError("associate topic document", "topic id is required")
 	}
+	if err := s.requireScopeTopic("associate topic document", topicID); err != nil {
+		return nil, err
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -321,6 +385,9 @@ func (s *TopicDocumentStore) Disassociate(
 	if documentID == "" || topicID == "" {
 		return 0, nil
 	}
+	if err := s.requireScopeTopic("disassociate topic document", topicID); err != nil {
+		return 0, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, mapDBError("begin disassociate topic document transaction", ctx, err)
@@ -375,6 +442,9 @@ func (s *TopicDocumentStore) GetAssociation(
 	if documentID == "" || topicID == "" {
 		return nil, nil
 	}
+	if err := s.requireScopeTopic("get topic document", topicID); err != nil {
+		return nil, err
+	}
 	b := &queryBuilder{}
 	docExpr := b.add(documentID)
 	topicExpr := b.add(topicID)
@@ -398,22 +468,104 @@ func (s *TopicDocumentStore) GetAssociation(
 	return rec, nil
 }
 
-// FindByTopicID lists documents associated with a visible live topic, ordered
-// by association time descending, optionally filtered by baseline file-type
-// equivalence, mirroring TopicDocumentModel.findByTopicId. Documents hidden by
-// workspace visibility or agent-share scope are dropped from the join.
+// Topic document list pagination defaults/caps for the RPC surface. The
+// unpaginated FindByTopicID adapter keeps its baseline "return all" behavior.
+const (
+	DefaultTopicDocumentListLimit = 50
+	MaxTopicDocumentListLimit     = 200
+)
+
+// ListTopicDocumentsParams configures a paginated topic-document list.
+type ListTopicDocumentsParams struct {
+	TopicID    string
+	FilterType *string
+	Cursor     string
+	Limit      int
+}
+
+// TopicDocumentPage is one stable page of topic documents plus the total
+// matching row count.
+type TopicDocumentPage struct {
+	Items      []*TopicDocumentRecord
+	NextCursor string
+	Total      int64
+}
+
+func encodeTopicDocumentCursor(createdAt time.Time, documentID string) string {
+	return createdAt.UTC().Format(time.RFC3339Nano) + "|" + documentID
+}
+
+func decodeTopicDocumentCursor(cursor string) (time.Time, string, bool) {
+	if cursor == "" {
+		return time.Time{}, "", false
+	}
+	separator := strings.LastIndex(cursor, "|")
+	if separator <= 0 || separator == len(cursor)-1 {
+		return time.Time{}, "", false
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, cursor[:separator])
+	if err != nil {
+		return time.Time{}, "", false
+	}
+	return parsed, cursor[separator+1:], true
+}
+
+// FindByTopicID lists every document associated with a visible live topic,
+// ordered by association time descending, optionally filtered by baseline
+// file-type equivalence, mirroring TopicDocumentModel.findByTopicId.
+// Documents hidden by workspace visibility or agent-share scope are dropped
+// from the join.
 func (s *TopicDocumentStore) FindByTopicID(
 	ctx context.Context,
 	topicID string,
 	filterType *string,
 ) ([]*TopicDocumentRecord, error) {
+	topicID = strings.TrimSpace(topicID)
+	page, err := s.listTopicDocuments(ctx, topicID, filterType, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	return page.Items, nil
+}
+
+// ListByTopic lists documents associated with a visible live topic using a
+// deletion-stable (topic_documents.created_at DESC, documents.id ASC) keyset
+// cursor. Limit 0 selects DefaultTopicDocumentListLimit.
+func (s *TopicDocumentStore) ListByTopic(
+	ctx context.Context,
+	params ListTopicDocumentsParams,
+) (*TopicDocumentPage, error) {
 	if err := s.ready("list topic documents"); err != nil {
 		return nil, err
 	}
 	if err := contextError("list topic documents", ctx); err != nil {
 		return nil, err
 	}
-	topicID = strings.TrimSpace(topicID)
+	if params.Limit < 0 || params.Limit > MaxTopicDocumentListLimit {
+		return nil, invalidInputError("list topic documents", "limit must be between 1 and 200")
+	}
+	limit := params.Limit
+	if limit == 0 {
+		limit = DefaultTopicDocumentListLimit
+	}
+	return s.listTopicDocuments(
+		ctx, strings.TrimSpace(params.TopicID), params.FilterType, params.Cursor, &limit,
+	)
+}
+
+func (s *TopicDocumentStore) listTopicDocuments(
+	ctx context.Context,
+	topicID string,
+	filterType *string,
+	cursor string,
+	limit *int,
+) (*TopicDocumentPage, error) {
+	if err := s.ready("list topic documents"); err != nil {
+		return nil, err
+	}
+	if err := contextError("list topic documents", ctx); err != nil {
+		return nil, err
+	}
 	if topicID == "" {
 		return nil, topicNotFoundStoreError("list topic documents")
 	}
@@ -425,18 +577,40 @@ func (s *TopicDocumentStore) FindByTopicID(
 		return nil, topicNotFoundStoreError("list topic documents")
 	}
 
-	b := &queryBuilder{}
-	conditions := []string{
-		fmt.Sprintf("topic_documents.topic_id = %s", b.add(topicID)),
-		s.topicDocumentOwnershipSQL(b),
-		s.topicDocumentTopicFenceSQL(b),
-		s.documentOwnershipSQL(b),
+	var (
+		cursorTime time.Time
+		cursorID   string
+	)
+	if cursor != "" {
+		var ok bool
+		cursorTime, cursorID, ok = decodeTopicDocumentCursor(cursor)
+		if !ok {
+			return nil, invalidInputError("list topic documents", "invalid cursor")
+		}
 	}
-	if filterType != nil {
-		conditions = append(conditions,
-			fmt.Sprintf("documents.file_type = ANY(%s::text[])", b.add(core.DocumentFileTypesOfKind(*filterType))))
+
+	baseBuilder := &queryBuilder{}
+	baseConditions := s.topicDocumentListConditions(baseBuilder, topicID, filterType)
+	baseWhere := strings.Join(baseConditions, " AND ")
+
+	var total int64
+	if err := s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT count(*)
+		FROM topic_documents
+		INNER JOIN documents ON documents.id = topic_documents.document_id
+		WHERE %s`, baseWhere), baseBuilder.args...).Scan(&total); err != nil {
+		return nil, mapDBError("count topic documents", ctx, err)
 	}
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+
+	pageBuilder := &queryBuilder{}
+	pageConditions := s.topicDocumentListConditions(pageBuilder, topicID, filterType)
+	if cursor != "" {
+		pageConditions = append(pageConditions, fmt.Sprintf(
+			"(topic_documents.created_at < %s OR (topic_documents.created_at = %s AND documents.id > %s))",
+			pageBuilder.add(cursorTime), pageBuilder.add(cursorTime), pageBuilder.add(cursorID),
+		))
+	}
+	query := fmt.Sprintf(`
 		SELECT documents.id, documents.title, documents.content,
 			documents.description, documents.file_type, documents.metadata,
 			documents.total_char_count, documents.total_line_count,
@@ -445,13 +619,16 @@ func (s *TopicDocumentStore) FindByTopicID(
 		INNER JOIN documents ON documents.id = topic_documents.document_id
 		WHERE %s
 		ORDER BY topic_documents.created_at DESC, documents.id ASC`,
-		strings.Join(conditions, " AND "),
-	), b.args...)
+		strings.Join(pageConditions, " AND "))
+	if limit != nil {
+		query += fmt.Sprintf(" LIMIT %d", *limit+1)
+	}
+	rows, err := s.db.QueryContext(ctx, query, pageBuilder.args...)
 	if err != nil {
 		return nil, mapDBError("list topic documents", ctx, err)
 	}
 	defer func() { _ = rows.Close() }()
-	var records []*TopicDocumentRecord
+	records := make([]*TopicDocumentRecord, 0)
 	for rows.Next() {
 		rec, scanErr := scanTopicDocumentRecord(rows)
 		if scanErr != nil {
@@ -462,7 +639,32 @@ func (s *TopicDocumentStore) FindByTopicID(
 	if err := rows.Err(); err != nil {
 		return nil, mapDBError("iterate topic documents", ctx, err)
 	}
-	return records, nil
+
+	nextCursor := ""
+	if limit != nil && len(records) > *limit {
+		records = records[:*limit]
+		last := records[len(records)-1]
+		nextCursor = encodeTopicDocumentCursor(last.AssociatedAt, last.ID)
+	}
+	return &TopicDocumentPage{Items: records, NextCursor: nextCursor, Total: total}, nil
+}
+
+func (s *TopicDocumentStore) topicDocumentListConditions(
+	b *queryBuilder,
+	topicID string,
+	filterType *string,
+) []string {
+	conditions := []string{
+		fmt.Sprintf("topic_documents.topic_id = %s", b.add(topicID)),
+		s.topicDocumentOwnershipSQL(b),
+		s.topicDocumentTopicFenceSQL(b),
+		s.documentOwnershipSQL(b),
+	}
+	if filterType != nil {
+		conditions = append(conditions,
+			fmt.Sprintf("documents.file_type = ANY(%s::text[])", b.add(core.DocumentFileTypesOfKind(*filterType))))
+	}
+	return conditions
 }
 
 // FindTopicIDsByDocumentID lists visible topic ids associated with a visible
@@ -523,6 +725,9 @@ func (s *TopicDocumentStore) DeleteByTopicID(ctx context.Context, topicID string
 	topicID = strings.TrimSpace(topicID)
 	if topicID == "" {
 		return 0, nil
+	}
+	if err := s.requireScopeTopic("delete topic documents by topic", topicID); err != nil {
+		return 0, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

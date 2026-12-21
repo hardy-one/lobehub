@@ -356,7 +356,8 @@ proto3.util.setEnumType(TopicShareVisibility, "lobehub.v1.conversation.TopicShar
 /**
  * TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
  * 'hard' removes the row, 'soft' keeps a tombstone while structural replies
- * remain.
+ * remain, 'moderated' starts the recoverable moderation window for another
+ * author's comment.
  *
  * @generated from enum lobehub.v1.conversation.TopicCommentDeleteMode
  */
@@ -375,12 +376,18 @@ export enum TopicCommentDeleteMode {
    * @generated from enum value: TOPIC_COMMENT_DELETE_MODE_SOFT = 2;
    */
   SOFT = 2,
+
+  /**
+   * @generated from enum value: TOPIC_COMMENT_DELETE_MODE_MODERATED = 3;
+   */
+  MODERATED = 3,
 }
 // Retrieve enum metadata with: proto3.getEnumType(TopicCommentDeleteMode)
 proto3.util.setEnumType(TopicCommentDeleteMode, "lobehub.v1.conversation.TopicCommentDeleteMode", [
   { no: 0, name: "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED" },
   { no: 1, name: "TOPIC_COMMENT_DELETE_MODE_HARD" },
   { no: 2, name: "TOPIC_COMMENT_DELETE_MODE_SOFT" },
+  { no: 3, name: "TOPIC_COMMENT_DELETE_MODE_MODERATED" },
 ]);
 
 /**
@@ -16053,6 +16060,13 @@ export class DeleteTopicCommentResponse extends Message$1<DeleteTopicCommentResp
    */
   mode = TopicCommentDeleteMode.UNSPECIFIED;
 
+  /**
+   * Present when mode is TOPIC_COMMENT_DELETE_MODE_MODERATED.
+   *
+   * @generated from field: optional lobehub.v1.conversation.TopicComment comment = 2;
+   */
+  comment?: TopicComment;
+
   constructor(data?: PartialMessage<DeleteTopicCommentResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -16062,6 +16076,7 @@ export class DeleteTopicCommentResponse extends Message$1<DeleteTopicCommentResp
   static readonly typeName = "lobehub.v1.conversation.DeleteTopicCommentResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "mode", kind: "enum", T: proto3.getEnumType(TopicCommentDeleteMode) },
+    { no: 2, name: "comment", kind: "message", T: TopicComment, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteTopicCommentResponse {
@@ -16078,6 +16093,86 @@ export class DeleteTopicCommentResponse extends Message$1<DeleteTopicCommentResp
 
   static equals(a: DeleteTopicCommentResponse | PlainMessage<DeleteTopicCommentResponse> | undefined, b: DeleteTopicCommentResponse | PlainMessage<DeleteTopicCommentResponse> | undefined): boolean {
     return proto3.util.equals(DeleteTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ModerateRemoveTopicCommentRequest
+ */
+export class ModerateRemoveTopicCommentRequest extends Message$1<ModerateRemoveTopicCommentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ModerateRemoveTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ModerateRemoveTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ModerateRemoveTopicCommentRequest {
+    return new ModerateRemoveTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ModerateRemoveTopicCommentRequest {
+    return new ModerateRemoveTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ModerateRemoveTopicCommentRequest {
+    return new ModerateRemoveTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ModerateRemoveTopicCommentRequest | PlainMessage<ModerateRemoveTopicCommentRequest> | undefined, b: ModerateRemoveTopicCommentRequest | PlainMessage<ModerateRemoveTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(ModerateRemoveTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ModerateRemoveTopicCommentResponse
+ */
+export class ModerateRemoveTopicCommentResponse extends Message$1<ModerateRemoveTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment comment = 1;
+   */
+  comment?: TopicComment;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp moderation_expires_at = 2;
+   */
+  moderationExpiresAt?: Timestamp;
+
+  constructor(data?: PartialMessage<ModerateRemoveTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ModerateRemoveTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "comment", kind: "message", T: TopicComment },
+    { no: 2, name: "moderation_expires_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ModerateRemoveTopicCommentResponse {
+    return new ModerateRemoveTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ModerateRemoveTopicCommentResponse {
+    return new ModerateRemoveTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ModerateRemoveTopicCommentResponse {
+    return new ModerateRemoveTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ModerateRemoveTopicCommentResponse | PlainMessage<ModerateRemoveTopicCommentResponse> | undefined, b: ModerateRemoveTopicCommentResponse | PlainMessage<ModerateRemoveTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(ModerateRemoveTopicCommentResponse, a, b);
   }
 }
 
@@ -16473,6 +16568,138 @@ export class AssociateTopicDocumentResponse extends Message$1<AssociateTopicDocu
 }
 
 /**
+ * @generated from message lobehub.v1.conversation.CreateTopicDocumentRequest
+ */
+export class CreateTopicDocumentRequest extends Message$1<CreateTopicDocumentRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title = "";
+
+  /**
+   * @generated from field: string content = 3;
+   */
+  content = "";
+
+  /**
+   * @generated from field: optional string description = 4;
+   */
+  description?: string;
+
+  /**
+   * Optional baseline file type; absent maps to "markdown".
+   *
+   * @generated from field: optional string type = 5;
+   */
+  type?: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct metadata = 6;
+   */
+  metadata?: Struct;
+
+  /**
+   * Optional provenance fields; absent map to "notebook" and "api".
+   *
+   * @generated from field: optional string source = 7;
+   */
+  source?: string;
+
+  /**
+   * @generated from field: optional string source_type = 8;
+   */
+  sourceType?: string;
+
+  constructor(data?: PartialMessage<CreateTopicDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateTopicDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "metadata", kind: "message", T: Struct },
+    { no: 7, name: "source", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "source_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateTopicDocumentRequest {
+    return new CreateTopicDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateTopicDocumentRequest {
+    return new CreateTopicDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateTopicDocumentRequest {
+    return new CreateTopicDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateTopicDocumentRequest | PlainMessage<CreateTopicDocumentRequest> | undefined, b: CreateTopicDocumentRequest | PlainMessage<CreateTopicDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(CreateTopicDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateTopicDocumentResponse
+ */
+export class CreateTopicDocumentResponse extends Message$1<CreateTopicDocumentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicDocument document = 1;
+   */
+  document?: TopicDocument;
+
+  /**
+   * @generated from field: bool is_duplicate = 2;
+   */
+  isDuplicate = false;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicDocumentAssociation association = 3;
+   */
+  association?: TopicDocumentAssociation;
+
+  constructor(data?: PartialMessage<CreateTopicDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateTopicDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document", kind: "message", T: TopicDocument },
+    { no: 2, name: "is_duplicate", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "association", kind: "message", T: TopicDocumentAssociation },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateTopicDocumentResponse {
+    return new CreateTopicDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateTopicDocumentResponse {
+    return new CreateTopicDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateTopicDocumentResponse {
+    return new CreateTopicDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateTopicDocumentResponse | PlainMessage<CreateTopicDocumentResponse> | undefined, b: CreateTopicDocumentResponse | PlainMessage<CreateTopicDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(CreateTopicDocumentResponse, a, b);
+  }
+}
+
+/**
  * @generated from message lobehub.v1.conversation.DisassociateTopicDocumentRequest
  */
 export class DisassociateTopicDocumentRequest extends Message$1<DisassociateTopicDocumentRequest> {
@@ -16649,6 +16876,18 @@ export class ListTopicDocumentsRequest extends Message$1<ListTopicDocumentsReque
    */
   type?: string;
 
+  /**
+   * @generated from field: optional string cursor = 3;
+   */
+  cursor?: string;
+
+  /**
+   * Present must be 1..200; absent defaults to 50.
+   *
+   * @generated from field: optional int32 limit = 4;
+   */
+  limit?: number;
+
   constructor(data?: PartialMessage<ListTopicDocumentsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -16659,6 +16898,8 @@ export class ListTopicDocumentsRequest extends Message$1<ListTopicDocumentsReque
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicDocumentsRequest {
@@ -16692,6 +16933,11 @@ export class ListTopicDocumentsResponse extends Message$1<ListTopicDocumentsResp
    */
   total = protoInt64.zero;
 
+  /**
+   * @generated from field: optional string next_cursor = 3;
+   */
+  nextCursor?: string;
+
   constructor(data?: PartialMessage<ListTopicDocumentsResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -16702,6 +16948,7 @@ export class ListTopicDocumentsResponse extends Message$1<ListTopicDocumentsResp
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "items", kind: "message", T: TopicDocument, repeated: true },
     { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "next_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicDocumentsResponse {
@@ -16730,6 +16977,13 @@ export class ListDocumentTopicsRequest extends Message$1<ListDocumentTopicsReque
    */
   documentId = "";
 
+  /**
+   * Optional topic id used to bind an Agent Share document access scope.
+   *
+   * @generated from field: optional string topic_id = 2;
+   */
+  topicId?: string;
+
   constructor(data?: PartialMessage<ListDocumentTopicsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -16739,6 +16993,7 @@ export class ListDocumentTopicsRequest extends Message$1<ListDocumentTopicsReque
   static readonly typeName = "lobehub.v1.conversation.ListDocumentTopicsRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListDocumentTopicsRequest {

@@ -536,11 +536,19 @@ service ConversationService {
 
   // Deletes one active comment owned by the caller: comments with structural
   // replies are tombstoned and reply-less ones are hard-deleted, collecting an
-  // orphaned root tombstone (baseline topicComment.delete).
+  // orphaned root tombstone (baseline topicComment.delete). A caller holding
+  // topic_comment:delete:all moderates another author's comment instead and
+  // receives MODERATED plus the moderated row.
   rpc DeleteTopicComment(DeleteTopicCommentRequest) returns (DeleteTopicCommentResponse);
 
+  // Recoverably removes another author's active comment for the 30-day
+  // moderation window (baseline TopicCommentModel.moderateRemove). Requires
+  // the workspace RBAC capability topic_comment:delete:all.
+  rpc ModerateRemoveTopicComment(ModerateRemoveTopicCommentRequest) returns (ModerateRemoveTopicCommentResponse);
+
   // Restores one owner-moderated comment within its recovery window (baseline
-  // topicComment.restore). Only the recorded moderator may restore it.
+  // topicComment.restore). The recorded moderator or a caller holding
+  // topic_comment:restore:all may restore it.
   rpc RestoreTopicComment(RestoreTopicCommentRequest) returns (RestoreTopicCommentResponse);
 
   // Returns live comment totals and per-message live thread counts for a
@@ -552,6 +560,11 @@ service ConversationService {
   // TopicDocumentModel.associate).
   rpc AssociateTopicDocument(AssociateTopicDocumentRequest) returns (AssociateTopicDocumentResponse);
 
+  // Creates one topic document, reusing an existing verbatim twin (same title,
+  // same body and equivalent kind) instead of inserting a duplicate (baseline
+  // notebook.createDocument / TopicDocumentModel.findVerbatimTwin).
+  rpc CreateTopicDocument(CreateTopicDocumentRequest) returns (CreateTopicDocumentResponse);
+
   // Removes one document-topic association in caller scope (baseline
   // TopicDocumentModel.disassociate).
   rpc DisassociateTopicDocument(DisassociateTopicDocumentRequest) returns (DisassociateTopicDocumentResponse);
@@ -561,8 +574,9 @@ service ConversationService {
   rpc GetTopicDocument(GetTopicDocumentRequest) returns (GetTopicDocumentResponse);
 
   // Lists documents associated with a visible live topic, optionally filtered
-  // by baseline file-type equivalence (baseline notebook.listDocuments /
-  // TopicDocumentModel.findByTopicId).
+  // by baseline file-type equivalence and paginated by a stable
+  // (associated_at DESC, document_id ASC) keyset cursor (baseline
+  // notebook.listDocuments / TopicDocumentModel.findByTopicId).
   rpc ListTopicDocuments(ListTopicDocumentsRequest) returns (ListTopicDocumentsResponse);
 
   // Lists visible topic ids associated with a visible document (baseline
@@ -2636,11 +2650,13 @@ message RecordTopicShareViewResponse {
 
 // TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
 // 'hard' removes the row, 'soft' keeps a tombstone while structural replies
-// remain.
+// remain, 'moderated' starts the recoverable moderation window for another
+// author's comment.
 enum TopicCommentDeleteMode {
   TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED = 0;
   TOPIC_COMMENT_DELETE_MODE_HARD = 1;
   TOPIC_COMMENT_DELETE_MODE_SOFT = 2;
+  TOPIC_COMMENT_DELETE_MODE_MODERATED = 3;
 }
 
 // TopicComment mirrors one public.topic_comments row returned by
@@ -2742,6 +2758,17 @@ message DeleteTopicCommentRequest {
 
 message DeleteTopicCommentResponse {
   TopicCommentDeleteMode mode = 1;
+  // Present when mode is TOPIC_COMMENT_DELETE_MODE_MODERATED.
+  optional TopicComment comment = 2;
+}
+
+message ModerateRemoveTopicCommentRequest {
+  string id = 1;
+}
+
+message ModerateRemoveTopicCommentResponse {
+  TopicComment comment = 1;
+  google.protobuf.Timestamp moderation_expires_at = 2;
 }
 
 message RestoreTopicCommentRequest {
@@ -2794,6 +2821,25 @@ message AssociateTopicDocumentResponse {
   TopicDocumentAssociation association = 1;
 }
 
+message CreateTopicDocumentRequest {
+  string topic_id = 1;
+  string title = 2;
+  string content = 3;
+  optional string description = 4;
+  // Optional baseline file type; absent maps to "markdown".
+  optional string type = 5;
+  google.protobuf.Struct metadata = 6;
+  // Optional provenance fields; absent map to "notebook" and "api".
+  optional string source = 7;
+  optional string source_type = 8;
+}
+
+message CreateTopicDocumentResponse {
+  TopicDocument document = 1;
+  bool is_duplicate = 2;
+  TopicDocumentAssociation association = 3;
+}
+
 message DisassociateTopicDocumentRequest {
   string topic_id = 1;
   string document_id = 2;
@@ -2817,15 +2863,21 @@ message ListTopicDocumentsRequest {
   // Optional baseline file-type filter; equivalent plain document kinds match
   // each other.
   optional string type = 2;
+  optional string cursor = 3;
+  // Present must be 1..200; absent defaults to 50.
+  optional int32 limit = 4;
 }
 
 message ListTopicDocumentsResponse {
   repeated TopicDocument items = 1;
   int64 total = 2;
+  optional string next_cursor = 3;
 }
 
 message ListDocumentTopicsRequest {
   string document_id = 1;
+  // Optional topic id used to bind an Agent Share document access scope.
+  optional string topic_id = 2;
 }
 
 message ListDocumentTopicsResponse {

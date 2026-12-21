@@ -21,6 +21,9 @@ type fakeTopicCommentRepo struct {
 	findResult    *store.TopicCommentRecord
 	deleteID      string
 	deleteMode    string
+	moderateID    string
+	moderateRow   *store.TopicCommentRecord
+	restoreAny    bool
 	threadsParams store.ListTopicCommentThreadsParams
 	repliesParams store.ListTopicCommentRepliesParams
 	summaryTopic  string
@@ -67,8 +70,23 @@ func (f *fakeTopicCommentRepo) Delete(_ context.Context, id string) (string, err
 	return f.deleteMode, nil
 }
 
-func (f *fakeTopicCommentRepo) RestoreModerated(_ context.Context, id string) (*store.TopicCommentRecord, error) {
+func (f *fakeTopicCommentRepo) ModerateRemove(_ context.Context, id string) (*store.TopicCommentRecord, error) {
 	f.calls++
+	f.moderateID = id
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.moderateRow, nil
+}
+
+func (f *fakeTopicCommentRepo) RestoreModeratedWithOverride(
+	_ context.Context,
+	id string,
+	allowAnyModerator bool,
+) (*store.TopicCommentRecord, error) {
+	f.calls++
+	f.findID = id
+	f.restoreAny = allowAnyModerator
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -283,6 +301,9 @@ type fakeTopicDocumentRepo struct {
 	assocDoc, assocTopic string
 	disassocDeleted      int64
 	findType             *string
+	createInput          store.CreateTopicDocumentInput
+	listParams           store.ListTopicDocumentsParams
+	twinParams           store.FindTopicDocumentTwinParams
 	calls                int
 	err                  error
 }
@@ -323,6 +344,51 @@ func (f *fakeTopicDocumentRepo) FindByTopicID(_ context.Context, topicID string,
 	return []*store.TopicDocumentRecord{{ID: "doc_1", Title: ptrString(topicID)}}, nil
 }
 
+func (f *fakeTopicDocumentRepo) Create(
+	_ context.Context,
+	input store.CreateTopicDocumentInput,
+) (*store.CreateTopicDocumentResult, error) {
+	f.calls++
+	f.createInput = input
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &store.CreateTopicDocumentResult{
+		Document: &store.TopicDocumentRecord{ID: "doc_created", Title: ptrString(input.Title)},
+		Association: &store.TopicDocumentAssociationRecord{
+			DocumentID: "doc_created", TopicID: input.TopicID,
+		},
+	}, nil
+}
+
+func (f *fakeTopicDocumentRepo) ListByTopic(
+	_ context.Context,
+	params store.ListTopicDocumentsParams,
+) (*store.TopicDocumentPage, error) {
+	f.calls++
+	f.listParams = params
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &store.TopicDocumentPage{
+		Items:      []*store.TopicDocumentRecord{{ID: "doc_1"}},
+		NextCursor: "next",
+		Total:      2,
+	}, nil
+}
+
+func (f *fakeTopicDocumentRepo) FindVerbatimTwin(
+	_ context.Context,
+	params store.FindTopicDocumentTwinParams,
+) (*store.TopicDocumentRecord, error) {
+	f.calls++
+	f.twinParams = params
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &store.TopicDocumentRecord{ID: "doc_twin"}, nil
+}
+
 func (f *fakeTopicDocumentRepo) FindTopicIDsByDocumentID(_ context.Context, documentID string) ([]string, error) {
 	f.calls++
 	f.assocDoc = documentID
@@ -349,6 +415,136 @@ func (f *fakeTopicDocumentRepo) DeleteByDocumentID(_ context.Context, _ string) 
 }
 
 func ptrString(value string) *string { return &value }
+
+type fakeTopicCommentPermissionGuard struct {
+	perms app.TopicCommentPermissions
+	err   error
+}
+
+func (f *fakeTopicCommentPermissionGuard) TopicCommentPermissions(
+	context.Context,
+) (app.TopicCommentPermissions, error) {
+	return f.perms, f.err
+}
+
+func TestTopicCommentServiceModerationPermissions(t *testing.T) {
+	ctx := context.Background()
+	row := &store.TopicCommentRecord{ID: "tcm_other"}
+	denied := &fakeTopicCommentPermissionGuard{}
+	repo := &fakeTopicCommentRepo{moderateRow: row, findResult: row}
+	service := app.NewTopicCommentServiceWithPermissions(repo, denied)
+
+	if mode, comment, err := service.DeleteWithPermissions(ctx, "tcm_other"); err != nil || mode != "" || comment != nil {
+		t.Fatalf("non-author delete without all scope = %q %#v %v", mode, comment, err)
+	}
+	if repo.moderateID != "" {
+		t.Fatal("ModerateRemove called without delete:all")
+	}
+	if _, err := service.ModerateRemove(ctx, "tcm_other"); !errors.Is(err, app.ErrTopicCommentForbidden) {
+		t.Fatalf("ModerateRemove without permission = %v", err)
+	}
+	if _, err := service.RestoreModerated(ctx, "tcm_other"); err != nil || repo.restoreAny {
+		t.Fatalf("RestoreModerated without permission = %v restoreAny=%v", err, repo.restoreAny)
+	}
+
+	allowed := &fakeTopicCommentPermissionGuard{perms: app.TopicCommentPermissions{
+		ModerateDelete: true, RestoreAny: true,
+	}}
+	service = app.NewTopicCommentServiceWithPermissions(repo, allowed)
+	mode, comment, err := service.DeleteWithPermissions(ctx, "tcm_other")
+	if err != nil || mode != "moderated" || comment == nil || comment.ID != "tcm_other" ||
+		repo.moderateID != "tcm_other" {
+		t.Fatalf("owner moderation delete = %q %#v %v repo=%q", mode, comment, err, repo.moderateID)
+	}
+	// Author deletion still wins over moderation when the caller owns the row.
+	repo.deleteMode = "soft"
+	repo.moderateID = ""
+	if mode, comment, err := service.DeleteWithPermissions(ctx, "tcm_own"); err != nil ||
+		mode != "soft" || comment != nil || repo.moderateID != "" {
+		t.Fatalf("author delete = %q %#v %v moderate=%q", mode, comment, err, repo.moderateID)
+	}
+	repo.deleteMode = ""
+	if rec, err := service.ModerateRemove(ctx, " tcm_other "); err != nil || rec == nil || rec.ID != "tcm_other" {
+		t.Fatalf("ModerateRemove with permission = %#v, %v", rec, err)
+	}
+	if _, err := service.ModerateRemove(ctx, " "); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("ModerateRemove blank id = %v", err)
+	}
+	if _, err := service.RestoreModerated(ctx, "tcm_other"); err != nil || !repo.restoreAny {
+		t.Fatalf("RestoreModerated with restore:all = %v restoreAny=%v", err, repo.restoreAny)
+	}
+
+	broken := &fakeTopicCommentPermissionGuard{err: errors.New("rbac unavailable")}
+	service = app.NewTopicCommentServiceWithPermissions(repo, broken)
+	if _, _, err := service.DeleteWithPermissions(ctx, "tcm_other"); !errors.Is(err, broken.err) {
+		t.Fatalf("DeleteWithPermissions guard error = %v", err)
+	}
+	var nilService *app.TopicCommentService
+	if _, err := nilService.ModerateRemove(ctx, "tcm_other"); !errors.Is(err, store.ErrNilDB) {
+		t.Fatalf("nil service ModerateRemove = %v", err)
+	}
+}
+
+func TestTopicDocumentServiceCreateTwinAndPagination(t *testing.T) {
+	ctx := context.Background()
+	repo := &fakeTopicDocumentRepo{}
+	service := app.NewTopicDocumentService(repo)
+	desc := "  desc  "
+	created, err := service.Create(ctx, store.CreateTopicDocumentInput{
+		TopicID: " tpc ", Title: " Report ", Content: "body", Description: &desc,
+	})
+	if err != nil || created.Document.ID != "doc_created" || repo.createInput.TopicID != "tpc" ||
+		repo.createInput.FileType != "markdown" || repo.createInput.Source != "notebook" ||
+		repo.createInput.SourceType != "api" || repo.createInput.Description == nil ||
+		*repo.createInput.Description != "desc" {
+		t.Fatalf("Create = %#v, %v input=%#v", created, err, repo.createInput)
+	}
+	if _, err := service.Create(ctx, store.CreateTopicDocumentInput{TopicID: " "}); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("Create blank topic = %v", err)
+	}
+
+	twin, err := service.FindVerbatimTwin(ctx, store.FindTopicDocumentTwinParams{
+		TopicID: " tpc ", FileType: " markdown ", Title: "t", Content: "c",
+	})
+	if err != nil || twin.ID != "doc_twin" || repo.twinParams.TopicID != "tpc" ||
+		repo.twinParams.FileType != "markdown" {
+		t.Fatalf("FindVerbatimTwin = %#v, %v params=%#v", twin, err, repo.twinParams)
+	}
+	if _, err := service.FindVerbatimTwin(ctx, store.FindTopicDocumentTwinParams{TopicID: "tpc"}); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("FindVerbatimTwin blank type = %v", err)
+	}
+
+	md := " markdown "
+	page, err := service.ListByTopicPage(ctx, store.ListTopicDocumentsParams{
+		TopicID: " tpc ", FilterType: &md, Cursor: "c", Limit: 2,
+	})
+	if err != nil || page.Total != 2 || page.NextCursor != "next" ||
+		repo.listParams.TopicID != "tpc" || repo.listParams.FilterType == nil ||
+		*repo.listParams.FilterType != "markdown" || repo.listParams.Limit != 2 {
+		t.Fatalf("ListByTopicPage = %#v, %v params=%#v", page, err, repo.listParams)
+	}
+	blank := " "
+	if _, err := service.ListByTopicPage(ctx, store.ListTopicDocumentsParams{TopicID: "tpc", FilterType: &blank}); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("ListByTopicPage blank type = %v", err)
+	}
+	if _, err := service.ListByTopicPage(ctx, store.ListTopicDocumentsParams{TopicID: "tpc", Limit: store.MaxTopicDocumentListLimit + 1}); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("ListByTopicPage oversized limit = %v", err)
+	}
+	if _, err := service.ListByTopicPage(ctx, store.ListTopicDocumentsParams{TopicID: " "}); !errors.Is(err, store.ErrInvalidInput) {
+		t.Fatalf("ListByTopicPage blank topic = %v", err)
+	}
+
+	repo.err = errors.New("boom")
+	if _, err := service.Create(ctx, store.CreateTopicDocumentInput{TopicID: "tpc"}); !errors.Is(err, repo.err) {
+		t.Fatalf("Create repo error = %v", err)
+	}
+	if _, err := service.FindVerbatimTwin(ctx, store.FindTopicDocumentTwinParams{TopicID: "tpc", FileType: "markdown"}); !errors.Is(err, repo.err) {
+		t.Fatalf("FindVerbatimTwin repo error = %v", err)
+	}
+	if _, err := service.ListByTopicPage(ctx, store.ListTopicDocumentsParams{TopicID: "tpc"}); !errors.Is(err, repo.err) {
+		t.Fatalf("ListByTopicPage repo error = %v", err)
+	}
+}
 
 func TestTopicDocumentServiceValidationAndDelegation(t *testing.T) {
 	repo := &fakeTopicDocumentRepo{disassocDeleted: 1}

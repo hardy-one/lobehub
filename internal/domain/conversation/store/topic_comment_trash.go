@@ -74,13 +74,18 @@ func (s *TopicCommentStore) restoreModeratedTx(
 	tx *sql.Tx,
 	op string,
 	id string,
+	allowAnyModerator bool,
 ) (*TopicCommentRecord, error) {
 	now := s.now()
 	b := &queryBuilder{}
 	nowExpr := b.add(now)
 	idExpr := b.add(id)
 	wsExpr := b.add(s.workspaceID)
-	moderatorExpr := b.add(s.userID)
+	moderatorCondition := ""
+	if !allowAnyModerator {
+		moderatorExpr := b.add(s.userID)
+		moderatorCondition = fmt.Sprintf("AND topic_comments.moderated_by_user_id = %s", moderatorExpr)
+	}
 	fence := s.topicFenceSQL(b)
 	rec, err := scanTopicComment(tx.QueryRowContext(ctx, fmt.Sprintf(`
 		UPDATE topic_comments
@@ -90,15 +95,20 @@ func (s *TopicCommentStore) restoreModeratedTx(
 			AND topic_comments.moderated_at IS NOT NULL
 			AND topic_comments.moderation_expires_at > %s
 			AND topic_comments.deleted_at IS NULL
-			AND topic_comments.moderated_by_user_id = %s
+			%s
 			AND %s
-		RETURNING %s`, idExpr, wsExpr, nowExpr, moderatorExpr, fence, topicCommentColumns),
+		RETURNING %s`, idExpr, wsExpr, nowExpr, moderatorCondition, fence, topicCommentColumns),
 		b.args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		checkBuilder := &queryBuilder{}
 		checkID := checkBuilder.add(id)
 		checkWS := checkBuilder.add(s.workspaceID)
-		checkModerator := checkBuilder.add(s.userID)
+		checkModerator := ""
+		if !allowAnyModerator {
+			checkModerator = fmt.Sprintf(
+				"AND topic_comments.moderated_by_user_id = %s", checkBuilder.add(s.userID),
+			)
+		}
 		checkFence := s.topicFenceSQL(checkBuilder)
 		var expiresAt sql.NullTime
 		checkErr := tx.QueryRowContext(ctx, fmt.Sprintf(`
@@ -107,7 +117,7 @@ func (s *TopicCommentStore) restoreModeratedTx(
 				AND topic_comments.workspace_id = %s
 				AND topic_comments.moderated_at IS NOT NULL
 				AND topic_comments.deleted_at IS NULL
-				AND topic_comments.moderated_by_user_id = %s
+				%s
 				AND %s
 			LIMIT 1`, checkID, checkWS, checkModerator, checkFence), checkBuilder.args...,
 		).Scan(&expiresAt)

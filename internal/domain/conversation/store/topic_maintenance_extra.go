@@ -8,15 +8,16 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	modeldomain "github.com/hardy-one/lobehub-native/internal/domain/model"
 	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
 	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // UpdateModelPin mirrors TopicModel.updateModelPin / topic.updateTopicModel:
 // under a row lock, drops the persisted reasoningConfig pin, applies the
-// provided effort pins and writes model/provider plus updated_at. The baseline
-// legacy reasoning-key translation (translateLegacyReasoningConfig) is not
-// ported; see README gaps.
+// provided effort pins and writes model/provider plus updated_at. A supplied
+// reasoningConfig is translated with the baseline per-model legacy key rule
+// (translateLegacyReasoningConfig) before it is stored.
 func (s *TopicStore) UpdateModelPin(
 	ctx context.Context,
 	id string,
@@ -73,7 +74,11 @@ func (s *TopicStore) UpdateModelPin(
 		merged["heteroSpeed"] = *input.HeteroSpeed
 	}
 	if input.HasReasoning {
-		merged["reasoningConfig"] = input.ReasoningRaw
+		reasoning := input.ReasoningRaw
+		if config, ok := reasoning.(map[string]any); ok {
+			reasoning = modeldomain.TranslateLegacyReasoningConfig(config, input.Model, input.Provider)
+		}
+		merged["reasoningConfig"] = reasoning
 	}
 	metadataArg, err := encodeJSONObjectArg(merged)
 	if err != nil {

@@ -141,9 +141,11 @@ const (
 	ConversationService_CreateTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/CreateTopicComment"
 	ConversationService_UpdateTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/UpdateTopicComment"
 	ConversationService_DeleteTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/DeleteTopicComment"
+	ConversationService_ModerateRemoveTopicComment_FullMethodName   = "/lobehub.v1.conversation.ConversationService/ModerateRemoveTopicComment"
 	ConversationService_RestoreTopicComment_FullMethodName          = "/lobehub.v1.conversation.ConversationService/RestoreTopicComment"
 	ConversationService_GetTopicCommentSummary_FullMethodName       = "/lobehub.v1.conversation.ConversationService/GetTopicCommentSummary"
 	ConversationService_AssociateTopicDocument_FullMethodName       = "/lobehub.v1.conversation.ConversationService/AssociateTopicDocument"
+	ConversationService_CreateTopicDocument_FullMethodName          = "/lobehub.v1.conversation.ConversationService/CreateTopicDocument"
 	ConversationService_DisassociateTopicDocument_FullMethodName    = "/lobehub.v1.conversation.ConversationService/DisassociateTopicDocument"
 	ConversationService_GetTopicDocument_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetTopicDocument"
 	ConversationService_ListTopicDocuments_FullMethodName           = "/lobehub.v1.conversation.ConversationService/ListTopicDocuments"
@@ -560,10 +562,17 @@ type ConversationServiceClient interface {
 	UpdateTopicComment(ctx context.Context, in *UpdateTopicCommentRequest, opts ...grpc.CallOption) (*UpdateTopicCommentResponse, error)
 	// Deletes one active comment owned by the caller: comments with structural
 	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
-	// orphaned root tombstone (baseline topicComment.delete).
+	// orphaned root tombstone (baseline topicComment.delete). A caller holding
+	// topic_comment:delete:all moderates another author's comment instead and
+	// receives MODERATED plus the moderated row.
 	DeleteTopicComment(ctx context.Context, in *DeleteTopicCommentRequest, opts ...grpc.CallOption) (*DeleteTopicCommentResponse, error)
+	// Recoverably removes another author's active comment for the 30-day
+	// moderation window (baseline TopicCommentModel.moderateRemove). Requires
+	// the workspace RBAC capability topic_comment:delete:all.
+	ModerateRemoveTopicComment(ctx context.Context, in *ModerateRemoveTopicCommentRequest, opts ...grpc.CallOption) (*ModerateRemoveTopicCommentResponse, error)
 	// Restores one owner-moderated comment within its recovery window (baseline
-	// topicComment.restore). Only the recorded moderator may restore it.
+	// topicComment.restore). The recorded moderator or a caller holding
+	// topic_comment:restore:all may restore it.
 	RestoreTopicComment(ctx context.Context, in *RestoreTopicCommentRequest, opts ...grpc.CallOption) (*RestoreTopicCommentResponse, error)
 	// Returns live comment totals and per-message live thread counts for a
 	// visible live topic (baseline topicComment.summary).
@@ -572,6 +581,10 @@ type ConversationServiceClient interface {
 	// on (document_id, topic_id) (baseline notebook.associateDocument /
 	// TopicDocumentModel.associate).
 	AssociateTopicDocument(ctx context.Context, in *AssociateTopicDocumentRequest, opts ...grpc.CallOption) (*AssociateTopicDocumentResponse, error)
+	// Creates one topic document, reusing an existing verbatim twin (same title,
+	// same body and equivalent kind) instead of inserting a duplicate (baseline
+	// notebook.createDocument / TopicDocumentModel.findVerbatimTwin).
+	CreateTopicDocument(ctx context.Context, in *CreateTopicDocumentRequest, opts ...grpc.CallOption) (*CreateTopicDocumentResponse, error)
 	// Removes one document-topic association in caller scope (baseline
 	// TopicDocumentModel.disassociate).
 	DisassociateTopicDocument(ctx context.Context, in *DisassociateTopicDocumentRequest, opts ...grpc.CallOption) (*DisassociateTopicDocumentResponse, error)
@@ -579,8 +592,9 @@ type ConversationServiceClient interface {
 	// findByDocumentId/isAssociated query surface).
 	GetTopicDocument(ctx context.Context, in *GetTopicDocumentRequest, opts ...grpc.CallOption) (*GetTopicDocumentResponse, error)
 	// Lists documents associated with a visible live topic, optionally filtered
-	// by baseline file-type equivalence (baseline notebook.listDocuments /
-	// TopicDocumentModel.findByTopicId).
+	// by baseline file-type equivalence and paginated by a stable
+	// (associated_at DESC, document_id ASC) keyset cursor (baseline
+	// notebook.listDocuments / TopicDocumentModel.findByTopicId).
 	ListTopicDocuments(ctx context.Context, in *ListTopicDocumentsRequest, opts ...grpc.CallOption) (*ListTopicDocumentsResponse, error)
 	// Lists visible topic ids associated with a visible document (baseline
 	// TopicDocumentModel.findByDocumentId).
@@ -1815,6 +1829,16 @@ func (c *conversationServiceClient) DeleteTopicComment(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *conversationServiceClient) ModerateRemoveTopicComment(ctx context.Context, in *ModerateRemoveTopicCommentRequest, opts ...grpc.CallOption) (*ModerateRemoveTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ModerateRemoveTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ModerateRemoveTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *conversationServiceClient) RestoreTopicComment(ctx context.Context, in *RestoreTopicCommentRequest, opts ...grpc.CallOption) (*RestoreTopicCommentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RestoreTopicCommentResponse)
@@ -1839,6 +1863,16 @@ func (c *conversationServiceClient) AssociateTopicDocument(ctx context.Context, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AssociateTopicDocumentResponse)
 	err := c.cc.Invoke(ctx, ConversationService_AssociateTopicDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateTopicDocument(ctx context.Context, in *CreateTopicDocumentRequest, opts ...grpc.CallOption) (*CreateTopicDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTopicDocumentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateTopicDocument_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2295,10 +2329,17 @@ type ConversationServiceServer interface {
 	UpdateTopicComment(context.Context, *UpdateTopicCommentRequest) (*UpdateTopicCommentResponse, error)
 	// Deletes one active comment owned by the caller: comments with structural
 	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
-	// orphaned root tombstone (baseline topicComment.delete).
+	// orphaned root tombstone (baseline topicComment.delete). A caller holding
+	// topic_comment:delete:all moderates another author's comment instead and
+	// receives MODERATED plus the moderated row.
 	DeleteTopicComment(context.Context, *DeleteTopicCommentRequest) (*DeleteTopicCommentResponse, error)
+	// Recoverably removes another author's active comment for the 30-day
+	// moderation window (baseline TopicCommentModel.moderateRemove). Requires
+	// the workspace RBAC capability topic_comment:delete:all.
+	ModerateRemoveTopicComment(context.Context, *ModerateRemoveTopicCommentRequest) (*ModerateRemoveTopicCommentResponse, error)
 	// Restores one owner-moderated comment within its recovery window (baseline
-	// topicComment.restore). Only the recorded moderator may restore it.
+	// topicComment.restore). The recorded moderator or a caller holding
+	// topic_comment:restore:all may restore it.
 	RestoreTopicComment(context.Context, *RestoreTopicCommentRequest) (*RestoreTopicCommentResponse, error)
 	// Returns live comment totals and per-message live thread counts for a
 	// visible live topic (baseline topicComment.summary).
@@ -2307,6 +2348,10 @@ type ConversationServiceServer interface {
 	// on (document_id, topic_id) (baseline notebook.associateDocument /
 	// TopicDocumentModel.associate).
 	AssociateTopicDocument(context.Context, *AssociateTopicDocumentRequest) (*AssociateTopicDocumentResponse, error)
+	// Creates one topic document, reusing an existing verbatim twin (same title,
+	// same body and equivalent kind) instead of inserting a duplicate (baseline
+	// notebook.createDocument / TopicDocumentModel.findVerbatimTwin).
+	CreateTopicDocument(context.Context, *CreateTopicDocumentRequest) (*CreateTopicDocumentResponse, error)
 	// Removes one document-topic association in caller scope (baseline
 	// TopicDocumentModel.disassociate).
 	DisassociateTopicDocument(context.Context, *DisassociateTopicDocumentRequest) (*DisassociateTopicDocumentResponse, error)
@@ -2314,8 +2359,9 @@ type ConversationServiceServer interface {
 	// findByDocumentId/isAssociated query surface).
 	GetTopicDocument(context.Context, *GetTopicDocumentRequest) (*GetTopicDocumentResponse, error)
 	// Lists documents associated with a visible live topic, optionally filtered
-	// by baseline file-type equivalence (baseline notebook.listDocuments /
-	// TopicDocumentModel.findByTopicId).
+	// by baseline file-type equivalence and paginated by a stable
+	// (associated_at DESC, document_id ASC) keyset cursor (baseline
+	// notebook.listDocuments / TopicDocumentModel.findByTopicId).
 	ListTopicDocuments(context.Context, *ListTopicDocumentsRequest) (*ListTopicDocumentsResponse, error)
 	// Lists visible topic ids associated with a visible document (baseline
 	// TopicDocumentModel.findByDocumentId).
@@ -2696,6 +2742,9 @@ func (UnimplementedConversationServiceServer) UpdateTopicComment(context.Context
 func (UnimplementedConversationServiceServer) DeleteTopicComment(context.Context, *DeleteTopicCommentRequest) (*DeleteTopicCommentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteTopicComment not implemented")
 }
+func (UnimplementedConversationServiceServer) ModerateRemoveTopicComment(context.Context, *ModerateRemoveTopicCommentRequest) (*ModerateRemoveTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ModerateRemoveTopicComment not implemented")
+}
 func (UnimplementedConversationServiceServer) RestoreTopicComment(context.Context, *RestoreTopicCommentRequest) (*RestoreTopicCommentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreTopicComment not implemented")
 }
@@ -2704,6 +2753,9 @@ func (UnimplementedConversationServiceServer) GetTopicCommentSummary(context.Con
 }
 func (UnimplementedConversationServiceServer) AssociateTopicDocument(context.Context, *AssociateTopicDocumentRequest) (*AssociateTopicDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AssociateTopicDocument not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateTopicDocument(context.Context, *CreateTopicDocumentRequest) (*CreateTopicDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTopicDocument not implemented")
 }
 func (UnimplementedConversationServiceServer) DisassociateTopicDocument(context.Context, *DisassociateTopicDocumentRequest) (*DisassociateTopicDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DisassociateTopicDocument not implemented")
@@ -4934,6 +4986,24 @@ func _ConversationService_DeleteTopicComment_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConversationService_ModerateRemoveTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ModerateRemoveTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ModerateRemoveTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ModerateRemoveTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ModerateRemoveTopicComment(ctx, req.(*ModerateRemoveTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ConversationService_RestoreTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RestoreTopicCommentRequest)
 	if err := dec(in); err != nil {
@@ -4984,6 +5054,24 @@ func _ConversationService_AssociateTopicDocument_Handler(srv interface{}, ctx co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConversationServiceServer).AssociateTopicDocument(ctx, req.(*AssociateTopicDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateTopicDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTopicDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateTopicDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateTopicDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateTopicDocument(ctx, req.(*CreateTopicDocumentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5556,6 +5644,10 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _ConversationService_DeleteTopicComment_Handler,
 		},
 		{
+			MethodName: "ModerateRemoveTopicComment",
+			Handler:    _ConversationService_ModerateRemoveTopicComment_Handler,
+		},
+		{
 			MethodName: "RestoreTopicComment",
 			Handler:    _ConversationService_RestoreTopicComment_Handler,
 		},
@@ -5566,6 +5658,10 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AssociateTopicDocument",
 			Handler:    _ConversationService_AssociateTopicDocument_Handler,
+		},
+		{
+			MethodName: "CreateTopicDocument",
+			Handler:    _ConversationService_CreateTopicDocument_Handler,
 		},
 		{
 			MethodName: "DisassociateTopicDocument",

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -166,6 +167,9 @@ type topicFixture struct {
 func jsonFixtureArg(t *testing.T, value any) any {
 	t.Helper()
 	if value == nil {
+		return nil
+	}
+	if rv := reflect.ValueOf(value); rv.Kind() == reflect.Map && rv.IsNil() {
 		return nil
 	}
 	encoded, err := json.Marshal(value)

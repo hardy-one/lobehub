@@ -650,10 +650,30 @@ func (s *TopicCommentStore) ModerateRemove(ctx context.Context, id string) (*Top
 	return rec, nil
 }
 
-// RestoreModerated restores one moderated comment within its recovery window.
-// Without the baseline RBAC restore permission, only the recorded moderator may
-// restore it. Returns ErrModerationExpired when the window has lapsed.
+// RestoreModerated restores one moderated comment within its recovery window,
+// requiring the caller to be the recorded moderator. Returns
+// ErrModerationExpired when the window has lapsed.
 func (s *TopicCommentStore) RestoreModerated(ctx context.Context, id string) (*TopicCommentRecord, error) {
+	return s.restoreModerated(ctx, id, false)
+}
+
+// RestoreModeratedWithOverride restores one moderated comment within its
+// recovery window. When allowAnyModerator is true (the caller holds
+// topic_comment:restore:all), the recorded-moderator predicate is skipped;
+// otherwise it behaves exactly like RestoreModerated.
+func (s *TopicCommentStore) RestoreModeratedWithOverride(
+	ctx context.Context,
+	id string,
+	allowAnyModerator bool,
+) (*TopicCommentRecord, error) {
+	return s.restoreModerated(ctx, id, allowAnyModerator)
+}
+
+func (s *TopicCommentStore) restoreModerated(
+	ctx context.Context,
+	id string,
+	allowAnyModerator bool,
+) (*TopicCommentRecord, error) {
 	const op = "restore topic comment"
 	if err := s.ready(op); err != nil {
 		return nil, err
@@ -670,7 +690,7 @@ func (s *TopicCommentStore) RestoreModerated(ctx context.Context, id string) (*T
 		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	rec, err := s.restoreModeratedTx(ctx, tx, op, id)
+	rec, err := s.restoreModeratedTx(ctx, tx, op, id, allowAnyModerator)
 	if err != nil {
 		return nil, err
 	}

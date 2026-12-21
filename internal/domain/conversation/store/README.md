@@ -386,10 +386,10 @@ make gen-check
 | `topic.getTopicTranscript` / `MessageModel.queryTopicTranscript` | `TopicStore.QueryTopicTranscript` | 旧→新按 created_at,id；`message_plugins` tool_call_id/error 关联；usage 列空时回退 metadata.usage；tools 仅数组；total 为分页前计数；不按 thread 过滤（与基线一致） |
 | `TopicReferenceService.findTopic` / `getTopicContext` | `TopicStore.FindViewableTopic` + `QueryTopicMessagesForContext` + `app.TopicReadService` | workspace 未命中回退 personal；historySummary 优先输出摘要，否则最后 30 条非空主消息 `# Topic` 格式 |
 | `topic.getTopicTranscriptOperation` | `app.TopicReadService.GetTopicTranscriptOperation` + `TopicStore.FindAgentOperation`/`IsNamedInConversation` | 操作须 `PrincipalInternal` + `hetero:ingest` + operationID；校验 user/workspace/status=running；仅本会话或 user 主消息提及（bare 或 markdown `\_`，`^\w+$`）可达；thread 消息不计提及 |
-| `topic.cloneTopic` / `forkTopic` / `TopicRepository.duplicate` | `TopicStore.DuplicateTopic` | 整 topic 或祖先前缀复制；copy 重置 usage/cost rollup、剥离 `credentialAllowances`/`credentialRequests`、client_id=null、metadata `copied` 标记、工具 id 重映射、plugin 复制并 clamp 255；消息时间按 copy 时刻单调递增 |
-| `topic.branchTopicAtMessage` / `TopicRepository.branchAtMessage` | `TopicStore.BranchAtMessage` | 仅 user 边界；复制祖先链与链上 assistant 的 tool 子消息；保留 `conversationMode/boundDeviceId/heteroEffort/reasoningConfig/repos/workingDirectory/workingDirectoryConfig` 并写 `editedFrom`；校验并复制 message_groups（`mg_`+sha256 确定性 id）并删除未引用组；边界消息替换 content/editor_data |
+| `topic.cloneTopic` / `forkTopic` / `TopicRepository.duplicate` | `TopicStore.DuplicateTopic` | 整 topic 或祖先前缀复制；copy 重置 usage/cost rollup、剥离 `credentialAllowances`/`credentialRequests`、client_id=null、metadata `copied` 标记、工具 id 重映射、plugin 复制并 clamp 255；消息时间按 copy 时刻单调递增；LOBE-829 起统一复制 `messages_files`/`message_translates`/`message_tts`/`message_queries`/`message_query_chunks`/`message_chunks`（源行按 `buildWorkspaceWhere` 作用域过滤，query/query_chunk 重映射 UUID，目标写 caller/workspace、client_id NULL） |
+| `topic.branchTopicAtMessage` / `TopicRepository.branchAtMessage` | `TopicStore.BranchAtMessage` | 仅 user 边界；复制祖先链与链上 assistant 的 tool 子消息；保留 `conversationMode/boundDeviceId/heteroEffort/reasoningConfig/repos/workingDirectory/workingDirectoryConfig` 并写 `editedFrom`；校验并复制 message_groups（`mg_`+20 位 md5 确定性 id）并删除未引用组；tool id 为 `toolu_`+24 位 md5；边界消息替换 content/editor_data；LOBE-829 起 message 子表与 Clone/Fork 共用同一复制原语 |
 | `topic.importTopic` / `TopicImporterRepo.importTopic` | `TopicStore.ImportTopic` | 支持消息数组与 `{version,messages,title}` ExportedTopic；过滤 system；角色/字段映射；无 parentId 信息时线性串联；tool 消息写 message_plugins；clamp apiName/identifier 255 |
-| `topic.updateTopicModel` / `TopicModel.updateModelPin` | `TopicStore.UpdateModelPin` | 行锁；丢弃旧 `reasoningConfig`；应用 heteroEffort/heteroSpeed 与显式 reasoningConfig；写 model/provider/updated_at；legacy reasoning key 翻译未复制 |
+| `topic.updateTopicModel` / `TopicModel.updateModelPin` | `TopicStore.UpdateModelPin` | 行锁；丢弃旧 `reasoningConfig`；应用 heteroEffort/heteroSpeed 与显式 reasoningConfig；写 model/provider/updated_at；LOBE-829 起在写入前经 `model/core.TranslateLegacyReasoningConfig` 做 per-model legacy effort key 迁移（模型卡 key 优先、单 key 迁移、冲突丢弃并保留 generic `reasoningEffort`，重复调用幂等） |
 | `topic.batchMoveTopics` / `TopicRepository.batchMoveToAgent` | `TopicStore.BatchMoveToAgent` | 目标 agent scope 校验；事务更新 topics（agent_id、session_id=NULL、updated_at）、messages、threads；`project_agents` on-conflict-do-nothing 加入（镜像 joinTopicAgentsToProjects）；goal handoff 未实现 |
 | `topic.cancelRateLimitContinuation` / `TopicModel.cancelRateLimitContinuation` | `TopicStore.CancelRateLimitContinuation` | 行锁；running→busy；非 scheduled 或 kind!=resume_after_rate_limit→unchanged；claim truthy→busy；否则清 `scheduledRun` 置 status=failed |
 | `topic.settleRunningOperation` / `TopicModel.settleRunningOperation` | `TopicStore.SettleRunningOperation` | 先查 agent_operations 属主（他人→not_owner）；行锁 root/child 匹配；rejectInFlight 状态集合 `running/waiting_for_async_tool/waiting_for_client`；root 清 marker 写 lastSettledOperationId，仅 running 改状态；child 从 childOperations 移除；`corrected`（lastSettledOperationId 匹配+unread→active）与 `missing`/`conflict` |
@@ -428,13 +428,14 @@ make gen-check
   workspace member 活跃性、agent/group 的 `canViewTopic` 资源权限与 restricted
   knowledge base 守卫（其余读取 RPC 保持既有 scoped-store 行为）；workspace→personal
   回退已实现。
-- `CloneTopic`/`ForkTopic` 复制 `messages` 与 `message_plugins`（与基线 duplicate 一致）；
-  `BranchAtMessage` 额外复制 `message_groups` 与 `messages_files`，未复制
-  `message_translates`/`message_tts`/`message_queries`/`message_query_chunks`/
-  `message_chunks`（基线通用 `copyMessagesInDatabase` 会复制）；分支 tool id/group id
-  使用 sha256 确定性前缀（基线 md5），tool_call_id 的跨行借用种子做了简化。
-- `UpdateModelPin` 未移植 `translateLegacyReasoningConfig` 的 per-model legacy
-  reasoning key 迁移；`BatchMoveToAgent` 已在 LOBE-813 补齐 goal handoff（见 §15）；
+- LOBE-829 起 `CloneTopic`/`ForkTopic`/`BranchAtMessage` 均复制
+  `messages`/`message_plugins`/`messages_files`/`message_translates`/`message_tts`/
+  `message_queries`/`message_query_chunks`/`message_chunks`（workspace 模式包含同 workspace
+  其他成员创建的子行，personal 模式仅本人 `workspace_id IS NULL` 行），`BranchAtMessage`
+  另复制 `message_groups`。分支 tool id/group id 使用基线 md5 前缀
+  （`toolu_`+24 位 / `mg_`+20 位），tool_call_id 的跨行借用种子仍为简化实现。
+- `UpdateModelPin` 已移植 `translateLegacyReasoningConfig` per-model legacy reasoning
+  key 迁移（见 §14.1）；`BatchMoveToAgent` 已在 LOBE-813 补齐 goal handoff（见 §15）；
   `SettleRunningOperation`
   未实现 `AgentStateManager`（Redis/runtime）未持久化标记兜底与 `settleWaitingForHuman`
   （router 固定 false）；`GetTopicTranscriptOperation` 只做 DB operation 行校验，
@@ -805,17 +806,21 @@ func (s *TopicCommentStore) Update(ctx, id, UpdateTopicCommentInput) (*UpdateTop
 func (s *TopicCommentStore) Delete(ctx, id) (string, error) // "hard" | "soft" | ""
 func (s *TopicCommentStore) ModerateRemove(ctx, id) (*TopicCommentRecord, error)
 func (s *TopicCommentStore) RestoreModerated(ctx, id) (*TopicCommentRecord, error)
+func (s *TopicCommentStore) RestoreModeratedWithOverride(ctx, id, allowAnyModerator bool) (*TopicCommentRecord, error)
 func (s *TopicCommentStore) ListThreads(ctx, ListTopicCommentThreadsParams, TopicCommentReadOptions) (TopicCommentThreadPage, error)
 func (s *TopicCommentStore) ListReplies(ctx, ListTopicCommentRepliesParams, TopicCommentReadOptions) (TopicCommentReplyPage, error)
 func (s *TopicCommentStore) Summary(ctx, topicID) (TopicCommentSummary, error)
 func (s *TopicCommentStore) ListMentions(ctx, commentID) ([]*TopicCommentMentionRecord, error)
 
-// TopicDocumentStore（per-request：UserID + 可空 WorkspaceID）
+// TopicDocumentStore（per-request：UserID + 可空 WorkspaceID + AccessScope）
 func NewTopicDocumentStore(db *sql.DB, opts TopicDocumentStoreOptions) *TopicDocumentStore
 func (s *TopicDocumentStore) Associate(ctx, documentID, topicID) (*TopicDocumentAssociationRecord, error)
+func (s *TopicDocumentStore) Create(ctx, CreateTopicDocumentInput) (*CreateTopicDocumentResult, error)
 func (s *TopicDocumentStore) Disassociate(ctx, documentID, topicID) (int64, error)
 func (s *TopicDocumentStore) GetAssociation(ctx, documentID, topicID) (*TopicDocumentAssociationRecord, error)
 func (s *TopicDocumentStore) FindByTopicID(ctx, topicID, filterType *string) ([]*TopicDocumentRecord, error)
+func (s *TopicDocumentStore) ListByTopic(ctx, ListTopicDocumentsParams) (*TopicDocumentPage, error)
+func (s *TopicDocumentStore) FindVerbatimTwin(ctx, FindTopicDocumentTwinParams) (*TopicDocumentRecord, error)
 func (s *TopicDocumentStore) FindTopicIDsByDocumentID(ctx, documentID) ([]string, error)
 func (s *TopicDocumentStore) DeleteByTopicID(ctx, topicID) (int64, error)
 func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
@@ -844,7 +849,8 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
   `editor_data=NULL`、写 `deleted_at`/`updated_at`、清 mentions），根行保留；无回复 →
   硬删；删除最后一条回复时同事务 GC 空闲根墓碑，结构删除通过根行 `FOR UPDATE` 串行化。
   审核 `ModerateRemove`（仅对他人 active 行，写 30 天窗口且不改 `updated_at`）与
-  `RestoreModerated`（窗口内且**仅记录的 moderator 本人**可恢复；过期返回
+  `RestoreModerated`/`RestoreModeratedWithOverride`（窗口内；默认仅记录的 moderator 本人
+  可恢复，`allowAnyModerator=true` 供 `topic_comment:restore:all` RBAC 调用；过期返回
   `ErrModerationExpired`；恢复不改 `updated_at`）。审核读取谓词与基线一致：未审核行
   可见；审核行仅作者可见，或顶层行存在 live 未审核回复时线程结构可见（API 层统一抹掉
   审核行 content/editorData，且 proto 不暴露 moderator 身份）。
@@ -857,8 +863,13 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
 - **TopicDocument 作用域**：junction `topic_documents` 无 visibility 列，personal 作用域
   `user_id=caller AND workspace_id IS NULL`，workspace 作用域 `workspace_id=ws`（团队共享）；
   联合的 `documents` 按 `buildWorkspaceWhere`（workspace 可见性：NULL/public 全可见，
-  private/owner 仅创建者）叠加 `is_deleted IS NOT TRUE` 与普通访问作用域
-  `NOT COALESCE(metadata ? 'agentShare', false)`；所有关联/读取要求父 topic live 可见。
+  private/owner 仅创建者）叠加 `is_deleted IS NOT TRUE` 与作用域
+  `DocumentAccessScope`：ordinary 排除 `metadata ? 'agentShare'`，agentShare 精确匹配
+  `metadata.agentShare` 的 shareId/visitorUserId/topicId（并锁定到对应 visitor topic，
+  允许 `sender_id IS NOT NULL` 的父 topic）；所有关联/读取要求父 topic live 可见。
+  `Create` 与 `FindVerbatimTwin` 按 `findVerbatimTwin` 语义复用同 title/content/等价
+  kind 的文档（plain kind 集合互通，note/report/agent/plan 严格同类型），普通 scope 剥离
+  调用方伪造的 `agentShare`，agentShare scope 写入服务端 provenance。
   `Associate` 在事务内校验 topic + document 可见后 `ON CONFLICT (document_id, topic_id)
   DO NOTHING` 幂等返回已有行（`workspace_id` 来自调用者作用域）；`Disassociate` 要求
   当前作用域可见文档才计数删除；`GetAssociation`/`ListDocumentTopics` 亦受文档可见性与
@@ -867,18 +878,17 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
   （`markdown`/`text/markdown`/`text/x-markdown`/`agent/document`/`custom/document` 互通；
   `article`/`note`/`report`/`agent/plan` 等严格同类型）。文档翻回 private 后自动从队友
   列表与关联查询消失。`DeleteByTopicID`/`DeleteByDocumentID` 校验文档可见后删除；
-  topic/document 硬删由 FK 级联清理 junction。
+  topic/document 硬删由 FK 级联清理 junction。`ListByTopic` 提供 `(associated_at DESC,
+  document_id ASC)` keyset 分页（default 50/max 200，返回 `next_cursor` 与匹配总数），
+  `FindByTopicID` 保留全量兼容入口。
 - **错误与信息脱敏**：新增 `ErrDocumentNotFound`、`ErrModerationExpired`；冲突/引用/
   无效输入分类复用既有 `Error` 类型（仅 op/分类/SQLSTATE/约束名，不含 SQL、绑定值、
   驱动消息）。`context.Canceled/DeadlineExceeded` 透传；nil DB → `ErrNilDB`。
-- **本轮缺口**：workspace 角色/RBAC 未接入，故 API 删除不触发 owner 审核分支
-  （`ModerateRemove` 仅 store 能力；`Restore` 采用“记录 moderator 本人”保守规则）；
-  mention 通知投递、TrashService 回收站注册/清理、TopicAnalysis/TopicGoal/Workflow、
-  实时编辑锁、edge 路由/中间件、cmd 装配不在范围；assistant 锚定摘录未复制
-  conversation-flow 语义；`topic_documents` 未实现 `findVerbatimTwin` 文档去重创建、
-  agentShare 访问作用域（`metadata.agentShare.shareId/visitorUserId/topicId`）与
-  文档创建/更新/删除本体（由 Notebook/Document 服务承担）；列表无分页（基线
-  notebook.listDocuments 同样返回全量）。
+- **本轮缺口（LOBE-829 后）**：mention 通知投递与 “mentions of me” 查询、`WatchEvents`
+  流式事件、TopicAnalysis/TopicGoal/Workflow、实时编辑锁、edge 路由/中间件、cmd 装配不在
+  范围；assistant 锚定摘录未复制 conversation-flow 语义；文档更新/删除本体由
+  knowledge/Notebook 服务承担。RBAC 审核、`findVerbatimTwin` 去重创建、agentShare 作用域
+  与文档列表分页已补齐。
 
 ### 8.4 真实 PG 测试
 
@@ -891,6 +901,10 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
 | `TestTopicCommentStoreThreadsRepliesPaginationSummaryAndTombstoneGC` | 线程/回复游标分页、message 过滤、回复计数、summary 总数与按消息计数、墓碑删除/冻结更新/重复删除、最后回复 GC 根、审核移除/仅记录 moderator 恢复/过期窗口、 moderated 读取谓词 |
 | `TestTopicCommentStoreCascadeAndFKBehavior` | 删除锚定 message 后 `message_id` 置 NULL 保留 `anchor_preview`、删除 topic 级联评论/mention、硬删后幂等键复用、错误不泄露 SQL/绑定值 |
 | `TestTopicDocumentStoreAssociateGetListDisassociateAndScope` | personal/workspace 关联往返与幂等、缺失/跨 scope/private/visitor/trashed/agentShare 文档与 topic 校验、按关联时间排序投影、metadata/字段、类型等价过滤、文档翻 private 隐藏、反向 topic 列表、解挂/批量删除幂等与可见性、topic/document 级联、nil DB |
+| `TestTopicCommentStoreModerationOverride` | 记录 moderator 恢复、RBAC `allowAnyModerator=true` 恢复他人审核、`false` 严格拒绝、过期窗口、审核行读取谓词 |
+| `TestTopicDocumentStoreCreateTwinPaginationAndAgentShareScope` | `findVerbatimTwin` 等价/区分 kind、去重复用、创建 UTF-16 统计与 provenance 清洗、keyset 分页/总数/同时间 tie-break、非法游标/limit、agentShare share/visitor/topic 精确隔离与创建 provenance |
+| `TestDuplicateAndBranchCopyMessageSubtables` | Clone/Fork/Branch 复制 `messages_files`/`message_translates`/`message_tts`/`message_queries`/`message_query_chunks`/`message_chunks`，workspace 角色作用域（含跨成员行）与 personal 过滤，query UUID 重映射，源行不变 |
+| `TestUpdateModelPinMigratesLegacyReasoningKeys` | per-model legacy reasoning 迁移、幂等、未知模型单 key/冲突、generic 保留、无 legacy 透传、省略 reasoningConfig 丢弃旧 pin |
 
 ## 9. TrashService 回收站持久化（L3 conversation 域 E）
 
@@ -988,7 +1002,8 @@ func (s *TopicDocumentStore) trashAssociationTx / restoreAssociationTx // 内部
   comments/topic_documents（由父可见性隐藏、purge 时 FK 级联并在同事务清理其 registry
   行）；未实现 `removeFiles` / worktree / inbound webhook 等外部副作用清理。
 - **TopicComment**：`DeleteTopicComment` 的 soft tombstone 语义保持不可恢复（内容已抹空）；
-  仅 `ModerateRemove`（审核恢复窗口）进入 `trash_items`；无 owner/RBAC 审核删除 RPC。
+  仅 `ModerateRemove`（审核恢复窗口）进入 `trash_items`；LOBE-829 已接入 owner/RBAC
+  `ModerateRemoveTopicComment` 与 `DeleteTopicComment` 审核分支。
 - **TopicDocument**：以暂存行实现独立入 bin/恢复，非基线行为；文档/知识域删除导致的
   junction 级联不会主动清理本域已暂存的 `topicDocument` registry 行（需 prune/扩展）。
 - **过期清理**：提供 `Empty(expired_only=true)`，未实现后台定时 sweep worker 与批量

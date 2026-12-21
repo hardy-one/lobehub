@@ -530,7 +530,8 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 
 - 本批次 wiring 只为首批六个工具提供真实领域适配器；第二批、第三批、UI/产物协议与
   Tier 2/3 网络工具在 `tools` 包中以端口契约与 fake 测试交付；其中第二批 12 个工具包
-  的真实领域/PG 适配器已在 LOBE-808 补齐（见下节），第三批/UI/Tier 2/3 仍留待后续 wiring。
+  的真实领域/PG 适配器已在 LOBE-808 补齐，第三批 9 个内容/交互/验证工具由 LOBE-809
+  补齐，第四批 6 个 UI/产物协议工具由 LOBE-810 补齐（见下节）；Tier 2/3 仍留待后续 wiring。
 - 未接 `cmd/lobe-core` 装配；本批次只提供 `integration/tools/wiring` 组合函数与真实
   领域适配器。本包自身仍用 fake ports 做 Registry 行为测试，真实适配器由
   `internal/domain/integration/tools/wiring` 的真实 PG 测试覆盖。

@@ -40,6 +40,13 @@ func NewAuditLogHandler(
 	}
 }
 
+// Handler returns the ConnectRPC mount path and HTTP handler.
+func (h *AuditLogHandler) Handler(
+	opts ...connect.HandlerOption,
+) (string, http.Handler) {
+	return workspacev1connect.NewWorkspaceAuditServiceHandler(h, opts...)
+}
+
 // Mount registers WorkspaceAuditService on mux at its generated path.
 func (h *AuditLogHandler) Mount(
 	mux *http.ServeMux,

@@ -466,6 +466,8 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"identity.OauthAppService", identityv1connect.OauthAppServiceListOauthAppsProcedure},
 		{"identity.OauthServerService", identityv1connect.OauthServerServiceListGrantsProcedure},
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
+		{"identity.FavoriteService", identityv1connect.FavoriteServiceListFavoritesProcedure},
+		{"identity.ResourceTransferRequestService", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
 		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
 		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
 		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
@@ -478,6 +480,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"workspace.ProjectSiteService", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
 		{"workspace.ProjectAgentService", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
 		{"workspace.ProjectChatGroupService", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
+		{"workspace.WorkspaceAuditService", workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure},
 		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
 		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
 		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
@@ -485,6 +488,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
+		{"conversation.ChannelOpsService", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure},
 		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
 		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
 		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
@@ -492,6 +496,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
 		{"agent.OperationService", agentv1connect.OperationServiceListOperationsProcedure},
 		{"agent.InterventionService", agentv1connect.InterventionServiceListInterventionsProcedure},
+		{"agent.AgentEvalService", agentv1connect.AgentEvalServiceListBenchmarksProcedure},
 		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
 		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
@@ -598,6 +603,9 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"InterventionService.ListInterventions", agentv1connect.InterventionServiceListInterventionsProcedure, "{}"},
 			{"ChannelService.ListChannels", conversationv1connect.ChannelServiceListChannelsProcedure, "{}"},
 			{"OauthServerService.ListGrants", identityv1connect.OauthServerServiceListGrantsProcedure, "{}"},
+			{"FavoriteService.ListFavorites", identityv1connect.FavoriteServiceListFavoritesProcedure, "{}"},
+			{"AgentEvalService.ListBenchmarks", agentv1connect.AgentEvalServiceListBenchmarksProcedure, "{}"},
+			{"ChannelOpsService.ListChannelSections", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure, "{}"},
 		} {
 			resp, body := postConnectJSONBody(
 				t,
@@ -629,6 +637,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"ProjectSiteService.ListProjectSites", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
 			{"ProjectAgentService.ListProjectAgents", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
 			{"ProjectChatGroupService.ListProjectChatGroups", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
+			{"ResourceTransferRequestService.ListTransferRequests", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
 		} {
 			resp, body := postConnectJSON(
 				t,
@@ -648,6 +657,24 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			if payload.Code != "invalid_argument" {
 				t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 			}
+		}
+		resp, body := postConnectJSON(
+			t,
+			client,
+			baseURL+workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure,
+			map[string]string{"X-API-Key": key},
+		)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs status = %d, want 400 (failed_precondition, not authentication); body=%s", resp.StatusCode, body)
+		}
+		var auditPayload struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(body, &auditPayload); err != nil {
+			t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs response is not Connect JSON: %v; body=%s", err, body)
+		}
+		if auditPayload.Code != "failed_precondition" {
+			t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs Connect code = %q, want failed_precondition; body=%s", auditPayload.Code, body)
 		}
 	})
 
@@ -788,6 +815,7 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
+		{"conversation.ChannelOpsService", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure},
 		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
 		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
 		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
@@ -795,7 +823,11 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
 		{"agent.OperationService", agentv1connect.OperationServiceListOperationsProcedure},
 		{"agent.InterventionService", agentv1connect.InterventionServiceListInterventionsProcedure},
+		{"agent.AgentEvalService", agentv1connect.AgentEvalServiceListBenchmarksProcedure},
 		{"identity.OauthServerService", identityv1connect.OauthServerServiceListGrantsProcedure},
+		{"identity.FavoriteService", identityv1connect.FavoriteServiceListFavoritesProcedure},
+		{"identity.ResourceTransferRequestService", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
+		{"workspace.WorkspaceAuditService", workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure},
 		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
 		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
@@ -846,6 +878,9 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"InterventionService.ListInterventions", agentv1connect.InterventionServiceListInterventionsProcedure, "{}"},
 		{"ChannelService.ListChannels", conversationv1connect.ChannelServiceListChannelsProcedure, "{}"},
 		{"OauthServerService.ListGrants", identityv1connect.OauthServerServiceListGrantsProcedure, "{}"},
+		{"FavoriteService.ListFavorites", identityv1connect.FavoriteServiceListFavoritesProcedure, "{}"},
+		{"AgentEvalService.ListBenchmarks", agentv1connect.AgentEvalServiceListBenchmarksProcedure, "{}"},
+		{"ChannelOpsService.ListChannelSections", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure, "{}"},
 	} {
 		t.Run("api key "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -879,6 +914,7 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"ProjectSiteService.ListProjectSites", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
 		{"ProjectAgentService.ListProjectAgents", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
 		{"ProjectChatGroupService.ListProjectChatGroups", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
+		{"ResourceTransferRequestService.ListTransferRequests", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
 	} {
 		t.Run("api key validation "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -901,6 +937,24 @@ func TestBinarySmokeNewServices(t *testing.T) {
 				t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 			}
 		})
+	}
+	resp, body := postConnectJSON(
+		t,
+		client,
+		baseURL+workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure,
+		map[string]string{"X-API-Key": key},
+	)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs status = %d, want 400 (failed_precondition, not authentication); body=%s", resp.StatusCode, body)
+	}
+	var auditPayload struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(body, &auditPayload); err != nil {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs response is not Connect JSON: %v; body=%s", err, body)
+	}
+	if auditPayload.Code != "failed_precondition" {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs Connect code = %q, want failed_precondition; body=%s", auditPayload.Code, body)
 	}
 
 	t.Run("placeholder and internal services stay 404", func(t *testing.T) {

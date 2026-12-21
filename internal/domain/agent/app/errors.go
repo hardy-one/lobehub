@@ -167,6 +167,16 @@ func mapStoreError(operation string, err error) error {
 		return conflict("agent account routing key already exists")
 	case errors.Is(err, store.ErrAccountAgentConflict):
 		return conflict("agent already has a live account with this kind, provider and identifier")
+	case errors.Is(err, store.ErrDocumentBindingConflict):
+		return conflict("agent document binding already exists")
+	case errors.Is(err, store.ErrLabelNameConflict):
+		return conflict("agent label name already exists in this scope")
+	case errors.Is(err, store.ErrLabelNotFound):
+		return notFound("agent label not found in current scope")
+	case errors.Is(err, store.ErrLabelArchived):
+		return failedPrecondition("agent label is archived")
+	case errors.Is(err, store.ErrShareSlugConflict):
+		return conflict("agent share slug already exists")
 	case errors.Is(err, store.ErrConflict):
 		return conflict("resource already exists")
 	case errors.Is(err, store.ErrNotMember):

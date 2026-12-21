@@ -37,3 +37,19 @@
 
 验证：`go test -count=1 ./internal/domain/agent/app/...`（纯规则 + cipher round-trip +
 error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。
+
+
+## 域 C 资源应用服务（LOBE-761）
+
+- `resource_common.go`：`ResourceServiceOption` / `WithResourceClock`、
+  limit 默认 20/最大 100/offset 校验、trim 辅助。
+- `document_service.go`：`DocumentService`（创建/关联输入校验与 policy 归一化、
+  先查可见 agent 区分 NotFound、Get/List/Update/Delete/Restore 作用域写权限与
+  字段校验、更新三态映射）。
+- `share_service.go`：`ShareService`（创建/管理要求 `CanEditAgent`；resolve
+  by share_id/agent_id；visibility/config/slug 校验；grant/revoke/list；
+  `CheckAccess` 的 owner/link/card_grant/card_denied/private 隐藏规则）。
+- `label_service.go`：`LabelService`（label CRUD/校验/分页过滤；Set/Toggle 分配
+  与 agent/label 错误消息映射；ListAssignments 分页；写入要求非 viewer）。
+- 未添加额外单元测试文件，逻辑由 store/api 真实 PG 测试覆盖；`errors.go` 增加
+  新 sentinel → AlreadyExists/NotFound/FailedPrecondition 映射。

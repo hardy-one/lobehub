@@ -1,0 +1,472 @@
+syntax = "proto3";
+
+package lobehub.v1.agent;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1";
+
+// AgentDocumentService exposes the public.agent_documents binding metadata and
+// its backing public.documents metadata. Every RPC derives caller and scope
+// exclusively from kernel.ActorContext; request messages never carry a caller
+// user id.
+service AgentDocumentService {
+  // Creates an agent document binding. When document_id is provided the
+  // existing document is associated idempotently; otherwise a backing
+  // documents row is created from filename/content and linked in one
+  // transaction.
+  rpc CreateAgentDocument(CreateAgentDocumentRequest) returns (CreateAgentDocumentResponse);
+
+  // Returns one live agent document binding in the caller's scope.
+  rpc GetAgentDocument(GetAgentDocumentRequest) returns (GetAgentDocumentResponse);
+
+  // Lists agent document bindings with agent, template, policy and source
+  // filters plus limit/offset pagination and the total matching count.
+  rpc ListAgentDocuments(ListAgentDocumentsRequest) returns (ListAgentDocumentsResponse);
+
+  // Patches binding settings and backing document metadata (coarse-grained
+  // replacement for JSON fields and tri-state nullable wrappers).
+  rpc UpdateAgentDocument(UpdateAgentDocumentRequest) returns (UpdateAgentDocumentResponse);
+
+  // Soft-deletes one live binding: stamps deleted_at/deleted_by_user_id,
+  // records delete_reason and forces policy_load to disabled.
+  rpc DeleteAgentDocument(DeleteAgentDocumentRequest) returns (DeleteAgentDocumentResponse);
+
+  // Restores one soft-deleted binding in the caller's scope.
+  rpc RestoreAgentDocument(RestoreAgentDocumentRequest) returns (RestoreAgentDocumentResponse);
+}
+
+// AgentDocument is the projection of one public.agent_documents binding joined
+// with its backing public.documents metadata row.
+message AgentDocument {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string agent_id = 4;
+  string document_id = 5;
+  optional string template_id = 6;
+  int32 access_self = 7;
+  int32 access_shared = 8;
+  int32 access_public = 9;
+  string policy_load = 10;
+  google.protobuf.Value policy = 11;
+  string policy_load_position = 12;
+  string policy_load_format = 13;
+  string policy_load_rule = 14;
+  optional google.protobuf.Timestamp deleted_at = 15;
+  optional string deleted_by_user_id = 16;
+  optional string deleted_by_agent_id = 17;
+  optional string delete_reason = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+  string title = 21;
+  string filename = 22;
+  optional string description = 23;
+  string file_type = 24;
+  string source_type = 25;
+  string source = 26;
+  optional string file_id = 27;
+  optional string parent_id = 28;
+  google.protobuf.Struct metadata = 29;
+  string content = 30;
+  google.protobuf.Value editor_data = 31;
+  google.protobuf.Timestamp document_created_at = 32;
+  google.protobuf.Timestamp document_updated_at = 33;
+}
+
+message CreateAgentDocumentRequest {
+  string agent_id = 1;
+  // When provided, associates this existing visible document instead of
+  // creating a new backing documents row.
+  optional string document_id = 2;
+  string filename = 3;
+  string content = 4;
+  optional string title = 5;
+  optional string description = 6;
+  optional string file_type = 7;
+  optional string source = 8;
+  optional string source_type = 9;
+  optional string file_id = 10;
+  optional string parent_id = 11;
+  google.protobuf.Struct metadata = 12;
+  google.protobuf.Value editor_data = 13;
+  optional string template_id = 14;
+  optional int32 access_self = 15;
+  optional int32 access_shared = 16;
+  optional int32 access_public = 17;
+  optional string policy_load = 18;
+  google.protobuf.Value policy = 19;
+  optional string policy_load_position = 20;
+  optional string policy_load_format = 21;
+  optional string policy_load_rule = 22;
+}
+
+message CreateAgentDocumentResponse {
+  AgentDocument document = 1;
+  bool created = 2;
+}
+
+message GetAgentDocumentRequest {
+  string id = 1;
+}
+
+message GetAgentDocumentResponse {
+  AgentDocument document = 1;
+}
+
+message ListAgentDocumentsRequest {
+  optional string agent_id = 1;
+  optional string document_id = 2;
+  optional string template_id = 3;
+  optional string policy_load = 4;
+  // all (or empty), file (non-web), web.
+  optional string source_type = 5;
+  optional string keyword = 6;
+  bool include_deleted = 7;
+  bool deleted_only = 8;
+  int32 limit = 9;
+  int32 offset = 10;
+}
+
+message ListAgentDocumentsResponse {
+  repeated AgentDocument items = 1;
+  int32 total = 2;
+}
+
+message UpdateAgentDocumentRequest {
+  string id = 1;
+  ResourceNullableString template_id = 2;
+  optional int32 access_self = 3;
+  optional int32 access_shared = 4;
+  optional int32 access_public = 5;
+  ResourceNullableString policy_load = 6;
+  ResourceNullableValue policy = 7;
+  ResourceNullableString policy_load_position = 8;
+  ResourceNullableString policy_load_format = 9;
+  ResourceNullableString policy_load_rule = 10;
+  ResourceNullableString title = 11;
+  ResourceNullableString filename = 12;
+  ResourceNullableString content = 13;
+  ResourceNullableString description = 14;
+  ResourceNullableString file_type = 15;
+  ResourceNullableString parent_id = 16;
+  ResourceNullableValue metadata = 17;
+  ResourceNullableValue editor_data = 18;
+}
+
+message UpdateAgentDocumentResponse {
+  AgentDocument document = 1;
+}
+
+message DeleteAgentDocumentRequest {
+  string id = 1;
+  optional string delete_reason = 2;
+}
+
+message DeleteAgentDocumentResponse {
+  bool deleted = 1;
+  string id = 2;
+  optional google.protobuf.Timestamp deleted_at = 3;
+}
+
+message RestoreAgentDocumentRequest {
+  string id = 1;
+}
+
+message RestoreAgentDocumentResponse {
+  AgentDocument document = 1;
+}
+
+// AgentShareService exposes public.agent_shares and public.agent_share_grants.
+// Share settings mutations and grants are scoped to the agent's owner scope and
+// follow the coarse agent edit rule; access checks implement the share
+// visibility and live grant decision.
+service AgentShareService {
+  // Creates one share per agent (idempotent: existing rows are returned
+  // untouched) and seeds a custom slug from the agent slug when valid and
+  // free.
+  rpc CreateAgentShare(CreateAgentShareRequest) returns (CreateAgentShareResponse);
+
+  // Returns the caller-scoped share by share id or agent id.
+  rpc GetAgentShare(GetAgentShareRequest) returns (GetAgentShareResponse);
+
+  // Patches share visibility and/or top-level share_config fields. The slug
+  // key is ignored here and written only through UpdateAgentShareSlug.
+  rpc UpdateAgentShare(UpdateAgentShareRequest) returns (UpdateAgentShareResponse);
+
+  // Sets or clears (wrapper without value) the share's custom URL slug with
+  // pattern/reserved validation and cross-share uniqueness.
+  rpc UpdateAgentShareSlug(UpdateAgentShareSlugRequest) returns (UpdateAgentShareSlugResponse);
+
+  // Hard-deletes one scoped share row (cascading its grants).
+  rpc DeleteAgentShare(DeleteAgentShareRequest) returns (DeleteAgentShareResponse);
+
+  // Admits people directly to a share under the agent row lock. New grants
+  // are inserted and revoked grants restored; live grants keep their source.
+  rpc GrantAgentShare(GrantAgentShareRequest) returns (GrantAgentShareResponse);
+
+  // Lists grants of a scoped share, live only unless include_revoked is set.
+  rpc ListAgentShareGrants(ListAgentShareGrantsRequest) returns (ListAgentShareGrantsResponse);
+
+  // Withdraws one live grant by stamping revoked_at (the row is kept so older
+  // cards cannot restore it).
+  rpc RevokeAgentShareGrant(RevokeAgentShareGrantRequest) returns (RevokeAgentShareGrantResponse);
+
+  // Decides whether the authenticated caller may access a share: owner wins,
+  // link admits anyone, card admits live grantees only, and private shares
+  // are hidden from non-owners.
+  rpc CheckAgentShareAccess(CheckAgentShareAccessRequest) returns (CheckAgentShareAccessResponse);
+}
+
+message AgentShare {
+  string id = 1;
+  string agent_id = 2;
+  string visibility = 3;
+  google.protobuf.Struct share_config = 4;
+  int32 user_view_count = 5;
+  google.protobuf.Timestamp accessed_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message AgentShareGrant {
+  string id = 1;
+  string share_id = 2;
+  string user_id = 3;
+  google.protobuf.Struct source = 4;
+  optional google.protobuf.Timestamp revoked_at = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateAgentShareRequest {
+  string agent_id = 1;
+  optional string visibility = 2;
+}
+
+message CreateAgentShareResponse {
+  AgentShare share = 1;
+  bool created = 2;
+}
+
+message GetAgentShareRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+}
+
+message GetAgentShareResponse {
+  AgentShare share = 1;
+}
+
+message UpdateAgentShareRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+  optional string visibility = 3;
+  google.protobuf.Struct share_config_patch = 4;
+}
+
+message UpdateAgentShareResponse {
+  AgentShare share = 1;
+}
+
+message UpdateAgentShareSlugRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+  ResourceNullableString slug = 3;
+}
+
+message UpdateAgentShareSlugResponse {
+  AgentShare share = 1;
+}
+
+message DeleteAgentShareRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+}
+
+message DeleteAgentShareResponse {
+  bool deleted = 1;
+  string share_id = 2;
+}
+
+message GrantAgentShareRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+  repeated string user_ids = 3;
+}
+
+message GrantAgentShareResponse {
+  repeated string granted = 1;
+  string share_id = 2;
+}
+
+message ListAgentShareGrantsRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+  bool include_revoked = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListAgentShareGrantsResponse {
+  repeated AgentShareGrant items = 1;
+  int32 total = 2;
+}
+
+message RevokeAgentShareGrantRequest {
+  optional string share_id = 1;
+  optional string agent_id = 2;
+  string user_id = 3;
+}
+
+message RevokeAgentShareGrantResponse {
+  bool revoked = 1;
+  string share_id = 2;
+  string user_id = 3;
+}
+
+message CheckAgentShareAccessRequest {
+  optional string share_id = 1;
+  optional string slug_or_id = 2;
+}
+
+message CheckAgentShareAccessResponse {
+  bool allowed = 1;
+  // owner, link, card_grant, card_denied.
+  string reason = 2;
+  optional AgentShare share = 3;
+}
+
+// AgentLabelService exposes the workspace-shared public.agent_labels registry
+// and public.agent_label_assignments junctions. Reads are visible to active
+// workspace members (or the personal owner); mutations require a non-viewer
+// role and assignments require a visible listed agent.
+service AgentLabelService {
+  rpc CreateAgentLabel(CreateAgentLabelRequest) returns (CreateAgentLabelResponse);
+  rpc GetAgentLabel(GetAgentLabelRequest) returns (GetAgentLabelResponse);
+  rpc ListAgentLabels(ListAgentLabelsRequest) returns (ListAgentLabelsResponse);
+  rpc UpdateAgentLabel(UpdateAgentLabelRequest) returns (UpdateAgentLabelResponse);
+  rpc DeleteAgentLabel(DeleteAgentLabelRequest) returns (DeleteAgentLabelResponse);
+  rpc SetAgentLabels(SetAgentLabelsRequest) returns (SetAgentLabelsResponse);
+  rpc ToggleAgentLabel(ToggleAgentLabelRequest) returns (ToggleAgentLabelResponse);
+  rpc ListAgentLabelAssignments(ListAgentLabelAssignmentsRequest) returns (ListAgentLabelAssignmentsResponse);
+}
+
+message AgentLabel {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string color = 4;
+  bool archived = 5;
+  string user_id = 6;
+  optional string workspace_id = 7;
+  int32 usage_count = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message AgentLabelAssignment {
+  string id = 1;
+  string label_id = 2;
+  string agent_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message CreateAgentLabelRequest {
+  string name = 1;
+  optional string description = 2;
+  optional string color = 3;
+}
+
+message CreateAgentLabelResponse {
+  AgentLabel label = 1;
+}
+
+message GetAgentLabelRequest {
+  string id = 1;
+}
+
+message GetAgentLabelResponse {
+  AgentLabel label = 1;
+}
+
+message ListAgentLabelsRequest {
+  optional string query = 1;
+  optional bool archived = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListAgentLabelsResponse {
+  repeated AgentLabel items = 1;
+  int32 total = 2;
+}
+
+message UpdateAgentLabelRequest {
+  string id = 1;
+  ResourceNullableString name = 2;
+  ResourceNullableString description = 3;
+  ResourceNullableString color = 4;
+  optional bool archived = 5;
+}
+
+message UpdateAgentLabelResponse {
+  AgentLabel label = 1;
+}
+
+message DeleteAgentLabelRequest {
+  string id = 1;
+}
+
+message DeleteAgentLabelResponse {
+  bool deleted = 1;
+  string id = 2;
+}
+
+message SetAgentLabelsRequest {
+  string agent_id = 1;
+  repeated string label_ids = 2;
+}
+
+message SetAgentLabelsResponse {
+  repeated string label_ids = 1;
+}
+
+message ToggleAgentLabelRequest {
+  string agent_id = 1;
+  string label_id = 2;
+  bool assigned = 3;
+}
+
+message ToggleAgentLabelResponse {
+  repeated string label_ids = 1;
+}
+
+message ListAgentLabelAssignmentsRequest {
+  optional string agent_id = 1;
+  optional string label_id = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListAgentLabelAssignmentsResponse {
+  repeated AgentLabelAssignment items = 1;
+  int32 total = 2;
+}
+
+// ResourceNullableString is a tri-state patch field: absent wrapper leaves the
+// column unchanged, a present wrapper with unset value clears a nullable column
+// to SQL NULL, and a present value sets it.
+message ResourceNullableString {
+  optional string value = 1;
+}
+
+// ResourceNullableValue is the arbitrary JSON tri-state counterpart. A present
+// wrapper with no value clears the column to SQL NULL.
+message ResourceNullableValue {
+  google.protobuf.Value value = 1;
+}

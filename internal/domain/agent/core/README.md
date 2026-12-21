@@ -23,3 +23,16 @@
 
 验证：`go test -count=1 ./internal/domain/agent/core/...`（含 `lifecycle_test.go`
 的复制标题、回收站标题/保留期、转移权限、群归属与批量校验）。
+
+
+## 域 C 资源规则（LOBE-761）
+
+- `resources.go`：document policy 枚举校验（policy_load/position/format/rule）、
+  access 5-bit 0..31、filename 单段/长度、templateId 长度、label name/color
+  （hex 3/6/8 位）、share visibility/slug 格式与保留词/UUID 排除、默认 share config
+  （与 `packages/const/src/agentShare.ts` 对齐）、`NormalizeAgentShareConfig`、
+  document title 默认（去扩展名）、`DocumentStats`、metadata 去 `agentShare` 与
+  description 派生、`NormalizeAgentDocumentPolicy` 归一化 context 默认与投影字段、
+  share config patch 数值/布尔校验。
+- 注意：store 层仍独立保留防御性校验，core 为 app/handler 提供错误映射一致的
+  `ValidationError`。

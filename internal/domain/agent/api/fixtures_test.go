@@ -17,6 +17,12 @@ func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
 		agent_accounts,
+		agent_label_assignments,
+		agent_labels,
+		agent_share_grants,
+		agent_shares,
+		agent_documents,
+		documents,
 		agents,
 		workspace_members,
 		workspaces,

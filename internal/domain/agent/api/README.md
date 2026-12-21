@@ -70,3 +70,39 @@
     outsider 拒绝、viewer 拒绝写、member 对他人账号拒绝写、admin/owner 允许、
     跨 workspace NotFound、trash agent 后账号隐藏/恢复后可见）。
 - `main_test.go` 通过 `internal/pgtest` 创建并清理 `lobe_native_agent_api_*` 临时库。
+
+
+## 域 C 资源 Handler（LOBE-761）
+
+- `document_handler.go`：`DocumentHandler` 实现 `AgentDocumentService`（6 RPC），
+  `NewDocumentHandler(db, opts...)`、`Handler`/`Mount`；请求映射 `AgentDocument`
+  （含联表 documents 元数据、时间戳、JSON、可选 wrapper）；`ResourceNullableString`/
+  `ResourceNullableValue` 三态 patch 映射与对象类型校验。
+- `share_handler.go`：`ShareHandler` 实现 `AgentShareService`（9 RPC），
+  share config Struct、grant source Struct、access 判定结果（owner/link/card_grant/
+  card_denied；私有对非 owner 返回 NotFound）。
+- `label_handler.go`：`LabelHandler` 实现 `AgentLabelService`（8 RPC），
+  label/assignment 映射与 name 清空校验。
+- `resources_mapping.go`：三态 wrapper 映射、resource record → proto 映射。
+
+测试矩阵（真实 PG + httptest/h2c，`document_handler_test.go`、
+`share_handler_test.go`、`label_handler_test.go`）：
+
+- Document：personal 新建/关联幂等/全字段映射/默认值/时间戳、列表演示
+  keyword/source_type/template/policy/分页/total、更新清空/JSON/校验/跨用户
+  NotFound、软删/deleted_only/include_deleted/restore、backing documents 行保留；
+  workspace owner/member 可写可见 public agent、viewer 只读/写拒绝、非成员拒绝、
+  他人 private agent 隐藏、跨 workspace/跨 scope NotFound；missing/anonymous/
+  nil DB 错误映射。
+- Share：创建幂等/默认 config/slug 种子/全局 slug 冲突/保留词与格式校验、config
+  合并剥离 slug、visibility 切换、grant/重复 grant/revoke/恢复/分页/未知用户
+  FK→NotFound、share 删除级联 grants；access owner/link/card_grant/card_denied/
+  private 隐藏/slug_or_id、agent 软删隐藏；workspace member 仅视 agent 创建者/
+  admin 可管理，viewer/非成员 PermissionDenied，跨 workspace NotFound。
+- Label：CRUD/颜色与空白校验/重复名称与 unarchive 冲突/archived 名称复用/
+  query/archived/分页/total/usage_count/删除级联 assignment；Set 整体替换、
+  Toggle 增量、未知/跨 scope label 回滚、archived 新分配过滤与既有保留、
+  Toggle archived→FailedPrecondition、虚拟 agent 拒绝/inbox 允许、跨用户窗口；
+  workspace 共享标签、viewer/非成员拒绝、member 可标注可见 public agent、
+  private agent 隐藏与 usage_count 可见性差异、assignment 隔离与 agent 删除级联；
+  missing/anonymous/nil DB 错误映射。

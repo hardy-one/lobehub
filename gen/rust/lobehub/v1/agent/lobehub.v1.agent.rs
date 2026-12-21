@@ -800,6 +800,1036 @@ impl AgentSlugUpdateReason {
         }
     }
 }
+/// AgentOperation mirrors one public.agent_operations row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentOperation {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub chat_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub parent_operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentOperationStatus", tag="10")]
+    pub status: i32,
+    #[prost(enumeration="AgentOperationCompletionReason", optional, tag="11")]
+    pub completion_reason: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="12")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="14")]
+    pub step_count: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="15")]
+    pub max_steps: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="16")]
+    pub force_finish: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="17")]
+    pub interruption: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="18")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(double, optional, tag="19")]
+    pub total_cost: ::core::option::Option<f64>,
+    #[prost(string, tag="20")]
+    pub currency: ::prost::alloc::string::String,
+    #[prost(int64, optional, tag="21")]
+    pub total_input_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="22")]
+    pub total_output_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="23")]
+    pub total_tokens: ::core::option::Option<i64>,
+    #[prost(int32, optional, tag="24")]
+    pub llm_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="25")]
+    pub tool_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="26")]
+    pub human_interventions: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="27")]
+    pub processing_time_ms: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="28")]
+    pub human_waiting_time_ms: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="29")]
+    pub cost: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="30")]
+    pub usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="31")]
+    pub cost_limit: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="32")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="33")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="34")]
+    pub model_runtime_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="35")]
+    pub trigger: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="36")]
+    pub app_context: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="37")]
+    pub trace_s3_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="38")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="39")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="40")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="41")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="42")]
+    pub verify_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="43")]
+    pub verify_plan: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="44")]
+    pub verify_plan_confirmed_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateOperationRequest {
+    /// Empty generates op_<uuid>; supplied values are idempotency keys.
+    #[prost(string, optional, tag="1")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentOperationStatus", tag="2")]
+    pub status: i32,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub chat_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub parent_operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub model_runtime_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="12")]
+    pub trigger: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub app_context: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="14")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="15")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="16")]
+    pub step_count: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="17")]
+    pub max_steps: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="18")]
+    pub force_finish: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="19")]
+    pub interruption: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="20")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(double, optional, tag="21")]
+    pub total_cost: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="22")]
+    pub currency: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int64, optional, tag="23")]
+    pub total_input_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="24")]
+    pub total_output_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="25")]
+    pub total_tokens: ::core::option::Option<i64>,
+    #[prost(int32, optional, tag="26")]
+    pub llm_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="27")]
+    pub tool_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="28")]
+    pub human_interventions: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="29")]
+    pub processing_time_ms: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="30")]
+    pub human_waiting_time_ms: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="31")]
+    pub cost: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="32")]
+    pub usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="33")]
+    pub cost_limit: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="34")]
+    pub trace_s3_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="35")]
+    pub verify_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="36")]
+    pub verify_plan: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="37")]
+    pub verify_plan_confirmed_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateOperationResponse {
+    #[prost(message, optional, tag="1")]
+    pub operation: ::core::option::Option<AgentOperation>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetOperationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetOperationResponse {
+    #[prost(message, optional, tag="1")]
+    pub operation: ::core::option::Option<AgentOperation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListOperationsRequest {
+    #[prost(enumeration="AgentOperationStatus", optional, tag="1")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub chat_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub parent_operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub trigger: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub created_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub updated_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub started_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub started_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="17")]
+    pub completed_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub completed_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="19")]
+    pub limit: i32,
+    #[prost(int32, tag="20")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListOperationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentOperation>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateOperationStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentOperationStatus", tag="2")]
+    pub status: i32,
+    #[prost(enumeration="AgentOperationStatus", optional, tag="3")]
+    pub expected_status: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentOperationCompletionReason", optional, tag="4")]
+    pub completion_reason: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="5")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="7")]
+    pub step_count: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="8")]
+    pub max_steps: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="9")]
+    pub force_finish: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="10")]
+    pub interruption: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="11")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(double, optional, tag="12")]
+    pub total_cost: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="13")]
+    pub currency: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int64, optional, tag="14")]
+    pub total_input_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="15")]
+    pub total_output_tokens: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag="16")]
+    pub total_tokens: ::core::option::Option<i64>,
+    #[prost(int32, optional, tag="17")]
+    pub llm_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="18")]
+    pub tool_calls: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="19")]
+    pub human_interventions: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="20")]
+    pub processing_time_ms: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="21")]
+    pub human_waiting_time_ms: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="22")]
+    pub cost: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="23")]
+    pub usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="24")]
+    pub cost_limit: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="25")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="26")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="27")]
+    pub trace_s3_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="28")]
+    pub metadata_patch: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateOperationStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub operation: ::core::option::Option<AgentOperation>,
+    #[prost(bool, tag="2")]
+    pub idempotent: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentIntervention {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub tool_call_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub tool_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionSource", tag="7")]
+    pub source: i32,
+    #[prost(string, optional, tag="8")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionKind", tag="9")]
+    pub interaction_kind: i32,
+    #[prost(enumeration="AgentInterventionSurface", tag="10")]
+    pub surface: i32,
+    #[prost(enumeration="AgentInterventionSystemActionEligibility", tag="11")]
+    pub system_action_eligibility: i32,
+    #[prost(enumeration="AgentInterventionApprovalMode", optional, tag="12")]
+    pub approval_mode: ::core::option::Option<i32>,
+    #[prost(string, tag="13")]
+    pub batch_id: ::prost::alloc::string::String,
+    #[prost(string, tag="14")]
+    pub activity_key: ::prost::alloc::string::String,
+    #[prost(int32, tag="15")]
+    pub step_index: i32,
+    #[prost(int32, tag="16")]
+    pub item_index: i32,
+    #[prost(int32, tag="17")]
+    pub item_count: i32,
+    #[prost(bool, tag="18")]
+    pub sealed: bool,
+    #[prost(string, optional, tag="19")]
+    pub canonical_tool_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="20")]
+    pub request_revision_hash: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="21")]
+    pub allowed_actions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="22")]
+    pub risk: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, tag="23")]
+    pub review_token_hash: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="24")]
+    pub review_context: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="25")]
+    pub sanitized_request: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="26")]
+    pub deadline: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(enumeration="AgentInterventionStatus", tag="27")]
+    pub status: i32,
+    #[prost(string, optional, tag="28")]
+    pub resolution_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="29")]
+    pub resolving_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="30")]
+    pub published_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="31")]
+    pub resolved_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="32")]
+    pub producer_ack_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="33")]
+    pub version: i32,
+    #[prost(message, optional, tag="34")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="35")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentInterventionResolution {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub resolution_request_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub batch_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentInterventionSource", tag="5")]
+    pub source: i32,
+    #[prost(string, tag="6")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="8")]
+    pub actor_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentInterventionResolutionScope", tag="9")]
+    pub scope: i32,
+    #[prost(string, repeated, tag="10")]
+    pub selected_intervention_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(map="string, int32", tag="11")]
+    pub expected_versions: ::std::collections::HashMap<::prost::alloc::string::String, i32>,
+    #[prost(map="string, string", tag="12")]
+    pub expected_request_revision_hashes: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    #[prost(int32, tag="13")]
+    pub expected_item_count: i32,
+    #[prost(message, optional, tag="14")]
+    pub action: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="15")]
+    pub custom_execution_input_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub custom_execution_state: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="17")]
+    pub custom_execution_attempt: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="18")]
+    pub custom_execution_lease_token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub custom_execution_lease_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub custom_execution_result: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="21")]
+    pub remember_tool_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="22")]
+    pub remember_effect_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="23")]
+    pub original_arguments: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="24")]
+    pub edited_arguments: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="25")]
+    pub original_request_revision_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="26")]
+    pub edited_request_revision_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="27")]
+    pub argument_effect_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionResolutionStatus", tag="28")]
+    pub status: i32,
+    #[prost(message, optional, tag="29")]
+    pub resolving_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="30")]
+    pub published_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="31")]
+    pub continuation_started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="32")]
+    pub producer_ack_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="33")]
+    pub terminal_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="34")]
+    pub rolled_back_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="35")]
+    pub version: i32,
+    #[prost(message, optional, tag="36")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="37")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInterventionItemRequest {
+    #[prost(string, tag="1")]
+    pub tool_call_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub tool_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub allowed_actions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub canonical_tool_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionKind", tag="5")]
+    pub interaction_kind: i32,
+    #[prost(string, optional, tag="6")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub request_revision_hash: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="8")]
+    pub review_context: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, tag="9")]
+    pub review_token_hash: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub risk: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="11")]
+    pub sanitized_request: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="AgentInterventionSurface", tag="12")]
+    pub surface: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInterventionBatchRequest {
+    #[prost(string, tag="1")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub batch_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub activity_key: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentInterventionSource", tag="4")]
+    pub source: i32,
+    #[prost(string, optional, tag="5")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionApprovalMode", tag="6")]
+    pub approval_mode: i32,
+    #[prost(int32, tag="7")]
+    pub step_index: i32,
+    #[prost(enumeration="AgentInterventionSystemActionEligibility", tag="8")]
+    pub system_action_eligibility: i32,
+    #[prost(message, optional, tag="9")]
+    pub deadline: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, repeated, tag="10")]
+    pub items: ::prost::alloc::vec::Vec<CreateInterventionItemRequest>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInterventionBatchResponse {
+    #[prost(message, repeated, tag="1")]
+    pub interventions: ::prost::alloc::vec::Vec<AgentIntervention>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInterventionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInterventionResponse {
+    #[prost(message, optional, tag="1")]
+    pub intervention: ::core::option::Option<AgentIntervention>,
+    #[prost(message, optional, tag="2")]
+    pub resolution: ::core::option::Option<AgentInterventionResolution>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListInterventionsRequest {
+    #[prost(string, optional, tag="1")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub batch_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionStatus", optional, tag="3")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentInterventionSource", optional, tag="4")]
+    pub source: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentInterventionKind", optional, tag="5")]
+    pub interaction_kind: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="6")]
+    pub tool_call_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub resolution_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub created_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub deadline_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub deadline_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="12")]
+    pub limit: i32,
+    #[prost(int32, tag="13")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListInterventionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentIntervention>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveInterventionBatchRequest {
+    #[prost(string, tag="1")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub batch_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub resolution_request_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentInterventionResolutionScope", tag="4")]
+    pub scope: i32,
+    #[prost(string, repeated, tag="5")]
+    pub selected_intervention_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(int32, tag="6")]
+    pub expected_item_count: i32,
+    #[prost(map="string, int32", tag="7")]
+    pub expected_versions: ::std::collections::HashMap<::prost::alloc::string::String, i32>,
+    #[prost(map="string, string", tag="8")]
+    pub expected_request_revision_hashes: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub action: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveInterventionBatchResponse {
+    #[prost(message, repeated, tag="1")]
+    pub interventions: ::prost::alloc::vec::Vec<AgentIntervention>,
+    #[prost(message, optional, tag="2")]
+    pub resolution: ::core::option::Option<AgentInterventionResolution>,
+    #[prost(bool, tag="3")]
+    pub idempotent: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelInterventionRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub expected_version: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CancelInterventionResponse {
+    #[prost(message, optional, tag="1")]
+    pub intervention: ::core::option::Option<AgentIntervention>,
+    #[prost(bool, tag="2")]
+    pub idempotent: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInterventionResolutionRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub resolution_request_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInterventionResolutionResponse {
+    #[prost(message, optional, tag="1")]
+    pub resolution: ::core::option::Option<AgentInterventionResolution>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListInterventionResolutionsRequest {
+    #[prost(string, optional, tag="1")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub batch_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentInterventionResolutionStatus", optional, tag="3")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentInterventionSource", optional, tag="4")]
+    pub source: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="5")]
+    pub actor_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub resolution_request_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub created_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub created_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="9")]
+    pub limit: i32,
+    #[prost(int32, tag="10")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListInterventionResolutionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentInterventionResolution>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentOperationStatus {
+    Unspecified = 0,
+    Idle = 1,
+    Running = 2,
+    WaitingForHuman = 3,
+    WaitingForAsyncTool = 4,
+    WaitingForClient = 5,
+    Done = 6,
+    Error = 7,
+    Interrupted = 8,
+    Abandoned = 9,
+}
+impl AgentOperationStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_OPERATION_STATUS_UNSPECIFIED",
+            Self::Idle => "AGENT_OPERATION_STATUS_IDLE",
+            Self::Running => "AGENT_OPERATION_STATUS_RUNNING",
+            Self::WaitingForHuman => "AGENT_OPERATION_STATUS_WAITING_FOR_HUMAN",
+            Self::WaitingForAsyncTool => "AGENT_OPERATION_STATUS_WAITING_FOR_ASYNC_TOOL",
+            Self::WaitingForClient => "AGENT_OPERATION_STATUS_WAITING_FOR_CLIENT",
+            Self::Done => "AGENT_OPERATION_STATUS_DONE",
+            Self::Error => "AGENT_OPERATION_STATUS_ERROR",
+            Self::Interrupted => "AGENT_OPERATION_STATUS_INTERRUPTED",
+            Self::Abandoned => "AGENT_OPERATION_STATUS_ABANDONED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_OPERATION_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_OPERATION_STATUS_IDLE" => Some(Self::Idle),
+            "AGENT_OPERATION_STATUS_RUNNING" => Some(Self::Running),
+            "AGENT_OPERATION_STATUS_WAITING_FOR_HUMAN" => Some(Self::WaitingForHuman),
+            "AGENT_OPERATION_STATUS_WAITING_FOR_ASYNC_TOOL" => Some(Self::WaitingForAsyncTool),
+            "AGENT_OPERATION_STATUS_WAITING_FOR_CLIENT" => Some(Self::WaitingForClient),
+            "AGENT_OPERATION_STATUS_DONE" => Some(Self::Done),
+            "AGENT_OPERATION_STATUS_ERROR" => Some(Self::Error),
+            "AGENT_OPERATION_STATUS_INTERRUPTED" => Some(Self::Interrupted),
+            "AGENT_OPERATION_STATUS_ABANDONED" => Some(Self::Abandoned),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentOperationCompletionReason {
+    Unspecified = 0,
+    CostLimit = 1,
+    Done = 2,
+    Error = 3,
+    Interrupted = 4,
+    LeaseExpired = 5,
+    MaxSteps = 6,
+    ToolCallRepeatLimit = 7,
+    WaitingForAsyncTool = 8,
+    WaitingForClient = 9,
+    WaitingForHuman = 10,
+}
+impl AgentOperationCompletionReason {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_OPERATION_COMPLETION_REASON_UNSPECIFIED",
+            Self::CostLimit => "AGENT_OPERATION_COMPLETION_REASON_COST_LIMIT",
+            Self::Done => "AGENT_OPERATION_COMPLETION_REASON_DONE",
+            Self::Error => "AGENT_OPERATION_COMPLETION_REASON_ERROR",
+            Self::Interrupted => "AGENT_OPERATION_COMPLETION_REASON_INTERRUPTED",
+            Self::LeaseExpired => "AGENT_OPERATION_COMPLETION_REASON_LEASE_EXPIRED",
+            Self::MaxSteps => "AGENT_OPERATION_COMPLETION_REASON_MAX_STEPS",
+            Self::ToolCallRepeatLimit => "AGENT_OPERATION_COMPLETION_REASON_TOOL_CALL_REPEAT_LIMIT",
+            Self::WaitingForAsyncTool => "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_ASYNC_TOOL",
+            Self::WaitingForClient => "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_CLIENT",
+            Self::WaitingForHuman => "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_HUMAN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_OPERATION_COMPLETION_REASON_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_OPERATION_COMPLETION_REASON_COST_LIMIT" => Some(Self::CostLimit),
+            "AGENT_OPERATION_COMPLETION_REASON_DONE" => Some(Self::Done),
+            "AGENT_OPERATION_COMPLETION_REASON_ERROR" => Some(Self::Error),
+            "AGENT_OPERATION_COMPLETION_REASON_INTERRUPTED" => Some(Self::Interrupted),
+            "AGENT_OPERATION_COMPLETION_REASON_LEASE_EXPIRED" => Some(Self::LeaseExpired),
+            "AGENT_OPERATION_COMPLETION_REASON_MAX_STEPS" => Some(Self::MaxSteps),
+            "AGENT_OPERATION_COMPLETION_REASON_TOOL_CALL_REPEAT_LIMIT" => Some(Self::ToolCallRepeatLimit),
+            "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_ASYNC_TOOL" => Some(Self::WaitingForAsyncTool),
+            "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_CLIENT" => Some(Self::WaitingForClient),
+            "AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_HUMAN" => Some(Self::WaitingForHuman),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionSource {
+    Unspecified = 0,
+    Runtime = 1,
+    Heterogeneous = 2,
+    Mcp = 3,
+}
+impl AgentInterventionSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_SOURCE_UNSPECIFIED",
+            Self::Runtime => "AGENT_INTERVENTION_SOURCE_RUNTIME",
+            Self::Heterogeneous => "AGENT_INTERVENTION_SOURCE_HETEROGENEOUS",
+            Self::Mcp => "AGENT_INTERVENTION_SOURCE_MCP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_SOURCE_RUNTIME" => Some(Self::Runtime),
+            "AGENT_INTERVENTION_SOURCE_HETEROGENEOUS" => Some(Self::Heterogeneous),
+            "AGENT_INTERVENTION_SOURCE_MCP" => Some(Self::Mcp),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionKind {
+    Unspecified = 0,
+    ToolApproval = 1,
+    Custom = 2,
+    Question = 3,
+    Permission = 4,
+    Plan = 5,
+}
+impl AgentInterventionKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_KIND_UNSPECIFIED",
+            Self::ToolApproval => "AGENT_INTERVENTION_KIND_TOOL_APPROVAL",
+            Self::Custom => "AGENT_INTERVENTION_KIND_CUSTOM",
+            Self::Question => "AGENT_INTERVENTION_KIND_QUESTION",
+            Self::Permission => "AGENT_INTERVENTION_KIND_PERMISSION",
+            Self::Plan => "AGENT_INTERVENTION_KIND_PLAN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_KIND_TOOL_APPROVAL" => Some(Self::ToolApproval),
+            "AGENT_INTERVENTION_KIND_CUSTOM" => Some(Self::Custom),
+            "AGENT_INTERVENTION_KIND_QUESTION" => Some(Self::Question),
+            "AGENT_INTERVENTION_KIND_PERMISSION" => Some(Self::Permission),
+            "AGENT_INTERVENTION_KIND_PLAN" => Some(Self::Plan),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionSurface {
+    Unspecified = 0,
+    Binary = 1,
+    Form = 2,
+}
+impl AgentInterventionSurface {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_SURFACE_UNSPECIFIED",
+            Self::Binary => "AGENT_INTERVENTION_SURFACE_BINARY",
+            Self::Form => "AGENT_INTERVENTION_SURFACE_FORM",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_SURFACE_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_SURFACE_BINARY" => Some(Self::Binary),
+            "AGENT_INTERVENTION_SURFACE_FORM" => Some(Self::Form),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionSystemActionEligibility {
+    Unspecified = 0,
+    ReviewOnly = 1,
+    SafeSingleBinary = 2,
+}
+impl AgentInterventionSystemActionEligibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_UNSPECIFIED",
+            Self::ReviewOnly => "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_REVIEW_ONLY",
+            Self::SafeSingleBinary => "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_SAFE_SINGLE_BINARY",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_REVIEW_ONLY" => Some(Self::ReviewOnly),
+            "AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_SAFE_SINGLE_BINARY" => Some(Self::SafeSingleBinary),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionApprovalMode {
+    Unspecified = 0,
+    AutoRun = 1,
+    AllowList = 2,
+    Manual = 3,
+    Headless = 4,
+}
+impl AgentInterventionApprovalMode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_APPROVAL_MODE_UNSPECIFIED",
+            Self::AutoRun => "AGENT_INTERVENTION_APPROVAL_MODE_AUTO_RUN",
+            Self::AllowList => "AGENT_INTERVENTION_APPROVAL_MODE_ALLOW_LIST",
+            Self::Manual => "AGENT_INTERVENTION_APPROVAL_MODE_MANUAL",
+            Self::Headless => "AGENT_INTERVENTION_APPROVAL_MODE_HEADLESS",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_APPROVAL_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_APPROVAL_MODE_AUTO_RUN" => Some(Self::AutoRun),
+            "AGENT_INTERVENTION_APPROVAL_MODE_ALLOW_LIST" => Some(Self::AllowList),
+            "AGENT_INTERVENTION_APPROVAL_MODE_MANUAL" => Some(Self::Manual),
+            "AGENT_INTERVENTION_APPROVAL_MODE_HEADLESS" => Some(Self::Headless),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Resolving = 2,
+    Published = 3,
+    Resolved = 4,
+    Cancelled = 5,
+    TimedOut = 6,
+    SessionEnded = 7,
+}
+impl AgentInterventionStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_STATUS_UNSPECIFIED",
+            Self::Pending => "AGENT_INTERVENTION_STATUS_PENDING",
+            Self::Resolving => "AGENT_INTERVENTION_STATUS_RESOLVING",
+            Self::Published => "AGENT_INTERVENTION_STATUS_PUBLISHED",
+            Self::Resolved => "AGENT_INTERVENTION_STATUS_RESOLVED",
+            Self::Cancelled => "AGENT_INTERVENTION_STATUS_CANCELLED",
+            Self::TimedOut => "AGENT_INTERVENTION_STATUS_TIMED_OUT",
+            Self::SessionEnded => "AGENT_INTERVENTION_STATUS_SESSION_ENDED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_STATUS_PENDING" => Some(Self::Pending),
+            "AGENT_INTERVENTION_STATUS_RESOLVING" => Some(Self::Resolving),
+            "AGENT_INTERVENTION_STATUS_PUBLISHED" => Some(Self::Published),
+            "AGENT_INTERVENTION_STATUS_RESOLVED" => Some(Self::Resolved),
+            "AGENT_INTERVENTION_STATUS_CANCELLED" => Some(Self::Cancelled),
+            "AGENT_INTERVENTION_STATUS_TIMED_OUT" => Some(Self::TimedOut),
+            "AGENT_INTERVENTION_STATUS_SESSION_ENDED" => Some(Self::SessionEnded),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionResolutionScope {
+    Unspecified = 0,
+    Single = 1,
+    Selected = 2,
+    All = 3,
+}
+impl AgentInterventionResolutionScope {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_RESOLUTION_SCOPE_UNSPECIFIED",
+            Self::Single => "AGENT_INTERVENTION_RESOLUTION_SCOPE_SINGLE",
+            Self::Selected => "AGENT_INTERVENTION_RESOLUTION_SCOPE_SELECTED",
+            Self::All => "AGENT_INTERVENTION_RESOLUTION_SCOPE_ALL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_RESOLUTION_SCOPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_RESOLUTION_SCOPE_SINGLE" => Some(Self::Single),
+            "AGENT_INTERVENTION_RESOLUTION_SCOPE_SELECTED" => Some(Self::Selected),
+            "AGENT_INTERVENTION_RESOLUTION_SCOPE_ALL" => Some(Self::All),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentInterventionResolutionStatus {
+    Unspecified = 0,
+    Resolving = 1,
+    Published = 2,
+    Acknowledged = 3,
+    Completed = 4,
+    RolledBack = 5,
+    TimedOut = 6,
+    SessionEnded = 7,
+}
+impl AgentInterventionResolutionStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_INTERVENTION_RESOLUTION_STATUS_UNSPECIFIED",
+            Self::Resolving => "AGENT_INTERVENTION_RESOLUTION_STATUS_RESOLVING",
+            Self::Published => "AGENT_INTERVENTION_RESOLUTION_STATUS_PUBLISHED",
+            Self::Acknowledged => "AGENT_INTERVENTION_RESOLUTION_STATUS_ACKNOWLEDGED",
+            Self::Completed => "AGENT_INTERVENTION_RESOLUTION_STATUS_COMPLETED",
+            Self::RolledBack => "AGENT_INTERVENTION_RESOLUTION_STATUS_ROLLED_BACK",
+            Self::TimedOut => "AGENT_INTERVENTION_RESOLUTION_STATUS_TIMED_OUT",
+            Self::SessionEnded => "AGENT_INTERVENTION_RESOLUTION_STATUS_SESSION_ENDED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_RESOLVING" => Some(Self::Resolving),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_PUBLISHED" => Some(Self::Published),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_ACKNOWLEDGED" => Some(Self::Acknowledged),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_COMPLETED" => Some(Self::Completed),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_ROLLED_BACK" => Some(Self::RolledBack),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_TIMED_OUT" => Some(Self::TimedOut),
+            "AGENT_INTERVENTION_RESOLUTION_STATUS_SESSION_ENDED" => Some(Self::SessionEnded),
+            _ => None,
+        }
+    }
+}
 /// QuotaNullableString is a tri-state patch field: absent leaves the column
 /// unchanged, present with unset value clears it to SQL NULL, and present with
 /// a value sets it.

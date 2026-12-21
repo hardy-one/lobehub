@@ -189,3 +189,36 @@ archived/usage 可见性/删除级联与 nil DB/canceled context。
 `agent_history_job_store_test.go` 覆盖窗口/快照/校准/ledger/summary、幂等与冲突、
 跨 user/workspace/private account/agent 隔离、时间窗口/状态约束、cron 启停与
 耗尽重置、history 状态机/关联/优先/删除与 FK 级联、账户删除 SET NULL/CASCADE。
+
+## 域 E Operation / Intervention / Resolution Store（LOBE-775）
+
+- `agent_operation_store.go` / `agent_operation_validation.go`：`AgentOperationStore`
+  操作 `public.agent_operations` 全列；显式 id 幂等创建、空 id 生成 `op_<uuid>`、
+  idle→running 初始化与身份冲突；读取按 personal user+NULL workspace 或 workspace
+  同 workspace 的 creator / 可见 live agent；创建校验 agent/topic/thread/task/
+  chat-group/parent-operation 引用。`UpdateStatus` 行锁实现 live/terminal 状态机、
+  stale `expected_status`、终态默认 reason/time、重复终态幂等、错误终态 payload
+  冲突与汇总字段 patch；`List` 支持状态、关联 id、trigger/model/provider、四组
+  时间范围与 limit/offset/total。
+- `agent_intervention_store.go` / `agent_intervention_validation.go`：完整 sealed
+  batch 创建、source/kind/surface/eligibility/approval-mode、64 hex revision/
+  review-token hash、allowed actions、sanitized request、safe_single_binary 与
+  heterogeneous provider 校验；runtime batch 仅挂在 `waiting_for_human` operation；
+  batch identity 幂等/冲突；Get/List 经 operation 作用域过滤并提供 status/source/
+  kind/tool/resolution/time 过滤；`Cancel` 行锁 + 乐观 version，pending→cancelled
+  幂等，其他状态拒绝。
+- `agent_intervention_resolution_store.go` / `agent_intervention_scan.go`：
+  `ResolveBatch` 单事务锁定可见 operation 与 batch，校验 sealed snapshot、完整
+  expected versions/hashes、single/selected/all、pending/deadline 与逐项 action；
+  以 request id 幂等重放或冲突，插入 resolution 全列（owner 与 actor 分离），更新
+  目标项 `resolved`/`cancelled`、resolution 关联、时间与 version。分辨率支持
+  Get by id/request id 与 List 过滤分页。
+- `errors.go` 新增 `ErrOperationConflict` / `ErrOperationInvalidState` /
+  `ErrInterventionIdentityConflict` / `ErrInterventionInvalidState` /
+  `ErrInterventionResolutionConflict`，映射 operations pkey、intervention 四个
+  唯一键与 resolution request unique。
+
+测试：`agent_operation_store_test.go`、`agent_intervention_store_test.go` 覆盖
+personal/workspace 隔离、幂等/冲突/状态机、过滤分页、跨 scope 引用、batch 解析/
+选择/action/version/deadline、resolution 关联与 owner/actor、取消、workspace
+协作、操作删除 FK 级联与取消上下文。

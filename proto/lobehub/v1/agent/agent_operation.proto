@@ -1,0 +1,523 @@
+syntax = "proto3";
+
+package lobehub.v1.agent;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1";
+
+// OperationService persists durable public.agent_operations execution rows.
+// Every RPC derives the caller and personal/workspace scope exclusively from
+// kernel.ActorContext. Workspace reads also require the operation's agent to be
+// visible in that workspace; mutations require an active non-viewer member.
+service OperationService {
+  // Creates one operation, defaulting the id and status to generated/running.
+  // Replaying the same operation_id with the same identity returns the row
+  // with created=false; a different identity returns AlreadyExists.
+  rpc CreateOperation(CreateOperationRequest) returns (CreateOperationResponse);
+
+  // Returns one operation visible in the caller's verified scope.
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse);
+
+  // Lists visible operations, newest created first, with scope filters and
+  // limit/offset pagination plus the total matching count.
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+
+  // Advances an operation through the persisted state machine. Repeating the
+  // same terminal outcome is idempotent; terminal-to-live and stale
+  // expected_status transitions fail with FailedPrecondition.
+  rpc UpdateOperationStatus(UpdateOperationStatusRequest) returns (UpdateOperationStatusResponse);
+}
+
+// InterventionService persists sealed public.agent_interventions batches,
+// their durable public.agent_intervention_resolutions decisions and linked
+// terminal item state. It does not execute tools, dispatch continuations or
+// mutate message/plugin/user-setting side effects.
+service InterventionService {
+  // Creates and seals one complete intervention batch for an operation in the
+  // caller's scope. Replaying the same batch identity returns the existing
+  // items with created=false; a conflicting batch returns AlreadyExists.
+  rpc CreateInterventionBatch(CreateInterventionBatchRequest) returns (CreateInterventionBatchResponse);
+
+  // Returns one intervention visible through its owning operation, including
+  // the linked resolution when resolution_id is populated.
+  rpc GetIntervention(GetInterventionRequest) returns (GetInterventionResponse);
+
+  // Lists interventions visible through their owning operations, newest first,
+  // with operation/batch/status/source/kind/time filters and pagination.
+  rpc ListInterventions(ListInterventionsRequest) returns (ListInterventionsResponse);
+
+  // Atomically records one resolution decision for a sealed batch snapshot,
+  // updates selected pending items to resolved or cancelled, and links them to
+  // the resolution. Replaying the same resolution_request_id is idempotent;
+  // reusing it for a different decision returns AlreadyExists.
+  rpc ResolveInterventionBatch(ResolveInterventionBatchRequest) returns (ResolveInterventionBatchResponse);
+
+  // Cancels one pending intervention item. Repeating cancellation is
+  // idempotent; cancelling a resolved/resolving item fails with
+  // FailedPrecondition.
+  rpc CancelIntervention(CancelInterventionRequest) returns (CancelInterventionResponse);
+
+  // Returns one resolution by id or resolution_request_id in the caller's
+  // operation scope.
+  rpc GetInterventionResolution(GetInterventionResolutionRequest) returns (GetInterventionResolutionResponse);
+
+  // Lists scoped resolutions, newest created first, with operation, batch,
+  // status, source, actor and time filters plus pagination.
+  rpc ListInterventionResolutions(ListInterventionResolutionsRequest) returns (ListInterventionResolutionsResponse);
+}
+
+enum AgentOperationStatus {
+  AGENT_OPERATION_STATUS_UNSPECIFIED = 0;
+  AGENT_OPERATION_STATUS_IDLE = 1;
+  AGENT_OPERATION_STATUS_RUNNING = 2;
+  AGENT_OPERATION_STATUS_WAITING_FOR_HUMAN = 3;
+  AGENT_OPERATION_STATUS_WAITING_FOR_ASYNC_TOOL = 4;
+  AGENT_OPERATION_STATUS_WAITING_FOR_CLIENT = 5;
+  AGENT_OPERATION_STATUS_DONE = 6;
+  AGENT_OPERATION_STATUS_ERROR = 7;
+  AGENT_OPERATION_STATUS_INTERRUPTED = 8;
+  AGENT_OPERATION_STATUS_ABANDONED = 9;
+}
+
+enum AgentOperationCompletionReason {
+  AGENT_OPERATION_COMPLETION_REASON_UNSPECIFIED = 0;
+  AGENT_OPERATION_COMPLETION_REASON_COST_LIMIT = 1;
+  AGENT_OPERATION_COMPLETION_REASON_DONE = 2;
+  AGENT_OPERATION_COMPLETION_REASON_ERROR = 3;
+  AGENT_OPERATION_COMPLETION_REASON_INTERRUPTED = 4;
+  AGENT_OPERATION_COMPLETION_REASON_LEASE_EXPIRED = 5;
+  AGENT_OPERATION_COMPLETION_REASON_MAX_STEPS = 6;
+  AGENT_OPERATION_COMPLETION_REASON_TOOL_CALL_REPEAT_LIMIT = 7;
+  AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_ASYNC_TOOL = 8;
+  AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_CLIENT = 9;
+  AGENT_OPERATION_COMPLETION_REASON_WAITING_FOR_HUMAN = 10;
+}
+
+enum AgentInterventionSource {
+  AGENT_INTERVENTION_SOURCE_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_SOURCE_RUNTIME = 1;
+  AGENT_INTERVENTION_SOURCE_HETEROGENEOUS = 2;
+  AGENT_INTERVENTION_SOURCE_MCP = 3;
+}
+
+enum AgentInterventionKind {
+  AGENT_INTERVENTION_KIND_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_KIND_TOOL_APPROVAL = 1;
+  AGENT_INTERVENTION_KIND_CUSTOM = 2;
+  AGENT_INTERVENTION_KIND_QUESTION = 3;
+  AGENT_INTERVENTION_KIND_PERMISSION = 4;
+  AGENT_INTERVENTION_KIND_PLAN = 5;
+}
+
+enum AgentInterventionSurface {
+  AGENT_INTERVENTION_SURFACE_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_SURFACE_BINARY = 1;
+  AGENT_INTERVENTION_SURFACE_FORM = 2;
+}
+
+enum AgentInterventionSystemActionEligibility {
+  AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_REVIEW_ONLY = 1;
+  AGENT_INTERVENTION_SYSTEM_ACTION_ELIGIBILITY_SAFE_SINGLE_BINARY = 2;
+}
+
+enum AgentInterventionApprovalMode {
+  AGENT_INTERVENTION_APPROVAL_MODE_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_APPROVAL_MODE_AUTO_RUN = 1;
+  AGENT_INTERVENTION_APPROVAL_MODE_ALLOW_LIST = 2;
+  AGENT_INTERVENTION_APPROVAL_MODE_MANUAL = 3;
+  AGENT_INTERVENTION_APPROVAL_MODE_HEADLESS = 4;
+}
+
+enum AgentInterventionStatus {
+  AGENT_INTERVENTION_STATUS_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_STATUS_PENDING = 1;
+  AGENT_INTERVENTION_STATUS_RESOLVING = 2;
+  AGENT_INTERVENTION_STATUS_PUBLISHED = 3;
+  AGENT_INTERVENTION_STATUS_RESOLVED = 4;
+  AGENT_INTERVENTION_STATUS_CANCELLED = 5;
+  AGENT_INTERVENTION_STATUS_TIMED_OUT = 6;
+  AGENT_INTERVENTION_STATUS_SESSION_ENDED = 7;
+}
+
+enum AgentInterventionResolutionScope {
+  AGENT_INTERVENTION_RESOLUTION_SCOPE_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_RESOLUTION_SCOPE_SINGLE = 1;
+  AGENT_INTERVENTION_RESOLUTION_SCOPE_SELECTED = 2;
+  AGENT_INTERVENTION_RESOLUTION_SCOPE_ALL = 3;
+}
+
+enum AgentInterventionResolutionStatus {
+  AGENT_INTERVENTION_RESOLUTION_STATUS_UNSPECIFIED = 0;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_RESOLVING = 1;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_PUBLISHED = 2;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_ACKNOWLEDGED = 3;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_COMPLETED = 4;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_ROLLED_BACK = 5;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_TIMED_OUT = 6;
+  AGENT_INTERVENTION_RESOLUTION_STATUS_SESSION_ENDED = 7;
+}
+
+// AgentOperation mirrors one public.agent_operations row.
+message AgentOperation {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  optional string agent_id = 4;
+  optional string topic_id = 5;
+  optional string thread_id = 6;
+  optional string task_id = 7;
+  optional string chat_group_id = 8;
+  optional string parent_operation_id = 9;
+  AgentOperationStatus status = 10;
+  optional AgentOperationCompletionReason completion_reason = 11;
+  optional google.protobuf.Timestamp started_at = 12;
+  optional google.protobuf.Timestamp completed_at = 13;
+  optional int32 step_count = 14;
+  optional int32 max_steps = 15;
+  optional bool force_finish = 16;
+  google.protobuf.Value interruption = 17;
+  google.protobuf.Value error = 18;
+  optional double total_cost = 19;
+  string currency = 20;
+  optional int64 total_input_tokens = 21;
+  optional int64 total_output_tokens = 22;
+  optional int64 total_tokens = 23;
+  optional int32 llm_calls = 24;
+  optional int32 tool_calls = 25;
+  optional int32 human_interventions = 26;
+  optional int32 processing_time_ms = 27;
+  optional int32 human_waiting_time_ms = 28;
+  google.protobuf.Struct cost = 29;
+  google.protobuf.Struct usage = 30;
+  google.protobuf.Struct cost_limit = 31;
+  optional string model = 32;
+  optional string provider = 33;
+  google.protobuf.Struct model_runtime_config = 34;
+  optional string trigger = 35;
+  google.protobuf.Struct app_context = 36;
+  optional string trace_s3_key = 37;
+  google.protobuf.Struct metadata = 38;
+  google.protobuf.Timestamp accessed_at = 39;
+  google.protobuf.Timestamp created_at = 40;
+  google.protobuf.Timestamp updated_at = 41;
+  optional string verify_status = 42;
+  google.protobuf.Value verify_plan = 43;
+  optional google.protobuf.Timestamp verify_plan_confirmed_at = 44;
+}
+
+message CreateOperationRequest {
+  // Empty generates op_<uuid>; supplied values are idempotency keys.
+  optional string operation_id = 1;
+  AgentOperationStatus status = 2;
+  optional string agent_id = 3;
+  optional string topic_id = 4;
+  optional string thread_id = 5;
+  optional string task_id = 6;
+  optional string chat_group_id = 7;
+  optional string parent_operation_id = 8;
+  optional string model = 9;
+  optional string provider = 10;
+  google.protobuf.Struct model_runtime_config = 11;
+  optional string trigger = 12;
+  google.protobuf.Struct app_context = 13;
+  google.protobuf.Struct metadata = 14;
+  optional google.protobuf.Timestamp started_at = 15;
+  optional int32 step_count = 16;
+  optional int32 max_steps = 17;
+  optional bool force_finish = 18;
+  google.protobuf.Value interruption = 19;
+  google.protobuf.Value error = 20;
+  optional double total_cost = 21;
+  optional string currency = 22;
+  optional int64 total_input_tokens = 23;
+  optional int64 total_output_tokens = 24;
+  optional int64 total_tokens = 25;
+  optional int32 llm_calls = 26;
+  optional int32 tool_calls = 27;
+  optional int32 human_interventions = 28;
+  optional int32 processing_time_ms = 29;
+  optional int32 human_waiting_time_ms = 30;
+  google.protobuf.Struct cost = 31;
+  google.protobuf.Struct usage = 32;
+  google.protobuf.Struct cost_limit = 33;
+  optional string trace_s3_key = 34;
+  optional string verify_status = 35;
+  google.protobuf.Value verify_plan = 36;
+  optional google.protobuf.Timestamp verify_plan_confirmed_at = 37;
+}
+
+message CreateOperationResponse {
+  AgentOperation operation = 1;
+  bool created = 2;
+}
+
+message GetOperationRequest {
+  string id = 1;
+}
+
+message GetOperationResponse {
+  AgentOperation operation = 1;
+}
+
+message ListOperationsRequest {
+  optional AgentOperationStatus status = 1;
+  optional string agent_id = 2;
+  optional string topic_id = 3;
+  optional string thread_id = 4;
+  optional string task_id = 5;
+  optional string chat_group_id = 6;
+  optional string parent_operation_id = 7;
+  optional string trigger = 8;
+  optional string model = 9;
+  optional string provider = 10;
+  optional google.protobuf.Timestamp created_from = 11;
+  optional google.protobuf.Timestamp created_to = 12;
+  optional google.protobuf.Timestamp updated_from = 13;
+  optional google.protobuf.Timestamp updated_to = 14;
+  optional google.protobuf.Timestamp started_from = 15;
+  optional google.protobuf.Timestamp started_to = 16;
+  optional google.protobuf.Timestamp completed_from = 17;
+  optional google.protobuf.Timestamp completed_to = 18;
+  int32 limit = 19;
+  int32 offset = 20;
+}
+
+message ListOperationsResponse {
+  repeated AgentOperation items = 1;
+  int32 total = 2;
+}
+
+message UpdateOperationStatusRequest {
+  string id = 1;
+  AgentOperationStatus status = 2;
+  optional AgentOperationStatus expected_status = 3;
+  optional AgentOperationCompletionReason completion_reason = 4;
+  optional google.protobuf.Timestamp started_at = 5;
+  optional google.protobuf.Timestamp completed_at = 6;
+  optional int32 step_count = 7;
+  optional int32 max_steps = 8;
+  optional bool force_finish = 9;
+  google.protobuf.Value interruption = 10;
+  google.protobuf.Value error = 11;
+  optional double total_cost = 12;
+  optional string currency = 13;
+  optional int64 total_input_tokens = 14;
+  optional int64 total_output_tokens = 15;
+  optional int64 total_tokens = 16;
+  optional int32 llm_calls = 17;
+  optional int32 tool_calls = 18;
+  optional int32 human_interventions = 19;
+  optional int32 processing_time_ms = 20;
+  optional int32 human_waiting_time_ms = 21;
+  google.protobuf.Struct cost = 22;
+  google.protobuf.Struct usage = 23;
+  google.protobuf.Struct cost_limit = 24;
+  optional string model = 25;
+  optional string provider = 26;
+  optional string trace_s3_key = 27;
+  google.protobuf.Struct metadata_patch = 28;
+}
+
+message UpdateOperationStatusResponse {
+  AgentOperation operation = 1;
+  bool idempotent = 2;
+}
+
+message AgentIntervention {
+  string id = 1;
+  string operation_id = 2;
+  string tool_call_id = 3;
+  optional string tool_message_id = 4;
+  string user_id = 5;
+  optional string workspace_id = 6;
+  AgentInterventionSource source = 7;
+  optional string provider = 8;
+  AgentInterventionKind interaction_kind = 9;
+  AgentInterventionSurface surface = 10;
+  AgentInterventionSystemActionEligibility system_action_eligibility = 11;
+  optional AgentInterventionApprovalMode approval_mode = 12;
+  string batch_id = 13;
+  string activity_key = 14;
+  int32 step_index = 15;
+  int32 item_index = 16;
+  int32 item_count = 17;
+  bool sealed = 18;
+  optional string canonical_tool_key = 19;
+  string request_revision_hash = 20;
+  repeated string allowed_actions = 21;
+  google.protobuf.Value risk = 22;
+  string review_token_hash = 23;
+  google.protobuf.Struct review_context = 24;
+  google.protobuf.Struct sanitized_request = 25;
+  google.protobuf.Timestamp deadline = 26;
+  AgentInterventionStatus status = 27;
+  optional string resolution_id = 28;
+  optional google.protobuf.Timestamp resolving_at = 29;
+  optional google.protobuf.Timestamp published_at = 30;
+  optional google.protobuf.Timestamp resolved_at = 31;
+  optional google.protobuf.Timestamp producer_ack_at = 32;
+  int32 version = 33;
+  google.protobuf.Timestamp created_at = 34;
+  google.protobuf.Timestamp updated_at = 35;
+}
+
+message AgentInterventionResolution {
+  string id = 1;
+  string resolution_request_id = 2;
+  string operation_id = 3;
+  string batch_id = 4;
+  AgentInterventionSource source = 5;
+  string user_id = 6;
+  optional string workspace_id = 7;
+  string actor_id = 8;
+  AgentInterventionResolutionScope scope = 9;
+  repeated string selected_intervention_ids = 10;
+  map<string, int32> expected_versions = 11;
+  map<string, string> expected_request_revision_hashes = 12;
+  int32 expected_item_count = 13;
+  google.protobuf.Struct action = 14;
+  optional string custom_execution_input_hash = 15;
+  optional string custom_execution_state = 16;
+  optional int32 custom_execution_attempt = 17;
+  optional string custom_execution_lease_token = 18;
+  optional google.protobuf.Timestamp custom_execution_lease_expires_at = 19;
+  google.protobuf.Struct custom_execution_result = 20;
+  optional string remember_tool_key = 21;
+  optional string remember_effect_status = 22;
+  optional string original_arguments = 23;
+  optional string edited_arguments = 24;
+  optional string original_request_revision_hash = 25;
+  optional string edited_request_revision_hash = 26;
+  optional string argument_effect_status = 27;
+  AgentInterventionResolutionStatus status = 28;
+  google.protobuf.Timestamp resolving_at = 29;
+  optional google.protobuf.Timestamp published_at = 30;
+  optional google.protobuf.Timestamp continuation_started_at = 31;
+  optional google.protobuf.Timestamp producer_ack_at = 32;
+  optional google.protobuf.Timestamp terminal_at = 33;
+  optional google.protobuf.Timestamp rolled_back_at = 34;
+  int32 version = 35;
+  google.protobuf.Timestamp created_at = 36;
+  google.protobuf.Timestamp updated_at = 37;
+}
+
+message CreateInterventionItemRequest {
+  string tool_call_id = 1;
+  optional string tool_message_id = 2;
+  repeated string allowed_actions = 3;
+  optional string canonical_tool_key = 4;
+  AgentInterventionKind interaction_kind = 5;
+  optional string provider = 6;
+  string request_revision_hash = 7;
+  google.protobuf.Struct review_context = 8;
+  string review_token_hash = 9;
+  google.protobuf.Value risk = 10;
+  google.protobuf.Struct sanitized_request = 11;
+  AgentInterventionSurface surface = 12;
+}
+
+message CreateInterventionBatchRequest {
+  string operation_id = 1;
+  string batch_id = 2;
+  string activity_key = 3;
+  AgentInterventionSource source = 4;
+  optional string provider = 5;
+  AgentInterventionApprovalMode approval_mode = 6;
+  int32 step_index = 7;
+  AgentInterventionSystemActionEligibility system_action_eligibility = 8;
+  google.protobuf.Timestamp deadline = 9;
+  repeated CreateInterventionItemRequest items = 10;
+}
+
+message CreateInterventionBatchResponse {
+  repeated AgentIntervention interventions = 1;
+  bool created = 2;
+}
+
+message GetInterventionRequest {
+  string id = 1;
+}
+
+message GetInterventionResponse {
+  AgentIntervention intervention = 1;
+  AgentInterventionResolution resolution = 2;
+}
+
+message ListInterventionsRequest {
+  optional string operation_id = 1;
+  optional string batch_id = 2;
+  optional AgentInterventionStatus status = 3;
+  optional AgentInterventionSource source = 4;
+  optional AgentInterventionKind interaction_kind = 5;
+  optional string tool_call_id = 6;
+  optional string resolution_id = 7;
+  optional google.protobuf.Timestamp created_from = 8;
+  optional google.protobuf.Timestamp created_to = 9;
+  optional google.protobuf.Timestamp deadline_from = 10;
+  optional google.protobuf.Timestamp deadline_to = 11;
+  int32 limit = 12;
+  int32 offset = 13;
+}
+
+message ListInterventionsResponse {
+  repeated AgentIntervention items = 1;
+  int32 total = 2;
+}
+
+message ResolveInterventionBatchRequest {
+  string operation_id = 1;
+  string batch_id = 2;
+  string resolution_request_id = 3;
+  AgentInterventionResolutionScope scope = 4;
+  repeated string selected_intervention_ids = 5;
+  int32 expected_item_count = 6;
+  map<string, int32> expected_versions = 7;
+  map<string, string> expected_request_revision_hashes = 8;
+  google.protobuf.Struct action = 9;
+}
+
+message ResolveInterventionBatchResponse {
+  repeated AgentIntervention interventions = 1;
+  AgentInterventionResolution resolution = 2;
+  bool idempotent = 3;
+}
+
+message CancelInterventionRequest {
+  string id = 1;
+  optional int32 expected_version = 2;
+}
+
+message CancelInterventionResponse {
+  AgentIntervention intervention = 1;
+  bool idempotent = 2;
+}
+
+message GetInterventionResolutionRequest {
+  optional string id = 1;
+  optional string resolution_request_id = 2;
+}
+
+message GetInterventionResolutionResponse {
+  AgentInterventionResolution resolution = 1;
+}
+
+message ListInterventionResolutionsRequest {
+  optional string operation_id = 1;
+  optional string batch_id = 2;
+  optional AgentInterventionResolutionStatus status = 3;
+  optional AgentInterventionSource source = 4;
+  optional string actor_id = 5;
+  optional string resolution_request_id = 6;
+  optional google.protobuf.Timestamp created_from = 7;
+  optional google.protobuf.Timestamp created_to = 8;
+  int32 limit = 9;
+  int32 offset = 10;
+}
+
+message ListInterventionResolutionsResponse {
+  repeated AgentInterventionResolution items = 1;
+  int32 total = 2;
+}

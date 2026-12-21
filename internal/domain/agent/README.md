@@ -1,6 +1,6 @@
-# agent — Agent / AgentAccount / 资源 / 配额与调度（L3 agent 域 A+B+C+D，粗粒度）
+# agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预（L3 agent 域 A+B+C+D+E）
 
-本目录交付 native agent 限界上下文四批基础能力：
+本目录交付 native agent 限界上下文五批基础能力：
 
 - **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、
   纯规则 core、应用编排 app、AgentService ConnectRPC handler 与真实 PG 测试。
@@ -15,6 +15,9 @@
   `agent_history_job_{agents,groups,topics}` 的真实 PG store、纯规则/app、
   ConnectRPC `AgentQuotaService` / `AgentCronJobService` /
   `AgentHistoryJobService` 与真实 PG 测试。
+- **E（LOBE-775）**：`public.agent_operations`、`public.agent_interventions`、
+  `public.agent_intervention_resolutions` 的真实 PG store、状态机/幂等/冲突规则、
+  app 编排、ConnectRPC `OperationService` / `InterventionService` 与真实 PG 测试。
 
 ## 基线与范围
 
@@ -107,10 +110,10 @@
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug 规则、内置/平台 slug、workspace 选择策略默认值、粗粒度编辑/删除/可见性/转移权限、群归属/回收站/复制标题规则、账号 kind/status/状态机、credential 记录与 hint 校验。 |
-| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`；作用域谓词、分页/过滤、soft delete/restore、transfer cascade、duplicate 支援清洗、trash_items 注册/purge/empty、账号投影与密文读写、错误分类。 |
-| `app/` | 应用服务：`AgentService`；actor/scope、默认值、slug 生成、生命周期编排（transfer/copy/trash/purge）、密码学端口接线（`KeyVaultCipher`）、校验与错误映射。 |
-| `api/` | ConnectRPC handler：`AgentHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug、workspace 默认策略、编辑/删除/可见性/转移权限、回收站/复制、账号状态机、配额/调度规则，以及 operation 状态迁移、sealed intervention batch、resolution action/terminal status 校验。 |
+| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`；作用域谓词、分页/过滤、生命周期/回收站、配额/调度、operation/intervention/resolution 事务、幂等、冲突映射与错误分类。 |
+| `app/` | 应用服务：`AgentService`、资源/配额/调度服务、`OperationService`、`InterventionService`；actor/scope、校验、事务编排、密码学端口接线与错误映射。 |
+| `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_agent_*`，退出时删除并检查残留。 |
 
@@ -343,6 +346,60 @@
 域 D 详细交付报告见
 `docs/development/native-layer3-agent-quota-d-report.md`。
 
+## 域 E Operation / Intervention / Resolution（LOBE-775）
+
+- **Proto / RPC（独立 proto，11 unary RPC）**：`proto/lobehub/v1/agent/agent_operation.proto`
+  定义 `OperationService`（4）与 `InterventionService`（7），不修改既有
+  `AgentService` / `agent_resources.proto` / `agent_quota.proto`：
+  - `OperationService`：`CreateOperation`、`GetOperation`、`ListOperations`、
+    `UpdateOperationStatus`。
+  - `InterventionService`：`CreateInterventionBatch`、`GetIntervention`、
+    `ListInterventions`、`ResolveInterventionBatch`、`CancelIntervention`、
+    `GetInterventionResolution`、`ListInterventionResolutions`。
+  - 生成物 `gen/go`（含 `agentv1connect` 两个 handler）、`gen/ts`、`gen/rust`
+    一并提交；`make gen-check` 验证不漂移。
+- **Operation（`agent_operations`）**：全列记录映射；显式 `operation_id` 幂等创建，
+  空值生成 `op_<uuid>`，初始状态默认 `running`（也接受 `idle`）；同身份 replay
+  返回 `created=false`，同 id 不同身份或跨 scope 返回 AlreadyExists。读取按
+  personal `user_id + workspace_id IS NULL`，或 workspace 同 workspace 且
+  creator / 关联 agent 对 caller 可见（public 或本人 private、未软删）；跨
+  user/workspace 返回 NotFound。写操作另要求活跃非 viewer workspace member。
+  创建时校验 agent/topic/thread/task/chat group/parent operation 引用在同一可见
+  scope。列表支持状态、agent/topic/thread/task/group/parent/trigger/model/provider、
+  created/updated/started/completed 时间范围、limit/offset 与 total。
+- **Operation 状态机**：`idle → running/terminal`，live → waiting/done/error/
+  interrupted/abandoned，terminal 不可回到 live；重复相同 terminal 结果幂等，
+  不同终态 payload 或 stale `expected_status` 返回 FailedPrecondition。终态默认
+  `completion_reason` 与 `completed_at`；状态更新同时可写入 step/token/cost/
+  error/interruption/usage/model/provider/metadata patch 等运行汇总。
+- **Intervention（`agent_interventions`）**：按完整 sealed batch 原子创建，全列
+  映射；校验 source/kind/surface/eligibility/approval mode、64 位 hex revision
+  与 review-token hash、unique tool call / allowed action、禁止 raw arguments 的
+  sanitized request、safe_single_binary 与 heterogeneous provider 约束。runtime
+  batch 仅允许在 `waiting_for_human` operation 上创建；同 batch identity 重放
+  返回 `created=false`，冲突或唯一键竞争返回 AlreadyExists。列表支持 operation/
+  batch/status/source/kind/tool call/resolution id/created/deadline 时间过滤与分页。
+- **Resolution（`agent_intervention_resolutions`）**：`ResolveInterventionBatch` 以
+  `resolution_request_id` 幂等，校验完整 batch 的 sealed/index/itemCount、全部
+  expected versions 与 request revision hashes、scope（single/selected/all）/
+  selected ids、pending/deadline 与逐项 allowed actions；在同一事务插入 resolution
+  （全列、actor 与 operation owner 分离）、将目标项置 `resolved`（`stop` /
+  `cancel_interaction` 为 `cancelled`）、写入 `resolution_id`/时间并递增
+  `version`。重放同 request + 同 payload 返回 `idempotent=true`；复用 request id
+  但 payload 不同返回 AlreadyExists。`CancelIntervention` 仅取消 pending 项并
+  支持 `expected_version`；重复取消幂等，已 resolved/resolving/canceled 以外的
+  状态返回 FailedPrecondition。`GetIntervention` 附带 resolution，另有按 id 或
+  request id 查询与分页列表。
+- **级联与差异**：operation 删除由 FK 级联 interventions → resolutions（真实 PG
+  测试验证）。当前不执行真实 runtime continuation、tool message 参数改写、
+  remember allow-list 写入、事件流/SSE、自动 timeout/reaper、producer ACK 分阶段
+  流转或通知推送；`submit_custom` 只持久化 action 与 pending custom-execution
+  字段，不执行外部副作用。resolution 因此原子落为 `completed`，而非基线
+  resolving→published→acknowledged/completed 多阶段 outbox。
+
+域 E 详细交付报告见
+`docs/development/native-layer3-agent-operation-e-report.md`。
+
 ## 验证命令
 
 ```bash
@@ -386,6 +443,14 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   粗粒度 scope，不执行 `execution_conditions`；未接 `cmd/lobe-core` / edge 路由；
   `DeleteAgentCronJob` 采用软删（基线模型为硬删），`Resume` 无新上限时会真正重置
   `remaining_executions`（修正基线仅保留旧值的行为）。
+- **域 E 缺口**：不实现 AgentRuntime/真实操作执行、事件流/SSE、自动干预决策、
+  Eval/Signal、通知推送、`edge` / `cmd/lobe-core` 服务装配；不暴露 operation 硬删
+  RPC（保留审计记录，FK 级联仅在 store/PG 层验证）；不实现 baseline 的
+  `recordAgentInterventionDispatch/Preparation`、server-default relay、abandonment、
+  stale redrive/child usage rollup 等专用运行辅助；不应用 tool argument edits、
+  remember effects、user-settings allow-list 或 message/plugin 写侧；不维护
+  resolution 的 published/acknowledged/rolled_back 运行阶段。`verify_status` /
+  `verify_plan` 按冻结 schema 保留读写但已标记 deprecated。
 - 不实现 `transferAgentOwnership`（同 workspace 成员 handover / pending transfer
   request）、`CreateAgentOnly`、`AddPlatformAgent`/`ListPlatformAgents`、
   `GetBuiltinAgent` 自动建行、知识库/files 挂载、排序 `RankAgents`、设备绑定查询

@@ -142,3 +142,25 @@
   private target 隐藏、Get/List 过滤与分页、状态机 pending→completed/进度单调/
   不可回退、topic 优先、删除级联、无效 payload/状态/topic 与 missing/anonymous/
   nil DB 映射。
+
+## 域 E Operation / Intervention Handler（LOBE-775）
+
+- `operation_handler.go` / `operation_mapping.go`：`OperationHandler` 实现
+  `OperationService` 4 RPC；全列 `AgentOperation` 映射、optional enum/status/
+  completion reason、timestamp/Struct/Value，全部请求转换在调用 app 前拒绝
+  absent/unspecified 必填值；`WithClock` 注入 app 持久化时钟。
+- `intervention_handler.go` / `intervention_mapping.go`：`InterventionHandler`
+  实现 `InterventionService` 7 RPC；batch/单条、resolution 全列映射、
+  `GetIntervention` 附带关联 resolution、owner/actor/source/scope/action 与
+  expected maps 映射；request id/id 查询二选一校验。
+- 测试装配 `agent_operation_support_test.go` 使用 h2c `httptest` 同进程真实 PG：
+  - `agent_operation_handler_test.go`：Create/Get/List/UpdateStatus、全字段与
+    optional 映射、幂等/冲突/终态不可回退、过滤分页/filter 校验、跨用户 NotFound、
+    anonymous/nil DB 错误映射。
+  - `agent_intervention_handler_test.go`：batch 创建幂等/冲突、deadline 校验、
+    查询/过滤/分页、原子 resolution、resolution 查询与关联、request 重放/复用
+    冲突、stale version、remaining resolve、cancel 幂等/非法状态、action 与
+    expected maps 校验。
+  - `agent_operation_workspace_handler_test.go`：workspace 成员/public agent 可读、
+    viewer 只读、非成员 PermissionDenied、private/no-agent op 隐藏、跨 workspace
+    NotFound、成员解析 resolution 时 owner/actor 分离、成员写状态与 viewer 写拒绝。

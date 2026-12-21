@@ -1137,17 +1137,19 @@ export const ConversationService = {
 } as const;
 
 /**
- * TrashService exposes the conversation bounded context's recycle bin:
- * public.trash_items registry rows for conversation resources plus the
- * Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
- * purge paths.
+ * TrashService is the unified recycle bin over public.trash_items: the
+ * conversation resource types plus agent and knowledge roots delegated to
+ * their owning bounded contexts. Conversation Topic/Message/Thread/
+ * TopicComment/TopicDocument behavior is preserved.
  *
  * Every RPC derives the actor and workspace scope only from the verified
  * kernel.ActorContext injected by the edge authn layer; requests never carry a
  * caller user id or workspace id. Personal scope lists roots the caller
- * deleted; workspace scope lists roots the caller deleted inside the verified
- * workspace (deleted_by_user_id must match the caller). A shared cross-domain
- * TrashService covering agent/knowledge roots is not wired yet.
+ * deleted. Workspace scope follows the baseline sides of the bin: no
+ * visibility restrict to the caller's own deletions, `private` lists the
+ * caller's own private deletions, and `public` lists shared roots regardless
+ * of who deleted them. Workspace owners/admins manage public roots deleted by
+ * other members; private roots stay with the member who deleted them.
  *
  * @generated from service lobehub.v1.conversation.TrashService
  */

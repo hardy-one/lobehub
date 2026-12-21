@@ -1569,3 +1569,32 @@ hydration 填充；`CreateContactInput` 增加 `AgentShare`。新增 sentinel：
   重复删除、tool 与 NBSP/空白可搜索性转换、话题创建/更新/MarkRead/软删/恢复/硬删与
   message/tool 级联、BatchMoveTopics、thread 级联删除，以及故障触发器下
   message/topic 的 create/update/delete 全部回滚。
+
+## 18. 统一跨域 TrashStore / Registry（LOBE-824）
+
+- **选项扩展**：`TrashStoreOptions` 新增 `WorkspaceRole`（`owner`/`admin`/`member`/
+  `viewer`）与 `SupportedTypes`（缺省 conversation 5 类，handler 传入 9 类统一集合）；
+  新增 `ResolveWorkspaceRole(ctx, db, workspaceID, userID)`，无 active
+  `workspace_members` 行返回 `ErrPermissionDenied`。
+- **可见性/私有侧**（`trash_visibility.go`）：`trashPrivateRootSQL()` 先读
+  `trash_items.meta->>'private'` 快照；无快照时回退 live 检查（agent/topic/message/
+  thread/topicComment/topicDocument/document/file/knowledgeBase + project），源行或
+  project 缺失 fail-closed 为 private。workspace `public` 侧 = `workspace_id=ws AND NOT
+  private`（任意成员可列/计数），`private` 侧 = 本人删除且 private，未指定 visibility =
+  本人删除两侧；personal 忽略 visibility 且仅本人 personal roots。owner/admin 的
+  `trashManageScopeSQL` 可恢复/purge 他人 public roots，private roots 始终仅删除者本人
+  可管理；`CheckEmptyAccess` 禁止非 manager 清空 public 侧。
+- **跨域 registry API**（`trash_unified.go`）：`FindRootsInScope`（含不可管理 root 以便
+  区分 NotFound / PermissionDenied）、`FindManageableRootIDs`、`FindPrivateRootIDs`、
+  `FindChildrenByRootID`、`RemoveRootByID`、`ListRootCandidates`；全局函数
+  `ListExpiredTrashRoots(ctx, db, now, limit, types)` 与 `PruneOrphanTrashRoots(ctx, db,
+  types)` 供后台 sweep 使用（按 type 的源表 `is_deleted IS TRUE` / 关联源存在性判断）。
+- **元数据快照**：`registerTrashRootTx` 在 workspace 注册 root 后以同一 SQL 私有表达式
+  回写 `meta.private`；后续父资源可见性变化不移动已入 bin root 的半区。
+- **Legacy 兼容**：直接构造 `NewTrashStore`（不传 `SupportedTypes`）仍只识别 conversation
+  5 类；`List`/`CountByType` 的 `Visibility` 为空时与旧作用域一致；`Restore`/`Purge`
+  对 conversation-only service 仍走原原子批量路径。
+- **测试**：`trash_visibility_test.go` 真实 PG 覆盖 private 快照、parent 后续改 public
+  不移侧、owner/member 列表与计数、owner 恢复他人 public root、owner 拒绝他人 private root、
+  member purge 他人 public root 拒绝、公共侧 empty 权限；既有 `trash_store_test.go` 全部
+  回归通过。

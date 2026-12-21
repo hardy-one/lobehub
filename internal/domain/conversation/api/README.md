@@ -889,3 +889,56 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
 - 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；未实现通知/推送/实时好友状态/外部
   IM 同步/`openContactConversation`/contact card 与 Channel card 校验、workspace RBAC 新
   体系、emoji pack/custom emoji 写入与对象存储、统一跨域 TrashService。
+
+## 18. 统一跨域 TrashService ConnectRPC（LOBE-824）
+
+### 18.1 Proto 与 Handler 扩展（向后兼容）
+
+- `conversation.proto` 的既有 `TrashService` 6 个 RPC 与字段号不变；`TrashResourceType`
+  追加 `AGENT`/`DOCUMENT`/`FILE`/`KNOWLEDGE_BASE`；新增 `TrashVisibility`
+  (`PUBLIC`/`PRIVATE`) 与 `TrashFailure{item_id,code,message}`。
+- 向后兼容新增字段：`ListTrashItemsRequest.visibility = 4`、
+  `CountTrashByTypeRequest.visibility = 2`、`EmptyTrashRequest.visibility = 4`、
+  `RestoreTrashItemsResponse.failures = 2`、`PurgeTrashItemsResponse.failures = 3`、
+  `EmptyTrashResponse.failures = 4`、`TrashResourcesResponse.failures = 2`。
+  `make gen` 已重新生成 Go/Rust/TS，`make gen-check` 零差异。
+- `NewTrashHandler(db, WithTrashPortFactory(...))`：无 factory 时保持 conversation 5 类
+  legacy 行为；`edge/assembly/runtime.go` 注入 agent 与 knowledge（含可选 S3 object
+  storage）factory。资源/列表/计数/空批校验基于实际注入的端口集合；新增 visiblity 映射、
+  `TrashFailure` 映射与 `PermissionDenied` 错误映射。`Handler.SweepWorker(opts...)`
+  暴露可调用 `Tick` 的 sweep worker（不注册 River/cron）。
+
+### 18.2 语义
+
+- 列表/计数：personal 仅本人 personal roots；workspace 无 visibility 仅本人删除；
+  `public` 列所有 public-side roots（任意成员）；`private` 仅本人 private-side roots。
+- 恢复/purge：本人删除 roots 可操作；workspace owner/admin 可操作他人 public roots；
+  private roots 仅删除者本人可操作；非 manager 操作他人 public root → PermissionDenied；
+  越域/缺失 → NotFound。跨域批量处理按 root 独立，`failures` 明确返回
+  `notFound`/`permissionDenied`/`parentTrashed`/`blocked`/`invalidInput`/`internal`；
+  单 id 且全失败时映射为对应 ConnectRPC 错误码，部分成功时返回成功项 + failures。
+- 注册：conversation 与 knowledge 各域在自身事务内 stamp + 登记 `trash_items`；agent
+  复用 `AgentStore.TrashAgents`；重复 `TrashResources` 幂等返回原 root。knowledge
+  `document` 支持文件夹子树登记（根 + child registry）、`file` 支持 `trash_items` 根、
+  `knowledgeBase` 支持 independent root。
+- purge 清理复用各域能力：conversation 复用既有 topic/message/thread/comment/
+  topicDocument 事务级联与 registry prune；agent 复用 `PurgeAgents` 并在同事务清理
+  其 topics 下的 thread/topicComment/topicDocument registry 行与 phone-like 关联；
+  knowledge 复用 `DocumentStore.PurgeSubtree`、`FileWriteStore.HardDeleteFiles`、
+  `KnowledgeBaseStore.Purge`（chunks/mirror documents/async tasks/global_files/对象）
+  并清理对应 registry rows。
+
+### 18.3 真实 PG 测试与缺口
+
+- `api/unified_trash_pg_test.go`：跨三域注册/幂等/列表/计数/顺序恢复/purge 对象与子表
+  清理；workspace private 快照与 public/private/own 侧、owner/admin/member/out-of-workspace/
+  非成员 RBAC；部分失败（object 删除失败回滚并重试、未知 id + 有效 root 部分恢复）；
+  document 文件夹子树与 anchored file 清理；sweep tick 分批/时间预算/孤儿 prune；
+  agent purge 清理其 topics 下独立入 bin 的 thread/comment/topicDocument registry。
+- `app/trash_unified_test.go`：无 port legacy 路径、SupportedTypes 过滤、跨域依赖重试、
+  permission/parent/blocked failures、TrashResources 分流、Empty 与 sweep 排序/limit/
+  budget/prune 错误。
+- 缺口/延后：未支持 `task`/`widget`/`dashboard`/`channel`/`channelThread` 等 roots（见
+  `docs/development/native-layer3-unified-trash-report.md` 支持矩阵）；不接 River/cron
+  周期调度、真实对象存储/前端、不改变既有 knowledge DeleteDocument/DeleteFile/
+  DeleteKnowledgeBase RPC 的 live-only/硬删语义。

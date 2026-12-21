@@ -293,3 +293,18 @@ FTS outbox 入队，不改变任何 RPC/应用层语义：
   v2 基线消息/主题触发器列不含这些列，因此与基线一致不入队。
 - 真实 PG `fts_outbox_test.go` 覆盖 purge（含 detach 10、cascade 0、tool 排除）、
   transfer（ownership 0、tool 排除）以及故障触发器下 purge/transfer 全量回滚。
+
+### 跨域 Trash 端口与 purge 清理（LOBE-824）
+
+- `internal/domain/agent/wiring/trash_port.go` 实现 `conversation.TrashDomainPort`
+  （`Supports("agent")`）：`TrashResources` 调 `AgentStore.TrashAgents`（已入 bin 重试
+  经 `GetTrashedByIDs` 幂等收敛）、`RestoreRoot` 调 `RestoreAgents`、`PurgeRoot` 调
+  `PurgeAgents`；`agent/store` 错误映射为 `conversation.ErrTrashNotFound` /
+  `ErrTrashResourceInvalid` / `ErrTrashPurgeBlocked`。
+- `purgeAgentsTx` 在既有 agent/topic/message registry 清理之外，补齐 agent 名下 topics
+  关联的 `trash_items` 行清理：`thread`（`agent_id` 或 topic）、`topicComment`
+  （topic_comments.topic_id）、`topicDocument`（`meta->>'topicId'`），避免独立入 bin
+  的 conversation 子项在 agent purge 后残留为孤儿 root；FK 级联仍删除源表行。
+- 真实 PG 覆盖：`conversation/api/unified_trash_pg_test.go`
+  `TestUnifiedTrashAgentPurgeCleansCrossDomainRegistry`（agent 源行、topic/thread/
+  topic_comment/topic_document、resource_permissions 与全部跨域 registry 行归零）。

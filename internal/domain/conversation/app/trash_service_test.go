@@ -13,18 +13,24 @@ import (
 )
 
 type fakeTrashRepository struct {
-	listParams     store.TrashListParams
-	countTypes     []string
-	restoreIDs     []string
-	purgeIDs       []string
-	emptyParams    store.EmptyTrashParams
-	trashResources []store.TrashResourceSpec
-	listResult     store.TrashListResult
-	countResult    map[string]int64
-	restoreResult  []*store.TrashItemRecord
-	purgeResult    store.TrashPurgeResult
-	emptyResult    store.EmptyTrashResult
-	trashResult    []*store.TrashItemRecord
+	listParams      store.TrashListParams
+	countTypes      []string
+	countVisibility string
+	restoreIDs      []string
+	purgeIDs        []string
+	emptyParams     store.EmptyTrashParams
+	trashResources  []store.TrashResourceSpec
+	listResult      store.TrashListResult
+	countResult     map[string]int64
+	restoreResult   []*store.TrashItemRecord
+	purgeResult     store.TrashPurgeResult
+	emptyResult     store.EmptyTrashResult
+	trashResult     []*store.TrashItemRecord
+	scopeRoots      []*store.TrashItemRecord
+	manageableIDs   map[string]bool
+	children        []*store.TrashItemRecord
+	rootByResource  map[string]*store.TrashItemRecord
+	removedRootIDs  []string
 }
 
 func (f *fakeTrashRepository) List(_ context.Context, params store.TrashListParams) (store.TrashListResult, error) {
@@ -32,8 +38,9 @@ func (f *fakeTrashRepository) List(_ context.Context, params store.TrashListPara
 	return f.listResult, nil
 }
 
-func (f *fakeTrashRepository) CountByType(_ context.Context, types []string) (map[string]int64, error) {
+func (f *fakeTrashRepository) CountByType(_ context.Context, types []string, visibility string) (map[string]int64, error) {
 	f.countTypes = types
+	f.countVisibility = visibility
 	return f.countResult, nil
 }
 
@@ -57,13 +64,65 @@ func (f *fakeTrashRepository) TrashResources(_ context.Context, resources []stor
 	return f.trashResult, nil
 }
 
+func (f *fakeTrashRepository) FindRootsInScope(_ context.Context, _ []string) ([]*store.TrashItemRecord, error) {
+	return f.scopeRoots, nil
+}
+
+func (f *fakeTrashRepository) FindPrivateRootIDs(_ context.Context, _ []string) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+
+func (f *fakeTrashRepository) FindManageableRootIDs(_ context.Context, ids []string) (map[string]bool, error) {
+	if f.manageableIDs != nil {
+		return f.manageableIDs, nil
+	}
+	result := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		result[id] = true
+	}
+	return result, nil
+}
+
+func (f *fakeTrashRepository) FindChildrenByRootID(_ context.Context, _ string) ([]*store.TrashItemRecord, error) {
+	return f.children, nil
+}
+
+func (f *fakeTrashRepository) FindRootByResource(_ context.Context, resourceType, resourceID string) (*store.TrashItemRecord, error) {
+	if f.rootByResource != nil {
+		return f.rootByResource[resourceType+"\x00"+resourceID], nil
+	}
+	if len(f.trashResult) > 0 {
+		return f.trashResult[0], nil
+	}
+	return nil, nil
+}
+
+func (f *fakeTrashRepository) RemoveRootByID(_ context.Context, itemID string) error {
+	f.removedRootIDs = append(f.removedRootIDs, itemID)
+	return nil
+}
+
+func (f *fakeTrashRepository) CheckEmptyAccess(_ context.Context, _ string) error {
+	return nil
+}
+
+func (f *fakeTrashRepository) ListRootCandidates(
+	_ context.Context,
+	_ []string,
+	_ string,
+	_ bool,
+	_ int,
+) ([]*store.TrashItemRecord, error) {
+	return f.scopeRoots, nil
+}
+
 func TestTrashServiceNilRepository(t *testing.T) {
 	ctx := context.Background()
 	svc := NewTrashService(nil)
 	if _, err := svc.List(ctx, store.TrashListParams{}); !errors.Is(err, store.ErrNilDB) {
 		t.Fatalf("List err = %v, want ErrNilDB", err)
 	}
-	if _, err := svc.CountByType(ctx, nil); !errors.Is(err, store.ErrNilDB) {
+	if _, err := svc.CountByType(ctx, nil, ""); !errors.Is(err, store.ErrNilDB) {
 		t.Fatalf("CountByType err = %v, want ErrNilDB", err)
 	}
 	if _, err := svc.Restore(ctx, []string{"id"}); !errors.Is(err, store.ErrNilDB) {
@@ -109,14 +168,14 @@ func TestTrashServiceListAndCountValidation(t *testing.T) {
 	}
 
 	repo.countResult = map[string]int64{core.TrashResourceTypeTopic: 2}
-	counts, err := svc.CountByType(ctx, []string{" thread ", core.TrashResourceTypeThread})
+	counts, err := svc.CountByType(ctx, []string{" thread ", core.TrashResourceTypeThread}, "")
 	if err != nil || counts[core.TrashResourceTypeTopic] != 2 {
 		t.Fatalf("CountByType = %#v, %v", counts, err)
 	}
 	if !reflect.DeepEqual(repo.countTypes, []string{core.TrashResourceTypeThread}) {
 		t.Fatalf("normalized count types = %#v", repo.countTypes)
 	}
-	if _, err := svc.CountByType(ctx, []string{"unknown"}); !errors.Is(err, store.ErrInvalidInput) {
+	if _, err := svc.CountByType(ctx, []string{"unknown"}, ""); !errors.Is(err, store.ErrInvalidInput) {
 		t.Fatalf("CountByType unknown err = %v, want ErrInvalidInput", err)
 	}
 }

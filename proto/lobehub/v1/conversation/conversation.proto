@@ -409,17 +409,19 @@ service ConversationService {
   rpc ListDocumentTopics(ListDocumentTopicsRequest) returns (ListDocumentTopicsResponse);
 }
 
-// TrashService exposes the conversation bounded context's recycle bin:
-// public.trash_items registry rows for conversation resources plus the
-// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
-// purge paths.
+// TrashService is the unified recycle bin over public.trash_items: the
+// conversation resource types plus agent and knowledge roots delegated to
+// their owning bounded contexts. Conversation Topic/Message/Thread/
+// TopicComment/TopicDocument behavior is preserved.
 //
 // Every RPC derives the actor and workspace scope only from the verified
 // kernel.ActorContext injected by the edge authn layer; requests never carry a
 // caller user id or workspace id. Personal scope lists roots the caller
-// deleted; workspace scope lists roots the caller deleted inside the verified
-// workspace (deleted_by_user_id must match the caller). A shared cross-domain
-// TrashService covering agent/knowledge roots is not wired yet.
+// deleted. Workspace scope follows the baseline sides of the bin: no
+// visibility restrict to the caller's own deletions, `private` lists the
+// caller's own private deletions, and `public` lists shared roots regardless
+// of who deleted them. Workspace owners/admins manage public roots deleted by
+// other members; private roots stay with the member who deleted them.
 service TrashService {
   // Lists recycle-bin root items for conversation resource types, newest
   // first with (deleted_at, id) keyset pagination. Cascaded children are
@@ -2013,9 +2015,19 @@ message ListDocumentTopicsResponse {
   repeated string topic_ids = 1;
 }
 
-// TrashResourceType enumerates the conversation resource kinds supported by
-// TrashService. Agent / knowledge kinds live in their own domains and are not
-// listed by this service yet.
+// TrashVisibility selects one side of a workspace recycle bin. Ignored in
+// personal scope. UNSPECIFIED restricts the list to the caller's own
+// deletions.
+enum TrashVisibility {
+  TRASH_VISIBILITY_UNSPECIFIED = 0;
+  TRASH_VISIBILITY_PUBLIC = 1;
+  TRASH_VISIBILITY_PRIVATE = 2;
+}
+
+// TrashResourceType enumerates the resource kinds supported by the unified
+// TrashService. conversation kinds are handled in this context; agent,
+// document, file and knowledgeBase roots are delegated to their bounded
+// contexts through injected ports.
 enum TrashResourceType {
   TRASH_RESOURCE_TYPE_UNSPECIFIED = 0;
   TRASH_RESOURCE_TYPE_TOPIC = 1;
@@ -2023,6 +2035,19 @@ enum TrashResourceType {
   TRASH_RESOURCE_TYPE_THREAD = 3;
   TRASH_RESOURCE_TYPE_TOPIC_COMMENT = 4;
   TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT = 5;
+  TRASH_RESOURCE_TYPE_AGENT = 6;
+  TRASH_RESOURCE_TYPE_DOCUMENT = 7;
+  TRASH_RESOURCE_TYPE_FILE = 8;
+  TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE = 9;
+}
+
+// TrashFailure reports one root that could not be restored or purged in a
+// partially successful batch. `code` is one of: notFound, permissionDenied,
+// parentTrashed, blocked, invalidInput, internal.
+message TrashFailure {
+  string item_id = 1;
+  string code = 2;
+  string message = 3;
 }
 
 // TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
@@ -2049,11 +2074,12 @@ message TrashCursor {
 }
 
 message ListTrashItemsRequest {
-  // Empty selects every conversation resource type.
+  // Empty selects every supported resource type.
   repeated TrashResourceType resource_types = 1;
   optional TrashCursor before = 2;
   // Absent/0 defaults to 20; handler clamps present values to 1..200.
   optional int32 limit = 3;
+  optional TrashVisibility visibility = 4;
 }
 
 message ListTrashItemsResponse {
@@ -2064,11 +2090,12 @@ message ListTrashItemsResponse {
 
 message CountTrashByTypeRequest {
   repeated TrashResourceType resource_types = 1;
+  optional TrashVisibility visibility = 2;
 }
 
 message CountTrashByTypeResponse {
   // Keyed by canonical resource type literal (topic, message, thread,
-  // topicComment, topicDocument).
+  // topicComment, topicDocument, agent, document, file, knowledgeBase).
   map<string, int64> counts = 1;
   int64 total = 2;
 }
@@ -2079,6 +2106,8 @@ message RestoreTrashItemsRequest {
 
 message RestoreTrashItemsResponse {
   repeated TrashItem items = 1;
+  // Roots that failed in a partially successful batch; they stay listed.
+  repeated TrashFailure failures = 2;
 }
 
 message PurgeTrashItemsRequest {
@@ -2088,6 +2117,8 @@ message PurgeTrashItemsRequest {
 message PurgeTrashItemsResponse {
   repeated string removed_item_ids = 1;
   repeated string removed_resource_ids = 2;
+  // Roots that failed in a partially successful batch; they stay listed.
+  repeated TrashFailure failures = 3;
 }
 
 message EmptyTrashRequest {
@@ -2095,12 +2126,14 @@ message EmptyTrashRequest {
   bool expired_only = 2;
   // Absent/0 defaults to 200; handler clamps present values to 1..1000.
   optional int32 limit = 3;
+  optional TrashVisibility visibility = 4;
 }
 
 message EmptyTrashResponse {
   repeated string removed_item_ids = 1;
   int64 purged_count = 2;
   bool has_more = 3;
+  repeated TrashFailure failures = 4;
 }
 
 // TrashResource identifies one resource to move into the recycle bin. For
@@ -2116,4 +2149,5 @@ message TrashResourcesRequest {
 
 message TrashResourcesResponse {
   repeated TrashItem items = 1;
+  repeated TrashFailure failures = 2;
 }

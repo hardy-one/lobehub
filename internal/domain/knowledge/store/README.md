@@ -2675,3 +2675,29 @@ DeleteAll 与 Purge、对象失败回滚重试。
   target workspace 不存在由 FK 错误映射为 Internal（与 KB ops 一致）；`SetVisibility` 的 works 更新
   使用数据库 `now()` 而非应用时钟（基线 Drizzle `$onUpdate new Date()` 为应用时钟近似）。
 
+## 19. 回收站登记 / 恢复 / purge（LOBE-824）
+
+`store/trash.go` 新增 knowledge 根资源的统一回收站持久化原语，复用既有 scope/access 谓词
+与清理管线；写 `public.trash_items` 与源表在同一事务（purge 的硬删/对象清理复用现有实现）：
+
+| 方法 | 语义 |
+| --- | --- |
+| `DocumentStore.TrashDocumentSubtree(ctx, id)` | 事务内按 caller readScope+access 递归选中 live 文档及 `custom/folder` 子文档（CTE，可见性与 `is_deleted IS NOT TRUE`），统一 stamp `is_deleted=true/deleted_at`，写 document root（`meta{kind,private,childCount}`）与子文档 child registry；已 trashed 在 caller scope 幂等 re-register；跨 user/workspace/private/agentShare/trashed parent 隔离 |
+| `DocumentStore.RestoreTrashedDocument(ctx, id)` | 校验 root 在 scope 且 `is_deleted IS TRUE`；`parent_id` 指向 trashed 文档返回 `ErrTrashParentTrashed`；清除 root + `root_id` registered child 的软删双列并删除 registry root（children FK cascade） |
+| `DocumentStore.PurgeTrashedDocument(ctx, id, opts...)` | 校验 trashed root 后调用 `PurgeSubtree`（IncludeTrashed）清理子树文档、doc.file_id/文件夹 anchored files、chunks/镜像文档/async tasks/global_files/对象；随后删除对应 document/file registry 行（仍存在的源行不误删） |
+| `FileWriteStore.TrashFiles(ctx, ids)` | 事务内锁定 caller scope+access 的 live ordinary files，stamp 并登记 file root（`meta{kind,size,private}`）；缺失且无既有 registry root 返回 `ErrFileNotFound`；重复入 bin 幂等 |
+| `FileWriteStore.RestoreTrashedFile(ctx, id)` | 校验 trashed file 在 scope/access；`parent_id` trashed 返回 `ErrTrashParentTrashed`；清软删双列并删 registry root |
+| `FileWriteStore.PurgeTrashedFile(ctx, id, opts...)` | 校验 trashed 后调用 `HardDeleteFiles(IncludeTrashed)` 复用 chunks/mirror documents/async tasks/global_files 与 ObjectDeleter 级联；再清理 file registry root |
+| `KnowledgeBaseStore.TrashKnowledgeBases(ctx, ids)` / `RestoreTrashedKnowledgeBase` / `PurgeTrashedKnowledgeBase` | 事务内 stamp/登记 KB root（`meta.private`）；恢复清双列 + root；purge 复用 `KnowledgeBaseStore.Purge`（exclusive files + 对象 + 文档解绑）并清理 KB/file orphan registry |
+
+私有快照：knowledge trash 写 `meta.private`（直接按 own `visibility IN (private,owner)`；
+document 额外检查 `knowledge_base_id` 指向的 KB visibility）；缺失父/对象在统一
+`trashPrivateRootSQL` 中 fail-closed。错误：`ErrKnowledgeBaseNotFound`、
+`ErrTrashParentTrashed`、`ErrTrashScopeConflict`；`ObjectCleanupError` 仍由既有对象清理
+路径返回，统一 service 映射为 `blocked` 并保持源行/registry 可重试。
+
+真实 PG 验证由 `../api/README.md` §18 与 `internal/domain/conversation/api/
+unified_trash_pg_test.go` 覆盖（document subtree/KB exclusive file/file chunk+
+mirror+global+object 清理、失败回滚重试、跨 scope），并回归既有 `cleanup_cascade_test.go`
+与 `cleanup_closure_pg_test.go`。
+

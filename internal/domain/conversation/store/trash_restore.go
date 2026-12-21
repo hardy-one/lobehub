@@ -16,6 +16,7 @@ func loadTrashRootsForUpdateTx(
 	op string,
 	userID string,
 	workspaceID string,
+	role string,
 	ids []string,
 ) ([]*TrashItemRecord, error) {
 	if len(ids) == 0 {
@@ -27,7 +28,7 @@ func loadTrashRootsForUpdateTx(
 		addUUIDInClause(b, "trash_items.id", ids),
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + b.add(types) + "::text[])",
-		trashItemScopeSQL(b, userID, workspaceID),
+		trashManageScopeSQL(b, userID, workspaceID, role),
 	}
 	rows, err := tx.QueryContext(ctx, fmt.Sprintf(`
 		SELECT %s FROM trash_items
@@ -492,7 +493,9 @@ func (s *TrashStore) Restore(ctx context.Context, itemIDs []string) ([]*TrashIte
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	roots, err := loadTrashRootsForUpdateTx(ctx, tx, op, s.userID, s.workspaceID, normalized)
+	roots, err := loadTrashRootsForUpdateTx(
+		ctx, tx, op, s.userID, s.workspaceID, s.workspaceRole, normalized,
+	)
 	if err != nil {
 		return nil, err
 	}

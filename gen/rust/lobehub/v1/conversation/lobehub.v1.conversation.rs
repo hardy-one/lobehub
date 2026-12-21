@@ -2133,6 +2133,18 @@ pub struct ListDocumentTopicsResponse {
     #[prost(string, repeated, tag="1")]
     pub topic_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// TrashFailure reports one root that could not be restored or purged in a
+/// partially successful batch. `code` is one of: notFound, permissionDenied,
+/// parentTrashed, blocked, invalidInput, internal.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TrashFailure {
+    #[prost(string, tag="1")]
+    pub item_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub code: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub message: ::prost::alloc::string::String,
+}
 /// TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TrashItem {
@@ -2173,7 +2185,7 @@ pub struct TrashCursor {
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListTrashItemsRequest {
-    /// Empty selects every conversation resource type.
+    /// Empty selects every supported resource type.
     #[prost(enumeration="TrashResourceType", repeated, tag="1")]
     pub resource_types: ::prost::alloc::vec::Vec<i32>,
     #[prost(message, optional, tag="2")]
@@ -2181,6 +2193,8 @@ pub struct ListTrashItemsRequest {
     /// Absent/0 defaults to 20; handler clamps present values to 1..200.
     #[prost(int32, optional, tag="3")]
     pub limit: ::core::option::Option<i32>,
+    #[prost(enumeration="TrashVisibility", optional, tag="4")]
+    pub visibility: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListTrashItemsResponse {
@@ -2195,11 +2209,13 @@ pub struct ListTrashItemsResponse {
 pub struct CountTrashByTypeRequest {
     #[prost(enumeration="TrashResourceType", repeated, tag="1")]
     pub resource_types: ::prost::alloc::vec::Vec<i32>,
+    #[prost(enumeration="TrashVisibility", optional, tag="2")]
+    pub visibility: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CountTrashByTypeResponse {
     /// Keyed by canonical resource type literal (topic, message, thread,
-    /// topicComment, topicDocument).
+    /// topicComment, topicDocument, agent, document, file, knowledgeBase).
     #[prost(map="string, int64", tag="1")]
     pub counts: ::std::collections::HashMap<::prost::alloc::string::String, i64>,
     #[prost(int64, tag="2")]
@@ -2214,18 +2230,24 @@ pub struct RestoreTrashItemsRequest {
 pub struct RestoreTrashItemsResponse {
     #[prost(message, repeated, tag="1")]
     pub items: ::prost::alloc::vec::Vec<TrashItem>,
+    /// Roots that failed in a partially successful batch; they stay listed.
+    #[prost(message, repeated, tag="2")]
+    pub failures: ::prost::alloc::vec::Vec<TrashFailure>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PurgeTrashItemsRequest {
     #[prost(string, repeated, tag="1")]
     pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PurgeTrashItemsResponse {
     #[prost(string, repeated, tag="1")]
     pub removed_item_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag="2")]
     pub removed_resource_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Roots that failed in a partially successful batch; they stay listed.
+    #[prost(message, repeated, tag="3")]
+    pub failures: ::prost::alloc::vec::Vec<TrashFailure>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EmptyTrashRequest {
@@ -2236,8 +2258,10 @@ pub struct EmptyTrashRequest {
     /// Absent/0 defaults to 200; handler clamps present values to 1..1000.
     #[prost(int32, optional, tag="3")]
     pub limit: ::core::option::Option<i32>,
+    #[prost(enumeration="TrashVisibility", optional, tag="4")]
+    pub visibility: ::core::option::Option<i32>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct EmptyTrashResponse {
     #[prost(string, repeated, tag="1")]
     pub removed_item_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
@@ -2245,6 +2269,8 @@ pub struct EmptyTrashResponse {
     pub purged_count: i64,
     #[prost(bool, tag="3")]
     pub has_more: bool,
+    #[prost(message, repeated, tag="4")]
+    pub failures: ::prost::alloc::vec::Vec<TrashFailure>,
 }
 /// TrashResource identifies one resource to move into the recycle bin. For
 /// TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT, resource_id is "<topic_id>:<document_id>".
@@ -2264,6 +2290,8 @@ pub struct TrashResourcesRequest {
 pub struct TrashResourcesResponse {
     #[prost(message, repeated, tag="1")]
     pub items: ::prost::alloc::vec::Vec<TrashItem>,
+    #[prost(message, repeated, tag="2")]
+    pub failures: ::prost::alloc::vec::Vec<TrashFailure>,
 }
 /// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -2603,9 +2631,42 @@ impl TopicCommentDeleteMode {
         }
     }
 }
-/// TrashResourceType enumerates the conversation resource kinds supported by
-/// TrashService. Agent / knowledge kinds live in their own domains and are not
-/// listed by this service yet.
+/// TrashVisibility selects one side of a workspace recycle bin. Ignored in
+/// personal scope. UNSPECIFIED restricts the list to the caller's own
+/// deletions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TrashVisibility {
+    Unspecified = 0,
+    Public = 1,
+    Private = 2,
+}
+impl TrashVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TRASH_VISIBILITY_UNSPECIFIED",
+            Self::Public => "TRASH_VISIBILITY_PUBLIC",
+            Self::Private => "TRASH_VISIBILITY_PRIVATE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TRASH_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "TRASH_VISIBILITY_PUBLIC" => Some(Self::Public),
+            "TRASH_VISIBILITY_PRIVATE" => Some(Self::Private),
+            _ => None,
+        }
+    }
+}
+/// TrashResourceType enumerates the resource kinds supported by the unified
+/// TrashService. conversation kinds are handled in this context; agent,
+/// document, file and knowledgeBase roots are delegated to their bounded
+/// contexts through injected ports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum TrashResourceType {
@@ -2615,6 +2676,10 @@ pub enum TrashResourceType {
     Thread = 3,
     TopicComment = 4,
     TopicDocument = 5,
+    Agent = 6,
+    Document = 7,
+    File = 8,
+    KnowledgeBase = 9,
 }
 impl TrashResourceType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -2629,6 +2694,10 @@ impl TrashResourceType {
             Self::Thread => "TRASH_RESOURCE_TYPE_THREAD",
             Self::TopicComment => "TRASH_RESOURCE_TYPE_TOPIC_COMMENT",
             Self::TopicDocument => "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT",
+            Self::Agent => "TRASH_RESOURCE_TYPE_AGENT",
+            Self::Document => "TRASH_RESOURCE_TYPE_DOCUMENT",
+            Self::File => "TRASH_RESOURCE_TYPE_FILE",
+            Self::KnowledgeBase => "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -2640,6 +2709,10 @@ impl TrashResourceType {
             "TRASH_RESOURCE_TYPE_THREAD" => Some(Self::Thread),
             "TRASH_RESOURCE_TYPE_TOPIC_COMMENT" => Some(Self::TopicComment),
             "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT" => Some(Self::TopicDocument),
+            "TRASH_RESOURCE_TYPE_AGENT" => Some(Self::Agent),
+            "TRASH_RESOURCE_TYPE_DOCUMENT" => Some(Self::Document),
+            "TRASH_RESOURCE_TYPE_FILE" => Some(Self::File),
+            "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE" => Some(Self::KnowledgeBase),
             _ => None,
         }
     }

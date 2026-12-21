@@ -143,7 +143,9 @@ func (s *TrashStore) Purge(ctx context.Context, itemIDs []string) (TrashPurgeRes
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	roots, err := loadTrashRootsForUpdateTx(ctx, tx, op, s.userID, s.workspaceID, normalized)
+	roots, err := loadTrashRootsForUpdateTx(
+		ctx, tx, op, s.userID, s.workspaceID, s.workspaceRole, normalized,
+	)
 	if err != nil {
 		return TrashPurgeResult{}, err
 	}
@@ -172,6 +174,15 @@ func (s *TrashStore) Empty(ctx context.Context, params EmptyTrashParams) (EmptyT
 	if err != nil {
 		return EmptyTrashResult{}, err
 	}
+	visibility, err := normalizeTrashVisibility(params.Visibility)
+	if err != nil {
+		return EmptyTrashResult{}, err
+	}
+	if s.workspaceID != "" && visibility == core.TrashVisibilityPublic && !s.isWorkspaceManager() {
+		return EmptyTrashResult{}, permissionDeniedError(
+			op, "only a workspace owner or admin can empty the public trash",
+		)
+	}
 	limit := params.Limit
 	if limit == 0 {
 		limit = DefaultEmptyTrashLimit
@@ -189,7 +200,7 @@ func (s *TrashStore) Empty(ctx context.Context, params EmptyTrashParams) (EmptyT
 	conditions := []string{
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + b.add(types) + "::text[])",
-		trashItemScopeSQL(b, s.userID, s.workspaceID),
+		trashVisibilityScopeSQL(b, s.userID, s.workspaceID, visibility),
 	}
 	if params.ExpiredOnly {
 		conditions = append(conditions, "trash_items.expires_at <= "+b.add(s.now()))

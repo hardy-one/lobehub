@@ -384,9 +384,40 @@ proto3.util.setEnumType(TopicCommentDeleteMode, "lobehub.v1.conversation.TopicCo
 ]);
 
 /**
- * TrashResourceType enumerates the conversation resource kinds supported by
- * TrashService. Agent / knowledge kinds live in their own domains and are not
- * listed by this service yet.
+ * TrashVisibility selects one side of a workspace recycle bin. Ignored in
+ * personal scope. UNSPECIFIED restricts the list to the caller's own
+ * deletions.
+ *
+ * @generated from enum lobehub.v1.conversation.TrashVisibility
+ */
+export enum TrashVisibility {
+  /**
+   * @generated from enum value: TRASH_VISIBILITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TRASH_VISIBILITY_PUBLIC = 1;
+   */
+  PUBLIC = 1,
+
+  /**
+   * @generated from enum value: TRASH_VISIBILITY_PRIVATE = 2;
+   */
+  PRIVATE = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(TrashVisibility)
+proto3.util.setEnumType(TrashVisibility, "lobehub.v1.conversation.TrashVisibility", [
+  { no: 0, name: "TRASH_VISIBILITY_UNSPECIFIED" },
+  { no: 1, name: "TRASH_VISIBILITY_PUBLIC" },
+  { no: 2, name: "TRASH_VISIBILITY_PRIVATE" },
+]);
+
+/**
+ * TrashResourceType enumerates the resource kinds supported by the unified
+ * TrashService. conversation kinds are handled in this context; agent,
+ * document, file and knowledgeBase roots are delegated to their bounded
+ * contexts through injected ports.
  *
  * @generated from enum lobehub.v1.conversation.TrashResourceType
  */
@@ -420,6 +451,26 @@ export enum TrashResourceType {
    * @generated from enum value: TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT = 5;
    */
   TOPIC_DOCUMENT = 5,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_AGENT = 6;
+   */
+  AGENT = 6,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_DOCUMENT = 7;
+   */
+  DOCUMENT = 7,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_FILE = 8;
+   */
+  FILE = 8,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE = 9;
+   */
+  KNOWLEDGE_BASE = 9,
 }
 // Retrieve enum metadata with: proto3.getEnumType(TrashResourceType)
 proto3.util.setEnumType(TrashResourceType, "lobehub.v1.conversation.TrashResourceType", [
@@ -429,6 +480,10 @@ proto3.util.setEnumType(TrashResourceType, "lobehub.v1.conversation.TrashResourc
   { no: 3, name: "TRASH_RESOURCE_TYPE_THREAD" },
   { no: 4, name: "TRASH_RESOURCE_TYPE_TOPIC_COMMENT" },
   { no: 5, name: "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT" },
+  { no: 6, name: "TRASH_RESOURCE_TYPE_AGENT" },
+  { no: 7, name: "TRASH_RESOURCE_TYPE_DOCUMENT" },
+  { no: 8, name: "TRASH_RESOURCE_TYPE_FILE" },
+  { no: 9, name: "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE" },
 ]);
 
 /**
@@ -11591,6 +11646,59 @@ export class ListDocumentTopicsResponse extends Message$1<ListDocumentTopicsResp
 }
 
 /**
+ * TrashFailure reports one root that could not be restored or purged in a
+ * partially successful batch. `code` is one of: notFound, permissionDenied,
+ * parentTrashed, blocked, invalidInput, internal.
+ *
+ * @generated from message lobehub.v1.conversation.TrashFailure
+ */
+export class TrashFailure extends Message$1<TrashFailure> {
+  /**
+   * @generated from field: string item_id = 1;
+   */
+  itemId = "";
+
+  /**
+   * @generated from field: string code = 2;
+   */
+  code = "";
+
+  /**
+   * @generated from field: string message = 3;
+   */
+  message = "";
+
+  constructor(data?: PartialMessage<TrashFailure>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashFailure";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "item_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "code", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashFailure {
+    return new TrashFailure().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashFailure {
+    return new TrashFailure().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashFailure {
+    return new TrashFailure().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashFailure | PlainMessage<TrashFailure> | undefined, b: TrashFailure | PlainMessage<TrashFailure> | undefined): boolean {
+    return proto3.util.equals(TrashFailure, a, b);
+  }
+}
+
+/**
  * TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
  *
  * @generated from message lobehub.v1.conversation.TrashItem
@@ -11751,7 +11859,7 @@ export class TrashCursor extends Message$1<TrashCursor> {
  */
 export class ListTrashItemsRequest extends Message$1<ListTrashItemsRequest> {
   /**
-   * Empty selects every conversation resource type.
+   * Empty selects every supported resource type.
    *
    * @generated from field: repeated lobehub.v1.conversation.TrashResourceType resource_types = 1;
    */
@@ -11769,6 +11877,11 @@ export class ListTrashItemsRequest extends Message$1<ListTrashItemsRequest> {
    */
   limit?: number;
 
+  /**
+   * @generated from field: optional lobehub.v1.conversation.TrashVisibility visibility = 4;
+   */
+  visibility?: TrashVisibility;
+
   constructor(data?: PartialMessage<ListTrashItemsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -11780,6 +11893,7 @@ export class ListTrashItemsRequest extends Message$1<ListTrashItemsRequest> {
     { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
     { no: 2, name: "before", kind: "message", T: TrashCursor, opt: true },
     { no: 3, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 4, name: "visibility", kind: "enum", T: proto3.getEnumType(TrashVisibility), opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTrashItemsRequest {
@@ -11857,6 +11971,11 @@ export class CountTrashByTypeRequest extends Message$1<CountTrashByTypeRequest> 
    */
   resourceTypes: TrashResourceType[] = [];
 
+  /**
+   * @generated from field: optional lobehub.v1.conversation.TrashVisibility visibility = 2;
+   */
+  visibility?: TrashVisibility;
+
   constructor(data?: PartialMessage<CountTrashByTypeRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -11866,6 +11985,7 @@ export class CountTrashByTypeRequest extends Message$1<CountTrashByTypeRequest> 
   static readonly typeName = "lobehub.v1.conversation.CountTrashByTypeRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
+    { no: 2, name: "visibility", kind: "enum", T: proto3.getEnumType(TrashVisibility), opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CountTrashByTypeRequest {
@@ -11891,7 +12011,7 @@ export class CountTrashByTypeRequest extends Message$1<CountTrashByTypeRequest> 
 export class CountTrashByTypeResponse extends Message$1<CountTrashByTypeResponse> {
   /**
    * Keyed by canonical resource type literal (topic, message, thread,
-   * topicComment, topicDocument).
+   * topicComment, topicDocument, agent, document, file, knowledgeBase).
    *
    * @generated from field: map<string, int64> counts = 1;
    */
@@ -11977,6 +12097,13 @@ export class RestoreTrashItemsResponse extends Message$1<RestoreTrashItemsRespon
    */
   items: TrashItem[] = [];
 
+  /**
+   * Roots that failed in a partially successful batch; they stay listed.
+   *
+   * @generated from field: repeated lobehub.v1.conversation.TrashFailure failures = 2;
+   */
+  failures: TrashFailure[] = [];
+
   constructor(data?: PartialMessage<RestoreTrashItemsResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -11986,6 +12113,7 @@ export class RestoreTrashItemsResponse extends Message$1<RestoreTrashItemsRespon
   static readonly typeName = "lobehub.v1.conversation.RestoreTrashItemsResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "items", kind: "message", T: TrashItem, repeated: true },
+    { no: 2, name: "failures", kind: "message", T: TrashFailure, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestoreTrashItemsResponse {
@@ -12056,6 +12184,13 @@ export class PurgeTrashItemsResponse extends Message$1<PurgeTrashItemsResponse> 
    */
   removedResourceIds: string[] = [];
 
+  /**
+   * Roots that failed in a partially successful batch; they stay listed.
+   *
+   * @generated from field: repeated lobehub.v1.conversation.TrashFailure failures = 3;
+   */
+  failures: TrashFailure[] = [];
+
   constructor(data?: PartialMessage<PurgeTrashItemsResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -12066,6 +12201,7 @@ export class PurgeTrashItemsResponse extends Message$1<PurgeTrashItemsResponse> 
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "removed_item_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
     { no: 2, name: "removed_resource_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "failures", kind: "message", T: TrashFailure, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PurgeTrashItemsResponse {
@@ -12106,6 +12242,11 @@ export class EmptyTrashRequest extends Message$1<EmptyTrashRequest> {
    */
   limit?: number;
 
+  /**
+   * @generated from field: optional lobehub.v1.conversation.TrashVisibility visibility = 4;
+   */
+  visibility?: TrashVisibility;
+
   constructor(data?: PartialMessage<EmptyTrashRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -12117,6 +12258,7 @@ export class EmptyTrashRequest extends Message$1<EmptyTrashRequest> {
     { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
     { no: 2, name: "expired_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 3, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 4, name: "visibility", kind: "enum", T: proto3.getEnumType(TrashVisibility), opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmptyTrashRequest {
@@ -12155,6 +12297,11 @@ export class EmptyTrashResponse extends Message$1<EmptyTrashResponse> {
    */
   hasMore = false;
 
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashFailure failures = 4;
+   */
+  failures: TrashFailure[] = [];
+
   constructor(data?: PartialMessage<EmptyTrashResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -12166,6 +12313,7 @@ export class EmptyTrashResponse extends Message$1<EmptyTrashResponse> {
     { no: 1, name: "removed_item_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
     { no: 2, name: "purged_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
     { no: 3, name: "has_more", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "failures", kind: "message", T: TrashFailure, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmptyTrashResponse {
@@ -12277,6 +12425,11 @@ export class TrashResourcesResponse extends Message$1<TrashResourcesResponse> {
    */
   items: TrashItem[] = [];
 
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashFailure failures = 2;
+   */
+  failures: TrashFailure[] = [];
+
   constructor(data?: PartialMessage<TrashResourcesResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -12286,6 +12439,7 @@ export class TrashResourcesResponse extends Message$1<TrashResourcesResponse> {
   static readonly typeName = "lobehub.v1.conversation.TrashResourcesResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "items", kind: "message", T: TrashItem, repeated: true },
+    { no: 2, name: "failures", kind: "message", T: TrashFailure, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashResourcesResponse {

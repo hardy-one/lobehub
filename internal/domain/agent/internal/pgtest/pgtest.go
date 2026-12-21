@@ -32,6 +32,10 @@ var (
 	// DB is the migrated temporary database shared by tests in the package
 	// whose TestMain called Run.
 	DB *sql.DB
+	// TestDSN is the DSN of the migrated temporary database. It is available
+	// to tests that need a pgxpool connection to the same database (River,
+	// runtime executor).
+	TestDSN string
 )
 
 // Run creates a temporary database named <prefix><pid>_<token>_main, applies
@@ -119,6 +123,7 @@ func Run(m *testing.M, prefix, label string) (exitCode int) {
 		fmt.Fprintf(os.Stderr, "[%s test] build test DSN: %v\n", label, err)
 		return 1
 	}
+	TestDSN = testDSN
 
 	DB, err = sql.Open("pgx", testDSN)
 	if err != nil {

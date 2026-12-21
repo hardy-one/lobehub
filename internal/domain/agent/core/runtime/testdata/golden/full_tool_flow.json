@@ -1,0 +1,489 @@
+{
+  "name": "multi-step tool flow: call_llm -\u003e call_tools_batch -\u003e call_llm -\u003e finish",
+  "initialState": {
+    "operationId": "op_tool_flow",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "hello"
+      }
+    ],
+    "usage": {},
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:05Z",
+        "llm": {
+          "assistantMessageId": "assistant_1",
+          "parentMessageId": "user_1",
+          "content": "calling tools",
+          "toolCalls": [
+            {
+              "id": "c1",
+              "identifier": "tool",
+              "apiName": "first",
+              "arguments": "{}"
+            },
+            {
+              "id": "c2",
+              "identifier": "tool",
+              "apiName": "second",
+              "arguments": "{\"n\":2}"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 100,
+            "completionTokens": 20,
+            "totalTokens": 120,
+            "costMicroUsd": 10
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_tool_flow",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_async_tool",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "calling tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "first",
+                  "arguments": "{}"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "second",
+                  "arguments": "{\"n\":2}"
+                }
+              ],
+              "parentId": "user_1"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 100,
+            "completionTokens": 20,
+            "totalTokens": 120,
+            "costMicroUsd": 10
+          },
+          "pendingTools": [
+            {
+              "id": "c1",
+              "identifier": "tool",
+              "apiName": "first",
+              "arguments": "{}"
+            },
+            {
+              "id": "c2",
+              "identifier": "tool",
+              "apiName": "second",
+              "arguments": "{\"n\":2}"
+            }
+          ],
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "call_tools_batch",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "toolsCalling": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "first",
+                  "arguments": "{}"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "second",
+                  "arguments": "{\"n\":2}"
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_tool_flow",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_tool_flow",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "assistantMessageId": "assistant_1",
+            "content": "calling tools",
+            "toolCallIds": [
+              "c1",
+              "c2"
+            ],
+            "usage": {
+              "llmCalls": 1,
+              "promptTokens": 100,
+              "completionTokens": 20,
+              "totalTokens": 120,
+              "costMicroUsd": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "tools_batch_result",
+        "now": "2026-01-02T03:04:06Z",
+        "tools": {
+          "parentMessageId": "assistant_1",
+          "results": [
+            {
+              "toolCallId": "c1",
+              "content": "first result",
+              "success": true,
+              "usage": {
+                "costMicroUsd": 5
+              }
+            },
+            {
+              "toolCallId": "c2",
+              "content": "second result",
+              "success": true,
+              "usage": {
+                "costMicroUsd": 5
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_tool_flow",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 3,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "calling tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "first",
+                  "arguments": "{}"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "second",
+                  "arguments": "{\"n\":2}"
+                }
+              ],
+              "parentId": "user_1"
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "first result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "tool:assistant_1:c2",
+              "role": "tool",
+              "content": "second result",
+              "toolCallId": "c2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 100,
+            "completionTokens": 20,
+            "totalTokens": 120,
+            "toolCalls": 2,
+            "costMicroUsd": 20
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:06Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "assistant_1",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "hello"
+                },
+                {
+                  "id": "assistant_1",
+                  "role": "assistant",
+                  "content": "calling tools",
+                  "toolCalls": [
+                    {
+                      "id": "c1",
+                      "identifier": "tool",
+                      "apiName": "first",
+                      "arguments": "{}"
+                    },
+                    {
+                      "id": "c2",
+                      "identifier": "tool",
+                      "apiName": "second",
+                      "arguments": "{\"n\":2}"
+                    }
+                  ],
+                  "parentId": "user_1"
+                },
+                {
+                  "id": "tool:assistant_1:c1",
+                  "role": "tool",
+                  "content": "first result",
+                  "toolCallId": "c1",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "success": true
+                  }
+                },
+                {
+                  "id": "tool:assistant_1:c2",
+                  "role": "tool",
+                  "content": "second result",
+                  "toolCallId": "c2",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "success": true
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_tool_flow",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "kind": "tools_batch_result"
+          },
+          {
+            "type": "tool_results",
+            "operationId": "op_tool_flow",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "parentMessageId": "assistant_1",
+            "results": [
+              {
+                "toolCallId": "c1",
+                "content": "first result",
+                "success": true,
+                "usage": {
+                  "costMicroUsd": 5
+                }
+              },
+              {
+                "toolCallId": "c2",
+                "content": "second result",
+                "success": true,
+                "usage": {
+                  "costMicroUsd": 5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:07Z",
+        "llm": {
+          "assistantMessageId": "assistant_2",
+          "parentMessageId": "assistant_1",
+          "content": "final answer",
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 40,
+            "completionTokens": 10,
+            "totalTokens": 50,
+            "costMicroUsd": 3
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_tool_flow",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "done",
+          "stepCount": 3,
+          "llmCalls": 2,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "calling tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "first",
+                  "arguments": "{}"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "second",
+                  "arguments": "{\"n\":2}"
+                }
+              ],
+              "parentId": "user_1"
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "first result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "tool:assistant_1:c2",
+              "role": "tool",
+              "content": "second result",
+              "toolCallId": "c2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "assistant_2",
+              "role": "assistant",
+              "content": "final answer",
+              "parentId": "assistant_1"
+            }
+          ],
+          "usage": {
+            "llmCalls": 2,
+            "promptTokens": 140,
+            "completionTokens": 30,
+            "totalTokens": 170,
+            "toolCalls": 2,
+            "costMicroUsd": 23
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:07Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "completed",
+              "reasonDetail": "LLM response completed without tool calls"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_tool_flow",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_tool_flow",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "assistantMessageId": "assistant_2",
+            "content": "final answer",
+            "usage": {
+              "llmCalls": 1,
+              "promptTokens": 40,
+              "completionTokens": 10,
+              "totalTokens": 50,
+              "costMicroUsd": 3
+            }
+          },
+          {
+            "type": "done",
+            "operationId": "op_tool_flow",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "reason": "completed",
+            "reasonDetail": "LLM response completed without tool calls"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "name": "full pipeline: system role, documents, memory, knowledge, history window, tools, and multimodal blobs",
+  "input": {
+    "systemRole": "You are Lobe, a concise coding assistant.",
+    "agentDocuments": [
+      {
+        "id": "doc_1",
+        "title": "Architecture",
+        "path": "docs/arch.md",
+        "content": "The native core is pure Go with zero I/O.",
+        "notes": [
+          "v1"
+        ]
+      }
+    ],
+    "memories": [
+      {
+        "id": "mem_1",
+        "kind": "preference",
+        "content": "Prefers short, direct answers."
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "kb_1",
+        "source": "handbook",
+        "content": "Use Go for native backend services.",
+        "score": 0.9
+      }
+    ],
+    "messages": [
+      {
+        "id": "m1",
+        "role": "user",
+        "content": "What is the plan?",
+        "contentParts": [
+          {
+            "type": "text",
+            "text": "What is the plan?"
+          },
+          {
+            "type": "image",
+            "blob": {
+              "fileId": "img_1"
+            }
+          }
+        ]
+      },
+      {
+        "id": "m2",
+        "role": "assistant",
+        "content": "Checking tasks.",
+        "toolCalls": [
+          {
+            "id": "call_1",
+            "identifier": "lobe-task",
+            "apiName": "list",
+            "arguments": "{}"
+          }
+        ]
+      },
+      {
+        "id": "m3",
+        "role": "tool",
+        "content": "no tasks",
+        "toolCallId": "call_1",
+        "parentId": "m2"
+      },
+      {
+        "id": "m4",
+        "role": "user",
+        "content": "Thanks, summarize"
+      }
+    ],
+    "toolManifests": [
+      {
+        "identifier": "lobe-task",
+        "apiName": "list",
+        "name": "List tasks",
+        "description": "List workspace tasks",
+        "parameters": {
+          "type": "object"
+        }
+      },
+      {
+        "identifier": "lobe-web",
+        "apiName": "search",
+        "name": "Web search",
+        "description": "Search the web",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    ],
+    "allowedToolNames": [
+      "lobe-task",
+      "lobe-web"
+    ],
+    "resolvedBlobs": {
+      "file:img_1": {
+        "key": "file:img_1",
+        "fileId": "img_1",
+        "url": "https://cdn.example/img_1.png",
+        "resolved": true
+      }
+    },
+    "compression": {
+      "maxWindowTokens": 20000
+    }
+  },
+  "expected": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Lobe, a concise coding assistant.\n\n\u003cagent_documents\u003e\n\u003cdocument id=\"doc_1\" title=\"Architecture\" path=\"docs/arch.md\"\u003e\nThe native core is pure Go with zero I/O.\nnotes:\n- v1\n\u003c/document\u003e\n\u003c/agent_documents\u003e\n\n\u003cuser_memory\u003e\n- [preference] Prefers short, direct answers.\n\u003c/user_memory\u003e\n\n\u003cknowledge_rag\u003e\n\u003cchunk id=\"kb_1\" source=\"handbook\" score=\"0.900\"\u003e\nUse Go for native backend services.\n\u003c/chunk\u003e\n\u003c/knowledge_rag\u003e\n\n\u003ctool_manifests\u003e\n- lobe-task____list (List tasks): List workspace tasks\n  parameters: {\"type\":\"object\"}\n- lobe-web____search (Web search): Search the web\n  parameters: {\"type\":\"object\"}\n\u003c/tool_manifests\u003e"
+      },
+      {
+        "id": "m1",
+        "role": "user",
+        "content": "What is the plan?",
+        "contentParts": [
+          {
+            "type": "text",
+            "text": "What is the plan?"
+          },
+          {
+            "type": "image",
+            "blob": {
+              "fileId": "img_1"
+            },
+            "resolvedUrl": "https://cdn.example/img_1.png"
+          }
+        ]
+      },
+      {
+        "id": "m2",
+        "role": "assistant",
+        "content": "Checking tasks.",
+        "toolCalls": [
+          {
+            "id": "call_1",
+            "identifier": "lobe-task",
+            "apiName": "list",
+            "arguments": "{}"
+          }
+        ]
+      },
+      {
+        "id": "m3",
+        "role": "tool",
+        "content": "no tasks",
+        "toolCallId": "call_1",
+        "parentId": "m2"
+      },
+      {
+        "id": "m4",
+        "role": "user",
+        "content": "Thanks, summarize"
+      }
+    ],
+    "tools": [
+      {
+        "identifier": "lobe-task",
+        "apiName": "list",
+        "name": "List tasks",
+        "description": "List workspace tasks",
+        "parameters": {
+          "type": "object"
+        }
+      },
+      {
+        "identifier": "lobe-web",
+        "apiName": "search",
+        "name": "Web search",
+        "description": "Search the web",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    ],
+    "resolvedBlobs": {
+      "file:img_1": {
+        "key": "file:img_1",
+        "fileId": "img_1",
+        "url": "https://cdn.example/img_1.png",
+        "resolved": true
+      }
+    },
+    "currentTokenCount": 221,
+    "adjustedTokenCount": 277,
+    "compression": {
+      "required": false,
+      "enabled": true,
+      "currentTokenCount": 213,
+      "adjustedTokenCount": 267,
+      "threshold": 10000,
+      "minCompressibleTokens": 5000,
+      "keepRecentTokens": 1500,
+      "compressibleTokens": 0,
+      "triggerReason": "below_threshold"
+    },
+    "trace": [
+      {
+        "name": "system_role",
+        "processed": true,
+        "tokensBefore": 105,
+        "tokensAfter": 120,
+        "injected": 1
+      },
+      {
+        "name": "agent_documents",
+        "processed": true,
+        "tokensBefore": 120,
+        "tokensAfter": 161,
+        "injected": 1
+      },
+      {
+        "name": "memory_recall",
+        "processed": true,
+        "tokensBefore": 161,
+        "tokensAfter": 180,
+        "injected": 1
+      },
+      {
+        "name": "knowledge_rag",
+        "processed": true,
+        "tokensBefore": 180,
+        "tokensAfter": 213,
+        "injected": 1
+      },
+      {
+        "name": "history_window",
+        "processed": true,
+        "tokensBefore": 213,
+        "tokensAfter": 213
+      },
+      {
+        "name": "compression_trigger",
+        "processed": true,
+        "tokensBefore": 213,
+        "tokensAfter": 213
+      },
+      {
+        "name": "tool_manifest_inject",
+        "processed": true,
+        "tokensBefore": 213,
+        "tokensAfter": 213,
+        "injected": 2
+      },
+      {
+        "name": "multimodal_blob_resolve",
+        "processed": true,
+        "tokensBefore": 213,
+        "tokensAfter": 221,
+        "injected": 1
+      }
+    ]
+  }
+}

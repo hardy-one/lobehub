@@ -1,0 +1,128 @@
+{
+  "name": "force finish strips tool manifests and injects the summary-only prompt",
+  "input": {
+    "systemRole": "You are Lobe.",
+    "messages": [
+      {
+        "id": "m1",
+        "role": "user",
+        "content": "Finish the task"
+      },
+      {
+        "id": "m2",
+        "role": "assistant",
+        "content": "Working on it."
+      }
+    ],
+    "toolManifests": [
+      {
+        "identifier": "lobe-task",
+        "apiName": "list",
+        "description": "List tasks",
+        "parameters": {
+          "type": "object"
+        }
+      },
+      {
+        "identifier": "lobe-web",
+        "apiName": "search",
+        "description": "Search the web",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    ],
+    "compression": {
+      "maxWindowTokens": 10000
+    },
+    "forceFinish": true,
+    "forceFinishReason": "step_limit",
+    "forceFinishPrompt": "Summarize now without tools."
+  },
+  "expected": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Lobe.\n\n\u003cforce_finish\u003e\nSummarize now without tools.\n\u003c/force_finish\u003e"
+      },
+      {
+        "id": "m1",
+        "role": "user",
+        "content": "Finish the task"
+      },
+      {
+        "id": "m2",
+        "role": "assistant",
+        "content": "Working on it."
+      }
+    ],
+    "currentTokenCount": 39,
+    "adjustedTokenCount": 49,
+    "compression": {
+      "required": false,
+      "enabled": true,
+      "currentTokenCount": 39,
+      "adjustedTokenCount": 49,
+      "threshold": 5000,
+      "minCompressibleTokens": 2500,
+      "keepRecentTokens": 750,
+      "compressibleTokens": 0,
+      "triggerReason": "below_threshold"
+    },
+    "trace": [
+      {
+        "name": "system_role",
+        "processed": true,
+        "tokensBefore": 31,
+        "tokensAfter": 39,
+        "injected": 1
+      },
+      {
+        "name": "agent_documents",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      },
+      {
+        "name": "memory_recall",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      },
+      {
+        "name": "knowledge_rag",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      },
+      {
+        "name": "history_window",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      },
+      {
+        "name": "compression_trigger",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      },
+      {
+        "name": "tool_manifest_inject",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39,
+        "injected": 1
+      },
+      {
+        "name": "multimodal_blob_resolve",
+        "processed": true,
+        "tokensBefore": 39,
+        "tokensAfter": 39
+      }
+    ],
+    "metadata": {
+      "toolsStrippedByForceFinish": true
+    }
+  }
+}

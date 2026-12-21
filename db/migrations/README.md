@@ -12,6 +12,7 @@ Go 侧运行器在 [`internal/platform/postgres/migrate`](../../internal/platfor
 | `00002_baseline.sql` | 2 | 由 N-0.4 交付的 `db/schema.sql` 清洗而来的完整 Schema（268 业务表） |
 | `00020_river.sql` | 20 | River 队列运行表（`river_job` 等 5 张表） |
 | `00021_workspace_audit_append_only.sql` | 21 | `workspace_audit_logs` 的 append-only 触发器；不改变冻结列，保留 workspace FK 级联 |
+| `00022_workflow_scheduler.sql` | 22 | workflow 调度持久化状态：`workflow_runs`、`workflow_dead_letters`、`workflow_cron_ticks`（River 仍为 `00020_river.sql`） |
 | `embed.go` | — | `//go:embed *.sql`，向运行器暴露 `migrations.FS` |
 
 基线来源：`db/schema.sql`（N-0.4，24,017 行，sha256
@@ -90,6 +91,21 @@ migrate.UpWithOptions(ctx, db, migrate.Options{...}) // 显式开关 + 结果回
 `goose_db_version` 位于 `public`（goose 默认表名），因此带记账表的库在 `public` 有 267 张表
 （266 业务表 + 1 记账表）；统计业务表时按表名排除它。
 
+## 00023_agent_runtime_execution.sql（version 23）
+
+L4A-3 AgentRuntime 执行器所需持久化表（3 张，public schema）：
+
+- `operation_leases`：`operation_id` 主键、`owner_id`、严格递增 `fencing_token`、
+  `expires_at`；PG 原子抢占/过期接管，持有者以 `(owner_id, fencing_token)` 做写入 fencing。
+- `operation_runtime_states`：`operation_id` 主键、`state jsonb`（完整 `AgentState`）、
+  `step_count`、`status`、`wait_kind`/`wait_token`/`timeout_at`（`waiting_human` /
+  `waiting_device` 挂起与超时收割）以及最近一次 lease owner/fencing token。
+  Redis `AgentStateManager` 作为热缓存镜像该状态。
+- `operation_messages`：`(operation_id, message_id)` 主键的 MessageStore 备份表。
+
+应用 00023 后 business table 数为 **277 public**（266 基线 + 5 River + 3 workflow + 3
+agent runtime）+ 2 hardy，goose 版本链 1/2/20/21/22/23。
+
 ## 测试
 
 真实 PostgreSQL 17 集成测试（本机 Docker 容器 `lobe-postgres`，`paradedb/paradedb:latest-pg17`；
@@ -114,14 +130,15 @@ make gen-check && make lint && make build
 
 覆盖内容：
 
-- `TestUpFreshDatabase`：空库 `Up` → 271 public 表（266 基线业务表 + 5 张 River 表）与
-  2 张 hardy 表、24 张回收站表 `is_deleted` 可空且无默认、`goose_db_version` 记录版本
-  1/2/20/21、扩展与 15 个 BM25 索引、workspace audit append-only 触发器存在；
-  再次 `Up` 无操作（关系 OID 与记录行不变）；`LegacyBridgeDisabled` 在已迁移库 no-op。
+- `TestUpFreshDatabase`：空库 `Up` → 274 public 表（266 基线业务表 + 5 张 River 表 +
+  3 张 workflow 调度表）与 2 张 hardy 表、24 张回收站表 `is_deleted` 可空且无默认、
+  `goose_db_version` 记录版本 1/2/20/21/22、扩展与 15 个 BM25 索引、
+  workspace audit append-only 触发器存在；再次 `Up` 无操作（关系 OID 与记录行不变）；
+  `LegacyBridgeDisabled` 在已迁移库 no-op。
 - `TestUpLegacyDrizzleBridge`：用 `scripts/native-db/drizzle_chain_sql.py` 在另一空库重放
   N-0.4 的 upstream + fork Drizzle 链（写入 `drizzle.*` 记录表）→ 桥接 → 断言
-  `LegacyBridge=true`、`Stamped=[1,2]`、`Applied=[20,21]`、1,767 个既有关系 OID 完全不变
-  （没有 DDL/对象重建）、271 public 表 + 2 hardy 表、goose 版本 1/2/20/21、Drizzle 记录
+  `LegacyBridge=true`、`Stamped=[1,2]`、`Applied=[20,21,22]`、1,767 个既有关系 OID 完全不变
+  （没有 DDL/对象重建）、274 public 表 + 2 hardy 表、goose 版本 1/2/20/21/22、Drizzle 记录
   保持 250/3；随后 `Up` 幂等。
 - `TestLegacyDrizzleBridgeRejectsIncompleteHistory`：8 个拒绝场景（缺 fork 表、缺 upstream 表、
   两表为空、upstream 少 1 条、fork 少 1 条、hash 为空、upstream 链尾 hash 不符、fork 链尾

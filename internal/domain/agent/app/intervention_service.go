@@ -13,6 +13,7 @@ type InterventionService struct {
 	db      *sql.DB
 	members *store.MembershipStore
 	now     func() time.Time
+	cfg     resourceServiceConfig
 }
 
 // NewInterventionService creates the intervention application service.
@@ -25,6 +26,7 @@ func NewInterventionService(
 		db:      db,
 		members: store.NewMembershipStore(db),
 		now:     cfg.clock,
+		cfg:     cfg,
 	}
 }
 
@@ -120,6 +122,21 @@ func (s *InterventionService) ResolveBatch(
 	if err != nil {
 		return nil, nil, false, mapStoreError("resolve intervention batch", err)
 	}
+	if s.cfg.interventionResolvedHook != nil && resolution != nil {
+		event := InterventionResolutionEvent{
+			OperationID: input.OperationID,
+			BatchID:     input.BatchID,
+			Source:      resolution.Source,
+			ActorID:     normalized.UserID,
+			Action:      input.Action,
+			Items:       items,
+			Resolution:  resolution,
+			Idempotent:  idempotent,
+		}
+		if hookErr := s.cfg.interventionResolvedHook(ctx, event); hookErr != nil {
+			return nil, nil, false, mapStoreError("intervention resolved hook", hookErr)
+		}
+	}
 	return items, resolution, idempotent, nil
 }
 
@@ -137,6 +154,19 @@ func (s *InterventionService) Cancel(
 	rec, idempotent, err := s.interventionStore(normalized).Cancel(ctx, id, expectedVersion)
 	if err != nil {
 		return nil, false, mapStoreError("cancel intervention", err)
+	}
+	if s.cfg.interventionCancelledHook != nil && rec != nil {
+		event := InterventionResolutionEvent{
+			OperationID: rec.OperationID,
+			BatchID:     rec.BatchID,
+			Source:      rec.Source,
+			ActorID:     normalized.UserID,
+			Items:       []*store.AgentInterventionRecord{rec},
+			Idempotent:  idempotent,
+		}
+		if hookErr := s.cfg.interventionCancelledHook(ctx, event); hookErr != nil {
+			return nil, false, mapStoreError("intervention cancelled hook", hookErr)
+		}
 	}
 	return rec, idempotent, nil
 }

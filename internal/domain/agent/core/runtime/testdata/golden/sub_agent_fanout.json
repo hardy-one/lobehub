@@ -1,0 +1,458 @@
+{
+  "name": "sub-agent fan-out dispatches exec_sub_agents and summarizes the batch",
+  "initialState": {
+    "operationId": "op_subagents",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "delegate two tasks"
+      }
+    ],
+    "usage": {},
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:05Z",
+        "llm": {
+          "assistantMessageId": "assistant_1",
+          "content": "spawning helpers",
+          "subAgentTasks": [
+            {
+              "id": "t1",
+              "targetAgentId": "helper_a",
+              "description": "first",
+              "instruction": "do alpha"
+            },
+            {
+              "id": "t2",
+              "targetAgentId": "helper_b",
+              "description": "second",
+              "instruction": "do beta"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_subagents",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_async_tool",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "delegate two tasks"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "spawning helpers"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          },
+          "pendingSubAgents": [
+            {
+              "id": "t1",
+              "targetAgentId": "helper_a",
+              "description": "first",
+              "instruction": "do alpha"
+            },
+            {
+              "id": "t2",
+              "targetAgentId": "helper_b",
+              "description": "second",
+              "instruction": "do beta"
+            }
+          ],
+          "pendingSubAgentBatchTotal": 2,
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "exec_sub_agents",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "tasks": [
+                {
+                  "id": "t1",
+                  "targetAgentId": "helper_a",
+                  "description": "first",
+                  "instruction": "do alpha"
+                },
+                {
+                  "id": "t2",
+                  "targetAgentId": "helper_b",
+                  "description": "second",
+                  "instruction": "do beta"
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_subagents",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_subagents",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "assistantMessageId": "assistant_1",
+            "content": "spawning helpers",
+            "subAgentTaskCount": 2,
+            "usage": {
+              "llmCalls": 1
+            }
+          },
+          {
+            "type": "sub_agents_dispatched",
+            "operationId": "op_subagents",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "parentMessageId": "assistant_1",
+            "taskIds": [
+              "t1",
+              "t2"
+            ],
+            "tasks": [
+              {
+                "id": "t1",
+                "targetAgentId": "helper_a",
+                "description": "first",
+                "instruction": "do alpha"
+              },
+              {
+                "id": "t2",
+                "targetAgentId": "helper_b",
+                "description": "second",
+                "instruction": "do beta"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "sub_agent_result",
+        "now": "2026-01-02T03:04:06Z",
+        "subAgents": {
+          "parentMessageId": "assistant_1",
+          "results": [
+            {
+              "taskId": "t1",
+              "threadId": "thread_a",
+              "status": "completed",
+              "result": "alpha done",
+              "usage": {
+                "llmCalls": 2,
+                "subAgentCalls": 1
+              }
+            },
+            {
+              "taskId": "t2",
+              "threadId": "thread_b",
+              "status": "failed",
+              "error": "beta failed",
+              "usage": {
+                "llmCalls": 1,
+                "subAgentCalls": 1
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_subagents",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 3,
+          "llmCalls": 4,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "delegate two tasks"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "spawning helpers"
+            },
+            {
+              "id": "tool:assistant_1:subagent:t1",
+              "role": "tool",
+              "content": "alpha done",
+              "toolCallId": "subagent:t1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "status": "completed",
+                "success": true,
+                "threadId": "thread_a"
+              }
+            },
+            {
+              "id": "tool:assistant_1:subagent:t2",
+              "role": "tool",
+              "content": "beta failed",
+              "toolCallId": "subagent:t2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "error": "beta failed",
+                "status": "failed",
+                "success": false,
+                "threadId": "thread_b"
+              }
+            },
+            {
+              "id": "user:subagents_summary:op_subagents:3",
+              "role": "user",
+              "content": "All tasks above have been completed. Please summarize the results or continue with your response following user query language."
+            }
+          ],
+          "usage": {
+            "llmCalls": 4,
+            "subAgentCalls": 2
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:06Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "user:subagents_summary:op_subagents:3",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "delegate two tasks"
+                },
+                {
+                  "id": "assistant_1",
+                  "role": "assistant",
+                  "content": "spawning helpers"
+                },
+                {
+                  "id": "tool:assistant_1:subagent:t1",
+                  "role": "tool",
+                  "content": "alpha done",
+                  "toolCallId": "subagent:t1",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "status": "completed",
+                    "success": true,
+                    "threadId": "thread_a"
+                  }
+                },
+                {
+                  "id": "tool:assistant_1:subagent:t2",
+                  "role": "tool",
+                  "content": "beta failed",
+                  "toolCallId": "subagent:t2",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "error": "beta failed",
+                    "status": "failed",
+                    "success": false,
+                    "threadId": "thread_b"
+                  }
+                },
+                {
+                  "id": "user:subagents_summary:op_subagents:3",
+                  "role": "user",
+                  "content": "All tasks above have been completed. Please summarize the results or continue with your response following user query language."
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_subagents",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "kind": "sub_agent_result"
+          },
+          {
+            "type": "sub_agents_completed",
+            "operationId": "op_subagents",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "results": [
+              {
+                "taskId": "t1",
+                "threadId": "thread_a",
+                "status": "completed",
+                "result": "alpha done",
+                "usage": {
+                  "llmCalls": 2,
+                  "subAgentCalls": 1
+                }
+              },
+              {
+                "taskId": "t2",
+                "threadId": "thread_b",
+                "status": "failed",
+                "error": "beta failed",
+                "usage": {
+                  "llmCalls": 1,
+                  "subAgentCalls": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:07Z",
+        "llm": {
+          "assistantMessageId": "assistant_2",
+          "content": "one succeeded, one failed",
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_subagents",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "done",
+          "stepCount": 3,
+          "llmCalls": 5,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "delegate two tasks"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "spawning helpers"
+            },
+            {
+              "id": "tool:assistant_1:subagent:t1",
+              "role": "tool",
+              "content": "alpha done",
+              "toolCallId": "subagent:t1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "status": "completed",
+                "success": true,
+                "threadId": "thread_a"
+              }
+            },
+            {
+              "id": "tool:assistant_1:subagent:t2",
+              "role": "tool",
+              "content": "beta failed",
+              "toolCallId": "subagent:t2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "error": "beta failed",
+                "status": "failed",
+                "success": false,
+                "threadId": "thread_b"
+              }
+            },
+            {
+              "id": "user:subagents_summary:op_subagents:3",
+              "role": "user",
+              "content": "All tasks above have been completed. Please summarize the results or continue with your response following user query language."
+            },
+            {
+              "id": "assistant_2",
+              "role": "assistant",
+              "content": "one succeeded, one failed"
+            }
+          ],
+          "usage": {
+            "llmCalls": 5,
+            "subAgentCalls": 2
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:07Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "completed",
+              "reasonDetail": "LLM response completed without tool calls"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_subagents",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_subagents",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "assistantMessageId": "assistant_2",
+            "content": "one succeeded, one failed",
+            "usage": {
+              "llmCalls": 1
+            }
+          },
+          {
+            "type": "done",
+            "operationId": "op_subagents",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "reason": "completed",
+            "reasonDetail": "LLM response completed without tool calls"
+          }
+        ]
+      }
+    }
+  ]
+}

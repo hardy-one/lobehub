@@ -44,6 +44,9 @@ const (
 	EnvEnableOIDC = "ENABLE_OIDC"
 	// EnvJWKSKey is rejected explicitly until OIDC user/session stores land.
 	EnvJWKSKey = "JWKS_KEY"
+	// EnvInternalJWKS optionally carries the RS256 JWKS JSON used to verify
+	// hetero-operation internal Bearer tokens (HeteroOperationVerifier).
+	EnvInternalJWKS = "LOBE_INTERNAL_JWKS"
 
 	// DefaultAddr is used when no address, HOST, or PORT is configured.
 	DefaultAddr = ":3010"
@@ -104,6 +107,7 @@ type Config struct {
 	databaseURL             string
 	keyVaultsSecret         string
 	keyVaultsFallbackSecret string
+	internalJWKS            *authn.JWKS
 }
 
 // String returns a redacted summary safe for logs.
@@ -170,6 +174,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		databaseURL:             databaseURL,
 		keyVaultsSecret:         activeSecret,
 		keyVaultsFallbackSecret: getenv(EnvKeyVaultsFallbackSecret),
+	}
+	if rawJWKS := strings.TrimSpace(getenv(EnvInternalJWKS)); rawJWKS != "" {
+		parsed, parseErr := authn.ParseJWKS([]byte(rawJWKS))
+		if parseErr != nil {
+			return Config{}, configError(EnvInternalJWKS, "must be a valid RS256 JWKS JSON document")
+		}
+		cfg.internalJWKS = parsed
 	}
 
 	addr, err := resolveAddr(getenv)

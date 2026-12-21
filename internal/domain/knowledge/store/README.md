@@ -2510,3 +2510,27 @@ func (s *DocumentStore) FindOrCreateByFileID(
 与基线的差异：`FindOrCreateByFileID` 是原生扩展方法（基线逻辑内嵌在
 `DocumentService.parseFile`），把 advisory lock、复查与创建合并到 store 事务中；不修改
 schema，不新增唯一约束（由 advisory lock 保证本路径串行化）。
+
+## 16. 入库 embedding 写入与文档 chunks 文本读取（LOBE-784）
+
+```go
+func (s *EmbeddingStore) BulkUpsert(ctx context.Context, inputs []EmbeddingInput) (int64, error)
+func (s *ChunkStore) GetChunksTextByDocumentID(ctx context.Context, documentID string) ([]ChunkTextRecord, error)
+```
+
+- `EmbeddingStore.BulkUpsert`：与 `BulkCreate` 共用单事务分批写入（每批 500），冲突目标
+  `chunk_id`，`ON CONFLICT (chunk_id) DO UPDATE SET embeddings = EXCLUDED.embeddings,
+  model = EXCLUDED.model WHERE embeddings.user_id = EXCLUDED.user_id AND
+  embeddings.workspace_id IS NOT DISTINCT FROM EXCLUDED.workspace_id`；保留原行 id/client_id，
+  重复运行不新增行，内容/模型变化原地更新，跨作用域不覆盖他人行；同批重复 chunk id 返回
+  `WriteErrorInvalidInput`；维度/有限值仍由 `encodeEmbeddingVector` 校验，失败整批回滚。
+- `ChunkStore.GetChunksTextByDocumentID`：对应基线 `getChunksTextByFileId` 的文档版本，
+  按 `chunks.index ASC NULLS LAST, chunks.id ASC` 读取 `document_chunks` 关联 chunks，
+  过滤空文本并按基线把 `Table` chunk 拼接 `text_as_html` 后缀；chunks/document_chunks/documents
+  均应用 caller scope，软删文档不返回。
+
+真实 PG 测试：`embedding_store_test.go`（`TestEmbeddingStoreBulkUpsertUpdatesAndIsIdempotent`）
+覆盖插入/原地更新/保留行 id 与 client_id/重复幂等/跨用户保护/重复 chunk id/多批回滚/
+nil DB；`chunk_store_test.go`（`TestChunkStoreGetChunksTextByDocumentID`）覆盖排序/空文本过滤/
+Table 后缀/软删与跨用户隔离/nil DB。与基线差异：`BulkCreate` 保持 `DO NOTHING` 语义不变，
+自动 embedding 使用新增的 `BulkUpsert` 以满足「重复不重复插入、内容变更时更新」。

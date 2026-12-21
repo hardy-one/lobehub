@@ -16,6 +16,10 @@ const (
 	// RequestTriggerSemanticSearch mirrors RequestTrigger.SemanticSearch
 	// (`semantic_search`) in packages/types/src/agentRuntime.ts:73.
 	RequestTriggerSemanticSearch = "semantic_search"
+	// RequestTriggerFileEmbedding mirrors RequestTrigger.FileEmbedding
+	// (`file_embedding`) in packages/types/src/agentRuntime.ts:39, used by the
+	// file chunk embedding task.
+	RequestTriggerFileEmbedding = "file_embedding"
 	// KnowledgeBaseFTSUsage mirrors the `usage: 'knowledge_base'` option passed
 	// to createFtsSearchRepo in knowledgeBase/index.ts:200.
 	KnowledgeBaseFTSUsage = "knowledge_base"

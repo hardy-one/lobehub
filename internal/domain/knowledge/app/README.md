@@ -439,3 +439,26 @@ make gen-check
   校验、分页参数、默认值与非法枚举；核心纯规则测试在 `../core/document_social_test.go`，真实 PG 端到端
   测试在 `../api` 与 `../store`。
 - 缺口：不计算通知收件人/不发送通知、不做 share 过期以外的配额/限流、不做公共 HTTP 路由与 edge 装配。
+
+## Chunk embedding 编排（LOBE-784）
+
+新增 `chunk_embedding.go`，把基线 `file.embeddingChunks` 的分批/校验/并发控制做成纯编排：
+
+- `EmbeddingChunk`（chunk id + text）→ 按 `DefaultEmbeddingBatchSize=50` 分批；
+  `DefaultEmbeddingConcurrency=10` 有界并发（可经配置覆盖）。
+- 每批调用注入的 `SearchEmbeddingGenerator.Embed`：`EmbeddingParams` 新增 `Inputs []string`
+  批量输入（非空时优先于单文本 `Input`），携带 UserID/WorkspaceID/Provider/Model/
+  Dimensions(1024)/Trigger(`file_embedding`)。
+- 写库前校验：返回向量数必须等于批大小、每个向量维度必须为 1024、元素必须有限；
+  违规返回 `EmbeddingCountMismatchError` / `EmbeddingDimensionMismatchError` /
+  `EmbeddingInvalidValueError`，该批不调用 writer（不写坏数据）。
+- 每批经 `ChunkEmbeddingWriter.UpsertChunkEmbeddings` 原子写入（按 chunk id upsert）。
+  任一批失败时取消同批其它 in-flight provider 调用、不再调度后续批次；已成功的有效批次保留，
+  重试幂等。调用方 context 取消/超时返回原始 `ctx.Err()`。
+- 缺失 generator/writer 返回包在 INTERNAL `*app.Error` 中的
+  `ErrChunkEmbeddingGeneratorRequired` / `ErrChunkEmbeddingWriterRequired`。
+
+隐藏依赖语义说明：`SearchEmbeddingGenerator` 的既有单文本搜索调用保持 `Input` 不变；
+批量生成器需读取 `Inputs`（`OpenAICompatibleEmbeddingProvider` 已支持数组 `input`）。
+测试见 `chunk_embedding_test.go`（分批/内容/参数、默认并发上界、三类校验失败不写库、
+批失败停止后续、已取消/执行中取消、缺失端口）。

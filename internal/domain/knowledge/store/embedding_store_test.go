@@ -551,3 +551,157 @@ func TestEmbeddingStoreValidationErrorsAndBatching(t *testing.T) {
 		t.Fatalf("nil store Query error = %v, want ErrNilDB", err)
 	}
 }
+
+func TestEmbeddingStoreBulkUpsertUpdatesAndIsIdempotent(t *testing.T) {
+	resetDatabase(t)
+	insertUser(t, "alice")
+	insertUser(t, "bob")
+	insertFile(t, "file_upsert", "alice", nil)
+	chunks, err := store.NewChunkStore(testDB, store.ChunkStoreOptions{UserID: "alice"}).
+		BulkCreate(testContext(t), []store.ChunkInput{
+			{Text: ptr("chunk-0")},
+			{Text: ptr("chunk-1")},
+		}, "file_upsert")
+	if err != nil {
+		t.Fatalf("create chunks: %v", err)
+	}
+
+	alice := store.NewEmbeddingStore(
+		testDB, store.EmbeddingStoreOptions{UserID: "alice"},
+	)
+	originalID, err := alice.Create(testContext(t), store.EmbeddingInput{
+		ChunkID:    ptr(chunks[0].ID),
+		Embeddings: testEmbeddingVector(0),
+		Model:      ptr("model-old"),
+		ClientID:   ptr("client-keep"),
+	})
+	if err != nil {
+		t.Fatalf("Create %v", err)
+	}
+
+	upserted, err := alice.BulkUpsert(testContext(t), []store.EmbeddingInput{
+		{
+			ChunkID:    ptr(chunks[0].ID),
+			Embeddings: testEmbeddingVector(1.5),
+			Model:      ptr("model-new"),
+		},
+		{
+			ChunkID:    ptr(chunks[1].ID),
+			Embeddings: testEmbeddingVector(-2.5),
+			Model:      ptr("model-new"),
+		},
+	})
+	if err != nil {
+		t.Fatalf("BulkUpsert: %v", err)
+	}
+	if upserted != 2 {
+		t.Fatalf("BulkUpsert affected = %d, want 2", upserted)
+	}
+	rows, err := alice.Query(testContext(t))
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("embedding rows = %d, want 2", len(rows))
+	}
+	byChunk := make(map[string]store.EmbeddingRecord, len(rows))
+	for _, row := range rows {
+		if row.ChunkID != nil {
+			byChunk[*row.ChunkID] = row
+		}
+	}
+	first := byChunk[chunks[0].ID]
+	if first.ID != originalID {
+		t.Fatalf("upsert replaced row id: %q -> %q", originalID, first.ID)
+	}
+	if !reflect.DeepEqual(first.Embeddings, testEmbeddingVector(1.5)) {
+		t.Fatalf("updated vector not stored")
+	}
+	if first.Model == nil || *first.Model != "model-new" {
+		t.Fatalf("updated model = %v, want model-new", first.Model)
+	}
+	if first.ClientID == nil || *first.ClientID != "client-keep" {
+		t.Fatalf("client id not preserved: %v", first.ClientID)
+	}
+	second := byChunk[chunks[1].ID]
+	if !reflect.DeepEqual(second.Embeddings, testEmbeddingVector(-2.5)) ||
+		second.Model == nil || *second.Model != "model-new" {
+		t.Fatalf("inserted embedding = %+v", second)
+	}
+
+	// Repeating the same upsert updates in place and never duplicates rows.
+	if _, err := alice.BulkUpsert(testContext(t), []store.EmbeddingInput{
+		{
+			ChunkID:    ptr(chunks[0].ID),
+			Embeddings: testEmbeddingVector(3),
+			Model:      ptr("model-newer"),
+		},
+	}); err != nil {
+		t.Fatalf("repeat BulkUpsert: %v", err)
+	}
+	if count := countDBRows(t, `SELECT count(*) FROM embeddings`); count != 2 {
+		t.Fatalf("embedding rows after repeat = %d, want 2", count)
+	}
+	updated, err := alice.FindByChunkID(testContext(t), chunks[0].ID)
+	if err != nil || updated == nil {
+		t.Fatalf("FindByChunkID after repeat = (%+v, %v)", updated, err)
+	}
+	if !reflect.DeepEqual(updated.Embeddings, testEmbeddingVector(3)) ||
+		updated.Model == nil || *updated.Model != "model-newer" {
+		t.Fatalf("repeat upsert did not update: %+v", updated)
+	}
+
+	// Another owner's upsert must not overwrite an out-of-scope existing row.
+	bob := store.NewEmbeddingStore(
+		testDB, store.EmbeddingStoreOptions{UserID: "bob"},
+	)
+	affected, err := bob.BulkUpsert(testContext(t), []store.EmbeddingInput{
+		{
+			ChunkID:    ptr(chunks[0].ID),
+			Embeddings: testEmbeddingVector(9),
+			Model:      ptr("model-hijack"),
+		},
+	})
+	if err != nil {
+		t.Fatalf("bob BulkUpsert: %v", err)
+	}
+	if affected != 0 {
+		t.Fatalf("cross-scope BulkUpsert affected = %d, want 0", affected)
+	}
+	unchanged, err := alice.FindByChunkID(testContext(t), chunks[0].ID)
+	if err != nil || unchanged == nil {
+		t.Fatalf("FindByChunkID after cross-scope = (%+v, %v)", unchanged, err)
+	}
+	if !reflect.DeepEqual(unchanged.Embeddings, testEmbeddingVector(3)) ||
+		unchanged.Model == nil || *unchanged.Model != "model-newer" {
+		t.Fatalf("cross-scope upsert changed row: %+v", unchanged)
+	}
+
+	// Duplicate chunk ids in one upsert are rejected before writing.
+	_, err = alice.BulkUpsert(testContext(t), []store.EmbeddingInput{
+		{ChunkID: ptr(chunks[0].ID), Embeddings: testEmbeddingVector(4), Model: ptr("dup")},
+		{ChunkID: ptr(chunks[0].ID), Embeddings: testEmbeddingVector(5), Model: ptr("dup")},
+	})
+	requireWriteKind(t, err, store.WriteErrorInvalidInput, store.ErrInvalidInput)
+
+	// A later invalid row rolls back earlier batches in the same call.
+	rollback := make([]store.EmbeddingInput, store.EmbeddingInsertBatchSize+1)
+	for i := range rollback {
+		rollback[i] = store.EmbeddingInput{Model: ptr("upsert-rollback")}
+	}
+	rollback[len(rollback)-1].ChunkID = ptr("not-a-uuid")
+	_, err = alice.BulkUpsert(testContext(t), rollback)
+	requireWriteKind(t, err, store.WriteErrorInvalidInput, store.ErrInvalidInput)
+	if count := countDBRows(t,
+		`SELECT count(*) FROM embeddings WHERE model = 'upsert-rollback'`,
+	); count != 0 {
+		t.Fatalf("rolled-back upsert rows = %d, want 0", count)
+	}
+
+	nilDB := store.NewEmbeddingStore(nil, store.EmbeddingStoreOptions{UserID: "alice"})
+	if _, err := nilDB.BulkUpsert(
+		context.Background(), nil,
+	); !errors.Is(err, store.ErrNilDB) {
+		t.Fatalf("nil DB BulkUpsert error = %v, want ErrNilDB", err)
+	}
+}

@@ -124,6 +124,10 @@ func (s *AsyncTaskStore) Update(
 	if params.Metadata != nil {
 		patch.Metadata = store.SetOptional(params.Metadata)
 	}
+	if params.Duration != nil {
+		duration := *params.Duration
+		patch.Duration = store.SetOptional(&duration)
+	}
 	return s.newStore().UpdateTask(ctx, taskID, patch)
 }
 

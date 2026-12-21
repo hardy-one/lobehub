@@ -20,9 +20,13 @@
 // KnowledgeIngestService (NewKnowledgeIngestService) wires settled upload
 // completion to idempotent file-backed documents, parse-to-chunks execution
 // through ContentChunkWorker / ContentChunk / ChunkService, and atomic
-// chunks + document_chunks persistence through ChunkStore; actual worker
-// processes, object-storage byte I/O, embedding execution, background queue
-// scheduling, enterprise content policies, collaboration rooms, edit locks,
-// document history, mention notifications and API transport remain outside
-// this package or are injected by callers.
+// chunks + document_chunks persistence through ChunkStore. When a
+// SearchEmbeddingGenerator is injected (and auto-embedding is not disabled),
+// the ingest pipeline also runs file.chunked embedding through
+// app.ChunkEmbeddingService and upserts validated 1024-dimensional vectors
+// through EmbeddingStore.BulkUpsert. Actual worker processes, real external
+// embedding providers, object-storage byte I/O, background queue scheduling,
+// enterprise content policies, collaboration rooms, edit locks, document
+// history, mention notifications and API transport remain outside this
+// package or are injected by callers.
 package wiring

@@ -94,11 +94,13 @@ type AsyncTaskCreateParams struct {
 
 // AsyncTaskUpdateParams mirrors the Partial<AsyncTaskSelectItem> update passed
 // to AsyncTaskModel.update. Nil fields are not written; Error non-nil sets the
-// jsonb error column and non-nil Metadata replaces the jsonb metadata object.
+// jsonb error column, non-nil Metadata replaces the jsonb metadata object and
+// non-nil Duration writes the duration column (milliseconds).
 type AsyncTaskUpdateParams struct {
 	Status   *AsyncTaskStatus
 	Error    *AsyncTaskError
 	Metadata map[string]any
+	Duration *int
 }
 
 // ChunkFileRecord is the projection ChunkService reads from

@@ -311,6 +311,69 @@ func (s *ChunkStore) GetChunksTextByFileID(
 	return result, nil
 }
 
+// GetChunksTextByDocumentID mirrors ChunkModel.getChunksTextByFileId for the
+// document_chunks relation written by the ingest pipeline. Table chunks keep
+// the baseline text_as_html suffix and empty text is filtered out. The
+// document, link and chunk rows all honor the caller's scope and deleted
+// documents yield no chunks. Results are ordered by chunks.index then id.
+func (s *ChunkStore) GetChunksTextByDocumentID(
+	ctx context.Context,
+	documentID string,
+) ([]ChunkTextRecord, error) {
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	chunkScopeSQL, chunkScopeArgs := s.scope.buildPredicate(
+		2, "chunks.user_id", "chunks.workspace_id", "",
+	)
+	linkScopeSQL, linkScopeArgs := s.scope.buildPredicate(
+		2+len(chunkScopeArgs), "document_chunks.user_id", "document_chunks.workspace_id", "",
+	)
+	documentScopeSQL, documentScopeArgs := s.scope.buildPredicate(
+		2+len(chunkScopeArgs)+len(linkScopeArgs),
+		"documents.user_id", "documents.workspace_id", "documents.visibility",
+	)
+	args := make([]any, 0, 1+len(chunkScopeArgs)+len(linkScopeArgs)+len(documentScopeArgs))
+	args = append(args, documentID)
+	args = append(args, chunkScopeArgs...)
+	args = append(args, linkScopeArgs...)
+	args = append(args, documentScopeArgs...)
+	query := fmt.Sprintf(
+		`SELECT %s
+		 FROM chunks
+		 INNER JOIN document_chunks ON document_chunks.chunk_id = chunks.id
+		 INNER JOIN documents ON documents.id = document_chunks.document_id
+		 WHERE document_chunks.document_id = $1
+			AND (%s)
+			AND (%s)
+			AND (%s)
+			AND documents.is_deleted IS NOT TRUE
+		 ORDER BY chunks.index ASC NULLS LAST, chunks.id ASC`,
+		chunkColumnsAliased, chunkScopeSQL, linkScopeSQL, documentScopeSQL,
+	)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge/store: get chunk texts by document id: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	result := make([]ChunkTextRecord, 0)
+	for rows.Next() {
+		state := newChunkScanState()
+		if err := rows.Scan(state.dest()...); err != nil {
+			return nil, fmt.Errorf("knowledge/store: scan chunk text by document id: %w", err)
+		}
+		chunk := state.finish()
+		if text, ok := mapChunkText(chunk); ok {
+			result = append(result, ChunkTextRecord{ID: chunk.ID, Text: text})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("knowledge/store: iterate chunk texts by document id: %w", err)
+	}
+	return result, nil
+}
+
 // CountByFileIDs mirrors ChunkModel.countByFileIds
 // (packages/database/src/models/chunk.ts:140-151). Empty input returns an empty
 // slice without querying the database. Results follow the input order.

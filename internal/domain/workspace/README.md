@@ -55,3 +55,34 @@
 `TestMain` 结束时 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留，不触碰
 `lobechat_test_hl`。完整门禁命令与 LOBE-760 运行原始输出见
 [`TASK_REPORT.md`](./TASK_REPORT.md)；store/api 细则见 `store/README.md` 与 `api/README.md`。
+
+## Goal 聚合（LOBE-766）
+
+- Proto：`proto/lobehub/v1/workspace/goal.proto` 定义独立 `GoalService`（31 个 unary
+  RPC），覆盖 goal CRUD/list（分页 + status/agent/project/topic/archived 过滤）、
+  status 流转、archive/restore、graph nodes/edges/decisions/events/work-version links、
+  草稿节点/边删除、share（含公开 `GetSharedGoal`）、subscription bind/update/list、
+  trace get/list/upsert；生成物同步提交 Go/TS/Rust。
+- 层：`core/goal.go`（词表校验、分页/事件上限、confidence 归一化、状态事件映射、
+  container edge 规则）、`store/goal_*.go`（真实 PG 作用域/事务/级联/冲突）、
+  `app/goal_service.go`（actor 校验与编排）、`api/goal_handler.go` + `goal_mapping.go`
+  + `goal_errors.go`（ConnectRPC 适配）。
+- 作用域与权限：actor/workspace 仅来自 `kernel.ActorContext`；workspace 读需 active
+  member（含 viewer），可见 public + 自己 private；写需 non-viewer editor，行级管理
+  类操作（update/status/delete/archive/restore/share/subscription update/trace
+  upsert）要求 creator 或 workspace owner（对齐 `assertWorkspaceRowManageable`）；
+  personal 模式按 user 隔离；goal.project_id 复用 project 可见性 + project viewer
+  守卫；`GetSharedGoal` link share 可匿名访问，private 仅 share owner，非 owner 读
+  自增 view count，回收站 goal 不可见。
+- 关键不变量：`CreateGoal` 同事务种子根 problem 节点；`UpdateGoal` 改名同步根
+  problem 节点；`UpdateGoalStatus` 写 started/completed 时间戳、归档 goal 冻结状态
+  （FailedPrecondition）、追加 goal 事件；`ArchiveGoal` 仅 achieved/canceled，保留
+  首次 archived_at；`DeleteGoal` FK 级联 graph/events/shares/subscriptions/traces，
+  graph Task 保留；`CreateGoalEdge` 校验自环/重复/缺失/容器边规则且拒绝 writable
+  之外的 revises；draft-only 节点/边删除；decision 唯一 per node、resolve/cancel
+  联动节点状态并结算 briefs；`ListGoalEvents` 毫秒级 keyset cursor。
+- 错误映射：缺失/不可见 → `NotFound`；唯一/冲突 → `AlreadyExists`；归档冻结/草稿
+  删改/revision → `FailedPrecondition`；归档非终态/参数/容器规则 → `InvalidArgument`；
+  权限/private share → `PermissionDenied`；未知 DB → 固定 `Internal`。
+- 测试与报告：真实 PG 测试见 store/api 同名 `goal_*_test.go`；完整基线映射、差异、
+  缺口与门禁原始输出见 [`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)。

@@ -427,3 +427,41 @@ personal scope 隔离）、`work_handler_auth_test.go`（全部 21 个 RPC：缺
 provider 归一化/注册编排、canvas/artboard 发布副作用、goal/delivery 引用守卫与回收站登记；
 `DeleteWork` 为软删（写 `is_deleted`/`deleted_at`），`PurgeWork` 才硬删级联。后续 RPC 不改
 既有 `WorkspaceService` / `ProjectService` / `TaskService` 行为。
+
+## 11. Project 运营服务（LOBE-774）
+
+新增 `api/project_ops_handler.go`、`project_site_handler.go`、
+`project_binding_handler.go`、`project_ops_mapping.go`、`project_ops_errors.go`；
+`ProjectOpsHandler` 同时实现四个生成的 ConnectRPC 接口，`Mount` 注册四个服务路径：
+
+- `ProjectReviewService`（6 RPC）：`RequestProjectCompletion`、
+  `AcceptProjectCompletion`、`RejectProjectCompletion`、`ReopenProject`、
+  `GetProjectCompletionReview`、`ListProjectCompletionReviews`。
+- `ProjectSiteService`（6 RPC）：`ListProjectSites`、`GetProjectSite`、
+  `CreateProjectSite`、`UpdateProjectSite`、`TouchProjectSite`、`DeleteProjectSite`。
+- `ProjectAgentService`（5 RPC）：`ListProjectAgents`、`GetProjectAgent`、
+  `AddProjectAgent`、`UpdateProjectAgent`、`RemoveProjectAgent`。
+- `ProjectChatGroupService`（5 RPC）：`ListProjectChatGroups`、`GetProjectChatGroup`、
+  `AddProjectChatGroup`、`UpdateProjectChatGroup`、`RemoveProjectChatGroup`。
+
+actor/workspace scope 只来自 `resolveActor` → `appActor`（`kernel.ActorContext`）；
+请求不含 caller user/workspace 字段。API 层校验必填字段、site name/原生 origins
+数量（1..20）与长度（≤512）、可选 site id 格式（`psite_<12>`）、binding role/
+responsibility 上限（100/1000），三态字段用 `NullableString` / proto3 `optional`；
+domain 校验错误统一映射 Connect 状态码，`InvalidSiteOriginError` 保留
+`invalidOrigin:<index>:<reason>`。`ListProjectSites` 支持 search/acceptance 过滤与
+offset 分页；completion review 支持 decision/reviewer 过滤；agent/chat group 支持
+enabled/role/search 过滤与 offset 分页；所有 list 默认 50、上限 100。
+
+错误映射（`mapProjectOpsStoreError`）：项目/review/site/agent/chat group 绑定缺失及
+不可见引用 → `NotFound`；唯一冲突 → `AlreadyExists`；completion 状态守卫与 coordinator
+绑定守卫 → `FailedPrecondition`；非法输入/枚举/origin/共享项目私有资源 →
+`InvalidArgument`；viewer/非创建者/非管理员 → `PermissionDenied`；context cancel/
+deadline → `Canceled`/`DeadlineExceeded`；nil DB 与未知错误 → 固定 `Internal
+"internal error"`，不泄露 SQL/绑定值。
+
+真实 PG 测试：`project_review_handler_pg_test.go`、
+`project_site_handler_pg_test.go`、`project_binding_handler_pg_test.go`、
+`project_ops_handler_auth_test.go`（全部 22 个 RPC 的 missing actor/anonymous/
+nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
+`internal/edge/assembly`/`cmd/lobe-core`；完整差异与缺口见交付报告。

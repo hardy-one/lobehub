@@ -2819,6 +2819,544 @@ impl ProjectWorkingDirectoryPermission {
         }
     }
 }
+/// ProjectCompletionReview mirrors one public.project_completion_reviews row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectCompletionReview {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub reviewer_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub round: i32,
+    #[prost(enumeration="ProjectCompletionDecision", tag="6")]
+    pub decision: i32,
+    #[prost(string, optional, tag="7")]
+    pub comment: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestProjectCompletionRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestProjectCompletionResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcceptProjectCompletionRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub comment: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcceptProjectCompletionResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+    #[prost(message, optional, tag="2")]
+    pub review: ::core::option::Option<ProjectCompletionReview>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RejectProjectCompletionRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub comment: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RejectProjectCompletionResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+    #[prost(message, optional, tag="2")]
+    pub review: ::core::option::Option<ProjectCompletionReview>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReopenProjectRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReopenProjectResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectCompletionReviewRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    /// Review row uuid; wins over round when both are set.
+    #[prost(string, optional, tag="2")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    /// 1-based round number within the project.
+    #[prost(int32, optional, tag="3")]
+    pub round: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectCompletionReviewResponse {
+    #[prost(message, optional, tag="1")]
+    pub review: ::core::option::Option<ProjectCompletionReview>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectCompletionReviewsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ProjectCompletionDecision", optional, tag="2")]
+    pub decision: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub reviewer_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="4")]
+    pub limit: i32,
+    #[prost(int32, tag="5")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectCompletionReviewsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectCompletionReview>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// ProjectSite mirrors one public.project_sites row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectSite {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub created_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="6")]
+    pub origins: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub acceptance_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub last_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectSitesRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    /// Case-insensitive name search.
+    #[prost(string, optional, tag="2")]
+    pub search: ::core::option::Option<::prost::alloc::string::String>,
+    /// Only sites linked to this acceptance uuid.
+    #[prost(string, optional, tag="3")]
+    pub acceptance_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="4")]
+    pub limit: i32,
+    #[prost(int32, tag="5")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectSitesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectSite>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectSiteRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectSiteResponse {
+    #[prost(message, optional, tag="1")]
+    pub site: ::core::option::Option<ProjectSite>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectSiteRequest {
+    /// Optional caller-reserved psite_ id; generated when omitted.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    /// 1..20 origins; each at most 512 characters before normalization.
+    #[prost(string, repeated, tag="4")]
+    pub origins: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub acceptance_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectSiteResponse {
+    #[prost(message, optional, tag="1")]
+    pub site: ::core::option::Option<ProjectSite>,
+}
+/// ProjectSiteOriginsPatch distinguishes an omitted origins list (nil message)
+/// from a provided replacement list. A provided empty list is rejected.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectSiteOriginsPatch {
+    #[prost(string, repeated, tag="1")]
+    pub origins: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectSiteRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub origins: ::core::option::Option<ProjectSiteOriginsPatch>,
+    /// Absent wrapper leaves acceptance_id unchanged; present without value
+    /// clears it to SQL NULL.
+    #[prost(message, optional, tag="5")]
+    pub acceptance_id: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectSiteResponse {
+    #[prost(message, optional, tag="1")]
+    pub site: ::core::option::Option<ProjectSite>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TouchProjectSiteRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TouchProjectSiteResponse {
+    #[prost(message, optional, tag="1")]
+    pub site: ::core::option::Option<ProjectSite>,
+    #[prost(bool, tag="2")]
+    pub updated: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectSiteRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectSiteResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+}
+/// ProjectAgent mirrors one public.project_agents row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub responsibility: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub enabled: bool,
+    #[prost(int32, tag="9")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectAgentsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="2")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="3")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    /// Case-insensitive search across binding role/responsibility and agent
+    /// title/name.
+    #[prost(string, tag="4")]
+    pub search: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectAgentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectAgent>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectAgentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectAgentResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectAgent>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectAgentRequest {
+    /// Optional caller-reserved binding uuid; generated when omitted.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub agent_id: ::prost::alloc::string::String,
+    /// At most 100 characters; empty clears to NULL.
+    #[prost(string, optional, tag="4")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    /// At most 1000 characters; empty clears to NULL.
+    #[prost(string, optional, tag="5")]
+    pub responsibility: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to true when omitted.
+    #[prost(bool, optional, tag="6")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Defaults to 0 when omitted.
+    #[prost(int32, optional, tag="7")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectAgentResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectAgent>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectAgentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Absent wrapper leaves the column unchanged; present without value clears
+    /// it to SQL NULL.
+    #[prost(message, optional, tag="4")]
+    pub role: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub responsibility: ::core::option::Option<NullableString>,
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectAgentResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectAgent>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectAgentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectAgentResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+/// ProjectChatGroup mirrors one public.project_chat_groups row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectChatGroup {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub chat_group_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub responsibility: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub enabled: bool,
+    #[prost(int32, tag="9")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectChatGroupsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="2")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="3")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    /// Case-insensitive search across binding role/responsibility and chat group
+    /// title.
+    #[prost(string, tag="4")]
+    pub search: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectChatGroupsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectChatGroup>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectChatGroupRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub chat_group_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectChatGroupResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectChatGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectChatGroupRequest {
+    /// Optional caller-reserved binding uuid; generated when omitted.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub chat_group_id: ::prost::alloc::string::String,
+    /// At most 100 characters; empty clears to NULL.
+    #[prost(string, optional, tag="4")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    /// At most 1000 characters; empty clears to NULL.
+    #[prost(string, optional, tag="5")]
+    pub responsibility: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to true when omitted.
+    #[prost(bool, optional, tag="6")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Defaults to 0 when omitted.
+    #[prost(int32, optional, tag="7")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectChatGroupResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectChatGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectChatGroupRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub chat_group_id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Absent wrapper leaves the column unchanged; present without value clears
+    /// it to SQL NULL.
+    #[prost(message, optional, tag="4")]
+    pub role: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub responsibility: ::core::option::Option<NullableString>,
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectChatGroupResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectChatGroup>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectChatGroupRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub chat_group_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectChatGroupResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub chat_group_id: ::prost::alloc::string::String,
+}
+/// ProjectCompletionDecision mirrors the baseline accepted/rejected completion
+/// decisions stored in public.project_completion_reviews.decision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectCompletionDecision {
+    Unspecified = 0,
+    Accepted = 1,
+    Rejected = 2,
+}
+impl ProjectCompletionDecision {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_COMPLETION_DECISION_UNSPECIFIED",
+            Self::Accepted => "PROJECT_COMPLETION_DECISION_ACCEPTED",
+            Self::Rejected => "PROJECT_COMPLETION_DECISION_REJECTED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_COMPLETION_DECISION_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_COMPLETION_DECISION_ACCEPTED" => Some(Self::Accepted),
+            "PROJECT_COMPLETION_DECISION_REJECTED" => Some(Self::Rejected),
+            _ => None,
+        }
+    }
+}
 /// TaskNullableString is a tri-state patch field: absent leaves the column
 /// unchanged, present without value clears it to SQL NULL, and present with a
 /// value writes that value.

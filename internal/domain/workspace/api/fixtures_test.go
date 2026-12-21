@@ -11,6 +11,14 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		project_completion_reviews,
+		project_agents,
+		project_chat_groups,
+		acceptance_reviews,
+		project_sites,
+		verify_runs,
+		acceptances,
+		chat_groups,
 		project_knowledge_bases,
 		project_works,
 		work_versions,

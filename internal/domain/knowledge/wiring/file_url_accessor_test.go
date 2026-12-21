@@ -21,6 +21,7 @@ func clearStorageEnv(t *testing.T) {
 	for _, key := range []string{
 		storage.EnvAccessKeyID,
 		storage.EnvSecretAccessKey,
+		storage.EnvSessionToken,
 		storage.EnvEndpoint,
 		storage.EnvInternalEndpoint,
 		storage.EnvRegion,

@@ -27,6 +27,7 @@ import (
 const (
 	EnvAccessKeyID        = "S3_ACCESS_KEY_ID"
 	EnvSecretAccessKey    = "S3_SECRET_ACCESS_KEY"
+	EnvSessionToken       = "S3_SESSION_TOKEN"
 	EnvEndpoint           = "S3_ENDPOINT"
 	EnvInternalEndpoint   = "S3_INTERNAL_ENDPOINT"
 	EnvRegion             = "S3_REGION"
@@ -154,7 +155,7 @@ func New(cfg Config) (*Client, error) {
 
 	baseAWS := aws.Config{
 		Region:                     cfg.Region,
-		Credentials:                credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
+		Credentials:                credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, cfg.SessionToken),
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	}
@@ -245,7 +246,7 @@ func (c *Client) Put(ctx context.Context, key string, body io.Reader, opts PutOp
 	}
 
 	if _, err := c.client.PutObject(ctx, input, putOpts...); err != nil {
-		return fmt.Errorf("storage: put %q: %w", key, err)
+		return classifyStorageError("put", key, err)
 	}
 	return nil
 }
@@ -266,7 +267,7 @@ func (c *Client) Get(ctx context.Context, key string, opts GetOptions) (io.ReadC
 
 	out, err := c.client.GetObject(ctx, input)
 	if err != nil {
-		return nil, fmt.Errorf("storage: get %q: %w", key, err)
+		return nil, classifyStorageError("get", key, err)
 	}
 	if out.Body == nil {
 		return nil, fmt.Errorf("storage: get %q: response has no body", key)
@@ -284,7 +285,7 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 		Bucket: aws.String(c.cfg.Bucket),
 		Key:    aws.String(key),
 	}); err != nil {
-		return fmt.Errorf("storage: delete %q: %w", key, err)
+		return classifyStorageError("delete", key, err)
 	}
 	return nil
 }
@@ -299,7 +300,7 @@ func (c *Client) Head(ctx context.Context, key string) (ObjectInfo, error) {
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		return ObjectInfo{}, fmt.Errorf("storage: head %q: %w", key, err)
+		return ObjectInfo{}, classifyStorageError("head", key, err)
 	}
 	return ObjectInfo{
 		Key:         key,
@@ -323,7 +324,7 @@ func (c *Client) List(ctx context.Context, prefix string, limit int32) ([]Object
 		MaxKeys: aws.Int32(limit),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("storage: list prefix %q: %w", prefix, err)
+		return nil, classifyStorageError("list prefix", prefix, err)
 	}
 
 	objects := make([]ObjectInfo, 0, len(out.Contents))

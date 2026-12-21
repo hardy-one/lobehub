@@ -1,0 +1,187 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/knowledge/file.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// UploadService is the control-plane contract for public.file_uploads.
+//
+// It reserves a storage pathname, issues presigned single or multipart upload
+// credentials, tracks the reservation state machine, and atomically creates
+// public.files metadata when an upload completes. Object bytes travel directly
+// to S3; this service does not stream upload bodies.
+//
+// Every RPC derives user_id and workspace_id exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer.
+service UploadService {
+  // Creates or idempotently resumes an active reservation and returns either a
+  // presigned single PUT URL or a newly created multipart upload id.
+  rpc InitiateUpload(InitiateUploadRequest) returns (InitiateUploadResponse);
+
+  // Returns one upload in the caller's ownership scope.
+  rpc GetUpload(GetUploadRequest) returns (GetUploadResponse);
+
+  // Returns a presigned URL for one multipart part. Part metadata is held by
+  // S3 and validated by CompleteUpload; file_uploads stores multipart_upload_id
+  // and multipart_part_size per the schema.
+  rpc UpdateUploadPart(UpdateUploadPartRequest) returns (UpdateUploadPartResponse);
+
+  // Finalizes the uploaded object, verifies its size, and atomically creates
+  // the files metadata row and settled upload state. Repeating CompleteUpload
+  // for a settled upload returns the existing file without a duplicate.
+  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse);
+
+  // Aborts an active upload, removes its multipart/uploaded object, and marks
+  // the reservation released. Terminal releases are idempotent; settled uploads
+  // cannot be aborted.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse);
+
+  // Lists uploads in the caller's ownership scope ordered newest first.
+  rpc ListUploads(ListUploadsRequest) returns (ListUploadsResponse);
+}
+
+enum UploadStatus {
+  UPLOAD_STATUS_UNSPECIFIED = 0;
+  UPLOAD_STATUS_ACTIVE = 1;
+  UPLOAD_STATUS_CLEANING = 2;
+  UPLOAD_STATUS_SETTLED = 3;
+  UPLOAD_STATUS_RELEASED = 4;
+  UPLOAD_STATUS_EXPIRED = 5;
+}
+
+// Upload mirrors one row of public.file_uploads.
+message Upload {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string pathname = 4;
+  int32 size = 5;
+  UploadStatus status = 6;
+  optional string multipart_upload_id = 7;
+  optional int32 multipart_part_size = 8;
+  google.protobuf.Timestamp completed_at = 9;
+  optional string file_id = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message InitiateUploadRequest {
+  // Storage key/path to reserve. It must not already name an object.
+  string pathname = 1;
+  // Exact byte count reserved before credentials are issued.
+  int32 size = 2;
+  // False/unset issues a single presigned PUT URL; true starts multipart.
+  optional bool multipart = 3;
+  // Optional multipart part size. Unset uses max(32 MiB, ceil(size / 10000)).
+  optional int32 part_size = 4;
+  // Optional S3 Content-Type recorded on a new multipart upload.
+  optional string content_type = 5;
+}
+
+message InitiateUploadResponse {
+  Upload upload = 1;
+  // Set for a single upload.
+  string upload_url = 2;
+  // Headers that must accompany the presigned request.
+  map<string, string> upload_headers = 3;
+  // Set for a multipart upload.
+  string multipart_upload_id = 4;
+  int32 part_size = 5;
+  int32 part_count = 6;
+}
+
+message GetUploadRequest {
+  // Either id or pathname identifies the upload. id wins when both are set.
+  string id = 1;
+  optional string pathname = 2;
+}
+
+message GetUploadResponse {
+  Upload upload = 1;
+}
+
+message UpdateUploadPartRequest {
+  string id = 1;
+  optional string pathname = 2;
+  string multipart_upload_id = 3;
+  int32 part_number = 4;
+}
+
+message UpdateUploadPartResponse {
+  Upload upload = 1;
+  string multipart_upload_id = 2;
+  int32 part_number = 3;
+  int32 part_size = 4;
+  int32 part_count = 5;
+  int64 content_length = 6;
+  string upload_url = 7;
+  map<string, string> upload_headers = 8;
+}
+
+message UploadedPart {
+  int32 part_number = 1;
+  string etag = 2;
+  optional int64 size = 3;
+}
+
+message CompleteUploadRequest {
+  string id = 1;
+  optional string pathname = 2;
+  // Optional assertions validated against the reserved multipart layout.
+  optional int32 part_count = 3;
+  repeated UploadedPart parts = 4;
+
+  // File metadata persisted on settlement.
+  string file_type = 5;
+  string name = 6;
+  // When set, must equal the reserved size.
+  optional int32 size = 7;
+  // When set, must equal the reserved pathname.
+  optional string url = 8;
+  optional string file_hash = 9;
+  optional string source = 10;
+  optional string parent_id = 11;
+  optional string client_id = 12;
+  google.protobuf.Struct metadata = 13;
+  optional FileVisibility visibility = 14;
+  optional string knowledge_base_id = 15;
+  optional string chunk_task_id = 16;
+  optional string embedding_task_id = 17;
+}
+
+message CompleteUploadResponse {
+  Upload upload = 1;
+  File file = 2;
+  // Resolved through the configured FileURLAccessor when available.
+  string access_url = 3;
+}
+
+message AbortUploadRequest {
+  string id = 1;
+  optional string pathname = 2;
+  // When set, must match the multipart upload attached to the reservation.
+  optional string multipart_upload_id = 3;
+}
+
+message AbortUploadResponse {
+  Upload upload = 1;
+}
+
+message ListUploadsRequest {
+  repeated UploadStatus statuses = 1;
+  optional string pathname_prefix = 2;
+  // Defaults to 50; at most 100.
+  optional int32 limit = 3;
+  // Defaults to 0.
+  optional int32 offset = 4;
+}
+
+message ListUploadsResponse {
+  repeated Upload uploads = 1;
+  int64 total = 2;
+}

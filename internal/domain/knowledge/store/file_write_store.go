@@ -292,6 +292,34 @@ func (s *FileWriteStore) CreateFile(
 		return nil, err
 	}
 
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("create file", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rec, err := s.createFileTx(ctx, tx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("create file", ctx, err)
+	}
+	return rec, nil
+}
+
+func (s *FileWriteStore) createFileTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	input CreateFileInput,
+) (*FileRecord, error) {
+	if s == nil {
+		return nil, ErrNilDB
+	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
+
 	id := input.ID
 	if id == "" {
 		generated, err := kernel.NewPrefixedID(kernel.NamespaceFiles)
@@ -360,12 +388,6 @@ func (s *FileWriteStore) CreateFile(
 	// additionally fans out the file and its mirror documents at priority 0
 	// (the outbox upsert keeps the lower priority). Both writes share tx so a
 	// failing link or outbox enqueue rolls the file row back.
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, mapWriteError("create file", ctx, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	rec, err := scanFile(tx.QueryRowContext(ctx, query, args...))
 	if err != nil {
 		return nil, mapWriteError("create file", ctx, err)
@@ -394,10 +416,6 @@ func (s *FileWriteStore) CreateFile(
 		if err := enqueueKnowledgeBaseFilesFanoutTx(ctx, tx, []string{id}); err != nil {
 			return nil, err
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, mapWriteError("create file", ctx, err)
 	}
 	return rec, nil
 }

@@ -1454,8 +1454,9 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | 列 / JSON / NULL / 约束         | `schemas/file.ts:221-295`、`db/schema.sql:2699-2720,12218-12284,20320-20390`                               | 完整 `files` 20 列；`metadata` jsonb（非对象读取为 nil map）；NULL 字符串列映射空串；唯一 `files_pkey` / `files_client_id_user_id_unique` 与所有 FK / 长度错误经 `mapWriteError` 归类为 `WriteError`，不泄露 SQL / 绑定值                                                                                                                                                                                                                                                                                            |
 
 **明确未移植的基线能力**：S3 上传 / 下载 / 预签名（`FileUploadModel` / `FileService`；签名与
-`FileURLAccessor` 已由 LOBE-754 在 `internal/platform/storage` 与 `wiring` 交付）、`insertToGlobalFiles` /
-`global_files` 去重、`file_uploads` 会话、实际 S3 对象删除、`fileShare` / `file_shares`、`trash_items`
+`FileURLAccessor` 已由 LOBE-754 在 `internal/platform/storage` 与 `wiring` 交付；`file_uploads` 会话由
+LOBE-762 §12 覆盖）、`insertToGlobalFiles` /
+`global_files` 去重、实际 S3 对象删除、`fileShare` / `file_shares`、`trash_items`
 回收站登记与 restore / purge、`transferTo` / `copyToWorkspace`、`publishToWorkspace` / `setVisibility`
 的 creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不在本层。
 
@@ -2030,8 +2031,9 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     `Error()` 仅含操作、分类、SQLSTATE、约束名；`Cause()` 显式取原始错误）。`context.Canceled` /
     `context.DeadlineExceeded` 以 `%w` 传播；`DeleteFiles` 空输入短路不查库。nil store / nil DB 全部
     `ErrNilDB`，优先于空输入检查（与 `FileStore.FindByIDs` 一致）。
-82. **未覆盖能力**：S3 上传 / 下载 / 实际对象删除（预签名与 `FileURLAccessor` 在
-    `internal/platform/storage` + `wiring` 实现）、`file_uploads`、`fileShare`、`trash_items`
+82. **未覆盖能力**：实际 S3 对象 I/O / edge 上传路由（预签名、对象客户端与
+    `FileURLAccessor` 在 `internal/platform/storage` + `wiring` 实现；`file_uploads` 状态机由
+    §12 的 `FileUploadStore` 实现）、`fileShare`、`trash_items`
     回收站登记 / restore / purge、`transferTo` / `copyToWorkspace`、
     `publishToWorkspace` / `setVisibility` 的 creator-only 校验、app 层权限 / 父节点 / KB 可见性校验、
     chunk / 解析 / embedding 连带处理、ConnectRPC / API 均不在本层。
@@ -2236,3 +2238,66 @@ outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行�
 所有路径均使用 `BeginTx` + `defer Rollback`，业务写与 outbox 写入在同一事务提交；
 故障触发器下 Add/Remove/Create/Update/Delete 均整体回滚。去重、revision 递增、
 priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert 语义。
+
+## 12. FileUploadStore（LOBE-762）
+
+`file_upload_store.go` 实现 `public.file_uploads` 控制面状态机，对齐基线
+`packages/database/src/models/fileUpload.ts`（`FileUploadModel`）、
+`apps/server/src/services/fileUpload.ts`（`FileUploadService` / sweep constants）与
+`apps/server/src/routers/lambda/upload.ts`。对象字节不经过 store；真实 S3/multipart
+操作在 `internal/domain/knowledge/wiring`（§15）与 `api.UploadServiceHandler` 中编排。
+
+### 12.1 导出 API 与基线映射
+
+| 本层（`file_upload_store.go`） | 基线 | 语义 |
+| --- | --- | --- |
+| `NewFileUploadStore` / `FileUploadStoreOptions` | `FileUploadModel` constructor / `ownership`（`fileUpload.ts:13-24`） | `user_id` + `workspace_id` 精确作用域：personal 要求 `workspace_id IS NULL`，workspace 同时要求 `user_id` 与 `workspace_id`；`SessionTTL` 默认 2h、`CleanupLease` 15m、`TerminalRetention` 7d（`FILE_UPLOAD_*` 常量） |
+| `Initiate` / `InitiateUploadInput` | `reserveUpload`（`fileUploadReservation.ts:34-110`）、`FileUploadModel.create` / `findActiveByPathname` / `touchActive` | 同 scope + 同 size + 同 partSize 的 active 行幂等续期；其他 scope、size/partSize 不一致或 cleaning 行返回 `ErrUploadConflict`；已过期 active 行返回 `ErrUploadExpired`，不通过续期复活；插入遇并发唯一索引冲突时重读并按同一规则处理 |
+| `FindByID` / `FindLatestByPathname` | `findLatestByPathname` | 仅返回调用方 ownership 内行；缺失或越权返回 `(nil, nil)`，不泄露存在性 |
+| `TouchActive` | `touchActive` | 仅 active 且未过期行续期 `expires_at` / `updated_at`；过期返回 `ErrUploadExpired`，终态/cleaning 返回 `ErrUploadInvalidTransition` |
+| `AttachMultipartUpload` | `attachMultipartUpload` | active 行写入 `multipart_upload_id`；重复同 id 幂等，已有不同 id 返回 `ErrUploadConflict`，过期返回 `ErrUploadExpired` |
+| `Fail` / `Abort` | `claimActiveForCleanup` + `release` | 将 active 行置为 `cleaning`（失败清理 / 显式取消共用），供上层删除 multipart 与对象；cleaning 返回原行以供重试，released/expired 幂等返回，settled 返回 `ErrUploadInvalidTransition` |
+| `MarkReleased` / `MarkExpired` | `markReleased` / `markExpired` | 仅 `cleaning → released` 或 `cleaning → expired`；同终态幂等；其他迁移返回 `ErrUploadInvalidTransition` |
+| `ClaimExpired` | `claimExpiredBatch`（当前 scope 版本） | 仅领取本 scope 内 `active AND expires_at <= now` 或超过 `CleanupLease` 的 `cleaning` 行，`FOR UPDATE SKIP LOCKED`；active 行迁至 cleaning，供上层清理后 `MarkExpired` |
+| `DeleteTerminal` | `deleteTerminalBatch`（当前 scope 版本） | 仅删除本 scope 内 `settled` / `released` / `expired` 且 `updated_at <= now - TerminalRetention` 的行，`FOR UPDATE SKIP LOCKED`、最多 500 行；不删除关联 `files` 行 |
+| `Complete` | `createFile` + `findLatestByPathnameForUpdate` + `settle`（`upload.ts:320-370`、`fileUpload.ts:80-96`） | 单个事务内 `FOR UPDATE` 锁定 upload，校验 active/未过期，调用 `FileWriteStore.createFileTx` 写 `files`（含 FTS outbox 与可选 `knowledge_base_files`），再写 `settled` / `completed_at` / `file_id`；任一步失败整体回滚，upload 保持 active 可重试 |
+| `List` / `FileUploadListParams` | `FileUploadModel` 查询能力扩展 | 按 ownership scope、status 列表、`pathname` 前缀过滤；按 `created_at DESC, id DESC` 排序；可选 `Limit` / `Offset` 并返回 pre-pagination `Total` |
+
+### 12.2 状态机与幂等 / 冲突 / 过期
+
+合法迁移仅包括：
+
+- `active → settled`：`Complete` 成功，且 File 元数据同事务创建；
+- `active → cleaning`：`Fail` / `Abort` / `ClaimExpired`；
+- `cleaning → released`：显式取消清理完成；
+- `cleaning → expired`：TTL/lease 清理完成。
+
+`settled` 行不能被 `Fail` / `Abort` / `MarkReleased` / `MarkExpired` 改写；`released` /
+`expired` 为终态。`Complete` 对已 `settled` 行再次调用时校验请求元数据与既有 `files`
+行一致（类型/名称/size/URL/hash/source/parent/client/chunk/embedding/visibility/metadata，
+以及显式 KB link），完全一致返回同一 file，不一致返回 `ErrUploadConflict`，不会重新插入
+`files` 行。schema 没有 `failed` 状态：操作/对象清理失败通过 `active → cleaning` 或保持
+`cleaning` 等待 lease 重试表达，不使用非法状态值。
+
+错误映射：`ErrUploadNotFound` / `ErrUploadConflict` / `ErrUploadExpired` /
+`ErrUploadInvalidTransition` 均为 typed sentinel；`mapWriteError` 仍负责 SQLSTATE
+分类与上下文错误传播，不泄露 SQL 或绑定值。
+
+### 12.3 真实 PG 测试
+
+- `file_upload_store_test.go`：`TestFileUploadStoreStateMachineScopeAndExpiry` 覆盖
+  创建/读取/续期、size/partSize 与跨用户路径冲突、多用户/多 workspace 作用域隔离、
+  personal↔workspace 隔离、multipart 绑定幂等与冲突、合法/非法迁移、`ClaimExpired`
+  领取与终态幂等、过期后 Touch/Attach/Complete/Initiate 拒绝、List 过滤/前缀/分页；
+  `TestFileUploadStoreCompleteCreatesFileAndRollsBack` 覆盖 Complete 创建 File + KB link、
+  重放幂等、冲突重放拒绝、缺失 KB 时 file/upload 整体回滚、修正后重试成功；
+  `TestFileUploadStoreValidationAndNilDB` 覆盖 nil DB 与非法入参。
+
+### 12.4 与基线的差异 / 缺口
+
+- 不实现真实 S3 I/O、multipart HTTP 流式上传、`file_uploads` 后台周期 sweeper 或 edge 路由；
+  `ClaimExpired` 只提供当前 scope 的领取原语，调度由后续装配/worker 负责；
+- 不实现上传配额、`global_files` 去重、病毒扫描、文档解析/Chunk 自动工作流、RAG embedding；
+- `file_uploads` schema 只保存 `multipart_upload_id` 与 `multipart_part_size`，不新增分片表；
+  分片 ETag/Size 由对象存储 `ListParts` 与 `Complete` 校验，数据库不持久化逐分片元数据；
+- `Complete` 对已存在 `files.file_hash` 仍只依赖 FK 约束，不自动写入 `global_files`。

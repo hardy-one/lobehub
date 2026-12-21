@@ -87,6 +87,10 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 LOBE-766～770 的 10 个 Goal/Work/AgentQuota/AgentCronJob/AgentHistoryJob/
 DocumentComment/DocumentLike/DocumentShare/FileShare/KnowledgeBaseOps 服务）：
 
+认证属性：除 `lobehub.v1.identity.OauthHandoffService` 为有意公开的合约（无凭证
+可调用，单独验证 200）外，其余 46 个已挂载服务均要求 API Key 认证，未认证请求
+返回 Connect `unauthenticated`（HTTP 401）；表格中该服务已标注为公开服务。
+
 | ConnectRPC 服务                                 | 路径前缀                                          | 实现来源                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `lobehub.v1.identity.ResourcePermissionService` | `/lobehub.v1.identity.ResourcePermissionService/` | `identity/api.NewResourcePermissionHandler` + `identity/app.NewResourcePermissionService`                        |

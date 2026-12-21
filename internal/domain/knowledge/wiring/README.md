@@ -116,7 +116,7 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 | `DocumentLookup.FindBySlug`                                   | `packages/database/src/models/document.ts:518-529` `findBySlug`                                                                                                 | 基于 `store.DocumentStore.FindBySlug`（完整投影，含 `content` / `editor_data` / `pages`），未命中 / 不可见 / 回收站返回 `(nil, nil)`                                        |
 | `DocumentLookup.FindByIDs`                                    | `packages/database/src/models/document.ts:382-397` `findByIds`                                                                                                  | 基于 `store.DocumentStore.FindByIDs`（去重并按输入顺序返回可见行），供批量删除预检                                                                                              |
 | `DocumentLookup.IsAncestorOf`                                 | `packages/database/src/models/document.ts:399-421` `isAncestorOf`                                                                                               | 直接委托 `store.DocumentStore.IsAncestorOf`：深度上限 512、含自身、沿 `parent_id` 的递归 CTE；与基线一样不过滤作用域 / 回收站，写流在调用前已用 scoped 查找校验父节点       |
-| `DocumentDeleter.DeleteDocument`                              | `apps/server/src/services/document/index.ts:643-685` `deleteDocument`（`custom/folder` 递归子节点）                                                            | 基于 `store.DocumentStore.DeleteSubtree`：硬删除调用者 ownership/visibility 作用域内根节点与可见文件夹子树；不删 files 行/对象存储、不 drop page room               |
+| `DocumentDeleter.DeleteDocument`                              | `apps/server/src/services/document/index.ts:643-685` `deleteDocument`（`custom/folder` 递归子节点）                                                            | 基于 `store.DocumentStore.DeleteSubtree`：硬删除调用者 ownership/visibility 作用域内根节点与可见文件夹子树，并级联删除文档/文件夹关联 files 行与注入对象存储的 released 对象（失败回滚可重试）；不 drop page room               |
 | `ResourceMetaReader.GetResourceMeta`                          | `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`                                                                                 | 只实现 document；从 `store.DocumentStore` 读取 `user_id` / `visibility` / `workspace_id`，不存在或 `is_deleted IS TRUE` 返回 `(nil, nil)`                                   |
 | `DocumentWriter.CreateDocument`                               | `apps/server/src/services/document/index.ts:184-304` `DocumentService.createDocument`                                                                           | 复用 `core.AssertValidDocumentParent`、`store.DocumentStore.Create`、`store.KnowledgeBaseStore.FindByID` 与 `core.MeasureDocumentCharCount`；不创建 KB mirror file          |
 | `RoomWriter.UpdateDocumentThroughRoom`                        | `apps/server/src/services/document/index.ts:710-910` `updateDocument` + `apps/server/src/services/pageCollab/bodyWriter.ts:254-300` `updateDocumentThroughRoom` | 仅实现直接行更新的子集：content / 计数、editorData、标题 / 文件名、fileType、parentId、metadata，以及 `expectedUpdatedAt` 预检查                                            |
@@ -200,7 +200,7 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 - `Documents`：`NewDocumentLookup(db, actor, visibility)`；
 - `DocumentWriter`：`NewDocumentWriter(db, actor, visibility)`；
 - `RoomWriter`：`charLimitRoomWriter`（包住 `NewRoomWriter`，见 §4.2）；
-- `DocumentDeleter`：`NewDocumentDeleter(db, actor, visibility)`；
+- `DocumentDeleter`：`NewDocumentDeleter(db, actor, visibility)` / `NewDocumentDeleterWithObjectDeleter(db, actor, visibility, deleter)`；
 - `KnowledgeBaseAccess`：`NewKnowledgeBaseAccess(db)`；
 - `ResourceMeta`：`NewResourceMetaReader(db, actor, visibility)`；
 - `ResourcePermissions`：`NewResourcePermissionWriter(db, actor)`；
@@ -255,7 +255,9 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
 - `DocumentLookup.IsAncestorOf` 与 store / 基线一致，使用**不做作用域过滤**的递归 CTE（深度上限
   512，起点算自身）；安全边界由 `writeFlow` 先做 scoped 父可见性与父存在性检查完成，跨用户 /
   跨 workspace 的父节点在进入 cycle 判断前已拒绝。
-- `DocumentDeleter.DeleteDocument` 适配 `store.DocumentStore.DeleteSubtree`：以调用者 ownership
+- `DocumentDeleter.DeleteDocument` 适配 `store.DocumentStore.DeleteSubtree`（LOBE-799 起传入
+  `DocumentDeleteOptions.ObjectDeleter`，通过 `WithDocumentObjectStorage` / `WithDocumentObjectDeleter`
+  装配）：以调用者 ownership
   作用域（personal `user_id = actor AND workspace_id IS NULL`；workspace 同 workspace 且
   nullable/public 或本人 private/owner）与 `is_deleted IS NOT TRUE` 递归收集根节点及沿
   `custom/folder` 链可达的后代后一次性硬删除，返回删除行数。根节点不可见/空 id 返回 0；
@@ -403,7 +405,8 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
   协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
 - `app.KnowledgeBaseAccess` / `app.DocumentContentAccessChecker` 的 agent/project mount usable resolver
   （`getKnowledgeBaseIdsMountedByBrowsers`）与文档分享 token 规则（`document_shares`）未实现。
-- 删除关联 `files` 行 / S3 对象与 page room 清理（`DocumentDeleter` 只删 `documents` 行）；
+- 文档协同 room 清理（LOBE-799 已补齐 `DocumentDeleter` 对关联 `files` 行与 stored object 的事务内级联，
+  但仍不 drop page room，也未接 knowledge TrashService 的 purge RPC）；
   `CreateDocumentsFromInput` / `DeleteDocumentsFromInput` 无跨条事务。
 
 其他已知差异 / 边界：
@@ -1091,7 +1094,8 @@ type ObjectStorage interface {
   与分页 ListParts、预签名无网络且使用注入 clock、404 分类、500 脱敏、缺凭据/禁用错误、取消/超时、
   env 与 KeyVaults 凭据（含 session token），以及 fake 内存实现；
 - 缺口：不部署真实 S3 集群、不做 edge HTTP multipart 流式路由、病毒扫描或对象生命周期后台任务。
-  LOBE-791 已补充一次性清理函数 `SweepExpiredUploads`（见 §18），周期调度仍留给装配层。
+  LOBE-791 已补充一次性清理函数 `SweepExpiredUploads`（见 §18）；LOBE-799 进一步提供可调用
+  worker/tick `UploadCleanupRunner`（见 §19），周期调度仍留给装配层。
 
 ## 16. LOBE-777 knowledge 入库管线 C：上传 Complete → Document → chunks
 
@@ -1352,3 +1356,50 @@ func SweepExpiredUploads(ctx, db, actor app.Actor, objectStorage ObjectStorage, 
   proxy / internal）、`FileObjectDeleter`（跳过/幂等/失败/禁用）、真实 PG + in-memory 的
   `SweepExpiredUploads`（过期单对象/multipart、非过期保留、stale cleaning、terminal 清理、失败
   cleaning 重试、取消/无存储），以及真实 PG + httptest fake S3 的 DELETE 请求验证。
+
+
+## 19. LOBE-799：删除级联对象清理与过期上传 cleanup runner
+
+```go
+func NewDocumentDeleterWithObjectDeleter(db *sql.DB, actor app.Actor, callerAgentVisibility store.CallerAgentVisibility, objectDeleter store.FileObjectDeleter) *DocumentDeleter
+func WithDocumentObjectStorage(objectStorage ObjectStorage) DocumentWriteContextOption
+func WithDocumentObjectDeleter(deleter store.FileObjectDeleter) DocumentWriteContextOption
+
+type UploadCleanupRunnerOption func(*UploadCleanupRunner)
+func WithUploadCleanupClock(clock func() time.Time) UploadCleanupRunnerOption
+func WithUploadCleanupBatchSize(batchSize int) UploadCleanupRunnerOption
+func WithUploadCleanupSessionTTL(ttl time.Duration) UploadCleanupRunnerOption
+func WithUploadCleanupLease(lease time.Duration) UploadCleanupRunnerOption
+func WithUploadCleanupTerminalRetention(retention time.Duration) UploadCleanupRunnerOption
+func WithUploadCleanupMaxScopes(maxScopes int) UploadCleanupRunnerOption
+func WithUploadCleanupLogger(logger *slog.Logger) UploadCleanupRunnerOption
+func WithUploadCleanupFailureHandler(handler func(upload *store.FileUploadRecord, err error)) UploadCleanupRunnerOption
+func NewUploadCleanupRunner(db *sql.DB, objectStorage ObjectStorage, options ...UploadCleanupRunnerOption) *UploadCleanupRunner
+func (r *UploadCleanupRunner) Tick(ctx context.Context) (UploadCleanupTickResult, error)
+func (r *UploadCleanupRunner) RunOnce(ctx context.Context) (UploadCleanupTickResult, error)
+
+type UploadCleanupTickResult struct { Scopes int; UploadSweepResult }
+func WithUploadSweepBatchSize(batchSize int) UploadSweepOption
+func WithUploadSweepSessionTTL(ttl time.Duration) UploadSweepOption
+func WithUploadSweepCleanupLease(lease time.Duration) UploadSweepOption
+func WithUploadSweepTerminalRetention(retention time.Duration) UploadSweepOption
+func WithUploadSweepFailureHandler(handler func(upload *store.FileUploadRecord, err error)) UploadSweepOption
+```
+
+- `DocumentDeleter` 现在复用 `store.DocumentStore.DeleteSubtree` 的 files/object 级联；`KnowledgeBaseHandler`
+  通过 `WithKnowledgeBaseObjectStorage` 把同一 `wiring.ObjectStorage` 注入 `DocumentDeleter`
+  （`WithDocumentObjectStorage`）与 `KnowledgeBaseStoreOptions.DeleteOptions.ObjectDeleter`。
+  `FileObjectDeleter` 保持 LOBE-791 的 URL→key/跳过/缺失幂等语义；store 在事务提交前调用，失败回滚并返回
+  `*store.ObjectCleanupError`。
+- `UploadCleanupRunner` 镜像基线全局 `sweepFileUploads` 的跨用户视角，但保留本仓库每 actor scope 的
+  store 隔离：`store.ListFileUploadCleanupScopes` 发现存在 `active expired` / `cleaning stale` /
+  `terminal past retention` 的 distinct `(user_id, workspace_id)`，同一 tick 共享一次注入时钟调用
+  `SweepExpiredUploads`；`Failed` 行保留 `cleaning` 并在 `CleanupLease` 后由下次 tick 重试，failure
+  handler/logger 可见失败，绝不静默丢对象；无对象存储 fail closed（`ErrObjectStorageDisabled`），nil DB
+  `ErrNilDB`，取消传播 `context.Canceled`。
+- 仍不做：真实外部 S3、周期调度守护进程/River 注册、病毒扫描、对象存储 GC；不新增 proto/RPC。
+- 测试：`upload_cleanup_runner_test.go`（真实 PG 临时库 `lobe_native_knowledge_wiring_*` + in-memory
+  object storage）：多 scope（alice personal/ws_1、bob personal）过期 single/multipart/stale cleaning/
+  terminal retention 清理、非过期保留、重复 tick 幂等；对象删除失败保留 cleaning、failure handler 捕获、
+  lease 前不重领、lease 后恢复清理；nil storage/nil DB/canceled context。Document/KB 删除级联对象测试见
+  `../store/README.md` §17 与 `../api/README.md` §19。

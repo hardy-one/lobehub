@@ -47,11 +47,12 @@
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
-`setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
-`deleteAllWithFiles`、成员权限、文件上传 / 解析 / S3 签名 / 实际对象清理 / `fileShare`、文档解析器、RAG 语义检索 /
-向量 ANN、embedding provider、API/ConnectRPC，也不在 store 里实现 app 层权限 / 父节点校验；
-L3-24 只交付 chunk/embedding 的真实持久化原语，L3-30 + LOBE-754 交付 File 元数据的写入 / 软删 / 硬删 /
-列表原语。
+`setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace`、成员权限、
+文件上传 / 解析 / S3 签名 / `fileShare`、文档解析器、RAG 语义检索 / 向量 ANN、embedding provider、
+API/ConnectRPC，也不在 store 里实现 app 层权限 / 父节点校验；L3-24 只交付 chunk/embedding 的真实持久化原语，
+L3-30 + LOBE-754 交付 File 元数据的写入 / 软删 / 硬删 / 列表原语。LOBE-799 已补齐
+`DeleteSubtree` 的 Document→files→对象级联、`Delete` / `DeleteAll` / `Purge` 的
+`deleteWithFiles` 语义与过期上传 cleanup scope 发现（详见 §17），实际 S3 客户端与周期调度仍在 wiring/装配层。
 核心规则仍在 `internal/domain/knowledge/core`；
 `store` 仅在 `FileStoreAttachmentLookup` 适配 `core.AttachmentFileLookup` 与
 `DocumentHistoryStore` 复用 `core.IsValidEditorData` 时 import core（比较 diff 复用
@@ -153,7 +154,8 @@ func (s *DocumentStore) Update(ctx context.Context, id string, patch DocumentUpd
 func (s *DocumentStore) SyncFromFile(ctx context.Context, fileID string, patch SyncFromFilePatch) ([]string, error)
 func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error)
 func (s *DocumentStore) DeleteAll(ctx context.Context) (int64, error)
-func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, error)
+func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string, options ...DocumentDeleteOptions) (int64, error)
+func (s *DocumentStore) PurgeSubtree(ctx context.Context, id string, options ...DocumentDeleteOptions) (int64, error)
 func (s *DocumentStore) FindBySlug(ctx context.Context, slug string) (*DocumentRecord, error)
 func (s *DocumentStore) FindBySource(ctx context.Context, source, sourceType string) (*DocumentSourceRecord, error)
 func (s *DocumentStore) FindByFileID(ctx context.Context, fileID string, fileScopes ...core.FileAccessScope) (*DocumentRecord, error)
@@ -198,11 +200,16 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
 - `Update` 返回提交后的 `updated_at`；作用域内无匹配行返回 `(nil, nil)`。`Delete` / `DeleteAll` /
   `DeleteSubtree` 返回实际删除行数；`FindBySlug` / `FindBySource` / `FindByFileID` 无匹配返回
   `(nil, nil)`。
-- `DeleteSubtree` 用递归 CTE 删除可见根节点及其可见 `custom/folder` 子树（根节点要求 ordinary
-  readScope；后代沿 `parent_id` 且只有 `custom/folder` 节点继续递归，过滤 `ownership` 作用域 +
-  `is_deleted IS NOT TRUE`，与基线 `deleteDocument` 的文件夹递归一致）。非 folder 子节点只删除
-  自身，其子节点与他人 private / 软删节点由 `parent_id` 外键 `ON DELETE SET NULL` 提升为根；
-  空 id 不查库返回 0，`UNION` 去重可终止环。
+- `DeleteSubtree` 用递归 CTE 删除可见根节点及其可见 `custom/folder` 子树，并（LOBE-799）在同一事务内
+  按基线 `DocumentService.deleteDocument` 级联删除文档 `file_id` 与文件夹下 `files.parent_id` 的 live
+  ordinary 文件行：chunks/embeddings/document\_chunks/file\_chunks、镜像 `source_type='file'` 文档、
+  `async_tasks`、`files`、未再引用的 `global_files`。传入 `DocumentDeleteOptions.ObjectDeleter` 时，
+  released 行的对象在事务提交前删除；对象删除失败返回 `*ObjectCleanupError` 并回滚整笔事务（可重试）。
+  根节点要求 ordinary readScope；后代沿 `parent_id` 且只有 `custom/folder` 节点继续递归，过滤
+  `ownership` 作用域 + `is_deleted IS NOT TRUE`，与基线 `deleteDocument` 一致；非 folder 子节点只删除
+  自身，其子节点与他人 private / 软删节点由 `parent_id` 外键 `ON DELETE SET NULL` 提升为根；空 id
+  不查库返回 0，`UNION` 去重可终止环。他人/跨 workspace/软删文件与外部 URL 不会被删除或释放；
+  `PurgeSubtree` 是软删/回收站 purge 钩子，使用 `IncludeTrashed` 同样清理软删文档与文件。
 - `SyncFromFile` 空 patch 不查库直接返回空切片；返回的 id 排序后输出（基线 `returning` 顺序未规定）。
 - `FindByIDs` 空输入**不查库**直接返回空切片；非空输入保持输入顺序、同一 id 重复出现只返回一行；
   不存在或不可见的 id 被省略。基线 `findByIds` 未规定顺序（由 PostgreSQL 决定），本实现按任务允许
@@ -220,6 +227,7 @@ type KnowledgeBaseStoreOptions struct {
     UserID                string
     WorkspaceID           *string // nil 或空白 = personal；非空按基线 trim
     CallerAgentVisibility CallerAgentVisibility // store 默认；FindByID/Query 可逐次覆盖
+    DeleteOptions         KnowledgeBaseDeleteOptions // LOBE-799: ObjectDeleter / RemoveGlobalFile / RestrictToCreator / IncludeTrashed
 }
 
 type KnowledgeBaseQueryOptions struct {
@@ -321,6 +329,7 @@ func (s *KnowledgeBaseStore) Create(ctx context.Context, input CreateKnowledgeBa
 func (s *KnowledgeBaseStore) Update(ctx context.Context, id string, patch KnowledgeBaseUpdate) (int64, error)
 func (s *KnowledgeBaseStore) Delete(ctx context.Context, id string) (int64, error)
 func (s *KnowledgeBaseStore) DeleteAll(ctx context.Context) (int64, error)
+func (s *KnowledgeBaseStore) Purge(ctx context.Context, id string) (int64, error)
 func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(ctx context.Context, knowledgeBaseID string, fileIDs []string) ([]KnowledgeBaseFileRecord, error)
 func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(ctx context.Context, knowledgeBaseID string, ids []string) (int64, error)
 ```
@@ -2546,3 +2555,71 @@ func (s *ChunkStore) GetChunksTextByDocumentID(ctx context.Context, documentID s
 nil DB；`chunk_store_test.go`（`TestChunkStoreGetChunksTextByDocumentID`）覆盖排序/空文本过滤/
 Table 后缀/软删与跨用户隔离/nil DB。与基线差异：`BulkCreate` 保持 `DO NOTHING` 语义不变，
 自动 embedding 使用新增的 `BulkUpsert` 以满足「重复不重复插入、内容变更时更新」。
+
+
+## 17. LOBE-799 存储清理闭环：Document / KnowledgeBase 级联对象与过期上传 scope
+
+新增/扩展：
+
+```go
+type DocumentDeleteOptions struct {
+    RestrictToCreator bool
+    RemoveGlobalFile *bool
+    ObjectDeleter    FileObjectDeleter
+    IncludeTrashed   bool
+}
+func (s *DocumentStore) DeleteSubtree(ctx, id string, options ...DocumentDeleteOptions) (int64, error)
+func (s *DocumentStore) PurgeSubtree(ctx, id string, options ...DocumentDeleteOptions) (int64, error)
+
+type KnowledgeBaseDeleteOptions struct {
+    RestrictToCreator bool
+    RemoveGlobalFile *bool
+    ObjectDeleter    FileObjectDeleter
+    IncludeTrashed   bool
+}
+func (s *KnowledgeBaseStore) Purge(ctx context.Context, id string) (int64, error)
+
+type FileUploadCleanupScope struct { UserID, WorkspaceID string }
+type FileUploadCleanupScopeQuery struct {
+    Now time.Time; CleanupLease, TerminalRetention time.Duration; Limit int
+}
+func ListFileUploadCleanupScopes(ctx, db, query FileUploadCleanupScopeQuery) ([]FileUploadCleanupScope, error)
+```
+
+- **Document 语义映射**：`DeleteSubtree` 对应基线 `DocumentService.deleteDocument`（`apps/server/src/services/document/index.ts:643-685`）：
+  递归删除可见 `custom/folder` 子树；删除每个文档 `file_id` 关联文件；删除被删除文件夹下
+  `files.parent_id` 的可见文件；文件删除复用 `hardDeleteFilesTx`（与 `HardDeleteFile(s)` 同一事务内
+  级联），最后删除 `documents` 行并入队 FTS outbox。`files.parent_id` 作用域使用标准 workspace
+  scope（不被 public-agent visibility 收紧，对齐基线 `new FileModel(db, userId, workspaceId)`）；
+  只删除当前用户/workspace 可见的 live ordinary 文件，他人、跨 workspace、私有他人文件、软删文件与
+  `agentShare` provenance 文件均不删除，外部/`internal://` URL 由 deleter 跳过。
+- **软删 vs 硬删 / 回收站 purge**：普通 `DeleteSubtree` 只处理 live 文档（根/子节点均过滤
+  `is_deleted IS NOT TRUE`）与 live 文件；软删文档默认不可见且返回 0，软删文件行/对象保留（基线
+  `FileModel.delete` 走 `buildWorkspaceWhere(notTrashed)`）。`PurgeSubtree` 为回收站 purge 钩子，置
+  `IncludeTrashed` 后在 caller scope 内一并删除软删文档、软删文件并释放对象，仍不跨用户/workspace。
+- **KB `deleteWithFiles` 语义映射**：`Delete` / `DeleteAll` 对齐基线
+  `KnowledgeBaseModel.deleteWithFiles` / `deleteAllWithFiles`（`packages/database/src/models/knowledgeBase.ts:719-803`）：
+  事务内先锁 scope 内 live KB，随后按 `knowledge_base_files` 的 caller scope 聚合，只选「所有可见
+  link 都指向本次目标 KB 集合」的 exclusive file ids（共享给幸存 KB、软删 KB 或 scope 外 link 的文件
+  保留），调用 `hardDeleteFilesTx` 物理删除文件行并级联 chunks/镜像文档/async task/global files/
+  object deleter，再删除 KB 行与既有 FTS fanout/outbox；`documents.knowledge_base_id` 仍由 FK
+  `SET NULL` 解绑。`DeleteAll` 先锁全部 live scope KB，因此多 KB 共享文件在整批删除时也会被回收；
+  `Delete` 逐个调用时后删除的 KB 会重新评估 exclusive 文件（与基线顺序调用等价）。`Purge` 对
+  soft-deleted KB 使用 `IncludeTrashed` 删除其软删文件并释放对象。
+- **对象删除原子性/失败语义**：对象删除在 DB 事务提交前执行；`ObjectDeleter` 返回错误时整笔事务
+  回滚并返回 `*store.ObjectCleanupError`，文档/KB/文件/global 行均保持原状，修好存储后重试即可。
+  若对象已成功删除而后续 DB commit 失败，行仍在而对象缺失，重试时 deleter 把已缺失对象视为幂等
+  no-op（`InMemoryObjectStorage`/`FileObjectDeleter` 的 `storage.ErrObjectNotFound` 语义）并完成
+  落库；部分对象删除失败时已删除对象不回滚（外部对象存储无法随 DB 回滚），但 DB 行完整回滚，
+  重试幂等完成。未传 `ObjectDeleter` 时退化为 DB-only（与 `FileService` 旧行为一致，调用方负责清理）。
+- **过期上传 scope 发现**：`ListFileUploadCleanupScopes` 只读查询有「expired active / stale cleaning /
+  terminal past retention」行的 distinct `(user_id, workspace_id)`，供 wiring runner 对每个 actor
+  scope 调用现有 `SweepExpiredUploads`；不改变 `file_uploads` 状态机，失败行仍留 `cleaning` 由
+  `CleanupLease` 后重试。
+
+真实 PG 测试：`store/cleanup_cascade_test.go` 覆盖 Document 多文件/文件夹锚定文件/软删文件与 purge/
+跨用户与跨 workspace 越权/对象删除失败回滚重试/重复调用幂等、KB exclusive vs 共享/软删/他人文件、
+DeleteAll 与 Purge、对象失败回滚重试。
+
+已知缺口：不实现真实 S3 集群、周期调度守护进程、对象存储 GC 或文档协同 room 清理；`DeleteAll`
+仍按 live scope KB 集合预聚合，极端并发下与基线一样由行锁/重试兜底。

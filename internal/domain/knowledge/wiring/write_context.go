@@ -15,6 +15,7 @@ type documentWriteContextOptions struct {
 	charLimitChecker      core.DocumentCharLimitChecker
 	mentionNotifier       app.DocumentMentionNotifier
 	callerAgentVisibility store.CallerAgentVisibility
+	objectDeleter         store.FileObjectDeleter
 }
 
 // DocumentWriteContextOption customizes NewDocumentWriteContext.
@@ -66,6 +67,27 @@ func WithCallerAgentVisibility(visibility store.CallerAgentVisibility) DocumentW
 	}
 }
 
+// WithDocumentObjectStorage wires object storage into DocumentDeleter so the
+// file rows released by a document delete have their stored objects removed in
+// the delete transaction.
+func WithDocumentObjectStorage(objectStorage ObjectStorage) DocumentWriteContextOption {
+	return func(options *documentWriteContextOptions) {
+		if objectStorage != nil {
+			options.objectDeleter = NewFileObjectDeleter(objectStorage)
+		}
+	}
+}
+
+// WithDocumentObjectDeleter injects a store.FileObjectDeleter directly, for
+// callers that already own the object deletion adapter.
+func WithDocumentObjectDeleter(deleter store.FileObjectDeleter) DocumentWriteContextOption {
+	return func(options *documentWriteContextOptions) {
+		if deleter != nil {
+			options.objectDeleter = deleter
+		}
+	}
+}
+
 // ImmediateAfterResponse runs scheduled work synchronously, matching the
 // baseline fallback when no request-scoped after() host is available.
 type ImmediateAfterResponse struct{}
@@ -107,7 +129,7 @@ func NewDocumentWriteContext(
 		Documents:                NewDocumentLookup(db, actor, options.callerAgentVisibility),
 		DocumentWriter:           NewDocumentWriter(db, actor, options.callerAgentVisibility),
 		RoomWriter:               newCharLimitRoomWriter(db, actor, options.callerAgentVisibility, options.charLimitChecker),
-		DocumentDeleter:          NewDocumentDeleter(db, actor, options.callerAgentVisibility),
+		DocumentDeleter:          NewDocumentDeleterWithObjectDeleter(db, actor, options.callerAgentVisibility, options.objectDeleter),
 		KnowledgeBaseAccess:      NewKnowledgeBaseAccess(db),
 		ResourceMeta:             NewResourceMetaReader(db, actor, options.callerAgentVisibility),
 		ResourcePermissions:      NewResourcePermissionWriter(db, actor),

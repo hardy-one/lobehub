@@ -8,6 +8,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 )
 
 // newConnectError builds a ConnectRPC status with a caller-safe message only.
@@ -69,6 +70,9 @@ func mapStoreError(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	}
+	if mapped, ok := mapObjectCleanupError(err); ok {
+		return mapped
+	}
 	switch {
 	case errors.Is(err, store.ErrDocumentNotFound):
 		return documentNotFoundError()
@@ -122,6 +126,9 @@ func mapAppError(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	}
+	if mapped, ok := mapObjectCleanupError(err); ok {
+		return mapped
+	}
 	if appErr, ok := app.AsError(err); ok {
 		switch appErr.Kind() {
 		case app.ErrorKindBadRequest:
@@ -143,4 +150,28 @@ func mapAppError(err error) error {
 		}
 	}
 	return mapStoreError(err)
+}
+
+// mapObjectCleanupError maps a wrapped *store.ObjectCleanupError to an
+// explicit storage failure without leaking credentials or provider details.
+// The store has already rolled the transaction back, so callers may retry.
+func mapObjectCleanupError(err error) (error, bool) {
+	var cleanupErr *store.ObjectCleanupError
+	if !errors.As(err, &cleanupErr) {
+		return nil, false
+	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled"), true
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded"), true
+	}
+	switch {
+	case errors.Is(err, wiring.ErrObjectStorageDisabled):
+		return newConnectError(connect.CodeFailedPrecondition, "object storage is disabled"), true
+	case errors.Is(err, wiring.ErrObjectStorageCredentialsMissing):
+		return newConnectError(connect.CodeFailedPrecondition, "object storage credentials are missing"), true
+	default:
+		return newConnectError(connect.CodeUnavailable, "object storage operation failed"), true
+	}
 }

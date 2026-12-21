@@ -181,6 +181,9 @@ type UploadSweepOptions struct {
 	SessionTTL        time.Duration
 	CleanupLease      time.Duration
 	TerminalRetention time.Duration
+	// OnFailure observes per-upload cleanup failures before the row stays in
+	// cleaning for a later retry. The failure never removes the row or object.
+	OnFailure func(upload *store.FileUploadRecord, err error)
 }
 
 // UploadSweepOption customizes SweepExpiredUploads.
@@ -257,6 +260,7 @@ func SweepExpiredUploads(
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return result, ctxErr
 			}
+			notifyUploadSweepFailure(config.OnFailure, upload, err)
 			result.Failed++
 			continue
 		}
@@ -264,6 +268,7 @@ func SweepExpiredUploads(
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return result, ctxErr
 			}
+			notifyUploadSweepFailure(config.OnFailure, upload, err)
 			result.Failed++
 			continue
 		}
@@ -275,4 +280,14 @@ func SweepExpiredUploads(
 	}
 	result.Deleted = deleted
 	return result, nil
+}
+
+func notifyUploadSweepFailure(
+	handler func(upload *store.FileUploadRecord, err error),
+	upload *store.FileUploadRecord,
+	err error,
+) {
+	if handler != nil && upload != nil && err != nil {
+		handler(upload, err)
+	}
 }

@@ -1,20 +1,36 @@
 package tools
 
-import "fmt"
+import (
+	"fmt"
+	"sort"
+)
 
-// BuiltinDependencies bundles the domain ports required by the first Tier 1
-// builtin tool batch. The composition root supplies adapters over the
-// knowledge, conversation, workspace and integration domain services.
+// BuiltinDependencies bundles the domain ports required by the Tier 1 builtin
+// tool batches. The composition root supplies adapters over the knowledge,
+// conversation, workspace, agent, project, skill and integration services.
 type BuiltinDependencies struct {
 	KnowledgeBase KnowledgeBasePort
 	Memory        MemoryPort
 	Message       MessagePort
 	Task          TaskPort
 	Goal          GoalPort
+
+	Work              WorkPort
+	AgentBuilder      AgentBuilderPort
+	AgentDocuments    AgentDocumentsPort
+	AgentManagement   AgentManagementPort
+	AgentSignal       AgentSignalPort
+	GroupAgentBuilder GroupAgentBuilderPort
+	GroupManagement   GroupManagementPort
+	LobeAgent         LobeAgentPort
+	Skills            SkillsPort
+	SkillStore        SkillStorePort
+	SkillMaintainer   SkillMaintainerPort
+	Project           ProjectPort
 }
 
-// NewBuiltinTools builds the six first-batch Tier 1 tools. It fails loudly
-// when a required port is missing instead of registering an unusable shell.
+// NewBuiltinTools builds all registered Tier 1 tools. It fails loudly when a
+// required port is missing instead of registering an unusable shell.
 func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if deps.KnowledgeBase == nil {
 		return nil, fmt.Errorf("builtin tools: KnowledgeBasePort is required")
@@ -30,6 +46,42 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	}
 	if deps.Goal == nil {
 		return nil, fmt.Errorf("builtin tools: GoalPort is required")
+	}
+	if deps.Work == nil {
+		return nil, fmt.Errorf("builtin tools: WorkPort is required")
+	}
+	if deps.AgentBuilder == nil {
+		return nil, fmt.Errorf("builtin tools: AgentBuilderPort is required")
+	}
+	if deps.AgentDocuments == nil {
+		return nil, fmt.Errorf("builtin tools: AgentDocumentsPort is required")
+	}
+	if deps.AgentManagement == nil {
+		return nil, fmt.Errorf("builtin tools: AgentManagementPort is required")
+	}
+	if deps.AgentSignal == nil {
+		return nil, fmt.Errorf("builtin tools: AgentSignalPort is required")
+	}
+	if deps.GroupAgentBuilder == nil {
+		return nil, fmt.Errorf("builtin tools: GroupAgentBuilderPort is required")
+	}
+	if deps.GroupManagement == nil {
+		return nil, fmt.Errorf("builtin tools: GroupManagementPort is required")
+	}
+	if deps.LobeAgent == nil {
+		return nil, fmt.Errorf("builtin tools: LobeAgentPort is required")
+	}
+	if deps.Skills == nil {
+		return nil, fmt.Errorf("builtin tools: SkillsPort is required")
+	}
+	if deps.SkillStore == nil {
+		return nil, fmt.Errorf("builtin tools: SkillStorePort is required")
+	}
+	if deps.SkillMaintainer == nil {
+		return nil, fmt.Errorf("builtin tools: SkillMaintainerPort is required")
+	}
+	if deps.Project == nil {
+		return nil, fmt.Errorf("builtin tools: ProjectPort is required")
 	}
 	knowledgeBaseTool, err := NewKnowledgeBaseTool(deps.KnowledgeBase)
 	if err != nil {
@@ -51,18 +103,79 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Tool{
+	workTool, err := NewWorkTool(deps.Work)
+	if err != nil {
+		return nil, err
+	}
+	agentBuilderTool, err := NewAgentBuilderTool(deps.AgentBuilder)
+	if err != nil {
+		return nil, err
+	}
+	agentDocumentsTool, err := NewAgentDocumentsTool(deps.AgentDocuments)
+	if err != nil {
+		return nil, err
+	}
+	agentManagementTool, err := NewAgentManagementTool(deps.AgentManagement)
+	if err != nil {
+		return nil, err
+	}
+	agentSignalTools, err := NewAgentSignalTools(deps.AgentSignal)
+	if err != nil {
+		return nil, err
+	}
+	groupAgentBuilderTool, err := NewGroupAgentBuilderTool(deps.GroupAgentBuilder)
+	if err != nil {
+		return nil, err
+	}
+	groupManagementTool, err := NewGroupManagementTool(deps.GroupManagement)
+	if err != nil {
+		return nil, err
+	}
+	lobeAgentTool, err := NewLobeAgentTool(deps.LobeAgent)
+	if err != nil {
+		return nil, err
+	}
+	skillsTool, err := NewSkillsTool(deps.Skills)
+	if err != nil {
+		return nil, err
+	}
+	skillStoreTool, err := NewSkillStoreTool(deps.SkillStore)
+	if err != nil {
+		return nil, err
+	}
+	skillMaintainerTool, err := NewSkillMaintainerTool(deps.SkillMaintainer)
+	if err != nil {
+		return nil, err
+	}
+	projectTool, err := NewProjectTool(deps.Project)
+	if err != nil {
+		return nil, err
+	}
+	tools := []Tool{
 		NewCalculatorTool(),
 		knowledgeBaseTool,
 		memoryTool,
 		messageTool,
 		taskTool,
 		goalTool,
-	}, nil
+		workTool,
+		agentBuilderTool,
+		agentDocumentsTool,
+		agentManagementTool,
+		groupAgentBuilderTool,
+		groupManagementTool,
+		lobeAgentTool,
+		skillsTool,
+		skillStoreTool,
+		skillMaintainerTool,
+		projectTool,
+	}
+	tools = append(tools, agentSignalTools...)
+	return tools, nil
 }
 
-// NewBuiltinRegistry creates a registry containing the six first-batch Tier 1
-// tools wired to deps.
+// NewBuiltinRegistry creates a registry containing every registered Tier 1
+// tool wired to deps.
 func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	tools, err := NewBuiltinTools(deps)
 	if err != nil {
@@ -71,15 +184,32 @@ func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	return NewRegistry(tools...)
 }
 
-// BuiltinIdentifiers lists the canonical identifiers of the six tools in this
-// batch, in sorted order.
+// BuiltinIdentifiers lists the canonical identifiers of all registered tools
+// in sorted order.
 func BuiltinIdentifiers() []string {
-	return []string{
-		GoalIdentifier,
+	identifiers := []string{
 		CalculatorIdentifier,
 		KnowledgeBaseIdentifier,
+		MemoryIdentifier,
 		MessageIdentifier,
 		TaskIdentifier,
-		MemoryIdentifier,
+		GoalIdentifier,
+		WorkIdentifier,
+		AgentBuilderIdentifier,
+		AgentDocumentsIdentifier,
+		AgentManagementIdentifier,
+		AgentSignalReviewIdentifier,
+		AgentSignalReflectionIdentifier,
+		AgentSignalFeedbackIdentifier,
+		AgentSignalSkillMgrIdentifier,
+		GroupAgentBuilderIdentifier,
+		GroupManagementIdentifier,
+		LobeAgentIdentifier,
+		SkillsIdentifier,
+		SkillStoreIdentifier,
+		SkillMaintainerIdentifier,
+		ProjectIdentifier,
 	}
+	sort.Strings(identifiers)
+	return identifiers
 }

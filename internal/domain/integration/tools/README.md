@@ -1,8 +1,12 @@
-# integration/tools — ToolRegistry 与首批 Tier 1 Builtin Tools（spec §6.5）
+# integration/tools — ToolRegistry 与 Tier 1 Builtin Tools（spec §6.5）
 
-本包实现 `integration.ToolRegistry` 与第一批进程内原生 Go Tier 1 工具：
+本包实现 `integration.ToolRegistry` 与两批进程内原生 Go Tier 1 工具。第一批为
 `lobe-calculator`、`lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、
-`lobe-task`、`builtin-goal`（legacy alias `lobe-goal`）。
+`lobe-task`、`builtin-goal`（legacy alias `lobe-goal`）；第二批（LOBE-801）为
+`lobe-work`、`lobe-agent-builder`、`lobe-agent-documents`、`lobe-agent-management`、
+Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-management`、
+`lobe-agent`、`builtin-skills`（alias `lobe-skills`）、`lobe-skill-store`、
+`lobe-skill-maintainer` 与 `builtin-project`。
 
 ## 基线
 
@@ -14,6 +18,13 @@
 - 对照包：`packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
   各包只提供 manifest/types；执行器语义对照
   `apps/server/src/services/toolExecution/serverRuntimes/*` 与对应 `ExecutionRuntime`。
+- 第二批基线：主线 `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`
+  `refactor/native-backend` HEAD `6d2a5822be9d8ad0f34bced2b966c527311fdfc8`；交付 worktree
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-agent-n`，分支
+  `refactor/native-layer3-integration-tools-agent-n`；未 push。对照
+  `packages/builtin-tool-{work,agent-builder,agent-documents,agent-management,agent-signal,
+  group-agent-builder,group-management,lobe-agent,skills,skill-store,skill-maintainer,project}`
+  及 `apps/server/src/services/toolExecution/serverRuntimes/` 对应 runtime。
 
 ## 基础设施
 
@@ -43,13 +54,20 @@
   （`ErrPermissionDenied` / `ErrNotFound` / `ErrConflict` / `ErrInvalidInput` /
   `ErrFailedPrecondition` / `ErrUnavailable`）或 `*Error` 会被分类；其余错误统一脱敏为
   `internal` + `"tool execution failed"`，原始 cause 只通过 `Unwrap` 留给内部日志。
-- Scope 透传：`Scope{UserID, WorkspaceID, AgentID, TopicID, TaskID, MessageID,
-  OperationID, Permissions}` 经 `Invocation.Scope` 原样传给执行器/端口；身份不从工具参数
-  读取。
+- Scope 透传：`Scope{UserID, WorkspaceID, AgentID, ProjectID, GroupID, TopicID, TaskID,
+  MessageID, OperationID, Permissions}` 经 `Invocation.Scope` 原样传给执行器/端口；身份不从
+  工具参数读取。第二批新增 `ProjectID` / `GroupID` 仅用于承载已验证的当前项目/群组上下文，
+  不替代鉴权身份。
 - 权限声明：`calculator:use`、`knowledge-base:read|write`、`memory:read|write`、
-  `message:read|write`、`task:read|write`、`goal:write`。所有 action 默认
-  intervention mode=`never`；仅 `builtin-goal.createGoal` 对齐基线
-  `humanIntervention: 'always'`，审批类型 `goal_creation`。
+  `message:read|write`、`task:read|write`、`goal:write`；第二批按领域声明
+  `work:write`、`agent-builder:read|write`、`agent-documents:read|write`、
+  `agent-management:read|write|call`、`agent-signal:read|write`、
+  `group-agent-builder:read|write`、`group-management:orchestrate|execute`、
+  `lobe-agent:read|write`、`skills:read|execute|write`、`skill-store:read|write`、
+  `skill-maintainer:read|write`、`project:read|write`。所有 action 默认 intervention
+  mode=`never`；需审批动作逐项对齐基线并声明类型（如 `goal_creation`、`plugin_install`、
+  `agent_delete`、`group_create`、`task_execution`、`user_question`、`skill_install`、
+  `project_change`）。
 
 ## 领域 Ports
 
@@ -63,6 +81,12 @@
 - `MessagePort`：平台消息发送/读取/编辑/删除/搜索、reaction、pin、thread。
 - `TaskPort`：任务创建/列表/查看/编辑/状态更新/删除、评论增改删、workspace 成员列表。
 - `GoalPort`：goal graph 创建 + 首轮 coordinator 调度。
+- 第二批 ports：`WorkPort`、`AgentBuilderPort`、`AgentDocumentsPort`、
+  `AgentManagementPort`、`AgentSignalPort`、`GroupAgentBuilderPort`、
+  `GroupManagementPort`、`LobeAgentPort`、`SkillsPort`、`SkillStorePort`、
+  `SkillMaintainerPort`、`ProjectPort`；所有 AgentRuntime/Workflow/子 Agent/群组调度、
+  文档持久化、市场搜索与导入、技能执行/registry、项目 runner 与命令执行均经端口注入，
+  测试使用 fake 实现。
 - `BuiltinDependencies` / `NewBuiltinTools` / `NewBuiltinRegistry`：缺任一必需端口即
   失败，不注册不可用的空壳工具。
 
@@ -148,14 +172,120 @@
   - 支持 legacy alias `lobe-goal` 查找与执行，Execution 返回 canonical
     `builtin-goal`。
 
+## 第二批工具与基线动作映射（LOBE-801）
+
+第二批覆盖 12 个工具包。`agent-signal` 基线本身由四个持久化 identifier 组成，因此本包
+注册四个模式工具；合计 21 个 canonical tool（首批 6 个 + 第二批 15 个 identifier）。
+
+| 工具 identifier | 已实现动作（对齐基线 manifest） | 权限 / Intervention |
+| --- | --- | --- |
+| `lobe-work` | `createWork`、`updateWork`、`deleteWork`（3/3） | `work:write`；均 `never` |
+| `lobe-agent-builder` | `getAvailableModels`、`searchMarketTools`、`installPlugin`、`updateConfig`、`updatePrompt`（5/5） | read / write；`installPlugin` 为 `always` |
+| `lobe-agent-documents` | `createDocument`、`readDocument`、`replaceDocumentContent`、`modifyNodes`、`removeDocument`、`renameDocument`、`copyDocument`、`createFolder`、`moveDocuments`、`listDocuments`、`updateLoadRule`（11/11） | read / write；均 `never` |
+| `lobe-agent-management` | `createAgent`、`updateAgent`、`deleteAgent`、`getAgentDetail`、`duplicateAgent`、`installPlugin`、`searchMarketTools`、`updatePrompt`、`searchAgent`、`callAgent`（10/10） | read / write / call；`deleteAgent` 为 `required`，`installPlugin` 为 `always` |
+| `agent-signal-review` | 资源 5 + review 7：`listManagedSkills`、`getManagedSkill`、`writeMemory`、`createSkillIfAbsent`、`replaceSkillContentCAS`、`listSelfReviewProposals`、`readSelfReviewProposal`、`createSelfReviewProposal`、`refreshSelfReviewProposal`、`supersedeSelfReviewProposal`、`closeSelfReviewProposal`、`recordSelfReviewIdea`（12/12） | read / write；均 `never` |
+| `agent-signal-reflection` | 资源 5 + `recordReflectionIdea`、`recordSelfFeedbackIntent`（7/7） | read / write；均 `never` |
+| `agent-signal-feedback-intent` | 同 reflection 的 7 个动作（7/7） | read / write；均 `never` |
+| `agent-signal-skill-management` | `listManagedSkills`、`getManagedSkill`、`createSkillIfAbsent`、`replaceSkillContentCAS`（4/4） | read / write；均 `never` |
+| `lobe-group-agent-builder` | `getAgentInfo`、`searchAgent`、`createAgent`、`createGroup`、`batchCreateAgents`、`inviteAgent`、`removeAgent`、`getAvailableModels`、`searchMarketTools`、`installPlugin`、`updateConfig`、`updateAgentPrompt`、`updateGroup`、`updateGroupPrompt`（14/14） | read / write；`createAgent` / `createGroup` / `batchCreateAgents` 为 `required`，`installPlugin` 为 `always` |
+| `lobe-group-management` | `speak`、`broadcast`、`executeAgentTask`、`executeAgentTasks`、`vote`（5/5） | orchestrate / execute；`executeAgentTask(s)` 为 `required`；`vote` 明确返回 “not yet implemented” |
+| `lobe-agent` | `analyzeMedia`、`createPlan`、`updatePlan`、`createTodos`、`updateTodos`、`clearTodos`、`askUserQuestion`、`callSubAgent`、`cancelSubAgent`、`vent`（10/10） | read / write；`createPlan` / `createTodos` / `clearTodos` 为 `required`，`askUserQuestion` 为 `always` |
+| `builtin-skills`（alias `lobe-skills`） | `activateSkill`、`readReference`、`runCommand`、`getCommandOutput`、`execScript`、`exportFile`、`listSkills`、`getSkill`、`createSkill`、`updateSkill`（10/10） | read / execute / write；`runCommand` / `execScript` 为 `required` |
+| `lobe-skill-store` | `searchSkill`、`importFromMarket`、`importSkill`（3/3） | read / write；两个 import 动作均为 `required` |
+| `lobe-skill-maintainer` | `listSkills`、`getSkill`、`createSkill`、`replaceSkillIndex`、`renameSkill`（5/5） | read / write；均 `never` |
+| `builtin-project` | `listRunners`、`getEnvironment`、`updateEnvironment`、`addRunner`、`removeRunner`、`reorderRunners`、`switchRunner`、`switchToPersonalDevice`（8/8） | read / write；六个变更动作均为 `required` |
+
+### 第二批逐工具差异与接线边界
+
+- **work**
+  - `createWork` 对齐 collection/link 约束：collection 必须有 1–50 项 `items` 且不能带
+    `url`；link 必须有 `url` 且不能带图片；`updateWork` 拒绝空 `items`、仅传
+    `coverImage` 和空更新；`deleteWork` 要求 `workId`。
+  - 基线在 Worker 侧解析 generationId/fileId、计算 coverFileId 并校验会话/共享作用域；
+    本包将这些持久化与引用解析留给 `WorkPort`，执行器仅传 `Scope` 与归一化输入。
+- **agent-builder**
+  - 5 个动作全部注册；`getAvailableModels` 保留 `providerId` 过滤，`searchMarketTools`
+    默认 10、上限 20，`installPlugin` 对齐 `humanIntervention: always`。
+  - `updateConfig` 复刻基线的 `config.meta` → 顶层 `meta` 归一化并合并显式 `meta`；
+    `togglePlugin`、`systemRole` 清空 editorData、插件可解析性校验由 `AgentBuilderPort`
+    适配器实现。缺 `Scope.AgentID` 时写动作返回 `failed_precondition`。
+- **agent-documents**
+  - 11 个动作全部注册；保留 `modifyNodes` 的 insert/modify/remove 形状、folder 标题不能含
+    斜杠、`moveDocuments` 1–200 个 id、`listDocuments` 默认 50/上限 200、`currentTopic`
+    必须由 `Scope.TopicID` 提供、`readDocument` 200k 字符窗口上限。
+  - 差异：manifest 对齐基线要求显式 `id`，本包未实现基线 runtime 的 `documentId` 别名
+    回退；`moveDocuments` 全部失败时映射为 `conflict`（基线为 `success:false`）；文档
+    缓存刷新与 Work 归属不在本层。
+- **agent-management**
+  - 10 个动作全部注册；`searchAgent` 默认 `source=all`、limit 10（1–20）、offset 0；
+    `deleteAgent` 需审批，`installPlugin` 始终审批；`callAgent` 要求来自 `Scope.AgentID`
+    的调用者上下文，`runInBackground`/`skipCallSupervisor` 透传。
+  - `createAgent`/`updateAgent`/`getAgentDetail`/`duplicateAgent` 的权限、可见性和持久化
+    由 `AgentManagementPort` 负责；AgentRuntime 调度（speak/task、后台唤醒、群组 supervisor）
+    留给后续 wiring 适配器。
+- **agent-signal**
+  - 按基线注册四个 identifier，而不是发明单一 `agent-signal` alias；review 要求
+    `Scope.OperationID`（对齐 runtime 对 operation marker 的依赖），其他模式要求
+    `Scope.AgentID`。
+  - 资源读写与 proposal 生命周期走 `AgentSignalPort`；`recordSelfReviewIdea`、
+    `recordReflectionIdea`、`recordSelfFeedbackIntent` 对齐基线“无持久副作用、回显输入并
+    标注 `apiName`/`kind`”语义；skill-management 模式不暴露 `writeMemory`。
+- **group-agent-builder**
+  - 14 个动作全部注册；成员/群组目标优先取参数 `groupId`，否则取 `Scope.GroupID`，两者
+    都没有时返回 `failed_precondition`。`createGroup` 不需要已有群组；`updateConfig`
+    未指定 `agentId` 时解析当前群组 supervisor。
+  - group 创建、成员邀请/移除、supervisor 提示词和模型配置均经
+    `GroupAgentBuilderPort`；群主校验、supervisor 不可移除、团队可见性由真实适配器保持。
+- **group-management**
+  - 对齐基线**未注释**的 5 个 manifest 动作；`delegate`、`interrupt`、`summarize`、
+    `createWorkflow` 在基线 manifest 中已注释，本包同样不注册。
+  - `speak`/`broadcast`/`executeAgentTask(s)` 经 `GroupManagementPort` 转发成员调度；
+    `executeAgentTask(s)` 需审批；`vote` 在基线中即未实现，本包显式返回
+    `failed_precondition` 并提示改用 `broadcast`。桌面端专属 `runInClient` 不在 Go
+    server manifest 中（与基线 server manifest 一致）。
+- **lobe-agent**
+  - 10 个动作全部注册；`analyzeMedia` 要求 refs/urls 至少一个并仅允许 http(s)/data 媒体 URL
+    （拒绝本地路径和 file URL）；`callSubAgent` 默认超时 30 分钟、最小 60 秒；
+    `updateTodos` 校验每种 operation 的必填字段；`askUserQuestion` 限制 1–4 个问题、每题
+    2–4 个选项。
+  - `createPlan` 要求 `Scope.TopicID` 并按基线将 plan 关联当前 topic；plan/todo 的文档镜像、
+    连续 todo 调用限流、子 Agent runtime 与媒体理解由 `LobeAgentPort` 负责。`vent` 的
+    去重/限流语义由端口实现，执行器只做参数与枚举校验。
+- **skills**
+  - 10 个动作全部注册，identifier `builtin-skills` 并保留 legacy alias `lobe-skills`；
+    `runCommand`/`execScript` 需审批，命令等待默认 60s、上限 600s；创建/更新 skill 校验
+    lowercase-hyphen 名称、文件相对路径及必填 `note`。
+  - 命令执行、文件导出、技能激活/引用读取和 registry authoring 由 `SkillsPort` 实现；
+    真实 sandbox/device 执行器留给后续 wiring。基线 `execScript` 的 `activatedSkills`
+    来自 stepContext，不作为模型参数暴露，本包同样不放入 manifest。
+- **skill-store**
+  - 3 个动作全部注册；`searchSkill` 默认 page=1、pageSize=10；两个 import 动作需审批。
+    分页输入收紧为整数；基线 runtime 支持的 legacy `q` 参数未写入 manifest，因此本层仅
+    接受基线 manifest 的 `query`。
+  - marketplace 搜索、GitHub/ZIP/URL 导入分流、权限不足回退 personal scope、导入后启用技能
+    均由 `SkillStorePort` 负责；本层不发网络请求。
+- **skill-maintainer**
+  - 5 个动作全部注册；要求 `Scope.AgentID`。`createSkill` 在未提供
+    `sourceAgentDocumentId` 时强制 body 包含 `## Self-update` 标题；`renameSkill` 校验
+    `newName` 格式；查无结果映射为 `not_found`。
+  - 文档 bundle/index 持久化、registry CAS 与 legacy rename 限制由
+    `SkillMaintainerPort` 实现；`replaceSkillIndex` 未重复强制 Self-update（与基线服务行为
+    一致）。
+- **project**
+  - 8 个动作全部注册；要求 `Scope.ProjectID`（无项目上下文返回 `failed_precondition`）；
+    六个变更动作均需审批；`removeRunner`/`switchRunner` 对 `sandbox` 显式拒绝。
+  - 真实 runner 配置、设备存在性/在线状态、环境仓库去重与 `sameRepository` 归一化、持久化
+    与运行中会话保护由 `ProjectPort` 负责；本层只做输入校验和 scope 透传。
+
 ## 未实现项（后续批次）
 
-- 其余 40+ 个 builtin-tool 包（Tier 1 其余领域/网络类、Tier 2 gateway runner、Tier 3
-  外部 runner、MCP Client/Elicitation 等）全部未注册；详见交付报告清单。
-- 未提供真实领域服务/PG 适配器（`KnowledgeBasePort` 等）与 `cmd/lobe-core` 装配；
-  端口实现留给主线装配批次。因此本包测试使用 fake ports；真实 PG 临时库验证由现有
-  集成域 store/api 测试在同门禁中覆盖。
+- 第二批已覆盖的 12 个工具包之外，其余 Tier 1 / Tier 2 / Tier 3 builtin-tool 仍全部未注册；
+  `agent-signal` 以基线四个模式分别注册，没有额外合并工具。
+- 未提供真实领域服务/PG/AgentRuntime/Workflow/市场/执行器适配器（`WorkPort` 等）与
+  `cmd/lobe-core` 装配；这些实现留给后续 wiring 任务。因此本包测试全部使用 fake ports，
+  不访问外网、不启动真实 runner/sandbox，也不新建数据库。
 - 未新增 ConnectRPC proto 或 handlers；未触碰 gateway/外部 runner/真实网络。
+- `group-management.vote` 按基线保持显式未实现；其余基线注释掉的动作不注册。
 - 未对 gateway/外部 Runner/真实网络做任何调用。
 
 ## 验证
@@ -171,5 +301,5 @@ make gen-check
 
 `tools` 包测试覆盖：Registry 注册/重复 identifier 与 alias/manifest 校验/列表/查找/
 执行/未知工具/未知动作/非法参数/actor/权限与 intervention 元数据/错误分类与脱敏/
-panic 恢复/scope 透传；Schema 子集校验；六个工具各自成功与失败路径（含 permission、
-invalid arguments、端口错误分类、goal 审批门与 legacy alias）。
+panic 恢复/scope 透传；Schema 子集校验；两批全部工具的 manifest 完整性、主要动作成功/
+失败、权限拒绝、非法参数、端口错误分类、审批门、scope 透传与未支持动作拒绝。

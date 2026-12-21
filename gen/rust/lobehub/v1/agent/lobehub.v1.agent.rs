@@ -800,6 +800,863 @@ impl AgentSlugUpdateReason {
         }
     }
 }
+/// QuotaNullableString is a tri-state patch field: absent leaves the column
+/// unchanged, present with unset value clears it to SQL NULL, and present with
+/// a value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QuotaNullableString {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// QuotaNullableInt32 is the tri-state integer counterpart.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QuotaNullableInt32 {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// QuotaNullableValue is the tri-state arbitrary JSON counterpart.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QuotaNullableValue {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Value>,
+}
+/// QuotaWindow mirrors one public.agent_quota_windows row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QuotaWindow {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub scope_key: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="7")]
+    pub resets_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub window_start_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="9")]
+    pub window_seconds: i32,
+    #[prost(int32, tag="10")]
+    pub peak_utilization: i32,
+    #[prost(int32, optional, tag="11")]
+    pub last_utilization: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="12")]
+    pub rate_limited_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(double, optional, tag="13")]
+    pub observed_cost_usd: ::core::option::Option<f64>,
+    #[prost(int64, optional, tag="14")]
+    pub observed_tokens: ::core::option::Option<i64>,
+    #[prost(double, optional, tag="15")]
+    pub estimated_capacity_usd: ::core::option::Option<f64>,
+    #[prost(bool, tag="16")]
+    pub contaminated: bool,
+    #[prost(message, optional, tag="17")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub last_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertQuotaWindowRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub resets_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub window_start_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="6")]
+    pub window_seconds: i32,
+    #[prost(int32, optional, tag="7")]
+    pub peak_utilization: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="8")]
+    pub last_utilization: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="9")]
+    pub rate_limited_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(double, optional, tag="10")]
+    pub observed_cost_usd: ::core::option::Option<f64>,
+    #[prost(int64, optional, tag="11")]
+    pub observed_tokens: ::core::option::Option<i64>,
+    #[prost(double, optional, tag="12")]
+    pub estimated_capacity_usd: ::core::option::Option<f64>,
+    #[prost(bool, optional, tag="13")]
+    pub contaminated: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="14")]
+    pub first_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub last_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertQuotaWindowResponse {
+    #[prost(message, optional, tag="1")]
+    pub window: ::core::option::Option<QuotaWindow>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListQuotaWindowsRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub limit_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub resets_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub resets_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="6")]
+    pub limit: i32,
+    #[prost(int32, tag="7")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListQuotaWindowsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QuotaWindow>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+/// QuotaSnapshot mirrors one public.agent_quota_snapshots row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QuotaSnapshot {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub device_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub scope_key: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="8")]
+    pub resets_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="9")]
+    pub utilization: i32,
+    #[prost(string, optional, tag="10")]
+    pub severity: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="11")]
+    pub is_active: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="12")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub raw: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaSnapshotRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub device_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub resets_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="6")]
+    pub utilization: i32,
+    #[prost(string, optional, tag="7")]
+    pub severity: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="8")]
+    pub is_active: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="9")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub raw: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaSnapshotResponse {
+    #[prost(message, optional, tag="1")]
+    pub snapshot: ::core::option::Option<QuotaSnapshot>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListQuotaSnapshotsRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub limit_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub captured_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub captured_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="6")]
+    pub limit: i32,
+    #[prost(int32, tag="7")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListQuotaSnapshotsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QuotaSnapshot>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetLatestQuotaSnapshotsRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub limit_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetLatestQuotaSnapshotsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QuotaSnapshot>,
+}
+/// QuotaCalibration mirrors one public.agent_quota_calibrations row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QuotaCalibration {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub scope_key: ::prost::alloc::string::String,
+    #[prost(double, tag="7")]
+    pub capacity_usd: f64,
+    #[prost(int64, optional, tag="8")]
+    pub capacity_tokens_equivalent: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="9")]
+    pub model_mix: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, tag="10")]
+    pub sample_count: i32,
+    #[prost(double, optional, tag="11")]
+    pub confidence: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="12")]
+    pub method: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="13")]
+    pub window_seconds: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="14")]
+    pub calibrated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="16")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaCalibrationRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(double, tag="4")]
+    pub capacity_usd: f64,
+    #[prost(int64, optional, tag="5")]
+    pub capacity_tokens_equivalent: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="6")]
+    pub model_mix: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, tag="7")]
+    pub sample_count: i32,
+    #[prost(double, optional, tag="8")]
+    pub confidence: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="9")]
+    pub method: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="10")]
+    pub window_seconds: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="11")]
+    pub calibrated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaCalibrationResponse {
+    #[prost(message, optional, tag="1")]
+    pub calibration: ::core::option::Option<QuotaCalibration>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetLatestQuotaCalibrationRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub limit_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetLatestQuotaCalibrationResponse {
+    #[prost(message, optional, tag="1")]
+    pub calibration: ::core::option::Option<QuotaCalibration>,
+    #[prost(bool, tag="2")]
+    pub found: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListQuotaCalibrationsRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub limit_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub scope_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub calibrated_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub calibrated_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="6")]
+    pub limit: i32,
+    #[prost(int32, tag="7")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListQuotaCalibrationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QuotaCalibration>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+/// QuotaUsageLedger mirrors one public.agent_quota_usage_ledger row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QuotaUsageLedger {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub provider: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub occurred_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="8")]
+    pub input_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="9")]
+    pub output_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="10")]
+    pub cache_read_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="11")]
+    pub cache_write_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="12")]
+    pub reasoning_tokens: ::core::option::Option<i32>,
+    #[prost(double, optional, tag="13")]
+    pub cost_usd: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="14")]
+    pub cost_source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="19")]
+    pub external_event_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="20")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="21")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaUsageLedgerRequest {
+    #[prost(string, optional, tag="1")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub provider: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub occurred_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="5")]
+    pub input_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="6")]
+    pub output_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="7")]
+    pub cache_read_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="8")]
+    pub cache_write_tokens: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="9")]
+    pub reasoning_tokens: ::core::option::Option<i32>,
+    #[prost(double, optional, tag="10")]
+    pub cost_usd: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="11")]
+    pub cost_source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub external_event_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="17")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateQuotaUsageLedgerResponse {
+    #[prost(message, optional, tag="1")]
+    pub ledger: ::core::option::Option<QuotaUsageLedger>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListQuotaUsageLedgerRequest {
+    #[prost(string, optional, tag="1")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub occurred_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub occurred_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="10")]
+    pub limit: i32,
+    #[prost(int32, tag="11")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListQuotaUsageLedgerResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QuotaUsageLedger>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetQuotaUsageSummaryRequest {
+    #[prost(string, optional, tag="1")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub occurred_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="4")]
+    pub occurred_to: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct GetQuotaUsageSummaryResponse {
+    #[prost(int64, tag="1")]
+    pub entry_count: i64,
+    #[prost(double, tag="2")]
+    pub total_cost_usd: f64,
+    #[prost(int64, tag="3")]
+    pub input_tokens: i64,
+    #[prost(int64, tag="4")]
+    pub output_tokens: i64,
+    #[prost(int64, tag="5")]
+    pub cache_read_tokens: i64,
+    #[prost(int64, tag="6")]
+    pub cache_write_tokens: i64,
+    #[prost(int64, tag="7")]
+    pub reasoning_tokens: i64,
+}
+/// AgentCronJob mirrors one public.agent_cron_jobs row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentCronJob {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub enabled: bool,
+    #[prost(string, tag="9")]
+    pub cron_pattern: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="10")]
+    pub timezone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="11")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="12")]
+    pub edit_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(int32, optional, tag="13")]
+    pub max_executions: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="14")]
+    pub remaining_executions: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="15")]
+    pub execution_conditions: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="16")]
+    pub last_executed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="17")]
+    pub total_executions: i32,
+    #[prost(message, optional, tag="18")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="22")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="5")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, tag="6")]
+    pub cron_pattern: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub timezone: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="8")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="9")]
+    pub edit_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(int32, optional, tag="10")]
+    pub max_executions: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="11")]
+    pub execution_conditions: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentCronJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentCronJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentCronJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentCronJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentCronJobsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="4")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentCronJobsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentCronJob>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub name: ::core::option::Option<QuotaNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<QuotaNullableString>,
+    #[prost(bool, optional, tag="4")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="5")]
+    pub cron_pattern: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub timezone: ::core::option::Option<QuotaNullableString>,
+    #[prost(string, optional, tag="7")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub edit_data: ::core::option::Option<QuotaNullableValue>,
+    #[prost(message, optional, tag="9")]
+    pub max_executions: ::core::option::Option<QuotaNullableInt32>,
+    #[prost(message, optional, tag="10")]
+    pub execution_conditions: ::core::option::Option<QuotaNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentCronJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentCronJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentCronJobResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PauseAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PauseAgentCronJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentCronJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResumeAgentCronJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub reset_executions: bool,
+    #[prost(int32, optional, tag="3")]
+    pub max_executions: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResumeAgentCronJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentCronJob>,
+}
+/// AgentHistoryJobAgent mirrors one public.agent_history_job_agents row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentHistoryJobAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub job_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+/// AgentHistoryJobGroup mirrors one public.agent_history_job_groups row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentHistoryJobGroup {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub job_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub group_id: ::prost::alloc::string::String,
+}
+/// AgentHistoryJobTopic mirrors one public.agent_history_job_topics row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentHistoryJobTopic {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub job_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub priority: bool,
+    #[prost(message, optional, tag="5")]
+    pub activity_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+}
+/// AgentHistoryJob mirrors one public.agent_history_jobs row plus its junction
+/// associations. Agent_ids/session_ids/group_ids are the job snapshot columns;
+/// agents/groups/topics are the live junction rows.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentHistoryJob {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="5")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub session_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="7")]
+    pub group_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="8")]
+    pub source_user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="9")]
+    pub source_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="10")]
+    pub target_user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="11")]
+    pub target_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="12")]
+    pub total_topics: i32,
+    #[prost(int32, tag="13")]
+    pub completed_topics: i32,
+    #[prost(message, optional, tag="14")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="17")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, repeated, tag="18")]
+    pub agents: ::prost::alloc::vec::Vec<AgentHistoryJobAgent>,
+    #[prost(message, repeated, tag="19")]
+    pub groups: ::prost::alloc::vec::Vec<AgentHistoryJobGroup>,
+    #[prost(message, repeated, tag="20")]
+    pub topics: ::prost::alloc::vec::Vec<AgentHistoryJobTopic>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentHistoryJobTopicInput {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub priority: bool,
+    #[prost(message, optional, tag="3")]
+    pub activity_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="4")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentHistoryJobRequest {
+    #[prost(string, tag="1")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, repeated, tag="3")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="4")]
+    pub session_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="5")]
+    pub group_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub target_user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub target_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="8")]
+    pub total_topics: i32,
+    #[prost(message, repeated, tag="9")]
+    pub topics: ::prost::alloc::vec::Vec<AgentHistoryJobTopicInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentHistoryJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentHistoryJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentHistoryJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentHistoryJobResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentHistoryJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentHistoryJobsRequest {
+    #[prost(string, optional, tag="1")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub created_from: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_to: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, tag="8")]
+    pub limit: i32,
+    #[prost(int32, tag="9")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentHistoryJobsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentHistoryJob>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAgentHistoryJobStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="3")]
+    pub completed_topics: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="4")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentHistoryJobStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub job: ::core::option::Option<AgentHistoryJob>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PrioritizeAgentHistoryJobTopicRequest {
+    #[prost(string, tag="1")]
+    pub job_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PrioritizeAgentHistoryJobTopicResponse {
+    #[prost(message, optional, tag="1")]
+    pub topic: ::core::option::Option<AgentHistoryJobTopic>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentHistoryJobRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentHistoryJobResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
 /// AgentDocument is the projection of one public.agent_documents binding joined
 /// with its backing public.documents metadata row.
 #[derive(Clone, PartialEq, ::prost::Message)]

@@ -53,3 +53,22 @@ error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。
   与 agent/label 错误消息映射；ListAssignments 分页；写入要求非 viewer）。
 - 未添加额外单元测试文件，逻辑由 store/api 真实 PG 测试覆盖；`errors.go` 增加
   新 sentinel → AlreadyExists/NotFound/FailedPrecondition 映射。
+
+## 域 D 配额与调度应用服务（LOBE-768）
+
+- `quota_service.go`：`QuotaService`（复用 `ResourceServiceOption` /
+  `WithResourceClock`）；personal/workspace `contextScope`（读需 active 成员、写
+  拒绝 viewer）；window/snapshot/calibration/ledger 输入校验、分页默认 20/最大 100、
+  ledger `occurred_at` 默认 clock、`mapQuotaError` 将引用缺失映射 NotFound、
+  idempotent/conflict sentinel 映射 AlreadyExists；不调用模型、不扣费。
+- `cron_job_service.go`：`CronJobService`；创建时生成 `cron_` + 12 位 base36 id，
+  校验 cron pattern/timezone/content/max/execution_conditions；Get/List/Update/
+  Pause/Resume/Delete 统一作用域与错误映射（agent/group 缺失 → NotFound、job 缺失
+  → NotFound、耗尽 → FailedPrecondition）。
+- `history_job_service.go`：`HistoryJobService`；创建时生成 `ahj_` id，source 固定
+  为 actor scope，target user 必须是 caller（空默认 caller），target workspace 与
+  source 不同时校验 active 非 viewer 成员，transfer 同 scope 拒绝；topic 缺失
+  activity_at 补 clock；List 过滤 status/type 校验；状态/进度/优先/删除统一作用域。
+- `ids.go` 新增 `generateCronJobID` / `generateHistoryJobID`；`errors.go` 新增
+  quota window/ledger conflict、cron exhausted、history association conflict 与
+  invalid state 映射。

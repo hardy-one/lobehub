@@ -36,3 +36,21 @@
   share config patch 数值/布尔校验。
 - 注意：store 层仍独立保留防御性校验，core 为 app/handler 提供错误映射一致的
   `ValidationError`。
+
+## 域 D 配额与调度规则（LOBE-768）
+
+- `quota.go`：`CanonicalizeQuotaResetAt`（reset 分钟对齐）、
+  `QuotaWindowSecondsForLimitType`（weekly → 7d，其余 → 5h）、
+  `ValidateQuotaWindow`（start = resets - window、window>0、utilization 0..100）、
+  `ValidateQuotaSnapshot`、`ValidateQuotaCalibration`、`ValidateQuotaUsageLedger`、
+  `QuotaWindowAccumulator`（peak 单调、first/last seen、最早 429）、
+  `IsQuotaWindowContaminated`（peak≥3 且 ledger cost<$0.5）、
+  `HasQuotaWindowRolledOver`、`CurrentQuotaUtilization`、
+  `CalculateQuotaBudget`（纯容量/已用成本计算，不做模型定价与扣费）。
+- `scheduling.go`：`ValidateCronPattern`（robfig/cron 五段标准表达式）、
+  `ValidateCronTimezone`（IANA timezone）、`ValidateCronMaxExecutions`、
+  `ValidateExecutionConditions`（activeDays 0..6、activeHours start/end 0..23、
+  maxExecutionsPerDay≥0）；history job type/status 枚举、copy/transfer payload
+  结构校验、completed/total 进度边界。
+- 注意：core 无 DB/网络/模型依赖；store 层仍做防御性校验，app 层将 core
+  `ValidationError` 映射为 InvalidArgument。

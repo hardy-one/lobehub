@@ -150,3 +150,42 @@
 跨用户/跨 workspace/隐藏 private agent、唯一冲突/保留 slug/archived 复用、
 幂等关联、软删/恢复、share grant 恢复/revoked/级联、label 分配替换/toggle/
 archived/usage 可见性/删除级联与 nil DB/canceled context。
+
+## 域 D 配额与调度 Store（LOBE-768）
+
+- `agent_quota_store.go`：`AgentQuotaStore` 操作 `agent_quota_windows` /
+  `agent_quota_snapshots`；provider account 可见性校验（personal user+NULL；
+  workspace workspace + public/own private）；window 自然键 upsert
+  （`GREATEST(peak)`、`COALESCE(rate_limited_at)`、保留 `created_at/accessed_at`）、
+  list 过滤/分页/总数；snapshot append、时间序列列表与 `DISTINCT ON` latest bucket；
+  device 归属校验；numeric/bigint 以 `::double precision`/`sql.NullInt64` 扫描。
+- `agent_quota_ledger_store.go`：`AgentQuotaStore` 的 calibration/ledger/summary；
+  calibration 创建/latest（无行返回 nil）/分页列表；ledger 幂等 insert
+  （`ON CONFLICT (external_event_id) WHERE external_event_id IS NOT NULL DO NOTHING`），
+  同 scope replay 返回既有行、跨 scope 冲突 `ErrQuotaLedgerEventConflict`；
+  provenance 链接通过可见性标量子查询保留或写 NULL；list/summary 额外加
+  `ledgerAccountVisibilityCondition`（workspace 隐藏他人 private account 与未归属
+  他人行）；summary 仅聚合已上报 cost/token。
+- `agent_cron_job_store.go`：`AgentCronJobStore` 操作 `agent_cron_jobs`；创建校验
+  agent/group 可见且 live、cron/timezone/conditions、remaining=max；读取/列表 JOIN
+  `agents` 套用可见性/live 谓词；更新三态 patch、pattern/timezone 变化清
+  `last_executed_at`、max 变化重置 remaining；Pause/Resume（耗尽 →
+  `ErrCronJobExhausted`，reset 归零并重算 remaining）；Delete 软删并禁用；
+  agent/group 删除 FK 级联。
+- `agent_history_job_store.go`：`AgentHistoryJobStore` 操作
+  `agent_history_jobs` + `agent_history_job_{agents,groups,topics}`；创建单事务
+  校验 target scope 的 agent/group/topic/session、去重/计数/payload，插入 job 与
+  junctions，回滚原子；Get/List 按 source/target user+workspace 双作用域并批量加载
+  关联；`UpdateStatus` 行锁 + pending→completed/进度单调/`completed_at`；
+  `PrioritizeTopic` 仅 pending；Delete 级联 association，agent/group/topic 删除仅
+  级联 junction 保留 job 历史。
+- `db.go` 新增 `scopedRowCondition` / `scopedVisibilityCondition` /
+  `scopedLiveCondition` 与 nullable int/int64/float64/JSON 辅助；`errors.go` 新增
+  `ErrQuotaWindowConflict` / `ErrQuotaLedgerEventConflict` / `ErrCronJobExhausted` /
+  `ErrHistoryJobAssociationConflict` / `ErrHistoryJobInvalidState` 与约束名映射、
+  `conflictError`/`stateError` 辅助。
+
+测试：`agent_quota_store_test.go`、`agent_cron_job_store_test.go`、
+`agent_history_job_store_test.go` 覆盖窗口/快照/校准/ledger/summary、幂等与冲突、
+跨 user/workspace/private account/agent 隔离、时间窗口/状态约束、cron 启停与
+耗尽重置、history 状态机/关联/优先/删除与 FK 级联、账户删除 SET NULL/CASCADE。

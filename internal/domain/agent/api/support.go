@@ -81,6 +81,47 @@ func toProtoOptionalTimestamp(value *time.Time) (*timestamppb.Timestamp, error) 
 	return toProtoTimestamp(*value)
 }
 
+func timeFromProtoOptional(value *timestamppb.Timestamp) (*time.Time, error) {
+	if value == nil {
+		return nil, nil
+	}
+	if err := value.CheckValid(); err != nil {
+		return nil, invalidArgument("invalid timestamp")
+	}
+	parsed := value.AsTime()
+	return &parsed, nil
+}
+
+func timeFromProtoRequired(value *timestamppb.Timestamp, field string) (time.Time, error) {
+	if value == nil {
+		return time.Time{}, invalidArgument(field + " is required")
+	}
+	if err := value.CheckValid(); err != nil {
+		return time.Time{}, invalidArgument(field + " is invalid")
+	}
+	return value.AsTime(), nil
+}
+
+func int32PtrFromInt(value *int) *int32 {
+	if value == nil {
+		return nil
+	}
+	converted := int32(*value)
+	return &converted
+}
+
+func intPtrFromInt32(value *int32) *int {
+	if value == nil {
+		return nil
+	}
+	converted := int(*value)
+	return &converted
+}
+
+func int32Value(value int) int32 {
+	return int32(value)
+}
+
 func toProtoStruct(value map[string]any) (*structpb.Struct, error) {
 	if value == nil {
 		return nil, nil
@@ -122,6 +163,37 @@ func optionalStringListFromProto(value *agentv1.NullableStringList) store.Option
 }
 
 func optionalValueFromProto(value *agentv1.NullableValue) store.Optional[any] {
+	if value == nil {
+		return store.Optional[any]{}
+	}
+	if value.Value == nil {
+		return store.SetOptional[any](nil)
+	}
+	return store.SetOptional[any](value.Value.AsInterface())
+}
+
+func quotaNullableStringFromProto(value *agentv1.QuotaNullableString) store.Optional[*string] {
+	if value == nil {
+		return store.Optional[*string]{}
+	}
+	if value.Value == nil {
+		return store.ClearOptional[*string]()
+	}
+	return store.SetOptional(value.Value)
+}
+
+func quotaNullableInt32FromProto(value *agentv1.QuotaNullableInt32) store.Optional[*int] {
+	if value == nil {
+		return store.Optional[*int]{}
+	}
+	if value.Value == nil {
+		return store.ClearOptional[*int]()
+	}
+	converted := int(*value.Value)
+	return store.SetOptional(&converted)
+}
+
+func quotaNullableValueFromProto(value *agentv1.QuotaNullableValue) store.Optional[any] {
 	if value == nil {
 		return store.Optional[any]{}
 	}

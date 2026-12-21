@@ -177,6 +177,16 @@ func mapStoreError(operation string, err error) error {
 		return failedPrecondition("agent label is archived")
 	case errors.Is(err, store.ErrShareSlugConflict):
 		return conflict("agent share slug already exists")
+	case errors.Is(err, store.ErrQuotaWindowConflict):
+		return conflict("quota window already exists")
+	case errors.Is(err, store.ErrQuotaLedgerEventConflict):
+		return conflict("quota usage ledger event already exists")
+	case errors.Is(err, store.ErrCronJobExhausted):
+		return failedPrecondition("cron job execution limit is exhausted; reset executions to resume")
+	case errors.Is(err, store.ErrHistoryJobAssociationConflict):
+		return conflict("agent history job association already exists")
+	case errors.Is(err, store.ErrHistoryJobInvalidState):
+		return failedPrecondition("agent history job state transition is not allowed")
 	case errors.Is(err, store.ErrConflict):
 		return conflict("resource already exists")
 	case errors.Is(err, store.ErrNotMember):

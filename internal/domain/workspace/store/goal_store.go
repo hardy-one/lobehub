@@ -153,8 +153,8 @@ func validateGoalCreateInput(input *CreateGoalInput) error {
 	}
 	if input.MaxTotalCost != nil {
 		value, err := strconv.ParseFloat(*input.MaxTotalCost, 64)
-		if err != nil || value <= 0 {
-			return fmt.Errorf("%w: max_total_cost must be a positive number", ErrInvalidInput)
+		if err != nil || value < 0 {
+			return fmt.Errorf("%w: max_total_cost must be a non-negative number", ErrInvalidInput)
 		}
 	}
 	return nil
@@ -329,8 +329,8 @@ func (s *GoalStore) validateGoalUpdate(id string, patch *GoalUpdate) error {
 		patch.MaxTotalCost = SetOptional(trimOptionalString(patch.MaxTotalCost.Value))
 		if patch.MaxTotalCost.Value != nil {
 			value, err := strconv.ParseFloat(*patch.MaxTotalCost.Value, 64)
-			if err != nil || value <= 0 {
-				return fmt.Errorf("%w: max_total_cost must be a positive number", ErrInvalidInput)
+			if err != nil || value < 0 {
+				return fmt.Errorf("%w: max_total_cost must be a non-negative number", ErrInvalidInput)
 			}
 		}
 	}

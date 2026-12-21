@@ -74,6 +74,7 @@ type QueryDocumentsParams struct {
 	Offset                  *int
 	ParentID                Optional[*string]
 	FileTypes               []string
+	KnowledgeBaseIDs        []string
 	Keyword                 string
 	SortBy                  DocumentQuerySortBy
 	SourceTypes             []string
@@ -234,6 +235,16 @@ func (s *DocumentStore) QueryDocuments(
 				))`,
 				placeholders,
 			),
+		)
+	}
+
+	if len(params.KnowledgeBaseIDs) > 0 {
+		values := make([]any, len(params.KnowledgeBaseIDs))
+		for i, id := range params.KnowledgeBaseIDs {
+			values[i] = id
+		}
+		conditions = append(conditions,
+			"knowledge_base_id IN ("+strings.Join(addArgs(values), ", ")+")",
 		)
 	}
 

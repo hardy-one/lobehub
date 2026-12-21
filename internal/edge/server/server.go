@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
 	"github.com/hardy-one/lobehub-native/internal/edge/authn"
+	"github.com/hardy-one/lobehub-native/internal/edge/middleware"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -32,8 +35,11 @@ const (
 	// falls back to Connect's unlimited default.
 	DefaultMaxRequestBodyBytes = 4 << 20
 
-	messageAuthUnavailable = "authentication unavailable"
-	messageAuthFailed      = "authentication failed"
+	messageAuthUnavailable   = "authentication unavailable"
+	messageAuthFailed        = "authentication failed"
+	messageInternal          = "internal error"
+	messageScopeDenied       = "API key is missing required scope"
+	messageRateLimitExceeded = "rate limit exceeded"
 )
 
 // Authenticator is the edge authn port. *authn.Authenticator is the default
@@ -93,6 +99,52 @@ type Options struct {
 	ReadHeaderTimeout time.Duration
 	IdleTimeout       time.Duration
 	MaxHeaderBytes    int
+	// Logger receives structured access and panic-recovery logs. Nil uses
+	// slog.Default().
+	Logger *slog.Logger
+	// Observer optionally receives one access record per completed request for
+	// metrics or audit pipelines.
+	Observer middleware.Observer
+	// ScopeRules overrides the default API key ConnectRPC path-to-scope map.
+	// Nil uses middleware.DefaultScopeRules(). The rules are cloned on New.
+	ScopeRules *middleware.ScopeRules
+	// RateLimit configures the per-actor in-memory token bucket. The zero
+	// value keeps the conservative default enabled limiter (50 req/s, burst
+	// 100). Set Disabled to turn rate limiting off.
+	RateLimit RateLimitOptions
+}
+
+// RateLimitOptions configures edge rate limiting. Zero-valued fields use the
+// middleware defaults.
+type RateLimitOptions struct {
+	// Disabled turns off rate limiting completely.
+	Disabled bool
+	// RatePerSecond is the sustained token refill rate per actor. Zero uses
+	// middleware.DefaultRateLimitPerSecond.
+	RatePerSecond float64
+	// Burst is the per-actor bucket capacity. Zero uses
+	// middleware.DefaultRateLimitBurst.
+	Burst int
+	// Clock injects time for deterministic tests.
+	Clock func() time.Time
+	// KeyFunc optionally overrides the limiter bucket key. Nil uses
+	// middleware.DefaultRateLimitKey.
+	KeyFunc middleware.RateLimitKeyFunc
+}
+
+func (o RateLimitOptions) middlewareConfig() middleware.RateLimitConfig {
+	cfg := middleware.DefaultRateLimitConfig()
+	if o.Disabled {
+		cfg.Enabled = false
+	}
+	if o.RatePerSecond != 0 {
+		cfg.RatePerSecond = o.RatePerSecond
+	}
+	if o.Burst != 0 {
+		cfg.Burst = o.Burst
+	}
+	cfg.Clock = o.Clock
+	return cfg
 }
 
 type route struct {
@@ -113,6 +165,13 @@ type Server struct {
 	readHeaderTimeout time.Duration
 	idleTimeout       time.Duration
 	maxHeaderBytes    int
+
+	handler    http.Handler
+	logger     *slog.Logger
+	observer   middleware.Observer
+	limiter    *middleware.RateLimiter
+	rateKey    middleware.RateLimitKeyFunc
+	scopeRules *middleware.ScopeRules
 }
 
 // New validates dependencies, builds the ConnectRPC handlers and returns a
@@ -143,6 +202,23 @@ func New(opts Options) (*Server, error) {
 	}
 	handlerOpts = append(handlerOpts, opts.HandlerOptions...)
 
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	limiter, err := middleware.NewRateLimiter(opts.RateLimit.middlewareConfig())
+	if err != nil {
+		return nil, fmt.Errorf("server: %w", err)
+	}
+	scopeRules := middleware.DefaultScopeRules()
+	if opts.ScopeRules != nil {
+		scopeRules = opts.ScopeRules.Clone()
+	}
+	rateKey := opts.RateLimit.KeyFunc
+	if rateKey == nil {
+		rateKey = middleware.DefaultRateLimitKey
+	}
+
 	s := &Server{
 		auth:              opts.Authenticator,
 		transport:         transport,
@@ -151,6 +227,11 @@ func New(opts Options) (*Server, error) {
 		readHeaderTimeout: resolveDuration(opts.ReadHeaderTimeout, DefaultReadHeaderTimeout),
 		idleTimeout:       resolveDuration(opts.IdleTimeout, DefaultIdleTimeout),
 		maxHeaderBytes:    resolveInt(opts.MaxHeaderBytes, DefaultMaxHeaderBytes),
+		logger:            logger,
+		observer:          opts.Observer,
+		limiter:           limiter,
+		rateKey:           rateKey,
+		scopeRules:        scopeRules,
 	}
 
 	identityPath, identityHandler := identityapi.
@@ -182,6 +263,7 @@ func New(opts Options) (*Server, error) {
 		mux.Handle(r.path, r.handler)
 	}
 	s.mux = mux
+	s.handler = s.wrapOuter(mux)
 	return s, nil
 }
 
@@ -208,6 +290,9 @@ func (s *Server) Handler() http.Handler {
 	if s == nil || s.mux == nil {
 		return http.NotFoundHandler()
 	}
+	if s.handler != nil {
+		return s.handler
+	}
 	return s.mux
 }
 
@@ -224,7 +309,7 @@ func (s *Server) Mount(mux *http.ServeMux) {
 		return
 	}
 	for _, r := range s.routes {
-		mux.Handle(r.path, r.handler)
+		mux.Handle(r.path, s.wrapOuter(r.handler))
 	}
 }
 
@@ -279,6 +364,26 @@ func (s *Server) withAuth(next http.Handler) http.Handler {
 		if outcome != nil && outcome.Actor != nil {
 			r = r.WithContext(kernel.WithActorContext(r.Context(), outcome.Actor))
 		}
+
+		// Rate limiting runs after authentication so the bucket is keyed by the
+		// verified API key or user (or the trusted client identifier for
+		// unauthenticated traffic), and before scope authorization so a denied
+		// key cannot hammer a forbidden path without consuming tokens.
+		if s.limiter != nil {
+			rateKey := s.rateKey(r, outcome, edge)
+			allowed, retryAfter := s.limiter.Allow(rateKey)
+			if !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(middleware.RetryAfterSeconds(retryAfter)))
+				s.writeAuthError(w, r, connect.CodeResourceExhausted, messageRateLimitExceeded)
+				return
+			}
+		}
+
+		if err := s.scopeRules.Authorize(outcome, r.URL.Path); err != nil {
+			s.writeAuthError(w, r, connect.CodePermissionDenied, messageScopeDenied)
+			return
+		}
+
 		next.ServeHTTP(w, r)
 	})
 }
@@ -306,11 +411,57 @@ func (s *Server) writeAuthError(w http.ResponseWriter, r *http.Request, code con
 			return
 		}
 	}
-	status := http.StatusInternalServerError
-	if code == connect.CodeUnavailable {
-		status = http.StatusServiceUnavailable
+	http.Error(w, message, connectCodeHTTPStatus(code))
+}
+
+func connectCodeHTTPStatus(code connect.Code) int {
+	switch code {
+	case connect.CodeUnavailable:
+		return http.StatusServiceUnavailable
+	case connect.CodePermissionDenied:
+		return http.StatusForbidden
+	case connect.CodeResourceExhausted:
+		return http.StatusTooManyRequests
+	case connect.CodeUnauthenticated:
+		return http.StatusUnauthorized
+	case connect.CodeInvalidArgument:
+		return http.StatusBadRequest
+	case connect.CodeNotFound:
+		return http.StatusNotFound
+	case connect.CodeAlreadyExists:
+		return http.StatusConflict
+	case connect.CodeFailedPrecondition:
+		return http.StatusPreconditionFailed
+	case connect.CodeUnimplemented:
+		return http.StatusNotImplemented
+	case connect.CodeDeadlineExceeded:
+		return http.StatusGatewayTimeout
+	default:
+		return http.StatusInternalServerError
 	}
-	http.Error(w, message, status)
+}
+
+func (s *Server) wrapOuter(next http.Handler) http.Handler {
+	handler := middleware.Recover(next, middleware.RecoverConfig{
+		Logger:     s.logger,
+		WriteError: s.writePanicResponse,
+	})
+	handler = middleware.AccessLog(handler, middleware.AccessLogConfig{
+		Logger:   s.logger,
+		Observer: s.observer,
+	})
+	return middleware.RequestMeta(handler)
+}
+
+func (s *Server) writePanicResponse(w http.ResponseWriter, r *http.Request) {
+	if s.errorWriter != nil &&
+		(s.errorWriter.IsSupported(r) || strings.HasPrefix(r.URL.Path, "/lobehub.v1.")) {
+		connectErr := connect.NewError(connect.CodeInternal, errors.New(messageInternal))
+		if err := s.errorWriter.Write(w, r, connectErr); err == nil {
+			return
+		}
+	}
+	http.Error(w, messageInternal, http.StatusInternalServerError)
 }
 
 func isNilInterface(value any) bool {

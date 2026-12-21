@@ -7,4 +7,10 @@
 // path, query and headers (never the Connect request body), and only a
 // verified outcome produced by the injected Authenticator is allowed to
 // populate ActorContext.
+//
+// Every mounted route is additionally wrapped with the internal/edge/middleware
+// chain: request id / W3C traceparent propagation, structured access logging
+// with an optional Observer, panic recovery, in-memory per-actor rate limiting
+// and API key path-to-scope authorization. Non-API-key sessions are unaffected
+// by scope enforcement, and handlers never receive body-derived identity.
 package server

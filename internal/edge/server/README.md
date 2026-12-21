@@ -3,18 +3,21 @@
 本目录提供 `lobe-core` 的边缘 ConnectRPC 服务装配包：把现有两个生成 ConnectRPC
 handler（`identity.ResourcePermissionService` 与 `model.LLMGenerationTracingService`）
 挂到可复用的 HTTP 服务上，并在请求进入 handler 前完成 `internal/edge/authn`
-认证与 `kernel.ActorContext` 注入。
+认证、`kernel.ActorContext` 注入，以及请求关联元数据/访问日志/panic 恢复/按 actor
+限流/API key 逐路径 scope 授权（`internal/edge/middleware`）的完整边缘保护链。
 
 当前切片**不修改** `cmd/lobe-core/main.go`，也不负责数据库连接、真实服务构造、
-SPA/静态资源、`/api/v1`、OIDC Provider 路由或其他未挂载的中间件。
+SPA/静态资源、`/api/v1`、OIDC Provider 路由、TLS 或外部可观测性 exporter。
 
 ## 1. 文件
 
 | 文件 | 职责 |
 | --- | --- |
-| `doc.go` | 包说明：authn 只读 HTTP 元数据、只注入已验证 actor |
-| `server.go` | `Options` / `Server` / `New`、ConnectRPC 挂载、authn 中间件、错误安全映射、`Handler`/`Mount`/`HTTPServer` |
-| `*_test.go` | 离线 httptest 测试（无 DB、不 skip、全部带超时） |
+| `doc.go` | 包说明：authn 只读 HTTP 元数据、只注入已验证 actor、外层中间件链 |
+| `server.go` | `Options` / `Server` / `New`、ConnectRPC 挂载、外层中间件装配、authn + 限流 + scope 授权、错误安全映射、`Handler`/`Mount`/`HTTPServer` |
+| `middleware_integration_test.go` | 中间件端到端 httptest：请求头透传/生成、结构化日志与 Observer、panic 恢复（Connect/gRPC/纯 HTTP）、429 + `Retry-After`、scope 拒绝/放行、自定义规则与 `Mount` |
+| `*_test.go` | 既有 authn / Connect / 装配离线 httptest 测试（无 DB、不 skip、全部带超时） |
+| `../middleware/` | 可复用的 HTTP 中间件包；语义、默认值与单测见 `internal/edge/middleware/README.md` |
 
 ## 2. 装配与调用链
 
@@ -42,6 +45,18 @@ type Options struct {
     ReadHeaderTimeout time.Duration
     IdleTimeout       time.Duration
     MaxHeaderBytes    int
+    Logger            *slog.Logger           // 可选；默认 slog.Default()
+    Observer          middleware.Observer    // 可选；每请求一条 AccessRecord
+    ScopeRules        *middleware.ScopeRules // 可选；默认 middleware.DefaultScopeRules()
+    RateLimit         RateLimitOptions       // 可选；默认启用 50 req/s / burst 100
+}
+
+type RateLimitOptions struct {
+    Disabled      bool
+    RatePerSecond float64
+    Burst         int
+    Clock         func() time.Time
+    KeyFunc       middleware.RateLimitKeyFunc
 }
 
 func New(opts Options) (*Server, error)
@@ -62,21 +77,28 @@ func (s *Server) HTTPServer(addr string) *http.Server
    `/lobehub.v1.model.LLMGenerationTracingService/`）。
 3. 每条路由各自包裹 authn 中间件后注册到内部 `http.ServeMux`；`Services` 中的
    `ServiceFactory` 以相同 `connect.HandlerOption` 构造并获得同样的 authn 包装。
-4. `Handler()` / `ServeHTTP` 暴露完整 handler；`Mount(mux)` 把带 authn 的各路由
-   注册到调用方 mux（保留调用方其它路由）；`HTTPServer(addr)` 返回带
-   `ReadHeaderTimeout` 等护栏的 `*http.Server`。
+4. `Handler()` / `ServeHTTP` 暴露完整 handler（外层为 `RequestMeta → AccessLog →
+   Recover` 中间件链）；`Mount(mux)` 把带完整中间件链 + authn 的各路由注册到调用方
+   mux（保留调用方其它路由）；`HTTPServer(addr)` 返回带 `ReadHeaderTimeout` 等护栏的
+   `*http.Server`。
 
 单请求调用链：
 
 ```text
 HTTP request
+  → RequestMeta：透传/生成 X-Request-Id、traceparent、tracestate，写入 context 与响应头
+  → AccessLog：记录 method/path/status/duration/request id，并通知可选 Observer
+  → Recover：捕获 handler panic，记录结构化日志并写安全 500 / Connect Internal
   → 路由匹配（未匹配路径直接 404，不经过 authn）
-  → buildAuthnRequest：复制 Method / URL.Path / Header / Query，Body 保持 nil
-  → 可选 EdgeResolver.Resolve(ctx, authnReq, RemoteAddr) 得到 trusted EdgeInfo
-  → Authenticator.Authenticate(ctx, Transport, authnReq, EdgeInfo)
-      ├─ err（ErrMisconfigured / 其它）→ ErrorWriter 写安全 Connect 错误，结束
-      ├─ 未认证 outcome（Actor == nil）→ 不注入 ActorContext，交给 handler → Unauthenticated
-      └─ 已认证 outcome → kernel.WithActorContext(r.Context(), outcome.Actor)
+  → withAuth：
+      → buildAuthnRequest：复制 Method / URL.Path / Header / Query，Body 保持 nil
+      → 可选 EdgeResolver.Resolve(ctx, authnReq, RemoteAddr) 得到 trusted EdgeInfo
+      → Authenticator.Authenticate(ctx, Transport, authnReq, EdgeInfo)
+          ├─ err（ErrMisconfigured / 其它）→ ErrorWriter 写安全 Connect 错误，结束
+          ├─ 未认证 outcome（Actor == nil）→ 不注入 ActorContext，交给 handler → Unauthenticated
+          └─ 已认证 outcome → kernel.WithActorContext(r.Context(), outcome.Actor)
+      → RateLimiter.Allow(rateKey)：按 API key / 用户 / client 限流；超限 → 429 + Retry-After
+      → ScopeRules.Authorize(outcome, path)：API key 缺 scope → 403/PermissionDenied；会话/OIDC 不受影响
   → Connect handler（请求体完整、原样交给 handler）
   → handler 从 kernel.ActorContextFrom(ctx) 读取身份并调用 domain service
 ```
@@ -126,14 +148,20 @@ HTTP request
 | model 参数校验 / `InvalidArgument` | model handler | `InvalidArgument` | handler 安全校验消息 |
 | model `tracing.ErrorKindNotFound` | model handler | `NotFound` | `"tracing row not found"` |
 | model `tracing.ErrorKindDBFailure` / 未知错误 | model handler | `Internal` | `"internal error"`（不携带 cause/SQL/details） |
+| API key 缺少所需 scope / 命中 blocked 规则（仅 API key 认证） | edge server | `PermissionDenied`（HTTP 403） | `"API key is missing required scope"`（固定，不泄漏所需 scope 名） |
+| 限流超限（`RateLimiter.Allow` 拒绝） | edge server | `ResourceExhausted`（HTTP 429） | `"rate limit exceeded"`；同时写 `Retry-After: <≥1 秒>` |
+| handler panic（响应头未写出） | `middleware.Recover` | Connect `Internal` / gRPC status 13 / 纯 HTTP 500 | `"internal error"`（不携带 panic 值或 stack） |
+| handler panic（响应头已写出） | `middleware.Recover` | 保持已写状态 | 不改写响应，仅记录结构化 panic 日志 |
 | 未注册路径 / 未注册 procedure | net/http / 生成 handler | HTTP `404` | 标准 404 |
 
 认证层错误通过 `connect.NewErrorWriter(handlerOpts...)` 按请求协议（Connect unary /
 gRPC / gRPC-Web）写出，消息只含固定安全文案，不记录或返回原始错误、token、配置细节。
 该认证层不改变两个既有 handler 的 `errors.go` 映射逻辑（直接透传 handler 返回的
-`*connect.Error`）。
+`*connect.Error`）。Connect unary 的 HTTP 状态由 Connect 规范映射（403/429/500 等）；
+gRPC / gRPC-Web 保持 HTTP 200 并在 trailers/响应头携带 grpc-status。`Retry-After`、
+`X-Request-Id`、`traceparent` 在错误响应写出前设置，随错误响应一并返回。
 
-## 5. 可选配置与安全护栏
+## 5. 中间件链、可选配置与安全护栏
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
@@ -145,6 +173,36 @@ gRPC / gRPC-Web）写出，消息只含固定安全文案，不记录或返回�
 | `ReadHeaderTimeout` | `10s` | `HTTPServer` 读头超时；负值关闭（零值） |
 | `IdleTimeout` | `120s` | `HTTPServer` 空闲连接超时；负值关闭 |
 | `MaxHeaderBytes` | `1 MiB` | `HTTPServer` 请求头大小上限；负值关闭 |
+| `Logger` | `slog.Default()` | 访问日志与 panic 恢复日志的 `*slog.Logger` |
+| `Observer` | 无 | 每请求回调一次 `middleware.AccessRecord`；用于指标/审计管线，应非阻塞 |
+| `ScopeRules` | `middleware.DefaultScopeRules()` | 传入时深拷贝；未知路径/服务默认 blocked（fail closed） |
+| `RateLimit.Disabled` | `false` | 为 `true` 时关闭限流，所有请求放行 |
+| `RateLimit.RatePerSecond` | `50` | 每个 key 每秒补充令牌数；负值使 `New` 报错 |
+| `RateLimit.Burst` | `100` | 每个 key 的令牌桶容量；负值使 `New` 报错 |
+| `RateLimit.Clock` | `time.Now` | 可注入时钟，测试无需 sleep |
+| `RateLimit.KeyFunc` | `middleware.DefaultRateLimitKey` | 限流 key 选择；默认 API key id → 用户 id → 受信 ClientIP → peer host |
+
+中间件行为摘要（完整语义与默认值见 `internal/edge/middleware/README.md`）：
+
+- **请求关联**：合法 `X-Request-Id` / `traceparent` 原样透传并回写响应头；缺失或非法时
+  分别生成 UUID v4 / W3C traceparent（flags `01`）。`traceparent` 同时解析为 remote
+  `trace.SpanContext` 注入 context。
+- **访问日志**：每个完成请求写一条 `msg="edge request"` 结构化日志（request_id、trace_id、
+  method、path、status、duration、bytes），不含请求体、header、API key 或 Actor 身份；
+  `Observer` 收到同形 `AccessRecord`。
+- **panic 恢复**：捕获 handler panic，记录 `msg="edge panic recovered"`（panic、stack、
+  request id、method、path），Connect/gRPC 请求写安全 `Internal` 错误，其它路径回退
+  HTTP 500 `internal error`；响应头已写出后不改写状态。
+- **限流**：令牌桶在认证之后、scope 授权之前执行（已认证请求按验证过的 API key/用户
+  key，未认证请求按受信 client 标识）；被拒请求不进入 scope 授权与 handler，返回
+  `Retry-After`（向上取整秒）。桶数量上限 4096，进程内内存有界。
+- **scope 授权**：仅对 `outcome.APIKey != nil` 生效，复用 `authn.RequireAPIKeyScopes`
+  语义（写隐含读、full access = `nil`/`["*"]`、显式 scope 不被 full access 隐含）；
+  会话/OIDC/内部主体与未认证请求不受影响，不新增旁路放行。默认映射对齐基线
+  `packages/const/src/apiKeyScope.ts`（例如 `ResourcePermissionService` 与
+  `LLMGenerationTracingService` 为 blocked；`AgentQuotaService` /
+  `WorkspaceAuditService` 只读；`AgentService/TransferAgent(s)` 额外要求
+  `agent:transfer`；未知服务 fail closed）。
 
 `HTTPServer` 不设置 `ReadTimeout` / `WriteTimeout`（默认 0），以避免未来 Connect
 server streaming 被截断；调用方可在返回的 `*http.Server` 上按部署需要补充。本切片
@@ -175,11 +233,12 @@ server streaming 被截断；调用方可在返回的 `*http.Server` 上按部�
 
 ```bash
 go test -timeout 300s -count=1 ./internal/edge/server ./internal/domain/identity/... ./internal/domain/model/... ./internal/kernel/... ./internal/edge/authn/...
+go test -count=1 -race ./internal/edge/middleware ./internal/edge/server
 go test -timeout 300s -count=1 ./internal/...
 go vet ./internal/...
 golangci-lint run ./internal/...
 go build ./... && CGO_ENABLED=0 go build ./...
-gofmt -l internal/edge/server
+gofmt -l internal/edge/middleware internal/edge/server
 make gen-check
 ```
 
@@ -217,6 +276,25 @@ make gen-check
   扩展、非法/空/重复路径拒绝；`HandlerOptions` 拦截器透传；请求体超限
   `ResourceExhausted`；`Mount(mux)` 保留调用方其它路由并带 authn；未知路径 404；
   `HTTPServer` 默认与自定义超时/头大小及负值关闭；nil receiver / nil mux 不 panic。
+- **中间件链（`middleware_integration_test.go`）**：
+  - `X-Request-Id` / `traceparent` / `tracestate` 透传与响应头回写、缺失时生成并写入
+    context（handler 读取 `RequestMetaFromContext` 与 `ActorContext`）；
+  - 结构化访问日志（method/path/status/duration/request id）与 `Observer` 回调；
+  - panic 恢复：Connect unary 返回 HTTP 500 + `"code":"internal"`，gRPC 返回 HTTP 200 +
+    `Grpc-Status: 13`，非 Connect 路径回退 500 `internal error`；panic 值/stack 不泄漏，
+    日志记录 `edge panic recovered`，后续请求正常；
+  - 限流：注入时钟下前 2 次通过、第 3 次 HTTP 429 + `Retry-After: 1` +
+    `resource_exhausted`，被拒请求不触达 service，不同 API key 独立桶，时钟前进后恢复；
+    禁用开关放行全部请求；负速率/负 burst 使 `New` 报错；
+  - scope：full access（`nil` / `["*"]`）通过 blocked 服务；受限 key 在
+    `ResourcePermissionService` 得到 `PermissionDenied`（HTTP 403）且不触达 service；
+    `knowledge:read` 允许读 RPC、拒绝写 RPC、`knowledge:write` 隐含读；
+    `file:read` 不满足 `knowledge:*`；会话用户不受 scope 规则影响；
+  - 自定义 `ScopeRules`（Open / service scopes / procedure override / 默认 blocked）与
+    `Mount(mux)` 保留调用方路由及中间件链。
+- **中间件包单测**：`internal/edge/middleware/*_test.go` 覆盖请求 ID/trace 透传与生成、
+  structured log 字段、panic 恢复（含响应已写出）、令牌桶/`Retry-After`/key 选择/桶淘汰、
+  scope 默认映射/Clone/full access/显式 scope/fail closed（详见该包 README）。
 - **既有回归**：`go test -timeout 300s -count=1 ./internal/...` 覆盖
   identity/model API、kernel、edge/authn 等全部 internal 包（PG 测试按既有约定
   在可用环境运行；本包测试完全离线）。
@@ -229,7 +307,9 @@ make gen-check
   `TracingService` 构造或真实 store/Redis 接线（测试只用 fake service）。
 - 不挂载 SPA/静态资源、`/api/v1` OpenAPI/OpenResponses、`/oidc` / `/.well-known`、
   webhook、文件代理或其他 HTTP 协议面。
-- 不引入完整 middleware 链（如 tracing/metrics/rate limit/API key scope 授权、
-  workspace membership 路由守卫）；当前只接 authn → ActorContext。
+- 不实现外部 OTel exporter / OTLP 上报、Prometheus 指标服务或日志 sink；仅通过
+  `slog.Logger` + `Observer` 回调暴露可观测性。
+- 不做跨进程/分布式限流（Redis 等共享 bucket）或配额计费；当前令牌桶为单进程内存态。
+- 不实现 workspace membership 路由守卫、CORS、请求重试/熔断或 gateway 转发。
 - 不做 TLS 终止/证书、部署配置、优雅关闭信号处理、健康检查端点（`/healthz` 等）。
 - 不修改既有 proto/gen 生成物或业务 handler 文件；未新增 proto 服务。

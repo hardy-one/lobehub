@@ -16,7 +16,7 @@
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                        |
 | `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                     |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、29 个 ConnectRPC 服务路径注册（含 LOBE-753～757 新增 Knowledge FileService 与 Integration ConnectorOAuth/ConnectorTool/ConnectorScope 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径 |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、37 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
 
 ## 2. 启动方式
 
@@ -82,7 +82,8 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
 其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
-共挂载全部 29 个已实现 edge ConnectRPC 服务：
+共挂载全部 37 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
+接入 LOBE-759～764 的 8 个项目/任务/Agent 资源/上传/回收站服务）：
 
 | ConnectRPC 服务                                 | 路径前缀                                          | 实现来源                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -96,8 +97,15 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 | `lobehub.v1.identity.PushTokenService`          | `/lobehub.v1.identity.PushTokenService/`          | `identity/api.NewPushTokenHandler`（注入 `WithPushTokenClock(now)`）                                              |
 | `lobehub.v1.model.LLMGenerationTracingService`  | `/lobehub.v1.model.LLMGenerationTracingService/`  | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository` |
 | `lobehub.v1.agent.AgentService`                 | `/lobehub.v1.agent.AgentService/`                 | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                               |
+| `lobehub.v1.agent.AgentDocumentService` | `/lobehub.v1.agent.AgentDocumentService/` | `agent/api.NewDocumentHandler`（注入 `agent/api.WithClock(now)`） |
+| `lobehub.v1.agent.AgentShareService` | `/lobehub.v1.agent.AgentShareService/` | `agent/api.NewShareHandler`（注入 `agent/api.WithClock(now)`） |
+| `lobehub.v1.agent.AgentLabelService` | `/lobehub.v1.agent.AgentLabelService/` | `agent/api.NewLabelHandler`（注入 `agent/api.WithClock(now)`） |
 | `lobehub.v1.conversation.ConversationService`   | `/lobehub.v1.conversation.ConversationService/`   | `conversation/api.NewConversationHandler`（Topic + Message）                                                     |
+| `lobehub.v1.conversation.TrashService` | `/lobehub.v1.conversation.TrashService/` | `conversation/api.NewTrashHandler`（回收站注册/恢复/彻底删除） |
 | `lobehub.v1.workspace.WorkspaceService`         | `/lobehub.v1.workspace.WorkspaceService/`         | `workspace/api.NewWorkspaceHandler`（Workspace/Member/Team/Invitation/UserSettings）                             |
+| `lobehub.v1.workspace.ProjectService` | `/lobehub.v1.workspace.ProjectService/` | `workspace/api.NewProjectHandler`（注入 `workspace/app.WithClock(now)`） |
+| `lobehub.v1.workspace.ProjectWorkingDirectoryService` | `/lobehub.v1.workspace.ProjectWorkingDirectoryService/` | `workspace/api.NewProjectHandler` 的 `WorkingDirectoryHandler`（复用同一 ProjectService 与 clock） |
+| `lobehub.v1.workspace.TaskService` | `/lobehub.v1.workspace.TaskService/` | `workspace/api.NewTaskHandler`（Task/Label/Dependency/ExternalLink/Document/Topic） |
 | `lobehub.v1.knowledge.KnowledgeService`         | `/lobehub.v1.knowledge.KnowledgeService/`         | `knowledge/api.NewKnowledgeBaseHandler`（KB + Document/History/Query/Write）                                     |
 | `lobehub.v1.knowledge.UserMemoryService`        | `/lobehub.v1.knowledge.UserMemoryService/`        | `knowledge/api.NewUserMemoryHandler`                                                                             |
 | `lobehub.v1.knowledge.ExpertiseService`         | `/lobehub.v1.knowledge.ExpertiseService/`         | `knowledge/api.NewExpertiseHandler`                                                                              |
@@ -112,6 +120,7 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 | `lobehub.v1.integration.PluginService` | `/lobehub.v1.integration.PluginService/` | `integration/api.NewPluginHandler`（注入 clock）                                                                  |
 | `lobehub.v1.integration.SkillService` | `/lobehub.v1.integration.SkillService/` | `integration/api.NewSkillHandler`（注入 clock）                                                                    |
 | `lobehub.v1.knowledge.FileService` | `/lobehub.v1.knowledge.FileService/` | `knowledge/api.NewFileServiceHandler`（注入 `WithFileServiceClock(now)`；URL accessor 按环境降级） |
+| `lobehub.v1.knowledge.UploadService` | `/lobehub.v1.knowledge.UploadService/` | `knowledge/api.NewUploadServiceHandler`（注入 `WithUploadServiceClock(now)`；对象存储按环境配置降级） |
 | `lobehub.v1.integration.ConnectorOAuthService` | `/lobehub.v1.integration.ConnectorOAuthService/` | `integration/api.NewConnectorOAuthHandler`（注入 clock 与 KeyVaults cipher） |
 | `lobehub.v1.integration.ConnectorToolService` | `/lobehub.v1.integration.ConnectorToolService/` | `integration/api.NewConnectorToolHandler`（注入 clock） |
 | `lobehub.v1.integration.ConnectorScopeService` | `/lobehub.v1.integration.ConnectorScopeService/` | `integration/api.NewConnectorScopeHandler`（注入 clock） |
@@ -145,6 +154,10 @@ HTTP 路由：
   `LOBEHUB_URL` / `APP_URL` / `NODE_ENV` / `S3_*` 环境变量；缺失时降级为代理模式或
   显式前提错误，不新增必填配置。Integration `ConnectorOAuthService` 复用同一 KeyVaults
   integration cipher 加解密 OAuth 账户凭据。
+- LOBE-759～764 新挂载服务：`Project` / `ProjectWorkingDirectory` / `Task` /
+  `AgentDocument` / `AgentShare` / `AgentLabel` / `Trash` 仅依赖 PostgreSQL 与注入
+  clock；`UploadService` 默认从环境读取 S3 对象存储与 URL accessor 配置，未配置时
+  仅上传相关操作返回明确错误，不新增必填环境变量。
 
 ### 5.1 明确未挂载服务
 
@@ -170,18 +183,22 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 `DROP DATABASE ... WITH (FORCE)` 并只检查本次 run 前缀的残留；不会触碰
 `lobechat_test_hl` 或其他已有数据库。测试监听 `127.0.0.1:0` / `httptest`，不使用固定端口。
 
-- `internal/edge/assembly`：对 28 个需要认证的已挂载服务路径发送未认证请求，断言返回
+- `internal/edge/assembly`：对 36 个需要认证的已挂载服务路径发送未认证请求，断言返回
   Connect `unauthenticated`（401）而非 404；对有意公开的 `OauthHandoffService`
   验证无凭证 `OauthHandoffExists` 返回 200 而非 404；覆盖 health、ComfyUI 401、
-  API Key 认证闭环（`AgentService`、`NotificationService`、`PluginService` 及
+  API Key 认证闭环（`AgentService`、`NotificationService`、`PluginService`、
   `FileService`、`ConnectorOAuthService`、`ConnectorToolService`、
-  `ConnectorScopeService`）、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径。
+  `ConnectorScopeService`，以及 LOBE-759～764 新增的 `ProjectService`、`TaskService`、
+  `AgentDocumentService`、`AgentLabelService`、`UploadService`、`TrashService` 200 与
+  `ProjectWorkingDirectoryService`、`AgentShareService` 参数校验 400）、graceful shutdown、
+  ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
-  16 个新增/既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
+  24 个新增/既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
   API Key 认证访问 `AgentService/ListAgents`、`NotificationService/ListNotifications`
-  与新增 Knowledge/Integration 服务、未知路径 404 与上下文取消后的优雅停机；
-  另有编译后真实二进制 smoke（`TestBinarySmokeNewServices`）覆盖 health、新增服务
-  401、API Key 认证 200、`SIGTERM` 退出码 0 与日志脱敏；并保留缺配置 / 非法 DSN 失败路径测试。
+  与新增 Knowledge/Integration/Workspace/Agent 资源/Upload/Trash 服务、未知路径 404
+  与上下文取消后的优雅停机；另有编译后真实二进制 smoke（`TestBinarySmokeNewServices`）
+  覆盖 health、新增 8 个服务 401、API Key 认证 200 与参数校验 400、`SIGTERM` 退出码 0
+  与日志脱敏；并保留缺配置 / 非法 DSN 失败路径测试。
 
 ## 7. 明确未做
 

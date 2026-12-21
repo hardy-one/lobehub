@@ -430,12 +430,20 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
 		{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
 		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
+		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
+		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
 		{"conversation.ConversationService", conversationv1connect.ConversationServiceGetTopicsProcedure},
+		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 		{"workspace.WorkspaceService", workspacev1connect.WorkspaceServiceGetWorkspaceProcedure},
+		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
+		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
 		{"knowledge.KnowledgeService", knowledgev1connect.KnowledgeServiceGetKnowledgeBaseProcedure},
 		{"knowledge.UserMemoryService", knowledgev1connect.UserMemoryServiceGetMemoryProcedure},
 		{"knowledge.ExpertiseService", knowledgev1connect.ExpertiseServiceGetDomainProcedure},
 		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
+		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"integration.DeviceService", integrationv1connect.DeviceServiceListDevicesProcedure},
 		{"integration.ConnectorService", integrationv1connect.ConnectorServiceGetConnectorProcedure},
 		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
@@ -678,6 +686,12 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
 		{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
 		{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+		{"ProjectService.ListProjects", workspacev1connect.ProjectServiceListProjectsProcedure, "{}"},
+		{"TaskService.ListTasks", workspacev1connect.TaskServiceListTasksProcedure, "{}"},
+		{"AgentDocumentService.ListAgentDocuments", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure, "{}"},
+		{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
+		{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
+		{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
 	} {
 		resp, body = doRequest(
 			t,
@@ -692,6 +706,34 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		}
 		if !json.Valid(body) {
 			t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+		}
+	}
+	for _, request := range []struct {
+		name      string
+		procedure string
+	}{
+		{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+	} {
+		resp, body = doRequest(
+			t,
+			client,
+			http.MethodPost,
+			server.URL+request.procedure,
+			[]byte("{}"),
+			connectJSONHeaders(map[string]string{"X-API-Key": key}),
+		)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("authenticated %s status = %d, want 400 (handler validation, not authentication); body=%s", request.name, resp.StatusCode, body)
+		}
+		var payload struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatalf("authenticated %s response is not Connect JSON: %v; body=%s", request.name, err, body)
+		}
+		if payload.Code != "invalid_argument" {
+			t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 		}
 	}
 	deadline := time.Now().Add(3 * time.Second)

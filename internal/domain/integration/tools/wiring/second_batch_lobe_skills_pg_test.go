@@ -15,8 +15,8 @@ func TestLobeAgentToolRealPG(t *testing.T) {
 	seedWorkspace(t, wsOne, aliceID)
 	seedUser(t, aliceID)
 	seedAgent(t, "agt_lobe", aliceID, ptrString(wsOne), "public")
-	seedTopic(t, "tpc_lobe", aliceID, ptrString(wsOne), "")
-	seedTopic(t, "tpc_lobe_empty", aliceID, ptrString(wsOne), "")
+	seedSecondBatchTopic(t, "tpc_lobe", aliceID, ptrString(wsOne), "")
+	seedSecondBatchTopic(t, "tpc_lobe_empty", aliceID, ptrString(wsOne), "")
 
 	registry, err := toolswiring.NewAllRegistry(pgtest.DB)
 	if err != nil {

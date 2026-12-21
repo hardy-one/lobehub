@@ -272,7 +272,7 @@ func TestAgentDocumentsToolRealPG(t *testing.T) {
 	seedUser(t, aliceID)
 	seedUser(t, bobID)
 	seedAgent(t, "agt_docs_owner", aliceID, ptrString(wsOne), "public")
-	seedTopic(t, "tpc_docs_topic", aliceID, ptrString(wsOne), "")
+	seedSecondBatchTopic(t, "tpc_docs_topic", aliceID, ptrString(wsOne), "")
 
 	registry, err := toolswiring.NewAllRegistry(pgtest.DB)
 	if err != nil {

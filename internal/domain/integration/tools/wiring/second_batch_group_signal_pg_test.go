@@ -461,7 +461,7 @@ func TestAgentSignalToolsRealPG(t *testing.T) {
 	seedWorkspace(t, wsOne, aliceID)
 	seedUser(t, aliceID)
 	seedAgent(t, "agt_signal", aliceID, ptrString(wsOne), "public")
-	seedTopic(t, "tpc_signal", aliceID, ptrString(wsOne), "")
+	seedSecondBatchTopic(t, "tpc_signal", aliceID, ptrString(wsOne), "")
 
 	registry, err := toolswiring.NewAllRegistry(pgtest.DB)
 	if err != nil {

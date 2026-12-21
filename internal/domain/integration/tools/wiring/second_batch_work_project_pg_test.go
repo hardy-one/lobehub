@@ -106,7 +106,7 @@ func TestWorkToolRealPG(t *testing.T) {
 	seedWorkspace(t, wsTwo, carolID)
 	addWorkspaceMember(t, wsOne, bobID, "member")
 	seedUser(t, aliceID)
-	seedTopic(t, "tpc_work_one", aliceID, ptrString(wsOne), "")
+	seedSecondBatchTopic(t, "tpc_work_one", aliceID, ptrString(wsOne), "")
 
 	registry, err := toolswiring.NewAllRegistry(pgtest.DB)
 	if err != nil {
@@ -270,8 +270,8 @@ func TestProjectToolRealPG(t *testing.T) {
 	addWorkspaceMember(t, wsOne, bobID, "viewer")
 	seedUser(t, aliceID)
 	seedUser(t, bobID)
-	seedProject(t, "prj_tools_one", aliceID, ptrString(wsOne), "public")
-	seedTopic(t, "tpc_project", aliceID, ptrString(wsOne), "prj_tools_one")
+	seedSecondBatchProject(t, "prj_tools_one", aliceID, ptrString(wsOne), "public")
+	seedSecondBatchTopic(t, "tpc_project", aliceID, ptrString(wsOne), "prj_tools_one")
 	const workspaceDevice = "11111111-1111-4111-8111-111111111111"
 	const personalDevice = "22222222-2222-4222-8222-222222222222"
 	seedDevices(t, workspaceDevice, "dev_ws_one", aliceID, ptrString(wsOne))

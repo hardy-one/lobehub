@@ -1,10 +1,11 @@
 # integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools + Remote MCP（L3 integration 域 A/B/C/D/F + ToolRegistry + 多批 Tier 1 / Tier 2/3 工具 + 真实适配器 + MCP 远程接线）
 
-本目录交付 native integration 限界上下文的十三批基础能力（第六批为工具注册与首批 Tier 1 工具，
+本目录交付 native integration 限界上下文的十五批基础能力（第六批为工具注册与首批 Tier 1 工具，
 第七批为 agent/skill/project/work 领域第二批 Tier 1 工具，第八批为内容/交互/验证 Tier 1 工具，
 第九批为 UI/产物协议 Tier 1 工具，第十批为 Tier 2/3 与网络工具 Runner/Relay 契约，
 第十一批为首批六工具的真实领域适配器与组合根，第十二批为远程 MCP 连接/工具调用，
-第十三批为第二批工具的真实领域/PG 适配器与组合根）：
+第十三批为第二批工具的真实领域/PG 适配器与组合根，第十四批为第三批内容/交互/验证工具的
+真实领域/PG 适配器与组合根，第十五批为第四批 UI/产物协议工具的真实领域/PG 适配器与组合根）：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -83,6 +84,22 @@
   fail closed。AgentRuntime/工作流/市场/sandbox/媒体/问答/子 Agent/vent/LiteXML 编辑器
   通过显式端口延后。详见 `tools/README.md` 与
   `BUILTIN_TOOLS_WIRING_AGENT_T_DELIVERY.md`。
+- 第十四批（第三批内容/交互/验证工具真实领域/PG 适配器与组合根，LOBE-809）：在
+  `knowledge/wiring`、`workspace/wiring` 与新增的 `agent/wiring` 补齐 `notebook`、
+  `page-agent`、`brief`、`verify`、`acceptance-evidence`、`self-iteration`、`activator`、
+  `creds`、`user-interaction` 的真实领域/PG 适配器；`integration/tools/wiring` 新增
+  `NewContentInteractionDependencies`/`NewContentInteractionTools`/
+  `NewContentInteractionRegistry` 与 `NewCombinedRegistry`，`NewBuiltinDependencies`
+  同时填充 `ContentInteraction`，保留首批六工具构造器行为。详见 `tools/README.md` 与
+  `BUILTIN_TOOLS_WIRING_CONTENT_U_DELIVERY.md`。
+- 第十五批（第四批 UI/产物协议工具真实领域/PG 适配器与组合根，LOBE-810）：第四批六个工具从
+  fake ports 推进到真实领域/PG 适配器：`attachments` 位于 `knowledge/wiring`（解析缓存 + 权限），
+  `artboard`/`canvas`/`dashboard` 位于 `workspace/wiring`（新增 `ArtboardStore`、
+  `CanvasStore`、`DashboardStore`，复用 `WorkStore`/任务/项目作用域与权限规则）；
+  `a2ui`/`computer-use` 以明确端口 + 默认 fail-closed 延迟实现接入，依赖前端协议/sandbox
+  runner/gateway 的部分不伪造结果。`tools/wiring` 新增 `WithUI()`、`NewUIBuiltinDependencies`、
+  `NewUIBuiltinTools`、`NewUIRegistry` 及可组合选项，默认仍保持首批六工具行为。详见
+  `tools/README.md` 与 `BUILTIN_TOOLS_UI_WIRING_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -130,6 +147,12 @@
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
   基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
   `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
+- 第四批 UI/产物协议真实适配器交付 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-wiring-ui-v`，
+  分支 `refactor/native-layer3-integration-tools-wiring-ui-v`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  HEAD `c00222018c004d63433e8b76f6635ab235ab3723` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_UI_WIRING_DELIVERY.md`。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -590,9 +613,14 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
   按基线显式返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、
   acceptance-evidence、self-iteration、activator、creds、user-interaction）由 LOBE-809
   接入真实领域/PG 适配器与组合根（`BUILTIN_TOOLS_WIRING_CONTENT_U_DELIVERY.md`）。
-  第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）通过
-  `BuiltinUIDependencies` 可选注入；前端渲染/Inspector、A2UI processor、Canvas guide/校验、
-  Artboard 工作流、Dashboard sandbox runner/动态 dry-run 审批与 AUV device gateway 留给后续装配。
+  第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）已由
+  LOBE-810 接入真实/PG 适配器与组合根：attachments 复用知识库解析缓存与权限；
+  artboard/canvas/dashboard 真实落库（artboards/artboard_*、works/work_versions/files、
+  dashboards/dashboard_items/widgets/widget_versions/widget_runs），文件字节、前端协议、
+  canvas guide 状态、sandbox runner、preset catalog 与 AUV device gateway 通过明确端口
+  注入并在缺失时 fail closed；A2UI processor 与 Computer Use 默认使用 fail-closed 延迟
+  端口。前端 React 渲染/Inspector 仍留在 SPA；完整 widget manifest/view 校验、cron 调度、
+  A2UI/LiveSurface 与 AUV gateway 仍属后续装配。
   第五批 11 个 Tier 2/3 与网络工具通过 `Tier2Dependencies` 可选注入，提供 Runner/DeviceRelay/
   HTTP/SSRF 端口契约与 parked/Resume/Cancel 状态，不实现真实 gateway、设备隧道、外部 runner
   或网络访问。805 的 Message 适配器基于 conversation 域 `ChannelStore`（平台信息保存在

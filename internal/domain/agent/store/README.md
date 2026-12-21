@@ -222,3 +222,39 @@ archived/usage 可见性/删除级联与 nil DB/canceled context。
 personal/workspace 隔离、幂等/冲突/状态机、过滤分页、跨 scope 引用、batch 解析/
 选择/action/version/deadline、resolution 关联与 owner/actor、取消、workspace
 协作、操作删除 FK 级联与取消上下文。
+
+## 域 F AgentEval Store（LOBE-782）
+
+- `agent_eval_types.go` / `agent_eval_scope.go`：`AgentEvalStore` 全实体输入/记录；
+  personal/workspace scope + global system 读谓词、mutable 写谓词；agent/topic/
+  thread/test-case/environment/experiment/run 可见性引用校验；fixed Lobe Bench
+  dataset 检测；JSON 编码（1 MiB 上限）与 pgvector 文本编解码。
+- `agent_eval_benchmark_store.go`：`agent_eval_benchmarks` / `agent_eval_datasets`
+  全列 CRUD、keyword/benchmark/source_experiment/include_system 列表与 total；
+  scoped identifier partial unique；system/固定 Lobe Bench 行写保护；固定
+  benchmark 删除前 active-run 守卫与 dataset detach，regular benchmark 依 FK
+  级联；dataset 引用校验与固定配置守卫。
+- `agent_eval_environment_store.go`：`agent_eval_environments` CRUD/过滤/分页；
+  `agent_eval_test_cases` 单条/批量事务、指定 dataset 可写性、environment 可见性、
+  sort_order 自动补号、retired 过滤、JSONB content 浅合并、固定 dataset 规则与
+  FK 级联删除。
+- `agent_eval_experiment_store.go`：`agent_eval_experiments` +
+  `agent_eval_experiment_benchmarks` 事务创建/幂等、benchmark 可见性校验、关联
+  替换/add/remove、详情加载 benchmarks/datasets/runs、删除 detach 或
+  `delete_runs`（active 守卫 + runs 级联）。
+- `agent_eval_run_store.go`：`agent_eval_runs` 创建/父 run fork 继承/显式 id
+  幂等（canonical JSON 比较）、filters/分页、idle-only identity patch、run 状态机
+  （stale expected、幂等、started_at 单调）、删除 FK 级联；`agent_eval_run_topics`
+  复合主键关联、按 run/case/topic/status 过滤、test case 必须属于 run dataset、
+  状态机、结果查询（按 test case sort_order）。
+- `agent_eval_memory_store.go`：`agent_eval_memories` UUID CRUD、run/topic/thread
+  可见性、attempt/layer/source/keyword/include_removed 过滤分页、tags/payload/
+  metadata JSON、embedding vector(1024) 写入/读取、removed_reason 更新与 run FK 级联。
+- `errors.go`：新增 `ErrEvalIDConflict`、`ErrEvalIdentifierConflict`、
+  `ErrEvalAssociationConflict`、`ErrEvalInvalidState`、`ErrEvalFixedDataset`，并映射
+  eval 主键、scoped identifier unique 与 junction/run-topic 复合主键。
+
+测试：`agent_eval_store_test.go`、`agent_eval_run_memory_store_test.go` 覆盖九表
+CRUD/过滤/分页、system/固定 dataset、identifier/ID 冲突、experiment-run-case 关联
+与状态机、fork、memory 向量与 removed 过滤、跨 user/workspace/agent/topic 隔离、
+唯一/复合主键冲突、benchmark/dataset/experiment/run/testcase FK 级联与空结果。

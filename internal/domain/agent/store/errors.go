@@ -105,6 +105,22 @@ var (
 	// ErrInterventionResolutionConflict matches reuse of a
 	// resolution_request_id for a different decision.
 	ErrInterventionResolutionConflict = errors.New("agent/store: agent intervention resolution request conflicts with an earlier request")
+	// ErrEvalIDConflict matches a primary-key collision in an agent_eval_*
+	// table whose existing row is outside the caller's scope or differs from an
+	// idempotent create request.
+	ErrEvalIDConflict = errors.New("agent/store: agent eval resource id already exists")
+	// ErrEvalIdentifierConflict matches the scoped unique identifier indexes on
+	// benchmarks, datasets and environments.
+	ErrEvalIdentifierConflict = errors.New("agent/store: agent eval identifier already exists in this scope")
+	// ErrEvalAssociationConflict matches duplicate experiment-benchmark and
+	// run-topic associations.
+	ErrEvalAssociationConflict = errors.New("agent/store: agent eval association already exists")
+	// ErrEvalInvalidState matches an illegal run or run-topic transition, an
+	// active-run guard, or a stale expected status.
+	ErrEvalInvalidState = errors.New("agent/store: agent eval state transition is not allowed")
+	// ErrEvalFixedDataset matches mutation of cases in a fixed Lobe Bench
+	// dataset after its cases have been created.
+	ErrEvalFixedDataset = errors.New("agent/store: fixed Lobe Bench dataset cases cannot be changed")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("agent/store: missing reference")
@@ -250,6 +266,21 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrInterventionIdentityConflict)
 	case "agent_intervention_resolutions_request_unique":
 		sentinels = append(sentinels, ErrInterventionResolutionConflict)
+	case "agent_eval_benchmarks_pkey", "agent_eval_datasets_pkey",
+		"agent_eval_environments_pkey", "agent_eval_experiments_pkey",
+		"agent_eval_runs_pkey", "agent_eval_test_cases_pkey",
+		"agent_eval_memories_pkey":
+		sentinels = append(sentinels, ErrEvalIDConflict)
+	case "agent_eval_benchmarks_identifier_user_id_unique",
+		"agent_eval_benchmarks_identifier_workspace_id_unique",
+		"agent_eval_datasets_identifier_user_id_unique",
+		"agent_eval_datasets_identifier_workspace_id_unique",
+		"agent_eval_environments_identifier_user_id_unique",
+		"agent_eval_environments_identifier_workspace_id_unique":
+		sentinels = append(sentinels, ErrEvalIdentifierConflict)
+	case "agent_eval_experiment_benchmarks_experiment_id_benchmark_id_pk",
+		"agent_eval_run_topics_run_id_topic_id_pk":
+		sentinels = append(sentinels, ErrEvalAssociationConflict)
 	}
 	return sentinels
 }

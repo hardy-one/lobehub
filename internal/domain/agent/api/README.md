@@ -164,3 +164,34 @@
   - `agent_operation_workspace_handler_test.go`：workspace 成员/public agent 可读、
     viewer 只读、非成员 PermissionDenied、private/no-agent op 隐藏、跨 workspace
     NotFound、成员解析 resolution 时 owner/actor 分离、成员写状态与 viewer 写拒绝。
+
+## 域 F AgentEval Handler（LOBE-782）
+
+- `eval_handler.go`：`AgentEvalHandler` 实现 `AgentEvalService` 43 个 unary RPC；
+  `NewAgentEvalHandler(db, opts...)`、`Handler`/`Mount`，`WithClock` 注入 app 时钟。
+- `eval_benchmark_handler.go` / `eval_environment_handler.go` /
+  `eval_experiment_handler.go` / `eval_run_handler.go` / `eval_memory_handler.go`：
+  benchmark/dataset/environment CRUD 与分页、experiment 创建/关联/解绑、run
+  创建/更新/状态机/结果查询、test case 单条/批量、run-topic 状态与结果、
+  memory CRUD/过滤/软移除视图。
+- `eval_mapping.go`：全列 schema record → proto mapper；run/run-topic 状态与
+  memory layer/source enum 双向映射；`EvalNullable*` 三态 wrapper；JSON
+  `google.protobuf.Value`（含 tags 数组与 1024 维 embedding）和 timestamp 映射。
+- `eval_request_helpers.go`：必填/可选 enum、JSON object/string-list 校验、
+  include_system 默认值，避免请求携带 user_id/workspace_id。
+
+测试矩阵（真实 PG + httptest/h2c）：
+
+- `eval_benchmark_handler_test.go`：benchmark/dataset/environment/test-case CRUD、
+  全字段与清空 patch、list keyword/include_system/include_retired/分页、唯一冲突、
+  system 只读、无权限/NotFound/InvalidArgument/AlreadyExists、environment 删除
+  置空 test case 引用、dataset/benchmark 删除。
+- `eval_run_memory_handler_test.go`：experiment 创建幂等/跨 scope ID 冲突/关联/
+  解绑/列表分页；run 创建幂等与参数冲突、跨用户隔离、状态机（含非法迁移、
+  stale expected、terminal→pending 重开、idempotent）、结果查询、run-topic
+  关联/重复冲突/重判与非法回退；memory 1024 维向量/标签/payload/过滤/移除/
+  更新/删除；experiment delete-runs 守卫与级联、dataset/run 删除级联、空结果。
+- `eval_workspace_handler_test.go`：workspace scope 读写、个人/workspace identifier
+  独立、viewer 读允许/写 PermissionDenied、非成员 PermissionDenied、跨 scope
+  NotFound/空列表、workspace run/run-topic/memory 关联。
+- `eval_support_test.go`：共用 h2c 客户端、thread fixture 与 JSON 断言辅助。

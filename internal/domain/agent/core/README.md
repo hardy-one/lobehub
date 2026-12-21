@@ -54,3 +54,18 @@
   结构校验、completed/total 进度边界。
 - 注意：core 无 DB/网络/模型依赖；store 层仍做防御性校验，app 层将 core
   `ValidationError` 映射为 InvalidArgument。
+
+## 域 F AgentEval 规则（LOBE-782）
+
+- `eval.go`：19 个冻结 eval mode 校验；run 状态机
+  （`idle→pending/running/aborted`、`pending→running/failed/aborted`、
+  `running→completed/failed/aborted/external`，终态仅可经 `pending` 重开）；
+  run-topic 状态机（pending/running 进入终态、passed/failed 可互转重判、
+  judge_error 可重判，其余终态不原地回退）；memory layer
+  activity/context/identity/persona/preference 与 source agent/fixture；identifier/
+  name/optional identifier 长度；embedding 必须为空或 1024 维有限数值；固定
+  Lobe Bench metadata 判定；experiment benchmark id trim/去重/非空校验。
+- 错误统一 `ValidationError`，无 DB/网络/模型依赖。
+
+验证：`go test -count=1 ./internal/domain/agent/core/...`（`eval_test.go` 覆盖
+run/run-topic 状态机与校验边界）。

@@ -1,6 +1,6 @@
-# agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预（L3 agent 域 A+B+C+D+E）
+# agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预 / Eval（L3 agent 域 A+B+C+D+E+F）
 
-本目录交付 native agent 限界上下文五批基础能力：
+本目录交付 native agent 限界上下文六批基础能力：
 
 - **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、
   纯规则 core、应用编排 app、AgentService ConnectRPC handler 与真实 PG 测试。
@@ -18,6 +18,10 @@
 - **E（LOBE-775）**：`public.agent_operations`、`public.agent_interventions`、
   `public.agent_intervention_resolutions` 的真实 PG store、状态机/幂等/冲突规则、
   app 编排、ConnectRPC `OperationService` / `InterventionService` 与真实 PG 测试。
+- **F（LOBE-782）**：`public.agent_eval_benchmarks` / `datasets` / `environments` /
+  `experiments` / `experiment_benchmarks` / `runs` / `run_topics` / `test_cases` /
+  `memories` 的真实 PG store、状态机/校验 core、app 编排、ConnectRPC
+  `AgentEvalService`（43 RPC）与真实 PG 测试。
 
 ## 基线与范围
 
@@ -64,6 +68,24 @@
   `agentHistoryJob.ts`、`agentCopyJob.ts`、`agentTransferJob.ts`；
   `apps/server/src/routers/lambda/agentQuota.ts`；
   行为参考 `packages/heterogeneous-agents/src/quota/{types,windows,readings}.ts`。
+- F 基线：`42dfcf782aae5b4d39f55f1675f9d02fd8ecd52b`（主线
+  `refactor/native-backend` 任务启动 SHA；worktree
+  `/home/hardy/Workspace/LobeHub/lobehub-native-agent-eval-f`，分支
+  `refactor/native-layer3-agent-eval-f`）。
+- F 表：`public.agent_eval_benchmarks`（`db/schema.sql:531-548`）、
+  `agent_eval_datasets`（`:552-570`）、`agent_eval_environments`（`:574-589`）、
+  `agent_eval_experiment_benchmarks`（`:593-602`）、`agent_eval_experiments`
+  （`:606-619`）、`agent_eval_memories`（`:623-651`）、`agent_eval_run_topics`
+  （`:655-669`）、`agent_eval_runs`（`:673-692`）、`agent_eval_test_cases`
+  （`:696-713`）；FK 背靠 `users`、`workspaces`、`agents`、`topics`、`threads`。
+- F 关键唯一索引：`agent_eval_benchmarks_identifier_user_id_unique` /
+  `_workspace_id_unique`、`agent_eval_datasets_identifier_*`、
+  `agent_eval_environments_identifier_*`、`agent_eval_experiment_benchmarks`
+  复合主键、`agent_eval_run_topics_run_id_topic_id_pk`。
+- F 对照模型/路由：`packages/database/src/models/agentEval/**`、
+  `packages/database/src/schemas/{agentEvals,agentEvalMemory}.ts`、
+  `apps/server/src/routers/lambda/agentEval/**`、
+  `apps/server/src/services/{agentEvalRun,agentEvalMemory}/**`。
 - 行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基准 `5270b46b30a`）。
 - 表：`public.agents`（`db/schema.sql:1278-1321`）、`public.agent_accounts`
   （`db/schema.sql:354-373`）。
@@ -110,10 +132,10 @@
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug、workspace 默认策略、编辑/删除/可见性/转移权限、回收站/复制、账号状态机、配额/调度规则，以及 operation 状态迁移、sealed intervention batch、resolution action/terminal status 校验。 |
-| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`；作用域谓词、分页/过滤、生命周期/回收站、配额/调度、operation/intervention/resolution 事务、幂等、冲突映射与错误分类。 |
-| `app/` | 应用服务：`AgentService`、资源/配额/调度服务、`OperationService`、`InterventionService`；actor/scope、校验、事务编排、密码学端口接线与错误映射。 |
-| `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug、workspace 默认策略、编辑/删除/可见性/转移权限、回收站/复制、账号状态机、配额/调度规则、operation/intervention 校验，以及 eval run/run-topic 状态机与标识/枚举/embedding 校验。 |
+| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`、`AgentEvalStore`；作用域谓词、分页/过滤、生命周期/回收站、配额/调度、eval 事务/幂等/冲突/级联、错误分类。 |
+| `app/` | 应用服务：`AgentService`、资源/配额/调度服务、`OperationService`、`InterventionService`、`AgentEvalService`；actor/scope、校验、事务编排、密码学端口接线与错误映射。 |
+| `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`、`AgentEvalHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_agent_*`，退出时删除并检查残留。 |
 
@@ -400,6 +422,48 @@
 域 E 详细交付报告见
 `docs/development/native-layer3-agent-operation-e-report.md`。
 
+## 域 F AgentEval（LOBE-782）
+
+- **表与映射**：`agent_eval_benchmarks`、`agent_eval_datasets`、
+  `agent_eval_environments`、`agent_eval_experiments`、
+  `agent_eval_experiment_benchmarks`、`agent_eval_runs`、`agent_eval_run_topics`、
+  `agent_eval_test_cases`、`agent_eval_memories` 全列映射到
+  `store.AgentEval*Record`、`proto.AgentEval*` 与 ConnectRPC `AgentEvalService`
+  （43 unary RPC；不改既有 Agent/Operation/Quota RPC）。
+- **作用域与权限**：caller/workspace 只来自 `kernel.ActorContext`；personal 为
+  `user_id=caller AND workspace_id IS NULL`，workspace 为
+  `workspace_id=actor.workspace_id`；system 行（`user_id IS NULL AND workspace_id
+  IS NULL`）跨 scope 可读但不可改。workspace 读要求活跃成员、写拒绝 viewer；
+  非成员 PermissionDenied。run 的 `target_agent_id`、run-topic 的
+  `topic_id/test_case_id`、memory 的 `run_id/topic_id/thread_id` 均校验当前
+  scope 可见性与 live 状态；test case 必须属于 run 的 dataset。
+- **状态机**：run 状态 `idle→pending/running/aborted`、
+  `pending→running/failed/aborted`、`running→completed/failed/aborted/external`，
+  terminal 仅允许通过 `pending` 重新排队；重复相同状态幂等，stale
+  `expected_status` 或非法迁移 FailedPrecondition。run-topic 状态
+  pending/running 可进入终态，passed/failed 允许重判互换，judge_error 可重判为
+  passed/failed，其余终态不原地回退。schema 的 `agent_eval_experiments` 无 status
+  列，因此 experiment 生命周期由创建、benchmark 关联替换/增删、删除 detach/delete
+  runs 体现，不伪造 status 字段。
+- **唯一、冲突与级联**：benchmark/dataset/environment 的 scoped identifier partial
+  unique、experiment/run 主键、experiment-benchmark 与 run-topic 复合主键映射
+  AlreadyExists；显式 experiment/run id 在同 scope 且不可变参数一致时幂等返回
+  `created=false`。非法状态、固定 Lobe Bench dataset 改写、含 active run 的
+  experiment/benchmark 删除映射 FailedPrecondition。删除 regular benchmark 由 FK
+  级联 datasets/cases/runs/run_topics/memories；固定 Lobe Bench benchmark 保留
+  datasets 并 detach benchmark_id；删除 dataset 级联 cases/runs/run_topics/memories；
+  删除 environment 令 test_cases.environment_id 置空；删除 experiment 默认 detach
+  runs/source datasets，`delete_runs=true` 时删 runs 并守住 pending/running；
+  删除 run 级联 run_topics/memories（不删除会话 topics）。
+- **差异与缺口**：不实现真实 Eval 执行器/模型调用/评分器/River 调度/结果可视化/
+  memory 抽取/外部 benchmark 导入、`edge`/`cmd` 装配；不删除 conversation topics
+  或 case agents；环境 config 的 connectorBindings 不实施 Node 的连接凭据归属
+  守卫；dataset 创建与 case 创建拆分为独立 RPC（Node 支持创建 dataset 时内嵌
+  cases）；run-topic 状态机较 Node 直接 `updateByRunAndTopic` 更严格。
+
+域 F 详细交付报告见
+`docs/development/native-layer3-agent-eval-f-report.md`。
+
 ## 验证命令
 
 ```bash
@@ -451,6 +515,12 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   remember effects、user-settings allow-list 或 message/plugin 写侧；不维护
   resolution 的 published/acknowledged/rolled_back 运行阶段。`verify_status` /
   `verify_plan` 按冻结 schema 保留读写但已标记 deprecated。
+- **域 F 缺口**：不实现真实 Eval 执行器、模型调用、评分器、River 调度、结果
+  可视化、memory 抽取、外部 benchmark 导入或 `edge`/`cmd/lobe-core` 装配；不负责
+  conversation topics/case agents 清理或 eval connector 凭据生命周期；环境
+  `connectorBindings` 不实施 Node 的跨 Dataset 连接归属校验；实验无 status 列，
+  仅提供关联/解绑与 detach/delete-runs 生命周期；run-topic 状态迁移比 Node 模型
+  更严格（禁止终态原地回 idle/pending）。
 - 不实现 `transferAgentOwnership`（同 workspace 成员 handover / pending transfer
   request）、`CreateAgentOnly`、`AddPlatformAgent`/`ListPlatformAgents`、
   `GetBuiltinAgent` 自动建行、知识库/files 挂载、排序 `RankAgents`、设备绑定查询

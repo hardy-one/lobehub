@@ -192,7 +192,8 @@ func isReadRPC(method string) bool {
 	for _, prefix := range []string{
 		"get", "list", "count", "find", "query", "search", "resolve",
 		"check", "read", "describe", "validate", "compare", "preview",
-		"lookup", "exists", "status", "inspect", "fetch",
+		"lookup", "exists", "status", "inspect", "fetch", "has", "rank",
+		"recent", "summary", "rule",
 	} {
 		if strings.HasPrefix(lower, prefix) {
 			return true
@@ -231,6 +232,7 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 	workspaceRW := readWriteRule("workspace:read", "workspace:write")
 	workspaceReadOnly := ScopeRule{ReadScopes: []string{"workspace:read"}}
 	blocked := blockedRule()
+	open := ScopeRule{Open: true}
 
 	return map[string]ScopeRule{
 		// agent
@@ -257,22 +259,27 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 		"lobehub.v1.conversation.TrashService":          blocked,
 
 		// identity
-		"lobehub.v1.identity.ApiKeyService":                  blocked,
-		"lobehub.v1.identity.AuthService":                    blocked,
-		"lobehub.v1.identity.FavoriteService":                userRW,
-		"lobehub.v1.identity.IdentityService":                chatRW,
-		"lobehub.v1.identity.NotificationService":            userRW,
-		"lobehub.v1.identity.OauthAppService":                blocked,
-		"lobehub.v1.identity.OauthHandoffService":            blocked,
+		"lobehub.v1.identity.ApiKeyService":       blocked,
+		"lobehub.v1.identity.AuthService":         blocked,
+		"lobehub.v1.identity.FavoriteService":     userRW,
+		"lobehub.v1.identity.IdentityService":     chatRW,
+		"lobehub.v1.identity.NotificationService": userRW,
+		"lobehub.v1.identity.OauthAppService":     blocked,
+		// The handoff service is deliberately public (unguessable id/client +
+		// short TTL); restricted API keys are not narrowed further than an
+		// anonymous caller.
+		"lobehub.v1.identity.OauthHandoffService":            open,
 		"lobehub.v1.identity.OauthServerService":             blocked,
 		"lobehub.v1.identity.PushTokenService":               blocked,
 		"lobehub.v1.identity.ResourcePermissionService":      blocked,
 		"lobehub.v1.identity.ResourceTransferRequestService": blocked,
 
 		// integration
-		"lobehub.v1.integration.AgentBotProviderService":      blocked,
-		"lobehub.v1.integration.AgentInboxService":            blocked,
-		"lobehub.v1.integration.AgentMailService":             blocked,
+		"lobehub.v1.integration.AgentBotProviderService": blocked,
+		"lobehub.v1.integration.AgentInboxService":       blocked,
+		// Baseline agentAccount.email / agentAccount.inbox inherit the
+		// agentAccount namespace rule: rw(agent:read, agent:write).
+		"lobehub.v1.integration.AgentMailService":             agentRW,
 		"lobehub.v1.integration.ConnectorOAuthService":        blocked,
 		"lobehub.v1.integration.ConnectorScopeService":        blocked,
 		"lobehub.v1.integration.ConnectorService":             blocked,
@@ -287,9 +294,11 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 		"lobehub.v1.integration.SystemBotProviderService":     blocked,
 
 		// knowledge
-		"lobehub.v1.knowledge.DocumentCommentService":  knowledgeRW,
-		"lobehub.v1.knowledge.DocumentLikeService":     knowledgeRW,
-		"lobehub.v1.knowledge.DocumentShareService":    knowledgeRW,
+		"lobehub.v1.knowledge.DocumentCommentService": knowledgeRW,
+		"lobehub.v1.knowledge.DocumentLikeService":    knowledgeRW,
+		// Baseline pageShare (the document share router) is chat:read /
+		// chat:write, unlike the document CRUD namespace which is knowledge:*.
+		"lobehub.v1.knowledge.DocumentShareService":    chatRW,
 		"lobehub.v1.knowledge.ExpertiseService":        agentRW,
 		"lobehub.v1.knowledge.FileService":             fileRW,
 		"lobehub.v1.knowledge.FileShareService":        fileRW,
@@ -329,5 +338,81 @@ func defaultProcedureScopeRules() map[string]ScopeRule {
 		"/lobehub.v1.agent.AgentService/TransferAgents": {
 			Scopes: []string{"agent:write", "agent:transfer"},
 		},
+		// Baseline agentAccount.setCredential stacks agent:credential:write
+		// on top of the agent namespace write scope.
+		"/lobehub.v1.agent.AgentService/SetAgentAccountCredential": {
+			Scopes: []string{"agent:write", "agent:credential:write"},
+		},
+		// AuthService mixes the baseline user profile with Better Auth
+		// account/session/passkey/2FA records. Only the public.users profile
+		// RPCs inherit the baseline user namespace; the rest stays blocked.
+		"/lobehub.v1.identity.AuthService/GetUserProfile": {
+			Scopes: []string{"user:read"},
+		},
+		"/lobehub.v1.identity.AuthService/EnsureUserProfile": {
+			Scopes: []string{"user:write"},
+		},
+		"/lobehub.v1.identity.AuthService/CreateUserProfile": {
+			Scopes: []string{"user:write"},
+		},
+		"/lobehub.v1.identity.AuthService/UpdateUserProfile": {
+			Scopes: []string{"user:write"},
+		},
+		// Baseline userMemory.requestMemoryFromChatTopic starts a model
+		// extraction workflow, so it also requires model:invoke.
+		"/lobehub.v1.knowledge.UserMemoryService/RequestMemoryFromChatTopic": {
+			Scopes: []string{"user:write", "model:invoke"},
+		},
+		// Baseline device.listDevices is the one device procedure granted to
+		// restricted keys; device:read is issuable, while the rest of the
+		// device namespace stays closed.
+		"/lobehub.v1.integration.DeviceService/ListDevices": {
+			Scopes: []string{"device:read"},
+		},
+		// Baseline connector management is blocked, but mcp.callTool is
+		// reachable with model:invoke + agent:write. ConnectorToolService
+		// carries both surfaces: the catalog stays blocked at service level
+		// and only the tools/call RPC inherits the MCP tool-call rule.
+		"/lobehub.v1.integration.ConnectorToolService/CallConnectorTool": {
+			Scopes: []string{"model:invoke", "agent:write"},
+		},
+		// Baseline goalShare is blocked for restricted keys, including the
+		// public link view (publicProcedure still runs apiKeyScopeGuard when an
+		// API key is present). Anonymous and session callers are unaffected.
+		"/lobehub.v1.workspace.GoalService/CreateGoalShare":           blockedRule(),
+		"/lobehub.v1.workspace.GoalService/GetGoalShare":              blockedRule(),
+		"/lobehub.v1.workspace.GoalService/UpdateGoalShareVisibility": blockedRule(),
+		"/lobehub.v1.workspace.GoalService/DeleteGoalShare":           blockedRule(),
+		"/lobehub.v1.workspace.GoalService/GetSharedGoal":             blockedRule(),
+		// Baseline workspaceMember grants reads (workspace:read), blocks
+		// member writes, and grants only updateProfile (workspace:write).
+		"/lobehub.v1.workspace.WorkspaceService/AddWorkspaceMember":           blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberRole":    blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceMember":        blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/LeaveWorkspace":               blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember":       blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember":         blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberProfile": {Scopes: []string{"workspace:write"}},
+		// Baseline workspaceMember invitation writes are blocked; invitation
+		// reads fall through to the workspace:read service rule.
+		"/lobehub.v1.workspace.WorkspaceService/CreateWorkspaceInvitation":       blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/CreateWorkspaceLinkInvitation":   blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/RevokeWorkspaceInvitation":       blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/RevokeWorkspaceLinkInvitation":   blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceInvitationStatus": blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/AcceptWorkspaceInvitation":       blockedRule(),
+		// Baseline workspaceTeam is absent from the scope table and therefore
+		// fails closed for restricted keys.
+		"/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeams":                    blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/GetWorkspaceTeam":                      blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/CreateWorkspaceTeam":                   blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceTeam":                   blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/DeleteWorkspaceTeam":                   blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/CheckWorkspaceTeamIdentifierAvailable": blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeamMembers":              blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/GetWorkspaceTeamMember":                blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/AddWorkspaceTeamMembers":               blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceTeamMember":             blockedRule(),
+		"/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceTeamMemberRole":         blockedRule(),
 	}
 }

@@ -62,6 +62,7 @@ type RateLimitOptions struct {
 func New(opts Options) (*Server, error)
 func (s *Server) Handler() http.Handler
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request)
+func (s *Server) ServicePaths() []string
 func (s *Server) Mount(mux *http.ServeMux)
 func (s *Server) HTTPServer(addr string) *http.Server
 ```
@@ -80,7 +81,8 @@ func (s *Server) HTTPServer(addr string) *http.Server
 4. `Handler()` / `ServeHTTP` 暴露完整 handler（外层为 `RequestMeta → AccessLog →
    Recover` 中间件链）；`Mount(mux)` 把带完整中间件链 + authn 的各路由注册到调用方
    mux（保留调用方其它路由）；`HTTPServer(addr)` 返回带 `ReadHeaderTimeout` 等护栏的
-   `*http.Server`。
+   `*http.Server`；`ServicePaths()` 返回排序后的已挂载 ConnectRPC 服务路径副本，供
+   scope 覆盖审计与装配自检使用。
 
 单请求调用链：
 
@@ -202,7 +204,10 @@ gRPC / gRPC-Web 保持 HTTP 200 并在 trailers/响应头携带 grpc-status。`R
   `packages/const/src/apiKeyScope.ts`（例如 `ResourcePermissionService` 与
   `LLMGenerationTracingService` 为 blocked；`AgentQuotaService` /
   `WorkspaceAuditService` 只读；`AgentService/TransferAgent(s)` 额外要求
-  `agent:transfer`；未知服务 fail closed）。
+  `agent:transfer`；`AgentService/SetAgentAccountCredential` 额外要求
+  `agent:credential:write`；`WorkspaceService` member 写 / 邀请写 /
+  workspaceTeam、`GoalService` share、`ConnectorToolService` 目录管理面按基线
+  blocked；`DeviceService/ListDevices` 允许 `device:read`；未知服务 fail closed）。
 
 `HTTPServer` 不设置 `ReadTimeout` / `WriteTimeout`（默认 0），以避免未来 Connect
 server streaming 被截断；调用方可在返回的 `*http.Server` 上按部署需要补充。本切片
@@ -275,7 +280,8 @@ make gen-check
 - **装配/配置**：nil service/authenticator（含 typed nil）构造报错；`Services` 工厂
   扩展、非法/空/重复路径拒绝；`HandlerOptions` 拦截器透传；请求体超限
   `ResourceExhausted`；`Mount(mux)` 保留调用方其它路由并带 authn；未知路径 404；
-  `HTTPServer` 默认与自定义超时/头大小及负值关闭；nil receiver / nil mux 不 panic。
+  `ServicePaths()` 排序、返回副本且 nil receiver 安全；`HTTPServer` 默认与自定义
+  超时/头大小及负值关闭；nil receiver / nil mux 不 panic。
 - **中间件链（`middleware_integration_test.go`）**：
   - `X-Request-Id` / `traceparent` / `tracestate` 透传与响应头回写、缺失时生成并写入
     context（handler 读取 `RequestMetaFromContext` 与 `ActorContext`）；

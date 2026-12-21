@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,33 @@ import (
 	edgeserver "github.com/hardy-one/lobehub-native/internal/edge/server"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
+
+func TestServicePathsReturnsSortedCopy(t *testing.T) {
+	opts := baseOptions(fixedAuthenticator{outcome: testOutcome(t, "user_paths", "ws_paths")})
+	opts.Services = []edgeserver.ServiceFactory{
+		func(...connect.HandlerOption) (string, http.Handler) {
+			return "/lobehub.v1.z.ZService/", http.NotFoundHandler()
+		},
+	}
+	srv, _ := newTestServer(t, opts)
+	want := []string{
+		"/lobehub.v1.identity.ResourcePermissionService/",
+		"/lobehub.v1.model.LLMGenerationTracingService/",
+		"/lobehub.v1.z.ZService/",
+	}
+	got := srv.ServicePaths()
+	if !slices.Equal(got, want) {
+		t.Fatalf("ServicePaths() = %v, want %v", got, want)
+	}
+	got[0] = "mutated"
+	if srv.ServicePaths()[0] != want[0] {
+		t.Fatal("ServicePaths() returned a slice sharing the server's internal storage")
+	}
+	var nilServer *edgeserver.Server
+	if paths := nilServer.ServicePaths(); paths != nil {
+		t.Fatalf("nil Server.ServicePaths() = %v, want nil", paths)
+	}
+}
 
 func TestNewRejectsMissingDependenciesAndInvalidServices(t *testing.T) {
 	identityService := &fakeIdentityService{}

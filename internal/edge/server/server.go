@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -299,6 +300,20 @@ func (s *Server) Handler() http.Handler {
 // ServeHTTP implements http.Handler by delegating to Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.Handler().ServeHTTP(w, r)
+}
+
+// ServicePaths returns the sorted ConnectRPC service paths mounted on the
+// server. The returned slice is a copy and can be mutated by the caller.
+func (s *Server) ServicePaths() []string {
+	if s == nil {
+		return nil
+	}
+	paths := make([]string, 0, len(s.routes))
+	for _, r := range s.routes {
+		paths = append(paths, r.path)
+	}
+	sort.Strings(paths)
+	return paths
 }
 
 // Mount registers every mounted service on mux at its generated Connect path.

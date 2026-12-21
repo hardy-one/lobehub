@@ -1,0 +1,668 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// TaskService is the ConnectRPC contract for the workspace task aggregate:
+// public.tasks plus task_labels / task_label_links, task_dependencies,
+// task_external_links, task_documents and task_topics.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id; a task's private
+// visibility is only readable by its creator, and workspace writes require an
+// active non-viewer membership. Project-bound tasks additionally check that
+// the project is visible to the actor and that a project member is not a
+// viewer.
+service TaskService {
+  // Creates one task in caller scope. The server allocates id, seq and the
+  // identifier from the project's identifier prefix (or "T") and writes the
+  // authenticated actor as created_by_user_id.
+  rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
+
+  // Returns one visible live task by id (baseline TaskModel.findById). Missing,
+  // private-out-of-scope or trashed tasks return NotFound.
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
+
+  // Resolves one visible live task by id or workspace identifier (baseline
+  // TaskModel.resolve): "task_..." is treated as an id, anything else as an
+  // upper-cased identifier.
+  rpc FindTask(FindTaskRequest) returns (FindTaskResponse);
+
+  // Lists visible live tasks with status/priority/assignee/project/creator/
+  // parent/visibility/search/date filters and offset pagination, newest
+  // first with seq as tie-breaker.
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+
+  // Patches one visible task (baseline TaskModel.update). Omitted fields stay
+  // unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+  rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
+
+  // Hard-deletes one visible task (baseline TaskModel.delete). Owned child
+  // rows cascade through foreign keys and direct subtasks are detached.
+  rpc DeleteTask(DeleteTaskRequest) returns (DeleteTaskResponse);
+
+  // Archives one visible task by stamping archived_at (baseline
+  // TaskArchiveModel.archive). Running tasks and live schedule/heartbeat
+  // automation are rejected with FailedPrecondition; status is untouched.
+  rpc ArchiveTask(ArchiveTaskRequest) returns (ArchiveTaskResponse);
+
+  // Clears archived_at on one visible task (baseline
+  // TaskArchiveModel.unarchive).
+  rpc RestoreTask(RestoreTaskRequest) returns (RestoreTaskResponse);
+
+  // Lists the label registry in caller scope with visible non-archived task
+  // usage counts (baseline TaskLabelModel.query).
+  rpc ListTaskLabels(ListTaskLabelsRequest) returns (ListTaskLabelsResponse);
+
+  // Creates one workspace/personal label (baseline TaskLabelModel.create).
+  // Names are case-insensitively unique per scope; grouped labels require an
+  // existing group parent.
+  rpc CreateTaskLabel(CreateTaskLabelRequest) returns (CreateTaskLabelResponse);
+
+  // Patches one label's name, description, color, parent, or sort order
+  // (baseline TaskLabelModel.update).
+  rpc UpdateTaskLabel(UpdateTaskLabelRequest) returns (UpdateTaskLabelResponse);
+
+  // Hard-deletes one label; label links and nested labels cascade (baseline
+  // TaskLabelModel.delete).
+  rpc DeleteTaskLabel(DeleteTaskLabelRequest) returns (DeleteTaskLabelResponse);
+
+  // Attaches labels to a task; a grouped label replaces the task's existing
+  // sibling from that group (baseline TaskLabelModel.addTaskLabels).
+  rpc AttachTaskLabels(AttachTaskLabelsRequest) returns (AttachTaskLabelsResponse);
+
+  // Detaches labels from a task, removing stale sibling links in the same
+  // transaction (baseline TaskLabelModel.removeTaskLabels).
+  rpc DetachTaskLabels(DetachTaskLabelsRequest) returns (DetachTaskLabelsResponse);
+
+  // Replaces a task's complete label set (baseline
+  // TaskLabelModel.setTaskLabels).
+  rpc SetTaskLabels(SetTaskLabelsRequest) returns (SetTaskLabelsResponse);
+
+  // Returns the labels currently attached to one visible task (baseline
+  // TaskLabelModel.getTaskLabels).
+  rpc GetTaskLabels(GetTaskLabelsRequest) returns (GetTaskLabelsResponse);
+
+  // Lists dependencies of one visible task (baseline
+  // TaskModel.getDependencies).
+  rpc ListTaskDependencies(ListTaskDependenciesRequest) returns (ListTaskDependenciesResponse);
+
+  // Adds a typed dependency between two visible tasks in the same project
+  // scope (baseline TaskModel.addDependency). Self edges, duplicates, and
+  // cycles are rejected.
+  rpc AddTaskDependency(AddTaskDependencyRequest) returns (AddTaskDependencyResponse);
+
+  // Removes one dependency edge between two visible tasks (baseline
+  // TaskModel.removeDependency).
+  rpc RemoveTaskDependency(RemoveTaskDependencyRequest) returns (RemoveTaskDependencyResponse);
+
+  // Returns the external link attached to one visible task, if any (baseline
+  // TaskExternalLinkModel.findByTaskId).
+  rpc GetTaskExternalLink(GetTaskExternalLinkRequest) returns (GetTaskExternalLinkResponse);
+
+  // Creates the single external link allowed for a task (baseline
+  // TaskExternalLinkModel.create). Duplicate task or scoped external ids
+  // return AlreadyExists.
+  rpc CreateTaskExternalLink(CreateTaskExternalLinkRequest) returns (CreateTaskExternalLinkResponse);
+
+  // Patches the external link of one visible task (baseline
+  // TaskExternalLinkModel.update) while preserving link scope.
+  rpc UpdateTaskExternalLink(UpdateTaskExternalLinkRequest) returns (UpdateTaskExternalLinkResponse);
+
+  // Removes the external link of one visible task.
+  rpc DeleteTaskExternalLink(DeleteTaskExternalLinkRequest) returns (DeleteTaskExternalLinkResponse);
+
+  // Lists documents pinned to one visible task (baseline
+  // TaskModel.getPinnedDocuments).
+  rpc ListTaskDocuments(ListTaskDocumentsRequest) returns (ListTaskDocumentsResponse);
+
+  // Pins one accessible document to one visible task (baseline
+  // TaskModel.pinDocument). The link mirrors the task's visibility.
+  rpc PinTaskDocument(PinTaskDocumentRequest) returns (PinTaskDocumentResponse);
+
+  // Unpins one document from one visible task (baseline
+  // TaskModel.unpinDocument).
+  rpc UnpinTaskDocument(UnpinTaskDocumentRequest) returns (UnpinTaskDocumentResponse);
+
+  // Lists run associations of one visible task (baseline task_topics rows).
+  rpc ListTaskTopics(ListTaskTopicsRequest) returns (ListTaskTopicsResponse);
+
+  // Associates one accessible topic with a visible task (baseline
+  // TaskTopicModel.add). The insert is idempotent on (task_id, topic_id) and
+  // increments tasks.total_topics only when a row is inserted.
+  rpc AddTaskTopic(AddTaskTopicRequest) returns (AddTaskTopicResponse);
+
+  // Removes a topic association from a visible task and decrements
+  // tasks.total_topics (baseline TaskTopicModel.remove).
+  rpc RemoveTaskTopic(RemoveTaskTopicRequest) returns (RemoveTaskTopicResponse);
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_BACKLOG = 1;
+  TASK_STATUS_RUNNING = 2;
+  TASK_STATUS_PAUSED = 3;
+  TASK_STATUS_COMPLETED = 4;
+  TASK_STATUS_FAILED = 5;
+  TASK_STATUS_CANCELED = 6;
+  TASK_STATUS_SCHEDULED = 7;
+}
+
+enum TaskVisibility {
+  TASK_VISIBILITY_UNSPECIFIED = 0;
+  TASK_VISIBILITY_PRIVATE = 1;
+  TASK_VISIBILITY_PUBLIC = 2;
+}
+
+enum TaskAutomationMode {
+  TASK_AUTOMATION_MODE_UNSPECIFIED = 0;
+  TASK_AUTOMATION_MODE_HEARTBEAT = 1;
+  TASK_AUTOMATION_MODE_SCHEDULE = 2;
+}
+
+enum TaskDependencyType {
+  TASK_DEPENDENCY_TYPE_UNSPECIFIED = 0;
+  TASK_DEPENDENCY_TYPE_BLOCKS = 1;
+  TASK_DEPENDENCY_TYPE_RELATES = 2;
+}
+
+enum TaskListOrderBy {
+  TASK_LIST_ORDER_BY_UNSPECIFIED = 0;
+  TASK_LIST_ORDER_BY_CREATED_AT = 1;
+  TASK_LIST_ORDER_BY_UPDATED_AT = 2;
+}
+
+// TaskNullableString is a tri-state patch field: absent leaves the column
+// unchanged, present without value clears it to SQL NULL, and present with a
+// value writes that value.
+message TaskNullableString {
+  optional string value = 1;
+}
+
+message TaskNullableInt32 {
+  optional int32 value = 1;
+}
+
+message TaskNullableStruct {
+  optional google.protobuf.Struct value = 1;
+}
+
+message TaskNullableValue {
+  optional google.protobuf.Value value = 1;
+}
+
+message TaskNullableTimestamp {
+  optional google.protobuf.Timestamp value = 1;
+}
+
+message TaskNullableAutomationMode {
+  optional TaskAutomationMode value = 1;
+}
+
+// Task mirrors one public.tasks row. Nullable columns use proto3 optional or
+// an unset Timestamp/Value/Struct; JSONB context and config are decoded into
+// Struct and editor_data into Value.
+message Task {
+  string id = 1;
+  string identifier = 2;
+  int32 seq = 3;
+  string created_by_user_id = 4;
+  optional string created_by_agent_id = 5;
+  optional string assignee_user_id = 6;
+  optional string assignee_agent_id = 7;
+  optional string parent_task_id = 8;
+  optional string name = 9;
+  optional string description = 10;
+  string instruction = 11;
+  TaskStatus status = 12;
+  optional int32 priority = 13;
+  optional int32 sort_order = 14;
+  optional int32 heartbeat_interval = 15;
+  optional int32 heartbeat_timeout = 16;
+  google.protobuf.Timestamp last_heartbeat_at = 17;
+  optional string schedule_pattern = 18;
+  optional string schedule_timezone = 19;
+  optional int32 total_topics = 20;
+  optional int32 max_topics = 21;
+  optional string current_topic_id = 22;
+  google.protobuf.Struct context = 23;
+  google.protobuf.Struct config = 24;
+  optional string error = 25;
+  google.protobuf.Timestamp started_at = 26;
+  google.protobuf.Timestamp completed_at = 27;
+  google.protobuf.Timestamp accessed_at = 28;
+  google.protobuf.Timestamp created_at = 29;
+  google.protobuf.Timestamp updated_at = 30;
+  TaskAutomationMode automation_mode = 31;
+  google.protobuf.Value editor_data = 32;
+  optional string workspace_id = 33;
+  TaskVisibility visibility = 34;
+  optional string project_id = 35;
+  google.protobuf.Timestamp deleted_at = 36;
+  optional bool is_deleted = 37;
+  google.protobuf.Timestamp archived_at = 38;
+}
+
+message CreateTaskRequest {
+  optional string name = 1;
+  optional string description = 2;
+  string instruction = 3;
+  optional string parent_task_id = 4;
+  optional string project_id = 5;
+  optional string assignee_user_id = 6;
+  optional string assignee_agent_id = 7;
+  optional string created_by_agent_id = 8;
+  optional int32 priority = 9;
+  optional int32 sort_order = 10;
+  optional TaskStatus status = 11;
+  optional TaskVisibility visibility = 12;
+  optional TaskAutomationMode automation_mode = 13;
+  optional int32 heartbeat_interval = 14;
+  optional int32 heartbeat_timeout = 15;
+  optional string schedule_pattern = 16;
+  optional string schedule_timezone = 17;
+  optional int32 max_topics = 18;
+  google.protobuf.Struct context = 19;
+  google.protobuf.Struct config = 20;
+  google.protobuf.Value editor_data = 21;
+}
+
+message CreateTaskResponse {
+  Task task = 1;
+}
+
+message GetTaskRequest {
+  string id = 1;
+}
+
+message GetTaskResponse {
+  Task task = 1;
+}
+
+message FindTaskRequest {
+  string reference = 1;
+}
+
+message FindTaskResponse {
+  Task task = 1;
+}
+
+message ListTasksRequest {
+  repeated TaskStatus statuses = 1;
+  repeated int32 priorities = 2;
+  optional string project_id = 3;
+  TaskNullableString parent_task_id = 4;
+  optional string assignee_user_id = 5;
+  optional string assignee_agent_id = 6;
+  optional string created_by_user_id = 7;
+  optional TaskVisibility visibility = 8;
+  bool include_archived = 9;
+  optional bool automated = 10;
+  string search = 11;
+  google.protobuf.Timestamp created_after = 12;
+  google.protobuf.Timestamp created_before = 13;
+  google.protobuf.Timestamp updated_after = 14;
+  google.protobuf.Timestamp updated_before = 15;
+  int32 limit = 16;
+  int32 offset = 17;
+  TaskListOrderBy order_by = 18;
+}
+
+message ListTasksResponse {
+  repeated Task items = 1;
+  int64 total = 2;
+}
+
+message UpdateTaskRequest {
+  string id = 1;
+  TaskNullableString name = 2;
+  TaskNullableString description = 3;
+  optional string instruction = 4;
+  TaskNullableString parent_task_id = 5;
+  TaskNullableString project_id = 6;
+  TaskNullableString assignee_user_id = 7;
+  TaskNullableString assignee_agent_id = 8;
+  optional TaskStatus status = 9;
+  TaskNullableInt32 priority = 10;
+  TaskNullableInt32 sort_order = 11;
+  TaskNullableAutomationMode automation_mode = 12;
+  TaskNullableInt32 heartbeat_interval = 13;
+  TaskNullableInt32 heartbeat_timeout = 14;
+  TaskNullableString schedule_pattern = 15;
+  TaskNullableString schedule_timezone = 16;
+  TaskNullableInt32 max_topics = 17;
+  TaskNullableStruct context = 18;
+  TaskNullableStruct config = 19;
+  TaskNullableString error = 20;
+  TaskNullableTimestamp started_at = 21;
+  TaskNullableTimestamp completed_at = 22;
+  optional TaskVisibility visibility = 23;
+  TaskNullableValue editor_data = 24;
+  TaskNullableString current_topic_id = 25;
+}
+
+message UpdateTaskResponse {
+  Task task = 1;
+}
+
+message DeleteTaskRequest {
+  string id = 1;
+}
+
+message DeleteTaskResponse {
+  bool deleted = 1;
+}
+
+message ArchiveTaskRequest {
+  string id = 1;
+}
+
+message ArchiveTaskResponse {
+  Task task = 1;
+}
+
+message RestoreTaskRequest {
+  string id = 1;
+}
+
+message RestoreTaskResponse {
+  Task task = 1;
+}
+
+// TaskLabel mirrors one public.task_labels row with the visible task usage
+// count returned by ListTaskLabels.
+message TaskLabel {
+  string id = 1;
+  optional string user_id = 2;
+  optional string workspace_id = 3;
+  optional string parent_id = 4;
+  bool is_group = 5;
+  string name = 6;
+  optional string description = 7;
+  optional string color = 8;
+  int32 sort_order = 9;
+  int64 usage_count = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message ListTaskLabelsRequest {}
+
+message ListTaskLabelsResponse {
+  repeated TaskLabel items = 1;
+}
+
+message CreateTaskLabelRequest {
+  string name = 1;
+  optional string description = 2;
+  optional string color = 3;
+  bool is_group = 4;
+  optional string parent_id = 5;
+  optional int32 sort_order = 6;
+}
+
+message CreateTaskLabelResponse {
+  TaskLabel label = 1;
+}
+
+message UpdateTaskLabelRequest {
+  string id = 1;
+  TaskNullableString name = 2;
+  TaskNullableString description = 3;
+  TaskNullableString color = 4;
+  TaskNullableString parent_id = 5;
+  TaskNullableInt32 sort_order = 6;
+}
+
+message UpdateTaskLabelResponse {
+  TaskLabel label = 1;
+}
+
+message DeleteTaskLabelRequest {
+  string id = 1;
+}
+
+message DeleteTaskLabelResponse {
+  bool deleted = 1;
+}
+
+message AttachTaskLabelsRequest {
+  string task_id = 1;
+  repeated string label_ids = 2;
+}
+
+message AttachTaskLabelsResponse {
+  repeated TaskLabel labels = 1;
+}
+
+message DetachTaskLabelsRequest {
+  string task_id = 1;
+  repeated string label_ids = 2;
+}
+
+message DetachTaskLabelsResponse {
+  repeated TaskLabel labels = 1;
+}
+
+message SetTaskLabelsRequest {
+  string task_id = 1;
+  repeated string label_ids = 2;
+}
+
+message SetTaskLabelsResponse {
+  repeated TaskLabel labels = 1;
+}
+
+message GetTaskLabelsRequest {
+  string task_id = 1;
+}
+
+message GetTaskLabelsResponse {
+  repeated TaskLabel labels = 1;
+}
+
+// TaskDependency mirrors one public.task_dependencies row.
+message TaskDependency {
+  string id = 1;
+  string task_id = 2;
+  string depends_on_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  TaskDependencyType type = 6;
+  google.protobuf.Value condition = 7;
+  TaskVisibility visibility = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListTaskDependenciesRequest {
+  string task_id = 1;
+}
+
+message ListTaskDependenciesResponse {
+  repeated TaskDependency items = 1;
+}
+
+message AddTaskDependencyRequest {
+  string task_id = 1;
+  string depends_on_id = 2;
+  TaskDependencyType type = 3;
+  google.protobuf.Value condition = 4;
+}
+
+message AddTaskDependencyResponse {
+  TaskDependency dependency = 1;
+}
+
+message RemoveTaskDependencyRequest {
+  string task_id = 1;
+  string depends_on_id = 2;
+}
+
+message RemoveTaskDependencyResponse {
+  bool removed = 1;
+}
+
+// TaskExternalLink mirrors one public.task_external_links row.
+message TaskExternalLink {
+  string id = 1;
+  string task_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string provider = 5;
+  string external_id = 6;
+  string external_identifier = 7;
+  string external_url = 8;
+  optional string external_container_id = 9;
+  google.protobuf.Timestamp external_updated_at = 10;
+  string synced_hash = 11;
+  google.protobuf.Timestamp last_synced_at = 12;
+  google.protobuf.Struct metadata = 13;
+  google.protobuf.Timestamp accessed_at = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message GetTaskExternalLinkRequest {
+  string task_id = 1;
+}
+
+message GetTaskExternalLinkResponse {
+  TaskExternalLink link = 1;
+}
+
+message CreateTaskExternalLinkRequest {
+  string task_id = 1;
+  string provider = 2;
+  string external_id = 3;
+  string external_identifier = 4;
+  string external_url = 5;
+  optional string external_container_id = 6;
+  google.protobuf.Timestamp external_updated_at = 7;
+  string synced_hash = 8;
+  google.protobuf.Struct metadata = 9;
+}
+
+message CreateTaskExternalLinkResponse {
+  TaskExternalLink link = 1;
+}
+
+message UpdateTaskExternalLinkRequest {
+  string task_id = 1;
+  TaskNullableString external_identifier = 2;
+  TaskNullableString external_url = 3;
+  TaskNullableString external_container_id = 4;
+  TaskNullableString synced_hash = 5;
+  TaskNullableTimestamp external_updated_at = 6;
+  google.protobuf.Struct metadata = 7;
+}
+
+message UpdateTaskExternalLinkResponse {
+  TaskExternalLink link = 1;
+}
+
+message DeleteTaskExternalLinkRequest {
+  string task_id = 1;
+}
+
+message DeleteTaskExternalLinkResponse {
+  bool deleted = 1;
+}
+
+// TaskDocument mirrors one public.task_documents row.
+message TaskDocument {
+  string id = 1;
+  string task_id = 2;
+  string document_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  string pinned_by = 6;
+  TaskVisibility visibility = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message ListTaskDocumentsRequest {
+  string task_id = 1;
+}
+
+message ListTaskDocumentsResponse {
+  repeated TaskDocument items = 1;
+}
+
+message PinTaskDocumentRequest {
+  string task_id = 1;
+  string document_id = 2;
+  optional string pinned_by = 3;
+}
+
+message PinTaskDocumentResponse {
+  TaskDocument document = 1;
+}
+
+message UnpinTaskDocumentRequest {
+  string task_id = 1;
+  string document_id = 2;
+}
+
+message UnpinTaskDocumentResponse {
+  bool removed = 1;
+}
+
+// TaskTopic mirrors one public.task_topics row.
+message TaskTopic {
+  string id = 1;
+  string task_id = 2;
+  optional string topic_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  int32 seq = 6;
+  optional string operation_id = 7;
+  string status = 8;
+  google.protobuf.Value handoff = 9;
+  optional int32 review_passed = 10;
+  optional int32 review_score = 11;
+  google.protobuf.Value review_scores = 12;
+  optional int32 review_iteration = 13;
+  google.protobuf.Timestamp reviewed_at = 14;
+  TaskVisibility visibility = 15;
+  optional string trigger = 16;
+  google.protobuf.Timestamp accessed_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+}
+
+message ListTaskTopicsRequest {
+  string task_id = 1;
+}
+
+message ListTaskTopicsResponse {
+  repeated TaskTopic items = 1;
+}
+
+message AddTaskTopicRequest {
+  string task_id = 1;
+  string topic_id = 2;
+  int32 seq = 3;
+  optional string operation_id = 4;
+  optional string status = 5;
+  optional string trigger = 6;
+  google.protobuf.Value handoff = 7;
+}
+
+message AddTaskTopicResponse {
+  TaskTopic topic = 1;
+}
+
+message RemoveTaskTopicRequest {
+  string task_id = 1;
+  string topic_id = 2;
+}
+
+message RemoveTaskTopicResponse {
+  bool removed = 1;
+}

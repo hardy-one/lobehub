@@ -117,7 +117,7 @@ func NewProjectStore(db *sql.DB, opts ProjectStoreOptions) *ProjectStore {
 	}
 }
 
-func nullableInt32(value sql.NullInt64) *int32 {
+func nullableInt32FromInt64(value sql.NullInt64) *int32 {
 	if !value.Valid {
 		return nil
 	}
@@ -178,7 +178,7 @@ func scanProject(row rowScanner) (*ProjectRecord, error) {
 	rec.Slug = nullableString(slug)
 	rec.Description = nullableString(description)
 	rec.Avatar = nullableString(avatar)
-	rec.SortOrder = nullableInt32(sortOrder)
+	rec.SortOrder = nullableInt32FromInt64(sortOrder)
 	rec.WorkspaceID = nullableString(workspaceID)
 	rec.CoordinatorAgentID = nullableString(coordinatorID)
 	rec.CompletedReviewID = nullableString(completedReview)

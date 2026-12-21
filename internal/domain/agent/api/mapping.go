@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	agentv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent"
+	"github.com/hardy-one/lobehub-native/internal/domain/agent/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/agent/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/agent/store"
 )
@@ -103,6 +104,66 @@ func toProtoAgent(rec *store.AgentRecord) (*agentv1.Agent, error) {
 		SocietyId:        rec.SocietyID,
 		DeletedAt:        deletedAt,
 		IsDeleted:        rec.IsDeleted,
+	}, nil
+}
+
+func toProtoPlatformAgentSummary(
+	summary app.PlatformAgentSummary,
+) *agentv1.PlatformAgentSummary {
+	return &agentv1.PlatformAgentSummary{
+		Id:              summary.ID,
+		Title:           summary.Title,
+		Description:     summary.Description,
+		Avatar:          summary.Avatar,
+		BackgroundColor: summary.BackgroundColor,
+		Tags:            summary.Tags,
+	}
+}
+
+func toProtoRankedAgent(rec store.AgentRankRecord) *agentv1.RankedAgent {
+	return &agentv1.RankedAgent{
+		Id:              rec.ID,
+		Slug:            rec.Slug,
+		Title:           rec.Title,
+		Name:            rec.Name,
+		Avatar:          rec.Avatar,
+		BackgroundColor: rec.BackgroundColor,
+		Count:           int32(rec.Count),
+	}
+}
+
+func toProtoAgentGroupMembershipRef(
+	ref store.AgentGroupMembershipRef,
+) *agentv1.AgentGroupMembershipRef {
+	return &agentv1.AgentGroupMembershipRef{
+		AgentId:              ref.AgentID,
+		GroupId:              ref.GroupID,
+		GroupTitle:           ref.GroupTitle,
+		GroupAvatar:          ref.GroupAvatar,
+		GroupBackgroundColor: ref.GroupBackgroundColor,
+		GroupVisible:         ref.GroupVisible,
+	}
+}
+
+func toProtoDeviceBoundAgent(rec *store.AgentRecord) (*agentv1.DeviceBoundAgent, error) {
+	if rec == nil {
+		return nil, fmt.Errorf("nil agent record")
+	}
+	agencyConfig, err := toProtoValue(rec.AgencyConfig)
+	if err != nil {
+		return nil, err
+	}
+	return &agentv1.DeviceBoundAgent{
+		Id:              rec.ID,
+		Slug:            rec.Slug,
+		Title:           rec.Title,
+		Name:            rec.Name,
+		Avatar:          rec.Avatar,
+		BackgroundColor: rec.BackgroundColor,
+		UserId:          rec.UserID,
+		WorkspaceId:     rec.WorkspaceID,
+		Visibility:      agentVisibilityRecordToProto(rec.Visibility),
+		AgencyConfig:    agencyConfig,
 	}, nil
 }
 

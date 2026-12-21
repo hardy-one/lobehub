@@ -73,6 +73,7 @@ type AgentUpdate struct {
 	Metadata         Optional[any]
 	Profile          Optional[any]
 	EditorData       Optional[any]
+	Pinned           Optional[*bool]
 }
 
 // Empty reports whether the patch carries no field updates.
@@ -82,7 +83,56 @@ func (u AgentUpdate) Empty() bool {
 		!u.ChatConfig.Set && !u.FewShots.Set && !u.Model.Set && !u.Params.Set &&
 		!u.Provider.Set && !u.SystemRole.Set && !u.TTS.Set && !u.OpeningMessage.Set &&
 		!u.OpeningQuestions.Set && !u.AgencyConfig.Set && !u.Metadata.Set &&
-		!u.Profile.Set && !u.EditorData.Set
+		!u.Profile.Set && !u.EditorData.Set && !u.Pinned.Set
+}
+
+// AgentRankRecord is one row of the agent usage ranking.
+type AgentRankRecord struct {
+	ID              string
+	Slug            *string
+	Title           *string
+	Name            *string
+	Avatar          *string
+	BackgroundColor *string
+	Count           int
+}
+
+// AgentDeleteImpactRecord mirrors AgentModel.getDeleteImpact.
+type AgentDeleteImpactRecord struct {
+	ForeignTopicCount int
+	HasForeignContent bool
+}
+
+// AgentGroupMembershipRef mirrors one chat-group membership returned by the
+// transfer impact query. Group identity fields are nil when the group is not
+// visible to the caller.
+type AgentGroupMembershipRef struct {
+	AgentID              string
+	GroupID              *string
+	GroupTitle           *string
+	GroupAvatar          *string
+	GroupBackgroundColor *string
+	GroupVisible         bool
+}
+
+// AgentGroupMembershipImpact splits memberships by transfer outcome.
+type AgentGroupMembershipImpact struct {
+	Blocked []AgentGroupMembershipRef
+	Leaving []AgentGroupMembershipRef
+}
+
+// OwnershipTransferRequestRecord mirrors the subset of
+// public.resource_transfer_requests used by same-workspace agent handovers.
+type OwnershipTransferRequestRecord struct {
+	ID              string
+	ResourceID      string
+	WorkspaceID     string
+	InitiatorID     *string
+	RecipientID     *string
+	PreviousOwnerID *string
+	Status          string
+	ExpiresAt       time.Time
+	CreatedAt       time.Time
 }
 
 // ListAgentsParams filters and paginates the scoped agent list. Limit<=0 means

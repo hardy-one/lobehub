@@ -8,10 +8,14 @@
 - `agent_service.go`：`AgentService`（`WithClock` / `WithSecretCipher`）；
   Agent 创建（随机 `agt_` id / `xxx-xxxx-xxxx` slug、保留/平台 slug 剥离、
   workspace 策略默认值、长度与 visibility 校验）、读取、slug 解析、列表/计数
-  （默认 limit 20 / max 100、offset 非负）、三态更新（粗粒度替换 JSON）、slug
+  （默认 limit 20 / max 100、offset 非负）、三态更新（委托 `agent_update.go`：
+  JSON 深度合并、`params_delete_keys` 删除、受保护字段拒绝、legacy graph 迁移、
+  API binding 清洗、platform 锁定字段剥离）、slug
   重命名结果（invalid/builtin/reserved/taken）、可见性切换（workspace only、
-  创建者 only、builtin 拒绝、个人模式 InvalidArgument）、软删（builtin 拒绝、创建者或
-  owner/admin）、恢复（trashed 权限校验）。
+  创建者 only、builtin 拒绝、个人模式 InvalidArgument；public/private 同步
+  `resource_permissions`）、软删（builtin 拒绝、创建者或 owner/admin）、恢复
+  （trashed 权限校验）；workspace 写入叠加 RBAC 能力上限（`agent:create/update/
+  delete/fork`）。
 - `agent_lifecycle_service.go`：Agent 生命周期粗粒度编排：
   - `TransferAgent` / `TransferAgents`：批量 1–100、目标 scope 与源不同、目标
     workspace 需 active 非 viewer 成员；workspace 源仅创建者或 primary owner
@@ -107,4 +111,16 @@ error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。
   所有读写先经 actor scope，禁止越权 dataset/agent/experiment/topic/case。
 - `eval_service_memory.go`：memory 创建（run/attempt/layer/source/payload/
   1024 维 embedding 校验）、列表过滤分页、更新与删除；removed 过滤由 store 执行。
+- `access.go`（LOBE-817）：复用 `identity.PermissionEvaluator`，读取
+  `workspace_members` / primary owner / 全局 RBAC codes / `resource_permissions`
+  general access 与 collaborator grant；`requireCapability` 提供 workspace RBAC
+  能力上限。
+- `agent_management_service.go`（LOBE-817）：`GetBuiltinAgent`（自动建行/legacy
+  inbox 迁移/chatConfig 刷新/inbox 身份归一化）、`CreateAgentOnly`（group ACL +
+  事务入群 + 默认权限）、`AddPlatformAgent`/`ListPlatformAgents`（可注入目录，
+  默认空）、`UpdateAgentPinned`（public team pin 需 `agent:update:all`）、
+  `RankAgents`、`GetAgentDeleteImpact`（delete/manage 权限判定 + creatorName）、
+  `GetGroupMembershipImpact`、`QueryAgentsBoundToDevice`、
+  `RequestAgentOwnershipTransfer` / `TransferAgentOwnership`（pending request +
+  原子 handover，含 recipient/authority 重校验）。
 - 未新增独立纯单测；逻辑由 core `eval_test.go`、store 与 api 真实 PG 测试覆盖。

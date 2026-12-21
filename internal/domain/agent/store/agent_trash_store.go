@@ -184,6 +184,9 @@ func (s *AgentStore) TrashAgents(ctx context.Context, agentIDs []string) ([]*Age
 		WHERE `+addInClause(ub, "id", ids), ub.args...); err != nil {
 		return nil, err
 	}
+	if err := s.invalidatePendingOwnershipRequests(ctx, tx, op, ids); err != nil {
+		return nil, err
+	}
 
 	tb := &queryBuilder{}
 	topicNow := tb.add(now)

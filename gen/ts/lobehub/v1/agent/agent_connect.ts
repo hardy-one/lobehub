@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CountAgentsRequest, CountAgentsResponse, CreateAgentAccountRequest, CreateAgentAccountResponse, CreateAgentRequest, CreateAgentResponse, DeleteAgentRequest, DeleteAgentResponse, DeleteAgentsRequest, DeleteAgentsResponse, DuplicateAgentRequest, DuplicateAgentResponse, EmptyAgentTrashRequest, EmptyAgentTrashResponse, GetAgentAccountRequest, GetAgentAccountResponse, GetAgentRequest, GetAgentResponse, ListAgentAccountsRequest, ListAgentAccountsResponse, ListAgentsRequest, ListAgentsResponse, PurgeAgentRequest, PurgeAgentResponse, PurgeAgentsRequest, PurgeAgentsResponse, ResolveAgentIdBySlugRequest, ResolveAgentIdBySlugResponse, RestoreAgentRequest, RestoreAgentResponse, RevokeAgentAccountRequest, RevokeAgentAccountResponse, SetAgentAccountCredentialRequest, SetAgentAccountCredentialResponse, SetAgentVisibilityRequest, SetAgentVisibilityResponse, TransferAgentRequest, TransferAgentResponse, TransferAgentsRequest, TransferAgentsResponse, UpdateAgentAccountRequest, UpdateAgentAccountResponse, UpdateAgentRequest, UpdateAgentResponse, UpdateAgentSlugRequest, UpdateAgentSlugResponse } from "./agent_pb.js";
+import { AddPlatformAgentRequest, AddPlatformAgentResponse, CountAgentsRequest, CountAgentsResponse, CreateAgentAccountRequest, CreateAgentAccountResponse, CreateAgentOnlyRequest, CreateAgentOnlyResponse, CreateAgentRequest, CreateAgentResponse, DeleteAgentRequest, DeleteAgentResponse, DeleteAgentsRequest, DeleteAgentsResponse, DuplicateAgentRequest, DuplicateAgentResponse, EmptyAgentTrashRequest, EmptyAgentTrashResponse, GetAgentAccountRequest, GetAgentAccountResponse, GetAgentDeleteImpactRequest, GetAgentDeleteImpactResponse, GetAgentRequest, GetAgentResponse, GetBuiltinAgentRequest, GetBuiltinAgentResponse, GetGroupMembershipImpactRequest, GetGroupMembershipImpactResponse, ListAgentAccountsRequest, ListAgentAccountsResponse, ListAgentsRequest, ListAgentsResponse, ListPlatformAgentsRequest, ListPlatformAgentsResponse, PurgeAgentRequest, PurgeAgentResponse, PurgeAgentsRequest, PurgeAgentsResponse, QueryAgentsBoundToDeviceRequest, QueryAgentsBoundToDeviceResponse, RankAgentsRequest, RankAgentsResponse, ResolveAgentIdBySlugRequest, ResolveAgentIdBySlugResponse, RestoreAgentRequest, RestoreAgentResponse, RevokeAgentAccountRequest, RevokeAgentAccountResponse, SetAgentAccountCredentialRequest, SetAgentAccountCredentialResponse, SetAgentVisibilityRequest, SetAgentVisibilityResponse, TransferAgentOwnershipRequest, TransferAgentOwnershipResponse, TransferAgentRequest, TransferAgentResponse, TransferAgentsRequest, TransferAgentsResponse, UpdateAgentAccountRequest, UpdateAgentAccountResponse, UpdateAgentPinnedRequest, UpdateAgentPinnedResponse, UpdateAgentRequest, UpdateAgentResponse, UpdateAgentSlugRequest, UpdateAgentSlugResponse } from "./agent_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -319,6 +319,133 @@ export const AgentService = {
       name: "RevokeAgentAccount",
       I: RevokeAgentAccountRequest,
       O: RevokeAgentAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns a builtin agent by slug, lazily creating its virtual row when it
+     * does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+     * that have no stored row resolve to found=false.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.GetBuiltinAgent
+     */
+    getBuiltinAgent: {
+      name: "GetBuiltinAgent",
+      I: GetBuiltinAgentRequest,
+      O: GetBuiltinAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a standalone agent without a session and links it into a chat
+     * group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+     * access to the group and stamp the default agent resource permission.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.CreateAgentOnly
+     */
+    createAgentOnly: {
+      name: "CreateAgentOnly",
+      I: CreateAgentOnlyRequest,
+      O: CreateAgentOnlyResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Adds a deployment-published platform agent to the caller's scope,
+     * idempotently (baseline AgentService.addPlatformAgent). The open-source
+     * catalog is empty, so unknown ids return NotFound.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.AddPlatformAgent
+     */
+    addPlatformAgent: {
+      name: "AddPlatformAgent",
+      I: AddPlatformAgentRequest,
+      O: AddPlatformAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the platform agents this deployment offers (empty in the
+     * open-source build).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.ListPlatformAgents
+     */
+    listPlatformAgents: {
+      name: "ListPlatformAgents",
+      I: ListPlatformAgentsRequest,
+      O: ListPlatformAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+     * A public workspace agent's pin is a team pin: only roles holding
+     * agent:update:all may write it.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.UpdateAgentPinned
+     */
+    updateAgentPinned: {
+      name: "UpdateAgentPinned",
+      I: UpdateAgentPinnedRequest,
+      O: UpdateAgentPinnedResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Ranks the caller's visible agents by non-visitor live topic count
+     * (baseline AgentModel.rank).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.RankAgents
+     */
+    rankAgents: {
+      name: "RankAgents",
+      I: RankAgentsRequest,
+      O: RankAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports what deleting an agent would take down besides the caller's own
+     * content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.GetAgentDeleteImpact
+     */
+    getAgentDeleteImpact: {
+      name: "GetAgentDeleteImpact",
+      I: GetAgentDeleteImpactRequest,
+      O: GetAgentDeleteImpactResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports the chat-group memberships that block or will be dropped by a
+     * transfer, limited to agents visible to the caller (baseline
+     * transfer.getGroupMembershipImpact).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.GetGroupMembershipImpact
+     */
+    getGroupMembershipImpact: {
+      name: "GetGroupMembershipImpact",
+      I: GetGroupMembershipImpactRequest,
+      O: GetGroupMembershipImpactResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns visible agents whose stored agency config (or an explicit
+     * extra_agent_ids entry) is bound to a device (baseline
+     * AgentModel.queryBoundToDevice).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.QueryAgentsBoundToDevice
+     */
+    queryAgentsBoundToDevice: {
+      name: "QueryAgentsBoundToDevice",
+      I: QueryAgentsBoundToDeviceRequest,
+      O: QueryAgentsBoundToDeviceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Accepts a pending same-workspace ownership handover request and rewrites
+     * the agent's owner in the same transaction (baseline
+     * AgentModel.transferAgentOwnership). The recipient is always the caller.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.TransferAgentOwnership
+     */
+    transferAgentOwnership: {
+      name: "TransferAgentOwnership",
+      I: TransferAgentOwnershipRequest,
+      O: TransferAgentOwnershipResponse,
       kind: MethodKind.Unary,
     },
   }

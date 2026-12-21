@@ -163,6 +163,20 @@ func mapStoreError(operation string, err error) error {
 		return conflict("agent belongs to a chat group and cannot be moved on its own")
 	case errors.Is(err, store.ErrAgentForeignContent):
 		return forbidden("only the workspace owner can transfer an agent carrying others' conversations")
+	case errors.Is(err, store.ErrTransferRequestPending):
+		return conflict("a transfer request is already pending for this agent")
+	case errors.Is(err, store.ErrTransferRequestNotFound):
+		return notFound("transfer request not found")
+	case errors.Is(err, store.ErrTransferRequestNotPending):
+		return failedPrecondition("transfer request was already resolved")
+	case errors.Is(err, store.ErrTransferRequestExpired):
+		return failedPrecondition("transfer request expired")
+	case errors.Is(err, store.ErrTransferRequestStale):
+		return failedPrecondition("the resource changed since this request was created")
+	case errors.Is(err, store.ErrTransferRecipientIneligible):
+		return badRequest("the recipient is not an active member of this workspace")
+	case errors.Is(err, store.ErrTransferRecipientViewer):
+		return badRequest("the recipient cannot own resources in this workspace")
 	case errors.Is(err, store.ErrAccountRoutingConflict):
 		return conflict("agent account routing key already exists")
 	case errors.Is(err, store.ErrAccountAgentConflict):

@@ -1554,6 +1554,24 @@ export class UpdateAgentRequest extends Message<UpdateAgentRequest> {
    */
   editorData?: NullableValue;
 
+  /**
+   * params_delete_keys carries the baseline `undefined` deletion semantics
+   * for the top-level params map: listed keys are removed; explicit null
+   * values in params remain stored as JSON null (frontend disable flag).
+   *
+   * @generated from field: repeated string params_delete_keys = 22;
+   */
+  paramsDeleteKeys: string[] = [];
+
+  /**
+   * replace_working_dir_device_ids mirrors updateConfig's transport-only
+   * opt-in: listed workingDirByDevice entries are replaced wholesale instead
+   * of deep-merged.
+   *
+   * @generated from field: repeated string replace_working_dir_device_ids = 23;
+   */
+  replaceWorkingDirDeviceIds: string[] = [];
+
   constructor(data?: PartialMessage<UpdateAgentRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1583,6 +1601,8 @@ export class UpdateAgentRequest extends Message<UpdateAgentRequest> {
     { no: 19, name: "metadata", kind: "message", T: NullableValue },
     { no: 20, name: "profile", kind: "message", T: NullableValue },
     { no: 21, name: "editor_data", kind: "message", T: NullableValue },
+    { no: 22, name: "params_delete_keys", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 23, name: "replace_working_dir_device_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateAgentRequest {
@@ -2012,6 +2032,16 @@ export class TransferAgentRequest extends Message<TransferAgentRequest> {
    */
   targetVisibility = AgentVisibility.UNSPECIFIED;
 
+  /**
+   * target_member_id initiates a same-workspace ownership handover by
+   * creating a pending transfer request instead of moving the agent now
+   * (baseline transferAgent's targetMemberId). Mutually exclusive with
+   * target_workspace_id.
+   *
+   * @generated from field: optional string target_member_id = 4;
+   */
+  targetMemberId?: string;
+
   constructor(data?: PartialMessage<TransferAgentRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -2023,6 +2053,7 @@ export class TransferAgentRequest extends Message<TransferAgentRequest> {
     { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "target_workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 3, name: "target_visibility", kind: "enum", T: proto3.getEnumType(AgentVisibility) },
+    { no: 4, name: "target_member_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferAgentRequest {
@@ -2104,6 +2135,19 @@ export class TransferAgentResponse extends Message<TransferAgentResponse> {
    */
   agent?: TransferredAgent;
 
+  /**
+   * Pending member-transfer response fields. When target_member_id is set,
+   * agent is absent and request_id/request_status report the created request.
+   *
+   * @generated from field: optional string request_id = 2;
+   */
+  requestId?: string;
+
+  /**
+   * @generated from field: optional string request_status = 3;
+   */
+  requestStatus?: string;
+
   constructor(data?: PartialMessage<TransferAgentResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -2113,6 +2157,8 @@ export class TransferAgentResponse extends Message<TransferAgentResponse> {
   static readonly typeName = "lobehub.v1.agent.TransferAgentResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "agent", kind: "message", T: TransferredAgent },
+    { no: 2, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "request_status", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferAgentResponse {
@@ -2667,6 +2713,1156 @@ export class EmptyAgentTrashResponse extends Message<EmptyAgentTrashResponse> {
 
   static equals(a: EmptyAgentTrashResponse | PlainMessage<EmptyAgentTrashResponse> | undefined, b: EmptyAgentTrashResponse | PlainMessage<EmptyAgentTrashResponse> | undefined): boolean {
     return proto3.util.equals(EmptyAgentTrashResponse, a, b);
+  }
+}
+
+/**
+ * GetBuiltinAgentRequest selects a builtin agent by slug.
+ *
+ * @generated from message lobehub.v1.agent.GetBuiltinAgentRequest
+ */
+export class GetBuiltinAgentRequest extends Message<GetBuiltinAgentRequest> {
+  /**
+   * @generated from field: string slug = 1;
+   */
+  slug = "";
+
+  constructor(data?: PartialMessage<GetBuiltinAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetBuiltinAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetBuiltinAgentRequest {
+    return new GetBuiltinAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetBuiltinAgentRequest {
+    return new GetBuiltinAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetBuiltinAgentRequest {
+    return new GetBuiltinAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetBuiltinAgentRequest | PlainMessage<GetBuiltinAgentRequest> | undefined, b: GetBuiltinAgentRequest | PlainMessage<GetBuiltinAgentRequest> | undefined): boolean {
+    return proto3.util.equals(GetBuiltinAgentRequest, a, b);
+  }
+}
+
+/**
+ * GetBuiltinAgentResponse reports whether a builtin agent exists or was
+ * provisioned.
+ *
+ * @generated from message lobehub.v1.agent.GetBuiltinAgentResponse
+ */
+export class GetBuiltinAgentResponse extends Message<GetBuiltinAgentResponse> {
+  /**
+   * @generated from field: bool found = 1;
+   */
+  found = false;
+
+  /**
+   * @generated from field: lobehub.v1.agent.Agent agent = 2;
+   */
+  agent?: Agent;
+
+  constructor(data?: PartialMessage<GetBuiltinAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetBuiltinAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "found", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "agent", kind: "message", T: Agent },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetBuiltinAgentResponse {
+    return new GetBuiltinAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetBuiltinAgentResponse {
+    return new GetBuiltinAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetBuiltinAgentResponse {
+    return new GetBuiltinAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetBuiltinAgentResponse | PlainMessage<GetBuiltinAgentResponse> | undefined, b: GetBuiltinAgentResponse | PlainMessage<GetBuiltinAgentResponse> | undefined): boolean {
+    return proto3.util.equals(GetBuiltinAgentResponse, a, b);
+  }
+}
+
+/**
+ * CreateAgentOnlyRequest creates an agent and links it into a chat group.
+ *
+ * @generated from message lobehub.v1.agent.CreateAgentOnlyRequest
+ */
+export class CreateAgentOnlyRequest extends Message<CreateAgentOnlyRequest> {
+  /**
+   * @generated from field: string group_id = 1;
+   */
+  groupId = "";
+
+  /**
+   * @generated from field: lobehub.v1.agent.CreateAgentRequest config = 2;
+   */
+  config?: CreateAgentRequest;
+
+  constructor(data?: PartialMessage<CreateAgentOnlyRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.CreateAgentOnlyRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "group_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "config", kind: "message", T: CreateAgentRequest },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateAgentOnlyRequest {
+    return new CreateAgentOnlyRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateAgentOnlyRequest {
+    return new CreateAgentOnlyRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateAgentOnlyRequest {
+    return new CreateAgentOnlyRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateAgentOnlyRequest | PlainMessage<CreateAgentOnlyRequest> | undefined, b: CreateAgentOnlyRequest | PlainMessage<CreateAgentOnlyRequest> | undefined): boolean {
+    return proto3.util.equals(CreateAgentOnlyRequest, a, b);
+  }
+}
+
+/**
+ * CreateAgentOnlyResponse returns the created agent.
+ *
+ * @generated from message lobehub.v1.agent.CreateAgentOnlyResponse
+ */
+export class CreateAgentOnlyResponse extends Message<CreateAgentOnlyResponse> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: lobehub.v1.agent.Agent agent = 2;
+   */
+  agent?: Agent;
+
+  constructor(data?: PartialMessage<CreateAgentOnlyResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.CreateAgentOnlyResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "agent", kind: "message", T: Agent },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateAgentOnlyResponse {
+    return new CreateAgentOnlyResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateAgentOnlyResponse {
+    return new CreateAgentOnlyResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateAgentOnlyResponse {
+    return new CreateAgentOnlyResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateAgentOnlyResponse | PlainMessage<CreateAgentOnlyResponse> | undefined, b: CreateAgentOnlyResponse | PlainMessage<CreateAgentOnlyResponse> | undefined): boolean {
+    return proto3.util.equals(CreateAgentOnlyResponse, a, b);
+  }
+}
+
+/**
+ * AddPlatformAgentRequest adds a platform agent by its catalog id.
+ *
+ * @generated from message lobehub.v1.agent.AddPlatformAgentRequest
+ */
+export class AddPlatformAgentRequest extends Message<AddPlatformAgentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<AddPlatformAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.AddPlatformAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AddPlatformAgentRequest {
+    return new AddPlatformAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AddPlatformAgentRequest {
+    return new AddPlatformAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AddPlatformAgentRequest {
+    return new AddPlatformAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AddPlatformAgentRequest | PlainMessage<AddPlatformAgentRequest> | undefined, b: AddPlatformAgentRequest | PlainMessage<AddPlatformAgentRequest> | undefined): boolean {
+    return proto3.util.equals(AddPlatformAgentRequest, a, b);
+  }
+}
+
+/**
+ * AddPlatformAgentResponse reports the resolved agent row and whether it was
+ * created by this call.
+ *
+ * @generated from message lobehub.v1.agent.AddPlatformAgentResponse
+ */
+export class AddPlatformAgentResponse extends Message<AddPlatformAgentResponse> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: bool created = 2;
+   */
+  created = false;
+
+  constructor(data?: PartialMessage<AddPlatformAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.AddPlatformAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "created", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AddPlatformAgentResponse {
+    return new AddPlatformAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AddPlatformAgentResponse {
+    return new AddPlatformAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AddPlatformAgentResponse {
+    return new AddPlatformAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AddPlatformAgentResponse | PlainMessage<AddPlatformAgentResponse> | undefined, b: AddPlatformAgentResponse | PlainMessage<AddPlatformAgentResponse> | undefined): boolean {
+    return proto3.util.equals(AddPlatformAgentResponse, a, b);
+  }
+}
+
+/**
+ * PlatformAgentSummary is one card in the platform agent catalog.
+ *
+ * @generated from message lobehub.v1.agent.PlatformAgentSummary
+ */
+export class PlatformAgentSummary extends Message<PlatformAgentSummary> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title = "";
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description = "";
+
+  /**
+   * @generated from field: string avatar = 4;
+   */
+  avatar = "";
+
+  /**
+   * @generated from field: optional string background_color = 5;
+   */
+  backgroundColor?: string;
+
+  /**
+   * @generated from field: repeated string tags = 6;
+   */
+  tags: string[] = [];
+
+  constructor(data?: PartialMessage<PlatformAgentSummary>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.PlatformAgentSummary";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "tags", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PlatformAgentSummary {
+    return new PlatformAgentSummary().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PlatformAgentSummary {
+    return new PlatformAgentSummary().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PlatformAgentSummary {
+    return new PlatformAgentSummary().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PlatformAgentSummary | PlainMessage<PlatformAgentSummary> | undefined, b: PlatformAgentSummary | PlainMessage<PlatformAgentSummary> | undefined): boolean {
+    return proto3.util.equals(PlatformAgentSummary, a, b);
+  }
+}
+
+/**
+ * ListPlatformAgentsRequest has no filters.
+ *
+ * @generated from message lobehub.v1.agent.ListPlatformAgentsRequest
+ */
+export class ListPlatformAgentsRequest extends Message<ListPlatformAgentsRequest> {
+  constructor(data?: PartialMessage<ListPlatformAgentsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.ListPlatformAgentsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListPlatformAgentsRequest {
+    return new ListPlatformAgentsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListPlatformAgentsRequest {
+    return new ListPlatformAgentsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListPlatformAgentsRequest {
+    return new ListPlatformAgentsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListPlatformAgentsRequest | PlainMessage<ListPlatformAgentsRequest> | undefined, b: ListPlatformAgentsRequest | PlainMessage<ListPlatformAgentsRequest> | undefined): boolean {
+    return proto3.util.equals(ListPlatformAgentsRequest, a, b);
+  }
+}
+
+/**
+ * ListPlatformAgentsResponse carries the deployment's platform agent cards.
+ *
+ * @generated from message lobehub.v1.agent.ListPlatformAgentsResponse
+ */
+export class ListPlatformAgentsResponse extends Message<ListPlatformAgentsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.agent.PlatformAgentSummary items = 1;
+   */
+  items: PlatformAgentSummary[] = [];
+
+  constructor(data?: PartialMessage<ListPlatformAgentsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.ListPlatformAgentsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: PlatformAgentSummary, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListPlatformAgentsResponse {
+    return new ListPlatformAgentsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListPlatformAgentsResponse {
+    return new ListPlatformAgentsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListPlatformAgentsResponse {
+    return new ListPlatformAgentsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListPlatformAgentsResponse | PlainMessage<ListPlatformAgentsResponse> | undefined, b: ListPlatformAgentsResponse | PlainMessage<ListPlatformAgentsResponse> | undefined): boolean {
+    return proto3.util.equals(ListPlatformAgentsResponse, a, b);
+  }
+}
+
+/**
+ * UpdateAgentPinnedRequest pins or unpins one agent.
+ *
+ * @generated from message lobehub.v1.agent.UpdateAgentPinnedRequest
+ */
+export class UpdateAgentPinnedRequest extends Message<UpdateAgentPinnedRequest> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: bool pinned = 2;
+   */
+  pinned = false;
+
+  constructor(data?: PartialMessage<UpdateAgentPinnedRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.UpdateAgentPinnedRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "pinned", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateAgentPinnedRequest {
+    return new UpdateAgentPinnedRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateAgentPinnedRequest {
+    return new UpdateAgentPinnedRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateAgentPinnedRequest {
+    return new UpdateAgentPinnedRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateAgentPinnedRequest | PlainMessage<UpdateAgentPinnedRequest> | undefined, b: UpdateAgentPinnedRequest | PlainMessage<UpdateAgentPinnedRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateAgentPinnedRequest, a, b);
+  }
+}
+
+/**
+ * UpdateAgentPinnedResponse returns the updated agent row.
+ *
+ * @generated from message lobehub.v1.agent.UpdateAgentPinnedResponse
+ */
+export class UpdateAgentPinnedResponse extends Message<UpdateAgentPinnedResponse> {
+  /**
+   * @generated from field: lobehub.v1.agent.Agent agent = 1;
+   */
+  agent?: Agent;
+
+  constructor(data?: PartialMessage<UpdateAgentPinnedResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.UpdateAgentPinnedResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent", kind: "message", T: Agent },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateAgentPinnedResponse {
+    return new UpdateAgentPinnedResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateAgentPinnedResponse {
+    return new UpdateAgentPinnedResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateAgentPinnedResponse {
+    return new UpdateAgentPinnedResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateAgentPinnedResponse | PlainMessage<UpdateAgentPinnedResponse> | undefined, b: UpdateAgentPinnedResponse | PlainMessage<UpdateAgentPinnedResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateAgentPinnedResponse, a, b);
+  }
+}
+
+/**
+ * RankAgentsRequest limits the ranking length (default 10, max 50).
+ *
+ * @generated from message lobehub.v1.agent.RankAgentsRequest
+ */
+export class RankAgentsRequest extends Message<RankAgentsRequest> {
+  /**
+   * @generated from field: optional int32 limit = 1;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<RankAgentsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.RankAgentsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RankAgentsRequest {
+    return new RankAgentsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RankAgentsRequest {
+    return new RankAgentsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RankAgentsRequest {
+    return new RankAgentsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RankAgentsRequest | PlainMessage<RankAgentsRequest> | undefined, b: RankAgentsRequest | PlainMessage<RankAgentsRequest> | undefined): boolean {
+    return proto3.util.equals(RankAgentsRequest, a, b);
+  }
+}
+
+/**
+ * RankedAgent is one agent and its live creator topic count.
+ *
+ * @generated from message lobehub.v1.agent.RankedAgent
+ */
+export class RankedAgent extends Message<RankedAgent> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string slug = 2;
+   */
+  slug?: string;
+
+  /**
+   * @generated from field: optional string title = 3;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string name = 4;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: optional string avatar = 5;
+   */
+  avatar?: string;
+
+  /**
+   * @generated from field: optional string background_color = 6;
+   */
+  backgroundColor?: string;
+
+  /**
+   * @generated from field: int32 count = 7;
+   */
+  count = 0;
+
+  constructor(data?: PartialMessage<RankedAgent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.RankedAgent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RankedAgent {
+    return new RankedAgent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RankedAgent {
+    return new RankedAgent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RankedAgent {
+    return new RankedAgent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RankedAgent | PlainMessage<RankedAgent> | undefined, b: RankedAgent | PlainMessage<RankedAgent> | undefined): boolean {
+    return proto3.util.equals(RankedAgent, a, b);
+  }
+}
+
+/**
+ * RankAgentsResponse returns the ranked agents.
+ *
+ * @generated from message lobehub.v1.agent.RankAgentsResponse
+ */
+export class RankAgentsResponse extends Message<RankAgentsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.agent.RankedAgent items = 1;
+   */
+  items: RankedAgent[] = [];
+
+  constructor(data?: PartialMessage<RankAgentsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.RankAgentsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: RankedAgent, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RankAgentsResponse {
+    return new RankAgentsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RankAgentsResponse {
+    return new RankAgentsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RankAgentsResponse {
+    return new RankAgentsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RankAgentsResponse | PlainMessage<RankAgentsResponse> | undefined, b: RankAgentsResponse | PlainMessage<RankAgentsResponse> | undefined): boolean {
+    return proto3.util.equals(RankAgentsResponse, a, b);
+  }
+}
+
+/**
+ * GetAgentDeleteImpactRequest selects the agent whose delete impact is asked.
+ *
+ * @generated from message lobehub.v1.agent.GetAgentDeleteImpactRequest
+ */
+export class GetAgentDeleteImpactRequest extends Message<GetAgentDeleteImpactRequest> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  constructor(data?: PartialMessage<GetAgentDeleteImpactRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetAgentDeleteImpactRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetAgentDeleteImpactRequest {
+    return new GetAgentDeleteImpactRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetAgentDeleteImpactRequest {
+    return new GetAgentDeleteImpactRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetAgentDeleteImpactRequest {
+    return new GetAgentDeleteImpactRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetAgentDeleteImpactRequest | PlainMessage<GetAgentDeleteImpactRequest> | undefined, b: GetAgentDeleteImpactRequest | PlainMessage<GetAgentDeleteImpactRequest> | undefined): boolean {
+    return proto3.util.equals(GetAgentDeleteImpactRequest, a, b);
+  }
+}
+
+/**
+ * GetAgentDeleteImpactResponse describes foreign content a delete would take
+ * down with the agent.
+ *
+ * @generated from message lobehub.v1.agent.GetAgentDeleteImpactResponse
+ */
+export class GetAgentDeleteImpactResponse extends Message<GetAgentDeleteImpactResponse> {
+  /**
+   * @generated from field: bool created_by_other = 1;
+   */
+  createdByOther = false;
+
+  /**
+   * @generated from field: optional string creator_name = 2;
+   */
+  creatorName?: string;
+
+  /**
+   * @generated from field: int32 foreign_topic_count = 3;
+   */
+  foreignTopicCount = 0;
+
+  /**
+   * @generated from field: bool has_foreign_content = 4;
+   */
+  hasForeignContent = false;
+
+  constructor(data?: PartialMessage<GetAgentDeleteImpactResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetAgentDeleteImpactResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "created_by_other", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "creator_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "foreign_topic_count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 4, name: "has_foreign_content", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetAgentDeleteImpactResponse {
+    return new GetAgentDeleteImpactResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetAgentDeleteImpactResponse {
+    return new GetAgentDeleteImpactResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetAgentDeleteImpactResponse {
+    return new GetAgentDeleteImpactResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetAgentDeleteImpactResponse | PlainMessage<GetAgentDeleteImpactResponse> | undefined, b: GetAgentDeleteImpactResponse | PlainMessage<GetAgentDeleteImpactResponse> | undefined): boolean {
+    return proto3.util.equals(GetAgentDeleteImpactResponse, a, b);
+  }
+}
+
+/**
+ * AgentGroupMembershipRef describes one chat-group membership.
+ *
+ * @generated from message lobehub.v1.agent.AgentGroupMembershipRef
+ */
+export class AgentGroupMembershipRef extends Message<AgentGroupMembershipRef> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: optional string group_id = 2;
+   */
+  groupId?: string;
+
+  /**
+   * @generated from field: optional string group_title = 3;
+   */
+  groupTitle?: string;
+
+  /**
+   * @generated from field: optional string group_avatar = 4;
+   */
+  groupAvatar?: string;
+
+  /**
+   * @generated from field: optional string group_background_color = 5;
+   */
+  groupBackgroundColor?: string;
+
+  /**
+   * @generated from field: bool group_visible = 6;
+   */
+  groupVisible = false;
+
+  constructor(data?: PartialMessage<AgentGroupMembershipRef>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.AgentGroupMembershipRef";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "group_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "group_title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "group_avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "group_background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "group_visible", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentGroupMembershipRef {
+    return new AgentGroupMembershipRef().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentGroupMembershipRef {
+    return new AgentGroupMembershipRef().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentGroupMembershipRef {
+    return new AgentGroupMembershipRef().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentGroupMembershipRef | PlainMessage<AgentGroupMembershipRef> | undefined, b: AgentGroupMembershipRef | PlainMessage<AgentGroupMembershipRef> | undefined): boolean {
+    return proto3.util.equals(AgentGroupMembershipRef, a, b);
+  }
+}
+
+/**
+ * GetGroupMembershipImpactRequest selects the agents to inspect.
+ *
+ * @generated from message lobehub.v1.agent.GetGroupMembershipImpactRequest
+ */
+export class GetGroupMembershipImpactRequest extends Message<GetGroupMembershipImpactRequest> {
+  /**
+   * @generated from field: repeated string agent_ids = 1;
+   */
+  agentIds: string[] = [];
+
+  constructor(data?: PartialMessage<GetGroupMembershipImpactRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetGroupMembershipImpactRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetGroupMembershipImpactRequest {
+    return new GetGroupMembershipImpactRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetGroupMembershipImpactRequest {
+    return new GetGroupMembershipImpactRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetGroupMembershipImpactRequest {
+    return new GetGroupMembershipImpactRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetGroupMembershipImpactRequest | PlainMessage<GetGroupMembershipImpactRequest> | undefined, b: GetGroupMembershipImpactRequest | PlainMessage<GetGroupMembershipImpactRequest> | undefined): boolean {
+    return proto3.util.equals(GetGroupMembershipImpactRequest, a, b);
+  }
+}
+
+/**
+ * GetGroupMembershipImpactResponse splits group links by transfer outcome.
+ *
+ * @generated from message lobehub.v1.agent.GetGroupMembershipImpactResponse
+ */
+export class GetGroupMembershipImpactResponse extends Message<GetGroupMembershipImpactResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.agent.AgentGroupMembershipRef blocked = 1;
+   */
+  blocked: AgentGroupMembershipRef[] = [];
+
+  /**
+   * @generated from field: repeated lobehub.v1.agent.AgentGroupMembershipRef leaving = 2;
+   */
+  leaving: AgentGroupMembershipRef[] = [];
+
+  constructor(data?: PartialMessage<GetGroupMembershipImpactResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.GetGroupMembershipImpactResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "blocked", kind: "message", T: AgentGroupMembershipRef, repeated: true },
+    { no: 2, name: "leaving", kind: "message", T: AgentGroupMembershipRef, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetGroupMembershipImpactResponse {
+    return new GetGroupMembershipImpactResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetGroupMembershipImpactResponse {
+    return new GetGroupMembershipImpactResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetGroupMembershipImpactResponse {
+    return new GetGroupMembershipImpactResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetGroupMembershipImpactResponse | PlainMessage<GetGroupMembershipImpactResponse> | undefined, b: GetGroupMembershipImpactResponse | PlainMessage<GetGroupMembershipImpactResponse> | undefined): boolean {
+    return proto3.util.equals(GetGroupMembershipImpactResponse, a, b);
+  }
+}
+
+/**
+ * DeviceBoundAgent is one agent candidate routed to a device.
+ *
+ * @generated from message lobehub.v1.agent.DeviceBoundAgent
+ */
+export class DeviceBoundAgent extends Message<DeviceBoundAgent> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string slug = 2;
+   */
+  slug?: string;
+
+  /**
+   * @generated from field: optional string title = 3;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string name = 4;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: optional string avatar = 5;
+   */
+  avatar?: string;
+
+  /**
+   * @generated from field: optional string background_color = 6;
+   */
+  backgroundColor?: string;
+
+  /**
+   * @generated from field: string user_id = 7;
+   */
+  userId = "";
+
+  /**
+   * @generated from field: optional string workspace_id = 8;
+   */
+  workspaceId?: string;
+
+  /**
+   * @generated from field: lobehub.v1.agent.AgentVisibility visibility = 9;
+   */
+  visibility = AgentVisibility.UNSPECIFIED;
+
+  /**
+   * @generated from field: google.protobuf.Value agency_config = 10;
+   */
+  agencyConfig?: Value;
+
+  constructor(data?: PartialMessage<DeviceBoundAgent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.DeviceBoundAgent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "visibility", kind: "enum", T: proto3.getEnumType(AgentVisibility) },
+    { no: 10, name: "agency_config", kind: "message", T: Value },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeviceBoundAgent {
+    return new DeviceBoundAgent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeviceBoundAgent {
+    return new DeviceBoundAgent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeviceBoundAgent {
+    return new DeviceBoundAgent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeviceBoundAgent | PlainMessage<DeviceBoundAgent> | undefined, b: DeviceBoundAgent | PlainMessage<DeviceBoundAgent> | undefined): boolean {
+    return proto3.util.equals(DeviceBoundAgent, a, b);
+  }
+}
+
+/**
+ * QueryAgentsBoundToDeviceRequest selects a device and optional extra agent
+ * ids (for example from a caller's per-agent device override).
+ *
+ * @generated from message lobehub.v1.agent.QueryAgentsBoundToDeviceRequest
+ */
+export class QueryAgentsBoundToDeviceRequest extends Message<QueryAgentsBoundToDeviceRequest> {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId = "";
+
+  /**
+   * @generated from field: repeated string extra_agent_ids = 2;
+   */
+  extraAgentIds: string[] = [];
+
+  constructor(data?: PartialMessage<QueryAgentsBoundToDeviceRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.QueryAgentsBoundToDeviceRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "device_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "extra_agent_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryAgentsBoundToDeviceRequest {
+    return new QueryAgentsBoundToDeviceRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryAgentsBoundToDeviceRequest {
+    return new QueryAgentsBoundToDeviceRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryAgentsBoundToDeviceRequest {
+    return new QueryAgentsBoundToDeviceRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryAgentsBoundToDeviceRequest | PlainMessage<QueryAgentsBoundToDeviceRequest> | undefined, b: QueryAgentsBoundToDeviceRequest | PlainMessage<QueryAgentsBoundToDeviceRequest> | undefined): boolean {
+    return proto3.util.equals(QueryAgentsBoundToDeviceRequest, a, b);
+  }
+}
+
+/**
+ * QueryAgentsBoundToDeviceResponse returns the visible bound agents.
+ *
+ * @generated from message lobehub.v1.agent.QueryAgentsBoundToDeviceResponse
+ */
+export class QueryAgentsBoundToDeviceResponse extends Message<QueryAgentsBoundToDeviceResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.agent.DeviceBoundAgent items = 1;
+   */
+  items: DeviceBoundAgent[] = [];
+
+  constructor(data?: PartialMessage<QueryAgentsBoundToDeviceResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.QueryAgentsBoundToDeviceResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: DeviceBoundAgent, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryAgentsBoundToDeviceResponse {
+    return new QueryAgentsBoundToDeviceResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryAgentsBoundToDeviceResponse {
+    return new QueryAgentsBoundToDeviceResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryAgentsBoundToDeviceResponse {
+    return new QueryAgentsBoundToDeviceResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryAgentsBoundToDeviceResponse | PlainMessage<QueryAgentsBoundToDeviceResponse> | undefined, b: QueryAgentsBoundToDeviceResponse | PlainMessage<QueryAgentsBoundToDeviceResponse> | undefined): boolean {
+    return proto3.util.equals(QueryAgentsBoundToDeviceResponse, a, b);
+  }
+}
+
+/**
+ * TransferAgentOwnershipRequest accepts one pending handover request.
+ *
+ * @generated from message lobehub.v1.agent.TransferAgentOwnershipRequest
+ */
+export class TransferAgentOwnershipRequest extends Message<TransferAgentOwnershipRequest> {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId = "";
+
+  constructor(data?: PartialMessage<TransferAgentOwnershipRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.TransferAgentOwnershipRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferAgentOwnershipRequest {
+    return new TransferAgentOwnershipRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TransferAgentOwnershipRequest {
+    return new TransferAgentOwnershipRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TransferAgentOwnershipRequest {
+    return new TransferAgentOwnershipRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TransferAgentOwnershipRequest | PlainMessage<TransferAgentOwnershipRequest> | undefined, b: TransferAgentOwnershipRequest | PlainMessage<TransferAgentOwnershipRequest> | undefined): boolean {
+    return proto3.util.equals(TransferAgentOwnershipRequest, a, b);
+  }
+}
+
+/**
+ * TransferAgentOwnershipResponse returns the agent after the handover.
+ *
+ * @generated from message lobehub.v1.agent.TransferAgentOwnershipResponse
+ */
+export class TransferAgentOwnershipResponse extends Message<TransferAgentOwnershipResponse> {
+  /**
+   * @generated from field: lobehub.v1.agent.Agent agent = 1;
+   */
+  agent?: Agent;
+
+  /**
+   * @generated from field: string request_id = 2;
+   */
+  requestId = "";
+
+  constructor(data?: PartialMessage<TransferAgentOwnershipResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.agent.TransferAgentOwnershipResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent", kind: "message", T: Agent },
+    { no: 2, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferAgentOwnershipResponse {
+    return new TransferAgentOwnershipResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TransferAgentOwnershipResponse {
+    return new TransferAgentOwnershipResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TransferAgentOwnershipResponse {
+    return new TransferAgentOwnershipResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TransferAgentOwnershipResponse | PlainMessage<TransferAgentOwnershipResponse> | undefined, b: TransferAgentOwnershipResponse | PlainMessage<TransferAgentOwnershipResponse> | undefined): boolean {
+    return proto3.util.equals(TransferAgentOwnershipResponse, a, b);
   }
 }
 

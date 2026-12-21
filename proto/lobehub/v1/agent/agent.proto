@@ -131,6 +131,53 @@ service AgentService {
   // and credentials are purged by default (baseline AgentAccountModel.revoke).
   // Revoked rows release their partial unique routing key for reuse.
   rpc RevokeAgentAccount(RevokeAgentAccountRequest) returns (RevokeAgentAccountResponse);
+
+  // Returns a builtin agent by slug, lazily creating its virtual row when it
+  // does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+  // that have no stored row resolve to found=false.
+  rpc GetBuiltinAgent(GetBuiltinAgentRequest) returns (GetBuiltinAgentResponse);
+
+  // Creates a standalone agent without a session and links it into a chat
+  // group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+  // access to the group and stamp the default agent resource permission.
+  rpc CreateAgentOnly(CreateAgentOnlyRequest) returns (CreateAgentOnlyResponse);
+
+  // Adds a deployment-published platform agent to the caller's scope,
+  // idempotently (baseline AgentService.addPlatformAgent). The open-source
+  // catalog is empty, so unknown ids return NotFound.
+  rpc AddPlatformAgent(AddPlatformAgentRequest) returns (AddPlatformAgentResponse);
+
+  // Lists the platform agents this deployment offers (empty in the
+  // open-source build).
+  rpc ListPlatformAgents(ListPlatformAgentsRequest) returns (ListPlatformAgentsResponse);
+
+  // Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+  // A public workspace agent's pin is a team pin: only roles holding
+  // agent:update:all may write it.
+  rpc UpdateAgentPinned(UpdateAgentPinnedRequest) returns (UpdateAgentPinnedResponse);
+
+  // Ranks the caller's visible agents by non-visitor live topic count
+  // (baseline AgentModel.rank).
+  rpc RankAgents(RankAgentsRequest) returns (RankAgentsResponse);
+
+  // Reports what deleting an agent would take down besides the caller's own
+  // content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+  rpc GetAgentDeleteImpact(GetAgentDeleteImpactRequest) returns (GetAgentDeleteImpactResponse);
+
+  // Reports the chat-group memberships that block or will be dropped by a
+  // transfer, limited to agents visible to the caller (baseline
+  // transfer.getGroupMembershipImpact).
+  rpc GetGroupMembershipImpact(GetGroupMembershipImpactRequest) returns (GetGroupMembershipImpactResponse);
+
+  // Returns visible agents whose stored agency config (or an explicit
+  // extra_agent_ids entry) is bound to a device (baseline
+  // AgentModel.queryBoundToDevice).
+  rpc QueryAgentsBoundToDevice(QueryAgentsBoundToDeviceRequest) returns (QueryAgentsBoundToDeviceResponse);
+
+  // Accepts a pending same-workspace ownership handover request and rewrites
+  // the agent's owner in the same transaction (baseline
+  // AgentModel.transferAgentOwnership). The recipient is always the caller.
+  rpc TransferAgentOwnership(TransferAgentOwnershipRequest) returns (TransferAgentOwnershipResponse);
 }
 
 // AgentVisibility mirrors the baseline agents.visibility values
@@ -392,6 +439,14 @@ message UpdateAgentRequest {
   NullableValue metadata = 19;
   NullableValue profile = 20;
   NullableValue editor_data = 21;
+  // params_delete_keys carries the baseline `undefined` deletion semantics
+  // for the top-level params map: listed keys are removed; explicit null
+  // values in params remain stored as JSON null (frontend disable flag).
+  repeated string params_delete_keys = 22;
+  // replace_working_dir_device_ids mirrors updateConfig's transport-only
+  // opt-in: listed workingDirByDevice entries are replaced wholesale instead
+  // of deep-merged.
+  repeated string replace_working_dir_device_ids = 23;
 }
 
 // UpdateAgentResponse returns the updated agent row.
@@ -452,6 +507,11 @@ message TransferAgentRequest {
   string agent_id = 1;
   string target_workspace_id = 2;
   AgentVisibility target_visibility = 3;
+  // target_member_id initiates a same-workspace ownership handover by
+  // creating a pending transfer request instead of moving the agent now
+  // (baseline transferAgent's targetMemberId). Mutually exclusive with
+  // target_workspace_id.
+  optional string target_member_id = 4;
 }
 
 // TransferredAgent carries one moved agent row and its resolved target slug.
@@ -464,6 +524,10 @@ message TransferredAgent {
 // TransferAgentResponse returns the moved agent.
 message TransferAgentResponse {
   TransferredAgent agent = 1;
+  // Pending member-transfer response fields. When target_member_id is set,
+  // agent is absent and request_id/request_status report the created request.
+  optional string request_id = 2;
+  optional string request_status = 3;
 }
 
 // TransferAgentsRequest moves several live agents in one atomic transaction.
@@ -534,6 +598,164 @@ message EmptyAgentTrashRequest {}
 message EmptyAgentTrashResponse {
   repeated string agent_ids = 1;
   int32 purged = 2;
+}
+
+// GetBuiltinAgentRequest selects a builtin agent by slug.
+message GetBuiltinAgentRequest {
+  string slug = 1;
+}
+
+// GetBuiltinAgentResponse reports whether a builtin agent exists or was
+// provisioned.
+message GetBuiltinAgentResponse {
+  bool found = 1;
+  Agent agent = 2;
+}
+
+// CreateAgentOnlyRequest creates an agent and links it into a chat group.
+message CreateAgentOnlyRequest {
+  string group_id = 1;
+  CreateAgentRequest config = 2;
+}
+
+// CreateAgentOnlyResponse returns the created agent.
+message CreateAgentOnlyResponse {
+  string agent_id = 1;
+  Agent agent = 2;
+}
+
+// AddPlatformAgentRequest adds a platform agent by its catalog id.
+message AddPlatformAgentRequest {
+  string id = 1;
+}
+
+// AddPlatformAgentResponse reports the resolved agent row and whether it was
+// created by this call.
+message AddPlatformAgentResponse {
+  string agent_id = 1;
+  bool created = 2;
+}
+
+// PlatformAgentSummary is one card in the platform agent catalog.
+message PlatformAgentSummary {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string avatar = 4;
+  optional string background_color = 5;
+  repeated string tags = 6;
+}
+
+// ListPlatformAgentsRequest has no filters.
+message ListPlatformAgentsRequest {}
+
+// ListPlatformAgentsResponse carries the deployment's platform agent cards.
+message ListPlatformAgentsResponse {
+  repeated PlatformAgentSummary items = 1;
+}
+
+// UpdateAgentPinnedRequest pins or unpins one agent.
+message UpdateAgentPinnedRequest {
+  string agent_id = 1;
+  bool pinned = 2;
+}
+
+// UpdateAgentPinnedResponse returns the updated agent row.
+message UpdateAgentPinnedResponse {
+  Agent agent = 1;
+}
+
+// RankAgentsRequest limits the ranking length (default 10, max 50).
+message RankAgentsRequest {
+  optional int32 limit = 1;
+}
+
+// RankedAgent is one agent and its live creator topic count.
+message RankedAgent {
+  string id = 1;
+  optional string slug = 2;
+  optional string title = 3;
+  optional string name = 4;
+  optional string avatar = 5;
+  optional string background_color = 6;
+  int32 count = 7;
+}
+
+// RankAgentsResponse returns the ranked agents.
+message RankAgentsResponse {
+  repeated RankedAgent items = 1;
+}
+
+// GetAgentDeleteImpactRequest selects the agent whose delete impact is asked.
+message GetAgentDeleteImpactRequest {
+  string agent_id = 1;
+}
+
+// GetAgentDeleteImpactResponse describes foreign content a delete would take
+// down with the agent.
+message GetAgentDeleteImpactResponse {
+  bool created_by_other = 1;
+  optional string creator_name = 2;
+  int32 foreign_topic_count = 3;
+  bool has_foreign_content = 4;
+}
+
+// AgentGroupMembershipRef describes one chat-group membership.
+message AgentGroupMembershipRef {
+  string agent_id = 1;
+  optional string group_id = 2;
+  optional string group_title = 3;
+  optional string group_avatar = 4;
+  optional string group_background_color = 5;
+  bool group_visible = 6;
+}
+
+// GetGroupMembershipImpactRequest selects the agents to inspect.
+message GetGroupMembershipImpactRequest {
+  repeated string agent_ids = 1;
+}
+
+// GetGroupMembershipImpactResponse splits group links by transfer outcome.
+message GetGroupMembershipImpactResponse {
+  repeated AgentGroupMembershipRef blocked = 1;
+  repeated AgentGroupMembershipRef leaving = 2;
+}
+
+// DeviceBoundAgent is one agent candidate routed to a device.
+message DeviceBoundAgent {
+  string id = 1;
+  optional string slug = 2;
+  optional string title = 3;
+  optional string name = 4;
+  optional string avatar = 5;
+  optional string background_color = 6;
+  string user_id = 7;
+  optional string workspace_id = 8;
+  AgentVisibility visibility = 9;
+  google.protobuf.Value agency_config = 10;
+}
+
+// QueryAgentsBoundToDeviceRequest selects a device and optional extra agent
+// ids (for example from a caller's per-agent device override).
+message QueryAgentsBoundToDeviceRequest {
+  string device_id = 1;
+  repeated string extra_agent_ids = 2;
+}
+
+// QueryAgentsBoundToDeviceResponse returns the visible bound agents.
+message QueryAgentsBoundToDeviceResponse {
+  repeated DeviceBoundAgent items = 1;
+}
+
+// TransferAgentOwnershipRequest accepts one pending handover request.
+message TransferAgentOwnershipRequest {
+  string request_id = 1;
+}
+
+// TransferAgentOwnershipResponse returns the agent after the handover.
+message TransferAgentOwnershipResponse {
+  Agent agent = 1;
+  string request_id = 2;
 }
 
 // CreateAgentAccountRequest mounts an existing account handle for an agent.

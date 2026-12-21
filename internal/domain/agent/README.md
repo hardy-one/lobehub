@@ -1,6 +1,6 @@
-# agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预 / Eval（L3 agent 域 A+B+C+D+E+F）
+# agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预 / Eval（L3 agent 域 A+B+C+D+E+F+G）
 
-本目录交付 native agent 限界上下文六批基础能力：
+本目录交付 native agent 限界上下文七批基础能力：
 
 - **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、
   纯规则 core、应用编排 app、AgentService ConnectRPC handler 与真实 PG 测试。
@@ -22,6 +22,12 @@
   `experiments` / `experiment_benchmarks` / `runs` / `run_topics` / `test_cases` /
   `memories` 的真实 PG store、状态机/校验 core、app 编排、ConnectRPC
   `AgentEvalService`（43 RPC）与真实 PG 测试。
+- **G（LOBE-817）**：Agent 管理收尾：`UpdateAgent` 深度合并 / 参数删除 /
+  受保护字段 / legacy graph 迁移、`GetBuiltinAgent` 自动建行、`CreateAgentOnly`、
+  `AddPlatformAgent` / `ListPlatformAgents`、`RankAgents`、`GetAgentDeleteImpact`、
+  `GetGroupMembershipImpact`、`UpdateAgentPinned`、`QueryAgentsBoundToDevice`、
+  同 workspace `TransferAgentOwnership`（pending transfer request + handover），
+  以及复用 `resource_permissions` / workspace RBAC 的细粒度权限接入与真实 PG 测试。
 
 ## 基线与范围
 
@@ -72,6 +78,10 @@
   `refactor/native-backend` 任务启动 SHA；worktree
   `/home/hardy/Workspace/LobeHub/lobehub-native-agent-eval-f`，分支
   `refactor/native-layer3-agent-eval-f`）。
+- G 基线：`2466f136fd2a4405d9f758618c5897960b7c7a5e`（主线
+  `refactor/native-backend` 任务启动 SHA；worktree
+  `/home/hardy/Workspace/LobeHub/lobehub-native-agent-management-ab`，分支
+  `refactor/native-layer3-agent-management-ab`）。
 - F 表：`public.agent_eval_benchmarks`（`db/schema.sql:531-548`）、
   `agent_eval_datasets`（`:552-570`）、`agent_eval_environments`（`:574-589`）、
   `agent_eval_experiment_benchmarks`（`:593-602`）、`agent_eval_experiments`
@@ -141,7 +151,7 @@
 
 ## Proto / RPC
 
-`proto/lobehub/v1/agent/agent.proto` 定义 `AgentService` 共 23 个 unary RPC：
+`proto/lobehub/v1/agent/agent.proto` 定义 `AgentService` 共 33 个 unary RPC：
 
 ### Agent 核心与生命周期（17）
 
@@ -154,6 +164,16 @@
 
 `CreateAgentAccount`、`GetAgentAccount`、`ListAgentAccounts`、`UpdateAgentAccount`、
 `SetAgentAccountCredential`、`RevokeAgentAccount`。
+
+### Agent 管理收尾（10，LOBE-817）
+
+`GetBuiltinAgent`（按 slug 自动建行/迁移 legacy inbox）、`CreateAgentOnly`（建 agent
+并入群）、`AddPlatformAgent`、`ListPlatformAgents`、`UpdateAgentPinned`、
+`RankAgents`、`GetAgentDeleteImpact`、`GetGroupMembershipImpact`、
+`QueryAgentsBoundToDevice`、`TransferAgentOwnership`（接受同 workspace 成员交接请求）。
+`UpdateAgent` 增加 `params_delete_keys`（protobuf 表达 JS `undefined` 删除）与
+`replace_working_dir_device_ids`（`workingDirByDevice` 整项替换）；`TransferAgent`
+增加可选 `target_member_id` 与响应 `request_id` / `request_status`（向后兼容）。
 
 
 ### 域 C 资源服务（23，独立 proto）
@@ -190,12 +210,20 @@
   或调用者自己的 `private`/遗留 `owner` 行；personal 模式按 user + `workspace_id IS NULL`。
   普通读写都不返回软删行（`is_deleted IS NOT TRUE`）；`GetTrashedByID` 仅用于恢复前
   的权限检查，仍遵守 visibility/workspace 作用域。
-- **Agents 写（粗粒度）**：创建/更新/软删/恢复/改 slug/账号写要求写权限成员；编辑
-  权限 = 创建者，或 workspace `owner`/`admin`（仅对可见行；他人 private 行在 store
-  层即 `NotFound`）。普通 `member` 不能编辑其他成员的行。
+- **Agents 写（既有 RPC 兼容规则 + RBAC 上限）**：创建/更新/软删/恢复/改 slug/
+  账号写要求写权限成员；既有核心 CRUD 仍保留基线兼容的粗粒度编辑规则（编辑 =
+  创建者，或 workspace `owner`/`admin`；他人 private 行在 store 层即 `NotFound`），
+  同时要求调用者具备对应的 workspace RBAC 能力（`agent:create` / `agent:update` /
+  `agent:delete` / `agent:fork` 的 `owner` 或 `all` scope，built-in 角色下与既有行为
+  一致）。新管理路径（pinned、delete impact、CreateAgentOnly 群 ACL、ownership
+  handover、platform add）复用 `identity.PermissionEvaluator`，读取
+  `resource_permissions`（general access + collaborator grant）与 workspace RBAC
+  （内置角色矩阵 + 全局 RBAC 授权），不绕过现有权限。
 - **可见性**：`SetAgentVisibility` 仅 workspace 模式；仅创建者可调用
   （`CanChangeAgentVisibility`）；内置 slug（`inbox` 等 14 个）禁止改可见性、删除、
-  改 slug；个人模式返回 `InvalidArgument`。
+  改 slug；个人模式返回 `InvalidArgument`。private → public 写入默认
+  `resource_permissions` edit，public → private 清除该 agent 的全部 workspace
+  `resource_permissions`。
 - **软删/恢复**：`DeleteAgent` / `DeleteAgents` 在同一事务内 stamp agent、
   agent 名下 live topics 与 topicless messages，并在 `trash_items` 注册根
   （`meta` 含 avatar/backgroundColor/childCount，workspace 额外记 `private`；
@@ -211,7 +239,8 @@
   非 owner 携带他人会话均拒绝；目标 public 写入 `resource_permissions` edit。
 - **Duplicate**：复制可见 live agent 的配置子集到调用者名下，新 `agt_` id 与随机
   slug；标题规则显式 `new_title` → `<title> (Copy)` → `Copy`；workspace 清 team
-  pin 并清洗设备绑定，个人 scope 保留 pin/设备配置。
+  pin 并清洗设备绑定，个人 scope 保留 pin/设备配置；workspace 复制写入默认
+  `resource_permissions` edit；要求 `agent:fork` RBAC 能力。
 - **Purge / Empty trash**：`PurgeAgent` / `PurgeAgents` 仅永久删除 trashed 可见
   agent，解绑存活 topic 下的 messages/threads，删除 agent、registry、源
   `resource_permissions` 与空 session shell；`EmptyAgentTrash` 清空当前回收站，
@@ -464,6 +493,80 @@
 域 F 详细交付报告见
 `docs/development/native-layer3-agent-eval-f-report.md`。
 
+## 域 G Agent 管理收尾（LOBE-817）
+
+- **UpdateAgent 语义（基线 `AgentModel.updateConfig`）**：JSON 列深度合并（对象递归、
+  数组/标量整体替换、显式 null 覆盖）；`profile` 整体替换；`params` 浅合并，protobuf
+  `params_delete_keys` 表达 JS `undefined` 删除，显式 null 保留为禁用标记；
+  `agencyConfig.heterogeneousProvider.apiConfig` 仅保留非密文字段（model/source/
+  providerId/smallFastModel）；legacy `chatConfig.graph` 迁移到 `agencyConfig.graph`
+  并从 `chatConfig` 清理，`agencyConfig.graph`（含 null）为权威；`workingDirByDevice`
+  按 `replace_working_dir_device_ids` 整项替换；inbox 剥离 `heterogeneousProvider`
+  并清理 legacy 异构 model id；`agent-builder` 自有行拒绝 title/name/description/
+  avatar/backgroundColor/tags/systemRole（整次拒绝，不做半写）；platform agent 丢弃
+  定义锁定字段；`systemRole` 单独更新时清空 `editorData`。
+- **GetBuiltinAgent**：已知 builtin 无行时自动创建 `virtual = true` 行（持久化
+  `persist` 中的 model/provider/chatConfig，workspace 补齐选择策略默认值）；
+  重复读取复用同一行并刷新带 `chatConfig` 的 builtin 配置；legacy session-backed
+  inbox 迁移为 `slug = 'inbox'`；inbox 空 title/avatar 归一化为 `Lobe AI` /
+  `/avatars/lobe-ai.png`；未知 slug 返回 `found = false`。
+- **CreateAgentOnly**：在单事务内创建 agent、写入 `chat_groups_agents`
+  （`role = 'assistant'`、`order = 0`）并为 workspace public agent 写入默认
+  `resource_permissions` edit；缺失/跨 scope 群返回 `NotFound` 且不留下孤儿 agent；
+  workspace 调用先用 `resource_permissions` + RBAC 判定 `agentGroup` edit，
+  并要求 `agent:create` 能力。
+- **Platform agent**：`ListPlatformAgents` 默认返回空目录（开源构建无 platform
+  agent），可通过 `app.WithPlatformAgentCatalog` / `api.WithPlatformAgentCatalog`
+  注入部署目录；`AddPlatformAgent` 校验 id 长度，按 `platform:<id>` 幂等创建，
+  写入默认 workspace 权限；不可见 private 副本占用 slug 时返回
+  `AlreadyExists`；未知 id 返回 `NotFound`。
+- **RankAgents**：按 live 且非 share-visitor（`topics.sender_id IS NULL`）topic 数
+  排序，排除其他 virtual agent、包含 inbox；limit 默认 10、最大 50（0 返回空）；
+  workspace 遵循 visibility 作用域；inbox 返回归一化 title/avatar。
+- **GetAgentDeleteImpact**：personal 返回零影响；workspace 按基线
+  `resolveAgentDeleteAuthority` 判定（creator / `agent:delete:all` / admin 以
+  `manage` 覆盖），统计 live 外属 topics、topic comments（含 NULL author）、topic
+  内 messages 与 topicless messages，并返回 `createdByOther` / `creatorName`；
+  缺失/跨 workspace 返回 `NotFound`，无权返回 `PermissionDenied`。
+- **GetGroupMembershipImpact**：仅检查调用者可见 agent；按基线
+  `resolveGroupMembershipType` 分 `blocked`（group-owned）与 `leaving`；不可见群仍
+  计入影响但隐藏 group id/title/avatar（`groupVisible=false`）；1–100 个 id 校验。
+- **UpdateAgentPinned**：personal / private row 允许可写成员（受 visibility 作用域
+  限制）；workspace public row 的 pin 是 team pin，要求 `agent:update:all`
+  （owner/admin）。
+- **QueryAgentsBoundToDevice**：只读查询 visible live agents 中
+  `agency_config->>'boundDeviceId' = device_id` 且 `executionTarget IN ('device','local')`
+  的行，并合并 `extra_agent_ids`；包含 inbox、排除其他 virtual；按 `updated_at DESC`
+  排序；不解析调用者设备 override（由上层运行时/用户设置负责）。
+- **同 workspace TransferAgentOwnership**：
+  - `TransferAgent(target_member_id=...)` 创建 pending
+    `resource_transfer_requests`（`resource_type='agent'`、7 天 TTL、previous owner
+    取当前 agent owner），校验 transfer 权限（creator 或 primary owner 且具备
+    `agent:update`）、目标为活跃非 viewer 成员且不是当前 owner/发起人，virtual
+    agent 拒绝，重复 pending 返回 `AlreadyExists`；
+  - `TransferAgentOwnership(request_id)` 仅 recipient 可接受，事务内锁定请求与
+    agent，过期/已解决/陈旧 owner 分别映射 `FailedPrecondition` 并持久化
+    expired/cancelled；成功后改写 `agents.user_id`、清空 `client_id`、按目标
+    owner 清洗设备绑定、停用并改归属旧 owner 的 `agent_cron_jobs` /
+    `agent_bot_providers`；private agent 另外解除非 recipient 所属 group/project
+    关联与非本人创建的 task 指派；pending transfer/copy job、share、group-owned
+    agent 仍阻断交接且请求保持 pending。
+- **权限接入**：`app/access.go` 复用 `identity.PermissionEvaluator`，直接读取
+  `workspace_members` / workspaces primary owner / 全局 RBAC codes /
+  `resource_permissions` general access 与 collaborator grant；新管理 RPC 全部走
+  该判定，既有 CRUD 在兼容规则之上叠加 RBAC 能力上限。
+- **未实现/延后（域 G）**：`UpdateAgent` 的设备绑定 / fixed execution target 校验
+  （依赖 devices 与共享目标策略，任务明确延后）、subagent legacy reasoning effort
+  的 model-bank 数据迁移、shared-agent model allowlist 锁、edit lock（Redis）、
+  rename 通知/渠道 direct channel；`GetBuiltinAgent` 的 `DEFAULT_AGENT_CONFIG` /
+  server/user 默认模型分层与 builtin avatar fallback；platform `skills` 的 builtin
+  skill 转换；handover 的 labels/quota bindings/spaces/knowledge mounts/connectors/
+  expertise/documents 跨域 rehome 与通知；`queryBoundToDevice` 的有效目标
+  override 合成与 `loadDeviceBoundAgents` 全链路。基线 `apps/server/src/routers/
+  lambda/agent*` 的其余未在本任务范围的 procedure（编辑锁、知识库/文件挂载、
+  plugin mode、async transfer job、marketplace/fork 查询、session resolve/
+  default config 合成、execution target RPC）保持延后，详见交付报告。
+
 ## 验证命令
 
 ```bash
@@ -521,33 +624,40 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   `connectorBindings` 不实施 Node 的跨 Dataset 连接归属校验；实验无 status 列，
   仅提供关联/解绑与 detach/delete-runs 生命周期；run-topic 状态迁移比 Node 模型
   更严格（禁止终态原地回 idle/pending）。
-- 不实现 `transferAgentOwnership`（同 workspace 成员 handover / pending transfer
-  request）、`CreateAgentOnly`、`AddPlatformAgent`/`ListPlatformAgents`、
-  `GetBuiltinAgent` 自动建行、知识库/files 挂载、排序 `RankAgents`、设备绑定查询
-  `queryBoundToDevice`、`GetDeleteImpact`、`GetGroupMembershipImpact`、编辑锁。
-- `UpdateAgent` 为粗粒度替换：JSON 字段直接替换而非基线 `updateConfig` 的深度
-  merge；不实现 params 的 undefined 删除语义、legacy chatConfig graph 迁移、
-  AgentBuilder 受保护字段拒绝、inbox 异构模型清理、设备绑定/固定执行目标校验、
-  `updateAgentPinned`、rename 通知/渠道 direct channel。
-- 权限为粗粒度规则而非资源 ACL：除 transfer 的 public 目标行外，未接
-  `resource_permissions` / `agent:update` / `agent:fork` 等 workspace 权限码；
-  未实现 admin 覆盖删除的双重确认、删除他人会话影响拦截、
-  `acknowledgeForeignContent`、team pin 释放与 `pinned` 更新、可见性切换时
-  session group visibility 重挂。
+- 不实现编辑锁（`acquireAgentLock`/`getAgentLock`/`releaseAgentLock`）、知识库/
+  files 挂载（`createAgentFiles`、`toggleKnowledgeBase` 等）、plugin mode
+  （`getPluginAgentModes`/`setPluginMode`）、async transfer job 查询/优先
+  （`getTransferJobStatus`/`prioritizeTransferTopic`）、marketplace/fork 查询
+  （`checkByMarketIdentifier`/`getAgentByMarketIdentifier`/
+  `getAgentByForkedFromIdentifier`）、session reference resolve
+  （`getAgentConfig`/`resolveAgentRoute`）、execution target RPC
+  （`updateAgentExecutionTarget`）。
+- `UpdateAgent` 已实现深度合并、params 删除、受保护字段拒绝、legacy graph 迁移、
+  API binding 清洗与 inbox 清理；仍不实现设备绑定/固定执行目标校验、subagent
+  legacy reasoning effort 迁移、shared-agent model allowlist 锁、rename 通知/
+  渠道 direct channel。
+- 权限已接入 `resource_permissions` + workspace RBAC（新管理路径走 identity
+  evaluator，既有 CRUD 叠加 RBAC 能力上限）；仍不实现 admin 覆盖删除的双重确认、
+  `acknowledgeForeignContent` 拦截、team pin 从 private 发布时的个人列表释放、
+  可见性切换时 session group visibility 重挂与 private connector 绑定守卫。
 - `ListAgents` 返回完整 Agent 行（基线 `queryAgents` 返回精简投影并做 inbox
-  normalization/heteroType/isInbox）；不支持 createdAt range 过滤与 `rankAgents`；
+  normalization/heteroType/isInbox）；不支持 createdAt range 过滤；
   `include_virtual=true` 时当前实现不再按 inbox 单独过滤。
 - Transfer 同步重写迁移行（无异步 history backfill job，也不返回 transferJobId；
   pending job 仅作守卫）。未迁移 expertise/documents/VFS/spaces/connectors/
   knowledge mounts/quota bindings；topic/task document links 直接清理，task
-  checkpoint config 不 remap；不投递 transfer 通知/失效 resource transfer request。
+  checkpoint config 不 remap；同 workspace handover 已支持 pending request +
+  `TransferAgentOwnership`，仍未实现 labels/quota/spaces/knowledge mounts/
+  connectors/expertise/documents 的跨域 rehome 与通知；identity 通用
+  `ApproveTransferRequest` 仍只翻转请求状态，agent 交接由 agent 域
+  `TransferAgentOwnership` 原子完成。
 - Trash/purge 仅覆盖 agent + topics/topicless messages + registry；不清理
   agent documents/uploads/storage objects、connectors/webhooks、agent spaces、
   worktree cleanup、share visitor 等外部副作用；不提供回收站 list/count/restore-by-id
   RPC、project/visibility side filter 或按 `deleted_by_user_id` 的逐项
   restore/purge 守卫（`EmptyAgentTrash` 对 member 做了 deleted-by 过滤）。
 - Duplicate 只复制 agent 配置，不复制会话历史（无 async copy job）；不执行
-  `agent:fork` RBAC 能力检查，仅要求当前 scope 写权限。
+  跨域关联复制（documents/labels/quota/spaces 等）。
 - AgentAccount 不实现 provider 注册表 `provision`（不会拒绝 managed provider /
   自动推断 capabilities）；不实现 managed provider 的 metadata 写保护、wake
   settings zod schema 校验；不实现 email/inbox RPC、provider send/release 调用、

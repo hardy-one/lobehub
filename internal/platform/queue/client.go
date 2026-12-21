@@ -65,6 +65,12 @@ type Config struct {
 	// worker.
 	JobTimeout time.Duration
 
+	// RescueStuckJobsAfter lets River's leader rescuer recover jobs whose
+	// worker crashed while state was running. Zero uses River's default (1
+	// hour, or JobTimeout + 1 hour when that is larger). Must be >=
+	// JobTimeout when both are set.
+	RescueStuckJobsAfter time.Duration
+
 	// SoftStopTimeout is the grace period before Stop cancels in-flight job
 	// contexts, matching River's soft stop semantics. Zero waits
 	// indefinitely for in-flight jobs.
@@ -140,6 +146,7 @@ func New(cfg Config) (*Client, error) {
 		FetchPollInterval:      cfg.FetchPollInterval,
 		Hooks:                  cfg.Hooks,
 		JobTimeout:             cfg.JobTimeout,
+		RescueStuckJobsAfter:   cfg.RescueStuckJobsAfter,
 		LeaderElectionDisabled: cfg.LeaderElectionDisabled,
 		Logger:                 logger,
 		MaxAttempts:            cfg.MaxAttempts,

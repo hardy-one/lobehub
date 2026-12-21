@@ -10,6 +10,8 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		resource_transfer_requests,
+		user_favorites,
 		push_tokens,
 		notification_deliveries,
 		notifications,

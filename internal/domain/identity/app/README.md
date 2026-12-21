@@ -303,3 +303,26 @@ svc := app.NewOAuthServerService(db,
 
 - `oauth_server_service_test.go`（离线）：actor 认证、各类非法输入（BAD_REQUEST）、nil DB/缺 secret 的固定 INTERNAL、全部 store sentinel → app ErrorKind/消息映射与 context 透传。
 - 真实 PG 行为由 `store`/`api` 包真实 PG 测试覆盖（含 workspace 非成员 FORBIDDEN、跨用户/跨 workspace 冲突与撤销）。
+
+## 9. Favorite + ResourceTransferRequest 编排（L3 identity 域 E，LOBE-785）
+
+新增 `favorite_service.go` 与 `transfer_request_service.go`，把 `store.FavoriteStore` / `store.TransferRequestStore` 包装为 `FavoriteService` / `TransferRequestService`（各自 `*Actor` + `With*Clock`），业务规则复用 identity 读侧 `store.LoadPermissionContext` + `identity.EvaluatePermission` 与既有 `requireActiveWorkspaceMembership` / `normalizeDataActor`。
+
+### 9.1 FavoriteService
+
+- `FavoriteActor{UserID, WorkspaceID, PrincipalType}` 来自 `kernel.ActorContext`；`normalizeDataActor` 校验有效非匿名认证主体；personal（workspace 空）允许，workspace 模式要求活跃成员（`FORBIDDEN "workspace membership required"`）。store 固定 caller `user_id` 与 workspace scope，跨用户/跨 sidebar 永不可见。
+- 校验：`type` 必须在 `FAVORITE_TYPES`（agent/dashboard/goal/group/library/page/project/route/task/topic）；`targetId` 非空 ≤2048；`path` 非空 ≤2048 且必须是站内绝对路径（以 `/` 开头，拒绝 `//` / `/\`）；`title` trim 后非空并按 code point 截断到 512（`FAVORITE_TITLE_MAX_LENGTH`，空标题 BAD_REQUEST）；`icon` 可空 ≤2048；`id` 必须 uuid；list `limit` 0/缺省=1000、显式 1..1000，`offset` ≥0。语义错误 `BAD_REQUEST`，store `ErrFavoriteLimitReached` 映射 `BAD_REQUEST "A sidebar holds at most 1000 favorites"`（对齐基线 tRPC BAD_REQUEST）。
+- 方法：`AddFavorite`（幂等 upsert）、`RemoveFavorite`（按 id，幂等返回 deleted）、`RemoveFavoriteByTarget`（幂等）、`ListFavorites`（过滤+分页+total）、`CheckFavorite`、`CountFavorites`。基线 `reorder` / `update` / `sort_order` 重写不在本切片 RPC。
+
+### 9.2 TransferRequestService
+
+- 仅 workspace 模式：personal → `BAD_REQUEST "Resource transfer requests only apply inside a workspace"`；非活跃 workspace 成员 → `FORBIDDEN "workspace membership required"`。请求消息不含 caller id/workspace。
+- 创建 `CreateTransferRequest`：`resource_type` 必须是 schema 五类之一；成员转移当前仅支持 `agent` / `agentGroup`（与基线 `TRANSFERABLE_TO_MEMBER_RESOURCE_TYPES` 一致），其他类型 → `BAD_REQUEST "Member transfer is not supported for <type> yet"`。资源权限通过读侧 loader + `ActionTransfer` 判定：缺失/软删/跨 workspace/非成员/他人 private(owner) 统一 `NOT_FOUND "Resource not found"`（不泄漏存在性/元数据），可见但无 transfer 权限 → `FORBIDDEN "You do not have permission to transfer this resource"`（creator 或 workspace primary owner 且具备 RBAC update 能力才允许，对齐 core 判定）。recipient 必须是活跃 workspace 成员且非 viewer，且不能是 initiator/当前 owner（`BAD_REQUEST`）；`previous_owner_id` 由服务端从资源行读取，绝不信任调用方。store 重复 pending 唯一冲突 → `ALREADY_EXISTS "A transfer request is already pending for this resource"`。
+- 查询 `GetTransferRequest` / `ListTransferRequests`：仅 `initiator_id` 或 `recipient_id` 可见（非 party / 跨 workspace / 他人请求统一 `NOT_FOUND "Transfer request not found"`）；列表支持 `status` / `resource_type` 过滤、`limit` 1..100（缺省 50）、`offset` ≥0、返回 total；只返回请求行字段，不附加资源标题/头像等元数据（避免向 recipient 泄漏私有资源元数据）。
+- `ApproveTransferRequest`：仅 recipient；调用前再次确认资源存在、未软删、属于同一 workspace 且 owner 仍等于 `previous_owner_id`（若为 primary owner 代转，还重新校验 initiator 当前仍具备 transfer 权限）；资源已变化/删除则条件取消该请求并返回 `FAILED_PRECONDITION "The resource changed since this request was created"`；过期 → `FAILED_PRECONDITION "This transfer request expired"`；已解决 → `FAILED_PRECONDITION "This transfer request was already resolved"`；审批事务内重新锁定 recipient 活跃成员身份与角色（removed → BAD_REQUEST `"The recipient is not an active member of this workspace"`，viewer → BAD_REQUEST `"The recipient cannot own resources in this workspace"`）。**批准只把请求状态翻为 `accepted`，不执行资源 ownership/history 重写**（跨知识库/项目复制/权限重写等迁移执行按任务范围留给域内另行处理，见缺口）。
+- `RejectTransferRequest`（仅 recipient → declined）、`CancelTransferRequest`（仅 initiator → cancelled）；越权调用者统一 NotFound 防探测；过期/已解决映射同 Approve。store 的 `InvalidateForResources` 供后续资源删除/迁出钩子调用。
+
+### 9.3 错误映射补充
+
+- `mapFavoriteStoreError` 与 `mapTransferStoreError` 先处理各自 sentinel，再复用 `mapIdentityDataStoreError`：InvalidArgument → BAD_REQUEST（保留 store 校验消息）、NotFound → NOT_FOUND、AlreadyExists → ALREADY_EXISTS、FailedPrecondition → FAILED_PRECONDITION、内部/未知错误固定 `INTERNAL "internal error"`（不泄漏 SQL/cause）。
+- 缺口：无通知/邮件发送、无后台过期清理 worker（lazy expiry）、无审计/事件、未接入 `withScopedPermission`/API key scope；`Approve` 不执行实际资源移交故资源 owner 保持不变；仅 agent/agentGroup 可发起；favorite 未暴露 reorder/update。

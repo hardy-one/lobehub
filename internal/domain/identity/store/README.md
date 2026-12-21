@@ -497,3 +497,26 @@ func GenerateAPIKey(prefix string) (string, error)
 `main_test.go` 临时库 `lobe_native_identity_store_*`（迁移全部 Goose，结束 DROP + 残留检查，不触碰 `lobechat_test_hl`）：
 
 - `oauth_server_store_test.go`：授权码/access token 生命周期与 hash 落库、过期/重放/跨 client/user；refresh 轮换、grace 精确边界、重用撤销、fallback hash；grants/consents upsert/冲突/级联/workspace 与 first-party client scope；interactions/sessions/device 全生命周期（poll 状态、approve/deny/consume/expiry/reuse）、跨用户/client/workspace；nil DB 与参数校验。运行 `go test -p 1 -count=1 ./internal/domain/identity/store`。
+
+## 11. Favorite + ResourceTransferRequest store（L3 identity 域 E，LOBE-785）
+
+新增 `favorite_store.go` 与 `transfer_request_store.go`（手写参数化 SQL，不改 schema / 不改 sqlc 查询；`data_errors.go` 增补 `resource_transfer_requests_pending_resource_unique → ErrTransferRequestAlreadyPending` 映射）。
+
+### 11.1 表 → store 规则
+
+| store | 表 | 关键规则 |
+| --- | --- | --- |
+| `FavoriteStore` | `user_favorites` | 每请求固定 `UserID` + `WorkspaceID`（nil = personal `workspace_id IS NULL`，非空 = 该 workspace）；`Add` 在事务内取 `pg_advisory_xact_lock(hashtext('user-favorites:<uid>:<ws|personal>'))` 后计数量/查同 target，新 target 且数量 ≥ `FavoriteLimit` (1000) 返回 `ErrFavoriteLimitReached`，否则以 `MIN(sort_order)-1` 插入；同 `(user_id, workspace_id, type, target_id)` 通过对应 partial unique index `ON CONFLICT DO UPDATE` 仅刷新 `path/title/icon/updated_at`，保留 `id/sort_order/created_at`（幂等）；`Remove` 校验 uuid 并按 scope 删除返回 `deleted`（不存在/越权 false）；`RemoveByTarget` 按 scope 删除；`List` 支持可选 type 过滤、`limit`（默认 1000，1..1000）、`offset`，按 `sort_order ASC, created_at ASC, id ASC`，返回 total；`Check` 可选返回行；`Count` 支持 type 过滤 |
+| `TransferRequestStore` | `resource_transfer_requests` | 固定 `WorkspaceID`（非空）；`Create` 事务内先把同资源同 workspace 的超时 pending 行标为 `expired`，再插入 7 天 TTL 新行（`previous_owner_id` 默认 initiator）；唯一索引冲突映射 `ErrTransferRequestAlreadyPending`；`GetByID` / `GetByIDForUser`（仅 initiator/recipient）读时 lazy expiry：`pending` 且 `expires_at <= now` 条件更新为 `expired` 并写 `resolved_at`；`ListForUser` 先把调用者可见 scope 内超时 pending 标 expired，再按可选 `status/resource_type` 过滤、`limit`（默认 50，1..100，对齐 `PENDING_TRANSFER_LIST_LIMIT`）、`offset` 分页，按 `created_at DESC, id DESC` 返回 total；`Approve`/`Reject`/`Cancel` 在事务内 `SELECT ... FOR UPDATE` 锁行，校验 party（非 recipient/initiator 返回 `ErrTransferRequestNotFound` 防探测），过期 pending 提交 expired 后返回 `ErrTransferRequestExpired`，已过期返回 `ErrTransferRequestExpired`，非 pending 返回 `ErrTransferRequestNotPending`；`Approve` 额外锁定并要求 recipient 活跃成员且非 `viewer`（`ErrTransferRecipientIneligible` / `ErrTransferRecipientViewer`）；`InvalidateRequest` 条件撤销单条 pending；`InvalidateForResources` 批量撤销指定资源 pending；接收者/发起者账号删除由 FK `ON DELETE SET NULL` 置空，orphan pending（recipient_id NULL）不被 partial unique index 阻塞，也无法被审批 |
+
+- 级联：`user_favorites` 随 `users` / `workspaces` 删除级联；`resource_transfer_requests` 随 `workspaces` 删除级联，`initiator_id/recipient_id/previous_owner_id` 随 `users` 删除置 NULL（审计行保留）。`workspace_id` 为空或 user id 为空、非法 type/status/uuid/limit/offset 返回 `ErrDataInvalidArgument`；nil db 返回 `ErrNilDB`。
+- 资源 ownership/权限校验不在 store（由 app 通过 identity 读侧 `Loader` + `PermissionEvaluator` 完成）；store 只管理请求状态机与 scope 查询。
+
+### 11.2 真实 PG 测试
+
+复用 `main_test.go` 临时库 `lobe_native_identity_store_*`（结束 DROP + 残留检查，不触碰 `lobechat_test_hl`）：
+
+- `favorite_store_test.go`：personal/workspace 同 target 隔离、幂等 upsert（id/sort_order/created_at 保留、updated_at 刷新）、排序/过滤/分页/total、Check/Count、跨用户/跨 scope 删除与幂等、workspace 级联、1000 上限与刷新不增长、非法输入/nil store。
+- `transfer_request_store_test.go`：创建/默认 TTL/options、重复 pending 唯一冲突、party/跨 workspace 隔离、列表排序/过滤/分页、Reject/Cancel/Approve 状态迁移与越权 NotFound、重复迁移 `ErrTransferRequestNotPending`、removed/viewer recipient 审批拒绝、lazy expiry（读/列表/迁移）、过期后同资源重新创建、orphan recipient 不阻塞替换且不可审批、InvalidateRequest/InvalidateForResources、workspace 级联与 FK SET NULL。
+
+运行：`go test -p 1 -count=1 ./internal/domain/identity/store`。

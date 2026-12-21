@@ -1,0 +1,266 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// FavoriteService manages public.user_favorites rows. Favorites are personal
+// in every scope: inside a workspace workspace_id only identifies which
+// sidebar the row belongs to and every query still pins user_id.
+//
+// Every RPC derives its actor, user id and workspace id exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
+service FavoriteService {
+  // Adds a favorite or refreshes its path/title/icon snapshot in place when
+  // the same target is already favorited in the caller's sidebar (idempotent
+  // upsert, preserving sort_order). Exceeding FAVORITE_LIMIT (1000) is an
+  // InvalidArgument error.
+  rpc AddFavorite(AddFavoriteRequest) returns (AddFavoriteResponse);
+
+  // Removes one favorite by row id in the caller's personal/workspace sidebar.
+  // Removing a missing or out-of-scope id is an idempotent no-op (deleted=false).
+  rpc RemoveFavorite(RemoveFavoriteRequest) returns (RemoveFavoriteResponse);
+
+  // Removes the caller's favorite for one (type, target_id) pair. Missing is
+  // an idempotent no-op (deleted=false).
+  rpc RemoveFavoriteByTarget(RemoveFavoriteByTargetRequest) returns (RemoveFavoriteByTargetResponse);
+
+  // Lists favorites in the caller's sidebar ordered by sort_order ASC,
+  // created_at ASC, id ASC, optionally filtered by type and paginated.
+  rpc ListFavorites(ListFavoritesRequest) returns (ListFavoritesResponse);
+
+  // Checks whether the caller's sidebar contains one (type, target_id) pair
+  // and returns the matching row when present.
+  rpc CheckFavorite(CheckFavoriteRequest) returns (CheckFavoriteResponse);
+
+  // Counts favorites in the caller's sidebar, optionally filtered by type.
+  rpc CountFavorites(CountFavoritesRequest) returns (CountFavoritesResponse);
+}
+
+// FavoriteType mirrors FAVORITE_TYPES in packages/types/src/favorite.ts.
+enum FavoriteType {
+  FAVORITE_TYPE_UNSPECIFIED = 0;
+  FAVORITE_TYPE_AGENT = 1;
+  FAVORITE_TYPE_DASHBOARD = 2;
+  FAVORITE_TYPE_GOAL = 3;
+  FAVORITE_TYPE_GROUP = 4;
+  FAVORITE_TYPE_LIBRARY = 5;
+  FAVORITE_TYPE_PAGE = 6;
+  FAVORITE_TYPE_PROJECT = 7;
+  FAVORITE_TYPE_ROUTE = 8;
+  FAVORITE_TYPE_TASK = 9;
+  FAVORITE_TYPE_TOPIC = 10;
+}
+
+// Favorite mirrors one public.user_favorites row.
+message Favorite {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  FavoriteType type = 4;
+  string target_id = 5;
+  string path = 6;
+  string title = 7;
+  optional string icon = 8;
+  int32 sort_order = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message AddFavoriteRequest {
+  FavoriteType type = 1;
+  string target_id = 2;
+  string path = 3;
+  string title = 4;
+  optional string icon = 5;
+}
+
+message AddFavoriteResponse {
+  Favorite favorite = 1;
+}
+
+message RemoveFavoriteRequest {
+  string id = 1;
+}
+
+message RemoveFavoriteResponse {
+  bool deleted = 1;
+}
+
+message RemoveFavoriteByTargetRequest {
+  FavoriteType type = 1;
+  string target_id = 2;
+}
+
+message RemoveFavoriteByTargetResponse {
+  bool deleted = 1;
+}
+
+message ListFavoritesRequest {
+  optional FavoriteType type = 1;
+  // limit defaults to FAVORITE_LIMIT (1000); valid range 1..1000.
+  optional int32 limit = 2;
+  // offset defaults to 0 and must not be negative.
+  optional int32 offset = 3;
+}
+
+message ListFavoritesResponse {
+  repeated Favorite items = 1;
+  int64 total_count = 2;
+}
+
+message CheckFavoriteRequest {
+  FavoriteType type = 1;
+  string target_id = 2;
+}
+
+message CheckFavoriteResponse {
+  bool exists = 1;
+  optional Favorite favorite = 2;
+}
+
+message CountFavoritesRequest {
+  optional FavoriteType type = 1;
+}
+
+message CountFavoritesResponse {
+  int64 count = 1;
+}
+
+// ResourceTransferRequestService manages public.resource_transfer_requests
+// rows: member-to-member ownership handover requests scoped to one workspace.
+//
+// Requests only exist inside a workspace. Every RPC derives its actor,
+// user id and workspace id exclusively from the verified kernel.ActorContext.
+// The lifecycle is pending -> accepted | declined | cancelled | expired;
+// expiry is lazy (stamped by the first read/transition past expires_at).
+// Approving the request does not rewrite the underlying resource's ownership
+// column; that cross-domain migration is outside this service.
+service ResourceTransferRequestService {
+  // Creates one pending transfer request (7-day TTL) after verifying the
+  // resource exists in the caller's workspace, the caller holds transfer
+  // authority, and the recipient is a different active non-viewer member.
+  // A second live request for the same resource is AlreadyExists.
+  rpc CreateTransferRequest(CreateTransferRequestRequest) returns (CreateTransferRequestResponse);
+
+  // Returns one request visible to the caller (initiator or recipient),
+  // applying lazy expiry. Other callers get NotFound.
+  rpc GetTransferRequest(GetTransferRequestRequest) returns (GetTransferRequestResponse);
+
+  // Lists requests in the caller's workspace where the caller is initiator
+  // or recipient, newest first, filtered by status/resource_type and paginated.
+  rpc ListTransferRequests(ListTransferRequestsRequest) returns (ListTransferRequestsResponse);
+
+  // Recipient approves a live request (pending -> accepted). Re-validates
+  // recipient membership and that the resource still belongs to the recorded
+  // previous owner inside the workspace.
+  rpc ApproveTransferRequest(ApproveTransferRequestRequest) returns (ApproveTransferRequestResponse);
+
+  // Recipient declines a live request (pending -> declined).
+  rpc RejectTransferRequest(RejectTransferRequestRequest) returns (RejectTransferRequestResponse);
+
+  // Initiator withdraws a live request (pending -> cancelled).
+  rpc CancelTransferRequest(CancelTransferRequestRequest) returns (CancelTransferRequestResponse);
+}
+
+// TransferResourceType mirrors TRANSFER_RESOURCE_TYPES in
+// packages/types/src/resourceTransfer.ts. Only AGENT and AGENT_GROUP are
+// currently wired for member transfer, matching the baseline service.
+enum TransferResourceType {
+  TRANSFER_RESOURCE_TYPE_UNSPECIFIED = 0;
+  TRANSFER_RESOURCE_TYPE_AGENT = 1;
+  TRANSFER_RESOURCE_TYPE_AGENT_GROUP = 2;
+  TRANSFER_RESOURCE_TYPE_DOCUMENT = 3;
+  TRANSFER_RESOURCE_TYPE_FILE = 4;
+  TRANSFER_RESOURCE_TYPE_KNOWLEDGE_BASE = 5;
+}
+
+// TransferRequestStatus mirrors RESOURCE_TRANSFER_REQUEST_STATUSES.
+enum TransferRequestStatus {
+  TRANSFER_REQUEST_STATUS_UNSPECIFIED = 0;
+  TRANSFER_REQUEST_STATUS_PENDING = 1;
+  TRANSFER_REQUEST_STATUS_ACCEPTED = 2;
+  TRANSFER_REQUEST_STATUS_DECLINED = 3;
+  TRANSFER_REQUEST_STATUS_CANCELLED = 4;
+  TRANSFER_REQUEST_STATUS_EXPIRED = 5;
+}
+
+// ResourceTransferRequest mirrors one public.resource_transfer_requests row.
+message ResourceTransferRequest {
+  string id = 1;
+  TransferResourceType resource_type = 2;
+  string resource_id = 3;
+  string workspace_id = 4;
+  optional string initiator_id = 5;
+  optional string recipient_id = 6;
+  optional string previous_owner_id = 7;
+  TransferRequestStatus status = 8;
+  optional google.protobuf.Struct options = 9;
+  google.protobuf.Timestamp expires_at = 10;
+  optional google.protobuf.Timestamp resolved_at = 11;
+  google.protobuf.Timestamp accessed_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message CreateTransferRequestRequest {
+  TransferResourceType resource_type = 1;
+  string resource_id = 2;
+  string recipient_id = 3;
+  optional google.protobuf.Struct options = 4;
+}
+
+message CreateTransferRequestResponse {
+  ResourceTransferRequest request = 1;
+}
+
+message GetTransferRequestRequest {
+  string id = 1;
+}
+
+message GetTransferRequestResponse {
+  ResourceTransferRequest request = 1;
+}
+
+message ListTransferRequestsRequest {
+  optional TransferRequestStatus status = 1;
+  optional TransferResourceType resource_type = 2;
+  // limit defaults to 50; valid range 1..100.
+  optional int32 limit = 3;
+  // offset defaults to 0 and must not be negative.
+  optional int32 offset = 4;
+}
+
+message ListTransferRequestsResponse {
+  repeated ResourceTransferRequest items = 1;
+  int64 total_count = 2;
+}
+
+message ApproveTransferRequestRequest {
+  string id = 1;
+}
+
+message ApproveTransferRequestResponse {
+  ResourceTransferRequest request = 1;
+}
+
+message RejectTransferRequestRequest {
+  string id = 1;
+}
+
+message RejectTransferRequestResponse {
+  ResourceTransferRequest request = 1;
+}
+
+message CancelTransferRequestRequest {
+  string id = 1;
+}
+
+message CancelTransferRequestResponse {
+  ResourceTransferRequest request = 1;
+}

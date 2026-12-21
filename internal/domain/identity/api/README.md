@@ -523,3 +523,47 @@ make gen-check
 - `oauth_server_test_support_test.go`：测试服务/客户端与 PG fixture helpers。
 
 真实 PG17 临时库前缀 `lobe_native_identity_api_*`，结束 DROP + 残留检查，不触碰 `lobechat_test_hl`。
+
+## 13. Favorite + ResourceTransferRequest ConnectRPC（L3 identity 域 E，LOBE-785）
+
+新增独立 `proto/lobehub/v1/identity/identity_resources.proto`（不改既有 Auth/ApiKey/OIDC/notification/permission proto 与服务），定义：
+
+- `FavoriteService`（6 unary RPC）：`AddFavorite` / `RemoveFavorite` / `RemoveFavoriteByTarget` / `ListFavorites` / `CheckFavorite` / `CountFavorites`。
+- `ResourceTransferRequestService`（6 unary RPC）：`CreateTransferRequest` / `GetTransferRequest` / `ListTransferRequests` / `ApproveTransferRequest` / `RejectTransferRequest` / `CancelTransferRequest`。
+
+生成物（`make gen`）：`gen/go/lobehub/v1/identity/{identity_resources.pb.go,identity_resources_grpc.pb.go,identityv1connect/identity_resources.connect.go}`、`gen/ts/lobehub/v1/identity/{identity_resources_pb.ts,identity_resources_connect.ts}`、`gen/rust/lobehub/v1/identity/lobehub.v1.identity{.rs,.tonic.rs}`。
+
+### 13.1 文件与映射
+
+| 文件 | 职责 |
+| --- | --- |
+| `favorite_handler.go` | `FavoriteHandler`：`NewFavoriteHandler(db, opts...)` / `NewFavoriteHandlerWithService(svc)`、`Handler`/`Mount`、6 RPC 协议校验与调用 |
+| `transfer_request_handler.go` | `TransferRequestHandler`：`NewTransferRequestHandler(WithService)`、`Handler`/`Mount`、6 RPC 协议校验与调用 |
+| `identity_resources_mapping.go` | `FavoriteActor`/`TransferActor` 从 kernel actor 映射；`FavoriteType`、`TransferResourceType`、`TransferRequestStatus` 枚举双向映射；store record → proto（Timestamp/optional/Struct） |
+
+枚举与字段对齐基线：
+
+- `FavoriteType` 对应 `FAVORITE_TYPES` 10 种（`AGENT`→`agent` 等）；`Favorite` 映射 `user_favorites` 全列（`workspace_id`/`icon` 用 proto3 `optional` 保留 SQL NULL，`sort_order` 为 int32，时间戳为 `Timestamp`）。
+- `TransferResourceType` 对应 `TRANSFER_RESOURCE_TYPES` 5 种（`AGENT`→`agent`、`AGENT_GROUP`→`agentGroup`、`KNOWLEDGE_BASE`→`knowledgeBase` 等）；`TransferRequestStatus` 对应 pending/accepted/declined/cancelled/expired；`ResourceTransferRequest` 映射 `resource_transfer_requests` 全列（`initiator_id`/`recipient_id`/`previous_owner_id`/`resolved_at`/`options` 用 optional/Struct 表达 null）。
+- 列表响应 `items` + `total_count`；Favorite list `limit` 默认 1000（1..1000）、offset ≥0；Transfer list `limit` 默认 50（1..100），支持 status/resource_type 过滤。
+
+### 13.2 Actor、错误码与安全边界
+
+- 全部 12 RPC 先 `resolveDataActor(ctx)`：无 `kernel.ActorContext` / 匿名 / 空 user / 非法 principal → `Unauthenticated "authentication required"`；请求体与 `X-User-Id`/`X-Workspace-Id` 等头不参与身份或作用域。
+- 映射复用 `mapAppError`：`BAD_REQUEST → InvalidArgument`（Favorite 上限为 `"A sidebar holds at most 1000 favorites"`；Transfer personal/类型不支持/recipient 校验等），`NOT_FOUND → NotFound`（Favorite 删除/检查为空按幂等 false；Transfer 非 party/跨 workspace/私有或删除资源/缺失请求统一安全 NotFound），`FORBIDDEN → PermissionDenied`，`ALREADY_EXISTS → AlreadyExists`（重复 pending 请求），`FAILED_PRECONDITION → FailedPrecondition`（过期/已解决/资源变化），`UNAUTHENTICATED → Unauthenticated`，nil service / nil DB / store/SQL 未知故障 → 固定 `Internal "internal error"`（不包含 SQL、cause 或资源元数据）。
+- 奖励/响应不含调用者越权数据：Favorite 永远按 caller user + workspace 过滤；Transfer Get/List 仅返回 party 请求行，不附加资源标题等摘要；私有/软删/跨 workspace 资源创建请求按 NotFound 隐藏；审批仅 recipient 且事务内复核成员状态与资源归属。
+
+### 13.3 真实 PG 与离线测试
+
+- `favorite_handler_pg_test.go`（真实 PG17）：Add 截断 title/刷新幂等保留 id/sort_order/created_at、第二项 sort_order=-1、List 排序/过滤/分页/total、Check 存在/缺失、Count 全量/过滤、跨用户隔离、workspace 与 personal sidebar 隔离、Remove/RemoveByTarget 幂等与越权、workspace 存活；非成员 PermissionDenied、11 类参数校验 InvalidArgument、1000 上限刷新仍成功与基线错误消息。
+- `transfer_request_handler_pg_test.go`（真实 PG17）：personal/非成员拒绝；owner/member creator/group 创建成功与默认 TTL/options/previous_owner；重复 pending AlreadyExists；member 转移他人资源 PermissionDenied；private/deleted/跨 workspace/缺失 NotFound（含 primary owner 不可见他人 private）；recipient 为 initiator/inactive/viewer 校验；List/Get party 隔离、过滤/分页/total；Reject/Cancel/Approve 状态迁移、越权 NotFound、终态 FailedPrecondition、Approve 后资源 owner 不变（迁移执行不在范围）；过期 lazy stamp、过期后替换、资源 owner 变化失效取消（stale）、recipient 降级 viewer/移除拒绝。
+- `identity_resources_handler_auth_test.go`（离线）：12 RPC 无 actor / 匿名 → Unauthenticated；nil service / nil DB → 固定 Internal。
+- `identity_resources_test_support_test.go`：`startFavoriteClient` / `startTransferRequestClient`。
+
+真实 PG 复用 `main_test.go` 临时库前缀 `lobe_native_identity_api_*`，结束 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`；运行 `go test -p 1 -count=1 ./internal/domain/identity/...`。
+
+### 13.4 缺口与边界
+
+- 两个 handler 仅提供 `Handler`/`Mount`/构造器，未接入 `internal/edge/server` 默认路由或 `cmd/lobe-core`（未改 LOBE-780 装配）；未修改既有 Auth/ApiKey/OIDC RPC。
+- `ApproveTransferRequest` 只完成状态迁移与前置权限复核，不执行跨域资源所有权重写/历史迁移/复制/权限重写；通知/邮件发送、后台过期清理 worker、审计集成/audit log、限流/tracing、API key scope 守卫未实现。
+- 成员转移仅支持 agent / agentGroup（与基线一致），document/file/knowledgeBase 枚举保留但创建返回 InvalidArgument；Get 不提供调用方查询任意 request 的管理员视图；Favorite 未提供 reorder/update RPC（schema sort_order 由 Add 插入顺序维护）。

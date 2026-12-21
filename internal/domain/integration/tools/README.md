@@ -538,6 +538,71 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 - `group-management.vote` 按基线保持显式未实现；其余基线注释掉的动作不注册。
 - 未对 gateway/外部 Runner/真实网络做任何调用。
 
+## 第三批真实适配器与组合根（LOBE-809）
+
+第三批 9 个内容/交互/验证工具已从 fake ports 推进到真实领域/PG 适配器，并在
+`internal/domain/integration/tools/wiring` 组合根接线；保留 805 的首批六工具与
+`NewRegistry` / `NewBuiltinTools` 六工具行为。
+
+| Port | 真实适配器 | 复用的领域能力 / 存储 |
+| --- | --- | --- |
+| `NotebookPort` | `knowledge/wiring.NewNotebookAdapter` | knowledge 文档写流 `CreateDocumentFromInput` / `UpdateDocumentFromInput` / `DeleteDocumentFromInput`、`DocumentStore`、`KnowledgeBaseAccess` 受限内容守卫、`topic_documents` / `task_documents` 作用域关联 |
+| `PageAgentPort` | `knowledge/wiring.NewPageAgentAdapter` | `DocumentStore` + `MarkdownSnapshotBuilder`（H1 提标题、内容/editorData/字数更新、受限知识库守卫） |
+| `BriefPort` | `workspace/wiring.NewBriefAdapter` | `TaskStore`（FindByID / Update 暂停任务 / 成员/编辑权限）、`briefs` 持久化（`brf_` ID、actions、decision metadata） |
+| `VerifyPort` | `agent/wiring.NewVerifyAdapter` | `agent_operations`（父 operation 解析）、`verify_runs` / `verify_check_results`，toulmin 写入、必填项 rollup 到 `verify_runs.status` 与 `agent_operations.verify_status` |
+| `AcceptanceEvidencePort` | `agent/wiring.NewAcceptanceEvidenceAdapter` | `verify_runs.plan` 条件、`verify_check_results` upsert、`verify_evidence` 写入、`documents`/`files` 作用域可见性校验、`metadata.dispute`（missed_evidence） |
+| `SelfIterationPort` | `agent/wiring.NewSelfIterationAdapter` | `agents` 可用性、`signals` 事件入队（`source=agent-signal`、`type=agent.self_feedback_intent.declared`）、每 operation/topic scope 3 次限额与 `(source, external_id)` 幂等 |
+| `ActivatorPort` | `agent/wiring.NewActivatorAdapter` | 组合根注入的 builtin tool manifests、`agent_operations.metadata.activatedToolIds` 持久化 |
+| `CredsPort` | `agent/wiring.NewCredsAdapter` | `devices` 作用域校验 + `agent_operations.metadata.managedCredentialApprovals` 非明文审批引用；其余动作 fail closed unavailable |
+| `UserInteractionPort` | `agent/wiring.NewUserInteractionAdapter` | `agent_operations.metadata.userInteractions` 按 operation 作用域持久化 pending/submitted/skipped/cancelled 生命周期 |
+
+组合根新增构造函数（均 `db == nil` fail closed）：
+
+- `NewContentInteractionDependencies(db, opts...)`：构造 9 个真实适配器并校验工具装配。
+- `NewContentInteractionTools(db, opts...)` / `NewContentInteractionRegistry(db, opts...)`：九工具集合。
+- `NewCombinedRegistry(db, opts...)`：首批六工具 + 第三批九工具（15 个）。
+- `NewBuiltinDependencies(db, opts...)` 现在同时填充 `ContentInteraction`；既有
+  `NewBuiltinTools` / `NewRegistry` 仍只注册首批六工具（保持 805 行为）。
+- 可选 `WithClock(now)` 统一注入各适配器时钟。
+
+### 敏感能力边界与延后项
+
+- **creds**：`authorizeDeviceCredential` 在校验 operation/device/workspace 作用域后仅写入非明文
+  `{credentialId, deviceId, key, workspaceId}` 审批引用，不写任何凭据值；工具 Registry
+  继续强制 `required` 审批门。`checkDeviceCredential`（需外部 Market 凭据目录）、
+  `connectComposioService`、`initiateOAuthConnect`（需 Market OAuth）、
+  `injectCredsToSandbox`（需外部 sandbox/Market）与 `requestCredsInput`/`ListCredKeys`
+  均 fail closed 返回 `unavailable`，不伪装实现，不返回/落库明文。
+- **user-interaction**：`askUserQuestion` 保持 `always` 审批门，用户生命周期在 operation scope 内
+  持久化，跨 operation/workspace 的 requestId 返回 `not_found`；真实前端 RPC/推送/恢复
+  通道延后。
+- **verify / acceptance-evidence**：按 operation（父/子 operation 与 repair own-run 规则）作用域
+  解析 verify run，校验 check item、文档/文件可见性；`listCriteria` 无 plan 时由工具返回
+  `failed_precondition`；`disputeCriterion` 的 `missed_evidence` 写入非判定性引用，
+  `invalid_criterion` 需三模型仲裁面板（LLM/AgentRuntime）故 fail closed
+  `failed_precondition` 且不写入伪造裁决；最终报告生成/repair 驱动任务延后。
+- **activator**：审批门保持 `required/activateToolsAudit`；manifest 来自已装配 builtin 工具；
+  `MarkActivated` 仅持久化已激活 tool id。skill fallback（`ActivateSkill`）与 Agent Signal tool outcome
+  上报延后（探测失败按 not found 处理）；`ExplainNotFound` 的设备锁定解释延后。
+- **self-iteration**：仅向 `signals` 记录建议性事件，不修改 memory/skill；校验 agent 在
+  scope 内可用、workspace 成员身份与每 scope 3 次限额；下游 Agent Signal 工作流/LLM 评审延后。
+- **notebook / page-agent**：复用 knowledge 文档写流和权限守卫；`page-agent` 的协同编辑器
+  headless lock / room commit 语义以文档行 + Lexical snapshot 近似，实时协同会话与
+  `onDocumentsMutated` 客户端回调延后；`notebook` 仍保留 deprecated 语义与 topic/task 关联。
+- **brief**：`requestCheckpoint` 保持 `required/brief_checkpoint` 审批门并在有 task 时暂停任务；
+  任务卡恢复/pause 工作流与其他前端渲染延后。
+- 未改既有工具 manifest/动作语义（除向后兼容修复）；不新增 ConnectRPC/proto；不接 gateway、
+  外部网络、AgentRuntime/Workflow 或 `cmd/lobe-core` 装配；无数据库迁移。
+
+### LOBE-809 真实 PG 测试覆盖
+
+`internal/domain/integration/tools/wiring/content_pg_test.go` 与
+`verify_acceptance_pg_test.go` 使用 `lobe_native_integration_tools_wiring_*` 临时库，覆盖：
+9 工具真实适配器的成功路径与失败路径、NotFound/权限/作用域隔离、参数校验与错误分类、
+Registry 权限/审批门（brief checkpoint、activator、creds authorize/requestCredsInput、
+user-interaction ask）、凭据脱敏与无明文落库、verify rollup、acceptance evidence/document/file
+校验与 dispute 边界；组合根 fail-closed、九工具与十五工具注册。
+
 ## 验证
 
 ```bash

@@ -1,0 +1,708 @@
+{
+  "name": "human approval parks after safe tools finish and resumes the approved call",
+  "initialState": {
+    "operationId": "op_approval",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "run safe and risky tools"
+      }
+    ],
+    "usage": {},
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:05Z",
+        "llm": {
+          "assistantMessageId": "assistant_1",
+          "content": "running tools",
+          "toolCalls": [
+            {
+              "id": "c1",
+              "identifier": "tool",
+              "apiName": "safe"
+            },
+            {
+              "id": "c2",
+              "identifier": "tool",
+              "apiName": "risky"
+            }
+          ],
+          "approvalTools": [
+            {
+              "id": "c2",
+              "identifier": "tool",
+              "apiName": "risky"
+            }
+          ],
+          "existingToolMessageIds": {
+            "c2": "pending_c2"
+          },
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_approval",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_async_tool",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run safe and risky tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "running tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          },
+          "pendingTools": [
+            {
+              "id": "c1",
+              "identifier": "tool",
+              "apiName": "safe"
+            }
+          ],
+          "deferredHumanApproval": {
+            "type": "request_human_approve",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "pendingToolsCalling": [
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ],
+              "existingToolMessageIds": {
+                "c2": "pending_c2"
+              },
+              "reason": "human_intervention_required",
+              "skipCreateToolMessage": true
+            }
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "call_tools_batch",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "toolsCalling": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                }
+              ],
+              "existingToolMessageIds": {
+                "c2": "pending_c2"
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_approval",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_approval",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "assistantMessageId": "assistant_1",
+            "content": "running tools",
+            "toolCallIds": [
+              "c1",
+              "c2"
+            ],
+            "usage": {
+              "llmCalls": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "tools_batch_result",
+        "now": "2026-01-02T03:04:06Z",
+        "tools": {
+          "parentMessageId": "assistant_1",
+          "results": [
+            {
+              "toolCallId": "c1",
+              "content": "safe result",
+              "success": true,
+              "usage": {}
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_approval",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_human",
+          "stepCount": 3,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run safe and risky tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "running tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ]
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "safe result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "toolCalls": 1
+          },
+          "pendingApproval": {
+            "batchId": "batch:op_approval:3",
+            "parentMessageId": "assistant_1",
+            "tools": [
+              {
+                "id": "c2",
+                "identifier": "tool",
+                "apiName": "risky"
+              }
+            ],
+            "existingToolMessageIds": {
+              "c2": "pending_c2"
+            },
+            "reason": "human_intervention_required",
+            "skipCreateToolMessage": true,
+            "stepIndex": 3
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:06Z"
+        },
+        "instructions": [
+          {
+            "type": "request_human_approve",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "pendingToolsCalling": [
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ],
+              "existingToolMessageIds": {
+                "c2": "pending_c2"
+              },
+              "reason": "human_intervention_required",
+              "skipCreateToolMessage": true
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_approval",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "kind": "tools_batch_result"
+          },
+          {
+            "type": "tool_results",
+            "operationId": "op_approval",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "parentMessageId": "assistant_1",
+            "results": [
+              {
+                "toolCallId": "c1",
+                "content": "safe result",
+                "success": true,
+                "usage": {}
+              }
+            ]
+          },
+          {
+            "type": "human_approve_required",
+            "operationId": "op_approval",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "request": {
+              "parentMessageId": "assistant_1",
+              "pendingToolsCalling": [
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ],
+              "existingToolMessageIds": {
+                "c2": "pending_c2"
+              },
+              "reason": "human_intervention_required",
+              "skipCreateToolMessage": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "human_approve_result",
+        "now": "2026-01-02T03:04:10Z",
+        "humanApprove": {
+          "decisions": [
+            {
+              "toolCallId": "c2",
+              "action": "approve",
+              "argumentsOverride": "{\"confirmed\":true}"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_approval",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_async_tool",
+          "stepCount": 4,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run safe and risky tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "running tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ]
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "safe result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "toolCalls": 1
+          },
+          "pendingTools": [
+            {
+              "id": "c2",
+              "identifier": "tool",
+              "apiName": "risky",
+              "arguments": "{\"confirmed\":true}"
+            }
+          ],
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:10Z"
+        },
+        "instructions": [
+          {
+            "type": "call_tools_batch",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "toolsCalling": [
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky",
+                  "arguments": "{\"confirmed\":true}"
+                }
+              ],
+              "existingToolMessageIds": {
+                "c2": "pending_c2"
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_approval",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:10Z",
+            "kind": "human_approve_result"
+          },
+          {
+            "type": "human_approve_resolved",
+            "operationId": "op_approval",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:10Z",
+            "decisions": [
+              {
+                "toolCallId": "c2",
+                "action": "approve",
+                "argumentsOverride": "{\"confirmed\":true}"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "tools_batch_result",
+        "now": "2026-01-02T03:04:11Z",
+        "tools": {
+          "parentMessageId": "assistant_1",
+          "results": [
+            {
+              "toolCallId": "c2",
+              "content": "risky result",
+              "success": true,
+              "usage": {}
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_approval",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 5,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run safe and risky tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "running tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ]
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "safe result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "tool:assistant_1:c2",
+              "role": "tool",
+              "content": "risky result",
+              "toolCallId": "c2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "toolCalls": 2
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:11Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "assistant_1",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "run safe and risky tools"
+                },
+                {
+                  "id": "assistant_1",
+                  "role": "assistant",
+                  "content": "running tools",
+                  "toolCalls": [
+                    {
+                      "id": "c1",
+                      "identifier": "tool",
+                      "apiName": "safe"
+                    },
+                    {
+                      "id": "c2",
+                      "identifier": "tool",
+                      "apiName": "risky"
+                    }
+                  ]
+                },
+                {
+                  "id": "tool:assistant_1:c1",
+                  "role": "tool",
+                  "content": "safe result",
+                  "toolCallId": "c1",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "success": true
+                  }
+                },
+                {
+                  "id": "tool:assistant_1:c2",
+                  "role": "tool",
+                  "content": "risky result",
+                  "toolCallId": "c2",
+                  "parentId": "assistant_1",
+                  "metadata": {
+                    "success": true
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_approval",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:11Z",
+            "kind": "tools_batch_result"
+          },
+          {
+            "type": "tool_results",
+            "operationId": "op_approval",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:11Z",
+            "parentMessageId": "assistant_1",
+            "results": [
+              {
+                "toolCallId": "c2",
+                "content": "risky result",
+                "success": true,
+                "usage": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:12Z",
+        "llm": {
+          "assistantMessageId": "assistant_2",
+          "content": "all tools finished",
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_approval",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "done",
+          "stepCount": 5,
+          "llmCalls": 2,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run safe and risky tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "running tools",
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "safe"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "risky"
+                }
+              ]
+            },
+            {
+              "id": "tool:assistant_1:c1",
+              "role": "tool",
+              "content": "safe result",
+              "toolCallId": "c1",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "tool:assistant_1:c2",
+              "role": "tool",
+              "content": "risky result",
+              "toolCallId": "c2",
+              "parentId": "assistant_1",
+              "metadata": {
+                "success": true
+              }
+            },
+            {
+              "id": "assistant_2",
+              "role": "assistant",
+              "content": "all tools finished"
+            }
+          ],
+          "usage": {
+            "llmCalls": 2,
+            "toolCalls": 2
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:12Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "completed",
+              "reasonDetail": "LLM response completed without tool calls"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_approval",
+            "stepIndex": 6,
+            "at": "2026-01-02T03:04:12Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_approval",
+            "stepIndex": 6,
+            "at": "2026-01-02T03:04:12Z",
+            "assistantMessageId": "assistant_2",
+            "content": "all tools finished",
+            "usage": {
+              "llmCalls": 1
+            }
+          },
+          {
+            "type": "done",
+            "operationId": "op_approval",
+            "stepIndex": 6,
+            "at": "2026-01-02T03:04:12Z",
+            "reason": "completed",
+            "reasonDetail": "LLM response completed without tool calls"
+          }
+        ]
+      }
+    }
+  ]
+}

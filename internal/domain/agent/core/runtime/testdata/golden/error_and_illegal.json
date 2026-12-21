@@ -1,0 +1,237 @@
+{
+  "name": "runtime error transitions to error and subsequent observations are rejected without mutation",
+  "initialState": {
+    "operationId": "op_error",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 2,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "hello"
+      },
+      {
+        "id": "assistant_1",
+        "role": "assistant",
+        "content": "working"
+      }
+    ],
+    "usage": {},
+    "pendingTools": [
+      {
+        "id": "c1",
+        "identifier": "tool",
+        "apiName": "run"
+      }
+    ],
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "error",
+        "now": "2026-01-02T03:04:05Z",
+        "error": {
+          "code": "upstream_timeout",
+          "message": "model timed out",
+          "retryable": true,
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 40,
+            "costMicroUsd": 8
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_error",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "error",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "working"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 40,
+            "costMicroUsd": 8
+          },
+          "error": {
+            "code": "upstream_timeout",
+            "message": "model timed out",
+            "retryable": true,
+            "usage": {
+              "llmCalls": 1,
+              "promptTokens": 40,
+              "costMicroUsd": 8
+            }
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "error_recovery",
+              "reasonDetail": "model timed out"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "error",
+            "operationId": "op_error",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "code": "upstream_timeout",
+            "message": "model timed out",
+            "retryable": true
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "user_input",
+        "now": "2026-01-02T03:04:06Z",
+        "userMessage": {
+          "id": "user_2",
+          "role": "user",
+          "content": "try again"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_error",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "error",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "working"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 40,
+            "costMicroUsd": 8
+          },
+          "error": {
+            "code": "upstream_timeout",
+            "message": "model timed out",
+            "retryable": true,
+            "usage": {
+              "llmCalls": 1,
+              "promptTokens": 40,
+              "costMicroUsd": 8
+            }
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [],
+        "events": [
+          {
+            "type": "error",
+            "operationId": "op_error",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:06Z",
+            "code": "invalid_state_transition",
+            "message": "cannot apply step \"user_input\" while status is \"error\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "cancel",
+        "now": "2026-01-02T03:04:07Z",
+        "cancel": {
+          "reason": "late cancel"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_error",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "error",
+          "stepCount": 2,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "working"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1,
+            "promptTokens": 40,
+            "costMicroUsd": 8
+          },
+          "error": {
+            "code": "upstream_timeout",
+            "message": "model timed out",
+            "retryable": true,
+            "usage": {
+              "llmCalls": 1,
+              "promptTokens": 40,
+              "costMicroUsd": 8
+            }
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [],
+        "events": [
+          {
+            "type": "error",
+            "operationId": "op_error",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:07Z",
+            "code": "invalid_state_transition",
+            "message": "cannot apply step \"cancel\" while status is \"error\""
+          }
+        ]
+      }
+    }
+  ]
+}

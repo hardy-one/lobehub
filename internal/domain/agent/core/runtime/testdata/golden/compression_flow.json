@@ -1,0 +1,452 @@
+{
+  "name": "context compression emits compress_context, applies the summary, and restores the budget on later calls",
+  "initialState": {
+    "operationId": "op_compression",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "large context"
+      }
+    ],
+    "usage": {},
+    "compressionConfig": {
+      "keepRecentTokens": 100,
+      "maxWindowTokens": 1000,
+      "thresholdRatio": 0.5
+    },
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "compression_required",
+        "now": "2026-01-02T03:04:05Z",
+        "compressionRequired": {
+          "currentTokenCount": 600,
+          "threshold": 500,
+          "existingSummary": "old summary",
+          "keepRecentTokens": 100,
+          "cheapModelOnly": true
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_compression",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 2,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "large context"
+            }
+          ],
+          "usage": {},
+          "compression": {
+            "pending": true,
+            "currentTokenCount": 600,
+            "threshold": 500,
+            "keepRecentTokens": 100
+          },
+          "compressionConfig": {
+            "keepRecentTokens": 100,
+            "maxWindowTokens": 1000,
+            "thresholdRatio": 0.5
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "compress_context",
+            "payload": {
+              "currentTokenCount": 600,
+              "threshold": 500,
+              "existingSummary": "old summary",
+              "keepRecentTokens": 100,
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "large context"
+                }
+              ],
+              "cheapModelOnly": true
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_compression",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "kind": "compression_required"
+          },
+          {
+            "type": "compression_required",
+            "operationId": "op_compression",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "currentTokenCount": 600,
+            "threshold": 500,
+            "existingSummary": true
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "compression_result",
+        "now": "2026-01-02T03:04:06Z",
+        "compressionResult": {
+          "messages": [
+            {
+              "id": "summary_1",
+              "role": "compressedGroup",
+              "content": "new summary"
+            },
+            {
+              "id": "user_2",
+              "role": "user",
+              "content": "latest question"
+            }
+          ],
+          "summary": "new summary",
+          "currentTokenCount": 90
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_compression",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 3,
+          "messages": [
+            {
+              "id": "summary_1",
+              "role": "compressedGroup",
+              "content": "new summary"
+            },
+            {
+              "id": "user_2",
+              "role": "user",
+              "content": "latest question"
+            }
+          ],
+          "usage": {},
+          "compression": {
+            "triggered": true,
+            "currentTokenCount": 90,
+            "threshold": 500,
+            "keepRecentTokens": 100,
+            "lastSummary": "new summary",
+            "compressionCount": 1
+          },
+          "compressionConfig": {
+            "keepRecentTokens": 100,
+            "maxWindowTokens": 1000,
+            "thresholdRatio": 0.5
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:06Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "user_2",
+              "messages": [
+                {
+                  "id": "summary_1",
+                  "role": "compressedGroup",
+                  "content": "new summary"
+                },
+                {
+                  "id": "user_2",
+                  "role": "user",
+                  "content": "latest question"
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_compression",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "kind": "compression_result"
+          },
+          {
+            "type": "compression_completed",
+            "operationId": "op_compression",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "summary": "new summary",
+            "currentTokenCount": 90,
+            "compressedMessages": 2
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:07Z",
+        "llm": {
+          "assistantMessageId": "assistant_1",
+          "content": "a tool was blocked",
+          "blockedTools": [
+            {
+              "toolCall": {
+                "id": "blocked_1",
+                "identifier": "tool",
+                "apiName": "denied"
+              },
+              "reason": "policy"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_compression",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 4,
+          "llmCalls": 1,
+          "messages": [
+            {
+              "id": "summary_1",
+              "role": "compressedGroup",
+              "content": "new summary"
+            },
+            {
+              "id": "user_2",
+              "role": "user",
+              "content": "latest question"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "a tool was blocked"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          },
+          "compression": {
+            "triggered": true,
+            "currentTokenCount": 90,
+            "threshold": 500,
+            "keepRecentTokens": 100,
+            "lastSummary": "new summary",
+            "compressionCount": 1
+          },
+          "compressionConfig": {
+            "keepRecentTokens": 100,
+            "maxWindowTokens": 1000,
+            "thresholdRatio": 0.5
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:07Z"
+        },
+        "instructions": [
+          {
+            "type": "resolve_blocked_tools",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "toolsCalling": [
+                {
+                  "id": "blocked_1",
+                  "identifier": "tool",
+                  "apiName": "denied"
+                }
+              ],
+              "blockedContent": "Blocked by security/privacy.",
+              "blockedReason": "policy"
+            }
+          },
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "assistant_1",
+              "messages": [
+                {
+                  "id": "summary_1",
+                  "role": "compressedGroup",
+                  "content": "new summary"
+                },
+                {
+                  "id": "user_2",
+                  "role": "user",
+                  "content": "latest question"
+                },
+                {
+                  "id": "assistant_1",
+                  "role": "assistant",
+                  "content": "a tool was blocked"
+                }
+              ],
+              "compressionBudget": {
+                "existingSummary": "new summary",
+                "keepRecentTokens": 100,
+                "maxWindowTokens": 1000,
+                "thresholdRatio": 0.5
+              }
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_compression",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_compression",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "assistantMessageId": "assistant_1",
+            "content": "a tool was blocked",
+            "usage": {
+              "llmCalls": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:04:08Z",
+        "llm": {
+          "assistantMessageId": "assistant_2",
+          "content": "done",
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_compression",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "done",
+          "stepCount": 4,
+          "llmCalls": 2,
+          "messages": [
+            {
+              "id": "summary_1",
+              "role": "compressedGroup",
+              "content": "new summary"
+            },
+            {
+              "id": "user_2",
+              "role": "user",
+              "content": "latest question"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "a tool was blocked"
+            },
+            {
+              "id": "assistant_2",
+              "role": "assistant",
+              "content": "done"
+            }
+          ],
+          "usage": {
+            "llmCalls": 2
+          },
+          "compression": {
+            "triggered": true,
+            "currentTokenCount": 90,
+            "threshold": 500,
+            "keepRecentTokens": 100,
+            "lastSummary": "new summary",
+            "compressionCount": 1
+          },
+          "compressionConfig": {
+            "keepRecentTokens": 100,
+            "maxWindowTokens": 1000,
+            "thresholdRatio": 0.5
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:08Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "completed",
+              "reasonDetail": "LLM response completed without tool calls"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_compression",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:08Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_compression",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:08Z",
+            "assistantMessageId": "assistant_2",
+            "content": "done",
+            "usage": {
+              "llmCalls": 1
+            }
+          },
+          {
+            "type": "done",
+            "operationId": "op_compression",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:08Z",
+            "reason": "completed",
+            "reasonDetail": "LLM response completed without tool calls"
+          }
+        ]
+      }
+    }
+  ]
+}

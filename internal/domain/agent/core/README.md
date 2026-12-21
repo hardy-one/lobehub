@@ -69,3 +69,27 @@
 
 验证：`go test -count=1 ./internal/domain/agent/core/...`（`eval_test.go` 覆盖
 run/run-topic 状态机与校验边界）。
+
+## AgentRuntime 纯状态机与共享模型（LOBE-837 / L4A-1）
+
+- `model/`：`Message`、`ToolCall`、`ToolManifest`、`SubAgentTask`、`BlobRef`、
+  `Usage` 等纯值对象与深拷贝辅助，供 `core/runtime` 与 `agent/context` 共用。
+- `runtime/`：0 I/O 的
+  `Step(state AgentState, input StepInput) (AgentState, []Instruction, []DomainEvent)`
+  状态机。覆盖规格 §6.3 的 9 类指令（`call_llm` / `call_tools_batch` /
+  `compress_context` / `request_human_approve` / `request_human_prompt` /
+  `request_human_select` / `exec_sub_agents` / `resolve_blocked_tools` / `finish`）、
+  `maxSteps` + wall-clock 预算与 `forceFinish`（先完成在途工具，再剥离工具做总结）、
+  取消/恢复/错误/非法状态转换、子 Agent 扇出、人工审批挂起与部分审批 re-park、
+  工具批处理、上下文压缩与成本限制。`StepInput.Now` 是唯一时间源。
+- `runtime/ports.go` 定义 9 个 `RuntimeTransports` 端口：`LLMTransport`、
+  `ToolDispatcher`、`SubAgentDispatcher`、`ContextBuilder`（内嵌
+  `CompressionTransport` + `BlobResolver`）、`OperationStore`（内嵌
+  `MessageStore`）、`StreamSink`、`Clock`、`ApprovalTransport`、
+  `BillingTransport`，覆盖规格 §6.3 全部 9 个能力。
+- 上下文管线位于 `internal/domain/agent/context`：`SystemRole → AgentDocuments →
+  MemoryRecall → KnowledgeRAG → HistoryWindow(注入 TokenCounter) →
+  CompressionTrigger → ToolManifestInject → MultimodalBlobResolve`，均为纯处理器。
+- 详细语义、golden 场景与未实现边界见 `runtime/README.md`、
+  `internal/domain/agent/context/README.md` 与
+  `docs/development/native-layer4a-runtime-core-report.md`。

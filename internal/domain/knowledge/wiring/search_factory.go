@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"database/sql"
+	"net/http"
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
@@ -40,9 +41,24 @@ type KnowledgeSearchConfig struct {
 	// FTSProvider optionally selects the default FTS adapter when
 	// FTSDocuments is nil. Empty resolves FTS_SEARCH_PROVIDER from the
 	// environment; when that env var is also unset the legacy pg_like default
-	// is kept. Explicit elasticsearch resolves to an unavailable-provider
-	// error on the BM25 path (never a silent fallback).
+	// is kept. Explicit elasticsearch requires an Elasticsearch configuration
+	// (FTSConfig or the ES_* environment variables) and otherwise records an
+	// explicit unavailable-provider error on the BM25 path (never a silent
+	// fallback).
 	FTSProvider FtsSearchProvider
+
+	// FTSConfig optionally supplies an explicit FTS configuration (including
+	// ElasticsearchFtsSearchConfig) instead of reading FTS_SEARCH_PROVIDER /
+	// ES_* from the environment.
+	FTSConfig *FtsSearchConfig
+
+	// FTSHTTPClient optionally overrides the HTTP client used by the
+	// Elasticsearch provider (tests or a deployment-owned transport).
+	FTSHTTPClient *http.Client
+
+	// FTSRequestTimeout optionally overrides the Elasticsearch request timeout
+	// (default ElasticsearchDefaultRequestTimeout).
+	FTSRequestTimeout time.Duration
 
 	// Now optionally overrides the clock used by the default search access
 	// checker (default time.Now).
@@ -92,11 +108,32 @@ func NewKnowledgeBaseSearchService(
 			}
 		}
 		if ftsDocuments == nil {
-			searcher, err := NewFtsDocumentSearcher(db, provider)
-			if err != nil {
-				ftsDocuments = &unavailableDocumentSearcher{err: err}
-			} else {
-				ftsDocuments = searcher
+			var options FtsDocumentSearcherOptions
+			if provider == FtsProviderElasticsearch {
+				var esConfig *ElasticsearchFtsSearchConfig
+				if config.FTSConfig != nil {
+					esConfig = config.FTSConfig.Elasticsearch
+				} else {
+					loaded, loadErr := LoadElasticsearchFtsSearchConfig()
+					if loadErr != nil {
+						ftsDocuments = &unavailableDocumentSearcher{err: loadErr}
+					} else {
+						esConfig = loaded
+					}
+				}
+				options = FtsDocumentSearcherOptions{
+					Elasticsearch:  esConfig,
+					HTTPClient:     config.FTSHTTPClient,
+					RequestTimeout: config.FTSRequestTimeout,
+				}
+			}
+			if ftsDocuments == nil {
+				searcher, err := NewFtsDocumentSearcherWithOptions(db, provider, options)
+				if err != nil {
+					ftsDocuments = &unavailableDocumentSearcher{err: err}
+				} else {
+					ftsDocuments = searcher
+				}
 			}
 		}
 	}

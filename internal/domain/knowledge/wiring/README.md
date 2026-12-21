@@ -797,8 +797,8 @@ make gen-check
    vector 路径仍按 app 配置错误写入 `Errors/Rejections`，不影响 BM25 路径。
 2. **FTS/BM25 provider**：LOBE-740 已实现基线 `pg_like` 与 ParadeDB `pg_search` 适配器、
    `LoadFtsSearchConfig` / `ResolveFtsSearchProvider` 选择与显式失败语义；Elasticsearch
-   只提供配置解析与 `ElasticsearchFtsSearchClient` 接口槽位，工厂显式返回
-   `FtsSearchBackendUnavailableError` 且不 fallback（无 Elasticsearch HTTP 客户端/集群运维）。
+   LOBE-757 已补齐 HTTP 客户端（`ElasticsearchFtsSearchHTTPClient`，见 §13）；未显式配置时
+   工厂仍返回 `FtsSearchBackendUnavailableError` 且不 fallback（无集群运维/重建 CLI）。
    `NewKnowledgeBaseSearchService` 未配置 env/config 时保留 L3-34 `pg_like` 默认（默认行为
    不倒退），`FTS_SEARCH_PROVIDER=pg_search` 切换 ParadeDB BM25；`Usage` 仍只透传端口参数；
    `pg_like` UTF-16 截断与词项切分使用 Go `strings.Fields` 近似 JS `split(/\s+/)`，极端
@@ -871,7 +871,7 @@ make gen-check
 
 ### 11.4 明确缺口
 
-1. Elasticsearch 仅有配置解析与接口槽位，无真实 HTTP 客户端/索引同步/集群运维/重建 CLI；工厂显式报错不冒充支持。
+1. LOBE-740 时 Elasticsearch 仅有配置解析与接口槽位；LOBE-757 已实现 HTTP 客户端与显式配置工厂（§13），仍无真实集群/索引迁移同步/重建 CLI/后台扫描 worker。
 2. Embedding 仅实现 OpenAI-compatible 协议（含 custom `sdkType=openai`、azure v1 路径）；Anthropic/Gemini/Bedrock/Vertex/Ollama 等返回显式 unsupported。
 3. Embedding 未接入 tracing/billing/usage 落库；trigger 仅 `OnRequest` 观测。
 4. `ai_providers` 与 keyvaults 每次请求按需读取（无缓存）；未接多租户/热更新配置。
@@ -932,6 +932,53 @@ wiring 侧无需重复入队；`RoomWriter` 的空 patch（`hasPatch=false`）�
   包装，不接真实 Rust worker/ES；`FtsSyncStatus` 仅提供客户端调用。
 - 不新增后台周期任务/自动 reschedule（`HasMore` 由调用方驱动后续入队），不接
   `cmd/lobe-core` 生命周期；不在本层实现全量重索引、dead-letter 运维 CLI。
-- 仅 `documents` 实体接入 outbox；`files` / `knowledgeBases` / `messages` /
-  `topics` / `userMemories` 等其它基线触发器和 KB 写入引发的 documents 间接更新
-  仍为缺口。
+- LOBE-741 仅 `documents` 实体接入 outbox；LOBE-757 已补齐 `files` /
+  `knowledgeBases` 与 KB/文件关联写入（见 §13），`messages` / `topics` /
+  `userMemories` 等其它基线触发器仍为缺口。
+
+## 13. LOBE-757：KB/文件关联 outbox 覆盖 + Elasticsearch FTS 客户端
+
+### 13.1 KB / 文件关联 outbox
+
+`internal/domain/knowledge/store/fts_outbox.go` 新增通用事务内入队 helper
+（`enqueueFtsOutboxItemsTx` / `enqueueFtsOutboxIDsTx` /
+`enqueueKnowledgeBaseFilesFanoutTx`），并在 `KnowledgeBaseStore`（Create / Update /
+Delete / DeleteAll / AddFilesToKnowledgeBase / RemoveFilesFromKnowledgeBase）与
+`FileWriteStore`（CreateFile / UpdateFile）中把业务写与 outbox 入队放进同一
+`BeginTx` 事务。实体、优先级与回滚测试见
+`internal/domain/knowledge/store/README.md` §11.4 与
+`store/knowledge_base_fts_outbox_test.go`；真实 PG 故障触发器验证 Add/Remove 及
+KB 生命周期失败时业务行、关联行与 outbox 全部回滚。`pg_like` / `pg_search`
+既有行为未改动。
+
+### 13.2 Elasticsearch FTS HTTP 客户端
+
+| 本包实现 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `wiring/elasticsearch_client.go` `ParseElasticsearchURL` / `ResolveElasticsearchTransport` | `packages/database/src/repositories/ftsSearch/elasticsearch/url.ts` | 绝对 URL、禁止 URL 内嵌凭据、HTTPS 除非 loopback 或 `ES_ALLOW_INSECURE_HTTP=true`、无 key 必须显式 insecure、API key 不得经非 loopback 明文 HTTP 发送；认证头 `ApiKey <key>` |
+| `ElasticsearchFtsSearchHTTPClient.Search` / `SearchKnowledgeBaseDocuments` | `apps/server/src/services/ftsSearch/elasticsearch.ts`、`repositories/ftsSearch/elasticsearch/candidates.ts`、`hydration.ts` | `POST /<namespace>-documents/_search`；query 归一化（trim、`-`→空格、空白折叠）与 768/字段数预算截断；`multi_match` `title^4,slug^3,content` `operator=and` `type=best_fields`；scope/visibility 过滤（personal user_id + workspace_id 缺失；workspace public 仅 visibility null/public，普通 workspace 追加 own user_id）；`knowledge_base_ids` terms、排除 `custom/folder` 与 `fts_search_sync_deleted`；`size = TopK*4`、`sort _score desc,id asc`、highlight title/slug/content；响应解析 `_id`/`_score`/`highlight`/`_source`/`total`/`took`，错误响应只提取 `"type"` 标识并映射 authentication/authorization/index_not_found/request_too_large/rate_limited/server_error/invalid_query/too_many_clauses/unknown_http_error |
+| `ElasticsearchFtsSearchHTTPClient` PG hydration | `repositories/ftsSearch/elasticsearch/hydration.ts` `hydrateKnowledgeBaseDocuments` | 有 `db` 时按 scope + visibility + 软删 + folder + agentShare（documents 与 files 引用）过滤命中，再按 `documents.knowledge_base_id` 或 `knowledge_base_files`（scope）匹配请求 KB；relevance `1 + 2*(1 - score/maxScore)`（maxScore 0 → 3），snippet 优先 highlight content 否则 PG content 截断 300 UTF-16 码元；`db == nil` 时从 highlight/_source 映射 |
+| `NewFtsDocumentSearcherWithOptions` / `KnowledgeSearchConfig.FTSConfig` | `apps/server/src/services/ftsSearch/index.ts` 工厂 | `elasticsearch` 显式配置启用（`FTSConfig.Elasticsearch` 或 `ES_URL`/`ES_API_KEY`/`ES_INDEX_NAMESPACE`/`ES_ALLOW_INSECURE_HTTP`），缺失配置返回显式 unavailable 错误，不回落 pg_like/pg_search；`FTSHTTPClient` / `FTSRequestTimeout` 可注入 |
+| `LoadElasticsearchFtsSearchConfig` | `envs/ftsSearch.ts` | 独立解析 ES 配置，保留 `NODE_ENV=development` → `lobehub-dev` 与非法值拒绝语义 |
+
+超时/取消/错误映射与脱敏：请求级 `context.WithTimeout`（默认 10s，可配置）；
+超时返回 `ElasticsearchFtsSearchError{Code: timeout}` 且 `errors.Is(err,
+context.DeadlineExceeded)`，取消返回 `canceled` 且 `errors.Is(err,
+context.Canceled)`；非 200 响应体最多读取 16KB 只用于提取 `"type"`，`Error()` 不包含
+URL、API key、请求体或响应 reason。
+
+### 13.3 测试与缺口
+
+- `wiring/elasticsearch_client_test.go`（httptest fake server，不接真实 ES）覆盖：
+  配置/transport 安全校验与 env 解析；请求路径/认证头/body 映射（个人/workspace
+  public 过滤、KB terms、folder/deleted 排除、fields/operator/type/size/sort/
+  highlight）；成功响应去重/limit/relevance/highlight/title/fileId/kbId/updatedAt；
+  空 query / 空 KB 不联网与空响应；401/403/404/413/429/5xx/400/too_many_clauses/
+  未知状态与非法 JSON/缺 `_id` 的错误码和脱敏；请求超时、预取消与在途取消；
+  provider 工厂与 service 端到端（env 与显式 FTSConfig）；真实 PG hydration
+  （scope/可见性/KB link/agentShare 过滤、高亮 snippet）。
+- 缺口：不部署/连接真实 Elasticsearch 集群，不实现索引迁移/重建回填 CLI、后台
+  扫描 worker、Rust worker 改动、S3/对象存储或 edge/cmd 装配；响应 `_source` 仅在
+  无 PG hydration（`db == nil`）时作为字段回退，有 PG 时以 PG 数据为准；不接入
+  基线 OTel 指标/tracing 观测 hook；未覆盖全量 ES 文档实体（仅 knowledge base
+  documents）。

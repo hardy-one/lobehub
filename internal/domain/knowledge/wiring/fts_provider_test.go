@@ -150,7 +150,7 @@ func TestNewFtsDocumentSearcherProviderSelection(t *testing.T) {
 	var unavailable *wiring.FtsSearchBackendUnavailableError
 	if !errors.As(err, &unavailable) ||
 		unavailable.Provider != wiring.FtsProviderElasticsearch ||
-		!strings.Contains(err.Error(), "not implemented") {
+		!strings.Contains(err.Error(), "configuration") {
 		t.Fatalf("elasticsearch error = %v", err)
 	}
 	if _, err := wiring.NewFtsDocumentSearcher(nil, "unknown"); err == nil {

@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
@@ -126,9 +128,24 @@ func LoadFtsSearchConfigWithOptions(
 	if err != nil {
 		return FtsSearchConfig{}, err
 	}
+	esConfig, err := LoadElasticsearchFtsSearchConfig(lookup)
+	if err != nil {
+		return FtsSearchConfig{}, err
+	}
+	return FtsSearchConfig{Provider: provider, Elasticsearch: esConfig}, nil
+}
+
+// LoadElasticsearchFtsSearchConfig mirrors loadElasticsearchFtsSearchConfig:
+// invalid ES_ALLOW_INSECURE_HTTP or ES_URL values are rejected, the
+// development default namespace is lobehub-dev, and a config is returned only
+// when ES_URL + namespace + (ES_API_KEY or ES_ALLOW_INSECURE_HTTP=true) hold.
+func LoadElasticsearchFtsSearchConfig(
+	getenv ...Getenv,
+) (*ElasticsearchFtsSearchConfig, error) {
+	lookup := resolveGetenv(getenv)
 	insecureRaw := strings.TrimSpace(lookup(EnvElasticsearchAllowInsecureHTTP))
 	if insecureRaw != "" && insecureRaw != "true" && insecureRaw != "false" {
-		return FtsSearchConfig{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"knowledge/wiring: invalid %s: must be true or false", EnvElasticsearchAllowInsecureHTTP,
 		)
 	}
@@ -138,27 +155,26 @@ func LoadFtsSearchConfigWithOptions(
 	if esURL != "" {
 		parsed, parseErr := url.Parse(esURL)
 		if parseErr != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return FtsSearchConfig{}, fmt.Errorf(
+			return nil, fmt.Errorf(
 				"knowledge/wiring: invalid %s: must be an absolute URL", EnvElasticsearchURL,
 			)
 		}
 	}
 
-	var esConfig *ElasticsearchFtsSearchConfig
 	namespace := strings.TrimSpace(lookup(EnvElasticsearchIndexNamespace))
 	if namespace == "" && lookup(EnvNodeEnv) == "development" {
 		namespace = "lobehub-dev"
 	}
 	apiKey := lookup(EnvElasticsearchAPIKey)
 	if esURL != "" && namespace != "" && (apiKey != "" || allowInsecureHTTP) {
-		esConfig = &ElasticsearchFtsSearchConfig{
+		return &ElasticsearchFtsSearchConfig{
 			AllowInsecureHTTP: allowInsecureHTTP,
 			APIKey:            apiKey,
 			IndexNamespace:    namespace,
 			URL:               esURL,
-		}
+		}, nil
 	}
-	return FtsSearchConfig{Provider: provider, Elasticsearch: esConfig}, nil
+	return nil, nil
 }
 
 // ResolveFtsSearchProvider resolves FTS_SEARCH_PROVIDER, falling back to
@@ -204,10 +220,10 @@ func validateFtsSearchProvider(provider FtsSearchProvider) error {
 	}
 }
 
-// ElasticsearchFtsSearchClient is the explicit interface slot for the
-// baseline Elasticsearch provider. This native layer does not implement the
-// HTTP cluster client, index sync or operational tooling; callers can inject
-// an implementation through KnowledgeSearchConfig.FTSDocuments. The provider
+// ElasticsearchFtsSearchClient is the app-level knowledge-base document
+// searcher contract. NewElasticsearchFtsSearchHTTPClient implements it over
+// the baseline Elasticsearch HTTP protocol; callers may also inject their own
+// implementation through KnowledgeSearchConfig.FTSDocuments. The provider
 // factory never substitutes another backend for elasticsearch.
 type ElasticsearchFtsSearchClient interface {
 	SearchKnowledgeBaseDocuments(
@@ -217,13 +233,36 @@ type ElasticsearchFtsSearchClient interface {
 	) ([]app.FtsSearchKnowledgeBaseDocumentHit, error)
 }
 
-// NewFtsDocumentSearcher builds the selected PostgreSQL FTS document searcher.
-// pg_like and pg_search are native implementations; elasticsearch returns an
-// explicit FtsSearchBackendUnavailableError because the baseline Elasticsearch
-// HTTP backend is not ported (never silently falls back).
+// FtsDocumentSearcherOptions supplies the explicit Elasticsearch configuration
+// and HTTP policy used by NewFtsDocumentSearcherWithOptions.
+type FtsDocumentSearcherOptions struct {
+	Elasticsearch  *ElasticsearchFtsSearchConfig
+	HTTPClient     *http.Client
+	RequestTimeout time.Duration
+}
+
+// NewFtsDocumentSearcher builds the selected FTS document searcher. pg_like
+// and pg_search are native PostgreSQL implementations. elasticsearch requires
+// an explicit configuration through NewFtsDocumentSearcherWithOptions; this
+// convenience form reports a configuration error instead of silently falling
+// back.
 func NewFtsDocumentSearcher(
 	db *sql.DB,
 	provider FtsSearchProvider,
+) (app.KnowledgeBaseDocumentSearcher, error) {
+	return NewFtsDocumentSearcherWithOptions(db, provider, FtsDocumentSearcherOptions{})
+}
+
+// NewFtsDocumentSearcherWithOptions builds the selected FTS document searcher
+// with explicit provider options. When provider is elasticsearch, options
+// must include a non-nil Elasticsearch configuration (for example the result
+// of LoadElasticsearchFtsSearchConfig or KnowledgeSearchConfig.FTSConfig); the
+// factory constructs the real HTTP client and never reports it as
+// unimplemented.
+func NewFtsDocumentSearcherWithOptions(
+	db *sql.DB,
+	provider FtsSearchProvider,
+	options FtsDocumentSearcherOptions,
 ) (app.KnowledgeBaseDocumentSearcher, error) {
 	switch provider {
 	case FtsProviderPgLike:
@@ -231,11 +270,22 @@ func NewFtsDocumentSearcher(
 	case FtsProviderPgSearch:
 		return NewPgSearchDocumentSearcher(db), nil
 	case FtsProviderElasticsearch:
-		return nil, &FtsSearchBackendUnavailableError{
-			Provider: provider,
-			Reason: "Elasticsearch HTTP backend is not implemented in the native Go adapter; " +
-				"inject a custom app.KnowledgeBaseDocumentSearcher via KnowledgeSearchConfig.FTSDocuments",
+		if options.Elasticsearch == nil {
+			return nil, &FtsSearchBackendUnavailableError{
+				Provider: provider,
+				Reason: "Elasticsearch configuration is required " +
+					"(ES_URL, ES_INDEX_NAMESPACE and ES_API_KEY or ES_ALLOW_INSECURE_HTTP=true)",
+			}
 		}
+		client, err := NewElasticsearchFtsSearchHTTPClient(db, ElasticsearchFtsSearchClientOptions{
+			Config:         *options.Elasticsearch,
+			HTTPClient:     options.HTTPClient,
+			RequestTimeout: options.RequestTimeout,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return client, nil
 	case "":
 		return nil, &FtsSearchBackendUnavailableError{
 			Provider: provider,

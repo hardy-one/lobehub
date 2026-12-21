@@ -4,6 +4,13 @@
   key ≤64、value ≤200）/ working_dirs（≤20 项且 path 非空）/ visibility；
   connector identifier/name/status/source/MCP URL(http/https)/visibility；
   inbound webhook kind/status/name/instructions/dedupe key/secret；exec grant note。
+- 域 C 校验：plugin identifier / type(plugin|customPlugin) / optional source(≤255) /
+  列表分页（默认 50、上限 200）、`settings.enabled` 推导与合并、
+  `MergeServerComposioParams`（客户端 composio 块丢弃、已有服务端块保留）与
+  `SanitizePluginCustomParams`（workspace 中非 linkedByUserId 调用者移除
+  `redirectUrl`）；skill `validateSkillName`（小写/数字/单连字符 ≤80）、库技能名非空、
+  description/identifier 非空、source(builtin|market|user)、visibility(private|public)、
+  versionPolicy(latest|pinned) 与 `agent-skills:<name>` identifier 生成。
 - 域 B 校验：bot provider 的 agent/platform/applicationId、system provider 的
   platform/applicationId/connection_mode（≤20）、messenger installation 的
   platform/tenant/applicationId/accountId、messenger account link 的
@@ -20,6 +27,10 @@
     viewer/admin 对他人行拒绝）
   - `CanManageMessengerInstallation`（仅 installer）
   - `CanUseAgent`（personal owner；workspace 同 workspace 且 public / owner）
+  - `CanManageInstalledPlugin`（personal 仅本人；workspace 创建者或 owner，
+    admin 不管理他人行）
+  - `CanManageSkillRow`（personal 仅本人；workspace 库技能创建者或 owner，
+    admin 不管理他人行）
 - `SanitizeConnectorOIDCConfig`：响应前移除 `clientSecret` / `client_secret`。
 - 错误：`ViolationError` 风格 `ValidationError{Field, Reason}`。
 

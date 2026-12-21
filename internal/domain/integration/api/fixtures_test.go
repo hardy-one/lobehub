@@ -17,6 +17,10 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_skill_bindings,
+		agent_skill_versions,
+		agent_skills,
+		user_installed_plugins,
 		agent_inbox_messages,
 		messenger_account_links,
 		messenger_installations,

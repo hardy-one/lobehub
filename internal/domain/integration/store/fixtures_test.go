@@ -16,6 +16,10 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_skill_bindings,
+		agent_skill_versions,
+		agent_skills,
+		user_installed_plugins,
 		agent_inbox_messages,
 		messenger_account_links,
 		messenger_installations,
@@ -113,3 +117,12 @@ func countRows(t *testing.T, query string, args ...any) int {
 }
 
 func strPtr(value string) *string { return &value }
+
+func insertSkillRow(t *testing.T, id, userID string, workspaceID, ownerAgentID *string, name, identifier, visibility string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agent_skills (
+			id, name, description, identifier, source, user_id, workspace_id,
+			owner_agent_id, visibility
+		) VALUES ($1, $2, $3, $4, 'user', $5, $6, $7, $8)`,
+		id, name, name+" description", identifier, userID, workspaceID, ownerAgentID, visibility)
+}

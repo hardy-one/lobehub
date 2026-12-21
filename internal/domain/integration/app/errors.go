@@ -167,6 +167,18 @@ func mapStoreError(operation string, err error) error {
 		return conflict("messenger application id is already claimed")
 	case errors.Is(err, store.ErrInboxSourceConflict):
 		return conflict("inbox source already delivered")
+	case errors.Is(err, store.ErrPluginConflict):
+		return conflict("installed plugin already exists")
+	case errors.Is(err, store.ErrSkillIDConflict):
+		return conflict("skill id already exists")
+	case errors.Is(err, store.ErrSkillNameConflict):
+		return conflict("skill name already exists in scope")
+	case errors.Is(err, store.ErrSkillVersionConflict):
+		return conflict("skill version already exists")
+	case errors.Is(err, store.ErrSkillVersionStale):
+		return failedPrecondition("skill version is stale; reload and retry")
+	case errors.Is(err, store.ErrSkillBindingConflict):
+		return conflict("skill binding already exists")
 	case errors.Is(err, store.ErrNotMember):
 		return forbidden("workspace membership required")
 	case errors.Is(err, store.ErrScopeMismatch):

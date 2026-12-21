@@ -65,6 +65,22 @@ var (
 	ErrLinkApplicationConflict = errors.New("integration/store: messenger application id already claimed")
 	// ErrInboxSourceConflict matches agent_inbox_messages_source_unique.
 	ErrInboxSourceConflict = errors.New("integration/store: inbox source already delivered")
+	// ErrPluginConflict matches user_installed_plugins_user_id_identifier_pk.
+	ErrPluginConflict = errors.New("integration/store: installed plugin already exists")
+	// ErrSkillIDConflict matches agent_skills_pkey.
+	ErrSkillIDConflict = errors.New("integration/store: skill id already exists")
+	// ErrSkillNameConflict matches agent_skills_user_id_name_unique,
+	// agent_skills_workspace_id_name_unique or agent_skills_owner_agent_id_name_unique.
+	ErrSkillNameConflict = errors.New("integration/store: skill name already exists in scope")
+	// ErrSkillVersionConflict matches agent_skill_versions_skill_id_version_unique
+	// or agent_skill_versions_pkey.
+	ErrSkillVersionConflict = errors.New("integration/store: skill version already exists")
+	// ErrSkillVersionStale marks a publish whose base version no longer matches
+	// the skill's latest_version.
+	ErrSkillVersionStale = errors.New("integration/store: skill version is stale")
+	// ErrSkillBindingConflict matches agent_skill_bindings_agent_id_skill_id_unique
+	// or agent_skill_bindings_pkey, or an out-of-scope existing binding.
+	ErrSkillBindingConflict = errors.New("integration/store: skill binding already exists")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("integration/store: missing reference")
@@ -205,6 +221,17 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrLinkApplicationConflict)
 	case "agent_inbox_messages_source_unique":
 		sentinels = append(sentinels, ErrInboxSourceConflict)
+	case "user_installed_plugins_user_id_identifier_pk":
+		sentinels = append(sentinels, ErrPluginConflict)
+	case "agent_skills_pkey":
+		sentinels = append(sentinels, ErrSkillIDConflict)
+	case "agent_skills_user_id_name_unique", "agent_skills_workspace_id_name_unique",
+		"agent_skills_owner_agent_id_name_unique":
+		sentinels = append(sentinels, ErrSkillNameConflict)
+	case "agent_skill_versions_skill_id_version_unique", "agent_skill_versions_pkey":
+		sentinels = append(sentinels, ErrSkillVersionConflict)
+	case "agent_skill_bindings_agent_id_skill_id_unique", "agent_skill_bindings_pkey":
+		sentinels = append(sentinels, ErrSkillBindingConflict)
 	}
 	return sentinels
 }

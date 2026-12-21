@@ -12,6 +12,8 @@
 | `MessengerInstallationHandler` | `NewMessengerInstallationHandler(db, opts...)` | `integrationv1connect.MessengerInstallationServiceHandler`（5 unary RPC） |
 | `MessengerAccountLinkHandler` | `NewMessengerAccountLinkHandler(db, opts...)` | `integrationv1connect.MessengerAccountLinkServiceHandler`（5 unary RPC） |
 | `AgentInboxHandler` | `NewAgentInboxHandler(db, opts...)` | `integrationv1connect.AgentInboxServiceHandler`（8 unary RPC） |
+| `PluginHandler` | `NewPluginHandler(db, opts...)` | `integrationv1connect.PluginServiceHandler`（6 unary RPC） |
+| `SkillHandler` | `NewSkillHandler(db, opts...)` | `integrationv1connect.SkillServiceHandler`（11 unary RPC） |
 
 每个 handler 暴露 `Handler(opts ...connect.HandlerOption)` 与
 `Mount(mux, opts...)`，遵循 `workspace` / `conversation` / `identity` API 的挂载
@@ -59,6 +61,18 @@ Handler option：
     `MessengerAccountLink` 永不含 credentials 字段，只暴露
     `has_credentials`；写请求中的 credentials 是 `google.protobuf.Struct`，
     经 keyvault 加密后才进入 store。
+- Plugin：`PluginType` 映射 plugin/customPlugin；`InstalledPlugin.enabled` 由
+  `settings.enabled` 推导；`UpdateInstalledPlugin` 三态 `NullableStruct` 分别对应
+  manifest/settings/custom_params 可清空列；`InstallPlugin.type` 必填、
+  `ListInstalledPlugins.type` UNSPECIFIED 表示全部；响应与列表全部经
+  `SanitizePluginCustomParams`，客户端 `composio` 块在服务端合并时丢弃且不覆盖已存块。
+- Skill：`SkillSource`/`SkillVisibility`/`SkillBindingVersionPolicy` 枚举；
+  `CreateSkill` 可选 id/agent_id/identifier/content/note/origin，agent 自有技能返回
+  `version`（初始版本 1）；`UpdateSkill` 可选字符串字段用 `optional` 存在即设置、
+  `NullableString`/`NullableStruct` 三态清空；`GetSkillVersion.version <= 0` 与
+  `PublishSkillVersion` 空 content/负 base_version 返回 `InvalidArgument`；
+  `Pinned` 绑定必须给正数 `pinned_version`；`PublishSkillVersion` 旧 base_version 映射
+  `FailedPrecondition`。
 - Bot provider：`AgentBotProvider` 的 `platform` / `application_id` 与
   `enabled` 为 NOT NULL patch（清空返回 `InvalidArgument`）；`credentials` /
   `settings` 可清空。`SystemBotProvider.credentials` 不可清空，`settings`
@@ -122,6 +136,20 @@ Handler option：
     agent 可见性与 viewer 可读/可 mark-read 但不可写。
 - `messenger_auth_test.go`
   - 5 个新 service 共 30 个 RPC 的 missing actor / anonymous / nil DB 统一错误码。
+- `plugin_handler_test.go`
+  - 6 个 RPC 的 missing actor / anonymous / nil DB（`Internal` 固定消息）；
+    personal install/reinstall/update/clear/enable/disable/uninstall、client Composio
+    丢弃/已存块保留、List 过滤/分页/非法参数、跨用户隔离；
+    workspace 成员共享 list、Get 优先自有、owner 管理 teammate 行、owner 全量卸载、
+    member 仅自删、viewer 写拒绝、跨 workspace 隔离、foreign `redirectUrl` 脱敏。
+- `skill_handler_test.go`
+  - 11 个 RPC 的 missing actor / anonymous / nil DB；
+    库技能自动 `skl_` id/identifier、CRUD/名称与 id 冲突/查询 selector/三态 patch/
+    List 过滤分页/非法参数；agent 自有技能初始版本 + 名称校验 + visibility 镜像 +
+    agent 上下文 name 择优 + owned_only；workspace public/private、agent 可用性、
+    创建者/owner 行管理与 viewer 拒绝；版本发布/陈旧 `FailedPrecondition`/列表/读取/
+    跨用户隐藏；绑定 latest↔pinned、版本存在性、agent-owned 拒绝、解绑幂等、
+    workspace 共享绑定与 DeleteSkill 级联。
 - `main_test.go` 通过 `internal/pgtest` 创建并清理
   `lobe_native_integration_api_*` 临时数据库。
 
@@ -137,3 +165,7 @@ Handler option：
 - 未实现部署管理员权限（`SystemBotProviderService` 目前只校验已认证 actor）、
   真实 IM 平台 OAuth/Webhook/push/QR 路由；`GetMessengerLink` 在缺失时返回
   `NotFound`，而基线 tRPC `getMyLink` 返回 `null`。
+- 不提供 marketplace 插件目录/标签 RPC（冻结 schema 无表）；`PluginService` 不含真实
+  插件安装执行/Composio OAuth/connector 迁移镜像清理。
+- `SkillService` 不含用户技能库（`documents`/`files`）、ZIP/资源文件读写、GitHub/Market
+  导入、脚本执行、同一 operation 原地修订版本与 agent `edit` 细粒度权限矩阵。

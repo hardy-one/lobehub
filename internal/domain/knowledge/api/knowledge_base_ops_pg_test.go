@@ -737,7 +737,7 @@ func TestKnowledgeBaseOpsPGTransferCopyReorderTreeAndAgentSpaces(t *testing.T) {
 	_, err = carol.ops.GetKnowledgeTreeHealth(ctx, connect.NewRequest(&knowledgev1.GetKnowledgeTreeHealthRequest{
 		KnowledgeBaseId: "kb_tree",
 	}))
-	requireConnectMessage(t, err, connect.CodeNotFound, "knowledge base not found")
+	requireConnectMessage(t, err, connect.CodeNotFound, "Resource not found")
 
 	// ---- Agent spaces ----
 	older := time.Now().UTC().Add(-2 * time.Hour)

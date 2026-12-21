@@ -16,18 +16,18 @@ import (
 const (
 	transferSameWorkspaceMessage = "Cannot transfer to the same workspace"
 
-	publishOutsideWorkspaceMessage   = "Cannot publish a knowledge base outside of a workspace"
+	publishOutsideWorkspaceMessage    = "Cannot publish a knowledge base outside of a workspace"
 	visibilityOutsideWorkspaceMessage = "Knowledge base visibility only applies inside a workspace"
-	publishCreatorOnlyMessage        = "Only the creator can publish a private knowledge base to the workspace"
-	visibilityCreatorOnlyMessage     = "Only the creator can change a knowledge base’s visibility"
+	publishCreatorOnlyMessage         = "Only the creator can publish a private knowledge base to the workspace"
+	visibilityCreatorOnlyMessage      = "Only the creator can change a knowledge base’s visibility"
 
-	dedicatedKnowledgeBaseMessage         = "This knowledge base belongs to an agent or project"
-	transferForeignContentMessage         = "Only workspace owners can transfer a knowledge base containing others' files"
-	targetWorkspaceNoWriteAccessMessage   = "No write access to target workspace"
-	reorderPositionInvalidMessage         = "position must be before or after"
-	reorderSortTypeInvalidMessage         = "sortType must be asc or desc"
-	reorderSorterInvalidMessage           = "sorter is invalid"
-	defaultKnowledgeBaseAccessLevel       = "edit"
+	dedicatedKnowledgeBaseMessage       = "This knowledge base belongs to an agent or project"
+	transferForeignContentMessage       = "Only workspace owners can transfer a knowledge base containing others' files"
+	targetWorkspaceNoWriteAccessMessage = "No write access to target workspace"
+	reorderPositionInvalidMessage       = "position must be before or after"
+	reorderSortTypeInvalidMessage       = "sortType must be asc or desc"
+	reorderSorterInvalidMessage         = "sorter is invalid"
+	defaultKnowledgeBaseAccessLevel     = "edit"
 )
 
 // SetKnowledgeBaseVisibility flips a workspace knowledge base's visibility.
@@ -73,6 +73,10 @@ func (h *KnowledgeBaseHandler) SetKnowledgeBaseVisibility(
 	if _, err := st.SetVisibility(ctx, id, visibility); err != nil {
 		return nil, mapStoreError(err)
 	}
+	h.publishKnowledgeBaseVisibilityEvent(
+		ctx, actor, id, existing.Visibility, visibility,
+		knowledgeBaseActionSetVisibility, nil,
+	)
 	return connect.NewResponse(&knowledgev1.SetKnowledgeBaseVisibilityResponse{Success: true}), nil
 }
 
@@ -115,6 +119,10 @@ func (h *KnowledgeBaseHandler) PublishKnowledgeBaseToWorkspace(
 	if _, err := st.SetVisibility(ctx, id, "public"); err != nil {
 		return nil, mapStoreError(err)
 	}
+	h.publishKnowledgeBaseVisibilityEvent(
+		ctx, actor, id, existing.Visibility, "public",
+		knowledgeBaseActionPublish, nil,
+	)
 	return connect.NewResponse(&knowledgev1.PublishKnowledgeBaseToWorkspaceResponse{Success: true}), nil
 }
 
@@ -178,6 +186,9 @@ func (h *KnowledgeBaseHandler) TransferKnowledgeBase(
 			}
 		}
 	}
+	if err := h.requireTargetWorkspaceExists(ctx, targetWorkspaceID); err != nil {
+		return nil, err
+	}
 	if targetWorkspaceID != nil {
 		allowed, permErr := h.hasWorkspaceScopedPermission(
 			ctx, actor, *targetWorkspaceID, knowledgeBaseCreatePermission,
@@ -189,6 +200,9 @@ func (h *KnowledgeBaseHandler) TransferKnowledgeBase(
 			return nil, permissionDenied(targetWorkspaceNoWriteAccessMessage)
 		}
 	}
+	if err := h.checkFileTransferStorageQuota(ctx, actor, st, id, targetWorkspaceID); err != nil {
+		return nil, err
+	}
 
 	transferredID, err := st.TransferTo(ctx, id, targetWorkspaceID, actor.UserID(), targetVisibility)
 	if err != nil {
@@ -198,6 +212,12 @@ func (h *KnowledgeBaseHandler) TransferKnowledgeBase(
 		ctx, actor, id, targetWorkspaceID, targetVisibility,
 	); err != nil {
 		return nil, err
+	}
+	if targetWorkspaceID != nil && targetVisibility != nil {
+		h.publishKnowledgeBaseVisibilityEvent(
+			ctx, actor, id, existing.Visibility, *targetVisibility,
+			knowledgeBaseActionTransfer, targetWorkspaceID,
+		)
 	}
 	return connect.NewResponse(&knowledgev1.TransferKnowledgeBaseResponse{Id: transferredID}), nil
 }
@@ -279,6 +299,9 @@ func (h *KnowledgeBaseHandler) CopyKnowledgeBaseToWorkspace(
 	if err := h.assertWorkspaceRowManageable(ctx, actor, existing.UserID); err != nil {
 		return nil, err
 	}
+	if err := h.requireTargetWorkspaceExists(ctx, targetWorkspaceID); err != nil {
+		return nil, err
+	}
 	if targetWorkspaceID != nil {
 		allowed, permErr := h.hasWorkspaceScopedPermission(
 			ctx, actor, *targetWorkspaceID, knowledgeBaseCreatePermission,
@@ -290,10 +313,23 @@ func (h *KnowledgeBaseHandler) CopyKnowledgeBaseToWorkspace(
 			return nil, permissionDenied(targetWorkspaceNoWriteAccessMessage)
 		}
 	}
+	if err := h.checkFileTransferStorageQuota(ctx, actor, st, id, targetWorkspaceID); err != nil {
+		return nil, err
+	}
 
 	copiedID, err := st.CopyToWorkspace(ctx, id, targetWorkspaceID, actor.UserID(), targetVisibility)
 	if err != nil {
 		return nil, mapStoreError(err)
+	}
+	if actor.WorkspaceID() != "" || targetWorkspaceID != nil {
+		copiedVisibility := "public"
+		if targetWorkspaceID != nil && targetVisibility != nil {
+			copiedVisibility = *targetVisibility
+		}
+		h.publishKnowledgeBaseVisibilityEvent(
+			ctx, actor, copiedID, existing.Visibility, copiedVisibility,
+			knowledgeBaseActionCopy, targetWorkspaceID,
+		)
 	}
 	return connect.NewResponse(&knowledgev1.CopyKnowledgeBaseToWorkspaceResponse{Id: copiedID}), nil
 }
@@ -428,13 +464,6 @@ func (h *KnowledgeBaseHandler) GetKnowledgeTreeHealth(
 	}
 
 	st := h.requestStore(actor)
-	existing, err := st.FindByID(ctx, knowledgeBaseID)
-	if err != nil {
-		return nil, mapStoreError(err)
-	}
-	if existing == nil {
-		return nil, notFoundError()
-	}
 	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, knowledgeBaseID); err != nil {
 		return nil, err
 	}
@@ -461,6 +490,11 @@ func (h *KnowledgeBaseHandler) GetAgentSpaces(
 	}
 	if req == nil || req.Msg == nil {
 		return nil, invalidArgument("request is required")
+	}
+	if h.agentSpacesDisabled {
+		return connect.NewResponse(&knowledgev1.GetAgentSpacesResponse{
+			Spaces: []*knowledgev1.AgentKnowledgeSpace{},
+		}), nil
 	}
 	if err := h.requireWorkspaceMember(ctx, actor); err != nil {
 		return nil, err

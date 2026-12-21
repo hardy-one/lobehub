@@ -245,7 +245,9 @@ func (s *KnowledgeBaseStore) syncKnowledgeBaseVisibilityTx(
 //   - the name is made unique inside the destination scope by appending
 //     " (n)" when needed;
 //   - linked knowledge_base_files, files and documents (by knowledge_base_id
-//     or linked file_id) all move with the library.
+//     or linked file_id) all move with the library;
+//   - a non-nil targetWorkspaceID must exist (ErrTargetWorkspaceNotFound maps
+//     to Connect NotFound instead of the old generic Internal).
 //
 // The caller is responsible for authorization and resource_permissions
 // reconciliation; this method only performs the scoped data move in one
@@ -275,7 +277,6 @@ func (s *KnowledgeBaseStore) TransferTo(
 		return "", mapWriteError("transfer knowledge base", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-
 	scopeSQL, scopeArgs := scope.predicate(2)
 	findArgs := make([]any, 0, len(scopeArgs)+1)
 	findArgs = append(findArgs, id)
@@ -298,6 +299,9 @@ func (s *KnowledgeBaseStore) TransferTo(
 	}
 	if err != nil {
 		return "", mapWriteError("find knowledge base for transfer", ctx, err)
+	}
+	if err := ensureTargetWorkspaceExistsTx(ctx, tx, targetWorkspaceID); err != nil {
+		return "", err
 	}
 
 	fileIDs, err := queryStringColumnTx(
@@ -463,12 +467,44 @@ func updateTransferredDocumentsTx(
 	)
 }
 
+// ensureTargetWorkspaceExistsTx mirrors the baseline FK check on
+// knowledge_bases.workspace_id, returning a typed NotFound-mapped error before
+// any write when the destination workspace does not exist. Personal destinations
+// (nil targetWorkspaceID) are always valid.
+func ensureTargetWorkspaceExistsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	targetWorkspaceID *string,
+) error {
+	if targetWorkspaceID == nil {
+		return nil
+	}
+	var exists bool
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT EXISTS (SELECT 1 FROM workspaces WHERE id = $1)`,
+		*targetWorkspaceID,
+	).Scan(&exists); err != nil {
+		return mapWriteError("check target workspace", ctx, err)
+	}
+	if !exists {
+		return ErrTargetWorkspaceNotFound
+	}
+	return nil
+}
+
 // CopyToWorkspace duplicates a knowledge base, its linked files and its
 // documents into targetWorkspaceID/targetUserId, mirroring
 // KnowledgeBaseModel.copyToWorkspace. The new knowledge base, files and
 // documents are created in one transaction; document parents are remapped to
 // the copied ids, file-backed documents point at the copied files, and copied
 // metadata records `duplicatedFrom` with the source id.
+//
+// Document selection intentionally mirrors copyToWorkspace: every row matching
+// knowledge_base_id or a linked file_id is copied, including soft-deleted
+// documents (no is_deleted filter), and the copied rows are created live
+// because the insert omits the soft-delete columns. A non-nil targetWorkspaceID
+// must exist; missing targets return ErrTargetWorkspaceNotFound.
 func (s *KnowledgeBaseStore) CopyToWorkspace(
 	ctx context.Context,
 	id string,
@@ -521,6 +557,9 @@ func (s *KnowledgeBaseStore) CopyToWorkspace(
 	}
 	if err != nil {
 		return "", mapWriteError("find knowledge base for copy", ctx, err)
+	}
+	if err := ensureTargetWorkspaceExistsTx(ctx, tx, targetWorkspaceID); err != nil {
+		return "", err
 	}
 
 	targetName, err := resolveAvailableKnowledgeBaseNameTx(
@@ -678,6 +717,9 @@ func listKnowledgeBaseDocumentsForCopyTx(
 	knowledgeBaseID string,
 	fileIDs []string,
 ) ([]*DocumentRecord, error) {
+	// The baseline copyToWorkspace predicate selects by knowledge_base_id or
+	// linked file_id and deliberately has no is_deleted filter; soft-deleted
+	// documents are copied and the inserted copies are live.
 	args := []any{knowledgeBaseID}
 	condition := "knowledge_base_id = $1"
 	if len(fileIDs) > 0 {

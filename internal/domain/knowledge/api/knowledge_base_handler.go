@@ -35,6 +35,7 @@ type knowledgeBaseStore interface {
 	ReRootUnreachableDocuments(ctx context.Context, knowledgeBaseID string) (int64, error)
 	AgentSpaces(ctx context.Context) ([]store.AgentSpaceRecord, error)
 	HasForeignLinkedRows(ctx context.Context, id string) (bool, error)
+	CountFileUsage(ctx context.Context, id string) (int64, error)
 }
 
 type knowledgeBaseStoreFactory func(*sql.DB, store.KnowledgeBaseStoreOptions) knowledgeBaseStore
@@ -91,10 +92,46 @@ type KnowledgeBaseHandler struct {
 	documentParse       *wiring.DocumentParseService
 	documentAccess      *wiring.DocumentResourceAccess
 	editLockStore       app.DocumentEditLockStore
+	storageQuota        app.FileTransferStorageChecker
+	agentSpacesDisabled bool
+	resourceEvents      app.ResourceEventPublisher
 }
 
 // KnowledgeBaseHandlerOption customizes a KnowledgeBaseHandler.
 type KnowledgeBaseHandlerOption func(*KnowledgeBaseHandler)
+
+// WithKnowledgeBaseStorageQuota injects the storage-quota checker invoked
+// before KnowledgeBaseStore.TransferTo / CopyToWorkspace writes (mirrors
+// businessFileTransferStorageCheck). A nil checker disables quota enforcement,
+// which is the default; assembly can enable it by supplying an implementation.
+func WithKnowledgeBaseStorageQuota(
+	checker app.FileTransferStorageChecker,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.storageQuota = checker }
+}
+
+// WithKnowledgeBaseAgentSpacesEnabled toggles the enableAgentKnowledgeSpace
+// runtime-config feature flag for GetAgentSpaces (default true). When false,
+// GetAgentSpaces returns an empty list before checking membership or reading
+// stores, matching the baseline early return when the flag is off.
+func WithKnowledgeBaseAgentSpacesEnabled(enabled bool) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.agentSpacesDisabled = !enabled }
+}
+
+// WithKnowledgeBaseResourceEventPublisher injects the best-effort resource
+// event publisher for knowledge-base visibility changes (SetVisibility,
+// Publish, and Transfer/Copy visibility overrides). The default is
+// wiring.NoopResourceEventPublisher, matching the baseline knowledgeBase
+// router which emits no resource event.
+func WithKnowledgeBaseResourceEventPublisher(
+	publisher app.ResourceEventPublisher,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) {
+		if publisher != nil {
+			h.resourceEvents = publisher
+		}
+	}
+}
 
 // WithKnowledgeBaseURLAccessor injects the file URL accessor used to resolve
 // Document.source for file-backed documents.
@@ -194,6 +231,7 @@ func NewKnowledgeBaseHandler(
 		documentParse:       wiring.NewDefaultDocumentParseService(db),
 		documentAccess:      wiring.NewDocumentResourceAccess(db),
 		editLockStore:       wiring.NewEditLockStoreFromEnv(),
+		resourceEvents:      wiring.NoopResourceEventPublisher{},
 		now:                 time.Now,
 	}
 	h.newWriteContext = func(actor app.Actor) *app.DocumentWriteContext {

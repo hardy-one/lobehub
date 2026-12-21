@@ -5,16 +5,17 @@
 `task_label_links`、`task_dependencies`、`task_external_links`、`task_documents`、
 `task_topics`）、LOBE-767 新增的 Work 聚合（`works`、`work_versions`、`project_works`、
 `project_knowledge_bases`）与 LOBE-774 新增的项目运营实体（`project_completion_reviews`、
-`project_sites`、`project_agents`、`project_chat_groups`）。所有持久化均基于共享冻结
-schema `db/schema.sql`，不新增迁移或表。
+`project_sites`、`project_agents`、`project_chat_groups`），以及 LOBE-781 新增的不可变
+workspace 审计日志（`workspace_audit_logs`）。所有持久化均基于共享冻结 schema
+`db/schema.sql`；审计日志不改表字段，仅通过 Goose `00021` 增加 append-only 触发器。
 
 ## 分层
 
 | 层 | 目录 | 职责 |
 | --- | --- | --- |
 | core | `core/` | 不接触 I/O 的纯规则：role 归一化、slug/team identifier、task 状态/优先级/依赖类型、归档守卫、label 名称与颜色、分页默认值与上限 |
-| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore`、`WorkStore`、`ProjectWorkStore`、`ProjectKnowledgeBaseStore`、`ProjectCompletionReviewStore`、`ProjectSiteStore`、`ProjectAgentStore`、`ProjectChatGroupStore` 与关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
-| app | `app/` | `TaskService`、`WorkService`、`ProjectOpsService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
+| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore`、`WorkStore`、`ProjectWorkStore`、`ProjectKnowledgeBaseStore`、`ProjectCompletionReviewStore`、`ProjectSiteStore`、`ProjectAgentStore`、`ProjectChatGroupStore`、`AuditLogStore` 与关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
+| app | `app/` | `TaskService`、`WorkService`、`ProjectOpsService`、`AuditLogService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
 | api | `api/` | ConnectRPC handler：从 `kernel.ActorContext` 取 actor，校验请求，映射 store/app 错误为 Connect 状态码，并将行映射为 proto（不含 SQL/驱动细节） |
 
 ## Task 聚合（LOBE-760）
@@ -168,6 +169,40 @@ schema `db/schema.sql`，不新增迁移或表。
   完整基线映射、差异、缺口与门禁原始输出见
   [`docs/development/native-layer3-workspace-project-i-report.md`](../../../docs/development/native-layer3-workspace-project-i-report.md)。
 
+## Audit Log 聚合（LOBE-781）
+
+- Proto：新增独立 `proto/lobehub/v1/workspace/workspace_audit.proto`，定义
+  `WorkspaceAuditService` 的 `ListAuditLogs` / `GetAuditLog` 两个只读 RPC；不修改既有
+  `WorkspaceService` / `ProjectService` / `TaskService` / `GoalService` / `WorkService`
+  契约。生成物覆盖 Go（protobuf/gRPC/Connect）、TypeScript（pb/connect-es）与 Rust
+  （prost/tonic）；Rust 包级聚合文件仅追加新消息与新服务。
+- 层级：`store/audit_log_store.go` 提供 `Append` / `Get` / `List` 与可复用
+  `AppendAuditLog` 端口实现；`store/audit_log_metadata.go` 负责递归敏感键清洗与安全 JSON
+  序列化；`app/audit_log_service.go` 将 `Actor` 绑定到 per-request store；
+  `api/audit_log_handler.go` + `audit_log_mapping.go` + `audit_log_errors.go` 完成
+  ConnectRPC 适配。
+- 作用域与权限：actor/workspace 只来自 `kernel.ActorContext`；请求不携带 workspace id
+  或 caller user id。追加写入绑定 store 的 workspace 与 actor；列表/详情要求活跃
+  owner/admin 成员，member/viewer/非成员返回 `PermissionDenied`。所有查询强制
+  `workspace_id = scoped workspace`，跨 workspace 的 `Get` 统一返回 `NotFound`，列表永远
+  只返回当前 workspace。
+- 过滤与分页：SQL 层参数化支持 `action`、`resource_type`、`resource_id`、`user_ids`、
+  `start_time`/`end_time`（闭区间）、`q`（匹配 action/resource/ip 的 ILIKE 关键字）及
+  组合条件；按 `(created_at DESC, id DESC)` 排序，使用 opaque keyset cursor。`limit=0`
+  默认 50，负数或 >200 返回 `InvalidArgument`；空结果返回空列表且无 cursor。
+- 安全与不可变：`metadata` 写入前经 JSON 规范化、64 KiB/深度 16/节点 4096 限制，并递归
+  剔除 token/secret/password/authorization/cookie/apiKey/credential/session 等敏感键；
+  读取时再次清洗，防止历史或直接写入的敏感字段泄露。`AuditLogStore` 不暴露 update/delete
+  方法；Goose `00021_workspace_audit_append_only.sql` 安装 `BEFORE UPDATE OR DELETE`
+  触发器，直接 UPDATE/DELETE 以 SQLSTATE 55000 拒绝，同时保留基线
+  `workspaces ON DELETE CASCADE` 的父级删除级联。
+- 错误映射：`ErrWorkspaceScopeRequired` → `FailedPrecondition`；权限拒绝 →
+  `PermissionDenied`；缺失/跨 workspace → `NotFound`；非法 limit/cursor/时间范围 →
+  `InvalidArgument`；重复审计 id → `AlreadyExists`；未知数据库错误 → 固定 `Internal`。
+- 测试与报告：真实 PG 测试见 `store/audit_log_store_test.go` 与
+  `api/audit_log_pg_test.go`；完整映射、差异、缺口与门禁原始输出见
+  [`docs/development/native-layer3-workspace-audit-j-report.md`](../../../docs/development/native-layer3-workspace-audit-j-report.md)。
+
 ## 测试与门禁
 
 真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，
@@ -178,4 +213,6 @@ schema `db/schema.sql`，不新增迁移或表。
 LOBE-766 映射、差异、缺口与门禁原始输出见
 [`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)；LOBE-774 映射、差异、缺口与门禁原始输出见
 [`docs/development/native-layer3-workspace-project-i-report.md`](../../../docs/development/native-layer3-workspace-project-i-report.md)；
+LOBE-781 审计日志映射、差异、缺口与门禁原始输出见
+[`docs/development/native-layer3-workspace-audit-j-report.md`](../../../docs/development/native-layer3-workspace-audit-j-report.md)；
 store/api 细则见 `store/README.md` 与 `api/README.md`。

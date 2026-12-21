@@ -17,18 +17,21 @@ import (
 )
 
 const (
-	baselinePublicTables        = 266
-	baselineHardyTables         = 2
-	riverMigrationVersion int64 = 20
-	riverTableCount             = 5
-	expectedPublicTables        = baselinePublicTables + riverTableCount
-	expectedHardyTables         = baselineHardyTables
+	baselinePublicTables                 = 266
+	baselineHardyTables                  = 2
+	riverMigrationVersion          int64 = 20
+	workspaceAuditMigrationVersion int64 = 21
+	riverTableCount                      = 5
+	expectedPublicTables                 = baselinePublicTables + riverTableCount
+	expectedHardyTables                  = baselineHardyTables
 )
 
 // expectedMigrationVersions is the full migration chain: the squashed baseline
-// versions plus any later Goose migrations (currently 00020 River queue).
+// versions plus any later Goose migrations (00020 River queue and 00021
+// workspace audit append-only trigger).
 func expectedMigrationVersions() []int64 {
-	return append(slices.Clone(migrate.BaselineVersions), riverMigrationVersion)
+	versions := slices.Clone(migrate.BaselineVersions)
+	return append(versions, riverMigrationVersion, workspaceAuditMigrationVersion)
 }
 
 // TRASH_AWARE_TABLES from packages/database/src/utils/workspace.ts (24 tables).
@@ -83,6 +86,7 @@ func TestUpFreshDatabase(t *testing.T) {
 	assertTrashAwareColumns(t, ctx, db)
 	assertGooseVersions(t, ctx, db)
 	assertExtensionState(t, ctx, db)
+	assertWorkspaceAuditAppendOnly(t, ctx, db)
 
 	before := snapshotRelations(t, ctx, db)
 	gooseRowsBefore := countRows(t, ctx, db, "goose_db_version")
@@ -154,9 +158,10 @@ func TestUpLegacyDrizzleBridge(t *testing.T) {
 	if !slices.Equal(res.Stamped, migrate.BaselineVersions) {
 		t.Fatalf("Stamped = %v, want %v", res.Stamped, migrate.BaselineVersions)
 	}
-	if !slices.Equal(res.Applied, []int64{riverMigrationVersion}) {
-		t.Fatalf("Applied = %v, want [%d] (baseline is stamped, pending post-baseline migrations apply)",
-			res.Applied, riverMigrationVersion)
+	wantApplied := []int64{riverMigrationVersion, workspaceAuditMigrationVersion}
+	if !slices.Equal(res.Applied, wantApplied) {
+		t.Fatalf("Applied = %v, want %v (baseline is stamped, pending post-baseline migrations apply)",
+			res.Applied, wantApplied)
 	}
 
 	publicCount, hardyCount := businessTableCounts(t, ctx, db)
@@ -164,6 +169,7 @@ func TestUpLegacyDrizzleBridge(t *testing.T) {
 		t.Fatalf("business tables after bridge = public %d / hardy %d, want %d / %d",
 			publicCount, hardyCount, expectedPublicTables, expectedHardyTables)
 	}
+	assertWorkspaceAuditAppendOnly(t, ctx, db)
 	assertTrashAwareColumns(t, ctx, db)
 	assertGooseVersions(t, ctx, db)
 	assertExtensionState(t, ctx, db)
@@ -434,6 +440,23 @@ func assertGooseVersions(t *testing.T, ctx context.Context, db *sql.DB) {
 	if got := countRows(t, ctx, db, "goose_db_version"); got != len(expected)+1 {
 		t.Fatalf("goose_db_version rows = %d, want %d (version 0 plus every applied migration)",
 			got, len(expected)+1)
+	}
+}
+
+func assertWorkspaceAuditAppendOnly(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	var triggerCount int
+	if err := db.QueryRowContext(ctx, `
+		SELECT count(*)
+		FROM pg_trigger t
+		INNER JOIN pg_class c ON c.oid = t.tgrelid
+		WHERE c.relname = 'workspace_audit_logs'
+			AND t.tgname = 'workspace_audit_logs_append_only'
+			AND NOT t.tgisinternal`).Scan(&triggerCount); err != nil {
+		t.Fatalf("query workspace audit append-only trigger: %v", err)
+	}
+	if triggerCount != 1 {
+		t.Fatalf("workspace_audit_logs_append_only trigger count = %d, want 1", triggerCount)
 	}
 }
 

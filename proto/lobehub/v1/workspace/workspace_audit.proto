@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// WorkspaceAuditService exposes the immutable workspace audit trail. Records
+// are append-only and are written internally through the workspace store, so
+// this public contract intentionally provides read-only RPCs.
+//
+// The workspace scope and caller identity come exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Requests never carry a
+// workspace id or caller user id.
+service WorkspaceAuditService {
+  // Lists audit records in the caller's workspace, newest first. Supports
+  // time, actor, resource and action filters plus keyset cursor pagination.
+  // Requires an active owner or admin membership.
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse);
+
+  // Returns one audit record from the caller's workspace by id. Missing and
+  // cross-workspace ids both return NotFound. Requires an active owner or
+  // admin membership.
+  rpc GetAuditLog(GetAuditLogRequest) returns (GetAuditLogResponse);
+}
+
+// WorkspaceAuditLog mirrors one public.workspace_audit_logs row. Metadata is
+// sanitized on write and defensively on read so sensitive keys and values are
+// never returned.
+message WorkspaceAuditLog {
+  string id = 1;
+  string workspace_id = 2;
+  optional string user_id = 3;
+  string action = 4;
+  optional string resource_type = 5;
+  optional string resource_id = 6;
+  google.protobuf.Struct metadata = 7;
+  optional string ip_address = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListAuditLogsRequest {
+  // Optional exact filters.
+  optional string action = 1;
+  optional string resource_type = 2;
+  optional string resource_id = 3;
+
+  // Optional actor filter. Empty and duplicate ids are ignored.
+  repeated string user_ids = 4;
+
+  // Optional inclusive created_at range.
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+
+  // Optional case-insensitive keyword matched against action, resource_type,
+  // resource_id and ip_address.
+  string q = 7;
+
+  // Opaque keyset cursor returned as next_cursor by a previous page.
+  string cursor = 8;
+
+  // Page size. Zero uses the default 50; values above 200 are rejected.
+  int32 limit = 9;
+}
+
+message ListAuditLogsResponse {
+  repeated WorkspaceAuditLog items = 1;
+  optional string next_cursor = 2;
+}
+
+message GetAuditLogRequest {
+  string id = 1;
+}
+
+message GetAuditLogResponse {
+  WorkspaceAuditLog audit_log = 1;
+}

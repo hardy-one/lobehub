@@ -16,7 +16,9 @@
   token 查询、待处理列表、live 链接列表与计数、撤销、状态流转与接受时的事务内 membership 创建/复活/复用。
 - `core/`：不接触 I/O 的纯规则（角色校验 / 归一化、slug 格式、默认 team identifier 推导）。
 
-未新增 proto、API、RPC、路由或数据库迁移；未修改 identity 现有权限表查询或既有页面。
+基础 store 阶段未新增 proto、API、RPC、路由或数据库迁移；未修改 identity 现有权限表
+查询或既有页面。后续按任务追加的章节单独记录各自差异；LOBE-781 审计日志仅新增
+`00021` append-only 触发器迁移，不改变 `workspace_audit_logs` 冻结列。
 
 ## 1. 导出 API
 
@@ -1025,3 +1027,47 @@ schema，无新表/迁移：
   cancel。
 - 缺口：不自动创建 acceptance/verify run 或站点部署；不执行自动评审/发布工作流；不写
   audit log；不改既有 Project/Task/Goal/Work RPC；未挂载 edge/cmd 装配。
+
+## 12. WorkspaceAuditLog 追加只读持久化（LOBE-781）
+
+新增 `store/audit_log_store.go`、`store/audit_log_metadata.go`、
+`store/audit_log_errors.go` 与 `store/audit_log_store_test.go`：
+
+- `AuditLogStore`：per-request 绑定 `UserID` / `WorkspaceID` / `Clock`。
+  - `Append(ctx, AuditLogAppendInput) (*AuditLogRecord, error)`：向
+    `public.workspace_audit_logs` 追加一行；空 id 用 `kernel.NewNanoID(16)`；action 必填；
+    workspace 与 actor 只取 store 绑定值；metadata 经清洗后以 JSONB 写入；返回数据库行。
+  - `AppendAuditLog(ctx, workspace.AuditLogAppend) (string, error)`：实现
+    `internal/domain/workspace/ports.go` 的跨域 `AuditLogWriter` 端口，供未来域内调用。
+  - `Get(ctx, id)`：owner/admin 读取；缺失或属于其他 workspace 均返回 `(nil, nil)`，
+    API 映射 `NotFound`。
+  - `List(ctx, AuditLogFilter)`：owner/admin 读取；SQL 参数化过滤 `action`、
+    `resource_type`、`resource_id`、`user_ids`、`start_time`/`end_time`、`q`；按
+    `created_at DESC, id DESC` 排序；cursor 为 base64url `(RFC3339Nano, id)` keyset；
+    `limit=0` 默认 50，负数/>200 为 `ErrInvalidInput`；多取一行判断 `next_cursor`。
+  - 无 Update/Delete 方法；`ErrWorkspaceScopeRequired`、`ErrAuditLogConflict` 新增；
+    `workspace_audit_logs_pkey` 冲突映射 `ErrConflict + ErrAuditLogConflict`。
+- Metadata 安全：`encodeSanitizedAuditMetadata` 先 JSON round-trip 拒绝 cycle/不支持类型，
+  限 64 KiB、深度 16、节点 4096；递归剔除大小写/分隔符归一后命中
+  token/secret/password/passwd/authorization/cookie/apiKey/privateKey/accessKey/bearer/
+  credential/sessionId/sessionToken 的键。`decodeAuditLogMetadata` fail-closed，对历史/
+  直接写入数据在读取时再次清洗，非法/超限 JSON 回退空对象。
+- 数据库级不可变：新增 Goose
+  `db/migrations/00021_workspace_audit_append_only.sql`，在冻结表上安装
+  `BEFORE UPDATE OR DELETE` 触发器。直接 UPDATE/DELETE 抛 SQLSTATE 55000；当父
+  `workspaces` 行已由基线 FK 的 `ON DELETE CASCADE` 删除时允许级联删除，保留既有
+  workspace 硬删语义。
+- 基线映射：`packages/database/src/models/workspaceAuditLog.ts` 的 `create`/`list`、
+  `packages/database/src/schemas/workspace.ts` 的 `workspaceAuditLogs`（id/workspace_id/
+  user_id/action/resource_type/resource_id/metadata/ip_address/created_at）。
+- 与基线差异：新增 `Get`、单维度精确过滤与组合过滤、稳定复合 keyset cursor、metadata
+  写入及读取双重清洗、owner/admin 门禁和 DB 级 append-only 触发器；列表关键字仍匹配
+  action/resourceType/resourceId/ipAddress（不搜索 metadata）。未暴露创建 RPC，不实现
+  `countJoinsByInvitation` 聚合 helper，也未将各域自动审计埋点接入本 writer。
+- 真实 PG 测试：`audit_log_store_test.go` 覆盖追加字段/默认 id/DDL 列顺序、metadata
+  写入后与历史行读取时清洗、所有过滤维度及组合/空结果、三页 keyset/默认 limit/越界
+  与非法 cursor、owner/admin 可读与 member/viewer/非成员拒绝、跨 workspace 隔离、
+  重复 id/非法 action/cycle/缺失 scope/nil DB，以及反射无 update/delete 方法、直接
+  UPDATE/DELETE 以 55000 被拒且内容不变、workspace 删除级联日志。
+- 缺口：不接入全库各域自动审计埋点；不实现导出、归档、保留清理 worker、外部 SIEM、
+  合规报表与 edge/cmd 装配。

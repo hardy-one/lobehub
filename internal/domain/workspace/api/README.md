@@ -465,3 +465,31 @@ deadline → `Canceled`/`DeadlineExceeded`；nil DB 与未知错误 → 固定 `
 `project_ops_handler_auth_test.go`（全部 22 个 RPC 的 missing actor/anonymous/
 nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
 `internal/edge/assembly`/`cmd/lobe-core`；完整差异与缺口见交付报告。
+
+## 12. WorkspaceAuditService（LOBE-781）
+
+新增 `api/audit_log_handler.go`、`audit_log_mapping.go`、`audit_log_errors.go` 与
+`audit_log_pg_test.go`；`AuditLogHandler` 实现生成接口并通过 `Mount` 注册独立
+`WorkspaceAuditService`，不修改既有 `WorkspaceService`：
+
+- `ListAuditLogs`（只读）：请求支持 `action`、`resource_type`、`resource_id`、
+  `user_ids`、`start_time`/`end_time`、`q`、`cursor`、`limit`；响应为
+  `WorkspaceAuditLog` 列表 + optional `next_cursor`。
+- `GetAuditLog`（只读）：按 id 读取当前 workspace 记录；缺失/跨 workspace 返回
+  `NotFound`。
+- actor/workspace 只来自 `kernel.ActorContext`；请求不含 workspace id/user id。
+  owner/admin 可读，member/viewer/非成员 `PermissionDenied`；无 workspace scope
+  `FailedPrecondition`；未认证 `Unauthenticated`。
+- API 校验 `limit` 为 0..200、timestamp 合法；store 校验 cursor 与 start≤end。
+  `ErrInvalidInput` → `InvalidArgument`，`ErrAuditLogConflict` → `AlreadyExists`，
+  `ErrWorkspaceScopeRequired` → `FailedPrecondition`，其余沿用 workspace 错误映射
+  （SQL/驱动细节绝不透传）。
+- metadata 映射为 `google.protobuf.Struct`，来源已由 store 写入/读取双重清洗；API
+  测试额外验证 proto 列表与详情响应不含 token/secret/authorization/apiKey/cookie 或
+  其值。
+- 真实 PG 测试：`audit_log_pg_test.go` 覆盖列表/详情、时间/actor/resource/action 与
+  组合过滤、空结果、四页 keyset 分页、limit 0/负数/201、非法 cursor/时间范围、
+  owner/admin 与 member/viewer/非成员/无 workspace/匿名权限矩阵、跨 workspace 隔离、
+  历史敏感 metadata 响应清洗，以及 protoreflect 断言服务仅含两个只读 RPC。
+- 缺口：不提供对外追加 RPC（只允许内部 writer/store），未挂载
+  `internal/edge/assembly`/`cmd/lobe-core`；不实现导出/归档/SIEM。

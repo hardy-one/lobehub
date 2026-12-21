@@ -450,6 +450,8 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrSlugConflict)
 	case "workspaces_pkey":
 		sentinels = append(sentinels, ErrWorkspaceIDConflict)
+	case "workspace_audit_logs_pkey":
+		sentinels = append(sentinels, ErrAuditLogConflict)
 	case "workspace_members_workspace_id_user_id_pk":
 		sentinels = append(sentinels, ErrMemberConflict)
 	case "workspace_members_unique_active_owner_idx":

@@ -37,12 +37,12 @@ func resetWorkspaceTables(t *testing.T) {
 		DELETE FROM workspace_user_settings;
 		DELETE FROM workspace_invitations;
 		DELETE FROM workspace_members;
+		DELETE FROM workspaces;
 		DELETE FROM workspace_audit_logs;
 		DELETE FROM tasks;
 		DELETE FROM resource_permissions;
 		DELETE FROM devices;
 		DELETE FROM agent_history_jobs;
-		DELETE FROM workspaces;
 		DELETE FROM users;`)
 	if err != nil {
 		t.Fatalf("reset workspace tables: %v", err)

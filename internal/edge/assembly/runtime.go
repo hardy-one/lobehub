@@ -24,6 +24,7 @@ import (
 	integrationapi "github.com/hardy-one/lobehub-native/internal/domain/integration/api"
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/mcp"
+	tools "github.com/hardy-one/lobehub-native/internal/domain/integration/tools"
 	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
@@ -134,6 +135,7 @@ type Runtime struct {
 	sqlDB        *sql.DB
 	pool         *postgres.Pool
 	redisManager *platformredis.Manager
+	toolRegistry *tools.Registry
 
 	closeOnce sync.Once
 	closeErr  error
@@ -209,6 +211,12 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		return nil, fmt.Errorf("assembly: create integration secret cipher: %w", err)
 	}
 
+	toolRegistry, err := buildToolRegistry(sqlDB, resolved.now)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+
 	redisManager := platformredis.NewManager(platformredis.ConfigFromEnv())
 	edgeServer, err := buildEdgeServer(
 		sqlDB,
@@ -265,6 +273,7 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		"oidc", "disabled",
 		"key_vaults", "enabled",
 		"comfyui_webapi", true,
+		"tier1_tools", len(toolRegistry.Identifiers()),
 		"extra_routes", len(resolved.extraRoutes),
 		"shutdown_timeout", cfg.ShutdownTimeout.String(),
 	)
@@ -276,6 +285,7 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		sqlDB:        sqlDB,
 		pool:         pool,
 		redisManager: redisManager,
+		toolRegistry: toolRegistry,
 	}, nil
 }
 
@@ -302,6 +312,16 @@ func (r *Runtime) ServicePaths() []string {
 		return nil
 	}
 	return append([]string(nil), r.servicePaths...)
+}
+
+// ToolRegistry returns the assembled Tier 1 builtin tool registry for
+// AgentRuntime and other in-process callers. The returned registry is shared
+// by the Runtime and is safe for concurrent use.
+func (r *Runtime) ToolRegistry() *tools.Registry {
+	if r == nil {
+		return nil
+	}
+	return r.toolRegistry
 }
 
 // HTTPServer builds the edge HTTP server for addr with the app timeouts.

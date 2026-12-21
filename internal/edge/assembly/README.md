@@ -3,10 +3,13 @@
 本包把已交付的 `lobe-core` 边缘能力装配成可运行的进程入口：读取并校验配置、
 建立唯一 PostgreSQL 连接池与派生 `*sql.DB`、构造 authn、构造 `internal/edge/server`
 的 ConnectRPC 服务、挂载全部已交付 domain handler，并通过 `internal/edge/app`
-组合 `/healthz`、ComfyUI webapi 与可选 ExtraRoutes。
+组合 `/healthz`、ComfyUI webapi 与可选 ExtraRoutes；同时通过 `tools/wiring`
+组合全部 36 个 Tier 1 builtin 工具注册表，经 `Runtime.ToolRegistry()` 提供给上层
+AgentRuntime。
 
-`cmd/lobe-core/main.go` 只负责读取环境变量、装配 `Runtime`、监听 TCP 与等待信号；
-全部依赖构造、HTTP composer 与 graceful shutdown 都在本包完成并可直接测试。
+`cmd/lobe-core/main.go` 只负责读取环境变量、装配 `Runtime`、确认
+`Runtime.ToolRegistry()` 可用、监听 TCP 与等待信号；全部依赖构造、HTTP composer
+与 graceful shutdown 都在本包完成并可直接测试。
 
 ## 1. 文件
 
@@ -14,8 +17,11 @@
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `doc.go`              | 包说明、装配范围与显式降级规则                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes/authenticator/observer/rate limit/extra services）、`ServicePaths`、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes/authenticator/observer/rate limit/extra services）、`ServicePaths`、`ToolRegistry`、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `tools.go`            | ToolRegistry 组合根：调用 `tools/wiring` 首批 6 + 第二批 15 + 内容/交互 9 + UI/产物 6 的真实 PG 组合函数，校验 36 个 Tier 1 identifier 与 fail-closed 约束                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `tools_test.go`       | ToolRegistry 无 DB / 部分依赖缺失 fail-closed、nil Runtime provider 回归                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `tools_pg_test.go`    | 真实 PostgreSQL 17 临时库：Runtime.ToolRegistry() 36 工具、calculator / memory / work / notebook 执行、deferred UI 端口 unavailable、Tier 2/3 未注册                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、71 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务，LOBE-788～792 新增 Meeting、Contact、ContactRequest、ContactTag、EmojiPack、TaskComment、TaskActivity、AgentMail 服务，以及 LOBE-822 新增 ModelService、GenerationService、UsageService 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
 | `assembly_edge_i_pg_test.go` | 真实 PostgreSQL 17 + HTTP 探针：LOBE-788～792 八个新服务的 Connect 路径互不冲突、未认证 / 伪造 `X-User-Id` / 伪造 `X-Workspace-Id` 返回 401、认证后八个服务可达、伪造 actor 头与请求体 actor 不改变归属、identity/model/conversation/workspace/integration/knowledge 既有代表服务回归、实时监听 graceful shutdown 与幂等 Close |
 | `edge_traffic_matrix_pg_test.go` | 真实 PostgreSQL 17 临时库 + `assembly.New` + `httptest` 流量矩阵（LOBE-812）：API key 逐路径 scope 矩阵（identity/knowledge/conversation/workspace/integration/agent/edge 代表服务与本批新增 RPC）、会话/匿名主体不受 scope 限制、限流 429 + `Retry-After`（注入时钟）、`X-Request-Id`/`traceparent`/`tracestate` 与结构化访问日志/Observer、测试专用服务 panic recover、71 个已挂载服务的显式 scope 覆盖审计与 procedure override 校验 |
@@ -295,6 +301,52 @@ HTTP 路由：
   路径唯一与非 nil handler。
 - `Runtime.ServicePaths()` / `(*edgeserver.Server).ServicePaths()`：返回排序后的已挂载
   ConnectRPC 服务路径副本，供 scope 覆盖审计与装配自检使用。
+- `Runtime.ToolRegistry()`：返回与 Runtime 共享、可并发使用的 Tier 1 builtin
+  `*tools.Registry`（36 个工具），供上层 AgentRuntime 在进程内获取；不新增 ConnectRPC。
+
+### 5.3 ToolRegistry 装配（LOBE-833）
+
+`assembly.New` 在构造 authn / edge server 前，使用同一个 `*sql.DB` 与注入 clock
+调用现有 `tools/wiring` 组合函数：
+
+1. `NewBuiltinDependencies(db, WithClock(now), WithUI())`：首批 6 工具的全部真实领域
+   适配器、第三批 9 个内容/交互/验证真实适配器，以及第四批 6 个 UI/产物端口
+   （Artboard / Canvas / Dashboard / Attachments 为真实 PG 适配器；A2UI / Computer
+   Use 为既有 fail-closed deferred 端口）；
+2. `NewSecondBatchDependencies(db, WithClock(now))`：第二批 15 工具（12 个工具包 +
+   agent-signal 四种模式）的真实适配器；
+3. 合并为 `tools.BuiltinDependencies` 后经 `tools.NewBuiltinRegistry` 一次性注册
+   **36 个 Tier 1 canonical identifier**（`tools.BuiltinIdentifiers()` 30 +
+   `tools.UIBuiltinIdentifiers()` 6），并保留 `lobe-goal`、`lobe-skills`、
+   `lobe-dashboard` 等 legacy alias；随后用 `Registry.List()` 刷新真实
+   `ActivatorAdapter` 的可发现工具目录，使 activator 覆盖全部 36 个工具。
+
+Fail-closed 约定：
+
+- `db == nil`、任一 `tools/wiring` 构造失败、UI 依赖缺失、`tools.NewBuiltinRegistry`
+  返回错误、实际注册数不是 36 或缺少任一预期 Tier 1 identifier，`assembly.New`
+  均返回错误，并在返回前关闭已创建的数据库 / Redis 资源；
+- Tier 2/3 的 11 个工具（`Tier2Identifiers()`）当前**不注册**：真实 `RunnerPort` /
+  `DeviceRelayPort` / `HTTPPort` / `SSRFGuard` 尚未交付；未注入 runner 时调用返回
+  `unknown_tool`，不伪造执行成功；
+- UI 批次的 A2UI / Computer Use 已注册但走 deferred 端口，调用返回 `unavailable`，
+  直到后续装配注入真实实现；
+- 启动日志记录 `tier1_tools=36`；`cmd/lobe-core` 在监听前检查
+  `Runtime.ToolRegistry() != nil` 并记录 `lobe-core tool registry ready`，随后才
+  接受 HTTP 流量。
+
+真实 PG 装配测试位于 `tools_pg_test.go`（沿用 `lobe_native_edge_assembly_*` 临时库，
+退出 `DROP DATABASE ... WITH (FORCE)`，不触碰 `lobechat_test_hl`）：
+
+- `TestRuntimeToolRegistryRealPG` 断言 `Runtime.ToolRegistry()` 精确注册 36 个 Tier 1
+  identifier、无 Tier 2/3 工具、启动日志带 `tier1_tools=36`；
+- 代表性工具经真实 PG 执行：`lobe-calculator`（无领域依赖）、`lobe-user-memory`
+  `addContextMemory`、`lobe-work` `createWork`、`lobe-notebook` `createDocument`
+  均返回成功并写入对应表；
+- `lobe-a2ui` deferred 端口返回 `unavailable`；`lobe-web-browsing` 未注册返回
+  `unknown_tool`。
+- `tools_test.go` 覆盖 `buildToolRegistry(nil)`、空依赖、缺失单个第二批端口与
+  nil `Runtime.ToolRegistry()` 的 fail-closed / nil 行为。
 
 ## 6. 测试
 
@@ -360,6 +412,10 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   - `TestEdgeTrafficMatrixScopeCoverageAudit`：从 `Runtime.ServicePaths()` 枚举 71 个
     已挂载服务，断言每个服务有显式规则、39 条 procedure override 均指向真实已挂载
     RPC、未知路径 fail closed。
+- `internal/edge/assembly`（`tools_test.go` / `tools_pg_test.go`）：覆盖 LOBE-833
+  ToolRegistry 组合根、36 个 Tier 1 工具注册、真实 PG 代表性工具执行、deferred UI
+  端口 `unavailable`、Tier 2/3 未注册 `unknown_tool`，以及 nil DB / 部分依赖缺失
+  fail-closed。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
   47 个新增 / 既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
   API Key 认证访问 `AgentService/ListAgents`、`NotificationService/ListNotifications`
@@ -370,7 +426,7 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   占位 / 内部服务 404、未知路径 404 与上下文取消后的优雅停机；另有编译后
   真实二进制 smoke（`TestBinarySmokeNewServices`）覆盖 health、新增服务 401、
   API Key 认证 200 与参数校验 400、占位 / 内部服务 404、`SIGTERM` 退出码 0 与日志脱敏；
-  并保留缺配置 / 非法 DSN 失败路径测试。
+  两条启动路径均断言启动日志包含 `tier1_tools=36`；并保留缺配置 / 非法 DSN 失败路径测试。
 
 ## 7. 明确未做
 
@@ -379,5 +435,8 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 - 不实现浏览器 Session 认证、OIDC 登录 / 授权 /token 交换、OIDC HTTP 回调、Passkey/2FA；
 - 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth HTTP 回调、webhook 回调或其它
   `webapi/*` 路由；
+- 不注册 Tier 2/3 的 11 个工具，不实现真实 gateway / runner / 设备隧道 / 外部网络 /
+  AgentRuntime；后续注入真实 `RunnerPort`、`DeviceRelayPort`、`HTTPPort` 与
+  `SSRFGuard` 后再装配；
 - 不实现 TLS 终止、容器编排或完整生产部署配置；
-- 不修改任何业务域行为、proto 或生成物。
+- 不修改任何既有工具 manifest 语义、业务域行为、proto 或生成物。

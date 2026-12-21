@@ -341,6 +341,13 @@ func waitForHealth(t *testing.T, client *http.Client, baseURL string) {
 	}
 }
 
+func assertToolRegistryLogged(t *testing.T, output string) {
+	t.Helper()
+	if !strings.Contains(output, "tier1_tools=36") {
+		t.Fatalf("lobe-core startup output missing tier1_tools=36:\n%s", output)
+	}
+}
+
 func postConnectJSON(
 	t *testing.T,
 	client *http.Client,
@@ -438,6 +445,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 	baseURL := "http://" + addr
 	client := &http.Client{Timeout: 5 * time.Second}
 	waitForHealth(t, client, baseURL)
+	assertToolRegistryLogged(t, output.String())
 
 	t.Run("healthz", func(t *testing.T) {
 		resp, err := client.Get(baseURL + "/healthz")
@@ -793,6 +801,7 @@ func TestBinarySmokeNewServices(t *testing.T) {
 	baseURL := "http://" + addr
 	client := &http.Client{Timeout: 5 * time.Second}
 	waitForHealth(t, client, baseURL)
+	assertToolRegistryLogged(t, output.String())
 
 	newServiceProcedures := []struct {
 		name      string

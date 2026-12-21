@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -35,6 +36,14 @@ func run(ctx context.Context, output io.Writer) error {
 		return err
 	}
 	defer func() { _ = runtime.Close() }()
+
+	toolRegistry := runtime.ToolRegistry()
+	if toolRegistry == nil {
+		return errors.New("lobe-core: tool registry is not configured")
+	}
+	logger.Info("lobe-core tool registry ready",
+		"tier1_tools", len(toolRegistry.Identifiers()),
+	)
 
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

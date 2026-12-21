@@ -529,7 +529,8 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 ### 未实现项（LOBE-805 wiring）
 
 - 本批次 wiring 只为首批六个工具提供真实领域适配器；第二批、第三批、UI/产物协议与
-  Tier 2/3 网络工具在 `tools` 包中以端口契约与 fake 测试交付，真实适配器留待后续 wiring。
+  Tier 2/3 网络工具在 `tools` 包中以端口契约与 fake 测试交付；其中第二批 12 个工具包
+  的真实领域/PG 适配器已在 LOBE-808 补齐（见下节），第三批/UI/Tier 2/3 仍留待后续 wiring。
 - 未接 `cmd/lobe-core` 装配；本批次只提供 `integration/tools/wiring` 组合函数与真实
   领域适配器。本包自身仍用 fake ports 做 Registry 行为测试，真实适配器由
   `internal/domain/integration/tools/wiring` 的真实 PG 测试覆盖。
@@ -658,3 +659,136 @@ scope 透传、legacy dashboard alias 与 `NewBuiltinTools`/`NewBuiltinRegistry`
 panic 恢复/scope 透传；Schema 子集校验；六个工具各自成功与失败路径（含 permission、
 invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`tools/wiring` 额外覆盖
 真实 PG 的五类领域适配器、组合根 fail-closed、六个工具注册及 calculator 无领域端口执行。
+
+## 第二批真实领域适配器与组合根（LOBE-808）
+
+- 基线：`/home/hardy/Workspace/LobeHub/lobehub-native-rewrite` 的
+  `refactor/native-backend` HEAD `c00222018c004d63433e8b76f6635ab235ab3723`。
+- 交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-wiring-agent-t`，
+  分支 `refactor/native-layer3-integration-tools-wiring-agent-t`；未 push。交付报告见
+  `BUILTIN_TOOLS_WIRING_AGENT_T_DELIVERY.md`。
+- 适配器按限界上下文落在各自 `wiring` 包，`integration/tools/wiring` 只负责组合；
+  不直接跨域导入 store/app。
+
+### 适配器与领域服务映射
+
+| Port | 真实适配器 | 复用的领域能力 / 持久化 |
+| --- | --- | --- |
+| `WorkPort` | `workspace/wiring.NewWorkAdapter` | `WorkStore`（`works`/`work_versions`、资源唯一、版本化、软删与引用保护） |
+| `ProjectPort` | `workspace/wiring.NewProjectAdapter` | `ProjectStore`/`ProjectWorkingDirectoryStore`（`projects`/`project_working_directories`/`environments`）、`conversation/wiring.ProjectTopicAdapter`（`topics.metadata` 待切换目标）、`integration/wiring.DeviceAdapter`（`devices` 可选设备） |
+| `AgentBuilderPort` / `AgentManagementPort` | `agent/wiring.NewAgentBuilderAdapter` / `NewAgentManagementAdapter` | `AgentService`/`AgentStore`（`agents` CRUD、可见性、编辑/删除权限、复制）、`model/wiring.ProviderCatalog`（`ai_providers`/`ai_models`）、`integration/wiring.PluginAdapter`（`user_installed_plugins`） |
+| `AgentDocumentsPort` | `agent/wiring.NewAgentDocumentsAdapter` | `AgentDocumentStore`（`agent_documents` 联表 `documents`）、`CountChildrenByParent`、`documents.parent_id` 树移动/循环保护、软删级联 |
+| `AgentSignalPort` | `integration/tools/wiring.newAgentSignalAdapter` | `integration/wiring.SkillsAdapter`（`agent_skills`/`agent_skill_versions` 管理技能）、`knowledge/wiring.MemoryAdapter`（`user_memories*`）、`agent/wiring.AgentSignalProposalAdapter`（`briefs` 中 `agent-signal:nightly-review` 提案） |
+| `GroupAgentBuilderPort` | `agent/wiring.NewGroupAgentBuilderAdapter` | `ChatGroupStore`（`chat_groups`/`chat_groups_agents`、supervisor/成员/可见性与编辑守卫）、`AgentService`、provider/plugin 端口 |
+| `GroupManagementPort` | `agent/wiring.NewGroupManagementAdapter` | `ChatGroupStore` 成员/组长校验后转发可注入的 `GroupDispatchRuntime`（AgentRuntime 延后） |
+| `LobeAgentPort` | `integration/tools/wiring.newLobeAgentAdapter` | `knowledge/wiring.PlanDocumentAdapter`（`documents` 中 `agent/plan`）+ `conversation/wiring.TopicDocumentAdapter`（`topic_documents`）+ 计划 metadata 中的 todos；其余动作走可注入 runtime 端口 |
+| `SkillsPort` | `integration/wiring.NewSkillsAdapter` | `SkillService`/`SkillStore`（`agent_skills`/`agent_skill_versions`/资源文件、版本发布、名称与文件校验）+ 可选 `SkillRunner` |
+| `SkillStorePort` | `integration/wiring.NewSkillStoreAdapter` | 仅可注入 `SkillMarket`（市场搜索/导入延后）；未配置时显式 `unavailable`，不发网络请求 |
+| `SkillMaintainerPort` | `integration/wiring.NewSkillMaintainerAdapter` | `SkillService` 管理技能列表/读取/创建/发布版本/重命名 + `agent/wiring.SkillDocumentAdapter`（源文档转技能并软删） |
+
+### 可组合构造函数与 fail-closed
+
+保留既有首批六工具行为：
+
+- `NewBuiltinDependencies(db, opts...)`、`NewBuiltinTools(db)`、`NewRegistry(db)` 仍只装配首批
+  六个工具（`lobe-calculator`、`lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、
+  `lobe-task`、`builtin-goal`），行为与既有测试不变。
+- 新增 `SecondBatchDependencies` 与 `NewSecondBatchDependencies(db, opts...)`：构造 12 个
+  第二批端口适配器；`db == nil` 或任一适配器为空即返回错误。
+- 新增 `NewSecondBatchBuiltinTools` / `NewSecondBatchRegistry`：装配第二批 15 个工具
+  （12 个包 + Agent Signal 四模式）。
+- 新增 `NewAllBuiltinTools` / `NewAllRegistry`：组装首批 6 + 第二批 15，共 21 个工具；
+  `NewAllRegistry` 保留 legacy alias `lobe-skills` 等查找。
+- 可注入的延后能力（缺省 fail-closed，不注册假实现）：
+  `WithAgentMarketToolSearcher`、`WithAgentCallRuntime`、`WithGroupDispatchRuntime`、
+  `WithSkillRunner`、`WithSkillMarket`、`WithLobeAgentRuntime`、`WithLiteXMLNodeEditor`。
+
+### 各工具真实 PG 动作与延后项
+
+- **lobe-work**：`createWork`、`updateWork`、`deleteWork` 全部真实 PG。collection 的图片列表、
+  cover 与 `agentEditable` 标记存储于 metadata；link 以 `(user, topic, canonical URL)` 复用并追加版本；
+  generation/file 引用解析仍留待文件域适配器，未解析引用按传入值保存。
+- **lobe-agent-builder**：`getAvailableModels`（真实 PG provider/model 目录）、`installPlugin`
+  （写 `user_installed_plugins` + `agents.plugins`）、`updateConfig`（含 plugin toggle、
+  editorData 清理与配置/元数据归一）、`updatePrompt` 为真实 PG；`searchMarketTools` 经
+  `MarketToolSearcher` 延后，缺省返回 `unavailable`。
+- **lobe-agent-documents**：`createDocument`、`listDocuments`、`readDocument`、
+  `replaceDocumentContent`、`removeDocument`（含 withChildren 递归软删）、`renameDocument`、
+  `copyDocument`、`createFolder`、`moveDocuments`（含父子循环保护与 unchanged/failed 状态）、
+  `updateLoadRule` 为真实 PG；`modifyNodes` 依赖 Lexical/LiteXML 无头编辑器 worker，经
+  `LiteXMLNodeEditor` 延后，缺省 `unavailable`。文档当前在 Go 侧以 Markdown/plain 内容读写，
+  `readDocument` 的 XML 格式回退到内容文本；`currentTopic` 按文档 metadata 过滤（在分页后过滤，
+  与基线分页语义存在差异）。
+- **lobe-agent-management**：`createAgent`、`updateAgent`、`deleteAgent`、
+  `getAgentDetail`、`duplicateAgent`、`installPlugin`、`updatePrompt`、`searchAgent`
+  （`user`/`all` 本地范围）为真实 PG；`searchMarketTools`（市场）与 `searchAgent` 的
+  `market` 来源延后；`callAgent` 经 `AgentCallRuntime` 延后。
+- **agent-signal 四模式**：`listManagedSkills`、`getManagedSkill`、`writeMemory`、
+  `createSkillIfAbsent`、`replaceSkillContentCAS`（内容 hash/version CAS）、
+  `listSelfReviewProposals`、`readSelfReviewProposal`、`createSelfReviewProposal`、
+  `refreshSelfReviewProposal`、`supersedeSelfReviewProposal`、`closeSelfReviewProposal`
+  为真实 PG；`recordSelfReviewIdea` / `recordReflectionIdea` / `recordSelfFeedbackIntent`
+  保持工具既有回显语义（不写库）。
+- **lobe-group-agent-builder**：`getAgentInfo`、`searchAgent`、`createAgent`、
+  `createGroup`（含可选 supervisor 虚拟 agent 与 membership）、`batchCreateAgents`、
+  `inviteAgent`、`removeAgent`（保护 supervisor）、`getAvailableModels`、
+  `installPlugin`（定位 supervisor/scope agent）、`updateConfig`、`updateAgentPrompt`、
+  `updateGroup`、`updateGroupPrompt` 为真实 PG；`searchMarketTools` 延后。群组创建与
+  agent 创建跨 store，缺少跨域事务，失败补偿为删除新 agent（不保证回滚 group）。
+- **lobe-group-management**：`speak`、`broadcast`、`executeAgentTask`、
+  `executeAgentTasks` 先在真实 PG 校验群组/成员，再转发 `GroupDispatchRuntime`；
+  缺省 `unavailable`。`vote` 保持基线未实现。
+- **lobe-agent**：`createPlan`、`updatePlan`、`createTodos`、`updateTodos`、`clearTodos`
+  真实 PG（`documents` `agent/plan` + `topic_documents` + metadata.todos；
+  创建 todos 前必须已有 plan，否则 `failed_precondition`）；`analyzeMedia`、
+  `askUserQuestion`、`callSubAgent`、`cancelSubAgent`、`vent` 分别经 `LobeMediaAnalyzer`、
+  `LobeUserQuestioner`、`LobeSubAgentRuntime`、`LobeVentRecorder` 延后。
+- **builtin-skills**：`activateSkill`、`readReference`、`listSkills`、`getSkill`、
+  `createSkill`、`updateSkill` 真实 PG；`runCommand`、`getCommandOutput`、`execScript`、
+  `exportFile` 经 `SkillRunner` 延后（缺省 `unavailable`），不启动进程。
+- **lobe-skill-store**：`searchSkill`、`importFromMarket`、`importSkill` 全部经
+  `SkillMarket` 延后（缺省 `unavailable`），不发起外部网络请求。
+- **lobe-skill-maintainer**：`listSkills`、`getSkill`、`createSkill`、
+  `replaceSkillIndex`、`renameSkill` 真实 PG（`agent_skills` 管理技能 + 版本/资源）；
+  `sourceAgentDocumentId` 通过 `SkillDocumentAdapter` 更新文档 metadata 并软删；
+  旧式 `skills/bundle` 文档技能不迁移、不列出（以 registry 为权威）。
+- **builtin-project**：`listRunners`、`getEnvironment`、`updateEnvironment`、
+  `addRunner`、`removeRunner`、`reorderRunners`、`switchRunner`、
+  `switchToPersonalDevice` 全部真实 PG（`project_working_directories`、`environments`、
+  `topics.metadata`、`devices`）。`sandbox` runner 固定置于末尾，不持久化 sandbox 排序；
+  设备在线状态由 `devices.last_seen_at` 5 分钟窗口推断，设备网关的 `statPath` 可达性探测延后；
+  `addRunner` 拒绝 workspace 下的个人设备，`switchToPersonalDevice` 仅接受个人设备。
+
+### 真实 PG 测试
+
+位于 `internal/domain/integration/tools/wiring`，沿用 `lobe_native_integration_tools_wiring_*`
+临时库和 Goose 迁移，退出时 DROP 并校验同前缀无残留，不触碰 `lobechat_test_hl`：
+
+- `second_batch_work_project_pg_test.go`：构造器 fail-closed、21 工具与 legacy alias 注册、
+  Work 3 动作/版本/幂等/权限/NotFound/跨 workspace 拒绝、Project 8 动作/环境配置/runner/
+  topic 待切换/个人设备/viewer 拒绝/NotFound/非法路径。
+- `second_batch_agent_pg_test.go`：Agent Builder/Management 创建/查询/更新/复制/删除/
+  provider 模型/插件安装/市场与运行时 unavailable/viewer 拒绝/NotFound/审批门；
+  Agent Documents 11 动作中的真实 PG 动作、folder/copy/move/loadRule/withChildren 软删、
+  viewer 拒绝、NotFound、`modifyNodes` unavailable。
+- `second_batch_group_signal_pg_test.go`：Group Agent Builder 14 动作、审批门、
+  supervisor/成员写入、viewer 拒绝、NotFound、market unavailable；Group Management
+  成员校验/四动作转发/`vote` 未实现/群组缺失；Agent Signal 管理技能、CAS、
+  memory、proposal 全生命周期、NotFound 与 review operation 前置条件。
+- `second_batch_lobe_skills_pg_test.go`：Lobe Agent 计划/todos/运行时 unavailable/
+  参数与状态前置；Skills 6 个 PG 动作 + 4 个命令/导出 unavailable + viewer/NotFound；
+  Skill Store 三动作 unavailable；Skill Maintainer 5 动作 + 源文档转换与 NotFound。
+
+### 差异与缺口（LOBE-808）
+
+- 未新增 ConnectRPC/proto、未接入 gateway/外部网络、未在 `cmd/lobe-core` 装配。
+- AgentRuntime/工作流/市场/sandbox 命令/媒体理解/用户提问/子 Agent/vent/LiteXML 编辑器
+  全部通过显式端口延后并 fail-closed，不伪装成功。
+- 没有跨域事务：group 创建 supervisor/agent 失败补偿仅删除新 agent；plan 创建若
+  `topic_documents` 关联失败不会删除已创建 plan 文档。
+- Agent Documents 不生成 Lexical editorData/LiteXML 快照，`modifyNodes` 延后；
+  `currentTopic` 列表在分页后按 metadata 过滤。
+- Group Management 只做成员校验与派发端口转发，不实现 K=N barrier、supervisor 恢复。
+- Project 不调用 device gateway `statPath`，在线状态按 `last_seen_at` 启发式判定；
+  sandbox runner 排序不持久化。
+- Skill Store 全部延后，Skill legacy 文档 bundle 不迁移；Skills/Agent Signal 不发外部网络。

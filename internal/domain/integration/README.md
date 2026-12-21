@@ -1,9 +1,10 @@
 # integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools + Remote MCP（L3 integration 域 A/B/C/D/F + ToolRegistry + 多批 Tier 1 / Tier 2/3 工具 + 真实适配器 + MCP 远程接线）
 
-本目录交付 native integration 限界上下文的十二批基础能力（第六批为工具注册与首批 Tier 1 工具，
+本目录交付 native integration 限界上下文的十三批基础能力（第六批为工具注册与首批 Tier 1 工具，
 第七批为 agent/skill/project/work 领域第二批 Tier 1 工具，第八批为内容/交互/验证 Tier 1 工具，
 第九批为 UI/产物协议 Tier 1 工具，第十批为 Tier 2/3 与网络工具 Runner/Relay 契约，
-第十一批为首批六工具的真实领域适配器与组合根，第十二批为远程 MCP 连接/工具调用）：
+第十一批为首批六工具的真实领域适配器与组合根，第十二批为远程 MCP 连接/工具调用，
+第十三批为第二批工具的真实领域/PG 适配器与组合根）：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -71,9 +72,26 @@
   LOBE-796 `mcp` 包完成远程 HTTP/SSE MCP 的 URL/SSRF 校验、KeyVault 凭据解密、
   `tools/list` 同步与 `tools/call` 结果/错误映射；不新增表或字段。详见
   `MCP_REMOTE_CONNECT_DELIVERY.md`。
+- 第十三批（第二批工具真实领域/PG 适配器，LOBE-808）：在 `workspace/wiring`、
+  `agent/wiring`、`conversation/wiring`、`knowledge/wiring`、`model/wiring` 与
+  `integration/wiring` 补齐 `work`、`agent-builder`、`agent-documents`、
+  `agent-management`、`agent-signal` 四模式、`group-agent-builder`、`group-management`、
+  `lobe-agent`、`skills`、`skill-store`、`skill-maintainer`、`project` 的真实适配器；
+  `integration/tools/wiring` 新增 `SecondBatchDependencies`、
+  `NewSecondBatchDependencies`/`NewSecondBatchBuiltinTools`/`NewSecondBatchRegistry` 与
+  `NewAllBuiltinTools`/`NewAllRegistry`，保留既有首批六工具构造器行为并在依赖缺失时
+  fail closed。AgentRuntime/工作流/市场/sandbox/媒体/问答/子 Agent/vent/LiteXML 编辑器
+  通过显式端口延后。详见 `tools/README.md` 与
+  `BUILTIN_TOOLS_WIRING_AGENT_T_DELIVERY.md`。
 
 ## 基线与范围
 
+- 第二批工具真实适配器 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-wiring-agent-t`，
+  分支 `refactor/native-layer3-integration-tools-wiring-agent-t`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  基线 SHA `c00222018c004d63433e8b76f6635ab235ab3723` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_WIRING_AGENT_T_DELIVERY.md`。
 - 远程 MCP 接线 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-mcp-connect-s`，
   分支 `refactor/native-layer3-integration-mcp-connect-s`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -544,8 +562,9 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
   未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
   agent-documents、agent-management、四模式 agent-signal、group-agent-builder、
   group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
-  port-based 实现，真实适配器留给后续 wiring 任务；`group-management.vote` 按基线显式
-  返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、acceptance-evidence、
+  port-based 实现，现已在 LOBE-808 补齐真实领域/PG 适配器与组合根（AgentRuntime、市场、
+  sandbox、媒体、子 Agent、LiteXML 编辑器等动作经显式端口延后）；`group-management.vote`
+  按基线显式返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、acceptance-evidence、
   self-iteration、activator、creds、user-interaction）同样按端口实现，真实适配器留给后续装配。
   第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）通过
   `BuiltinUIDependencies` 可选注入；前端渲染/Inspector、A2UI processor、Canvas guide/校验、

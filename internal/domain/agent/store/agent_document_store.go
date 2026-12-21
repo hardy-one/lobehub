@@ -89,6 +89,7 @@ type ListAgentDocumentsParams struct {
 	PolicyLoad     *string
 	SourceType     *string
 	Keyword        *string
+	ParentID       *string
 	IncludeDeleted bool
 	DeletedOnly    bool
 	Limit          int
@@ -906,6 +907,14 @@ func (s *AgentDocumentStore) buildListConditions(
 			conditions = append(conditions, "FALSE")
 		}
 	}
+	if params.ParentID != nil {
+		parentID := strings.TrimSpace(*params.ParentID)
+		if parentID == "" || strings.EqualFold(parentID, "root") {
+			conditions = append(conditions, "d.parent_id IS NULL")
+		} else {
+			conditions = append(conditions, "d.parent_id = "+b.add(parentID))
+		}
+	}
 	if params.Keyword != nil && strings.TrimSpace(*params.Keyword) != "" {
 		pattern := b.add("%" + strings.TrimSpace(*params.Keyword) + "%")
 		conditions = append(conditions,
@@ -913,6 +922,52 @@ func (s *AgentDocumentStore) buildListConditions(
 				pattern, pattern, pattern))
 	}
 	return conditions
+}
+
+// CountChildrenByParent counts live visible child documents per parent id for
+// one usable agent. Root documents use an empty key.
+func (s *AgentDocumentStore) CountChildrenByParent(
+	ctx context.Context,
+	agentID string,
+) (map[string]int, error) {
+	const op = "count agent document children"
+	if err := s.requireReady(op, ctx); err != nil {
+		return nil, err
+	}
+	agentID = strings.TrimSpace(agentID)
+	if agentID == "" {
+		return nil, invalidInputError(op, "agent id is required")
+	}
+	b := &queryBuilder{}
+	conditions := []string{
+		"ad.agent_id = " + b.add(agentID),
+		"ad.deleted_at IS NULL",
+	}
+	conditions = append(conditions, s.documentConditions(b, false)...)
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT COALESCE(d.parent_id, ''), COUNT(*)
+		FROM agent_documents ad
+		INNER JOIN documents d ON d.id = ad.document_id
+		INNER JOIN agents ag ON ag.id = ad.agent_id
+		WHERE %s
+		GROUP BY COALESCE(d.parent_id, '')`, joinAnd(conditions)), b.args...)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	counts := make(map[string]int)
+	for rows.Next() {
+		var parentID string
+		var count int
+		if scanErr := rows.Scan(&parentID, &count); scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		counts[parentID] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return counts, nil
 }
 
 // List returns one page of scoped bindings ordered by updated_at DESC, id ASC

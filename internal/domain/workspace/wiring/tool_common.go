@@ -100,7 +100,11 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalDecisionConflict),
 		errors.Is(err, store.ErrGoalWorkVersionConflict),
 		errors.Is(err, store.ErrGoalShareConflict),
-		errors.Is(err, store.ErrGoalSubscriptionConflict):
+		errors.Is(err, store.ErrGoalSubscriptionConflict),
+		errors.Is(err, store.ErrWorkIDConflict),
+		errors.Is(err, store.ErrWorkResourceConflict),
+		errors.Is(err, store.ErrWorkVersionConflict),
+		errors.Is(err, store.ErrWorkSharedResource):
 		return fmt.Errorf("%w: workspace resource conflict", tools.ErrConflict)
 	case errors.Is(err, store.ErrTaskArchiveBlocked),
 		errors.Is(err, store.ErrTaskDependencyCycle),
@@ -108,7 +112,8 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalArchiveBlocked),
 		errors.Is(err, store.ErrGoalNodeDeleteBlocked),
 		errors.Is(err, store.ErrGoalEdgeDeleteBlocked),
-		errors.Is(err, store.ErrGoalSubscriptionRevision):
+		errors.Is(err, store.ErrGoalSubscriptionRevision),
+		errors.Is(err, store.ErrWorkVersionCurrent):
 		return fmt.Errorf("%w: workspace operation is not available in the current state", tools.ErrFailedPrecondition)
 	case errors.Is(err, store.ErrReferenceViolation),
 		errors.Is(err, store.ErrTaskNotFound),
@@ -130,7 +135,11 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalShareNotFound),
 		errors.Is(err, store.ErrGoalSubscriptionNotFound),
 		errors.Is(err, store.ErrGoalSubscriptionSourceNotFound),
-		errors.Is(err, store.ErrGoalTraceNotFound):
+		errors.Is(err, store.ErrGoalTraceNotFound),
+		errors.Is(err, store.ErrWorkNotFound),
+		errors.Is(err, store.ErrWorkProjectNotFound),
+		errors.Is(err, store.ErrWorkKnowledgeBaseNotFound),
+		errors.Is(err, store.ErrWorkVersionNotFound):
 		return fmt.Errorf("%w: workspace resource not found", tools.ErrNotFound)
 	default:
 		return err

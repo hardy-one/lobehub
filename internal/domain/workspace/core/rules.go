@@ -65,6 +65,17 @@ func IsManagerRole(role string) bool {
 	return role == RoleOwner || role == RoleAdmin
 }
 
+// IsEditorRole reports whether a normalized active role may write workspace
+// content such as tasks and labels. Viewers keep read-only access.
+func IsEditorRole(role string) bool {
+	switch role {
+	case RoleOwner, RoleAdmin, RoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // NormalizeActiveRole mirrors getActiveWorkspaceMembershipRole: an "owner"
 // label that is not bound to workspaces.primary_owner_id is a legacy
 // co-owner label and counts as Admin everywhere.

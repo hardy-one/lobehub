@@ -93,3 +93,21 @@ func requireActiveManager(
 	}
 	return nil
 }
+
+// requireActiveEditor admits owner/admin/member actors and rejects viewers:
+// task and label writes mirror the baseline agent:update permission gate.
+func requireActiveEditor(
+	ctx context.Context,
+	q queryRower,
+	workspaceID string,
+	actorID string,
+) error {
+	membership, found, err := lookupActiveMembership(ctx, q, workspaceID, actorID)
+	if err != nil {
+		return err
+	}
+	if !found || !core.IsEditorRole(membership.Role) {
+		return fmt.Errorf("%w: actor is not an active workspace editor", ErrPermissionDenied)
+	}
+	return nil
+}

@@ -105,6 +105,51 @@ var (
 	// ErrPendingAgentTransfer is returned when deleting a workspace while a
 	// pending transfer agent-history job still references it.
 	ErrPendingAgentTransfer = errors.New("workspace/store: workspace has a pending agent transfer")
+
+	// ErrTaskNotFound is returned when a task is absent, trashed, or hidden by
+	// the caller's workspace/visibility scope.
+	ErrTaskNotFound = errors.New("workspace/store: task not found")
+	// ErrTaskConflict matches duplicate task ids or identifiers in one scope.
+	ErrTaskConflict = errors.New("workspace/store: task already exists")
+	// ErrTaskProjectNotFound is returned when a task's project is absent or
+	// invisible in caller scope.
+	ErrTaskProjectNotFound = errors.New("workspace/store: task project not found")
+	// ErrTaskArchiveBlocked is returned when archiving would hide a running or
+	// still-schedulable task.
+	ErrTaskArchiveBlocked = errors.New("workspace/store: task cannot be archived while running or schedulable")
+	// ErrTaskLabelNotFound is returned when a label id is absent or outside the
+	// workspace/user label registry.
+	ErrTaskLabelNotFound = errors.New("workspace/store: task label not found")
+	// ErrTaskLabelConflict matches duplicate label names in one registry scope.
+	ErrTaskLabelConflict = errors.New("workspace/store: task label name already exists")
+	// ErrTaskLabelInvalid covers malformed labels, groups used as parents of
+	// groups, and group labels passed to task attachment.
+	ErrTaskLabelInvalid = errors.New("workspace/store: invalid task label")
+	// ErrTaskLabelGroupConflict is returned when a task already carries a label
+	// from the same group and the operation does not replace it.
+	ErrTaskLabelGroupConflict = errors.New("workspace/store: task already carries a label from this group")
+	// ErrTaskDependencyInvalid covers self dependencies and invalid dependency
+	// types.
+	ErrTaskDependencyInvalid = errors.New("workspace/store: invalid task dependency")
+	// ErrTaskDependencyConflict matches task_deps_unique_idx.
+	ErrTaskDependencyConflict = errors.New("workspace/store: task dependency already exists")
+	// ErrTaskDependencyCycle is returned when a new dependency would close a
+	// cycle in the task dependency graph.
+	ErrTaskDependencyCycle = errors.New("workspace/store: task dependency would create a cycle")
+	// ErrTaskDependencyCrossProject is returned when the two tasks belong to
+	// different projects (or one is unfiled and the other is not).
+	ErrTaskDependencyCrossProject = errors.New("workspace/store: task dependency cannot cross project boundaries")
+	// ErrTaskExternalLinkConflict matches the unique task and scoped external
+	// id indexes on task_external_links.
+	ErrTaskExternalLinkConflict = errors.New("workspace/store: task external link already exists")
+	// ErrTaskExternalLinkNotFound is returned when a task has no external link.
+	ErrTaskExternalLinkNotFound = errors.New("workspace/store: task external link not found")
+	// ErrTaskDocumentNotFound is returned when the referenced document is
+	// absent or outside caller scope.
+	ErrTaskDocumentNotFound = errors.New("workspace/store: task document not found")
+	// ErrTaskTopicNotFound is returned when the referenced topic is absent or
+	// outside caller scope.
+	ErrTaskTopicNotFound = errors.New("workspace/store: task topic not found")
 )
 
 // Error is the typed error returned by store operations. Error() includes the
@@ -238,6 +283,18 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrUserSettingsIDConflict)
 	case "workspace_user_settings_workspace_id_user_id_unique":
 		sentinels = append(sentinels, ErrUserSettingsConflict)
+	case "tasks_pkey":
+		sentinels = append(sentinels, ErrTaskConflict)
+	case "tasks_identifier_idx", "tasks_identifier_workspace_id_unique":
+		sentinels = append(sentinels, ErrTaskConflict)
+	case "task_labels_user_id_name_unique", "task_labels_workspace_id_name_unique":
+		sentinels = append(sentinels, ErrTaskLabelConflict)
+	case "task_deps_unique_idx":
+		sentinels = append(sentinels, ErrTaskDependencyConflict)
+	case "task_external_links_task_id_unique",
+		"task_external_links_personal_unique",
+		"task_external_links_workspace_unique":
+		sentinels = append(sentinels, ErrTaskExternalLinkConflict)
 	}
 	return sentinels
 }

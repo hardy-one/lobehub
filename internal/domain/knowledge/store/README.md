@@ -2301,3 +2301,83 @@ priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert �
 - `file_uploads` schema 只保存 `multipart_upload_id` 与 `multipart_part_size`，不新增分片表；
   分片 ETag/Size 由对象存储 `ListParts` 与 `Complete` 校验，数据库不持久化逐分片元数据；
 - `Complete` 对已存在 `files.file_hash` 仍只依赖 FK 约束，不自动写入 `global_files`。
+
+
+## 13. Document social stores（LOBE-769）
+
+`document_comment_store.go`、`document_like_store.go`、`document_share_store.go`、
+`file_share_store.go` 实现 `public.document_comments` / `public.document_comment_mentions`、
+`public.document_likes`、`public.document_shares`、`public.file_shares` 的真实 PostgreSQL 持久化与原语，
+对齐基线 `packages/database/src/models/{documentComment,documentLike,documentShare,fileShare}.ts`、
+`apps/server/src/routers/lambda/{documentComment,documentLike}.ts` 与
+`packages/business-server/src/lambda-routers/{pageShare,fileShare}.ts`；表结构以冻结
+`db/schema.sql` 为准，不改 schema。
+
+### 13.1 导出 API
+
+- `DocumentCommentStore`（`NewDocumentCommentStore(db, DocumentCommentStoreOptions{UserID, WorkspaceID, Clock})`）：
+  `Create(CreateDocumentCommentInput)`（幂等键 `(document_id, author_user_id, client_id)`、根/回复解析、
+  回复丢弃 anchor、mention 同事务写入）、`Update(id, DocumentCommentUpdate)`（仅 live 作者，可 content/editorData
+  与 mention 集合 diff）、`Delete(id, DocumentCommentDeleteOptions{OverrideAuthorScope})`（有回复根 soft tombstone：
+  content `''` + editor_data NULL + deleted_at + 清 mention；叶节点 hard 删除，若父为 tombstone 且无剩余子节点则一并
+  清理；返回 `"hard" | "soft" | ""`）、`FindByID`（含 tombstone，附 mentioned_user_ids）、
+  `ListThreads`（根按 `(created_at,id)` 升序 keyset 分页、`Anchored *bool` 过滤、live replyCount）、
+  `ListReplies`（升序 keyset、首屏 `Total` 为 live 回复数）、`ListAnchors`、`Summary`（live 计数）、
+  `FilterActiveWorkspaceMemberIDs`（按输入保序去重，过滤 active `workspace_members` 并排除调用者本人）。
+  分页默认 20/50、上限 50，游标为 `RFC3339Nano|uuid`。
+- `DocumentLikeStore`（`NewDocumentLikeStore`）：`Like` / `Unlike`（文档 `FOR UPDATE` 行锁 + 唯一
+  `(document_id,user_id)` 幂等、返回 post-write `DocumentLikeSummary`）、`Summary`（`FOR SHARE`）；
+  summary 含 `Total`、`Liked`、最多 `DocumentLikeSummaryLikersLimit=200` 个 `Likers`（仅 id/username/full_name/avatar）。
+- `DocumentShareStore`（`NewDocumentShareStore`，带 `ShareTTL`）：`CreateShare(documentID, visibility, permission)`、
+  `GetByDocumentID`、`UpdateShare(documentID, DocumentShareUpdate)`、`DeleteShare`（受影响行数）、
+  `GetSharedDocument(documentID, accessUserID)`；`DocumentShareRecord` 暴露 `ExpiresAt`/`Expired`，
+  公共投影 `DocumentShareAccessRecord` 不含 share id / workspace id / share owner id。
+- `FileShareStore`（`NewFileShareStore`，带 `ShareTTL`）：`CreateShare(fileID, visibility, config, metadata)`
+  （CSPRNG 22 字符 base64url token、`user_id` 保留文件创建者、`ON CONFLICT (file_id)` 返回已有 share）、
+  `GetByFileID`、`UpdateShare(fileID, FileShareUpdate)`（visibility/config/metadata 可选 patch）、`DeleteShare`、
+  `GetSharedFile(shareID, accessUserID)`；公共投影 `SharedFileRecord` 不含 share token / owner id /
+  object URL / config / metadata。
+
+### 13.2 作用域、权限与过期语义
+
+- 评论/点赞：`WorkspaceID` 必须非空（否则 `ErrInvalidInput`），所有读写以 `workspace_id = store.workspaceID`
+  隔离；文档目标要求 live（`is_deleted IS NOT TRUE`）且 ordinary provenance（排除 document/file 顶层
+  `agentShare` 键）。评论父评论必须同 workspace、同 document；不同 document/缺失返回
+  `ErrDocumentCommentParentNotFound`。点赞读/写以 `(document_id, workspace_id)` 计数并过滤，跨 workspace
+  文档返回 `ErrDocumentNotFound`。
+- share 所有权谓词对齐基线 `buildWorkspaceWhere`：personal scope 为 `user_id = caller AND workspace_id IS NULL`，
+  workspace scope 仅要求 `workspace_id = 当前 workspace`（workspace 内成员共享管理 share 行）；文件 share 的
+  `user_id` 始终保持文件创建者，文档 share 创建者为调用者。创建 share 时文档要求可见（visibility 作用域）且
+  live、文件要求可见且 live，均排除 `agentShare` provenance。`document_shares` / `file_shares` 的 `visibility`
+  是 share 语义（`private|link`），不参与 workspace 行可见性过滤；文档 share `permission` 仅接受
+  `read|comment|edit`。
+- 过期：冻结 schema 没有 expiry 列，store 通过 `ShareTTL`（handler 级 `WithSocialShareTTL`，默认 0=不过期）
+  按 `created_at + TTL` 派生 `ExpiresAt` 与 `Expired`；`GetSharedDocument` / `GetSharedFile` 在过期时返回
+  `ErrShareExpired`，管理读 `GetByDocumentID`/`GetByFileID` 仍返回记录并标记 expired，删除/重建可恢复。
+  公共解析规则：文档 owner（`documents.user_id`）始终可读，非 owner 需 `visibility=link`；文件 share
+  `user_id` 为 owner 可读，其他调用者需 `visibility=link`；非 owner 成功访问 link share 时原子递增
+  `page_view_count` 并返回新值，owner 访问不计数。
+- 公共解析要求资源 live 且排除 `agentShare` provenance；硬删文档/文件外键级联清理对应 share/like/comment。
+
+### 13.3 错误哨兵
+
+`ErrDocumentCommentNotFound` / `ErrDocumentCommentParentNotFound`（wrap `ErrNotFound`）、
+`ErrDocumentCommentForbidden`、`ErrDocumentShareNotFound` / `ErrFileShareNotFound`（wrap `ErrNotFound`）、
+`ErrDocumentShareConflict` / `ErrFileShareConflict`、`ErrDocumentShareForbidden` / `ErrFileShareForbidden`、
+`ErrShareExpired`；复用 `ErrNilDB` / `ErrInvalidInput` / `ErrDocumentNotFound` / `ErrFileNotFound` /
+`WriteError`。错误不包含 SQL、绑定值或驱动原文。
+
+### 13.4 真实 PG 测试与差异
+
+`document_comment_store_test.go`（评论/回复/mention 过滤与 diff/幂等/tombstone/分页/anchors/summary/override/级联）、
+`document_like_store_test.go`（幂等/取消/并发唯一/计数/scope/级联）、
+`document_share_store_test.go`（创建/重复/冲突/个人↔workspace 隔离/可见性/过期/计数/撤销/级联）、
+`file_share_store_test.go`（token 格式/创建重复/冲突/config+metadata patch/过期/owner 非 owner 视图/级联），
+均使用 `store` 包真实 PG17 临时库 `lobe_native_knowledge_store_*` 与 `DROP DATABASE ... WITH (FORCE)` 清理。
+
+与基线的差异/缺口：schema 无 expiry 列，故 expiration 是 handler/store TTL 策略而非逐 share 持久化字段；
+public file share 响应不回显 share token/config/metadata/存储 URL（基线 `SharedFileData` 含 shareId 与
+accessor 派生 URL，本层留给后续 S3/edge 装配）；文档 share 公共响应不回显 workspace id/share 行 id；
+游标采用 RFC3339Nano|uuid（基线为 PG text 时间戳|id，均不透明）；create 冲突且已有 share 不在 caller
+ownership 内时返回 conflict sentinel（基线 model 可能返回 null）；评论 mention 仅从 `editorData` 的
+member mention 节点提取（不解析 markdown fallback）；通知/实时事件/评论活动投递不在本层。

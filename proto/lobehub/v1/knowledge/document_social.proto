@@ -1,0 +1,468 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// DocumentCommentService is the ConnectRPC contract for workspace document
+// comments, replies and mentions backed by public.document_comments and
+// public.document_comment_mentions. Every RPC derives its actor and workspace
+// scope exclusively from the verified kernel.ActorContext; request messages
+// never carry a caller user id or workspace id.
+service DocumentCommentService {
+  // Creates a root comment or a reply idempotently in the caller's workspace.
+  // A reply inherits the thread root's anchor; replies never carry their own
+  // selection_anchor.
+  rpc Create(DocumentCommentServiceCreateRequest) returns (DocumentCommentServiceCreateResponse);
+
+  // Returns one comment visible in the caller's workspace.
+  rpc Get(DocumentCommentServiceGetRequest) returns (DocumentCommentServiceGetResponse);
+
+  // Updates one live comment authored by the caller, optionally replacing its
+  // mentioned workspace members from editor_data.
+  rpc Update(DocumentCommentServiceUpdateRequest) returns (DocumentCommentServiceUpdateResponse);
+
+  // Deletes one comment. Roots with remaining replies are tombstoned (soft);
+  // leaf comments are removed (hard) and an emptied tombstoned root is
+  // cleaned up.
+  rpc Delete(DocumentCommentServiceDeleteRequest) returns (DocumentCommentServiceDeleteResponse);
+
+  // Lists every anchored root of a document, oldest first.
+  rpc ListAnchors(DocumentCommentServiceListAnchorsRequest) returns (DocumentCommentServiceListAnchorsResponse);
+
+  // Lists replies under one root with cursor pagination.
+  rpc ListReplies(DocumentCommentServiceListRepliesRequest) returns (DocumentCommentServiceListRepliesResponse);
+
+  // Lists root threads for a document with optional anchor filtering and
+  // cursor pagination.
+  rpc ListThreads(DocumentCommentServiceListThreadsRequest) returns (DocumentCommentServiceListThreadsResponse);
+
+  // Counts live comments for a document in the caller's workspace.
+  rpc Summary(DocumentCommentServiceSummaryRequest) returns (DocumentCommentServiceSummaryResponse);
+}
+
+// DocumentCommentDeleteMode reports which deletion path Delete used: hard
+// removes the row; soft keeps a tombstone while replies remain.
+enum DocumentCommentDeleteMode {
+  DOCUMENT_COMMENT_DELETE_MODE_UNSPECIFIED = 0;
+  DOCUMENT_COMMENT_DELETE_MODE_HARD = 1;
+  DOCUMENT_COMMENT_DELETE_MODE_SOFT = 2;
+}
+
+// DocumentCommentSelectionAnchor is a text-quote anchor captured from a
+// document selection at comment creation time.
+message DocumentCommentSelectionAnchor {
+  string quote = 1;
+  int32 start = 2;
+  int32 end = 3;
+  optional string prefix = 4;
+  optional string suffix = 5;
+}
+
+// DocumentComment mirrors one public.document_comments row. Tombsone rows
+// keep their placeholder shape: content is empty, editor_data and mentions are
+// absent, and deleted_at is set.
+message DocumentComment {
+  string id = 1;
+  string document_id = 2;
+  optional string parent_comment_id = 3;
+  optional string reply_to_comment_id = 4;
+  optional string author_user_id = 5;
+  string workspace_id = 6;
+  string content = 7;
+  google.protobuf.Value editor_data = 8;
+  string client_id = 9;
+  DocumentCommentSelectionAnchor selection_anchor = 10;
+  optional google.protobuf.Timestamp deleted_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  repeated string mentioned_user_ids = 14;
+}
+
+// DocumentCommentThread pairs one root comment with its live reply count.
+message DocumentCommentThread {
+  DocumentComment root = 1;
+  int64 reply_count = 2;
+}
+
+// DocumentCommentAnchor is one anchored root comment reference.
+message DocumentCommentAnchor {
+  string id = 1;
+  DocumentCommentSelectionAnchor selection_anchor = 2;
+}
+
+message DocumentCommentServiceCreateRequest {
+  string document_id = 1;
+  string client_id = 2;
+  string content = 3;
+  google.protobuf.Value editor_data = 4;
+  optional string parent_comment_id = 5;
+  DocumentCommentSelectionAnchor selection_anchor = 6;
+}
+
+message DocumentCommentServiceCreateResponse {
+  DocumentComment comment = 1;
+  bool is_duplicate = 2;
+  repeated string added_mention_user_ids = 3;
+}
+
+message DocumentCommentServiceGetRequest {
+  string id = 1;
+}
+
+message DocumentCommentServiceGetResponse {
+  DocumentComment comment = 1;
+}
+
+message DocumentCommentServiceUpdateRequest {
+  string id = 1;
+  optional string content = 2;
+  google.protobuf.Value editor_data = 3;
+}
+
+message DocumentCommentServiceUpdateResponse {
+  DocumentComment comment = 1;
+  repeated string added_mention_user_ids = 2;
+}
+
+message DocumentCommentServiceDeleteRequest {
+  string id = 1;
+}
+
+message DocumentCommentServiceDeleteResponse {
+  DocumentCommentDeleteMode mode = 1;
+}
+
+message DocumentCommentServiceListAnchorsRequest {
+  string document_id = 1;
+}
+
+message DocumentCommentServiceListAnchorsResponse {
+  repeated DocumentCommentAnchor items = 1;
+}
+
+message DocumentCommentServiceListRepliesRequest {
+  string root_comment_id = 1;
+  optional string cursor = 2;
+  // Present must be 1..50; absent defaults to 50.
+  optional int32 limit = 3;
+}
+
+message DocumentCommentServiceListRepliesResponse {
+  repeated DocumentComment items = 1;
+  optional string next_cursor = 2;
+  // Present only on the first cursor page.
+  optional int64 total = 3;
+}
+
+message DocumentCommentServiceListThreadsRequest {
+  string document_id = 1;
+  // Restrict to roots with (true) or without (false) a selection anchor.
+  optional bool anchored = 2;
+  optional string cursor = 3;
+  // Present must be 1..50; absent defaults to 20.
+  optional int32 limit = 4;
+}
+
+message DocumentCommentServiceListThreadsResponse {
+  repeated DocumentCommentThread items = 1;
+  optional string next_cursor = 2;
+}
+
+message DocumentCommentServiceSummaryRequest {
+  string document_id = 1;
+}
+
+message DocumentCommentServiceSummaryResponse {
+  int64 total = 1;
+}
+
+// DocumentLikeService is the ConnectRPC contract for document likes backed by
+// public.document_likes. Every RPC derives its actor and workspace scope
+// exclusively from the verified kernel.ActorContext.
+service DocumentLikeService {
+  // Likes one visible document idempotently and returns the post-write
+  // summary.
+  rpc Like(LikeRequest) returns (LikeResponse);
+
+  // Withdraws the caller's like idempotently and returns the post-write
+  // summary.
+  rpc Unlike(UnlikeRequest) returns (UnlikeResponse);
+
+  // Returns the like count, liker profiles and whether the caller liked the
+  // document.
+  rpc Summary(SummaryRequest) returns (SummaryResponse);
+}
+
+// DocumentLiker is the caller-safe profile projection of one liker.
+message DocumentLiker {
+  string id = 1;
+  optional string username = 2;
+  optional string full_name = 3;
+  optional string avatar = 4;
+}
+
+// DocumentLikeSummary is the aggregate like state for one document.
+message DocumentLikeSummary {
+  int64 total = 1;
+  bool liked = 2;
+  repeated DocumentLiker likers = 3;
+}
+
+message LikeRequest {
+  string document_id = 1;
+}
+
+message LikeResponse {
+  DocumentLikeSummary summary = 1;
+  bool created = 2;
+}
+
+message UnlikeRequest {
+  string document_id = 1;
+}
+
+message UnlikeResponse {
+  DocumentLikeSummary summary = 1;
+  bool removed = 2;
+}
+
+message SummaryRequest {
+  string document_id = 1;
+}
+
+message SummaryResponse {
+  DocumentLikeSummary summary = 1;
+}
+
+// DocumentShareService is the ConnectRPC contract for document share links
+// backed by public.document_shares. Share links carry owner-managed
+// visibility (private|link) and permission (read|comment|edit); handler-level
+// configuration may impose a fixed link TTL reported through expires_at.
+service DocumentShareService {
+  // Creates or returns the existing share for a document visible in caller
+  // scope.
+  rpc CreateDocumentShare(CreateDocumentShareRequest) returns (CreateDocumentShareResponse);
+
+  // Returns share settings for a document visible in caller scope.
+  rpc GetDocumentShare(GetDocumentShareRequest) returns (GetDocumentShareResponse);
+
+  // Updates visibility and/or permission of an existing document share.
+  rpc UpdateDocumentShare(UpdateDocumentShareRequest) returns (UpdateDocumentShareResponse);
+
+  // Deletes the document share in caller scope.
+  rpc DeleteDocumentShare(DeleteDocumentShareRequest) returns (DeleteDocumentShareResponse);
+
+  // Resolves a public shared document by document id. The document owner can
+  // always view it; other callers need a live non-expired link share.
+  rpc GetSharedDocument(GetSharedDocumentRequest) returns (GetSharedDocumentResponse);
+}
+
+enum DocumentShareVisibility {
+  DOCUMENT_SHARE_VISIBILITY_UNSPECIFIED = 0;
+  DOCUMENT_SHARE_VISIBILITY_PRIVATE = 1;
+  DOCUMENT_SHARE_VISIBILITY_LINK = 2;
+}
+
+enum DocumentSharePermission {
+  DOCUMENT_SHARE_PERMISSION_UNSPECIFIED = 0;
+  DOCUMENT_SHARE_PERMISSION_READ = 1;
+  DOCUMENT_SHARE_PERMISSION_COMMENT = 2;
+  DOCUMENT_SHARE_PERMISSION_EDIT = 3;
+}
+
+// DocumentShare mirrors one public.document_shares row.
+message DocumentShare {
+  string id = 1;
+  string document_id = 2;
+  string user_id = 3;
+  DocumentShareVisibility visibility = 4;
+  DocumentSharePermission permission = 5;
+  int64 page_view_count = 6;
+  google.protobuf.Timestamp accessed_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  optional string workspace_id = 10;
+  optional google.protobuf.Timestamp expires_at = 11;
+  bool expired = 12;
+}
+
+// DocumentShareOwnerMeta is the public owner profile of a shared document.
+message DocumentShareOwnerMeta {
+  optional string avatar = 1;
+  optional string display_name = 2;
+}
+
+// SharedDocument is the public projection of a shared document. It does not
+// include the share row id or any workspace member identity.
+message SharedDocument {
+  string document_id = 1;
+  optional string title = 2;
+  optional string description = 3;
+  optional string content = 4;
+  google.protobuf.Value editor_data = 5;
+  google.protobuf.Struct metadata = 6;
+  google.protobuf.Value pages = 7;
+  string file_type = 8;
+  DocumentSharePermission permission = 9;
+  DocumentShareVisibility visibility = 10;
+  bool is_owner = 11;
+  DocumentShareOwnerMeta owner_meta = 12;
+  int64 page_view_count = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  optional google.protobuf.Timestamp expires_at = 15;
+}
+
+message CreateDocumentShareRequest {
+  string document_id = 1;
+  optional DocumentShareVisibility visibility = 2;
+  optional DocumentSharePermission permission = 3;
+}
+
+message CreateDocumentShareResponse {
+  DocumentShare share = 1;
+  bool created = 2;
+}
+
+message GetDocumentShareRequest {
+  string document_id = 1;
+}
+
+message GetDocumentShareResponse {
+  DocumentShare share = 1;
+}
+
+message UpdateDocumentShareRequest {
+  string document_id = 1;
+  optional DocumentShareVisibility visibility = 2;
+  optional DocumentSharePermission permission = 3;
+}
+
+message UpdateDocumentShareResponse {
+  DocumentShare share = 1;
+}
+
+message DeleteDocumentShareRequest {
+  string document_id = 1;
+}
+
+message DeleteDocumentShareResponse {
+  int64 deleted = 1;
+}
+
+message GetSharedDocumentRequest {
+  string document_id = 1;
+}
+
+message GetSharedDocumentResponse {
+  SharedDocument document = 1;
+}
+
+// FileShareService is the ConnectRPC contract for file share links backed by
+// public.file_shares. Share ids are CSPRNG bearer tokens and are only returned
+// to the share owner through management RPCs; public responses omit share
+// tokens, owner ids, stored object URLs, config and metadata.
+service FileShareService {
+  // Creates or returns the existing share for an owned visible file.
+  rpc CreateFileShare(CreateFileShareRequest) returns (CreateFileShareResponse);
+
+  // Returns share settings for an owned visible file.
+  rpc GetShareSettings(GetShareSettingsRequest) returns (GetShareSettingsResponse);
+
+  // Updates visibility, config and/or metadata of an existing file share.
+  rpc UpdateShareSettings(UpdateShareSettingsRequest) returns (UpdateShareSettingsResponse);
+
+  // Deletes the file share in caller scope.
+  rpc DeleteFileShare(DeleteFileShareRequest) returns (DeleteFileShareResponse);
+
+  // Resolves a public shared file by share token. The owner can view a
+  // non-expired private share; other callers need a live non-expired link.
+  rpc GetSharedFile(GetSharedFileRequest) returns (GetSharedFileResponse);
+}
+
+enum FileShareVisibility {
+  FILE_SHARE_VISIBILITY_UNSPECIFIED = 0;
+  FILE_SHARE_VISIBILITY_PRIVATE = 1;
+  FILE_SHARE_VISIBILITY_LINK = 2;
+}
+
+// FileShare mirrors one public.file_shares row for its owner.
+message FileShare {
+  string id = 1;
+  string file_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  int64 page_view_count = 5;
+  FileShareVisibility visibility = 6;
+  google.protobuf.Struct config = 7;
+  google.protobuf.Struct metadata = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  optional google.protobuf.Timestamp expires_at = 12;
+  bool expired = 13;
+}
+
+// SharedFile is the public projection of a shared file. It omits the share
+// token, owner id, stored object URL, config and metadata.
+message SharedFile {
+  string file_id = 1;
+  string name = 2;
+  string file_type = 3;
+  int32 size = 4;
+  FileShareVisibility visibility = 5;
+  bool is_owner = 6;
+  DocumentShareOwnerMeta owner_meta = 7;
+  int64 page_view_count = 8;
+  optional google.protobuf.Timestamp expires_at = 9;
+}
+
+message CreateFileShareRequest {
+  string file_id = 1;
+  optional FileShareVisibility visibility = 2;
+  google.protobuf.Struct config = 3;
+  google.protobuf.Struct metadata = 4;
+}
+
+message CreateFileShareResponse {
+  FileShare share = 1;
+  bool created = 2;
+}
+
+message GetShareSettingsRequest {
+  string file_id = 1;
+}
+
+message GetShareSettingsResponse {
+  FileShare share = 1;
+}
+
+message UpdateShareSettingsRequest {
+  string file_id = 1;
+  optional FileShareVisibility visibility = 2;
+  google.protobuf.Struct config = 3;
+  google.protobuf.Struct metadata = 4;
+}
+
+message UpdateShareSettingsResponse {
+  FileShare share = 1;
+}
+
+message DeleteFileShareRequest {
+  string file_id = 1;
+}
+
+message DeleteFileShareResponse {
+  int64 deleted = 1;
+}
+
+message GetSharedFileRequest {
+  string share_id = 1;
+}
+
+message GetSharedFileResponse {
+  SharedFile file = 1;
+}

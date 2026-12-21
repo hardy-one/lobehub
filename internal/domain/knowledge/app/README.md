@@ -417,3 +417,25 @@ make gen-check
   `ErrExpertisePortsRequired`（Internal）。
 - `expertise_types.go` 定义 portrait / detail / rules / lesson detail 视图类型；
   测试由 api 真实 PG 测试按端口全链路覆盖（无单独 fake 单测，核心纯规则在 `../core/expertise_test.go`）。
+
+
+## Document social app（LOBE-769）
+
+新增 `document_social_ports.go`、`document_comment_service.go`、`document_like_service.go`、
+`document_share_service.go`、`file_share_service.go`，仅依赖存储端口，不直接访问 SQL/HTTP：
+
+- `DocumentCommentService`：校验 id/clientId `<=255`、content trim/`<=10000` UTF-16、editorData `<=128KiB`、
+  attachment 完整性（uploaded file/image -> completed；其余 -> incomplete）、empty content 需 completed
+  attachment、selection anchor 与 reply 禁止 anchor；从 editorData 提取 member mention 并经
+  `FilterActiveWorkspaceMemberIDs` 过滤；`Update` 支持 content/editorData 至少一项并 diff mention；分页
+  limit 0 默认、`1..50`，cursor 不可为空白。
+- `DocumentLikeService`：文档 id 非空 trim 后调用 repository `Like`/`Unlike`/`Summary`。
+- `DocumentShareService`：默认 visibility `private` / permission `read`，校验枚举；`UpdateShare` 至少一项；
+  `GetSharedDocument` 透传 access user id；`Delete` 返回受影响行数。
+- `FileShareService`：默认 visibility `private`；`CreateShare` 校验 file id/visibility 并传 config/metadata；
+  `UpdateShareInput` 区分 visibility capsule 与 Config/Metadata presence（可显式清 SQL NULL）；`GetSharedFile`
+  校验 share token 非空。
+- 测试：`document_social_service_test.go` 使用 fake repository 覆盖 normalization、mention 过滤、body/anchor
+  校验、分页参数、默认值与非法枚举；核心纯规则测试在 `../core/document_social_test.go`，真实 PG 端到端
+  测试在 `../api` 与 `../store`。
+- 缺口：不计算通知收件人/不发送通知、不做 share 过期以外的配额/限流、不做公共 HTTP 路由与 edge 装配。

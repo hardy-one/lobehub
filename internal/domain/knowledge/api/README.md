@@ -1041,3 +1041,83 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
    store 级领取能力，周期任务与 edge/cmd 装配由后续任务完成；上传配额与 `global_files` 去重不在本任务。
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
    分片列表由对象存储 `ListParts` 校验；`CompleteUpload` 支持可选客户端 parts 但以服务端列表为准。
+
+
+## 11. Document social services（LOBE-769，独立 `document_social.proto`）
+
+新增 `proto/lobehub/v1/knowledge/document_social.proto`（`package lobehub.v1.knowledge`，不改
+`knowledge.proto` / `file.proto` / `upload.proto` 行为），定义：
+`DocumentCommentService`（8 RPC：`Create` / `Get` / `Update` / `Delete` / `ListAnchors` / `ListReplies` /
+`ListThreads` / `Summary`）、`DocumentLikeService`（3 RPC：`Like` / `Unlike` / `Summary`）、
+`DocumentShareService`（`CreateDocumentShare` / `GetDocumentShare` / `UpdateDocumentShare` /
+`DeleteDocumentShare` / `GetSharedDocument`）与 `FileShareService`（`CreateFileShare` / `GetShareSettings` /
+`UpdateShareSettings` / `DeleteFileShare` / `GetSharedFile`）。生成物覆盖 Go/TS/Rust 并提交。
+
+文件：
+
+| 文件 | 职责 |
+| --- | --- |
+| `document_comment_handler.go` | 8 个 Comment RPC、请求校验、workspace/comment 权限 + 文档 view 守卫、分页/游标参数、映射 |
+| `document_like_handler.go` | 3 个 Like RPC、文档 view 守卫、幂等 created/removed、summary 映射 |
+| `document_share_handler.go` | 5 个 DocumentShare RPC、管理/公共端点分流、TTL 配置、`ShareTTL` 透传 |
+| `file_share_handler.go` | 5 个 FileShare RPC、owner 设置/config+metadata patch、公共端点无 token/config 映射 |
+| `social_mapping.go` | proto enum/记录/Value/Struct/Timestamp 映射；公共共享响应不含 token/owner id/URL |
+| `social_support.go` | `SocialOption`（`WithSocialClock` / `WithSocialShareTTL`）、social 错误映射、文档 view 守卫、comment 权限码匹配、公共访问可选 actor |
+| `social_support_test.go` | 启动 mux + 4 个 Connect 客户端、PG fixture helpers、proto value/struct helpers |
+| `social_auth_validation_test.go` | 无 DB：全部有认证 RPC 缺 actor/匿名 → `Unauthenticated`；公共 share RPC 不需认证；各类非法参数 → `InvalidArgument`（在 DB 之前） |
+| `document_comment_handler_pg_test.go` | 真实 PG：评论 CRUD/幂等/回复/mention 过滤与 diff/anchors/threads/replies 分页/summary/tombstone 与 parent 清理/权限矩阵/私有/跨 scope/agentShare/trash/override delete |
+| `document_like_handler_pg_test.go` | 真实 PG：幂等 like/unlike/计数/likers 资料/owner-only 私有/跨 workspace/缺失/agentShare/trash/viewer 可 like/非成员拒绝 |
+| `document_share_handler_pg_test.go` | 真实 PG：创建/重复/更新/删除/个人↔workspace/跨 workspace/权限/可见性/过期/owner 无 share/公共页计数/级联 |
+| `file_share_handler_pg_test.go` | 真实 PG：22 字符 token/创建重复/冲突/config+metadata/个人↔workspace/公共视图不泄露 token/config/metadata/URL/owner id/过期/删除重建/可见性/级联 |
+
+核心规则在 `../core/document_social.go`（comment id/content/editorData 128KiB/anchor/attachment/mention 提取、
+share visibility/permission/expiry 纯函数）；app 编排在 `../app/document_{comment,like,share}_service.go` 与
+`../app/file_share_service.go`（输入校验、mention 过滤端口、分页上限与 share 默认值）；store 详见
+`../store/README.md` §13。
+
+### 11.1 RPC ↔ 基线映射与字段约定
+
+| RPC | 基线 procedure / 入口 | 语义 |
+| --- | --- | --- |
+| `DocumentCommentService.Create` | `documentComment.create` | 根/回复幂等创建、回复继承 thread anchor 且拒绝自带 anchor、mention active member 过滤（排除 actor/非成员）、返回 comment + is_duplicate + added_mention_user_ids |
+| `.Get` | `documentComment.get` | 工作空间内查询，含 tombstone 占位（content `''`、无 editor_data/mentions、deleted_at 设置） |
+| `.Update` | `documentComment.update` | 仅 live 作者可改；content/editor_data 至少一项并校验 body/attachments；editor_data 存在时替换 mention 集合并返回 added_mention_user_ids |
+| `.Delete` | `documentComment.delete` | 有回复根 soft tombstone、叶 hard、清空 tombstone parent；`DOCUMENT_COMMENT_DELETE:all` 权限启用 overrideAuthorScope；无可删行（非作者/已 tombstone）→ `PermissionDenied "Cannot delete comment"` |
+| `.ListAnchors` | `documentComment.listAnchors` | 文档所有 anchored root（含保留 reply 的 tombstone），按创建升序 |
+| `.ListReplies` | `documentComment.listReplies` | root 分页回复（默认 50、max 50），首屏 `total` 为 live 回复数，游标不透明 |
+| `.ListThreads` | `documentComment.listThreads` | root 线程分页（默认 20、max 50），`anchored` 三态过滤，`reply_count` 为 live 回复数 |
+| `.Summary` | `documentComment.summary` | live 评论总数 |
+| `DocumentLikeService.Like/Unlike/Summary` | `documentLike.{like,unlike,summary}` | 幂等 like/unlike，返回 `DocumentLikeSummary{total, liked, likers}`；likers 最多 200 且仅安全资料字段 |
+| `DocumentShareService.CreateDocumentShare/GetDocumentShare/UpdateDocumentShare/DeleteDocumentShare` | 基线 `DocumentShareModel`（`pageShare`/`documentShare` 管理面） | 创建/读取/更新（visibility/permission）/撤销；owner 设置行含 `expires_at`/`expired` |
+| `DocumentShareService.GetSharedDocument` | 基线 `DocumentShareModel.findByDocumentIdWithAccessCheck` | 公共解析：owner（doc 创建者）始终可读；非 owner 需 live link 且未过期；非 owner 成功查看递增 page_view_count；返回 `SharedDocument` 不含 share id/workspace id/owner id |
+| `FileShareService.CreateFileShare/GetShareSettings/UpdateShareSettings/DeleteFileShare` | 基线 `FileShareModel` 与 `lambda.fileShare` 3 procedures（补齐创建/撤销生命周期） | CSPRNG 22 字符 share token 仅 owner 设置可见；config/metadata 全量 patch；workspace 成员共享管理 |
+| `FileShareService.GetSharedFile` | `lambda.fileShare.getSharedFile` | 公共解析：owner 可读非过期私有 share；其他调用者需 live link 且未过期；`SharedFile` 仅含 file id/name/type/size、visibility、is_owner、owner meta、page_view_count、expires_at，不返回 token/owner id/存储 URL/config/metadata |
+
+请求消息不携带 user/workspace id；actor/workspace 只来自 `kernel.ActorContext`。Comment/Like 必须携带 workspace，
+且区分 `DocumentViewAccessResolver` 的 Denied（`PermissionDenied`）与 None/缺失/软删/跨 workspace/agentShare
+（`NotFound`）；并通过 store ordinary 文档读再次排除 `agentShare` provenance。Comment 权限码按
+`document_comment:{read,create,update,delete}:{all,owner}` 匹配；delete 时 `:all` 传入 override。
+Share 管理面允许 personal/workspace 任一认证 actor，所有权与目标资源可见性由 store 作用域判定；公共
+`GetSharedDocument` / `GetSharedFile` 不要求认证，匿名/缺失 actor 按 `accessUserID=""` 处理。
+
+### 11.2 错误映射
+
+social 错误在 `errors.go` 扩展：评论/父评论/share 缺失 → `NotFound`（固定文案）；跨 scope/不可见资源按
+文档/文件 `NotFound`；share 私有 → `PermissionDenied "document/file share is private"`；share 冲突 →
+`AlreadyExists`；过期 → `FailedPrecondition "share has expired"`；comment 禁止操作 → `PermissionDenied`；
+参数/权限/输入错误均固定安全文案，不转发 SQL、绑定值、share token 或配置内容。`mapSocialStoreError` 将
+`ErrInvalidInput` → `InvalidArgument "invalid input"`、`ErrConflict` → `AlreadyExists`。
+
+### 11.3 真实 PG 测试与已知差异/缺口
+
+- 真实 PG17 临时库 `lobe_native_knowledge_api_*`（`-p 1`，`DROP DATABASE ... WITH (FORCE)`，不删除
+  `lobechat_test_hl`）覆盖上述 4 个 handler 文件与 auth/validation 矩阵；store 级真实 PG 见 §13.4。
+- TTL 过期是 handler/store 策略（`WithSocialShareTTL`），schema 没有 per-share expiry 列；管理面仍能读取
+  expired 记录，公共解析拒绝。
+- 公共 `SharedDocument` / `SharedFile` 有意不返回 share token、owner id、存储 URL/config/metadata；
+  `GetShareSettings`（owner）返回 share id/config/metadata，符合基线 owner 视图。
+- 未装配到 `cmd/lobe-core` / edge 路由（后续装配任务），不实现通知投递、实时协作/编辑锁、评论审核恢复、
+  share token 轮换/自定义 slug、文件预览/下载 URL 签名或 S3 对象访问、评论 markdown mention fallback。
+- 文件 share 公共视图不返回 `ShareID`（调用方已持有 token）；文档 share 公共视图无 share id 字段。
+- 创建 share 目标已存在但不在 caller ownership 时返回冲突（基线 model 可能返回 null）；个人/workspace
+  作用域隔离比基线 model 的宽松 workspace 读取更严格地要求资源 live 且排除 `agentShare` provenance。

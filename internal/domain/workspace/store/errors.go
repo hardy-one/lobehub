@@ -236,6 +236,22 @@ var (
 	// ErrTaskTopicNotFound is returned when the referenced topic is absent or
 	// outside caller scope.
 	ErrTaskTopicNotFound = errors.New("workspace/store: task topic not found")
+	// ErrTaskAgentNotFound is returned when a referenced agent is absent,
+	// trashed, private to another member, or outside caller scope.
+	ErrTaskAgentNotFound = errors.New("workspace/store: task agent not found")
+	// ErrTaskBriefNotFound is returned when a referenced brief is absent or
+	// outside the caller's user/workspace scope.
+	ErrTaskBriefNotFound = errors.New("workspace/store: task brief not found")
+	// ErrTaskCommentNotFound is returned when a comment is absent, belongs to
+	// another task, or is hidden by task/child visibility scope.
+	ErrTaskCommentNotFound = errors.New("workspace/store: task comment not found")
+	// ErrTaskCommentConflict matches duplicate task_comments ids.
+	ErrTaskCommentConflict = errors.New("workspace/store: task comment already exists")
+	// ErrTaskActivityNotFound is returned when an activity row is absent,
+	// belongs to another task, or is hidden by task/child visibility scope.
+	ErrTaskActivityNotFound = errors.New("workspace/store: task activity not found")
+	// ErrTaskActivityConflict matches duplicate task_activities ids.
+	ErrTaskActivityConflict = errors.New("workspace/store: task activity already exists")
 
 	// ErrGoalNotFound is returned when a goal is absent, trashed, or hidden by
 	// the caller's workspace/visibility scope.
@@ -508,6 +524,10 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrTaskLabelConflict)
 	case "task_deps_unique_idx":
 		sentinels = append(sentinels, ErrTaskDependencyConflict)
+	case "task_comments_pkey":
+		sentinels = append(sentinels, ErrTaskCommentConflict)
+	case "task_activities_pkey":
+		sentinels = append(sentinels, ErrTaskActivityConflict)
 	case "task_external_links_task_id_unique",
 		"task_external_links_personal_unique",
 		"task_external_links_workspace_unique":

@@ -1071,3 +1071,47 @@ schema，无新表/迁移：
   UPDATE/DELETE 以 55000 被拒且内容不变、workspace 删除级联日志。
 - 缺口：不接入全库各域自动审计埋点；不实现导出、归档、保留清理 worker、外部 SIEM、
   合规报表与 edge/cmd 装配。
+
+## 13. TaskComment / TaskActivity 持久化（LOBE-789）
+
+新增 `store/task_comment_store.go`、`store/task_activity_store.go` 与共享
+`store/task_collab_scope.go`，均使用冻结 schema，无新表/迁移：
+
+- `TaskCommentStore`（`NewTaskCommentStore(db, TaskStoreOptions)`）：`CreateComment`、
+  `FindComment`、`ListComments`、`UpdateComment`、`DeleteComment`。
+  - Create 在事务内锁父 task、校验 project 写权限、可选 `author_agent_id` 可用性、
+    `topic_id` 可见性与 `brief_id` 归属，写入 `user_id`=actor、`author_user_id`（未指定
+    agent 时）、`workspace_id` 与父 task 的 `visibility`；空 id 生成 `cmt_<12>`。
+  - Find/List 要求父 task 可见并校验 project 读权限；child 读谓词镜像 baseline
+    `commentsOwnership`（workspace：`workspace_id = ws AND (visibility='public' OR
+    user_id=actor)`，task 创建者额外可见本 task 全部评论；personal：`workspace_id IS NULL
+    AND user_id=actor`）。List 按 `created_at ASC, id ASC`、offset/limit（默认 50、上限
+    200）返回 total。
+  - Update/Delete 在事务内锁 task 与评论行；仅评论 `user_id` 本人或 workspace
+    owner/admin（`core.IsManagerRole`）可修改/删除；Update 替换 `content` 与
+    `editor_data`（nil 清 NULL）、刷新 `updated_at`；Delete 为硬删（冻结表无软删列）。
+- `TaskActivityStore`（`NewTaskActivityStore(db, TaskStoreOptions)`）：只暴露
+  `AppendActivity`、`FindActivity`、`ListActivities`，无 update/delete。Append 锁父 task、
+  校验 project 写权限、actor 归属（`actor_user_id` 只能为认证用户或默认之，与
+  `actor_agent_id` 互斥且校验 agent 可用性）、生成 uuid、镜像 task visibility。
+  Find/List 要求父 task + project 可见，child 读谓词镜像 baseline
+  `activitiesOwnership`；List 支持 types/user_id/actor_user_id/actor_agent_id/
+  created_after(含)/created_before(不含) 组合过滤，按 `created_at ASC, id ASC` + offset
+  分页返回 total。
+- 共享守卫（`task_collab_scope.go`）：`requireTaskForCollab` 复用 `TaskStore` 的 scope、
+  task 可见性与 `projectAccess`；`taskChildReadScopeSQL` 统一计算子行可见性；
+  `requireAgentUsable`（同 workspace public 或本人 / personal 本人，`is_deleted IS NOT
+  TRUE`）与 brief 归属校验。
+- 错误：新增 `ErrTaskCommentNotFound`、`ErrTaskCommentConflict`、
+  `ErrTaskActivityNotFound`、`ErrTaskActivityConflict`、`ErrTaskAgentNotFound`、
+  `ErrTaskBriefNotFound`；`conflictSentinels` 补充 `task_comments_pkey` /
+  `task_activities_pkey`；`isKnownStoreError` 纳入全部新 sentinel。
+- 真实 PG 测试：`task_comment_store_test.go`、`task_activity_store_test.go` 覆盖
+  评论 CRUD/硬删/分页/权限/归属/agent-topic-brief 校验/private/project viewer/visibility
+  demotion/跨 workspace/personal/task+workspace 级联/nil DB/context cancel；activity
+  追加/默认与显式 actor/agent 校验/查询/组合过滤/分页/跨 scope/personal/级联/不可篡改
+  （反射无 update/delete 方法）。
+- 缺口：未实现评论通知/邮件、@mention 提醒、附件上传、实时协作；未修改按冻结 schema
+  缺少软删列的 `task_comments` 删除语义；`task_activities` 的不可变仅靠 store/API 不暴露
+  更新删除入口与基线 append-only 语义，未加数据库触发器（以保留 `ON DELETE SET NULL`
+  外键动作）；`TaskStore.Update` 既有不向子表级联 visibility 的缺口保持原状。

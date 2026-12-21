@@ -47,7 +47,13 @@ func isKnownStoreError(err error) bool {
 		errors.Is(err, ErrTaskExternalLinkConflict) ||
 		errors.Is(err, ErrTaskExternalLinkNotFound) ||
 		errors.Is(err, ErrTaskDocumentNotFound) ||
-		errors.Is(err, ErrTaskTopicNotFound)
+		errors.Is(err, ErrTaskTopicNotFound) ||
+		errors.Is(err, ErrTaskAgentNotFound) ||
+		errors.Is(err, ErrTaskBriefNotFound) ||
+		errors.Is(err, ErrTaskCommentNotFound) ||
+		errors.Is(err, ErrTaskCommentConflict) ||
+		errors.Is(err, ErrTaskActivityNotFound) ||
+		errors.Is(err, ErrTaskActivityConflict)
 }
 
 // mapKnownError preserves typed domain errors and context cancellation while

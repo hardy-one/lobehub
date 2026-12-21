@@ -21,4 +21,9 @@
   per-request `AuditLogStore`，暴露 `AppendAuditLog` 复用写入口、`ListAuditLogs` 与
   `GetAuditLog`；workspace/actor 不接受请求覆盖，owner/admin 读取权限、SQL 过滤分页与
   metadata 清洗由 store 执行。
+- `task_collab_service.go`（LOBE-789）：`TaskCollabService` 应用层门面，按 `Actor`
+  绑定 `TaskCommentStore` / `TaskActivityStore`，复用 `TaskService.authorizeTaskAccess`
+  完成 workspace/project/task 可见性与写权限守卫，校验必填字段、归属与分页/过滤范围
+  （默认 50、上限 200），暴露评论 5 个用例与 activity 3 个用例；不把 SQL/驱动细节
+  透传给 handler。
 - 事务边界与权限前移保留在各 store 内（见 `../store/README.md` §7）。

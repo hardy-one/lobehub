@@ -493,3 +493,38 @@ nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
   历史敏感 metadata 响应清洗，以及 protoreflect 断言服务仅含两个只读 RPC。
 - 缺口：不提供对外追加 RPC（只允许内部 writer/store），未挂载
   `internal/edge/assembly`/`cmd/lobe-core`；不实现导出/归档/SIEM。
+
+## 13. TaskCommentService / TaskActivityService（LOBE-789）
+
+新增 `api/task_comment_handler.go`、`task_activity_handler.go`、
+`task_collab_mapping.go`、`task_collab_errors.go` 与真实 PG/契约测试；
+`TaskCommentHandler` / `TaskActivityHandler` 各自实现生成的 ConnectRPC 接口并通过
+`Handler` / `Mount` 暴露独立服务路径，不修改既有 Task/Project/Goal RPC。
+
+- `TaskCommentService`（5 RPC）：`CreateTaskComment`、`GetTaskComment`、
+  `ListTaskComments`、`UpdateTaskComment`、`DeleteTaskComment`。请求/响应字段按冻结
+  `task_comments` 列映射：nullable 用 proto3 `optional`，`editor_data` 用
+  `google.protobuf.Value`，`visibility` 复用 `TaskVisibility`；Update 省略
+  `editor_data` 清空存储值（基线 REST 语义）；Delete 返回 `deleted=true`，重复删除映射
+  `NotFound`。
+- `TaskActivityService`（3 RPC，append-only）：`AppendTaskActivity`、
+  `GetTaskActivity`、`ListTaskActivities`；无 update/delete RPC。
+  `ListTaskActivitiesRequest` 支持 `types`（OR）、`user_id`、`actor_user_id`、
+  `actor_agent_id`、`created_after`（含）/`created_before`（不含）、`limit`/`offset`。
+- actor/workspace 仅来自 `resolveTaskActor`（`kernel.ActorContext`）；请求不含 caller
+  user/workspace 字段。API 校验必填 task/comment/activity id、content/type、limit
+  0..200、offset≥0、timestamp 合法；JSONB 用 `structpb.Value` 往返。
+- 错误映射（`mapTaskCollabStoreError`）：`ErrTaskCommentNotFound` /
+  `ErrTaskActivityNotFound` / `ErrTaskNotFound` / `ErrTaskProjectNotFound` /
+  `ErrTaskAgentNotFound` / `ErrTaskBriefNotFound` / `ErrTaskTopicNotFound` →
+  `NotFound`；`ErrTaskCommentConflict` / `ErrTaskActivityConflict` → `AlreadyExists`；
+  `ErrInvalidInput` → `InvalidArgument`；`ErrPermissionDenied` → `PermissionDenied`；
+  context cancel/deadline → `Canceled`/`DeadlineExceeded`；未知数据库/nil DB → 固定
+  `Internal "internal error"`（不泄露 SQL/绑定值）。
+- 真实 PG 测试：`task_comment_handler_pg_test.go`、`task_activity_handler_pg_test.go`
+  覆盖评论 CRUD/分页/硬删/归属/manager/project viewer/跨 scope/private/级联；activity
+  追加/查询/组合过滤/分页/actor 防伪/跨 scope/级联；`task_collab_proto_test.go` 以
+  protoreflect 断言 5+3 个 RPC 名称、字段顺序及 activity 无更新/删除 RPC；所有 RPC
+  缺失 actor/匿名 → `Unauthenticated`。
+- 缺口：尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配任务完成）；
+  评论通知/@mention/实时协作/附件不在范围；评论删除为硬删（冻结表无软删列）。

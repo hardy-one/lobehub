@@ -28,11 +28,22 @@ message StreamEnvelope {
   oneof payload {
     StreamHeartbeat heartbeat = 10;
     ErrorDetail error = 16;
+    // StreamEvent carries an opaque, already-serialized domain event. The
+    // gateway keeps the envelope generic so every domain can reuse the same
+    // resumable transport without coupling this package to its payload types.
+    StreamEvent event = 18;
   }
 }
 
 message StreamHeartbeat {
   uint64 last_seq_id = 1;
+}
+
+// StreamEvent is the generic payload used by resumable SSE/WS subscriptions.
+// payload_json is JSON supplied by the producing domain service.
+message StreamEvent {
+  string type = 1;
+  string payload_json = 2;
 }
 
 message Empty {}

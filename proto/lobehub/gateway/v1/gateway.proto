@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package lobehub.gateway.v1;
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/gateway/v1;gatewayv1";
+
+// DeviceGatewayService carries the bidirectional device tunnel used by the
+// CLI and desktop clients. Frames are JSON payloads wrapped in a typed
+// envelope; the WebSocket transport uses the same JSON frame contract.
+service DeviceGatewayService {
+  // Tunnel authenticates a device as its first frame and then relays
+  // server-initiated RPC requests and device responses until either side
+  // closes the stream.
+  rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse);
+}
+
+// TunnelRequest is one device-to-gateway tunnel frame.
+message TunnelRequest {
+  string type = 1;
+  bytes payload = 2;
+}
+
+// TunnelResponse is one gateway-to-device tunnel frame.
+message TunnelResponse {
+  string type = 1;
+  bytes payload = 2;
+}

@@ -8,7 +8,7 @@
 - 基线 SHA：`321af90f25b8e93e7a64a8478eba362706484077`（启动前确认，主线 worktree 干净）
 - 本任务 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-edge-cmd-core-c`
 - 本任务分支：`refactor/native-layer3-edge-cmd-core-c`
-- 实现提交 SHA：`<pending>`（提交后回填；本报告随文档提交一并落库）
+- 实现提交 SHA：`cb9cc2d2dd1a4df77221e7a5d43fabe7f013e0fb`（本报告随后续文档提交落库）
 
 本任务只改装配层、测试、README 与交付报告：在 LOBE-745 的 19 个已挂载服务基础上，
 把 LOBE-746～750 已交付且当前存在 handler 的 6 个 ConnectRPC 服务接入 `cmd/lobe-core`，

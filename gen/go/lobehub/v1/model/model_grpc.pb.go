@@ -7,7 +7,10 @@
 package modelv1
 
 import (
+	context "context"
 	grpc "google.golang.org/grpc"
+	codes "google.golang.org/grpc/codes"
+	status "google.golang.org/grpc/status"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -15,13 +18,103 @@ import (
 // Requires gRPC-Go v1.64.0 or later.
 const _ = grpc.SupportPackageIsVersion9
 
+const (
+	ModelService_ListProviders_FullMethodName               = "/lobehub.v1.model.ModelService/ListProviders"
+	ModelService_GetProvider_FullMethodName                 = "/lobehub.v1.model.ModelService/GetProvider"
+	ModelService_CreateProvider_FullMethodName              = "/lobehub.v1.model.ModelService/CreateProvider"
+	ModelService_UpdateProvider_FullMethodName              = "/lobehub.v1.model.ModelService/UpdateProvider"
+	ModelService_UpdateProviderConfig_FullMethodName        = "/lobehub.v1.model.ModelService/UpdateProviderConfig"
+	ModelService_DeleteProvider_FullMethodName              = "/lobehub.v1.model.ModelService/DeleteProvider"
+	ModelService_ToggleProviderEnabled_FullMethodName       = "/lobehub.v1.model.ModelService/ToggleProviderEnabled"
+	ModelService_UpdateProviderOrder_FullMethodName         = "/lobehub.v1.model.ModelService/UpdateProviderOrder"
+	ModelService_ListModels_FullMethodName                  = "/lobehub.v1.model.ModelService/ListModels"
+	ModelService_GetModel_FullMethodName                    = "/lobehub.v1.model.ModelService/GetModel"
+	ModelService_CreateModel_FullMethodName                 = "/lobehub.v1.model.ModelService/CreateModel"
+	ModelService_UpdateModel_FullMethodName                 = "/lobehub.v1.model.ModelService/UpdateModel"
+	ModelService_DeleteModel_FullMethodName                 = "/lobehub.v1.model.ModelService/DeleteModel"
+	ModelService_ToggleModelEnabled_FullMethodName          = "/lobehub.v1.model.ModelService/ToggleModelEnabled"
+	ModelService_BatchToggleModels_FullMethodName           = "/lobehub.v1.model.ModelService/BatchToggleModels"
+	ModelService_BatchUpdateModels_FullMethodName           = "/lobehub.v1.model.ModelService/BatchUpdateModels"
+	ModelService_ClearModelsByProvider_FullMethodName       = "/lobehub.v1.model.ModelService/ClearModelsByProvider"
+	ModelService_ClearRemoteModels_FullMethodName           = "/lobehub.v1.model.ModelService/ClearRemoteModels"
+	ModelService_UpdateModelOrder_FullMethodName            = "/lobehub.v1.model.ModelService/UpdateModelOrder"
+	ModelService_GetModelReasoningConfig_FullMethodName     = "/lobehub.v1.model.ModelService/GetModelReasoningConfig"
+	ModelService_UpdateModelReasoningConfig_FullMethodName  = "/lobehub.v1.model.ModelService/UpdateModelReasoningConfig"
+	ModelService_GetAllModelReasoningConfigs_FullMethodName = "/lobehub.v1.model.ModelService/GetAllModelReasoningConfigs"
+)
+
 // ModelServiceClient is the client API for ModelService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// ModelService is the top-level ConnectRPC contract for the model bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// ModelService is the top-level ConnectRPC contract for the model catalog and
+// user provider configuration. It converges the Layer 0 placeholder into the
+// baseline `aiProvider` / `aiModel` business surface that can be served from
+// the frozen `ai_providers` / `ai_models` schema without calling an external
+// model provider.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+//
+// Out of scope for this service (deferred to Layer 4 / runtime tasks):
+//   - provider connectivity probes (real outbound model requests)
+//   - runtime-state / heterogeneous-agent binding (builtin model-card catalog
+//     merge and runtime capability probing)
 type ModelServiceClient interface {
+	// Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+	ListProviders(ctx context.Context, in *ListProvidersRequest, opts ...grpc.CallOption) (*ListProvidersResponse, error)
+	// Returns one caller-scoped provider with decrypted key vaults. Restricted
+	// API keys receive the provider without key_vaults.
+	GetProvider(ctx context.Context, in *GetProviderRequest, opts ...grpc.CallOption) (*GetProviderResponse, error)
+	// Creates a provider row in the caller scope. Duplicate ids conflict.
+	CreateProvider(ctx context.Context, in *CreateProviderRequest, opts ...grpc.CallOption) (*CreateProviderResponse, error)
+	// Updates the editable profile fields of a caller-scoped provider.
+	UpdateProvider(ctx context.Context, in *UpdateProviderRequest, opts ...grpc.CallOption) (*UpdateProviderResponse, error)
+	// Merges key vaults / config into the caller-scoped provider, upserting the
+	// row when absent (baseline updateAiProviderConfig).
+	UpdateProviderConfig(ctx context.Context, in *UpdateProviderConfigRequest, opts ...grpc.CallOption) (*UpdateProviderConfigResponse, error)
+	// Deletes a provider and all of its models in the caller scope.
+	DeleteProvider(ctx context.Context, in *DeleteProviderRequest, opts ...grpc.CallOption) (*DeleteProviderResponse, error)
+	// Enables or disables a provider, upserting the row when absent.
+	ToggleProviderEnabled(ctx context.Context, in *ToggleProviderEnabledRequest, opts ...grpc.CallOption) (*ToggleProviderEnabledResponse, error)
+	// Persists the caller-scoped provider ordering.
+	UpdateProviderOrder(ctx context.Context, in *UpdateProviderOrderRequest, opts ...grpc.CallOption) (*UpdateProviderOrderResponse, error)
+	// Lists caller-scoped model rows. With provider_id set this is the
+	// provider-scoped list (baseline getAiProviderModelList); without it the
+	// caller's full model list is returned (baseline getAllModels).
+	ListModels(ctx context.Context, in *ListModelsRequest, opts ...grpc.CallOption) (*ListModelsResponse, error)
+	// Returns one caller-scoped model by id.
+	GetModel(ctx context.Context, in *GetModelRequest, opts ...grpc.CallOption) (*GetModelResponse, error)
+	// Creates a custom model in the caller scope. A preference-only shell is
+	// promoted instead of rejected; any other duplicate conflicts.
+	CreateModel(ctx context.Context, in *CreateModelRequest, opts ...grpc.CallOption) (*CreateModelResponse, error)
+	// Updates (or upserts) a model row; config is shallow-merged.
+	UpdateModel(ctx context.Context, in *UpdateModelRequest, opts ...grpc.CallOption) (*UpdateModelResponse, error)
+	// Deletes one model row from the caller scope.
+	DeleteModel(ctx context.Context, in *DeleteModelRequest, opts ...grpc.CallOption) (*DeleteModelResponse, error)
+	// Enables or disables one model, upserting the row when absent.
+	ToggleModelEnabled(ctx context.Context, in *ToggleModelEnabledRequest, opts ...grpc.CallOption) (*ToggleModelEnabledResponse, error)
+	// Enables or disables many models of one provider in a single upsert.
+	BatchToggleModels(ctx context.Context, in *BatchToggleModelsRequest, opts ...grpc.CallOption) (*BatchToggleModelsResponse, error)
+	// Upserts many models of one provider with the baseline builtin-protection
+	// and user-edit preservation rules.
+	BatchUpdateModels(ctx context.Context, in *BatchUpdateModelsRequest, opts ...grpc.CallOption) (*BatchUpdateModelsResponse, error)
+	// Deletes every model row of one provider in the caller scope.
+	ClearModelsByProvider(ctx context.Context, in *ClearModelsByProviderRequest, opts ...grpc.CallOption) (*ClearModelsByProviderResponse, error)
+	// Deletes remote models of one provider, demoting rows that carry a saved
+	// personal reasoning preference into preference-only shells.
+	ClearRemoteModels(ctx context.Context, in *ClearRemoteModelsRequest, opts ...grpc.CallOption) (*ClearRemoteModelsResponse, error)
+	// Persists the caller-scoped ordering of models within one provider.
+	UpdateModelOrder(ctx context.Context, in *UpdateModelOrderRequest, opts ...grpc.CallOption) (*UpdateModelOrderResponse, error)
+	// Returns the caller's personal reasoning defaults for one model instance.
+	GetModelReasoningConfig(ctx context.Context, in *GetModelReasoningConfigRequest, opts ...grpc.CallOption) (*GetModelReasoningConfigResponse, error)
+	// Partially updates the caller's personal reasoning defaults for one model
+	// instance (workspace_id IS NULL regardless of the active workspace).
+	UpdateModelReasoningConfig(ctx context.Context, in *UpdateModelReasoningConfigRequest, opts ...grpc.CallOption) (*UpdateModelReasoningConfigResponse, error)
+	// Returns every saved personal reasoning default keyed by
+	// "<provider_id>/<model_id>".
+	GetAllModelReasoningConfigs(ctx context.Context, in *GetAllModelReasoningConfigsRequest, opts ...grpc.CallOption) (*GetAllModelReasoningConfigsResponse, error)
 }
 
 type modelServiceClient struct {
@@ -32,13 +125,298 @@ func NewModelServiceClient(cc grpc.ClientConnInterface) ModelServiceClient {
 	return &modelServiceClient{cc}
 }
 
+func (c *modelServiceClient) ListProviders(ctx context.Context, in *ListProvidersRequest, opts ...grpc.CallOption) (*ListProvidersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProvidersResponse)
+	err := c.cc.Invoke(ctx, ModelService_ListProviders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) GetProvider(ctx context.Context, in *GetProviderRequest, opts ...grpc.CallOption) (*GetProviderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetProviderResponse)
+	err := c.cc.Invoke(ctx, ModelService_GetProvider_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) CreateProvider(ctx context.Context, in *CreateProviderRequest, opts ...grpc.CallOption) (*CreateProviderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateProviderResponse)
+	err := c.cc.Invoke(ctx, ModelService_CreateProvider_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateProvider(ctx context.Context, in *UpdateProviderRequest, opts ...grpc.CallOption) (*UpdateProviderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateProviderResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateProvider_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateProviderConfig(ctx context.Context, in *UpdateProviderConfigRequest, opts ...grpc.CallOption) (*UpdateProviderConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateProviderConfigResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateProviderConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) DeleteProvider(ctx context.Context, in *DeleteProviderRequest, opts ...grpc.CallOption) (*DeleteProviderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteProviderResponse)
+	err := c.cc.Invoke(ctx, ModelService_DeleteProvider_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) ToggleProviderEnabled(ctx context.Context, in *ToggleProviderEnabledRequest, opts ...grpc.CallOption) (*ToggleProviderEnabledResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToggleProviderEnabledResponse)
+	err := c.cc.Invoke(ctx, ModelService_ToggleProviderEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateProviderOrder(ctx context.Context, in *UpdateProviderOrderRequest, opts ...grpc.CallOption) (*UpdateProviderOrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateProviderOrderResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateProviderOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) ListModels(ctx context.Context, in *ListModelsRequest, opts ...grpc.CallOption) (*ListModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListModelsResponse)
+	err := c.cc.Invoke(ctx, ModelService_ListModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) GetModel(ctx context.Context, in *GetModelRequest, opts ...grpc.CallOption) (*GetModelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetModelResponse)
+	err := c.cc.Invoke(ctx, ModelService_GetModel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) CreateModel(ctx context.Context, in *CreateModelRequest, opts ...grpc.CallOption) (*CreateModelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateModelResponse)
+	err := c.cc.Invoke(ctx, ModelService_CreateModel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateModel(ctx context.Context, in *UpdateModelRequest, opts ...grpc.CallOption) (*UpdateModelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateModelResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateModel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) DeleteModel(ctx context.Context, in *DeleteModelRequest, opts ...grpc.CallOption) (*DeleteModelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteModelResponse)
+	err := c.cc.Invoke(ctx, ModelService_DeleteModel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) ToggleModelEnabled(ctx context.Context, in *ToggleModelEnabledRequest, opts ...grpc.CallOption) (*ToggleModelEnabledResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToggleModelEnabledResponse)
+	err := c.cc.Invoke(ctx, ModelService_ToggleModelEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) BatchToggleModels(ctx context.Context, in *BatchToggleModelsRequest, opts ...grpc.CallOption) (*BatchToggleModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchToggleModelsResponse)
+	err := c.cc.Invoke(ctx, ModelService_BatchToggleModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) BatchUpdateModels(ctx context.Context, in *BatchUpdateModelsRequest, opts ...grpc.CallOption) (*BatchUpdateModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchUpdateModelsResponse)
+	err := c.cc.Invoke(ctx, ModelService_BatchUpdateModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) ClearModelsByProvider(ctx context.Context, in *ClearModelsByProviderRequest, opts ...grpc.CallOption) (*ClearModelsByProviderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClearModelsByProviderResponse)
+	err := c.cc.Invoke(ctx, ModelService_ClearModelsByProvider_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) ClearRemoteModels(ctx context.Context, in *ClearRemoteModelsRequest, opts ...grpc.CallOption) (*ClearRemoteModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClearRemoteModelsResponse)
+	err := c.cc.Invoke(ctx, ModelService_ClearRemoteModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateModelOrder(ctx context.Context, in *UpdateModelOrderRequest, opts ...grpc.CallOption) (*UpdateModelOrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateModelOrderResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateModelOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) GetModelReasoningConfig(ctx context.Context, in *GetModelReasoningConfigRequest, opts ...grpc.CallOption) (*GetModelReasoningConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetModelReasoningConfigResponse)
+	err := c.cc.Invoke(ctx, ModelService_GetModelReasoningConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) UpdateModelReasoningConfig(ctx context.Context, in *UpdateModelReasoningConfigRequest, opts ...grpc.CallOption) (*UpdateModelReasoningConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateModelReasoningConfigResponse)
+	err := c.cc.Invoke(ctx, ModelService_UpdateModelReasoningConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelServiceClient) GetAllModelReasoningConfigs(ctx context.Context, in *GetAllModelReasoningConfigsRequest, opts ...grpc.CallOption) (*GetAllModelReasoningConfigsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAllModelReasoningConfigsResponse)
+	err := c.cc.Invoke(ctx, ModelService_GetAllModelReasoningConfigs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ModelServiceServer is the server API for ModelService service.
 // All implementations must embed UnimplementedModelServiceServer
 // for forward compatibility.
 //
-// ModelService is the top-level ConnectRPC contract for the model bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+// ModelService is the top-level ConnectRPC contract for the model catalog and
+// user provider configuration. It converges the Layer 0 placeholder into the
+// baseline `aiProvider` / `aiModel` business surface that can be served from
+// the frozen `ai_providers` / `ai_models` schema without calling an external
+// model provider.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+//
+// Out of scope for this service (deferred to Layer 4 / runtime tasks):
+//   - provider connectivity probes (real outbound model requests)
+//   - runtime-state / heterogeneous-agent binding (builtin model-card catalog
+//     merge and runtime capability probing)
 type ModelServiceServer interface {
+	// Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+	ListProviders(context.Context, *ListProvidersRequest) (*ListProvidersResponse, error)
+	// Returns one caller-scoped provider with decrypted key vaults. Restricted
+	// API keys receive the provider without key_vaults.
+	GetProvider(context.Context, *GetProviderRequest) (*GetProviderResponse, error)
+	// Creates a provider row in the caller scope. Duplicate ids conflict.
+	CreateProvider(context.Context, *CreateProviderRequest) (*CreateProviderResponse, error)
+	// Updates the editable profile fields of a caller-scoped provider.
+	UpdateProvider(context.Context, *UpdateProviderRequest) (*UpdateProviderResponse, error)
+	// Merges key vaults / config into the caller-scoped provider, upserting the
+	// row when absent (baseline updateAiProviderConfig).
+	UpdateProviderConfig(context.Context, *UpdateProviderConfigRequest) (*UpdateProviderConfigResponse, error)
+	// Deletes a provider and all of its models in the caller scope.
+	DeleteProvider(context.Context, *DeleteProviderRequest) (*DeleteProviderResponse, error)
+	// Enables or disables a provider, upserting the row when absent.
+	ToggleProviderEnabled(context.Context, *ToggleProviderEnabledRequest) (*ToggleProviderEnabledResponse, error)
+	// Persists the caller-scoped provider ordering.
+	UpdateProviderOrder(context.Context, *UpdateProviderOrderRequest) (*UpdateProviderOrderResponse, error)
+	// Lists caller-scoped model rows. With provider_id set this is the
+	// provider-scoped list (baseline getAiProviderModelList); without it the
+	// caller's full model list is returned (baseline getAllModels).
+	ListModels(context.Context, *ListModelsRequest) (*ListModelsResponse, error)
+	// Returns one caller-scoped model by id.
+	GetModel(context.Context, *GetModelRequest) (*GetModelResponse, error)
+	// Creates a custom model in the caller scope. A preference-only shell is
+	// promoted instead of rejected; any other duplicate conflicts.
+	CreateModel(context.Context, *CreateModelRequest) (*CreateModelResponse, error)
+	// Updates (or upserts) a model row; config is shallow-merged.
+	UpdateModel(context.Context, *UpdateModelRequest) (*UpdateModelResponse, error)
+	// Deletes one model row from the caller scope.
+	DeleteModel(context.Context, *DeleteModelRequest) (*DeleteModelResponse, error)
+	// Enables or disables one model, upserting the row when absent.
+	ToggleModelEnabled(context.Context, *ToggleModelEnabledRequest) (*ToggleModelEnabledResponse, error)
+	// Enables or disables many models of one provider in a single upsert.
+	BatchToggleModels(context.Context, *BatchToggleModelsRequest) (*BatchToggleModelsResponse, error)
+	// Upserts many models of one provider with the baseline builtin-protection
+	// and user-edit preservation rules.
+	BatchUpdateModels(context.Context, *BatchUpdateModelsRequest) (*BatchUpdateModelsResponse, error)
+	// Deletes every model row of one provider in the caller scope.
+	ClearModelsByProvider(context.Context, *ClearModelsByProviderRequest) (*ClearModelsByProviderResponse, error)
+	// Deletes remote models of one provider, demoting rows that carry a saved
+	// personal reasoning preference into preference-only shells.
+	ClearRemoteModels(context.Context, *ClearRemoteModelsRequest) (*ClearRemoteModelsResponse, error)
+	// Persists the caller-scoped ordering of models within one provider.
+	UpdateModelOrder(context.Context, *UpdateModelOrderRequest) (*UpdateModelOrderResponse, error)
+	// Returns the caller's personal reasoning defaults for one model instance.
+	GetModelReasoningConfig(context.Context, *GetModelReasoningConfigRequest) (*GetModelReasoningConfigResponse, error)
+	// Partially updates the caller's personal reasoning defaults for one model
+	// instance (workspace_id IS NULL regardless of the active workspace).
+	UpdateModelReasoningConfig(context.Context, *UpdateModelReasoningConfigRequest) (*UpdateModelReasoningConfigResponse, error)
+	// Returns every saved personal reasoning default keyed by
+	// "<provider_id>/<model_id>".
+	GetAllModelReasoningConfigs(context.Context, *GetAllModelReasoningConfigsRequest) (*GetAllModelReasoningConfigsResponse, error)
 	mustEmbedUnimplementedModelServiceServer()
 }
 
@@ -49,6 +427,72 @@ type ModelServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedModelServiceServer struct{}
 
+func (UnimplementedModelServiceServer) ListProviders(context.Context, *ListProvidersRequest) (*ListProvidersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProviders not implemented")
+}
+func (UnimplementedModelServiceServer) GetProvider(context.Context, *GetProviderRequest) (*GetProviderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProvider not implemented")
+}
+func (UnimplementedModelServiceServer) CreateProvider(context.Context, *CreateProviderRequest) (*CreateProviderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateProvider not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateProvider(context.Context, *UpdateProviderRequest) (*UpdateProviderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProvider not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateProviderConfig(context.Context, *UpdateProviderConfigRequest) (*UpdateProviderConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProviderConfig not implemented")
+}
+func (UnimplementedModelServiceServer) DeleteProvider(context.Context, *DeleteProviderRequest) (*DeleteProviderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteProvider not implemented")
+}
+func (UnimplementedModelServiceServer) ToggleProviderEnabled(context.Context, *ToggleProviderEnabledRequest) (*ToggleProviderEnabledResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ToggleProviderEnabled not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateProviderOrder(context.Context, *UpdateProviderOrderRequest) (*UpdateProviderOrderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProviderOrder not implemented")
+}
+func (UnimplementedModelServiceServer) ListModels(context.Context, *ListModelsRequest) (*ListModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListModels not implemented")
+}
+func (UnimplementedModelServiceServer) GetModel(context.Context, *GetModelRequest) (*GetModelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetModel not implemented")
+}
+func (UnimplementedModelServiceServer) CreateModel(context.Context, *CreateModelRequest) (*CreateModelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateModel not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateModel(context.Context, *UpdateModelRequest) (*UpdateModelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateModel not implemented")
+}
+func (UnimplementedModelServiceServer) DeleteModel(context.Context, *DeleteModelRequest) (*DeleteModelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteModel not implemented")
+}
+func (UnimplementedModelServiceServer) ToggleModelEnabled(context.Context, *ToggleModelEnabledRequest) (*ToggleModelEnabledResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ToggleModelEnabled not implemented")
+}
+func (UnimplementedModelServiceServer) BatchToggleModels(context.Context, *BatchToggleModelsRequest) (*BatchToggleModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchToggleModels not implemented")
+}
+func (UnimplementedModelServiceServer) BatchUpdateModels(context.Context, *BatchUpdateModelsRequest) (*BatchUpdateModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchUpdateModels not implemented")
+}
+func (UnimplementedModelServiceServer) ClearModelsByProvider(context.Context, *ClearModelsByProviderRequest) (*ClearModelsByProviderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClearModelsByProvider not implemented")
+}
+func (UnimplementedModelServiceServer) ClearRemoteModels(context.Context, *ClearRemoteModelsRequest) (*ClearRemoteModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClearRemoteModels not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateModelOrder(context.Context, *UpdateModelOrderRequest) (*UpdateModelOrderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateModelOrder not implemented")
+}
+func (UnimplementedModelServiceServer) GetModelReasoningConfig(context.Context, *GetModelReasoningConfigRequest) (*GetModelReasoningConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetModelReasoningConfig not implemented")
+}
+func (UnimplementedModelServiceServer) UpdateModelReasoningConfig(context.Context, *UpdateModelReasoningConfigRequest) (*UpdateModelReasoningConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateModelReasoningConfig not implemented")
+}
+func (UnimplementedModelServiceServer) GetAllModelReasoningConfigs(context.Context, *GetAllModelReasoningConfigsRequest) (*GetAllModelReasoningConfigsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAllModelReasoningConfigs not implemented")
+}
 func (UnimplementedModelServiceServer) mustEmbedUnimplementedModelServiceServer() {}
 func (UnimplementedModelServiceServer) testEmbeddedByValue()                      {}
 
@@ -70,13 +514,498 @@ func RegisterModelServiceServer(s grpc.ServiceRegistrar, srv ModelServiceServer)
 	s.RegisterService(&ModelService_ServiceDesc, srv)
 }
 
+func _ModelService_ListProviders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProvidersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ListProviders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ListProviders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ListProviders(ctx, req.(*ListProvidersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_GetProvider_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetProviderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).GetProvider(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_GetProvider_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).GetProvider(ctx, req.(*GetProviderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_CreateProvider_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateProviderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).CreateProvider(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_CreateProvider_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).CreateProvider(ctx, req.(*CreateProviderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateProvider_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProviderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateProvider(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateProvider_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateProvider(ctx, req.(*UpdateProviderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateProviderConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProviderConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateProviderConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateProviderConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateProviderConfig(ctx, req.(*UpdateProviderConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_DeleteProvider_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteProviderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).DeleteProvider(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_DeleteProvider_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).DeleteProvider(ctx, req.(*DeleteProviderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_ToggleProviderEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ToggleProviderEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ToggleProviderEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ToggleProviderEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ToggleProviderEnabled(ctx, req.(*ToggleProviderEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateProviderOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProviderOrderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateProviderOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateProviderOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateProviderOrder(ctx, req.(*UpdateProviderOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_ListModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ListModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ListModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ListModels(ctx, req.(*ListModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_GetModel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetModelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).GetModel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_GetModel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).GetModel(ctx, req.(*GetModelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_CreateModel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateModelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).CreateModel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_CreateModel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).CreateModel(ctx, req.(*CreateModelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateModel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateModelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateModel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateModel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateModel(ctx, req.(*UpdateModelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_DeleteModel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteModelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).DeleteModel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_DeleteModel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).DeleteModel(ctx, req.(*DeleteModelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_ToggleModelEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ToggleModelEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ToggleModelEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ToggleModelEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ToggleModelEnabled(ctx, req.(*ToggleModelEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_BatchToggleModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchToggleModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).BatchToggleModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_BatchToggleModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).BatchToggleModels(ctx, req.(*BatchToggleModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_BatchUpdateModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchUpdateModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).BatchUpdateModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_BatchUpdateModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).BatchUpdateModels(ctx, req.(*BatchUpdateModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_ClearModelsByProvider_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClearModelsByProviderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ClearModelsByProvider(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ClearModelsByProvider_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ClearModelsByProvider(ctx, req.(*ClearModelsByProviderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_ClearRemoteModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClearRemoteModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).ClearRemoteModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_ClearRemoteModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).ClearRemoteModels(ctx, req.(*ClearRemoteModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateModelOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateModelOrderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateModelOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateModelOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateModelOrder(ctx, req.(*UpdateModelOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_GetModelReasoningConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetModelReasoningConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).GetModelReasoningConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_GetModelReasoningConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).GetModelReasoningConfig(ctx, req.(*GetModelReasoningConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_UpdateModelReasoningConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateModelReasoningConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).UpdateModelReasoningConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_UpdateModelReasoningConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).UpdateModelReasoningConfig(ctx, req.(*UpdateModelReasoningConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelService_GetAllModelReasoningConfigs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAllModelReasoningConfigsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelServiceServer).GetAllModelReasoningConfigs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelService_GetAllModelReasoningConfigs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelServiceServer).GetAllModelReasoningConfigs(ctx, req.(*GetAllModelReasoningConfigsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ModelService_ServiceDesc is the grpc.ServiceDesc for ModelService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var ModelService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "lobehub.v1.model.ModelService",
 	HandlerType: (*ModelServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams:     []grpc.StreamDesc{},
-	Metadata:    "lobehub/v1/model/model.proto",
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListProviders",
+			Handler:    _ModelService_ListProviders_Handler,
+		},
+		{
+			MethodName: "GetProvider",
+			Handler:    _ModelService_GetProvider_Handler,
+		},
+		{
+			MethodName: "CreateProvider",
+			Handler:    _ModelService_CreateProvider_Handler,
+		},
+		{
+			MethodName: "UpdateProvider",
+			Handler:    _ModelService_UpdateProvider_Handler,
+		},
+		{
+			MethodName: "UpdateProviderConfig",
+			Handler:    _ModelService_UpdateProviderConfig_Handler,
+		},
+		{
+			MethodName: "DeleteProvider",
+			Handler:    _ModelService_DeleteProvider_Handler,
+		},
+		{
+			MethodName: "ToggleProviderEnabled",
+			Handler:    _ModelService_ToggleProviderEnabled_Handler,
+		},
+		{
+			MethodName: "UpdateProviderOrder",
+			Handler:    _ModelService_UpdateProviderOrder_Handler,
+		},
+		{
+			MethodName: "ListModels",
+			Handler:    _ModelService_ListModels_Handler,
+		},
+		{
+			MethodName: "GetModel",
+			Handler:    _ModelService_GetModel_Handler,
+		},
+		{
+			MethodName: "CreateModel",
+			Handler:    _ModelService_CreateModel_Handler,
+		},
+		{
+			MethodName: "UpdateModel",
+			Handler:    _ModelService_UpdateModel_Handler,
+		},
+		{
+			MethodName: "DeleteModel",
+			Handler:    _ModelService_DeleteModel_Handler,
+		},
+		{
+			MethodName: "ToggleModelEnabled",
+			Handler:    _ModelService_ToggleModelEnabled_Handler,
+		},
+		{
+			MethodName: "BatchToggleModels",
+			Handler:    _ModelService_BatchToggleModels_Handler,
+		},
+		{
+			MethodName: "BatchUpdateModels",
+			Handler:    _ModelService_BatchUpdateModels_Handler,
+		},
+		{
+			MethodName: "ClearModelsByProvider",
+			Handler:    _ModelService_ClearModelsByProvider_Handler,
+		},
+		{
+			MethodName: "ClearRemoteModels",
+			Handler:    _ModelService_ClearRemoteModels_Handler,
+		},
+		{
+			MethodName: "UpdateModelOrder",
+			Handler:    _ModelService_UpdateModelOrder_Handler,
+		},
+		{
+			MethodName: "GetModelReasoningConfig",
+			Handler:    _ModelService_GetModelReasoningConfig_Handler,
+		},
+		{
+			MethodName: "UpdateModelReasoningConfig",
+			Handler:    _ModelService_UpdateModelReasoningConfig_Handler,
+		},
+		{
+			MethodName: "GetAllModelReasoningConfigs",
+			Handler:    _ModelService_GetAllModelReasoningConfigs_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/model/model.proto",
 }

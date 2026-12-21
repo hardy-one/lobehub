@@ -24,6 +24,7 @@ import (
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
 	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
+	modelapp "github.com/hardy-one/lobehub-native/internal/domain/model/app"
 	tracing "github.com/hardy-one/lobehub-native/internal/domain/model/app/tracing"
 	modelstore "github.com/hardy-one/lobehub-native/internal/domain/model/store"
 	workspaceapi "github.com/hardy-one/lobehub-native/internal/domain/workspace/api"
@@ -473,8 +474,25 @@ func buildEdgeServer(
 	projectHandler := workspaceapi.NewProjectHandler(db, workspaceapp.WithClock(now))
 	projectOpsHandler := workspaceapi.NewProjectOpsHandler(db, workspaceapp.WithClock(now))
 	knowledgeBaseHandler := knowledgeapi.NewKnowledgeBaseHandler(db)
+	modelCatalogService := modelapp.NewCatalogService(
+		db,
+		modelapp.WithCatalogClock(now),
+		modelapp.WithCatalogGateKeeper(gateKeeper),
+		modelapp.WithCatalogLogger(logger),
+	)
+	modelGenerationService := modelapp.NewGenerationService(
+		db,
+		modelapp.WithGenerationClock(now),
+	)
+	modelUsageService := modelapp.NewUsageService(
+		db,
+		modelapp.WithUsageClock(now),
+	)
 
 	services := []edgeserver.ServiceFactory{
+		serviceFactory(modelapi.NewModelHandler(modelCatalogService)),
+		serviceFactory(modelapi.NewGenerationHandler(modelGenerationService)),
+		serviceFactory(modelapi.NewUsageHandler(modelUsageService)),
 		serviceFactory(identityapi.NewSessionHandler(db)),
 		serviceFactory(identityapi.NewApiKeyHandlerWithService(apiKeyService)),
 		serviceFactory(identityapi.NewAuthHandlerWithService(authService, identityapi.WithAuthHandlerClock(now))),

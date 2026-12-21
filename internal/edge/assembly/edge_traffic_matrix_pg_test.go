@@ -297,6 +297,11 @@ func TestEdgeTrafficMatrixScopeRules(t *testing.T) {
 		"only_user_read":       seedMatrixKey(t, "matrix_only_user_read", []string{"user:read"}),
 		"only_user_write":      seedMatrixKey(t, "matrix_only_user_write", []string{"user:write"}),
 		"only_model_invoke":    seedMatrixKey(t, "matrix_only_model_invoke", []string{"model:invoke"}),
+		"only_model_read":      seedMatrixKey(t, "matrix_only_model_read", []string{"model:read"}),
+		"only_model_write":     seedMatrixKey(t, "matrix_only_model_write", []string{"model:write"}),
+		"only_usage_read":      seedMatrixKey(t, "matrix_only_usage_read", []string{"usage:read"}),
+		"only_file_write":      seedMatrixKey(t, "matrix_only_file_write", []string{"file:write"}),
+		"model_file":           seedMatrixKey(t, "matrix_model_file", []string{"model:invoke", "file:write"}),
 		"user_model":           seedMatrixKey(t, "matrix_user_model", []string{"user:write", "model:invoke"}),
 		"model_agent":          seedMatrixKey(t, "matrix_model_agent", []string{"model:invoke", "agent:write"}),
 	}
@@ -483,6 +488,18 @@ func TestEdgeTrafficMatrixScopeRules(t *testing.T) {
 			[]string{"only_agent_read"}, []string{"only_chat_read", "only_user_read"}),
 
 		// model / edge
+		scoped("model provider list uses model:read", modelv1connect.ModelServiceListProvidersProcedure,
+			[]string{"only_model_read", "only_model_write"}, []string{"only_model_invoke", "only_agent_read"}),
+		scoped("model provider create uses model:write", modelv1connect.ModelServiceCreateProviderProcedure,
+			[]string{"only_model_write"}, []string{"only_model_read", "only_model_invoke"}),
+		scoped("generation topic list uses model:invoke",
+			modelv1connect.GenerationServiceListGenerationTopicsProcedure,
+			[]string{"only_model_invoke"}, []string{"only_model_read", "only_model_write"}),
+		scoped("generation topic update stacks model:invoke and file:write",
+			modelv1connect.GenerationServiceUpdateGenerationTopicProcedure,
+			[]string{"model_file"}, []string{"only_model_invoke", "only_file_write"}),
+		scoped("usage read uses usage:read", modelv1connect.UsageServiceFindByMonthProcedure,
+			[]string{"only_usage_read"}, []string{"only_model_read", "only_user_read"}),
 		blocked("generation tracing is blocked", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure),
 	}
 
@@ -829,8 +846,8 @@ func TestEdgeTrafficMatrixScopeCoverageAudit(t *testing.T) {
 	cfg := loadTestConfig(t, nil)
 	runtime := newMatrixRuntime(t, cfg, nil)
 	paths := runtime.ServicePaths()
-	if len(paths) != 68 {
-		t.Fatalf("mounted service count = %d, want 68", len(paths))
+	if len(paths) != 71 {
+		t.Fatalf("mounted service count = %d, want 71", len(paths))
 	}
 	rules := middleware.DefaultScopeRules()
 	mounted := make(map[string]struct{}, len(paths))

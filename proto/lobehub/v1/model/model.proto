@@ -2,8 +2,418 @@ syntax = "proto3";
 
 package lobehub.v1.model;
 
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
 
-// ModelService is the top-level ConnectRPC contract for the model bounded context.
-// Layer 0 placeholder: RPCs are added by the contract inventory tasks.
-service ModelService {}
+// ModelService is the top-level ConnectRPC contract for the model catalog and
+// user provider configuration. It converges the Layer 0 placeholder into the
+// baseline `aiProvider` / `aiModel` business surface that can be served from
+// the frozen `ai_providers` / `ai_models` schema without calling an external
+// model provider.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+//
+// Out of scope for this service (deferred to Layer 4 / runtime tasks):
+//   - provider connectivity probes (real outbound model requests)
+//   - runtime-state / heterogeneous-agent binding (builtin model-card catalog
+//     merge and runtime capability probing)
+service ModelService {
+  // Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+
+  // Returns one caller-scoped provider with decrypted key vaults. Restricted
+  // API keys receive the provider without key_vaults.
+  rpc GetProvider(GetProviderRequest) returns (GetProviderResponse);
+
+  // Creates a provider row in the caller scope. Duplicate ids conflict.
+  rpc CreateProvider(CreateProviderRequest) returns (CreateProviderResponse);
+
+  // Updates the editable profile fields of a caller-scoped provider.
+  rpc UpdateProvider(UpdateProviderRequest) returns (UpdateProviderResponse);
+
+  // Merges key vaults / config into the caller-scoped provider, upserting the
+  // row when absent (baseline updateAiProviderConfig).
+  rpc UpdateProviderConfig(UpdateProviderConfigRequest) returns (UpdateProviderConfigResponse);
+
+  // Deletes a provider and all of its models in the caller scope.
+  rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse);
+
+  // Enables or disables a provider, upserting the row when absent.
+  rpc ToggleProviderEnabled(ToggleProviderEnabledRequest)
+      returns (ToggleProviderEnabledResponse);
+
+  // Persists the caller-scoped provider ordering.
+  rpc UpdateProviderOrder(UpdateProviderOrderRequest) returns (UpdateProviderOrderResponse);
+
+  // Lists caller-scoped model rows. With provider_id set this is the
+  // provider-scoped list (baseline getAiProviderModelList); without it the
+  // caller's full model list is returned (baseline getAllModels).
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+
+  // Returns one caller-scoped model by id.
+  rpc GetModel(GetModelRequest) returns (GetModelResponse);
+
+  // Creates a custom model in the caller scope. A preference-only shell is
+  // promoted instead of rejected; any other duplicate conflicts.
+  rpc CreateModel(CreateModelRequest) returns (CreateModelResponse);
+
+  // Updates (or upserts) a model row; config is shallow-merged.
+  rpc UpdateModel(UpdateModelRequest) returns (UpdateModelResponse);
+
+  // Deletes one model row from the caller scope.
+  rpc DeleteModel(DeleteModelRequest) returns (DeleteModelResponse);
+
+  // Enables or disables one model, upserting the row when absent.
+  rpc ToggleModelEnabled(ToggleModelEnabledRequest) returns (ToggleModelEnabledResponse);
+
+  // Enables or disables many models of one provider in a single upsert.
+  rpc BatchToggleModels(BatchToggleModelsRequest) returns (BatchToggleModelsResponse);
+
+  // Upserts many models of one provider with the baseline builtin-protection
+  // and user-edit preservation rules.
+  rpc BatchUpdateModels(BatchUpdateModelsRequest) returns (BatchUpdateModelsResponse);
+
+  // Deletes every model row of one provider in the caller scope.
+  rpc ClearModelsByProvider(ClearModelsByProviderRequest)
+      returns (ClearModelsByProviderResponse);
+
+  // Deletes remote models of one provider, demoting rows that carry a saved
+  // personal reasoning preference into preference-only shells.
+  rpc ClearRemoteModels(ClearRemoteModelsRequest) returns (ClearRemoteModelsResponse);
+
+  // Persists the caller-scoped ordering of models within one provider.
+  rpc UpdateModelOrder(UpdateModelOrderRequest) returns (UpdateModelOrderResponse);
+
+  // Returns the caller's personal reasoning defaults for one model instance.
+  rpc GetModelReasoningConfig(GetModelReasoningConfigRequest)
+      returns (GetModelReasoningConfigResponse);
+
+  // Partially updates the caller's personal reasoning defaults for one model
+  // instance (workspace_id IS NULL regardless of the active workspace).
+  rpc UpdateModelReasoningConfig(UpdateModelReasoningConfigRequest)
+      returns (UpdateModelReasoningConfigResponse);
+
+  // Returns every saved personal reasoning default keyed by
+  // "<provider_id>/<model_id>".
+  rpc GetAllModelReasoningConfigs(GetAllModelReasoningConfigsRequest)
+      returns (GetAllModelReasoningConfigsResponse);
+}
+
+// ProviderListItem mirrors the baseline AiProviderListItem projection.
+message ProviderListItem {
+  string id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional string logo = 4;
+  optional bool enabled = 5;
+  optional int32 sort = 6;
+  optional string source = 7;
+}
+
+// Provider mirrors one public.ai_providers row with decrypted key vaults.
+// Nullable scalar columns are `optional`; JSONB columns are Struct (unset when
+// the SQL column is NULL).
+message Provider {
+  string id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional string logo = 4;
+  optional bool enabled = 5;
+  optional int32 sort = 6;
+  optional string source = 7;
+  optional bool fetch_on_client = 8;
+  optional string check_model = 9;
+  google.protobuf.Struct key_vaults = 10;
+  google.protobuf.Struct settings = 11;
+  google.protobuf.Struct config = 12;
+  optional string workspace_id = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// Model mirrors one public.ai_models row. `sdk_type` is derived from
+// config.sdkType, falling back to settings.sdkType, matching the baseline list
+// projection.
+message Model {
+  string id = 1;
+  string provider_id = 2;
+  optional string display_name = 3;
+  optional string description = 4;
+  optional string organization = 5;
+  optional bool enabled = 6;
+  string type = 7;
+  optional int32 sort = 8;
+  optional string source = 9;
+  optional string released_at = 10;
+  optional int32 context_window_tokens = 11;
+  google.protobuf.Struct abilities = 12;
+  google.protobuf.Struct parameters = 13;
+  google.protobuf.Struct pricing = 14;
+  google.protobuf.Struct config = 15;
+  google.protobuf.Struct settings = 16;
+  optional string sdk_type = 17;
+  string user_id = 18;
+  optional string workspace_id = 19;
+  google.protobuf.Timestamp accessed_at = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+}
+
+message ProviderSort {
+  string id = 1;
+  int32 sort = 2;
+}
+
+message ModelSort {
+  string id = 1;
+  int32 sort = 2;
+  optional string type = 3;
+}
+
+// ModelWrite is the shared write shape for create/batch-update model inputs.
+// Unset optional fields are left untouched by the update path.
+message ModelWrite {
+  string id = 1;
+  optional string display_name = 2;
+  optional string description = 3;
+  optional string organization = 4;
+  optional bool enabled = 5;
+  optional string type = 6;
+  optional int32 sort = 7;
+  optional string source = 8;
+  optional string released_at = 9;
+  optional int32 context_window_tokens = 10;
+  google.protobuf.Struct abilities = 11;
+  google.protobuf.Struct parameters = 12;
+  google.protobuf.Struct pricing = 13;
+  google.protobuf.Struct config = 14;
+  google.protobuf.Struct settings = 15;
+  optional string sdk_type = 16;
+}
+
+message ListProvidersRequest {}
+
+message ListProvidersResponse {
+  repeated ProviderListItem providers = 1;
+}
+
+message GetProviderRequest {
+  string id = 1;
+}
+
+message GetProviderResponse {
+  Provider provider = 1;
+}
+
+message CreateProviderRequest {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string logo = 4;
+  optional string source = 5;
+  optional string sdk_type = 6;
+  google.protobuf.Struct settings = 7;
+  google.protobuf.Struct config = 8;
+  google.protobuf.Struct key_vaults = 9;
+}
+
+message CreateProviderResponse {
+  Provider provider = 1;
+}
+
+message UpdateProviderRequest {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string logo = 4;
+  optional string sdk_type = 5;
+  google.protobuf.Struct settings = 6;
+  google.protobuf.Struct config = 7;
+}
+
+message UpdateProviderResponse {
+  Provider provider = 1;
+}
+
+message UpdateProviderConfigRequest {
+  string id = 1;
+  optional string check_model = 2;
+  google.protobuf.Struct config = 3;
+  optional bool fetch_on_client = 4;
+  google.protobuf.Struct key_vaults = 5;
+}
+
+message UpdateProviderConfigResponse {
+  Provider provider = 1;
+}
+
+message DeleteProviderRequest {
+  string id = 1;
+}
+
+message DeleteProviderResponse {}
+
+message ToggleProviderEnabledRequest {
+  string id = 1;
+  bool enabled = 2;
+}
+
+message ToggleProviderEnabledResponse {
+  Provider provider = 1;
+}
+
+message UpdateProviderOrderRequest {
+  repeated ProviderSort sort_map = 1;
+}
+
+message UpdateProviderOrderResponse {}
+
+message ListModelsRequest {
+  optional string provider_id = 1;
+  optional bool enabled = 2;
+  optional string type = 3;
+  optional int32 limit = 4;
+  optional int32 offset = 5;
+}
+
+message ListModelsResponse {
+  repeated Model models = 1;
+}
+
+message GetModelRequest {
+  string id = 1;
+}
+
+message GetModelResponse {
+  Model model = 1;
+}
+
+message CreateModelRequest {
+  string id = 1;
+  string provider_id = 2;
+  optional string display_name = 3;
+  optional string description = 4;
+  optional string organization = 5;
+  optional string type = 6;
+  optional string released_at = 7;
+  optional int32 context_window_tokens = 8;
+  google.protobuf.Struct abilities = 9;
+  google.protobuf.Struct parameters = 10;
+  google.protobuf.Struct pricing = 11;
+  google.protobuf.Struct config = 12;
+  google.protobuf.Struct settings = 13;
+}
+
+message CreateModelResponse {
+  string id = 1;
+  Model model = 2;
+}
+
+message UpdateModelRequest {
+  string id = 1;
+  string provider_id = 2;
+  optional string display_name = 3;
+  optional string description = 4;
+  optional string organization = 5;
+  optional string type = 6;
+  optional string released_at = 7;
+  optional int32 context_window_tokens = 8;
+  google.protobuf.Struct abilities = 9;
+  google.protobuf.Struct parameters = 10;
+  google.protobuf.Struct pricing = 11;
+  google.protobuf.Struct config = 12;
+  google.protobuf.Struct settings = 13;
+}
+
+message UpdateModelResponse {
+  Model model = 1;
+}
+
+message DeleteModelRequest {
+  string id = 1;
+  string provider_id = 2;
+}
+
+message DeleteModelResponse {}
+
+message ToggleModelEnabledRequest {
+  string id = 1;
+  string provider_id = 2;
+  bool enabled = 3;
+  optional string source = 4;
+  optional string type = 5;
+}
+
+message ToggleModelEnabledResponse {
+  Model model = 1;
+}
+
+message BatchToggleModelsRequest {
+  string provider_id = 1;
+  repeated string models = 2;
+  bool enabled = 3;
+}
+
+message BatchToggleModelsResponse {}
+
+message BatchUpdateModelsRequest {
+  string provider_id = 1;
+  repeated ModelWrite models = 2;
+}
+
+message BatchUpdateModelsResponse {
+  repeated Model models = 1;
+}
+
+message ClearModelsByProviderRequest {
+  string provider_id = 1;
+}
+
+message ClearModelsByProviderResponse {}
+
+message ClearRemoteModelsRequest {
+  string provider_id = 1;
+}
+
+message ClearRemoteModelsResponse {}
+
+message UpdateModelOrderRequest {
+  string provider_id = 1;
+  repeated ModelSort sort_map = 2;
+}
+
+message UpdateModelOrderResponse {}
+
+message GetModelReasoningConfigRequest {
+  string id = 1;
+  string provider_id = 2;
+}
+
+message GetModelReasoningConfigResponse {
+  // config.chatConfig for the caller's personal model-instance row; unset when
+  // the row or chatConfig is absent.
+  google.protobuf.Struct config = 1;
+}
+
+message UpdateModelReasoningConfigRequest {
+  string id = 1;
+  string provider_id = 2;
+  // Partial reasoning config (e.g. reasoningEffort / reasoningMode). Legacy
+  // effort keys are translated to reasoningEffort before persisting.
+  google.protobuf.Struct value = 3;
+}
+
+message UpdateModelReasoningConfigResponse {
+  google.protobuf.Struct config = 1;
+}
+
+message GetAllModelReasoningConfigsRequest {}
+
+message GetAllModelReasoningConfigsResponse {
+  // Keyed by "<provider_id>/<model_id>".
+  map<string, google.protobuf.Struct> configs = 1;
+}

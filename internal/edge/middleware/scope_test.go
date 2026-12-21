@@ -75,6 +75,21 @@ func TestDefaultScopeRules(t *testing.T) {
 			wantScopes: []string{"model:read"},
 		},
 		{
+			name:       "generation list uses model:invoke",
+			path:       "/lobehub.v1.model.GenerationService/ListGenerationTopics",
+			wantScopes: []string{"model:invoke"},
+		},
+		{
+			name:       "generation topic update stacks model:invoke and file:write",
+			path:       "/lobehub.v1.model.GenerationService/UpdateGenerationTopic",
+			wantScopes: []string{"model:invoke", "file:write"},
+		},
+		{
+			name:       "usage read uses usage:read",
+			path:       "/lobehub.v1.model.UsageService/FindByMonth",
+			wantScopes: []string{"usage:read"},
+		},
+		{
 			name:       "knowledge read",
 			path:       "/lobehub.v1.knowledge.KnowledgeService/GetKnowledgeBase",
 			wantScopes: []string{"knowledge:read"},

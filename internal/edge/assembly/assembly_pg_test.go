@@ -431,6 +431,9 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
 		{"identity.FavoriteService", identityv1connect.FavoriteServiceListFavoritesProcedure},
 		{"identity.ResourceTransferRequestService", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
+		{"model.ModelService", modelv1connect.ModelServiceListProvidersProcedure},
+		{"model.GenerationService", modelv1connect.GenerationServiceListGenerationTopicsProcedure},
+		{"model.UsageService", modelv1connect.UsageServiceFindByMonthProcedure},
 		{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
 		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
 		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
@@ -547,7 +550,6 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 	t.Run("placeholder and internal services stay unmounted", func(t *testing.T) {
 		for _, procedure := range []string{
 			"/lobehub.v1.integration.IntegrationService/Ping",
-			"/lobehub.v1.model.ModelService/Ping",
 			"/lobehub.internal.v1.WorkerService/Ping",
 		} {
 			resp, _ := doRequest(

@@ -23,14 +23,14 @@
   以及 Elicitation 挂起/恢复状态机（现代 `input_required`、旧版 `elicitation/create`、
   `-32042` URL）、可注入 `ElicitationStore` + 内存实现、统一错误分类与脱敏。不改既有
   Connector RPC / proto / `gen/` / 数据库迁移；详见 `mcp/README.md`。
-- 第六批（ToolRegistry + 首批 Tier 1 工具）：`internal/domain/integration/tools`
+- 第六批（ToolRegistry + 首批 Tier 1 工具，LOBE-797）：`internal/domain/integration/tools`
   实现统一 `ToolRegistry`（Manifest / JSON Schema 校验 / 权限 / InterventionPolicy /
   错误分类脱敏 / actor·workspace scope 透传）与 `lobe-calculator`、
   `lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、`lobe-task`、
   `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
   领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
   `BUILTIN_TOOLS_L_DELIVERY.md`。
-- 第七批（第二批 Tier 1 工具）：`internal/domain/integration/tools` 增加
+- 第七批（第二批 Tier 1 工具，LOBE-801）：`internal/domain/integration/tools` 增加
   `lobe-work`、`lobe-agent-builder`、`lobe-agent-documents`、`lobe-agent-management`、
   Agent Signal 四模式（`agent-signal-review` / `agent-signal-reflection` /
   `agent-signal-feedback-intent` / `agent-signal-skill-management`）、

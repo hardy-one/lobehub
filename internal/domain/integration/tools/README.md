@@ -119,7 +119,7 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 - `BuiltinDependencies` / `NewBuiltinTools` / `NewBuiltinRegistry`：缺任一必需端口即
   失败，不注册不可用的空壳工具。
 
-## 首批工具与基线动作映射
+## 首批工具与基线动作映射（LOBE-797）
 
 所有工具均实现 `Manifest()` 与 `Execute(ctx, Invocation)`；动作名、identifier 与参数
 必填项对齐基线，manifest 描述做了精简（见“差异”）。

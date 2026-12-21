@@ -76,6 +76,26 @@ func mapStoreError(err error) error {
 		return fileNotFoundError()
 	case errors.Is(err, store.ErrHistoryNotFound):
 		return documentHistoryNotFoundError()
+	case errors.Is(err, store.ErrDocumentCommentNotFound):
+		return newConnectError(connect.CodeNotFound, "document comment not found")
+	case errors.Is(err, store.ErrDocumentCommentParentNotFound):
+		return newConnectError(connect.CodeNotFound, "document comment parent not found")
+	case errors.Is(err, store.ErrDocumentCommentForbidden):
+		return newConnectError(connect.CodePermissionDenied, "document comment operation not permitted")
+	case errors.Is(err, store.ErrDocumentShareNotFound):
+		return newConnectError(connect.CodeNotFound, "document share not found")
+	case errors.Is(err, store.ErrDocumentShareConflict):
+		return newConnectError(connect.CodeAlreadyExists, "document share already exists")
+	case errors.Is(err, store.ErrDocumentShareForbidden):
+		return newConnectError(connect.CodePermissionDenied, "document share is private")
+	case errors.Is(err, store.ErrFileShareNotFound):
+		return newConnectError(connect.CodeNotFound, "file share not found")
+	case errors.Is(err, store.ErrFileShareConflict):
+		return newConnectError(connect.CodeAlreadyExists, "file share already exists")
+	case errors.Is(err, store.ErrFileShareForbidden):
+		return newConnectError(connect.CodePermissionDenied, "file share is private")
+	case errors.Is(err, store.ErrShareExpired):
+		return newConnectError(connect.CodeFailedPrecondition, "share has expired")
 	case errors.Is(err, store.ErrNotFound):
 		return newConnectError(connect.CodeNotFound, "knowledge resource not found")
 	case errors.Is(err, store.ErrInvalidInput):

@@ -18,6 +18,11 @@ L3-21 新增 Chunk 编排的真实接线（基于主线 `27e83f5bff34c8f41b79d30
 `app.ChunkService` / `app.ContentChunk` 接到真实 PostgreSQL `FileStore` / `AsyncTaskStore`
 与 `platform/workerclient.Client.ChunkDocument`。既有 Document writeFlow 适配器与文档行为不变，
 详见 §9。
+
+LOBE-815（基线 `2466f136fd2a4405d9f758618c5897960b7c7a5e`）补齐 `RoomWriter` 与
+`DocumentWriter` 写侧闭环：事务内 `document_history` 追加/autosave/restore save_source、
+accepted-view mention diff、KB mirror file 与 `files` 行同步、edit lock、`expectedUpdatedAt`
+`FOR UPDATE` 并发守卫、Work 版本登记与 resource-event hook。协同 room 投影仍为缺口。
 ## 1. 导出 API
 
 ```go
@@ -34,6 +39,10 @@ func NewDocumentWriter(db *sql.DB, actor app.Actor, callerAgentVisibility ...sto
 func (w *DocumentWriter) CreateDocument(ctx context.Context, params app.CreateDocumentParams) (app.CreateDocumentResult, error)
 
 func NewRoomWriter(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *RoomWriter
+func NewRoomWriterWithOptions(db *sql.DB, actor app.Actor, opts ...RoomWriterOption) *RoomWriter
+func WithRoomWriterCallerAgentVisibility(visibility store.CallerAgentVisibility) RoomWriterOption
+func WithRoomWriterEditLockChecker(checker app.DocumentEditLockChecker) RoomWriterOption
+func WithRoomWriterCharLimitChecker(checker core.DocumentCharLimitChecker) RoomWriterOption
 func (w *RoomWriter) UpdateDocumentThroughRoom(ctx context.Context, documentID string, params app.UpdateDocumentParams, actor app.Actor) (app.UpdateDocumentResult, error)
 
 func NewDocumentDeleter(db *sql.DB, actor app.Actor, callerAgentVisibility ...store.CallerAgentVisibility) *DocumentDeleter
@@ -50,8 +59,20 @@ func WithSnapshotBuilder(builder core.MarkdownSnapshotBuilder) DocumentWriteCont
 func WithAfterResponse(scheduler app.AfterResponseScheduler) DocumentWriteContextOption
 func WithCharLimitChecker(checker core.DocumentCharLimitChecker) DocumentWriteContextOption
 func WithMentionNotifier(notifier app.DocumentMentionNotifier) DocumentWriteContextOption
+func WithEditLockChecker(checker app.DocumentEditLockChecker) DocumentWriteContextOption
+func WithDocumentWorkRegistrar(registrar app.DocumentWorkRegistrar) DocumentWriteContextOption
+func WithResourceEventPublisher(publisher app.ResourceEventPublisher) DocumentWriteContextOption
 func WithCallerAgentVisibility(visibility store.CallerAgentVisibility) DocumentWriteContextOption
 func NewDocumentWriteContext(db *sql.DB, actor app.Actor, opts ...DocumentWriteContextOption) *app.DocumentWriteContext
+
+func NewDocumentWorkRegistrar(db *sql.DB) *DocumentWorkRegistrar
+func (r *DocumentWorkRegistrar) RegisterDocumentWork(ctx context.Context, params app.DocumentWorkRegistrationParams) error
+
+func DocumentEditLockKey(documentID string) string
+func NewRedisDocumentEditLock(mgr *platformredis.Manager) *RedisDocumentEditLock
+func (l *RedisDocumentEditLock) CanWriteDocument(ctx context.Context, actor app.Actor, documentID string, lockOwnerID *string) (bool, error)
+type AllowAllDocumentEditLock struct{}
+type NoopResourceEventPublisher struct{}
 
 type ImmediateAfterResponse struct{}
 func (ImmediateAfterResponse) ScheduleAfterResponse(work func())
@@ -120,10 +141,13 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 | `DocumentLookup.IsAncestorOf`                                 | `packages/database/src/models/document.ts:399-421` `isAncestorOf`                                                                                               | 直接委托 `store.DocumentStore.IsAncestorOf`：深度上限 512、含自身、沿 `parent_id` 的递归 CTE；与基线一样不过滤作用域 / 回收站，写流在调用前已用 scoped 查找校验父节点       |
 | `DocumentDeleter.DeleteDocument`                              | `apps/server/src/services/document/index.ts:643-685` `deleteDocument`（`custom/folder` 递归子节点）                                                            | 基于 `store.DocumentStore.DeleteSubtree`：硬删除调用者 ownership/visibility 作用域内根节点与可见文件夹子树，并级联删除文档/文件夹关联 files 行与注入对象存储的 released 对象（失败回滚可重试）；不 drop page room               |
 | `ResourceMetaReader.GetResourceMeta`                          | `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`                                                                                 | 只实现 document；从 `store.DocumentStore` 读取 `user_id` / `visibility` / `workspace_id`，不存在或 `is_deleted IS TRUE` 返回 `(nil, nil)`                                   |
-| `DocumentWriter.CreateDocument`                               | `apps/server/src/services/document/index.ts:184-304` `DocumentService.createDocument`                                                                           | 复用 `core.AssertValidDocumentParent`、`store.DocumentStore.Create`、`store.KnowledgeBaseStore.FindByID` 与 `core.MeasureDocumentCharCount`；不创建 KB mirror file          |
-| `RoomWriter.UpdateDocumentThroughRoom`                        | `apps/server/src/services/document/index.ts:710-910` `updateDocument` + `apps/server/src/services/pageCollab/bodyWriter.ts:254-300` `updateDocumentThroughRoom` | 仅实现直接行更新的子集：content / 计数、editorData、标题 / 文件名、fileType、parentId、metadata，以及 `expectedUpdatedAt` 预检查                                            |
+| `DocumentWriter.CreateDocument`                               | `apps/server/src/services/document/index.ts:184-304` `DocumentService.createDocument`                                                                           | 复用 `core.AssertValidDocumentParent`、`store.KnowledgeBaseStore.FindByID`、`core.MeasureDocumentCharCount`；KB 非 folder 时同事务创建 `files` mirror 行 + `knowledge_base_files` link 并回填 `file_id`；folder 仍无文件行 |
+| `RoomWriter.UpdateDocumentThroughRoom`                        | `apps/server/src/services/document/index.ts:710-910` `updateDocument` + `apps/server/src/services/pageCollab/bodyWriter.ts:254-300` `updateDocumentThroughRoom` | `store.DocumentStore.UpdateDocumentAtomic` 单事务执行：scoped `FOR UPDATE` + `expectedUpdatedAt` 校验、HTML editorData 规则、history 追加/autosave 合并、mention diff、edit lock、UTF-16 写额度、files name/parentId 同步、document/file FTS outbox；collab room 投影仍不做 |
+| `DocumentWorkRegistrar.RegisterDocumentWork`                  | `routers/lambda/document.ts:71-100` `registerRunDocumentWork` + `packages/database/src/models/work/document.ts` `registerDocument` + `writes.ts` `registerWorkVersion` | 按操作 scope 查找 owned `running` `agent_operations`（排除 agent-share visitor topic）、解析 root operation、解析 scoped ordinary document，单事务 upsert `works` + 追加 `work_versions` 并更新 current 投影 |
+| `RedisDocumentEditLock.CanWriteDocument`                      | `apps/server/src/services/editLock/index.ts:254-274` `canWrite` | 使用 unprefixed AgentRuntime Redis 读取 `editlock:document:<id>`；无 Redis/读取错误 fail-open；无锁时仅无 `ownerId` 允许；校验 holder userId / ownerId；`AllowAllDocumentEditLock` 为默认 fail-open 实现 |
+| `NoopResourceEventPublisher`                                  | `apps/server/src/services/resourceEvents/index.ts:36-55` `publishResourceEvent` | 端口层实现 `doc.updated` 事件 hook 调用；默认 no-op（Go 尚无 realtime stream transport），可按请求注入真实 publisher |
 | `app.CreateDocumentFromInput` / `UpdateDocumentFromInput` / `CreateDocumentsFromInput` / `DeleteDocumentFromInput` / `DeleteDocumentsFromInput` | `apps/server/src/services/document/writeFlow.ts:150-266` + `routers/lambda/document.ts:120-270` | 通过真实适配器/端口端到端执行父 slug 解析、父 / 知识库校验、editorData 解析、字符额度、权限默认回填、移动守卫与删除预检/级联 |
-| `NewDocumentWriteContext` / `charLimitRoomWriter`             | `writeFlow.ts:27-34` `DocumentWriteContext` + `DocumentService.updateDocument:817-828` 写额度检查                                                               | 按请求装配全部真实端口与默认实现；在既有 `RoomWriter` 外包写前存在性（NotFound）与 UTF-16 写额度检查，不改变原适配器行为                                                     |
+| `NewDocumentWriteContext` / `RoomWriter`                      | `writeFlow.ts:27-34` `DocumentWriteContext` + `DocumentService.updateDocument:757-910` 写前检查与副作用                                                          | 按请求装配全部真实端口与默认实现；存在性、edit lock、写额度、history、mention diff、files sync 与 outbox 均在 `RoomWriter` 的单事务 prepare 内完成                                 |
 | `MarkdownSnapshotBuilder`                                     | `apps/server/src/services/document/editorData.ts:12-91` + `agentDocuments/headlessEditor.ts`                                                                    | 无依赖的简化 Markdown → Lexical 形状转换（标题/段落/代码/引用/列表），非完整 CommonMark/节点 id 等价                                                                         |
 | `ResourcePermissionWriter.SetAccessLevel`                    | `packages/database/src/models/resourcePermission.ts:66-92` `setAccessLevel` + `apps/server/src/routers/lambda/resourcePermission.ts:330-350`                      | 知识域内参数化 SQL（等价 `db/queries/identity/resource_permissions_write.sql` `UpsertGeneralAccessLevel`）                                                         |
 | `ResourcePermissionRemover.RemoveAllResourcePermissions`      | `packages/database/src/models/resourcePermission.ts:231-233` `removeAll`                                                                                        | workspace 内按 `resource_type + resource_id IN (...)` 删除全部权限行（general access + collaborator grants），参数化占位符                                                      |
@@ -157,41 +181,63 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
      `content.length` 一致；`content == nil` 时为 0）；
    - `totalLineCount = strings.Count(content, "\n") + 1`（`content == nil` 时为 0；空串为 1，
      与基线 `content?.split('\n').length || 0` 一致）。
-6. 通过 `store.DocumentStore.Create` 插入并返回完整结果（含真实 `created_at` / `updated_at`）。
+6. `knowledgeBaseId != ""` 且 `fileType != custom/folder` 时，通过
+   `store.DocumentStore.CreateWithMirrorFile` 在同一事务内创建 `files` mirror 行：
+   `file_type = fileType`、`name = title`、`size = totalCharCount`、
+   `url = "internal://document/placeholder"`、`metadata = 已剥离 agentShare 的 metadata`、
+   `parent_id = parentId`、`visibility = 继承后的 visibility`，并写入
+   `knowledge_base_files` link 与 `files` FTS outbox；`documents.file_id` 回填该 file id。
+   folder 不创建 mirror 行，仍只在 `metadata` 补入 `knowledgeBaseId`。不做对象上传/`global_files`。
+7. 通过 `store.DocumentStore.CreateWithMirrorFile` 插入 document（同事务写 document FTS outbox）
+   并返回完整结果（含真实 `created_at` / `updated_at`）。
 
-写前校验（KB 存在性、父守卫）均发生在 `Create` 之前，失败不会产生 `documents` 行。
+写前校验（KB 存在性、父守卫）均发生在写库之前，失败不会产生 `documents` / `files` 行；
+mirror file 或 document 任一步失败整笔事务回滚。
 
 ## 4. `RoomWriter` 与 `DocumentWriteContext` 生产装配
 
-`RoomWriter` 是直接 PostgreSQL 行更新适配器，**不是** `updateDocumentThroughRoom` 的完全等价实现。
-它先按作用域读取当前行（不存在或不可见时返回错误），处理 `expectedUpdatedAt` 预检查，然后通过
-`store.DocumentStore.Update` 更新：
+`RoomWriter` 通过 `store.DocumentStore.UpdateDocumentAtomic` 在单个 PostgreSQL 事务内复刻
+`DocumentService.updateDocument` 的直接行更新路径（不含 live room）：
 
-- `content`：写入 `content`，同时按 core 规则重算 `total_char_count` / `total_line_count`；
-- `editorData`：非 HTML 且非 nil 时写入；有效 HTML 文档会清空 `editor_data`（对应基线 HTML 丢弃规则）；
-- `title`：同时更新 `title` / `filename`；
-- `fileType`、`parentId`（含显式 NULL detach）、`metadata`（store 继续剥离顶层 `agentShare`）；
-- 返回真实数据库提交的 `UpdatedAt`，`SavedAt` 指向同一时间戳；`HistoryAppended=false`，
-  `AddedMentionUserIDs` 为空；
-- 当 `expectedUpdatedAt` 与当前行毫秒版本不一致时返回
-  `app.NewConflictError("Document has been updated by another session")`。
+- 事务内 `SELECT ... FOR UPDATE` 读取 scoped 当前行；缺失/不可见返回
+  `app.NewNotFoundError("Document not found")`，`expectedUpdatedAt` 与锁定行毫秒版本不一致返回
+  `app.NewConflictError("Document has been updated by another session")`（API → `CodeAborted`）；
+- **editorData**：非 HTML 且写入携带 editorData 时保留原始值（含 diff 节点），HTML 文档丢弃写入
+  的 editorData，且当前 `editor_data` 非空时在同一事务清空；
+- **history**：以 `core.NormalizeEditorDataDiffNodes` 计算当前/下一 accepted view，JSON 深度相等
+  时 `HistoryAppended=false`；变化时 `HistoryAppended=true`，同事务追加/合并
+  `document_histories`（快照为**更新前**的 accepted view，默认 `saveSource=autosave`，
+  `breakAutosaveWindow`、`saveSource`、`history` attribution 语义与基线一致，按 source trim）；
+  `SavedAt` 仅在 `HistoryAppended=true` 时等于提交后的 `updated_at`，否则为 nil；
+- **mention diff**：`HistoryAppended=true` 时按 accepted view 计算新增 member mention id
+  （pending `add` diff 块不计，去重，排除已存在；`AddedMentionUserIDs` 不再恒空）；
+- **edit lock**：仅协作文档（workspace 且 doc workspace 非空且 visibility != private）且 body 变更
+  （`historyAppended || htmlTypeChanged || content 真正变化`）且 `origin != "room-projection"` 时调用
+  `app.DocumentEditLockChecker.CanWriteDocument(ctx, scope, id, lockOwnerId)`；拒绝返回
+  `app.NewConflictError("Document is being edited by another user")`（API → `CodeAborted`）。
+  默认 Redis checker 读 `editlock:document:<id>`，Redis 缺失/异常 fail-open；
+- **写额度**：`params.Content != nil || editorDataParam != nil` 时在锁定行上计算
+  `previousCharCount` / `nextCharCount`（UTF-16 最大值）并调用
+  `core.AssertDocumentWriteWithinLimit`；拒绝返回 `*core.DocumentCharLimitError` 且不写库；
+- **字段更新**：`content` + `total_char_count` / `total_line_count`、`fileType`、`title`/`filename`、
+  `metadata`（store 剥离 `agentShare`）、`parentId`（三态，显式 NULL detach）、原始 editorData；
+- **files 同步**：`title` 或 `parentId` 写入且文档 `file_id` 非空时，同事务更新 `files.name` /
+  `files.parent_id` / `updated_at` 并写 `files` FTS outbox；无 `file_id` 不动 files；
+- **outbox**：document 行发生更新（含仅 historyAppended 触发的 `updated_at` 推进）时同事务写
+  `documents` outbox；无字段且无 history 时不调用更新、不推进 `updated_at`、返回当前
+  `UpdatedAt`、`SavedAt=nil`、`Changed=false`；
+- **返回**：`HistoryAppended`、`SavedAt`、`UpdatedAt`、`AddedMentionUserIDs` 与内部
+  `HistoryID`/`Changed`（不进入 proto 响应）；`restoreFromHistoryId` 仅为基线入参兼容透传，
+  不在服务端反查历史；恢复由调用方携带 `content`/`editorData` 且以 `save_source=restore` 记录，
+  仍受 `writeSource=user` 的写额度约束。
 
-**未实现 / 与基线不同（不得对外声称等价）：**
+**仍保留的缺口（不声称等价）：**
 
-1. 不做 collab room 投影、live room 条件写、`origin="room-projection"` 分支或 room 冲突重试；
-2. 不做 edit lock 检查 / 续租与 `DocumentLocked` 冲突；
-3. 不 append `document_history`，不计算 history attribution /autosave window，`HistoryAppended` 恒为
-   `false`；因此无基线的 history 触发的 `savedAt` 语义：本适配器为了返回真实保存时间，
-   将 `SavedAt` 设为实际 `UpdatedAt`（基线无 history 时 `savedAt` 为 `undefined`）；
-4. 不做 mention diff（`AddedMentionUserIDs` 恒为空），也不发送 mention 通知；
-5. 不同步 `files` 行的 name/parentId、不发布 resource event、不写 work projection；
-6. 不执行更新路径的每文档字符额度检查（`DocumentService.updateDocument:817-828`）；创建路径额度由
-   `app.CreateDocumentFromInput` 在 writer 前执行，更新路径由生产装配中的
-   `charLimitRoomWriter` 在调用本适配器前执行（见 §4.2）；直接构造 `NewRoomWriter` 的使用方
-   仍需自行保证额度；
-7. `expectedUpdatedAt` 为预检查而非 `SELECT ... FOR UPDATE` 事务内检查：`store.DocumentStore.Update`
-   接口本身不接受版本谓词，因此并发写存在 TOCTOU 窗口；
-8. 无字段变化时不调用 `store.Update`，返回当前行的真实 `UpdatedAt`/`SavedAt`，不推进版本。
+1. 不实现 live collab room 投影/条件写/重试；`origin="room-projection"` 仅跳过 edit lock，仍直写行；
+2. 不实现 `acquire/get/releaseDocumentLock` RPC 与 `lock.changed` 事件；
+3. `dropPageRooms`、knowledge 回收站 TrashService purge RPC 与真实 WebSocket/Redis Streams
+   resource-event 传输不在本层（`ResourceEventPublisher` 默认 no-op，可注入真实实现）；
+4. `MentionNotifier` 默认 nil（基线 OSS business slot 亦为 no-op），需由调用方注入。
 
 ### 4.1 `NewDocumentWriteContext` 生产装配
 
@@ -201,7 +247,8 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 - `Actor`：`actor`（`WorkspaceID == ""` 为 personal）；
 - `Documents`：`NewDocumentLookup(db, actor, visibility)`；
 - `DocumentWriter`：`NewDocumentWriter(db, actor, visibility)`；
-- `RoomWriter`：`charLimitRoomWriter`（包住 `NewRoomWriter`，见 §4.2）；
+- `RoomWriter`：`NewRoomWriterWithOptions(db, actor, ...)`，装配 caller visibility、写额度
+  checker 与 edit lock checker（默认 env Redis fail-open，见 §4.2）；
 - `DocumentDeleter`：`NewDocumentDeleter(db, actor, visibility)` / `NewDocumentDeleterWithObjectDeleter(db, actor, visibility, deleter)`；
 - `KnowledgeBaseAccess`：`NewKnowledgeBaseAccess(db)`；
 - `ResourceMeta`：`NewResourceMetaReader(db, actor, visibility)`；
@@ -214,21 +261,32 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
   `WithSnapshotBuilder` 注入；
 - `CharLimitChecker`：默认 `core.UnlimitedDocumentCharLimitChecker{}`（基线 OSS 不限额），
   可 `WithCharLimitChecker` 注入 plan 限额；
+- `EditLockChecker`：默认 `RedisDocumentEditLock`（`platform/redis` AgentRuntime 客户端；
+  Redis 未配置或出错 fail-open），可 `WithEditLockChecker` 注入 fake/自定义实现；
 - `MentionNotifier`：默认 nil（可选缺口），可 `WithMentionNotifier` 注入；
+- `WorkRegistrar`：默认 `NewDocumentWorkRegistrar(db)`（真实 PG `works`/`work_versions`），
+  可 `WithDocumentWorkRegistrar` 替换；只在 `operation_id` 非空且 owned/running 时生效，
+  错误 best-effort 吞掉，不影响文档写结果；
+- `ResourceEvents`：默认 `NoopResourceEventPublisher{}`，可 `WithResourceEventPublisher` 注入；
+  workspace 且 `Changed=true` 的更新会发布 `doc.updated`（同样 best-effort）；
 - `WithCallerAgentVisibility` 透传 public-agent 收紧规则。
 
-### 4.2 `charLimitRoomWriter` 写前检查
+### 4.2 `RoomWriter` 事务内检查（替代旧 `charLimitRoomWriter`）
 
-`charLimitRoomWriter` 不改变既有 `RoomWriter` 行为，而是在委托前增加 `app.UpdateDocumentFromInput`
-和基线 `DocumentService.updateDocument` 需要的两道写前检查：
+旧包装层 `charLimitRoomWriter` 的写前检查已并入 `RoomWriter` 的 `UpdateDocumentAtomic`
+`prepare` 回调，在 `SELECT ... FOR UPDATE` 后、任何写入前按基线顺序执行：
 
-1. 使用 scoped `store.DocumentStore.FindByIDFull` 读取当前行；不可见/不存在时返回
-   `app.NewNotFoundError("Document not found")`（修复底层 `RoomWriter` 直接返回非类型化错误
-   的问题），数据库错误原样向上传播；
-2. 当本次写带 `Content` 或 `EditorData` 时，按 `core.MeasureDocumentCharCount` 分别计算当前
-   与写入后的 UTF-16 计数，调用 `core.AssertDocumentWriteWithinLimit`（`PreviousCharCount`
-   为当前值、`Source` 取 `params.WriteSource`，空值按 user；`WorkspaceID` 为空时传 nil）。
-   拒绝返回 `*core.DocumentCharLimitError`，由 `app` 映射为 `BAD_REQUEST`，此时尚未写库。
+1. **存在性**：锁定行不存在/不可见返回 `app.NewNotFoundError("Document not found")`；
+2. **expectedUpdatedAt**：与锁定行 `updated_at` 毫秒版本比较，早于/晚于均返回
+   `app.NewConflictError("Document has been updated by another session")`；不再有写前读 + 写时
+   写的 TOCTOU 窗口；
+3. **HTML / accepted view / history / mention diff**：见 §4 列表；
+4. **edit lock**：见 §4，仅在 body 变化且协作文档时调用 checker；
+5. **写额度**：`core.MeasureDocumentCharCount` 测当前与下一状态下 `max(content.length,
+   countEditorDataText(editorData))`，调用 `core.AssertDocumentWriteWithinLimit`
+   （`PreviousCharCount` 为当前值、`Source` 取 `params.WriteSource`，空值按 user；
+   `WorkspaceID` 为空时传 nil）。拒绝返回 `*core.DocumentCharLimitError`，`app` 映射
+   `BAD_REQUEST`，此时尚未写库。
 
 `previousCharCount` 包含当前 `editor_data` 文本计数；HTML 文档在 `ResolveDocumentWrite` 阶段已
 丢弃 `EditorData`，与基线「HTML 只量 content」一致。
@@ -250,8 +308,8 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
 - `DocumentLookup.FindByID` 使用 `store.DocumentStore.FindByID`（summary 投影），因此
   `Content` / `EditorData` 为零值；`FindBySlug` 使用完整投影并保留 `content` / `editor_data` /
   `pages`。当前 `app` 写流只从 lookup 读取 id / 父 / 文件 / KB/fileType/title/visibility，不依赖
-  `FindByID` 的正文列；需要正文的更新额度检查由 `charLimitRoomWriter` 直接调用
-  `FindByIDFull`（§4.2）。
+  `FindByID` 的正文列；更新额度/history/mention/files 所需当前行由
+  `Store.UpdateDocumentAtomic` 在事务内 `FindByIDFull ... FOR UPDATE` 读取（§4.2）。
 - `DocumentLookup.FindByIDs` 映射 `store.DocumentStore.FindByIDs`（保持去重后的输入顺序；
   缺失/软删/越权/普通 agentShare 行省略），供 `DeleteDocumentsFromInput` 批量预检。
 - `DocumentLookup.IsAncestorOf` 与 store / 基线一致，使用**不做作用域过滤**的递归 CTE（深度上限
@@ -401,10 +459,12 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
 
 本包**不实现**以下能力，调用方需继续注入（或后续任务实现）：
 
-- `app.DocumentMentionNotifier`（`NewDocumentWriteContext` 默认留 nil；mention diff 在直写
-  `RoomWriter` 下也恒为空，需要后续协同/history 接线）；
-- S3 存储、知识库 mirror file（因此创建出的文档 `file_id` 为 NULL）、文件上传 / 解析 / RAG、
-  协同 room、edit lock、history、mention 通知、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
+- `app.DocumentMentionNotifier`（`NewDocumentWriteContext` 默认留 nil；mention diff 已计算并
+  经 `added_mention_user_ids` 返回，注入 notifier 后按去重/权限复核/AfterResponse 投递）；
+- 真实 WebSocket / Redis Streams resource-event 传输（`ResourceEventPublisher` 默认 no-op，
+  可注入真实 publisher）、SLACK 等业务提及通知 slot；
+- S3 对象上传、文件上传 / 解析 / RAG、协同 room 投影/条件写/重试、`dropPageRooms`、
+  document lock acquire/get/release RPC、API/ConnectRPC 路由与 `cmd/lobe-core` 装配。
 - `app.KnowledgeBaseAccess` / `app.DocumentContentAccessChecker` 的 agent/project mount usable resolver
   （`getKnowledgeBaseIdsMountedByBrowsers`）与文档分享 token 规则（`document_shares`）未实现。
 - 文档协同 room 清理（LOBE-799 已补齐 `DocumentDeleter` 对关联 `files` 行与 stored object 的事务内级联，
@@ -414,12 +474,13 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
 其他已知差异 / 边界：
 
 - `strings.TrimSpace` 与 JS `String.prototype.trim()` 在极端 Unicode 空白码点上可能有差异；
-- `DocumentWriter` 的 KB / 父校验与插入不在同一事务中；校验失败保证不写，但并发删除父节点 /
-  知识库后的外键竞争仍可能由数据库报错（store 返回 typed `*store.WriteError`，app 映射为内部错误）；
+- `DocumentWriter` 的 KB / 父只读校验与插入不在同一事务中（mirror file + document 插入同事务）；
+  校验失败保证不写，但并发删除父节点 / 知识库后的外键竞争仍可能由数据库报错；
 - `DocumentLookup.IsAncestorOf` 的 CTE 与 store 一样不受作用域、visibility 或回收站过滤；
 - 本包只映射 `document` 资源；`ResourceMetaReader` 不读取 agent /knowledgeBase/group 的元数据；
-- `RoomWriter` 接受但不执行 `BreakAutosaveWindow`、`History`、`LockOwnerID`、`Origin`、
-  `RestoreFromHistoryID`、`SaveSource`、`WriteSource` 等协同 / 历史字段（仅字段透传契约存在）。
+- `RoomWriter` 不执行 live room 投影/重试（`origin="room-projection"` 仅跳过 edit lock）；
+  `restoreFromHistoryId` 为入参兼容透传，不在服务端反查历史，恢复需调用方提供 body 并以
+  `saveSource=restore` 记录；`history` attribution 仅 app 内部调用方可传（API 不暴露）。
 - `NewDocumentWriteContext` 默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
   （基线 OSS 默认）、`AfterResponse` 为同步 `ImmediateAfterResponse`、
   `SnapshotBuilder` 为简化行级 `MarkdownSnapshotBuilder`；生产需要限额/真实 Lexical 时请
@@ -435,8 +496,9 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
   - `personal_integration_test.go`：personal `app.CreateDocumentFromInput` 真实写入、slug 父解析、
     UTF-16 字符计数、行数、metadata agentShare 剥离、visibility、missing parent 写前拒绝；
   - `workspace_integration_test.go`：workspace 创建（KB 存在性、public/private visibility 继承、
-    KB 缺失拒绝、默认权限端口回填）、`app.UpdateDocumentFromInput` 移动父节点 + content/title/
-    metadata 更新、真实 `UpdatedAt`/`SavedAt`、`expectedUpdatedAt` 冲突无写入；
+    KB 缺失拒绝、默认权限端口回填、KB mirror file）、`app.UpdateDocumentFromInput` 移动父节点 +
+    content/title/metadata 更新、真实 `UpdatedAt`、`expectedUpdatedAt` 冲突无写入（无 history 时
+    `SavedAt=nil`）；
   - `rejection_integration_test.go`：跨 workspace、他人 private、跨用户 personal、跨 KB 父、
     非 folder 父、self parent、祖先环均在写前拒绝，跨作用域更新不改行；
   - `adapters_integration_test.go`：真实 PG 上的 `FindByID`/`FindBySlug`/`IsAncestorOf`/
@@ -464,6 +526,19 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
     `CreateDocumentFromInput` / `UpdateDocumentFromInput` / `DeleteDocumentFromInput`；
     注入限额时更新在写前被拒（`*core.DocumentCharLimitError`、行不变）；缺失文档更新返回
     `app.ErrorKindNotFound`；workspace 删除清理 general access 与 collaborator 权限行。
+  - `room_writer_history_mentions_integration_test.go`：真实 PG 上 history 追加/手动 attribution、
+    autosave 10 分钟窗口合并/`breakAutosaveWindow`/新桶、restore saveSource、无变化不写、
+    history 插入失败整笔回滚与 accepted-view mention diff（去重/pending add 忽略）；
+  - `room_writer_guards_files_integration_test.go`：workspace edit lock（body 变更拒绝/元数据放行/
+    private 跳过/`lockOwnerId` 透传）、`expectedUpdatedAt` 事务内校验、双 goroutine 并发仅一胜、
+    files name/parentId 同步与 file outbox、KB mirror file 创建/folder 不建文件/`knowledge_base_files`
+    link；
+  - `document_work_integration_test.go`：真实 PG `works`/`work_versions` 登记（running/owned 操作、
+    root operation 解析、visitor topic 排除、跨 workspace/非 running/未知操作 no-op、description
+    截断、重复更新复用 Work 并递增版本）、`NewDocumentWriteContext` 默认 Work/resource-event hook；
+  - `api/document_write_side_pg_test.go`：API 级 history/autosave/break/restore、mention 通知/
+    权限复核/AfterResponse、KB mirror file 与更新同步、`operation_id` Work 登记、expectedUpdatedAt
+    并发冲突与 edit lock `CodeAborted`。
   - `document_delete_test.go`（store 包）：`DeleteSubtree` personal/workspace 文件夹子树级联、
     非 folder 子节点后代 detach、他人 private 与软删隔离、跨用户/跨 workspace 零删除、环终止、
     nil db / 空 id / 取消 context。
@@ -907,7 +982,8 @@ make gen-check
 创建/更新/删除方法，store 已在业务事务内原子写入
 `fts_search_sync_outbox`（详见 `internal/domain/knowledge/store/README.md` §11）。
 wiring 侧无需重复入队；`RoomWriter` 的空 patch（`hasPatch=false`）不调用存储更新，
-因此也不会产生 outbox 行。真实 PG 集成测试
+因此也不会产生 outbox 行；更新发生写库时同事务写 `documents` outbox，同步 backing file
+时同事务写 `files` outbox（priority 10），任一写入或 history 失败回滚全部 outbox。真实 PG 集成测试
 `document_fts_outbox_integration_test.go` 覆盖：
 
 - `DocumentWriter.CreateDocument` → 优先级 10；`RoomWriter.UpdateDocumentThroughRoom`

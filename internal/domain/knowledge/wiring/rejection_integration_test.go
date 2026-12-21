@@ -182,12 +182,7 @@ func TestWriteFlowRejectsCrossScopeAndInvalidParents(t *testing.T) {
 			EditorData: ptr(validEditorJSON),
 			Title:      &title,
 		})
-		if err == nil {
-			t.Fatal("cross-workspace update returned nil error")
-		}
-		if !app.IsInternal(err) {
-			t.Fatalf("cross-workspace update error = %v, want INTERNAL", err)
-		}
+		requireAppErrorKind(t, err, app.ErrorKindNotFound, "Document not found")
 		after := loadDocumentRow(t, "docs_ws2_doc")
 		requireStringValue(t, after.Content, "carol original")
 		requireStringValue(t, after.Title, "Carol Doc")
@@ -220,9 +215,7 @@ func TestWriteFlowRejectsCrossScopeAndInvalidParents(t *testing.T) {
 			Content:    &content,
 			EditorData: ptr(validEditorJSON),
 		})
-		if err == nil || !app.IsInternal(err) {
-			t.Fatalf("cross-user update error = %v, want INTERNAL", err)
-		}
+		requireAppErrorKind(t, err, app.ErrorKindNotFound, "Document not found")
 		after := loadDocumentRow(t, "docs_bob_personal_doc")
 		requireStringValue(t, after.Content, "bob original")
 		if !after.UpdatedAt.Equal(before.UpdatedAt) {

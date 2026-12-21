@@ -219,7 +219,7 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
 | --- | --- | --- | --- | --- |
 | `CreateDocument` | `document.createDocument` → `createDocumentFromInput` → `DocumentService.createDocument` | `writeFlow.ts` + `DocumentModel.create` + `ResourcePermissionModel.setAccessLevel` | `CreateDocument` → `app.CreateDocumentFromInput`（生产 `wiring.NewDocumentWriteContext`）→ `FindByIDFull` 回读 | `CreateDocumentRequest{...}` → `{document}`（完整 `Document` 行） |
 | `CreateDocuments` | `document.createDocuments` → 批量 `DocumentService.createDocuments` | 逐条 `createDocument`（`Promise.all`，无跨条事务） | `CreateDocuments` → `app.CreateDocumentsFromInput` → 逐条 `FindByIDFull` 回读 | `{documents[]}` → `{documents[]}`（与输入同序） |
-| `UpdateDocument` | `document.updateDocument` → `updateDocumentFromInput` → `updateDocumentThroughRoom` → `DocumentService.updateDocument` | `writeFlow.ts` + scoped `DocumentModel` 更新 | `UpdateDocument` → `app.UpdateDocumentFromInput`（`RoomWriter` 外包写前存在性 + 写额度检查） | `UpdateDocumentRequest{...}` → `{added_mention_user_ids[], history_appended, id, saved_at?, updated_at}` |
+| `UpdateDocument` | `document.updateDocument` → `updateDocumentFromInput` → `updateDocumentThroughRoom` → `DocumentService.updateDocument` | `writeFlow.ts` + scoped `DocumentModel` 事务更新 + history/files/mention/work 副作用 | `UpdateDocument` → `app.UpdateDocumentFromInput` → `RoomWriter`（`UpdateDocumentAtomic` 单事务：锁行/并发/锁守卫/额度/history/mention/files/outbox）+ 可选 Work/resource-event hook | `UpdateDocumentRequest{...}` → `{added_mention_user_ids[], history_appended, id, saved_at?, updated_at}` |
 | `DeleteDocument` | `document.deleteDocument` → `DocumentService.deleteDocument` + `ResourcePermissionModel.removeAll` | `DocumentModel.delete`（`custom/folder` 递归子节点）+ 权限清理 | `DeleteDocument` → `app.DeleteDocumentFromInput` → `DocumentStore.DeleteSubtree` + `ResourcePermissionRemover` | `{id}` → `{deleted}`（被硬删除的 `documents` 行数，含可见文件夹子树） |
 | `DeleteDocuments` | `document.deleteDocuments` → 批量 `DocumentService.deleteDocuments` + `removeAll` | 去重 + `findByIds` 预检 + 逐个递归删除 | `DeleteDocuments` → `app.DeleteDocumentsFromInput` | `{ids[]}` → `{deleted}`（去重后各根节点及可见文件夹子树删除总数） |
 
@@ -237,18 +237,22 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
   schema 默认 / KB 可见性继承决定），显式 `UNSPECIFIED` 或未知值 → `InvalidArgument`。
   `content` 上限 10,000,000 UTF-16 码元、`editor_data` 上限 50,000,000 UTF-16 码元
   （对应 `DOCUMENT_CONTENT_MAX_LENGTH` / `DOCUMENT_EDITOR_DATA_MAX_LENGTH`），超限由
-  handler 在进入 app 前拒绝为 `InvalidArgument`。`operation_id` 为对齐基线 zod 入参而
-  接受，但 Work 归属（`registerRunDocumentWork`）不在本任务范围，当前忽略。
+  handler 在进入 app 前拒绝为 `InvalidArgument`。`operation_id` 非空时交给
+  `WorkRegistrar`：仅 owned 且 `running` 的 `agent_operations` 会为创建出的文档登记
+  `created` Work 版本；错误 best-effort 吞掉，不影响创建结果。
 - **`CreateDocumentInput` / `CreateDocumentsRequest`**：嵌套类型与 `CreateDocumentRequest`
   相同但无 `operation_id`。空 `documents` 列表合法，返回空列表。
 - **`UpdateDocumentRequest`**：`id`（必填，空串 → `InvalidArgument`）、
   `break_autosave_window?`、`content?`、`editor_data?`、`expected_updated_at?`、
   `file_type?`、`lock_owner_id?`、`metadata?`、`parent_id?`、`restore_from_history_id?`、
-  `save_source?`、`title?`、`operation_id?`（忽略）。`expected_updated_at` 必须是合法
-  `Timestamp`，与当前 `documents.updated_at` 毫秒版本不一致时返回 `CodeAborted`
-  （`Document has been updated by another session`）。`save_source` 仅接受
+  `save_source?`、`title?`、`operation_id?`。`expected_updated_at` 必须是合法
+  `Timestamp`，在更新事务内对锁定行与 `documents.updated_at` 毫秒版本比较，不一致返回
+  `CodeAborted`（`Document has been updated by another session`）。`save_source` 仅接受
   `autosave` / `manual` / `restore` / `system` / `llm_call`，显式 `UNSPECIFIED` →
-  `InvalidArgument`。
+  `InvalidArgument`；未设置时 history 默认 `autosave`。`restore_from_history_id` 仅为
+  基线入参兼容透传（服务端不反查历史，恢复 body 由 `content`/`editor_data` 提供，并以
+  `save_source=restore` 记录）。`operation_id` 非空且本次带 `content` 或 `title` 时，
+  为该 running owned 操作登记 `updated` Work 版本（best-effort）。
 - **`parent_id` 三态编码**（proto3 无法同时表达「未设置」与「显式 null」）：
   - `parent_id` 未设置 → 不修改父节点；
   - `parent_id` 已设置但为空串 `""` → 显式解除父节点（写 SQL NULL，对应基线
@@ -257,8 +261,9 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
 - **基线 `UpdateDocumentParams` 的 `history` / `origin` / `writeSource` / `lockOwnerId`
   等字段**：tRPC zod schema 并不把 `history` / `origin` / `writeSource` 暴露给调用方，
   handler 固定 `WriteSource = user`、无 history attribution / origin；`lock_owner_id`
-  与 `restore_from_history_id` 接收并透传到 `app.UpdateDocumentInput`，但当前直写
-  PostgreSQL 的 `RoomWriter` 不执行 edit lock / history restore（见 §6）。
+  与 `restore_from_history_id` 接收并透传到 `app.UpdateDocumentInput`。`RoomWriter`
+  在协作文档 body 变更时用 `lock_owner_id` 做 edit-lock 守卫（冲突 `CodeAborted`
+  `Document is being edited by another user`）；`restore_from_history_id` 不反查历史。
 - **`DeleteDocumentRequest { id }`**：空 `id` → `InvalidArgument`。
   **`DeleteDocumentsRequest { ids[] }`**：空列表合法（返回 `deleted: 0`）；任一空串元素 →
   `InvalidArgument`（`document id is required`）。
@@ -287,14 +292,20 @@ RPC 调用时用 `now().Add(-freeDocumentHistoryWindow)` 计算 `HistorySince`�
   `visibility != private` 的行回填默认权限。
 - **更新**：`UpdateDocumentFromInput` 先执行 restricted-KB 内容守卫，再按需读取当前文档，
   对真实父变更检查旧父、新父与 `core.AssertValidDocumentParent`（self / 存在 / 同库 /
-  folder / 环），随后解析 editorData / `ResolveDocumentWrite`。生产 `RoomWriter` 包装先
-  用 scoped `FindByIDFull` 确认文档存在（不可见/不存在 → `NotFound`），在写库前执行
-  基于当前行内容与 editorData 的写额度检查（`previousCharCount` vs `nextCharCount`），
-  然后才调用既有直写 PG 的 `wiring.RoomWriter`（字段更新 + `updated_at` 推进 +
-  `expectedUpdatedAt` 预检查）。`UpdateDocumentResponse` 映射
-  `UpdateDocumentResult`：`added_mention_user_ids`、`history_appended`、`id`、
-  `saved_at?`、`updated_at`。当前 `RoomWriter` 不追加 history，因此
-  `history_appended=false`、`saved_at == updated_at`、`added_mention_user_ids` 为空。
+  folder / 环），随后解析 editorData / `ResolveDocumentWrite`。`RoomWriter` 在单事务内
+  `FOR UPDATE` 锁定 scoped 文档行（不可见/不存在 → `NotFound "Document not found"`）：
+  先在锁定行上校验 `expectedUpdatedAt`（不一致 → `Aborted "Document has been updated by
+  another session"`），再按基线顺序执行 HTML editorData 丢弃/清理、accepted-view 比较、
+  mention diff、协作文档 edit-lock 守卫（`lock_owner_id`，冲突 → `Aborted "Document is
+  being edited by another user"`）、更新路径写额度检查（`previousCharCount` vs
+  `nextCharCount`），然后写 `documents`（字段 + `updated_at`）、同事务追加/合并
+  `document_histories`（快照为更新前 accepted view；`save_source` 缺省 `autosave`；
+  `break_autosave_window`、`history` attribution 透传）、同步 backing `files` 行的
+  name/parentId 并写 document/file FTS outbox。无字段且无 history 时不写行、返回当前
+  `updated_at`。`UpdateDocumentResponse` 映射：`added_mention_user_ids`（accepted view
+  新增 member mention）、`history_appended`（仅 accepted editorData 变化时为 true）、
+  `id`、`saved_at?`（仅 `history_appended=true` 时为提交后的 `updated_at`，否则 unset）、
+  `updated_at`；历史 id 在 app 结果 `HistoryID` 中供内部/测试使用，不新增 proto 字段。
 - **删除（单条）**：`DeleteDocumentFromInput` 顺序：scoped `FindByID`（不可见/不存在 →
   `NotFound "Document not found"`）→ workspace restricted-KB 内容守卫
   （`Only knowledge base managers can view this document/file` → `PermissionDenied`）→
@@ -330,8 +341,10 @@ created, err := app.CreateDocumentFromInput(ctx, wctx, input)
 ```
 
 可选注入：`wiring.WithCharLimitChecker`、`wiring.WithSnapshotBuilder`、
-`wiring.WithAfterResponse`、`wiring.WithMentionNotifier`、
-`wiring.WithCallerAgentVisibility`。默认值：
+`wiring.WithAfterResponse`、`wiring.WithMentionNotifier`、`wiring.WithEditLockChecker`、
+`wiring.WithDocumentWorkRegistrar`、`wiring.WithResourceEventPublisher`、
+`wiring.WithCallerAgentVisibility`；handler 通过
+`api.WithKnowledgeBaseWriteOptions(...)` 追加这些选项（后应用者覆盖默认）。默认值：
 
 - `SnapshotBuilder`：`wiring.NewMarkdownSnapshotBuilder()`，把常见 Markdown 块（标题、
   段落、围栏代码、引用、有序/无序列表）转换为 Lexical 形状的 JSON；它是确定性简化实现，
@@ -340,7 +353,12 @@ created, err := app.CreateDocumentFromInput(ctx, wctx, input)
   回退）；
 - `CharLimitChecker`：`core.UnlimitedDocumentCharLimitChecker`（基线默认不限额）；生产
   可注入 plan 限额实现；
-- `MentionNotifier`：默认 nil（mention 通知为可选缺口，见 §6）。
+- `EditLockChecker`：`wiring.RedisDocumentEditLock`（platform Redis unprefixed
+  `editlock:document:<id>`；未配置/出错 fail-open），可注入 fake；
+- `WorkRegistrar`：`wiring.NewDocumentWorkRegistrar(db)` 真实 PG `works`/`work_versions`；
+- `ResourceEvents`：`wiring.NoopResourceEventPublisher`（真实 realtime transport 未接，见 §6）；
+- `MentionNotifier`：默认 nil（mention diff 已计算，注入 notifier 后按权限复核/去重/
+  AfterResponse 投递，见 §6）。
 
 删除路径复用同一 `DocumentWriteContext` 的 `DocumentDeleter` 与
 `ResourcePermissionRemove` 端口；`wiring` 包另提供 `NewDocumentDeleter` 与
@@ -522,7 +540,7 @@ CGO_ENABLED=0 go build ./...
     构造（personal nil / workspace 指针）、空链 NotFound、edit 授权/拒绝、错误码映射与 SQL 脱敏。
 - 真实 PostgreSQL 17 集成测试（`knowledge_base_pg_test.go` /
   `document_handler_pg_test.go` / `document_query_pg_test.go` / `document_write_pg_test.go` /
-  `document_authz_pg_test.go` + `main_test.go`）：不 skip；每次运行创建唯一临时库
+  `document_write_side_pg_test.go` / `document_authz_pg_test.go` + `main_test.go`）：不 skip；每次运行创建唯一临时库
   `lobe_native_knowledge_api_<pid>_<token>_main`，经 `internal/platform/postgres/migrate.Up`
   应用全部 Goose 迁移，结束时 `DROP DATABASE ... WITH (FORCE)` 并校验
   `lobe_native_knowledge_api_` 前缀无残留（不触碰既有 `lobechat_test_hl` 等其它库）。
@@ -570,16 +588,22 @@ CGO_ENABLED=0 go build ./...
         （非法 editorData / 缺失父）零写入、personal 缺 KB 的中途失败部分提交（前一条
         保留、无回滚）、workspace 权限回填只覆盖非 private、受限 KB 预检零写入；
       - actor/参数：5 个 RPC 缺失/匿名 actor → `Unauthenticated`，非法 visibility /
-        saveSource / 空 id / 空批量元素 → `InvalidArgument`，`operation_id` 可接收但不
-        执行 Work 注册；
-      - 字符统计与 history 字段：emoji UTF-16 计数、行数、5 种 `save_source` 均可接受、
-        `history_appended=false`、`saved_at == updated_at`、`document_histories` 行数保持 0。
+        saveSource / 空 id / 空批量元素 → `InvalidArgument`，`operation_id` 走 owned/running
+        Work 登记（未知/非 running no-op）；
+      - 字符统计与 history 字段：emoji UTF-16 计数、行数、5 种 `save_source` 均可接受；
+        content 变化产生 accepted editorData 变化时 `history_appended=true` 且
+        `saved_at == updated_at`、写入 history 行；同一 accepted view 重发或 HTML 更新为
+        `history_appended=false` 且 `saved_at` unset。
+      - `document_write_side_pg_test.go`（LOBE-815）：API 级 history 追加/autosave 合并/
+        `break_autosave_window`/restore/manual save_source、mention diff + notifier（权限复核/
+        去重/AfterResponse）、KB mirror file 创建与 title/parent 同步、`operation_id` Work
+        版本登记、`expectedUpdatedAt` 双请求并发仅一胜及 edit-lock `CodeAborted`。
   - `document_full_test.go`（store 包）：`FindByIDFull` 真实 PG 测试，验证完整列读取与
     `FindByID` summary 契约不变、personal/workspace 隔离、软删、agentShare provenance、
     `IncludeTrashed`、nil DB、SQL NULL vs 空串；`document_delete_test.go` 覆盖
     `DeleteSubtree` 的子树级联、作用域/软删隔离、跨用户零删除与 nil/空输入。
   - `../wiring` 的 `write_context_integration_test.go` 覆盖生产 `NewDocumentWriteContext`
-    装配（Markdown 快照默认值、更新写额度 wrapper 在写前拒绝、缺失文档 `NotFound`、
+    装配（Markdown 快照默认值、RoomWriter 事务内写额度拒绝、缺失文档 `NotFound`、
     删除与权限清理）。
   - `document_query_pg_test.go`：`QueryDocuments` 的 personal/workspace 成功、过滤/排序/
     分页/空结果与跨 scope 隔离；`GetFolderBreadcrumb` 嵌套链、slug/id 解析、不可见父截断、
@@ -685,30 +709,38 @@ CGO_ENABLED=0 go build ./...
 15. **集成测试口径**：当前 `KnowledgeBaseHandler` 直接接收 `*sql.DB` 并按请求构造
     `KnowledgeBaseStore` / `DocumentStore` / `DocumentHistoryStore`，尚未接入 edge authn
     中间件；测试通过 httptest 注入 `kernel.ActorContext` 驱动连接器到真实 PostgreSQL。
-16. **Mention 通知未接入**：`DocumentWriteContext.MentionNotifier` 默认 nil（可由
-    `wiring.WithMentionNotifier` 注入）。`notifyMentionBestEffort` 在端口齐全且处于
-    workspace、更新结果含 `addedMentionUserIds` 与 `savedAt` 时会做去重/权限复核/按
-    `AfterResponse` 投递，但当前 `wiring.RoomWriter` 不计算 mention diff
-    （`addedMentionUserIds` 恒为空），因此生产路径不会发送 mention 通知。
-17. **协同 room / edit lock / history / 副作用未实现**：`wiring.RoomWriter` 是直写
-    PostgreSQL 的适配器，不做 collab room 投影、`origin="room-projection"` 分支、edit
-    lock（`lockOwnerId` 仅透传）、`document_history` 追加、autosave window、mention
-    diff、files 行同步、resource events 或 Work 版本登记。因此 `UpdateDocument` 恒返回
-    `history_appended=false`、`saved_at == updated_at`、`added_mention_user_ids` 为空；
-    `break_autosave_window`、`restore_from_history_id`、`save_source` 可接收但不改变
-    持久化行为；`expectedUpdatedAt` 是写前读取的预检查（非事务内 `FOR UPDATE`），
-    并发下存在 TOCTOU 窗口。
+16. **Mention 通知需注入 notifier**：`RoomWriter` 已计算 accepted-view mention diff，
+    `added_mention_user_ids` 返回本次新增 member id（pending add diff 忽略、去重、已存在
+    的不重复）；`notifyMentionBestEffort` 在注入 `DocumentWriteContext.MentionNotifier`、
+    端口齐全、workspace scope 且 `savedAt` 存在时执行 actor 排除/去重、workspace 权限
+    复核、`DocumentContentAccess` 复核并按 `AfterResponse` 投递。默认 `MentionNotifier`
+    仍为 nil（基线 OSS business slot 亦为 no-op）；handler 可通过
+    `api.WithKnowledgeBaseWriteOptions(wiring.WithMentionNotifier(...))` 注入。
+17. **协同 room 投影仍缺口（LOBE-815 已补齐其余写侧闭环）**：`wiring.RoomWriter` 现通过
+    `UpdateDocumentAtomic` 在单事务内完成 `FOR UPDATE` + `expectedUpdatedAt` 并发校验
+    （消除 TOCTOU，冲突 `CodeAborted`）、协作文档 edit-lock 守卫（`lock_owner_id`，Redis
+    默认 fail-open，冲突 `CodeAborted "Document is being edited by another user"`）、
+    `document_history` 追加与 10 分钟 autosave 合并（`break_autosave_window`、`save_source`
+    缺省 `autosave`、`history` attribution、按 source trim；history 失败整笔回滚）、
+    accepted-view mention diff、backing `files` 行 name/parentId 同步、document/file FTS
+    outbox，以及 `operation_id` Work 版本登记与 `doc.updated` resource-event hook
+    （best-effort）。`restore_from_history_id` 仍仅为基线入参兼容透传（不反查历史；恢复
+    body 由 `content`/`editor_data` 提供并以 `save_source=restore` 记录，写额度仍按
+    `writeSource=user` 校验）。**仍未实现**：live collab room 投影/条件写/重试
+    （`origin="room-projection"` 仅跳过 edit lock，仍直写行）、文档锁
+    acquire/get/release RPC 与 `lock.changed` 事件、`dropPageRooms`、真实 WebSocket/Redis
+    Streams resource-event 传输（默认 no-op publisher）、默认 `MentionNotifier`。
 18. **Markdown → Lexical 快照为简化实现**：`wiring.MarkdownSnapshotBuilder` 是确定性
     行级转换（标题、段落、围栏代码、引用、有序/无序列表），输出 Lexical 形状
     `editorData`；不复刻基线 Node headless editor 的完整 CommonMark 解析、行内样式、
     节点 id 与往返 markdown 导出。需要完全等价时可通过
     `wiring.WithSnapshotBuilder` 注入真实 builder。
 19. **写额度默认不限额**：创建路径在 `app.CreateDocumentFromInput` 写前调用
-    `core.AssertDocumentWriteWithinLimit`；更新路径由 `wiring.NewDocumentWriteContext`
-    的 `charLimitRoomWriter` 在调用直写 `RoomWriter` 前按当前/新内容与 editorData 的
-    UTF-16 计数检查。默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
-    （基线 OSS 默认），生产需通过 `wiring.WithCharLimitChecker` 注入 plan 限额；
-    更新额度检查在原 `wiring.RoomWriter` 之外完成，未改变既有适配器行为。
+    `core.AssertDocumentWriteWithinLimit`；更新路径已并入 `wiring.RoomWriter` 的事务内
+    prepare，在锁定行上按当前/新内容与 editorData 的 UTF-16 计数检查（旧
+    `charLimitRoomWriter` 已移除）。默认 `CharLimitChecker` 为
+    `UnlimitedDocumentCharLimitChecker`（基线 OSS 默认），生产需通过
+    `wiring.WithCharLimitChecker` 注入 plan 限额。
 20. **Document 删除级联（LOBE-799 已补齐 files/对象，page room 仍缺口）**：基线
     `DocumentService.deleteDocument` 会为文件夹内 `files.parent_id` 与文档
     `file_id` 删除 `files` 行并调用存储 `deleteFile`，并在 workspace 调用
@@ -731,12 +763,13 @@ CGO_ENABLED=0 go build ./...
 22. **契约编码与返回差异**：proto3 无法表达显式 `null`，因此 `UpdateDocument.parent_id`
     约定「未设置 = 不改，present 空串 = detach，非空 = 移动」（基线是 `parentId: null`
     detach）；`CreateDocument.title` 无法区分缺失与空串，不强制字段存在；`operation_id`
-    仅为入参对齐而接收，Work 登记未接；基线 `UpdateDocumentParams` 的 `history` /
+    已接入 best-effort Work 版本登记（仅 owned/running `agent_operations`）；基线
+    `UpdateDocumentParams` 的 `history` /
     `writeSource` / `origin` 未出现在 tRPC zod 入参中，本契约同样不暴露，handler 固定
     `writeSource=user`；`DeleteDocument` 的基线返回是 Drizzle 执行结果（`deleteDocuments`
     返回 `undefined`），本层统一返回实际删除的 `documents` 行数（含可见文件夹子树）；
-    `UpdateDocumentResponse.saved_at` 在无 history 时仍设为实际 `updated_at`，便于调用方
-    拿到真实保存时间（基线无 history 时为 `undefined`）；创建响应通过额外
+    `UpdateDocumentResponse.saved_at` 与基线一致：仅 `history_appended=true` 时设置，
+    无 history 时 unset；历史 id 仅在 app 结果 `HistoryID` 内部提供，不进入 RPC；创建响应通过额外
     `FindByIDFull` 回读返回完整 `Document`，比基线多一次 scoped SELECT。
 
 23. **`QueryDocuments` 已应用 workspace 受限知识库排除（LOBE-753）**：workspace 下先校验 active
@@ -744,7 +777,8 @@ CGO_ENABLED=0 go build ./...
     都在查询内剔除受限（member No-access）知识库及 `knowledge_base_files` 关联文件文档；personal
     作用域不查该列表。剩余：`QueryDocuments` 只做成员校验，未逐文档做资源 permission 过滤
     （基线 query 也只依赖 scope + 中间件）。
-24. **`SaveDocumentHistory` 仍未接协同 edit-lock 守卫（LOBE-753 已接权限守卫）**：受限 KB 守卫与
+24. **`SaveDocumentHistory` 仍未接协同 edit-lock 守卫（LOBE-753 已接权限守卫；LOBE-815 的
+    edit-lock 守卫仅接在 `UpdateDocument` 写路径）**：受限 KB 守卫与
     workspace view 权限已在解析 JSON/写库前执行；但基线对 collaborative workspace document
     （workspace 且 visibility != private）先 `editLockService.canWrite`，其他成员持锁时返回
     `CONFLICT "Document is being edited by another user"`，本层没有 edit lock，`lock_owner_id` 仅

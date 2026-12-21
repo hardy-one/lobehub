@@ -114,6 +114,7 @@ type CreateDocumentInput struct {
 	Slug            *string
 	Title           string
 	Visibility      *string // "private" | "public"; nil means absent
+	OperationID     string
 }
 
 // CreateDocumentParams is what the DocumentWriter port receives after the
@@ -172,6 +173,7 @@ type UpdateDocumentInput struct {
 	History              *DocumentHistoryAttribution
 	LockOwnerID          *string
 	Metadata             map[string]any
+	OperationID          string
 	Origin               string // "" absent; "room-projection" mirrors the literal union
 	ParentID             OptionalString
 	RestoreFromHistoryID *string
@@ -211,4 +213,9 @@ type UpdateDocumentResult struct {
 	ID                  string     `json:"id"`
 	SavedAt             *time.Time `json:"savedAt,omitempty"`
 	UpdatedAt           time.Time  `json:"updatedAt"`
+	// HistoryID is the appended/coalesced document_histories id when
+	// HistoryAppended is true. It is an internal field (not part of the RPC).
+	HistoryID string `json:"-"`
+	// Changed reports whether the update row was written (updates or history).
+	Changed bool `json:"-"`
 }

@@ -48,8 +48,8 @@ func TestWorkspaceCreateUpdateWithRealAdapters(t *testing.T) {
 	if created.KnowledgeBaseID != "kb_public" || created.ParentID != "folder_a" {
 		t.Fatalf("created kb/parent = %q/%q", created.KnowledgeBaseID, created.ParentID)
 	}
-	if created.FileID != "" {
-		t.Fatalf("created.FileID = %q, want empty (no KB mirror file)", created.FileID)
+	if created.FileID == "" {
+		t.Fatal("created.FileID is empty, want knowledge-base mirror file id")
 	}
 	if len(permissions.calls) != 1 {
 		t.Fatalf("permission writes = %d, want 1", len(permissions.calls))
@@ -77,7 +77,7 @@ func TestWorkspaceCreateUpdateWithRealAdapters(t *testing.T) {
 	requireStringValue(t, row.KnowledgeBaseID, "kb_public")
 	requireStringValue(t, row.ParentID, "folder_a")
 	requireStringValue(t, row.WorkspaceID, "ws_1")
-	requireNullString(t, row.FileID)
+	requireStringValue(t, row.FileID, created.FileID)
 	if row.UserID != "alice" || row.Visibility != "public" {
 		t.Fatalf("owner/visibility = %q/%q, want alice/public", row.UserID, row.Visibility)
 	}
@@ -159,9 +159,8 @@ func TestWorkspaceCreateUpdateWithRealAdapters(t *testing.T) {
 	if len(moved.AddedMentionUserIDs) != 0 {
 		t.Fatalf("added mentions = %v, want empty", moved.AddedMentionUserIDs)
 	}
-	if moved.SavedAt == nil || !moved.SavedAt.Equal(moved.UpdatedAt) {
-		t.Fatalf("savedAt = %v, updatedAt = %v, want equal non-nil timestamps",
-			moved.SavedAt, moved.UpdatedAt)
+	if moved.SavedAt != nil {
+		t.Fatalf("savedAt = %v, want nil without an appended history version", moved.SavedAt)
 	}
 	if !moved.UpdatedAt.After(beforeMove.UpdatedAt) {
 		t.Fatalf("updatedAt = %v, want after %v", moved.UpdatedAt, beforeMove.UpdatedAt)

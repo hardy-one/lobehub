@@ -164,6 +164,51 @@ type DocumentMentionNotifier interface {
 	NotifyDocumentMention(ctx context.Context, params DocumentMentionParams) error
 }
 
+// DocumentEditLockChecker mirrors EditLockService.canWrite('document', id,
+// ownerId). It reports whether the caller may write the document body with the
+// given session owner id. Implementations should fail open on infrastructure
+// errors, matching the baseline advisory Redis lease.
+type DocumentEditLockChecker interface {
+	CanWriteDocument(
+		ctx context.Context,
+		actor Actor,
+		documentID string,
+		lockOwnerID *string,
+	) (bool, error)
+}
+
+// DocumentWorkRegistrationParams mirrors registerRunDocumentWork's inputs for
+// crediting a document write to a running agent operation.
+type DocumentWorkRegistrationParams struct {
+	Actor          Actor
+	DocumentID     string
+	OperationID    string
+	ChangeType     string
+	ToolName       string
+	ToolIdentifier string
+}
+
+// DocumentWorkRegistrar appends a document Work version for an owned running
+// agent operation. The app calls it best-effort and ignores errors, so Work
+// bookkeeping can never fail the document write itself.
+type DocumentWorkRegistrar interface {
+	RegisterDocumentWork(ctx context.Context, params DocumentWorkRegistrationParams) error
+}
+
+// ResourceEvent mirrors publishResourceEvent's document fan-out payload.
+type ResourceEvent struct {
+	ActorID      string
+	ResourceType string
+	ResourceID   string
+	Type         string
+	Data         map[string]any
+}
+
+// ResourceEventPublisher publishes best-effort realtime resource events.
+type ResourceEventPublisher interface {
+	PublishResourceEvent(ctx context.Context, event ResourceEvent) error
+}
+
 // AfterResponseScheduler mirrors scheduleAfterResponse.ts's after(work) host
 // hook. When nil (or when the host cannot defer), the app layer runs the work
 // immediately after the update, matching the baseline fallback when no request
@@ -213,6 +258,10 @@ type DocumentWriteContext struct {
 	DocumentContentAccess DocumentContentAccessChecker
 	// MentionNotifier sends one mention notification (notifyDocumentMention).
 	MentionNotifier DocumentMentionNotifier
+	// WorkRegistrar credits document writes to a running agent operation.
+	WorkRegistrar DocumentWorkRegistrar
+	// ResourceEvents publishes realtime document change events.
+	ResourceEvents ResourceEventPublisher
 	// AfterResponse optionally defers the mention fan-out until the response
 	// has been delivered. nil runs it immediately after the update.
 	AfterResponse AfterResponseScheduler

@@ -2449,8 +2449,8 @@ pub struct CreateDocumentRequest {
     /// Workspace-only knob; omitted lets the write flow default/inherit it.
     #[prost(enumeration="DocumentVisibility", optional, tag="9")]
     pub visibility: ::core::option::Option<i32>,
-    /// Accepted for baseline input parity. Work registration is outside this API
-    /// and is not performed.
+    /// Agent run to credit with the created document as a Work version when the
+    /// operation is owned and running. Ignored otherwise.
     #[prost(string, optional, tag="10")]
     pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
 }
@@ -2522,14 +2522,17 @@ pub struct UpdateDocumentRequest {
     /// a present non-empty value moves it under that document id.
     #[prost(string, optional, tag="9")]
     pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Caller-supplied restored version id, accepted for baseline input parity.
+    /// The restored body travels in content/editor_data and is tagged by
+    /// save_source; the server does not re-resolve the history id.
     #[prost(string, optional, tag="10")]
     pub restore_from_history_id: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(enumeration="DocumentHistorySaveSource", optional, tag="11")]
     pub save_source: ::core::option::Option<i32>,
     #[prost(string, optional, tag="12")]
     pub title: ::core::option::Option<::prost::alloc::string::String>,
-    /// Accepted for baseline input parity. Work registration is outside this API
-    /// and is not performed.
+    /// Agent run to credit with this document update as a Work version when
+    /// content or title is supplied and the operation is owned and running.
     #[prost(string, optional, tag="13")]
     pub operation_id: ::core::option::Option<::prost::alloc::string::String>,
 }

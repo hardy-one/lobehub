@@ -441,7 +441,7 @@ func TestRoomWriterClearsEditorDataForHTMLDocuments(t *testing.T) {
 		actor,
 	)
 	requireNoError(t, err)
-	if result.UpdatedAt.IsZero() || result.SavedAt == nil || !result.SavedAt.Equal(result.UpdatedAt) {
+	if result.UpdatedAt.IsZero() || result.HistoryAppended || result.SavedAt != nil {
 		t.Fatalf("result timestamps = %+v", result)
 	}
 	row := loadDocumentRow(t, "docs_html")

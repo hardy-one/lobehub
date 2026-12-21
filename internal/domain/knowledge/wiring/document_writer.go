@@ -18,9 +18,9 @@ var _ app.DocumentWriter = (*DocumentWriter)(nil)
 // It owns the PostgreSQL-side work performed by the baseline
 // DocumentService.createDocument that is in this task's scope: knowledge-base
 // existence lookup and visibility inheritance, the create-path parent guard
-// using core.AssertValidDocumentParent, metadata provenance stripping and
-// char/line statistics. Knowledge-base mirror file creation is intentionally
-// not implemented (FileID stays empty).
+// using core.AssertValidDocumentParent, metadata provenance stripping,
+// char/line statistics and the knowledge-base mirror file row (same
+// transaction; no object storage/global_files upload).
 //
 // The adapter is immutable after construction and safe for concurrent use.
 type DocumentWriter struct {
@@ -130,7 +130,21 @@ func (w *DocumentWriter) CreateDocument(
 		return app.CreateDocumentResult{}, err
 	}
 
-	record, err := documentStore.Create(ctx, store.CreateDocumentRecord{
+	var mirror *store.MirrorFileCreate
+	if knowledgeBaseID != "" && fileType != core.CustomFolderFileType {
+		mirror = &store.MirrorFileCreate{
+			FileType:        fileType,
+			Name:            params.Title,
+			Size:            totalCharCount,
+			URL:             "internal://document/placeholder",
+			Metadata:        metadata,
+			ParentID:        parentIDPtr,
+			Visibility:      visibility,
+			KnowledgeBaseID: knowledgeBaseID,
+		}
+	}
+
+	record, err := documentStore.CreateWithMirrorFile(ctx, store.CreateDocumentRecord{
 		Slug:            slug,
 		KnowledgeBaseID: knowledgeBaseIDPtr,
 		ParentID:        parentIDPtr,
@@ -145,7 +159,7 @@ func (w *DocumentWriter) CreateDocument(
 		SourceType:      "api",
 		TotalCharCount:  totalCharCount,
 		TotalLineCount:  totalLineCount,
-	})
+	}, mirror)
 	if err != nil {
 		return app.CreateDocumentResult{}, err
 	}

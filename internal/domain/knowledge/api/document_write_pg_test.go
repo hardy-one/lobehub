@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -22,8 +23,9 @@ const writeValidEditorJSON = `{"root":{"type":"root","children":[{"type":"paragr
 func writeResetDB(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
-		resource_permissions, document_histories, agent_documents, knowledge_base_files,
-		documents, files, knowledge_bases, workspace_members,
+		resource_permissions, document_histories, work_versions, works,
+		agent_operations, topics, agent_documents, knowledge_base_files,
+		documents, files, knowledge_bases, agents, workspace_members,
 		rbac_user_roles, rbac_role_permissions, rbac_roles, rbac_permissions,
 		workspaces, users
 		RESTART IDENTITY CASCADE`)
@@ -292,7 +294,7 @@ func TestDocumentWritePGPersonalUpdateAndGuards(t *testing.T) {
 		Metadata: writeMustStruct(t, map[string]any{"k": "v"}), BreakAutosaveWindow: writeBoolPtr(true),
 		SaveSource: ptrSaveSource(knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL),
 	})
-	if result.GetId() != doc.GetId() || result.GetHistoryAppended() || len(result.GetAddedMentionUserIds()) != 0 ||
+	if result.GetId() != doc.GetId() || !result.GetHistoryAppended() || len(result.GetAddedMentionUserIds()) != 0 ||
 		result.SavedAt == nil || result.UpdatedAt == nil {
 		t.Fatalf("update result = %+v", result)
 	}
@@ -316,6 +318,9 @@ func TestDocumentWritePGPersonalUpdateAndGuards(t *testing.T) {
 	})
 	if htmlResult.GetHistoryAppended() {
 		t.Fatal("HTML update reported historyAppended")
+	}
+	if htmlResult.GetSavedAt() != nil {
+		t.Fatalf("HTML update savedAt = %v, want nil", htmlResult.GetSavedAt())
 	}
 	if writeCount(t, `SELECT count(*) FROM documents WHERE id = $1 AND editor_data IS NULL AND file_type = 'custom/html'`,
 		doc.GetId()) != 1 {
@@ -1026,25 +1031,28 @@ func TestDocumentWritePGCharStatsAndHistory(t *testing.T) {
 	if writeCount(t, `SELECT count(*) FROM document_histories`) != 0 {
 		t.Fatal("create wrote history rows")
 	}
-	for _, source := range []knowledgev1.DocumentHistorySaveSource{
+	sources := []knowledgev1.DocumentHistorySaveSource{
 		knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_AUTOSAVE,
 		knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL,
 		knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_RESTORE,
 		knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_SYSTEM,
 		knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_LLM_CALL,
-	} {
+	}
+	for index, source := range sources {
 		result := writeUpdate(t, ctx, alice.client, &knowledgev1.UpdateDocumentRequest{
-			Id: doc.GetId(), Content: stringPointer("save source body"), SaveSource: ptrSaveSource(source),
+			Id:         doc.GetId(),
+			Content:    stringPointer(fmt.Sprintf("save source body %d", index)),
+			SaveSource: ptrSaveSource(source),
 		})
-		if result.GetHistoryAppended() || result.SavedAt == nil ||
+		if !result.GetHistoryAppended() || result.SavedAt == nil ||
 			result.SavedAt.AsTime().UnixMilli() != result.GetUpdatedAt().AsTime().UnixMilli() {
 			t.Fatalf("saveSource %v result = %+v", source, result)
 		}
 	}
-	if writeCount(t, `SELECT count(*) FROM document_histories`) != 0 {
-		t.Fatal("updates appended history rows")
+	if got := writeCount(t, `SELECT count(*) FROM document_histories`); got != len(sources) {
+		t.Fatalf("history rows = %d, want %d", got, len(sources))
 	}
-	if state := writeLoadDocument(t, doc.GetId()); state.Content.String != "save source body" {
+	if state := writeLoadDocument(t, doc.GetId()); state.Content.String != "save source body 4" {
 		t.Fatalf("final content = %q", state.Content.String)
 	}
 }

@@ -199,6 +199,16 @@ func CreateDocumentFromInput(
 			return CreateDocumentResult{}, mapPortError(err, "set document access level")
 		}
 	}
+	if input.OperationID != "" && wctx.WorkRegistrar != nil {
+		_ = wctx.WorkRegistrar.RegisterDocumentWork(ctx, DocumentWorkRegistrationParams{
+			Actor:          wctx.Actor,
+			DocumentID:     created.ID,
+			OperationID:    input.OperationID,
+			ChangeType:     "created",
+			ToolName:       "createDocument",
+			ToolIdentifier: "lobehub-document",
+		})
+	}
 	return created, nil
 }
 
@@ -346,8 +356,28 @@ func UpdateDocumentFromInput(
 		return UpdateDocumentResult{}, mapPortError(err, "update document through room")
 	}
 
+	if result.Changed && wctx.Actor.WorkspaceID != "" && wctx.ResourceEvents != nil {
+		_ = wctx.ResourceEvents.PublishResourceEvent(ctx, ResourceEvent{
+			ActorID:      wctx.Actor.UserID,
+			ResourceType: "document",
+			ResourceID:   input.ID,
+			Type:         "doc.updated",
+		})
+	}
 	if wctx.Actor.WorkspaceID != "" && len(result.AddedMentionUserIDs) > 0 && result.SavedAt != nil {
 		notifyMentionBestEffort(ctx, wctx, input.ID, result.AddedMentionUserIDs, *result.SavedAt)
+	}
+	if input.OperationID != "" &&
+		(input.Content != nil || input.Title != nil) &&
+		wctx.WorkRegistrar != nil {
+		_ = wctx.WorkRegistrar.RegisterDocumentWork(ctx, DocumentWorkRegistrationParams{
+			Actor:          wctx.Actor,
+			DocumentID:     input.ID,
+			OperationID:    input.OperationID,
+			ChangeType:     "updated",
+			ToolName:       "updateDocument",
+			ToolIdentifier: "lobehub-document",
+		})
 	}
 	return result, nil
 }

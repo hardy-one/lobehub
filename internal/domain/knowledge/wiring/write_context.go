@@ -1,7 +1,6 @@
 package wiring
 
 import (
-	"context"
 	"database/sql"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
@@ -14,6 +13,9 @@ type documentWriteContextOptions struct {
 	afterResponse         app.AfterResponseScheduler
 	charLimitChecker      core.DocumentCharLimitChecker
 	mentionNotifier       app.DocumentMentionNotifier
+	editLockChecker       app.DocumentEditLockChecker
+	workRegistrar         app.DocumentWorkRegistrar
+	resourceEvents        app.ResourceEventPublisher
 	callerAgentVisibility store.CallerAgentVisibility
 	objectDeleter         store.FileObjectDeleter
 }
@@ -56,6 +58,40 @@ func WithCharLimitChecker(checker core.DocumentCharLimitChecker) DocumentWriteCo
 func WithMentionNotifier(notifier app.DocumentMentionNotifier) DocumentWriteContextOption {
 	return func(options *documentWriteContextOptions) {
 		options.mentionNotifier = notifier
+	}
+}
+
+// WithEditLockChecker injects the collaborative document edit-lock guard.
+// A nil checker keeps the default Redis-backed checker.
+func WithEditLockChecker(checker app.DocumentEditLockChecker) DocumentWriteContextOption {
+	return func(options *documentWriteContextOptions) {
+		if checker != nil {
+			options.editLockChecker = checker
+		}
+	}
+}
+
+// WithDocumentWorkRegistrar injects the document Work registrar. A nil
+// registrar keeps the default real-PG registrar.
+func WithDocumentWorkRegistrar(
+	registrar app.DocumentWorkRegistrar,
+) DocumentWriteContextOption {
+	return func(options *documentWriteContextOptions) {
+		if registrar != nil {
+			options.workRegistrar = registrar
+		}
+	}
+}
+
+// WithResourceEventPublisher injects the best-effort resource-event publisher.
+// A nil publisher keeps the default no-op publisher.
+func WithResourceEventPublisher(
+	publisher app.ResourceEventPublisher,
+) DocumentWriteContextOption {
+	return func(options *documentWriteContextOptions) {
+		if publisher != nil {
+			options.resourceEvents = publisher
+		}
 	}
 }
 
@@ -102,12 +138,12 @@ func (ImmediateAfterResponse) ScheduleAfterResponse(work func()) {
 // NewDocumentWriteContext assembles the production DocumentWriteContext for
 // one authenticated request.
 //
-// All scoped adapters are built from db and actor; the room writer is wrapped
-// with the pre-write character limit and missing-document check because the
-// underlying direct PostgreSQL RoomWriter deliberately keeps its original
-// behavior. SnapshotBuilder, AfterResponse and CharLimitChecker default to the
-// baseline defaults (MarkdownSnapshotBuilder, immediate execution, unlimited
-// quota); MentionNotifier stays nil unless injected.
+// All scoped adapters are built from db and actor. RoomWriter performs the
+// update-path visibility, write-limit, history, mention-diff, edit-lock, file
+// sync and outbox work inside one PostgreSQL transaction. SnapshotBuilder,
+// AfterResponse, CharLimitChecker and edit lock default to the baseline
+// defaults; MentionNotifier stays nil unless injected; WorkRegistrar and
+// ResourceEvents default to the real-PG registrar and a no-op publisher.
 func NewDocumentWriteContext(
 	db *sql.DB,
 	actor app.Actor,
@@ -117,6 +153,9 @@ func NewDocumentWriteContext(
 		snapshotBuilder:  NewMarkdownSnapshotBuilder(),
 		afterResponse:    ImmediateAfterResponse{},
 		charLimitChecker: core.UnlimitedDocumentCharLimitChecker{},
+		editLockChecker:  defaultDocumentEditLock(),
+		workRegistrar:    NewDocumentWorkRegistrar(db),
+		resourceEvents:   NoopResourceEventPublisher{},
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -125,11 +164,17 @@ func NewDocumentWriteContext(
 	}
 
 	return &app.DocumentWriteContext{
-		Actor:                    actor,
-		Documents:                NewDocumentLookup(db, actor, options.callerAgentVisibility),
-		DocumentWriter:           NewDocumentWriter(db, actor, options.callerAgentVisibility),
-		RoomWriter:               newCharLimitRoomWriter(db, actor, options.callerAgentVisibility, options.charLimitChecker),
-		DocumentDeleter:          NewDocumentDeleterWithObjectDeleter(db, actor, options.callerAgentVisibility, options.objectDeleter),
+		Actor:           actor,
+		Documents:       NewDocumentLookup(db, actor, options.callerAgentVisibility),
+		DocumentWriter:  NewDocumentWriter(db, actor, options.callerAgentVisibility),
+		DocumentDeleter: NewDocumentDeleterWithObjectDeleter(db, actor, options.callerAgentVisibility, options.objectDeleter),
+		RoomWriter: NewRoomWriterWithOptions(
+			db,
+			actor,
+			WithRoomWriterCallerAgentVisibility(options.callerAgentVisibility),
+			WithRoomWriterEditLockChecker(options.editLockChecker),
+			WithRoomWriterCharLimitChecker(options.charLimitChecker),
+		),
 		KnowledgeBaseAccess:      NewKnowledgeBaseAccess(db),
 		ResourceMeta:             NewResourceMetaReader(db, actor, options.callerAgentVisibility),
 		ResourcePermissions:      NewResourcePermissionWriter(db, actor),
@@ -137,91 +182,10 @@ func NewDocumentWriteContext(
 		WorkspacePermissions:     NewWorkspacePermissionsReader(db, actor),
 		DocumentContentAccess:    NewDocumentContentAccessChecker(db),
 		MentionNotifier:          options.mentionNotifier,
+		WorkRegistrar:            options.workRegistrar,
+		ResourceEvents:           options.resourceEvents,
 		AfterResponse:            options.afterResponse,
 		SnapshotBuilder:          options.snapshotBuilder,
 		CharLimitChecker:         options.charLimitChecker,
 	}
-}
-
-// charLimitRoomWriter wraps the direct-PG RoomWriter with the update-path
-// checks DocumentService.updateDocument performs before touching the row:
-// the document must exist in the caller's scope, and a body write must pass
-// the per-document character limit. The existing RoomWriter itself is left
-// unchanged.
-type charLimitRoomWriter struct {
-	db                    *sql.DB
-	scope                 app.Actor
-	callerAgentVisibility store.CallerAgentVisibility
-	checker               core.DocumentCharLimitChecker
-	inner                 app.RoomWriter
-}
-
-func newCharLimitRoomWriter(
-	db *sql.DB,
-	actor app.Actor,
-	callerAgentVisibility store.CallerAgentVisibility,
-	checker core.DocumentCharLimitChecker,
-) *charLimitRoomWriter {
-	return &charLimitRoomWriter{
-		db:                    db,
-		scope:                 actor,
-		callerAgentVisibility: callerAgentVisibility,
-		checker:               checker,
-		inner:                 NewRoomWriter(db, actor, callerAgentVisibility),
-	}
-}
-
-func (w *charLimitRoomWriter) UpdateDocumentThroughRoom(
-	ctx context.Context,
-	documentID string,
-	params app.UpdateDocumentParams,
-	actor app.Actor,
-) (app.UpdateDocumentResult, error) {
-	ctx = normalizeContext(ctx)
-	if err := ctx.Err(); err != nil {
-		return app.UpdateDocumentResult{}, err
-	}
-	if w == nil || w.db == nil {
-		return app.UpdateDocumentResult{}, store.ErrNilDB
-	}
-
-	scope := actor
-	if scope.UserID == "" && scope.WorkspaceID == "" {
-		scope = w.scope
-	}
-
-	current, err := newDocumentStore(w.db, scope, w.callerAgentVisibility).
-		FindByIDFull(ctx, documentID)
-	if err != nil {
-		return app.UpdateDocumentResult{}, err
-	}
-	if current == nil {
-		return app.UpdateDocumentResult{}, app.NewNotFoundError("Document not found")
-	}
-
-	if params.Content != nil || params.EditorData != nil {
-		previousCharCount := core.MeasureDocumentCharCount(current.Content, current.EditorData)
-		nextCharCount := core.MeasureDocumentCharCount(params.Content, params.EditorData)
-		if err := core.AssertDocumentWriteWithinLimit(
-			ctx,
-			w.checker,
-			core.AssertDocumentWriteWithinLimitParams{
-				CharCount:         nextCharCount,
-				PreviousCharCount: previousCharCount,
-				Source:            params.WriteSource,
-				UserID:            scope.UserID,
-				WorkspaceID:       workspaceIDPtr(scope.WorkspaceID),
-			},
-		); err != nil {
-			return app.UpdateDocumentResult{}, err
-		}
-	}
-
-	if err := ctx.Err(); err != nil {
-		return app.UpdateDocumentResult{}, err
-	}
-	if w.inner == nil {
-		return app.UpdateDocumentResult{}, app.NewInternalError(app.ErrRoomWriterRequired)
-	}
-	return w.inner.UpdateDocumentThroughRoom(ctx, documentID, params, actor)
 }

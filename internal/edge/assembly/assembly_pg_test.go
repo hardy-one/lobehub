@@ -439,7 +439,17 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
 		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
 		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
+		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
+		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
+		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+		{"agent.AgentCronJobService", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure},
+		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
 		{"knowledge.KnowledgeService", knowledgev1connect.KnowledgeServiceGetKnowledgeBaseProcedure},
+		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
+		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+		{"knowledge.DocumentShareService", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+		{"knowledge.FileShareService", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
 		{"knowledge.UserMemoryService", knowledgev1connect.UserMemoryServiceGetMemoryProcedure},
 		{"knowledge.ExpertiseService", knowledgev1connect.ExpertiseServiceGetDomainProcedure},
 		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
@@ -692,6 +702,10 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
 		{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
 		{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
+		{"GoalService.ListGoals", workspacev1connect.GoalServiceListGoalsProcedure, "{}"},
+		{"WorkService.ListWorks", workspacev1connect.WorkServiceListWorksProcedure, "{}"},
+		{"AgentCronJobService.ListAgentCronJobs", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure, "{}"},
+		{"AgentHistoryJobService.ListAgentHistoryJobs", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure, "{}"},
 	} {
 		resp, body = doRequest(
 			t,
@@ -714,6 +728,12 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 	}{
 		{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
 		{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		{"AgentQuotaService.ListQuotaWindows", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+		{"DocumentCommentService.Summary", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+		{"DocumentLikeService.Summary", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+		{"DocumentShareService.GetDocumentShare", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+		{"FileShareService.GetShareSettings", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
+		{"KnowledgeBaseOpsService.GetKnowledgeTreeHealth", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 	} {
 		resp, body = doRequest(
 			t,

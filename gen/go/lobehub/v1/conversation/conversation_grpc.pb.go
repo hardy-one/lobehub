@@ -40,6 +40,30 @@ const (
 	ConversationService_RestoreTopics_FullMethodName                = "/lobehub.v1.conversation.ConversationService/RestoreTopics"
 	ConversationService_ListTrashedTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/ListTrashedTopics"
 	ConversationService_PurgeTopics_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+	ConversationService_CountTopics_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/CountTopics"
+	ConversationService_HasTopics_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/HasTopics"
+	ConversationService_HasTopicFiles_FullMethodName                = "/lobehub.v1.conversation.ConversationService/HasTopicFiles"
+	ConversationService_GetMaxTaskDuration_FullMethodName           = "/lobehub.v1.conversation.ConversationService/GetMaxTaskDuration"
+	ConversationService_RankTopics_FullMethodName                   = "/lobehub.v1.conversation.ConversationService/RankTopics"
+	ConversationService_RecentTopics_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/RecentTopics"
+	ConversationService_SearchTopics_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/SearchTopics"
+	ConversationService_GetTopicTranscript_FullMethodName           = "/lobehub.v1.conversation.ConversationService/GetTopicTranscript"
+	ConversationService_GetTopicContext_FullMethodName              = "/lobehub.v1.conversation.ConversationService/GetTopicContext"
+	ConversationService_GetTopicTranscriptOperation_FullMethodName  = "/lobehub.v1.conversation.ConversationService/GetTopicTranscriptOperation"
+	ConversationService_CloneTopic_FullMethodName                   = "/lobehub.v1.conversation.ConversationService/CloneTopic"
+	ConversationService_ForkTopic_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/ForkTopic"
+	ConversationService_BranchTopicAtMessage_FullMethodName         = "/lobehub.v1.conversation.ConversationService/BranchTopicAtMessage"
+	ConversationService_ImportTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/ImportTopic"
+	ConversationService_UpdateTopicModel_FullMethodName             = "/lobehub.v1.conversation.ConversationService/UpdateTopicModel"
+	ConversationService_BatchMoveTopics_FullMethodName              = "/lobehub.v1.conversation.ConversationService/BatchMoveTopics"
+	ConversationService_CancelRateLimitContinuation_FullMethodName  = "/lobehub.v1.conversation.ConversationService/CancelRateLimitContinuation"
+	ConversationService_SettleRunningOperation_FullMethodName       = "/lobehub.v1.conversation.ConversationService/SettleRunningOperation"
+	ConversationService_IssueWorktreeReceipt_FullMethodName         = "/lobehub.v1.conversation.ConversationService/IssueWorktreeReceipt"
+	ConversationService_DiscardOwnedWorktree_FullMethodName         = "/lobehub.v1.conversation.ConversationService/DiscardOwnedWorktree"
+	ConversationService_KeepOwnedWorktree_FullMethodName            = "/lobehub.v1.conversation.ConversationService/KeepOwnedWorktree"
+	ConversationService_ClaimLocalWorktreeCleanups_FullMethodName   = "/lobehub.v1.conversation.ConversationService/ClaimLocalWorktreeCleanups"
+	ConversationService_ReportOwnedWorktreeCleanup_FullMethodName   = "/lobehub.v1.conversation.ConversationService/ReportOwnedWorktreeCleanup"
+	ConversationService_RestoreOwnedWorktree_FullMethodName         = "/lobehub.v1.conversation.ConversationService/RestoreOwnedWorktree"
 	ConversationService_GetMessageDetail_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetMessageDetail"
 	ConversationService_GetMessagesByIds_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetMessagesByIds"
 	ConversationService_GetMessages_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/GetMessages"
@@ -170,6 +194,86 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(ctx context.Context, in *PurgeTopicsRequest, opts ...grpc.CallOption) (*PurgeTopicsResponse, error)
+	// Counts visible live topics in caller scope with optional agent, container
+	// and created-at date filters (baseline topic.countTopics / TopicModel.count).
+	CountTopics(ctx context.Context, in *CountTopicsRequest, opts ...grpc.CallOption) (*CountTopicsResponse, error)
+	// Reports whether the caller has no visible live topics (baseline
+	// topic.hasTopics returns count === 0).
+	HasTopics(ctx context.Context, in *HasTopicsRequest, opts ...grpc.CallOption) (*HasTopicsResponse, error)
+	// Reports whether any visible live topic among ids has files attached to one
+	// of its messages in caller scope (baseline topic.hasTopicFiles).
+	HasTopicFiles(ctx context.Context, in *HasTopicFilesRequest, opts ...grpc.CallOption) (*HasTopicFilesResponse, error)
+	// Maximum completed agent-operation duration in seconds over the caller's
+	// visible operations created since one year ago (baseline
+	// topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+	GetMaxTaskDuration(ctx context.Context, in *GetMaxTaskDurationRequest, opts ...grpc.CallOption) (*GetMaxTaskDurationResponse, error)
+	// Ranks visible topics by message count, highest first (baseline
+	// topic.rankTopics / TopicModel.rank). Only topics with at least one message
+	// are returned; limit defaults to 10 and is capped at 50 by the handler.
+	RankTopics(ctx context.Context, in *RankTopicsRequest, opts ...grpc.CallOption) (*RankTopicsResponse, error)
+	// Returns recent topics for the home view with their agent or group summary
+	// (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+	// 12 and is capped at 50 by the handler.
+	RecentTopics(ctx context.Context, in *RecentTopicsRequest, opts ...grpc.CallOption) (*RecentTopicsResponse, error)
+	// Searches visible topics by title and message content with BM25 (baseline
+	// topic.searchTopics / TopicModel.queryByKeyword).
+	SearchTopics(ctx context.Context, in *SearchTopicsRequest, opts ...grpc.CallOption) (*SearchTopicsResponse, error)
+	// Returns one viewable topic and a page of its transcript (baseline
+	// topic.getTopicTranscript). Workspace scope falls back to the caller's
+	// personal scope when the id is not in the workspace.
+	GetTopicTranscript(ctx context.Context, in *GetTopicTranscriptRequest, opts ...grpc.CallOption) (*GetTopicTranscriptResponse, error)
+	// Returns the markdown topic context used by topic references (baseline
+	// topic.getTopicContext / TopicReferenceService.getTopicContext).
+	GetTopicContext(ctx context.Context, in *GetTopicContextRequest, opts ...grpc.CallOption) (*GetTopicContextResponse, error)
+	// Reads a topic transcript under a verified hetero-operation token: the
+	// operation's own conversation and topic ids named in its user messages are
+	// reachable, everything else is refused (baseline
+	// topic.getTopicTranscriptOperation).
+	GetTopicTranscriptOperation(ctx context.Context, in *GetTopicTranscriptOperationRequest, opts ...grpc.CallOption) (*GetTopicTranscriptOperationResponse, error)
+	// Copies a visible topic and its messages into a new topic (baseline
+	// topic.cloneTopic / TopicRepository.duplicate).
+	CloneTopic(ctx context.Context, in *CloneTopicRequest, opts ...grpc.CallOption) (*CloneTopicResponse, error)
+	// Copies the conversation prefix ending at one message of a visible topic
+	// into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+	ForkTopic(ctx context.Context, in *ForkTopicRequest, opts ...grpc.CallOption) (*ForkTopicResponse, error)
+	// Copies the ancestor chain ending at one user message into a new topic with
+	// edited content (baseline topic.branchTopicAtMessage /
+	// TopicRepository.branchAtMessage).
+	BranchTopicAtMessage(ctx context.Context, in *BranchTopicAtMessageRequest, opts ...grpc.CallOption) (*BranchTopicAtMessageResponse, error)
+	// Imports a topic transcript from JSON into a new topic
+	// (baseline topic.importTopic / TopicImporterRepo.importTopic).
+	ImportTopic(ctx context.Context, in *ImportTopicRequest, opts ...grpc.CallOption) (*ImportTopicResponse, error)
+	// Switches a visible topic's pinned model and effort metadata atomically
+	// (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+	UpdateTopicModel(ctx context.Context, in *UpdateTopicModelRequest, opts ...grpc.CallOption) (*UpdateTopicModelResponse, error)
+	// Moves visible topics, their messages and threads to another agent in
+	// caller scope (baseline topic.batchMoveTopics /
+	// TopicRepository.batchMoveToAgent).
+	BatchMoveTopics(ctx context.Context, in *BatchMoveTopicsRequest, opts ...grpc.CallOption) (*BatchMoveTopicsResponse, error)
+	// Cancels an unclaimed rate-limit continuation (baseline
+	// topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+	CancelRateLimitContinuation(ctx context.Context, in *CancelRateLimitContinuationRequest, opts ...grpc.CallOption) (*CancelRateLimitContinuationResponse, error)
+	// Settles a topic's running-operation marker (baseline
+	// topic.settleRunningOperation / TopicModel.settleRunningOperation).
+	SettleRunningOperation(ctx context.Context, in *SettleRunningOperationRequest, opts ...grpc.CallOption) (*SettleRunningOperationResponse, error)
+	// Issues an owned-worktree creation receipt when the server has a signing
+	// secret (baseline topic.issueWorktreeReceipt).
+	IssueWorktreeReceipt(ctx context.Context, in *IssueWorktreeReceiptRequest, opts ...grpc.CallOption) (*IssueWorktreeReceiptResponse, error)
+	// Claims and starts a discard of a kept owned worktree (baseline
+	// topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+	DiscardOwnedWorktree(ctx context.Context, in *DiscardOwnedWorktreeRequest, opts ...grpc.CallOption) (*DiscardOwnedWorktreeResponse, error)
+	// Marks an owned worktree as kept so it is never cleaned automatically
+	// (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+	KeepOwnedWorktree(ctx context.Context, in *KeepOwnedWorktreeRequest, opts ...grpc.CallOption) (*KeepOwnedWorktreeResponse, error)
+	// Claims owned-worktree cleanups that wait on a desktop device (baseline
+	// topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+	ClaimLocalWorktreeCleanups(ctx context.Context, in *ClaimLocalWorktreeCleanupsRequest, opts ...grpc.CallOption) (*ClaimLocalWorktreeCleanupsResponse, error)
+	// Records a device's owned-worktree cleanup result (baseline
+	// topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+	ReportOwnedWorktreeCleanup(ctx context.Context, in *ReportOwnedWorktreeCleanupRequest, opts ...grpc.CallOption) (*ReportOwnedWorktreeCleanupResponse, error)
+	// Restores a retired topic's owned worktree state before its next turn
+	// (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+	RestoreOwnedWorktree(ctx context.Context, in *RestoreOwnedWorktreeRequest, opts ...grpc.CallOption) (*RestoreOwnedWorktreeResponse, error)
 	// Returns one visible live message by id (baseline
 	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
 	// NotFound.
@@ -531,6 +635,246 @@ func (c *conversationServiceClient) PurgeTopics(ctx context.Context, in *PurgeTo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PurgeTopicsResponse)
 	err := c.cc.Invoke(ctx, ConversationService_PurgeTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CountTopics(ctx context.Context, in *CountTopicsRequest, opts ...grpc.CallOption) (*CountTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CountTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) HasTopics(ctx context.Context, in *HasTopicsRequest, opts ...grpc.CallOption) (*HasTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_HasTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) HasTopicFiles(ctx context.Context, in *HasTopicFilesRequest, opts ...grpc.CallOption) (*HasTopicFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasTopicFilesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_HasTopicFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMaxTaskDuration(ctx context.Context, in *GetMaxTaskDurationRequest, opts ...grpc.CallOption) (*GetMaxTaskDurationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMaxTaskDurationResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMaxTaskDuration_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RankTopics(ctx context.Context, in *RankTopicsRequest, opts ...grpc.CallOption) (*RankTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RankTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RankTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RecentTopics(ctx context.Context, in *RecentTopicsRequest, opts ...grpc.CallOption) (*RecentTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecentTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RecentTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SearchTopics(ctx context.Context, in *SearchTopicsRequest, opts ...grpc.CallOption) (*SearchTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SearchTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicTranscript(ctx context.Context, in *GetTopicTranscriptRequest, opts ...grpc.CallOption) (*GetTopicTranscriptResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicTranscriptResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicTranscript_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicContext(ctx context.Context, in *GetTopicContextRequest, opts ...grpc.CallOption) (*GetTopicContextResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicContextResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicContext_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicTranscriptOperation(ctx context.Context, in *GetTopicTranscriptOperationRequest, opts ...grpc.CallOption) (*GetTopicTranscriptOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicTranscriptOperationResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicTranscriptOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CloneTopic(ctx context.Context, in *CloneTopicRequest, opts ...grpc.CallOption) (*CloneTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CloneTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CloneTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ForkTopic(ctx context.Context, in *ForkTopicRequest, opts ...grpc.CallOption) (*ForkTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForkTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ForkTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BranchTopicAtMessage(ctx context.Context, in *BranchTopicAtMessageRequest, opts ...grpc.CallOption) (*BranchTopicAtMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BranchTopicAtMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BranchTopicAtMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ImportTopic(ctx context.Context, in *ImportTopicRequest, opts ...grpc.CallOption) (*ImportTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ImportTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTopicModel(ctx context.Context, in *UpdateTopicModelRequest, opts ...grpc.CallOption) (*UpdateTopicModelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTopicModelResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTopicModel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchMoveTopics(ctx context.Context, in *BatchMoveTopicsRequest, opts ...grpc.CallOption) (*BatchMoveTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchMoveTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchMoveTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CancelRateLimitContinuation(ctx context.Context, in *CancelRateLimitContinuationRequest, opts ...grpc.CallOption) (*CancelRateLimitContinuationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelRateLimitContinuationResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CancelRateLimitContinuation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SettleRunningOperation(ctx context.Context, in *SettleRunningOperationRequest, opts ...grpc.CallOption) (*SettleRunningOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SettleRunningOperationResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SettleRunningOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) IssueWorktreeReceipt(ctx context.Context, in *IssueWorktreeReceiptRequest, opts ...grpc.CallOption) (*IssueWorktreeReceiptResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IssueWorktreeReceiptResponse)
+	err := c.cc.Invoke(ctx, ConversationService_IssueWorktreeReceipt_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DiscardOwnedWorktree(ctx context.Context, in *DiscardOwnedWorktreeRequest, opts ...grpc.CallOption) (*DiscardOwnedWorktreeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiscardOwnedWorktreeResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DiscardOwnedWorktree_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) KeepOwnedWorktree(ctx context.Context, in *KeepOwnedWorktreeRequest, opts ...grpc.CallOption) (*KeepOwnedWorktreeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(KeepOwnedWorktreeResponse)
+	err := c.cc.Invoke(ctx, ConversationService_KeepOwnedWorktree_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ClaimLocalWorktreeCleanups(ctx context.Context, in *ClaimLocalWorktreeCleanupsRequest, opts ...grpc.CallOption) (*ClaimLocalWorktreeCleanupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimLocalWorktreeCleanupsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ClaimLocalWorktreeCleanups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ReportOwnedWorktreeCleanup(ctx context.Context, in *ReportOwnedWorktreeCleanupRequest, opts ...grpc.CallOption) (*ReportOwnedWorktreeCleanupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportOwnedWorktreeCleanupResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ReportOwnedWorktreeCleanup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RestoreOwnedWorktree(ctx context.Context, in *RestoreOwnedWorktreeRequest, opts ...grpc.CallOption) (*RestoreOwnedWorktreeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreOwnedWorktreeResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RestoreOwnedWorktree_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1061,6 +1405,86 @@ type ConversationServiceServer interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error)
+	// Counts visible live topics in caller scope with optional agent, container
+	// and created-at date filters (baseline topic.countTopics / TopicModel.count).
+	CountTopics(context.Context, *CountTopicsRequest) (*CountTopicsResponse, error)
+	// Reports whether the caller has no visible live topics (baseline
+	// topic.hasTopics returns count === 0).
+	HasTopics(context.Context, *HasTopicsRequest) (*HasTopicsResponse, error)
+	// Reports whether any visible live topic among ids has files attached to one
+	// of its messages in caller scope (baseline topic.hasTopicFiles).
+	HasTopicFiles(context.Context, *HasTopicFilesRequest) (*HasTopicFilesResponse, error)
+	// Maximum completed agent-operation duration in seconds over the caller's
+	// visible operations created since one year ago (baseline
+	// topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+	GetMaxTaskDuration(context.Context, *GetMaxTaskDurationRequest) (*GetMaxTaskDurationResponse, error)
+	// Ranks visible topics by message count, highest first (baseline
+	// topic.rankTopics / TopicModel.rank). Only topics with at least one message
+	// are returned; limit defaults to 10 and is capped at 50 by the handler.
+	RankTopics(context.Context, *RankTopicsRequest) (*RankTopicsResponse, error)
+	// Returns recent topics for the home view with their agent or group summary
+	// (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+	// 12 and is capped at 50 by the handler.
+	RecentTopics(context.Context, *RecentTopicsRequest) (*RecentTopicsResponse, error)
+	// Searches visible topics by title and message content with BM25 (baseline
+	// topic.searchTopics / TopicModel.queryByKeyword).
+	SearchTopics(context.Context, *SearchTopicsRequest) (*SearchTopicsResponse, error)
+	// Returns one viewable topic and a page of its transcript (baseline
+	// topic.getTopicTranscript). Workspace scope falls back to the caller's
+	// personal scope when the id is not in the workspace.
+	GetTopicTranscript(context.Context, *GetTopicTranscriptRequest) (*GetTopicTranscriptResponse, error)
+	// Returns the markdown topic context used by topic references (baseline
+	// topic.getTopicContext / TopicReferenceService.getTopicContext).
+	GetTopicContext(context.Context, *GetTopicContextRequest) (*GetTopicContextResponse, error)
+	// Reads a topic transcript under a verified hetero-operation token: the
+	// operation's own conversation and topic ids named in its user messages are
+	// reachable, everything else is refused (baseline
+	// topic.getTopicTranscriptOperation).
+	GetTopicTranscriptOperation(context.Context, *GetTopicTranscriptOperationRequest) (*GetTopicTranscriptOperationResponse, error)
+	// Copies a visible topic and its messages into a new topic (baseline
+	// topic.cloneTopic / TopicRepository.duplicate).
+	CloneTopic(context.Context, *CloneTopicRequest) (*CloneTopicResponse, error)
+	// Copies the conversation prefix ending at one message of a visible topic
+	// into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+	ForkTopic(context.Context, *ForkTopicRequest) (*ForkTopicResponse, error)
+	// Copies the ancestor chain ending at one user message into a new topic with
+	// edited content (baseline topic.branchTopicAtMessage /
+	// TopicRepository.branchAtMessage).
+	BranchTopicAtMessage(context.Context, *BranchTopicAtMessageRequest) (*BranchTopicAtMessageResponse, error)
+	// Imports a topic transcript from JSON into a new topic
+	// (baseline topic.importTopic / TopicImporterRepo.importTopic).
+	ImportTopic(context.Context, *ImportTopicRequest) (*ImportTopicResponse, error)
+	// Switches a visible topic's pinned model and effort metadata atomically
+	// (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+	UpdateTopicModel(context.Context, *UpdateTopicModelRequest) (*UpdateTopicModelResponse, error)
+	// Moves visible topics, their messages and threads to another agent in
+	// caller scope (baseline topic.batchMoveTopics /
+	// TopicRepository.batchMoveToAgent).
+	BatchMoveTopics(context.Context, *BatchMoveTopicsRequest) (*BatchMoveTopicsResponse, error)
+	// Cancels an unclaimed rate-limit continuation (baseline
+	// topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+	CancelRateLimitContinuation(context.Context, *CancelRateLimitContinuationRequest) (*CancelRateLimitContinuationResponse, error)
+	// Settles a topic's running-operation marker (baseline
+	// topic.settleRunningOperation / TopicModel.settleRunningOperation).
+	SettleRunningOperation(context.Context, *SettleRunningOperationRequest) (*SettleRunningOperationResponse, error)
+	// Issues an owned-worktree creation receipt when the server has a signing
+	// secret (baseline topic.issueWorktreeReceipt).
+	IssueWorktreeReceipt(context.Context, *IssueWorktreeReceiptRequest) (*IssueWorktreeReceiptResponse, error)
+	// Claims and starts a discard of a kept owned worktree (baseline
+	// topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+	DiscardOwnedWorktree(context.Context, *DiscardOwnedWorktreeRequest) (*DiscardOwnedWorktreeResponse, error)
+	// Marks an owned worktree as kept so it is never cleaned automatically
+	// (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+	KeepOwnedWorktree(context.Context, *KeepOwnedWorktreeRequest) (*KeepOwnedWorktreeResponse, error)
+	// Claims owned-worktree cleanups that wait on a desktop device (baseline
+	// topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+	ClaimLocalWorktreeCleanups(context.Context, *ClaimLocalWorktreeCleanupsRequest) (*ClaimLocalWorktreeCleanupsResponse, error)
+	// Records a device's owned-worktree cleanup result (baseline
+	// topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+	ReportOwnedWorktreeCleanup(context.Context, *ReportOwnedWorktreeCleanupRequest) (*ReportOwnedWorktreeCleanupResponse, error)
+	// Restores a retired topic's owned worktree state before its next turn
+	// (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+	RestoreOwnedWorktree(context.Context, *RestoreOwnedWorktreeRequest) (*RestoreOwnedWorktreeResponse, error)
 	// Returns one visible live message by id (baseline
 	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
 	// NotFound.
@@ -1280,6 +1704,78 @@ func (UnimplementedConversationServiceServer) ListTrashedTopics(context.Context,
 }
 func (UnimplementedConversationServiceServer) PurgeTopics(context.Context, *PurgeTopicsRequest) (*PurgeTopicsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) CountTopics(context.Context, *CountTopicsRequest) (*CountTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) HasTopics(context.Context, *HasTopicsRequest) (*HasTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HasTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) HasTopicFiles(context.Context, *HasTopicFilesRequest) (*HasTopicFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HasTopicFiles not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMaxTaskDuration(context.Context, *GetMaxTaskDurationRequest) (*GetMaxTaskDurationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMaxTaskDuration not implemented")
+}
+func (UnimplementedConversationServiceServer) RankTopics(context.Context, *RankTopicsRequest) (*RankTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RankTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) RecentTopics(context.Context, *RecentTopicsRequest) (*RecentTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecentTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) SearchTopics(context.Context, *SearchTopicsRequest) (*SearchTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicTranscript(context.Context, *GetTopicTranscriptRequest) (*GetTopicTranscriptResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicTranscript not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicContext(context.Context, *GetTopicContextRequest) (*GetTopicContextResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicContext not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicTranscriptOperation(context.Context, *GetTopicTranscriptOperationRequest) (*GetTopicTranscriptOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicTranscriptOperation not implemented")
+}
+func (UnimplementedConversationServiceServer) CloneTopic(context.Context, *CloneTopicRequest) (*CloneTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloneTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) ForkTopic(context.Context, *ForkTopicRequest) (*ForkTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ForkTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) BranchTopicAtMessage(context.Context, *BranchTopicAtMessageRequest) (*BranchTopicAtMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BranchTopicAtMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) ImportTopic(context.Context, *ImportTopicRequest) (*ImportTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTopicModel(context.Context, *UpdateTopicModelRequest) (*UpdateTopicModelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTopicModel not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchMoveTopics(context.Context, *BatchMoveTopicsRequest) (*BatchMoveTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchMoveTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) CancelRateLimitContinuation(context.Context, *CancelRateLimitContinuationRequest) (*CancelRateLimitContinuationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelRateLimitContinuation not implemented")
+}
+func (UnimplementedConversationServiceServer) SettleRunningOperation(context.Context, *SettleRunningOperationRequest) (*SettleRunningOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SettleRunningOperation not implemented")
+}
+func (UnimplementedConversationServiceServer) IssueWorktreeReceipt(context.Context, *IssueWorktreeReceiptRequest) (*IssueWorktreeReceiptResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IssueWorktreeReceipt not implemented")
+}
+func (UnimplementedConversationServiceServer) DiscardOwnedWorktree(context.Context, *DiscardOwnedWorktreeRequest) (*DiscardOwnedWorktreeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiscardOwnedWorktree not implemented")
+}
+func (UnimplementedConversationServiceServer) KeepOwnedWorktree(context.Context, *KeepOwnedWorktreeRequest) (*KeepOwnedWorktreeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method KeepOwnedWorktree not implemented")
+}
+func (UnimplementedConversationServiceServer) ClaimLocalWorktreeCleanups(context.Context, *ClaimLocalWorktreeCleanupsRequest) (*ClaimLocalWorktreeCleanupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimLocalWorktreeCleanups not implemented")
+}
+func (UnimplementedConversationServiceServer) ReportOwnedWorktreeCleanup(context.Context, *ReportOwnedWorktreeCleanupRequest) (*ReportOwnedWorktreeCleanupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportOwnedWorktreeCleanup not implemented")
+}
+func (UnimplementedConversationServiceServer) RestoreOwnedWorktree(context.Context, *RestoreOwnedWorktreeRequest) (*RestoreOwnedWorktreeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreOwnedWorktree not implemented")
 }
 func (UnimplementedConversationServiceServer) GetMessageDetail(context.Context, *GetMessageDetailRequest) (*GetMessageDetailResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMessageDetail not implemented")
@@ -1808,6 +2304,438 @@ func _ConversationService_PurgeTopics_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConversationServiceServer).PurgeTopics(ctx, req.(*PurgeTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CountTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CountTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CountTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CountTopics(ctx, req.(*CountTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_HasTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).HasTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_HasTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).HasTopics(ctx, req.(*HasTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_HasTopicFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasTopicFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).HasTopicFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_HasTopicFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).HasTopicFiles(ctx, req.(*HasTopicFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMaxTaskDuration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMaxTaskDurationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMaxTaskDuration(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMaxTaskDuration_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMaxTaskDuration(ctx, req.(*GetMaxTaskDurationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RankTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RankTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RankTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RankTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RankTopics(ctx, req.(*RankTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RecentTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecentTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RecentTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RecentTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RecentTopics(ctx, req.(*RecentTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SearchTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SearchTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SearchTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SearchTopics(ctx, req.(*SearchTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicTranscript_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicTranscriptRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicTranscript(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicTranscript_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicTranscript(ctx, req.(*GetTopicTranscriptRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicContext_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicContextRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicContext(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicContext_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicContext(ctx, req.(*GetTopicContextRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicTranscriptOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicTranscriptOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicTranscriptOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicTranscriptOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicTranscriptOperation(ctx, req.(*GetTopicTranscriptOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CloneTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloneTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CloneTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CloneTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CloneTopic(ctx, req.(*CloneTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ForkTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForkTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ForkTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ForkTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ForkTopic(ctx, req.(*ForkTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BranchTopicAtMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BranchTopicAtMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BranchTopicAtMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BranchTopicAtMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BranchTopicAtMessage(ctx, req.(*BranchTopicAtMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ImportTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ImportTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ImportTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ImportTopic(ctx, req.(*ImportTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTopicModel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTopicModelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTopicModel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTopicModel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTopicModel(ctx, req.(*UpdateTopicModelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchMoveTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchMoveTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchMoveTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchMoveTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchMoveTopics(ctx, req.(*BatchMoveTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CancelRateLimitContinuation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelRateLimitContinuationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CancelRateLimitContinuation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CancelRateLimitContinuation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CancelRateLimitContinuation(ctx, req.(*CancelRateLimitContinuationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SettleRunningOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SettleRunningOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SettleRunningOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SettleRunningOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SettleRunningOperation(ctx, req.(*SettleRunningOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_IssueWorktreeReceipt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IssueWorktreeReceiptRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).IssueWorktreeReceipt(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_IssueWorktreeReceipt_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).IssueWorktreeReceipt(ctx, req.(*IssueWorktreeReceiptRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DiscardOwnedWorktree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiscardOwnedWorktreeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DiscardOwnedWorktree(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DiscardOwnedWorktree_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DiscardOwnedWorktree(ctx, req.(*DiscardOwnedWorktreeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_KeepOwnedWorktree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(KeepOwnedWorktreeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).KeepOwnedWorktree(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_KeepOwnedWorktree_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).KeepOwnedWorktree(ctx, req.(*KeepOwnedWorktreeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ClaimLocalWorktreeCleanups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimLocalWorktreeCleanupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ClaimLocalWorktreeCleanups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ClaimLocalWorktreeCleanups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ClaimLocalWorktreeCleanups(ctx, req.(*ClaimLocalWorktreeCleanupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ReportOwnedWorktreeCleanup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportOwnedWorktreeCleanupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ReportOwnedWorktreeCleanup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ReportOwnedWorktreeCleanup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ReportOwnedWorktreeCleanup(ctx, req.(*ReportOwnedWorktreeCleanupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RestoreOwnedWorktree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreOwnedWorktreeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RestoreOwnedWorktree(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RestoreOwnedWorktree_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RestoreOwnedWorktree(ctx, req.(*RestoreOwnedWorktreeRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2694,6 +3622,102 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeTopics",
 			Handler:    _ConversationService_PurgeTopics_Handler,
+		},
+		{
+			MethodName: "CountTopics",
+			Handler:    _ConversationService_CountTopics_Handler,
+		},
+		{
+			MethodName: "HasTopics",
+			Handler:    _ConversationService_HasTopics_Handler,
+		},
+		{
+			MethodName: "HasTopicFiles",
+			Handler:    _ConversationService_HasTopicFiles_Handler,
+		},
+		{
+			MethodName: "GetMaxTaskDuration",
+			Handler:    _ConversationService_GetMaxTaskDuration_Handler,
+		},
+		{
+			MethodName: "RankTopics",
+			Handler:    _ConversationService_RankTopics_Handler,
+		},
+		{
+			MethodName: "RecentTopics",
+			Handler:    _ConversationService_RecentTopics_Handler,
+		},
+		{
+			MethodName: "SearchTopics",
+			Handler:    _ConversationService_SearchTopics_Handler,
+		},
+		{
+			MethodName: "GetTopicTranscript",
+			Handler:    _ConversationService_GetTopicTranscript_Handler,
+		},
+		{
+			MethodName: "GetTopicContext",
+			Handler:    _ConversationService_GetTopicContext_Handler,
+		},
+		{
+			MethodName: "GetTopicTranscriptOperation",
+			Handler:    _ConversationService_GetTopicTranscriptOperation_Handler,
+		},
+		{
+			MethodName: "CloneTopic",
+			Handler:    _ConversationService_CloneTopic_Handler,
+		},
+		{
+			MethodName: "ForkTopic",
+			Handler:    _ConversationService_ForkTopic_Handler,
+		},
+		{
+			MethodName: "BranchTopicAtMessage",
+			Handler:    _ConversationService_BranchTopicAtMessage_Handler,
+		},
+		{
+			MethodName: "ImportTopic",
+			Handler:    _ConversationService_ImportTopic_Handler,
+		},
+		{
+			MethodName: "UpdateTopicModel",
+			Handler:    _ConversationService_UpdateTopicModel_Handler,
+		},
+		{
+			MethodName: "BatchMoveTopics",
+			Handler:    _ConversationService_BatchMoveTopics_Handler,
+		},
+		{
+			MethodName: "CancelRateLimitContinuation",
+			Handler:    _ConversationService_CancelRateLimitContinuation_Handler,
+		},
+		{
+			MethodName: "SettleRunningOperation",
+			Handler:    _ConversationService_SettleRunningOperation_Handler,
+		},
+		{
+			MethodName: "IssueWorktreeReceipt",
+			Handler:    _ConversationService_IssueWorktreeReceipt_Handler,
+		},
+		{
+			MethodName: "DiscardOwnedWorktree",
+			Handler:    _ConversationService_DiscardOwnedWorktree_Handler,
+		},
+		{
+			MethodName: "KeepOwnedWorktree",
+			Handler:    _ConversationService_KeepOwnedWorktree_Handler,
+		},
+		{
+			MethodName: "ClaimLocalWorktreeCleanups",
+			Handler:    _ConversationService_ClaimLocalWorktreeCleanups_Handler,
+		},
+		{
+			MethodName: "ReportOwnedWorktreeCleanup",
+			Handler:    _ConversationService_ReportOwnedWorktreeCleanup_Handler,
+		},
+		{
+			MethodName: "RestoreOwnedWorktree",
+			Handler:    _ConversationService_RestoreOwnedWorktree_Handler,
 		},
 		{
 			MethodName: "GetMessageDetail",

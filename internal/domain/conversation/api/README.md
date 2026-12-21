@@ -707,3 +707,76 @@ InvalidArgument；nil DB/未知错误 → 固定 Internal `"internal error"`；�
   ContactUserProfile/ContactAgentProfile 扩展视图、无 agent share link 解析、无 emoji pack/
   custom emoji 创建编辑、图片上传/对象存储/头像处理、`listPeople`/`search`/`relationTo`/
   card 分享 RPC。
+
+## 15. Topic 剩余 RPC 与 Operation Transcript 读取（LOBE-798）
+
+### 15.1 文件
+
+- `topic_extra_handler.go`：`CountTopics`/`HasTopics`/`HasTopicFiles`/
+  `GetMaxTaskDuration`/`RankTopics`/`RecentTopics`/`SearchTopics`/
+  `GetTopicTranscript`/`GetTopicContext`/`GetTopicTranscriptOperation`，通过
+  `app.TopicReadService` + scoped `store.TopicStore`。
+- `topic_derivation_handler.go`：`CloneTopic`/`ForkTopic`/`BranchTopicAtMessage`/
+  `ImportTopic`/`UpdateTopicModel`/`BatchMoveTopics`/`CancelRateLimitContinuation`/
+  `SettleRunningOperation`（scoped `TopicStore` 直连，与既有 Topic RPC 一致）。
+- `topic_worktree_handler.go`：`IssueWorktreeReceipt`/`DiscardOwnedWorktree`/
+  `KeepOwnedWorktree`/`ClaimLocalWorktreeCleanups`/`ReportOwnedWorktreeCleanup`/
+  `RestoreOwnedWorktree`，通过 `app.TopicWorktreeService`。
+- `topic_extra_mapping.go`：Rank/Recent/Transcript/OwnedWorktree/Receipt/Restore 映射；
+  `topic_handler_auth_test.go` 的 `validTopicRPCCalls` 扩展 24 个新 RPC 的未认证/
+  匿名/nil DB 矩阵（`GetTopicTranscriptOperation` 单独校验 token 合约）。
+
+### 15.2 RPC、校验与错误语义
+
+| RPC | 请求/行为 | 主要错误 |
+| --- | --- | --- |
+| `CountTopics` | 可选 `agent_id/container_id/start_date/end_date/range`；`range` 仅允许空或 2 项；返回 `count` | 非法 range/非法输入→InvalidArgument；nil DB/未知→Internal |
+| `HasTopics` | 返回 `no_topics = count==0` 与 `count`（保留基线 `hasTopics` 语义） | 同上 |
+| `HasTopicFiles` | `ids` 必填至少 1 项；返回 `has_files` | 空 ids→InvalidArgument |
+| `GetMaxTaskDuration` | 返回一年内 caller scope 最长 completed operation 秒数 | 同上 |
+| `RankTopics` | `limit` 省略=10，允许 1..50；返回 `TopicRankItem{id,title,agent_id,count}` | 越界→InvalidArgument |
+| `RecentTopics` | `limit` 省略=12，允许 1..50；返回 agent/group 摘要与活动时间 | 越界→InvalidArgument；映射失败→Internal |
+| `SearchTopics` | `keywords` + 可选 `agent_id/group_id/session_id/only_mine`；用 `ResolveConversationContext`；legacy session 同时搜索 agent scope 与 container scope 并按 id 去重（只补 `agent_id IS NULL` 行）；boolean-only 查询拒绝 | agent/session 缺失→NotFound；group/multi-agent session→InvalidArgument；空 sanitized→InvalidArgument |
+| `GetTopicTranscript` | `topic_id` + 可选 `include_messages`(默认 true)/`limit`(默认 50，1..500)/`offset`(>=0)；返回 topic、items、total（无消息时 total 空） | 空 topicId/非法分页→InvalidArgument；不可见→NotFound |
+| `GetTopicContext` | 返回 `{content, success}`；空 topicId 与不可见 topic 按基线返回内容字符串（非错误）；summary 优先，否则最近 30 条非空消息 | 仅 DB/映射错误 |
+| `GetTopicTranscriptOperation` | 需 `PrincipalInternal` + `HeteroOperationID` + `hetero:ingest`；operation 必须 running 且 user/workspace 匹配；仅操作所属会话或 user 主消息提及的 topic 可达 | 缺 actor/token→Unauthenticated；缺 capability/未达→PermissionDenied；op 缺失→NotFound；非 owner→PermissionDenied；inactive→FailedPrecondition |
+| `CloneTopic`/`ForkTopic` | `id` + 可选 `new_title`；fork 需 `message_id` | topic/消息缺失/越权→NotFound；空 id/messageId→InvalidArgument |
+| `BranchTopicAtMessage` | `topic_id/message_id/content` + 可选 `editor_data/title`；仅 user 边界 | 非 user/缺失→NotFound；空必填→InvalidArgument |
+| `ImportTopic` | `agent_id/data/group_id?`；JSON 数组或 ExportedTopic；无有效非 system 消息拒绝 | agent/group 越权→NotFound；非法 JSON/无有效消息→InvalidArgument |
+| `UpdateTopicModel` | `id/model/provider` + 可选 `metadata{heteroEffort,heteroSpeed,reasoningConfig}`；类型错误/缺字段→InvalidArgument | 不可见/缺失→NotFound |
+| `BatchMoveTopics` | `target_agent_id/topic_ids`；目标 agent 必须在 caller scope | 越权/缺失目标→NotFound；空 target→InvalidArgument；`moved_goal_ids` 恒空（goal handoff 延后） |
+| `CancelRateLimitContinuation` | `id`；cancelled 返回 metadata，unchanged 返回 `cancelled=false`，busy→FailedPrecondition | busy 文案与基线一致 |
+| `SettleRunningOperation` | `id/operation_id/status?`；返回 `outcome`（missing/settled/corrected/conflict/in_flight/not_owner）与 assistant/thread/orchestration/hooks | 非法 status→InvalidArgument；缺字段→InvalidArgument |
+| `IssueWorktreeReceipt` | 返回 HMAC receipt；无 `KEY_VAULTS_SECRET` 时 receipt 为空 | nil DB→Internal |
+| `DiscardOwnedWorktree`/`KeepOwnedWorktree` | `topic_id/path`（discard 含 `local`）；返回 entry 或空 | 空必填→InvalidArgument；nil DB→Internal |
+| `ClaimLocalWorktreeCleanups` | 可选 `device_id`；返回 `LocalWorktreeCleanup[]`（attested token） | nil DB/映射→Internal |
+| `ReportOwnedWorktreeCleanup` | `topic_id/path/trigger/result`；trigger 限 archived/discarded/trashed，outcome 限 dirty/error/locked/refused/removed/unreachable | 非法枚举/缺 result→InvalidArgument |
+| `RestoreOwnedWorktree` | `topic_id/path/local/result?`；result.outcome 限 branchMissing/error/refused/restored；返回完整 restore outcome（含 busy/needsLocal/unreachable） | 非法 result→InvalidArgument；未知 topic/path 返回 `refused` 响应 |
+
+错误映射（`api/errors.go`）：`app.ErrTopicNotFound`/`store.ErrTopicNotFound` → NotFound；
+`app.ErrOperationNotFound` → NotFound；`app.ErrOperationInactive` →
+FailedPrecondition；`app.ErrOperationNotOwner`/`ErrOperationForbidden` →
+PermissionDenied；`store.ErrConversationContextNotFound`/`ErrTopicMessageNotFound` →
+NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → InvalidArgument；
+既有 conflict/reference/invalid/nil DB 映射保持不变；所有消息不转发 SQL/绑定值/cause。
+
+### 15.3 真实 PG 测试与缺口
+
+- `topic_extra_handler_pg_test.go`（h2c httptest + 真实 PG，`lobe_native_conversation_api_*`）：
+  - `TestTopicExtraHandlersQueryRoundTripAndScope`：Count/HasTopics/HasTopicFiles/
+    GetMaxTaskDuration/Rank/Recent/Search/Transcript/Context 端到端；bob 跨用户隔离、
+    非法 range/limit/keywords/裁切、NotFound/InvalidArgument 映射。
+  - `TestTopicExtraHandlersCloneForkBranchImportAndMaintenance`：clone/fork/branch/import
+    往返与缺失边界；UpdateTopicModel；BatchMoveTopics + 旧 `GetTopicDetail` 回归；
+    CancelRateLimitContinuation cancelled/unchanged/FailedPrecondition；
+    SettleRunningOperation not_owner/settled/missing。
+  - `TestTopicExtraHandlersWorktreeAndOperationTranscript`：receipt（`t.Setenv` secret）/
+    discard local attested/keep/claim/report/restore/unknown refused/跨用户无泄漏；
+    operation token：own 与 named 成功、unnamed PermissionDenied、browser actor
+    Unauthenticated、缺 operationId Unauthenticated、缺 capability PermissionDenied。
+  - `TestTopicHandlerUnauthenticatedAndAnonymous` / `TestTopicHandlerNilDBReturnsGenericInternal`
+    已覆盖新增 RPC（`IssueWorktreeReceipt` 在 nil DB 下保持通用 Internal；`GetTopicTranscriptOperation`
+    单独在 operation 测试覆盖）。
+- 缺口：未挂载 edge/`cmd/lobe-core`；`GetTopicTranscriptOperation` 的 internal token
+  认证链由 edge middleware 装配；workspace RBAC/agent 可见性/restricted KB 守卫未加；
+  worktree 设备 gateway 执行未接入（同 store §14.3）；`topic_analyses` 无 ConnectRPC。

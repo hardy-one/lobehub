@@ -120,6 +120,123 @@ func validTopicRPCCalls(t *testing.T, ctx context.Context, client conversationv1
 			_, err := client.PurgeTopics(ctx, connect.NewRequest(&conversationv1.PurgeTopicsRequest{Ids: []string{"tpc_x"}}))
 			return err
 		},
+		"CountTopics": func() error {
+			_, err := client.CountTopics(ctx, connect.NewRequest(&conversationv1.CountTopicsRequest{}))
+			return err
+		},
+		"HasTopics": func() error {
+			_, err := client.HasTopics(ctx, connect.NewRequest(&conversationv1.HasTopicsRequest{}))
+			return err
+		},
+		"HasTopicFiles": func() error {
+			_, err := client.HasTopicFiles(ctx, connect.NewRequest(&conversationv1.HasTopicFilesRequest{
+				Ids: []string{"tpc_x"},
+			}))
+			return err
+		},
+		"GetMaxTaskDuration": func() error {
+			_, err := client.GetMaxTaskDuration(ctx, connect.NewRequest(&conversationv1.GetMaxTaskDurationRequest{}))
+			return err
+		},
+		"RankTopics": func() error {
+			_, err := client.RankTopics(ctx, connect.NewRequest(&conversationv1.RankTopicsRequest{}))
+			return err
+		},
+		"RecentTopics": func() error {
+			_, err := client.RecentTopics(ctx, connect.NewRequest(&conversationv1.RecentTopicsRequest{}))
+			return err
+		},
+		"SearchTopics": func() error {
+			_, err := client.SearchTopics(ctx, connect.NewRequest(&conversationv1.SearchTopicsRequest{Keywords: "x"}))
+			return err
+		},
+		"GetTopicTranscript": func() error {
+			_, err := client.GetTopicTranscript(ctx, connect.NewRequest(&conversationv1.GetTopicTranscriptRequest{TopicId: "tpc_x"}))
+			return err
+		},
+		"GetTopicContext": func() error {
+			_, err := client.GetTopicContext(ctx, connect.NewRequest(&conversationv1.GetTopicContextRequest{TopicId: "tpc_x"}))
+			return err
+		},
+		"CloneTopic": func() error {
+			_, err := client.CloneTopic(ctx, connect.NewRequest(&conversationv1.CloneTopicRequest{Id: "tpc_x"}))
+			return err
+		},
+		"ForkTopic": func() error {
+			_, err := client.ForkTopic(ctx, connect.NewRequest(&conversationv1.ForkTopicRequest{
+				Id: "tpc_x", MessageId: "msg_x",
+			}))
+			return err
+		},
+		"BranchTopicAtMessage": func() error {
+			_, err := client.BranchTopicAtMessage(ctx, connect.NewRequest(&conversationv1.BranchTopicAtMessageRequest{
+				TopicId: "tpc_x", MessageId: "msg_x", Content: "edited",
+			}))
+			return err
+		},
+		"ImportTopic": func() error {
+			_, err := client.ImportTopic(ctx, connect.NewRequest(&conversationv1.ImportTopicRequest{
+				AgentId: "agt_x", Data: `[{"role":"user","content":"x"}]`,
+			}))
+			return err
+		},
+		"UpdateTopicModel": func() error {
+			_, err := client.UpdateTopicModel(ctx, connect.NewRequest(&conversationv1.UpdateTopicModelRequest{
+				Id: "tpc_x", Model: "m", Provider: "p",
+			}))
+			return err
+		},
+		"BatchMoveTopics": func() error {
+			_, err := client.BatchMoveTopics(ctx, connect.NewRequest(&conversationv1.BatchMoveTopicsRequest{
+				TargetAgentId: "agt_x", TopicIds: []string{"tpc_x"},
+			}))
+			return err
+		},
+		"CancelRateLimitContinuation": func() error {
+			_, err := client.CancelRateLimitContinuation(ctx, connect.NewRequest(
+				&conversationv1.CancelRateLimitContinuationRequest{Id: "tpc_x"},
+			))
+			return err
+		},
+		"SettleRunningOperation": func() error {
+			_, err := client.SettleRunningOperation(ctx, connect.NewRequest(
+				&conversationv1.SettleRunningOperationRequest{Id: "tpc_x", OperationId: "op_x"},
+			))
+			return err
+		},
+		"IssueWorktreeReceipt": func() error {
+			_, err := client.IssueWorktreeReceipt(ctx, connect.NewRequest(&conversationv1.IssueWorktreeReceiptRequest{}))
+			return err
+		},
+		"DiscardOwnedWorktree": func() error {
+			_, err := client.DiscardOwnedWorktree(ctx, connect.NewRequest(&conversationv1.DiscardOwnedWorktreeRequest{
+				TopicId: "tpc_x", Path: "/work/x",
+			}))
+			return err
+		},
+		"KeepOwnedWorktree": func() error {
+			_, err := client.KeepOwnedWorktree(ctx, connect.NewRequest(&conversationv1.KeepOwnedWorktreeRequest{
+				TopicId: "tpc_x", Path: "/work/x",
+			}))
+			return err
+		},
+		"ClaimLocalWorktreeCleanups": func() error {
+			_, err := client.ClaimLocalWorktreeCleanups(ctx, connect.NewRequest(&conversationv1.ClaimLocalWorktreeCleanupsRequest{}))
+			return err
+		},
+		"ReportOwnedWorktreeCleanup": func() error {
+			_, err := client.ReportOwnedWorktreeCleanup(ctx, connect.NewRequest(&conversationv1.ReportOwnedWorktreeCleanupRequest{
+				TopicId: "tpc_x", Path: "/work/x", Trigger: "archived",
+				Result: &conversationv1.OwnedWorktreeCleanupResult{Outcome: "removed"},
+			}))
+			return err
+		},
+		"RestoreOwnedWorktree": func() error {
+			_, err := client.RestoreOwnedWorktree(ctx, connect.NewRequest(&conversationv1.RestoreOwnedWorktreeRequest{
+				TopicId: "tpc_x", Path: "/work/x",
+			}))
+			return err
+		},
 	}
 }
 

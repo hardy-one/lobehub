@@ -71,6 +71,18 @@ var (
 	// ErrReferenceViolation matches foreign-key violations and referenced
 	// rows missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("conversation/store: missing reference")
+	// ErrConversationContextNotFound marks an agent/session lookup that does
+	// not resolve inside the caller's scope.
+	ErrConversationContextNotFound = errors.New("conversation/store: conversation context not found")
+	// ErrConversationContextInvalid marks a group or multi-agent session used
+	// where a single agent context is required.
+	ErrConversationContextInvalid = errors.New("conversation/store: conversation context is not a single agent")
+	// ErrTopicMessageNotFound marks a fork or branch boundary message that is
+	// missing from the source topic.
+	ErrTopicMessageNotFound = errors.New("conversation/store: topic message not found")
+	// ErrImportNoValidMessages marks an import payload with no importable
+	// non-system messages or an unrecognized JSON shape.
+	ErrImportNoValidMessages = errors.New("conversation/store: import has no valid messages")
 	// ErrDatabase matches unclassified database errors.
 	ErrDatabase = errors.New("conversation/store: database error")
 )
@@ -275,6 +287,42 @@ func trashPurgeBlockedStoreError(op, detail string) error {
 		Op:        op,
 		Kind:      ErrorKindInvalidInput,
 		Sentinels: []error{ErrInvalidInput, ErrTrashPurgeBlocked},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func conversationContextNotFoundError(op string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation, ErrConversationContextNotFound},
+		cause:     fmt.Errorf("conversation context not found"),
+	}
+}
+
+func conversationContextInvalidError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput, ErrConversationContextInvalid},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func topicMessageNotFoundError(op string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput, ErrTopicMessageNotFound},
+		cause:     fmt.Errorf("topic message not found"),
+	}
+}
+
+func importNoValidMessagesError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput, ErrImportNoValidMessages},
 		cause:     fmt.Errorf("%s", detail),
 	}
 }

@@ -320,3 +320,47 @@ make gen-check
   创建编辑/图片上传/对象存储/头像处理、workspace RBAC、edge/`cmd/lobe-core` 装配与统一
   跨域 TrashService。详情见 `store/README.md` §13、`api/README.md` §14 与
   `LOBE-792-delivery-report.md`。
+
+## Topic 剩余 RPC 与 TopicAnalysis 交付（L3 conversation Topic M，LOBE-798）
+
+- 基线 `b1258adbb883ad7c4c02cef0f00a926326dab012`（`refactor/native-backend`）；
+  `conversation.proto` 的 `ConversationService` 新增 24 个 Topic 域 RPC（Go/Rust/TS
+  生成物随提交，`make gen-check` 零差异）：`CountTopics`、`HasTopics`、`HasTopicFiles`、
+  `GetMaxTaskDuration`、`RankTopics`、`RecentTopics`、`SearchTopics`、
+  `GetTopicTranscript`、`GetTopicContext`、`GetTopicTranscriptOperation`；
+  `CloneTopic`、`ForkTopic`、`BranchTopicAtMessage`、`ImportTopic`；
+  `UpdateTopicModel`、`BatchMoveTopics`、`CancelRateLimitContinuation`、
+  `SettleRunningOperation`；`IssueWorktreeReceipt`、`DiscardOwnedWorktree`、
+  `KeepOwnedWorktree`、`ClaimLocalWorktreeCleanups`、`ReportOwnedWorktreeCleanup`、
+  `RestoreOwnedWorktree`。既有 65 个 `ConversationService` RPC、`TrashService` 6 RPC 与
+  Channel/Meeting/Contact 服务行为不变。
+- 新增 store：`topic_queries_extra.go`（Count/HasTopicFiles/MaxTaskDuration/Rank/
+  Recent/QueryByKeyword/FindViewableTopic/QueryTopicTranscript/ResolveConversationContext/
+  FindAgentOperation/IsNamedInConversation）、`topic_derivations.go`（Duplicate/
+  BranchAtMessage/ImportTopic）、`topic_maintenance_extra.go`（UpdateModelPin/
+  BatchMoveToAgent/CancelRateLimitContinuation/SettleRunningOperation）、
+  `topic_worktree_store.go`（owned-worktree 行锁状态与路径查询）与
+  `topic_analysis_store.go`（`public.topic_analyses` 持久化与查询）。
+- 新增 app：`app/topic_read_{ports,service}.go`（transcript/context/operation 读取编排）、
+  `app/topic_worktree_{ports,service}.go`（owned-worktree 状态机、attested token 与
+  HMAC 回执）与 `app/topic_analysis_{ports,service}.go`（`topic_analyses` 域 API）；
+  新增 api：`api/topic_extra_{handler,mapping}.go`、`api/topic_derivation_handler.go`、
+  `api/topic_worktree_handler.go`；内核为 internal operation token 增加 `ActorContext`
+  的 `operationID` 载体（`WithHeteroOperationID`/`HeteroOperationID`）并由
+  `authn.HeteroOperationVerifier` 注入，`GetTopicTranscriptOperation` 据此校验
+  `PrincipalInternal` + `hetero:ingest`。
+- 真实 PG 覆盖：`store/topic_remaining_store_test.go`、
+  `store/topic_worktree_analysis_store_test.go`、
+  `api/topic_extra_handler_pg_test.go`、`api/topic_handler_auth_test.go` 新增 RPC
+  未认证/匿名/nil DB 矩阵；app/core 单元位于
+  `app/topic_{read,analysis,worktree}_service_test.go`、`core/owned_worktree_test.go`；
+  沿用 `lobe_native_conversation_{store,api}_*` 临时库，结束 DROP 查残留，不触碰
+  `lobechat_test_hl`，`-p 1`。
+- 明确延后：`importHeteroSessions`/`getHeteroSessionImportStatus`（依赖
+  hetero session import 运行时）；`BatchMoveTopics` 的 goal handoff；真实
+  AgentRuntime/Redis live marker 与 `agentMigration` 运行期回填；设备 gateway 实际执行
+  worktree cleanup/restore；workspace RBAC/member 角色守卫与 operation liveness 的
+  OIDC/RBAC 复验；`topic_analyses` 无基线 ConnectRPC，以域内 app 服务暴露。
+  基线映射与门禁见 [`LOBE-798-delivery-report.md`](./LOBE-798-delivery-report.md)，
+  store 细节见 [`store/README.md`](./store/README.md) §14，
+  API 细节见 [`api/README.md`](./api/README.md) §15。

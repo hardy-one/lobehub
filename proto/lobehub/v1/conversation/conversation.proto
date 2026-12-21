@@ -108,6 +108,110 @@ service ConversationService {
   // (baseline TopicModel.purge). Live rows are never touched.
   rpc PurgeTopics(PurgeTopicsRequest) returns (PurgeTopicsResponse);
 
+  // Counts visible live topics in caller scope with optional agent, container
+  // and created-at date filters (baseline topic.countTopics / TopicModel.count).
+  rpc CountTopics(CountTopicsRequest) returns (CountTopicsResponse);
+
+  // Reports whether the caller has no visible live topics (baseline
+  // topic.hasTopics returns count === 0).
+  rpc HasTopics(HasTopicsRequest) returns (HasTopicsResponse);
+
+  // Reports whether any visible live topic among ids has files attached to one
+  // of its messages in caller scope (baseline topic.hasTopicFiles).
+  rpc HasTopicFiles(HasTopicFilesRequest) returns (HasTopicFilesResponse);
+
+  // Maximum completed agent-operation duration in seconds over the caller's
+  // visible operations created since one year ago (baseline
+  // topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+  rpc GetMaxTaskDuration(GetMaxTaskDurationRequest) returns (GetMaxTaskDurationResponse);
+
+  // Ranks visible topics by message count, highest first (baseline
+  // topic.rankTopics / TopicModel.rank). Only topics with at least one message
+  // are returned; limit defaults to 10 and is capped at 50 by the handler.
+  rpc RankTopics(RankTopicsRequest) returns (RankTopicsResponse);
+
+  // Returns recent topics for the home view with their agent or group summary
+  // (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+  // 12 and is capped at 50 by the handler.
+  rpc RecentTopics(RecentTopicsRequest) returns (RecentTopicsResponse);
+
+  // Searches visible topics by title and message content with BM25 (baseline
+  // topic.searchTopics / TopicModel.queryByKeyword).
+  rpc SearchTopics(SearchTopicsRequest) returns (SearchTopicsResponse);
+
+  // Returns one viewable topic and a page of its transcript (baseline
+  // topic.getTopicTranscript). Workspace scope falls back to the caller's
+  // personal scope when the id is not in the workspace.
+  rpc GetTopicTranscript(GetTopicTranscriptRequest) returns (GetTopicTranscriptResponse);
+
+  // Returns the markdown topic context used by topic references (baseline
+  // topic.getTopicContext / TopicReferenceService.getTopicContext).
+  rpc GetTopicContext(GetTopicContextRequest) returns (GetTopicContextResponse);
+
+  // Reads a topic transcript under a verified hetero-operation token: the
+  // operation's own conversation and topic ids named in its user messages are
+  // reachable, everything else is refused (baseline
+  // topic.getTopicTranscriptOperation).
+  rpc GetTopicTranscriptOperation(GetTopicTranscriptOperationRequest) returns (GetTopicTranscriptOperationResponse);
+
+  // Copies a visible topic and its messages into a new topic (baseline
+  // topic.cloneTopic / TopicRepository.duplicate).
+  rpc CloneTopic(CloneTopicRequest) returns (CloneTopicResponse);
+
+  // Copies the conversation prefix ending at one message of a visible topic
+  // into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+  rpc ForkTopic(ForkTopicRequest) returns (ForkTopicResponse);
+
+  // Copies the ancestor chain ending at one user message into a new topic with
+  // edited content (baseline topic.branchTopicAtMessage /
+  // TopicRepository.branchAtMessage).
+  rpc BranchTopicAtMessage(BranchTopicAtMessageRequest) returns (BranchTopicAtMessageResponse);
+
+  // Imports a topic transcript from JSON into a new topic
+  // (baseline topic.importTopic / TopicImporterRepo.importTopic).
+  rpc ImportTopic(ImportTopicRequest) returns (ImportTopicResponse);
+
+  // Switches a visible topic's pinned model and effort metadata atomically
+  // (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+  rpc UpdateTopicModel(UpdateTopicModelRequest) returns (UpdateTopicModelResponse);
+
+  // Moves visible topics, their messages and threads to another agent in
+  // caller scope (baseline topic.batchMoveTopics /
+  // TopicRepository.batchMoveToAgent).
+  rpc BatchMoveTopics(BatchMoveTopicsRequest) returns (BatchMoveTopicsResponse);
+
+  // Cancels an unclaimed rate-limit continuation (baseline
+  // topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+  rpc CancelRateLimitContinuation(CancelRateLimitContinuationRequest) returns (CancelRateLimitContinuationResponse);
+
+  // Settles a topic's running-operation marker (baseline
+  // topic.settleRunningOperation / TopicModel.settleRunningOperation).
+  rpc SettleRunningOperation(SettleRunningOperationRequest) returns (SettleRunningOperationResponse);
+
+  // Issues an owned-worktree creation receipt when the server has a signing
+  // secret (baseline topic.issueWorktreeReceipt).
+  rpc IssueWorktreeReceipt(IssueWorktreeReceiptRequest) returns (IssueWorktreeReceiptResponse);
+
+  // Claims and starts a discard of a kept owned worktree (baseline
+  // topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+  rpc DiscardOwnedWorktree(DiscardOwnedWorktreeRequest) returns (DiscardOwnedWorktreeResponse);
+
+  // Marks an owned worktree as kept so it is never cleaned automatically
+  // (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+  rpc KeepOwnedWorktree(KeepOwnedWorktreeRequest) returns (KeepOwnedWorktreeResponse);
+
+  // Claims owned-worktree cleanups that wait on a desktop device (baseline
+  // topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+  rpc ClaimLocalWorktreeCleanups(ClaimLocalWorktreeCleanupsRequest) returns (ClaimLocalWorktreeCleanupsResponse);
+
+  // Records a device's owned-worktree cleanup result (baseline
+  // topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+  rpc ReportOwnedWorktreeCleanup(ReportOwnedWorktreeCleanupRequest) returns (ReportOwnedWorktreeCleanupResponse);
+
+  // Restores a retired topic's owned worktree state before its next turn
+  // (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+  rpc RestoreOwnedWorktree(RestoreOwnedWorktreeRequest) returns (RestoreOwnedWorktreeResponse);
+
   // Returns one visible live message by id (baseline
   // MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
   // NotFound.
@@ -749,6 +853,384 @@ message PurgeTopicsRequest {
 
 message PurgeTopicsResponse {
   repeated string removed_ids = 1;
+}
+
+// CountTopicsRequest mirrors topic.countTopics input. Date values accept RFC
+// 3339 timestamps or `YYYY-MM-DD`; `range` must contain 0 or 2 values, and a
+// date-only end bound covers the whole day.
+message CountTopicsRequest {
+  optional string agent_id = 1;
+  optional string container_id = 2;
+  optional string start_date = 3;
+  optional string end_date = 4;
+  repeated string range = 5;
+}
+
+message CountTopicsResponse {
+  int64 count = 1;
+}
+
+message HasTopicsRequest {}
+
+message HasTopicsResponse {
+  // Mirrors the baseline topic.hasTopics return value: true when count === 0.
+  bool no_topics = 1;
+  int64 count = 2;
+}
+
+message HasTopicFilesRequest {
+  repeated string ids = 1;
+}
+
+message HasTopicFilesResponse {
+  bool has_files = 1;
+}
+
+message GetMaxTaskDurationRequest {}
+
+message GetMaxTaskDurationResponse {
+  double seconds = 1;
+}
+
+// TopicRankItem mirrors TopicRankItem in @lobechat/types.
+message TopicRankItem {
+  string id = 1;
+  optional string title = 2;
+  optional string agent_id = 3;
+  int64 count = 4;
+}
+
+message RankTopicsRequest {
+  optional int32 limit = 1;
+}
+
+message RankTopicsResponse {
+  repeated TopicRankItem items = 1;
+}
+
+// RecentTopicAgent mirrors the agent summary attached to a recent topic.
+message RecentTopicAgent {
+  string id = 1;
+  optional string title = 2;
+  optional string avatar = 3;
+  optional string background_color = 4;
+}
+
+message RecentTopicGroupMember {
+  optional string avatar = 1;
+  optional string background_color = 2;
+}
+
+message RecentTopicGroup {
+  string id = 1;
+  optional string title = 2;
+  repeated RecentTopicGroupMember members = 3;
+}
+
+// RecentTopic mirrors RecentTopic in @lobechat/types.
+message RecentTopic {
+  string id = 1;
+  optional string title = 2;
+  // "agent" or "group".
+  string type = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  RecentTopicAgent agent = 5;
+  RecentTopicGroup group = 6;
+}
+
+message RecentTopicsRequest {
+  optional int32 limit = 1;
+}
+
+message RecentTopicsResponse {
+  repeated RecentTopic items = 1;
+}
+
+message SearchTopicsRequest {
+  optional string agent_id = 1;
+  optional string group_id = 2;
+  optional string session_id = 3;
+  string keywords = 4;
+  bool only_mine = 5;
+}
+
+message SearchTopicsResponse {
+  repeated Topic items = 1;
+}
+
+// TopicTranscriptMessage mirrors one row returned by
+// MessageModel.queryTopicTranscript (with plugin tool_call_id/plugin_error
+// joined from message_plugins).
+message TopicTranscriptMessage {
+  string id = 1;
+  string role = 2;
+  optional string content = 3;
+  optional string agent_id = 4;
+  google.protobuf.Value error = 5;
+  google.protobuf.Struct metadata = 6;
+  optional string model = 7;
+  optional string provider = 8;
+  google.protobuf.Value reasoning = 9;
+  google.protobuf.Value tools = 10;
+  google.protobuf.Struct usage = 11;
+  optional string message_group_id = 12;
+  optional string parent_id = 13;
+  optional string thread_id = 14;
+  optional string tool_call_id = 15;
+  google.protobuf.Value plugin_error = 16;
+  google.protobuf.Timestamp created_at = 17;
+}
+
+message GetTopicTranscriptRequest {
+  string topic_id = 1;
+  // Unset defaults to true (baseline zod default).
+  optional bool include_messages = 2;
+  // Unset defaults to 50; handler validates 1..500.
+  optional int32 limit = 3;
+  // Unset defaults to 0; must be non-negative.
+  optional int32 offset = 4;
+}
+
+message GetTopicTranscriptResponse {
+  Topic topic = 1;
+  repeated TopicTranscriptMessage items = 2;
+  // Unset when include_messages is false (baseline returns null).
+  optional int64 total = 3;
+}
+
+message GetTopicContextRequest {
+  string topic_id = 1;
+}
+
+message GetTopicContextResponse {
+  string content = 1;
+  bool success = 2;
+}
+
+message GetTopicTranscriptOperationRequest {
+  string topic_id = 1;
+  optional bool include_messages = 2;
+  optional int32 limit = 3;
+  optional int32 offset = 4;
+}
+
+message GetTopicTranscriptOperationResponse {
+  Topic topic = 1;
+  repeated TopicTranscriptMessage items = 2;
+  optional int64 total = 3;
+}
+
+message CloneTopicRequest {
+  string id = 1;
+  optional string new_title = 2;
+}
+
+message CloneTopicResponse {
+  string topic_id = 1;
+}
+
+message ForkTopicRequest {
+  string id = 1;
+  string message_id = 2;
+  optional string new_title = 3;
+}
+
+message ForkTopicResponse {
+  string topic_id = 1;
+}
+
+message BranchTopicAtMessageRequest {
+  string topic_id = 1;
+  string message_id = 2;
+  string content = 3;
+  google.protobuf.Value editor_data = 4;
+  optional string title = 5;
+}
+
+message BranchTopicAtMessageResponse {
+  string topic_id = 1;
+  string message_id = 2;
+}
+
+message ImportTopicRequest {
+  string agent_id = 1;
+  optional string group_id = 2;
+  // JSON string: an array of messages or an ExportedTopic object.
+  string data = 3;
+}
+
+message ImportTopicResponse {
+  string topic_id = 1;
+  int32 message_count = 2;
+}
+
+message UpdateTopicModelRequest {
+  string id = 1;
+  string model = 2;
+  string provider = 3;
+  // Optional effort pin: only heteroEffort, heteroSpeed and reasoningConfig
+  // are read (baseline updateTopicModel metadata pick).
+  google.protobuf.Struct metadata = 4;
+}
+
+message UpdateTopicModelResponse {
+  Topic topic = 1;
+}
+
+message BatchMoveTopicsRequest {
+  string target_agent_id = 1;
+  repeated string topic_ids = 2;
+}
+
+message BatchMoveTopicsResponse {
+  repeated string moved_topic_ids = 1;
+  // Goal handoff belongs to the goal domain and is not implemented here.
+  repeated string moved_goal_ids = 2;
+}
+
+message CancelRateLimitContinuationRequest {
+  string id = 1;
+}
+
+message CancelRateLimitContinuationResponse {
+  // True when the queued continuation was cancelled; false when the topic had
+  // nothing to cancel (baseline returns null).
+  bool cancelled = 1;
+  google.protobuf.Struct metadata = 2;
+}
+
+// TopicSettleOutcome mirrors the discriminated results of
+// TopicModel.settleRunningOperation plus the router's not_owner check.
+enum TopicSettleOutcome {
+  TOPIC_SETTLE_OUTCOME_UNSPECIFIED = 0;
+  TOPIC_SETTLE_OUTCOME_MISSING = 1;
+  TOPIC_SETTLE_OUTCOME_SETTLED = 2;
+  TOPIC_SETTLE_OUTCOME_CORRECTED = 3;
+  TOPIC_SETTLE_OUTCOME_CONFLICT = 4;
+  TOPIC_SETTLE_OUTCOME_IN_FLIGHT = 5;
+  TOPIC_SETTLE_OUTCOME_NOT_OWNER = 6;
+}
+
+message SettleRunningOperationRequest {
+  string id = 1;
+  string operation_id = 2;
+  optional TopicStatus status = 3;
+}
+
+message SettleRunningOperationResponse {
+  TopicSettleOutcome outcome = 1;
+  optional string active_operation_id = 2;
+  optional string operation_status = 3;
+  optional string assistant_message_id = 4;
+  optional string thread_id = 5;
+  optional string orchestration_role = 6;
+  google.protobuf.Value hooks = 7;
+}
+
+message IssueWorktreeReceiptRequest {}
+
+message WorktreeReceipt {
+  string nonce = 1;
+  string token = 2;
+}
+
+message IssueWorktreeReceiptResponse {
+  // Unset when the server has no signing secret.
+  WorktreeReceipt receipt = 1;
+}
+
+message OwnedWorktreeCleanup {
+  string at = 1;
+  optional int32 dirty_files = 2;
+  optional string reason = 3;
+  // failed | kept | keptDirty | pending | removed | running
+  string state = 4;
+  // archived | discarded | trashed
+  optional string trigger = 5;
+}
+
+// OwnedWorktree mirrors OwnedWorktree in packages/types/src/ownedWorktree.ts.
+message OwnedWorktree {
+  optional string branch = 1;
+  OwnedWorktreeCleanup cleanup = 2;
+  string created_at = 3;
+  optional string device_id = 4;
+  optional string owner_nonce = 5;
+  optional string owner_token = 6;
+  string path = 7;
+  string source_path = 8;
+}
+
+message DiscardOwnedWorktreeRequest {
+  string topic_id = 1;
+  string path = 2;
+  bool local = 3;
+}
+
+message DiscardOwnedWorktreeResponse {
+  OwnedWorktree entry = 1;
+}
+
+message KeepOwnedWorktreeRequest {
+  string topic_id = 1;
+  string path = 2;
+}
+
+message KeepOwnedWorktreeResponse {
+  OwnedWorktree entry = 1;
+}
+
+message LocalWorktreeCleanup {
+  bool discard = 1;
+  OwnedWorktree entry = 2;
+  string topic_id = 3;
+}
+
+message ClaimLocalWorktreeCleanupsRequest {
+  optional string device_id = 1;
+}
+
+message ClaimLocalWorktreeCleanupsResponse {
+  repeated LocalWorktreeCleanup cleanups = 1;
+}
+
+message OwnedWorktreeCleanupResult {
+  optional string branch = 1;
+  optional int32 dirty_files = 2;
+  optional string error = 3;
+  // dirty | error | locked | refused | removed | unreachable
+  string outcome = 4;
+  optional int32 unpushed_submodules = 5;
+}
+
+message ReportOwnedWorktreeCleanupRequest {
+  string topic_id = 1;
+  string path = 2;
+  // archived | discarded | trashed
+  string trigger = 3;
+  OwnedWorktreeCleanupResult result = 4;
+}
+
+message ReportOwnedWorktreeCleanupResponse {
+  OwnedWorktree entry = 1;
+}
+
+message OwnedWorktreeRestoreResult {
+  optional string branch = 1;
+  optional string error = 2;
+  // branchMissing | busy | error | needsLocal | refused | restored | unreachable
+  string outcome = 3;
+}
+
+message RestoreOwnedWorktreeRequest {
+  string topic_id = 1;
+  string path = 2;
+  bool local = 3;
+  OwnedWorktreeRestoreResult result = 4;
+}
+
+message RestoreOwnedWorktreeResponse {
+  OwnedWorktreeRestoreResult result = 1;
 }
 
 // Message mirrors one public.messages row returned by MessageStore. Nullable

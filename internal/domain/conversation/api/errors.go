@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 )
 
@@ -25,6 +26,10 @@ func unauthenticatedError() error {
 
 func notFoundError(message string) error {
 	return newConnectError(connect.CodeNotFound, message)
+}
+
+func permissionDeniedError(message string) error {
+	return newConnectError(connect.CodePermissionDenied, message)
 }
 
 func topicNotFoundError() error {
@@ -54,6 +59,22 @@ func mapTopicStoreError(err error) error {
 		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	}
 	switch {
+	case errors.Is(err, app.ErrTopicNotFound), errors.Is(err, store.ErrTopicNotFound):
+		return topicNotFoundError()
+	case errors.Is(err, app.ErrOperationNotFound):
+		return notFoundError("operation not found")
+	case errors.Is(err, app.ErrOperationInactive):
+		return newConnectError(connect.CodeFailedPrecondition, "operation has already ended")
+	case errors.Is(err, app.ErrOperationNotOwner), errors.Is(err, app.ErrOperationForbidden):
+		return permissionDeniedError("operation token cannot read this topic")
+	case errors.Is(err, store.ErrConversationContextNotFound):
+		return notFoundError("agent context not found")
+	case errors.Is(err, store.ErrConversationContextInvalid):
+		return invalidArgument("a group or multi-agent session is not an agent context")
+	case errors.Is(err, store.ErrTopicMessageNotFound):
+		return notFoundError("topic message not found")
+	case errors.Is(err, store.ErrImportNoValidMessages):
+		return invalidArgument("invalid import data")
 	case errors.Is(err, store.ErrClientIDConflict):
 		return newConnectError(connect.CodeAlreadyExists, "topic client id already exists for user")
 	case errors.Is(err, store.ErrTopicIDConflict):

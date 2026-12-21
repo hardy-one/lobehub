@@ -60,12 +60,16 @@ func TestActorContextServerAttribution(t *testing.T) {
 	actor, err := kernel.NewActorContext(principal,
 		kernel.WithServerAttribution("agt_1", origin),
 		kernel.WithHeteroCapabilities(kernel.CapWorkWrite, kernel.CapAcceptanceEvidence, kernel.CapWorkWrite),
+		kernel.WithHeteroOperationID("op_1"),
 	)
 	if err != nil {
 		t.Fatalf("NewActorContext: %v", err)
 	}
 	if actor.ActingAgentID() != "agt_1" {
 		t.Fatalf("acting agent = %q", actor.ActingAgentID())
+	}
+	if actor.HeteroOperationID() != "op_1" {
+		t.Fatalf("operation id = %q", actor.HeteroOperationID())
 	}
 	gotOrigin := actor.SpendOrigin()
 	if gotOrigin == nil || gotOrigin.Trigger != "agent_share" || gotOrigin.BillingAgentID != "agt_1" {
@@ -148,6 +152,13 @@ func TestActorContextRejectsInvalidConstruction(t *testing.T) {
 	})); err == nil {
 		t.Fatal("incomplete agent share must be rejected")
 	}
+	if _, err := kernel.NewActorContext(principal, kernel.WithHeteroOperationID(" ")); err == nil {
+		t.Fatal("blank operation id must be rejected")
+	}
+	nonInternal, _ := kernel.NewAPIKeyPrincipal("user_1", "", nil)
+	if _, err := kernel.NewActorContext(nonInternal, kernel.WithHeteroOperationID("op_1")); err == nil {
+		t.Fatal("non-internal principal must not carry an operation id")
+	}
 }
 
 func TestActorContextNilReceiverSafe(t *testing.T) {
@@ -155,7 +166,7 @@ func TestActorContextNilReceiverSafe(t *testing.T) {
 	if actor.UserID() != "" || actor.WorkspaceID() != "" || actor.PrincipalType() != "" ||
 		actor.ClientIP() != "" || actor.ClientGeo() != nil || actor.SpendOrigin() != nil ||
 		actor.HeteroOperationCapabilities() != nil || actor.APIKeyScopes() != nil ||
-		actor.HasWorkspace() || actor.HasHeteroCapability(kernel.CapWorkWrite) {
+		actor.HeteroOperationID() != "" || actor.HasWorkspace() || actor.HasHeteroCapability(kernel.CapWorkWrite) {
 		t.Fatal("nil ActorContext getters must return zero values")
 	}
 }

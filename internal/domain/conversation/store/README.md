@@ -362,6 +362,139 @@ CGO_ENABLED=0 go build ./...
 make gen-check
 ```
 
+## 14. Topic 剩余能力、Owned worktree 与 TopicAnalysis 持久化（LOBE-798）
+
+### 14.1 基线映射与 schema
+
+基线 `b1258adbb883ad7c4c02cef0f00a926326dab012`；实现覆盖
+`apps/server/src/routers/lambda/topic/{queries,create,update,remove,operationReads,ownedWorktree}.ts`、
+`packages/database/src/models/topic/{find,list,scheduledRun,runningOperation,ownedWorktree}.ts`、
+`packages/database/src/models/agentOperation.ts`、`file.ts`、
+`repositories/topic/{index,duplicate,move}.ts`、`repositories/topicImporter/index.ts`、
+`services/topicReference/index.ts`、`services/worktreeCleanup/{index,receipt}.ts` 与
+`models/topicAnalysis.ts`。
+
+| 基线过程 | 原生实现 | 说明 |
+| --- | --- | --- |
+| `topic.countTopics` / `TopicModel.count` | `TopicStore.Count` | ownership + `notShareVisitor` + `notChannelTopic`；agent/container/startDate/endDate/range（RFC3339 或 `YYYY-MM-DD`，date-only end 覆盖整日；不可解析忽略如 dayjs） |
+| `topic.hasTopics` | `TopicStore.Count` + `HasTopics` handler | 保留基线返回 `count === 0` 语义（`no_topics`） |
+| `topic.hasTopicFiles` / `FileModel.hasFilesByTopicIds` | `TopicStore.HasTopicFiles` | `messages_files`→`messages`→`files`，caller user + files workspace/visibility/live scope |
+| `topic.getMaxTaskDuration` / `AgentOperationModel.getMaxDurationSeconds` | `TopicStore.MaxTaskDuration` | agent_operations 当前 scope，started/completed 非空、created_at >= 一年前当日起点，`EXTRACT(EPOCH)` |
+| `topic.rankTopics` / `TopicModel.rank` | `TopicStore.Rank` | visible live 非 channel topic，按消息计数降序（仅 >0），默认 10，handler 上限 50，`topics.id` tie-break |
+| `topic.recentTopics` / `TopicModel.queryRecent` | `TopicStore.Recent` | 活动时间 `COALESCE(max message updated_at, topics.updated_at)`；agent/group/inbox 过滤；agent 头像/title/背景（inbox 兜底）；group 标题与成员头像；legacy session→agent 解析；runtime migration 未执行 |
+| `topic.searchTopics` / `TopicModel.queryByKeyword` | `TopicStore.QueryByKeyword` | ParadeDB `pg_search` BM25：`topics.title @@@` + `messages.content @@@`（非 tool、非空白内容），scope 优先级 group>agent>container（显式 null container 匹配无 session/group），onlyMine；`sanitizeBm25Query` 去 boolean/hyphen→空格/48 词上限/Tantivy 转义；FTS candidate prefilter 未复制 |
+| `topic.getTopicTranscript` / `MessageModel.queryTopicTranscript` | `TopicStore.QueryTopicTranscript` | 旧→新按 created_at,id；`message_plugins` tool_call_id/error 关联；usage 列空时回退 metadata.usage；tools 仅数组；total 为分页前计数；不按 thread 过滤（与基线一致） |
+| `TopicReferenceService.findTopic` / `getTopicContext` | `TopicStore.FindViewableTopic` + `QueryTopicMessagesForContext` + `app.TopicReadService` | workspace 未命中回退 personal；historySummary 优先输出摘要，否则最后 30 条非空主消息 `# Topic` 格式 |
+| `topic.getTopicTranscriptOperation` | `app.TopicReadService.GetTopicTranscriptOperation` + `TopicStore.FindAgentOperation`/`IsNamedInConversation` | 操作须 `PrincipalInternal` + `hetero:ingest` + operationID；校验 user/workspace/status=running；仅本会话或 user 主消息提及（bare 或 markdown `\_`，`^\w+$`）可达；thread 消息不计提及 |
+| `topic.cloneTopic` / `forkTopic` / `TopicRepository.duplicate` | `TopicStore.DuplicateTopic` | 整 topic 或祖先前缀复制；copy 重置 usage/cost rollup、剥离 `credentialAllowances`/`credentialRequests`、client_id=null、metadata `copied` 标记、工具 id 重映射、plugin 复制并 clamp 255；消息时间按 copy 时刻单调递增 |
+| `topic.branchTopicAtMessage` / `TopicRepository.branchAtMessage` | `TopicStore.BranchAtMessage` | 仅 user 边界；复制祖先链与链上 assistant 的 tool 子消息；保留 `conversationMode/boundDeviceId/heteroEffort/reasoningConfig/repos/workingDirectory/workingDirectoryConfig` 并写 `editedFrom`；校验并复制 message_groups（`mg_`+sha256 确定性 id）并删除未引用组；边界消息替换 content/editor_data |
+| `topic.importTopic` / `TopicImporterRepo.importTopic` | `TopicStore.ImportTopic` | 支持消息数组与 `{version,messages,title}` ExportedTopic；过滤 system；角色/字段映射；无 parentId 信息时线性串联；tool 消息写 message_plugins；clamp apiName/identifier 255 |
+| `topic.updateTopicModel` / `TopicModel.updateModelPin` | `TopicStore.UpdateModelPin` | 行锁；丢弃旧 `reasoningConfig`；应用 heteroEffort/heteroSpeed 与显式 reasoningConfig；写 model/provider/updated_at；legacy reasoning key 翻译未复制 |
+| `topic.batchMoveTopics` / `TopicRepository.batchMoveToAgent` | `TopicStore.BatchMoveToAgent` | 目标 agent scope 校验；事务更新 topics（agent_id、session_id=NULL、updated_at）、messages、threads；`project_agents` on-conflict-do-nothing 加入（镜像 joinTopicAgentsToProjects）；goal handoff 未实现 |
+| `topic.cancelRateLimitContinuation` / `TopicModel.cancelRateLimitContinuation` | `TopicStore.CancelRateLimitContinuation` | 行锁；running→busy；非 scheduled 或 kind!=resume_after_rate_limit→unchanged；claim truthy→busy；否则清 `scheduledRun` 置 status=failed |
+| `topic.settleRunningOperation` / `TopicModel.settleRunningOperation` | `TopicStore.SettleRunningOperation` | 先查 agent_operations 属主（他人→not_owner）；行锁 root/child 匹配；rejectInFlight 状态集合 `running/waiting_for_async_tool/waiting_for_client`；root 清 marker 写 lastSettledOperationId，仅 running 改状态；child 从 childOperations 移除；`corrected`（lastSettledOperationId 匹配+unread→active）与 `missing`/`conflict` |
+| `topic.issueWorktreeReceipt` / `issueWorktreeReceipt` | `app.TopicWorktreeService.IssueReceipt` | `KEY_VAULTS_SECRET` HMAC-SHA256 base64url，domain `lobehub:owned-worktree:v1:<userId>:<nonce>`；无 secret 返回 nil |
+| `topic.discardOwnedWorktree` / `keepOwnedWorktree` / `claimLocalWorktreeCleanups` / `reportOwnedWorktreeCleanup` / `restoreOwnedWorktree` | `app.TopicWorktreeService` + `TopicStore` owned-worktree 方法 | 行锁读写 `metadata.ownedWorktrees`；claim/keep/record/restore 状态机、`attestedOwnerToken` 常量时间校验并剥离 ownerNonce、pending/keptDirty/removed/failed/kept 迁移、stale 10 分钟 claim、live/other-topic in-use 守卫、branchMissing 回退 source 元数据与清理触发保留；设备 gateway 执行改为记录 `unreachable`→`pending(deviceOffline)`；restore 无 gateway 返回 `unreachable` / `needsLocal` |
+| `TopicAnalysisModel`（`save`/`snapshotTopicUsage`/`findByTopic`/`findByTopicVersion`/`setReview`/`listReviewed`） | `TopicAnalysisStore` + `app.TopicAnalysisService` | `topic_analyses` 全列；snapshot fence（eligible assistant/user 非空内容未删、无更新消息）；同 `(topic_id,taxonomy_version)` upsert 保留 review；`review` 按 human/judge 合并/清除且不动 updated_at；`listReviewed` 按 review 时间 greatest/source 过滤、`(reviewedAt,id)` keyset cursor、非法 cursor 拒绝；scoped 与 unscoped 两个入口 |
+
+### 14.2 作用域、错误与级联
+
+- `TopicAnalysisStore.Save` 在基线 fence 外新增 topic 归属 fence（`topicOwnershipSQL`），
+  跨用户/跨 workspace 写入静默拒绝（返回 nil），与读取 `FindByTopic` 的
+  `user_id + workspace_id` 作用域一致；`ListReviewed` 实例方法同 scope，包级
+  `ListReviewedTopicAnalyses` 保留基线系统级无 scope 语义用于校准任务。
+- 新增 sentinel：`ErrConversationContextNotFound` / `ErrConversationContextInvalid` /
+  `ErrTopicMessageNotFound` / `ErrImportNoValidMessages`；`Error` 仍只暴露 op/分类/
+  SQLSTATE/约束名，不泄漏 SQL/绑定值。API 映射：上下文缺失/分支消息缺失→NotFound，
+  group/multi-agent session→InvalidArgument，导入无有效消息→InvalidArgument，
+  operation 缺失→NotFound、inactive→FailedPrecondition、越权→PermissionDenied。
+- owned worktree 与 topic_analyses 均沿用 topics/users/workspaces FK CASCADE；
+  `topic_analyses` 删除 topic/user/workspace 自动删除分析（PG 测试覆盖），review 保留
+  重新分析（upsert 不覆盖 review 列）。
+- worktree `metadata.ownedWorktrees` 解析兼容历史 `workingDirectoryConfig.git.autoCreated`
+  与 `sessionPath` 回填；`resolveOwnedWorktrees` 语义与
+  `packages/types/src/ownedWorktree.ts` 对齐（路径尾斜杠等价、device 补齐、receipt
+  attestation 仅 creator 可携带）。
+
+### 14.3 差异与缺口
+
+- `SearchTopics` 直接依赖 `pg_search` 扩展与基线 BM25 索引（0093 迁移）；未实现
+  `FtsSearchCandidateSource` 预筛与 `pg_like` 回退（本域按基线 `@@@` 直查）。
+- `RecentTopics` 未执行运行期 `AgentMigrationRepo.migrateAgentId`（after-response）与
+  未持久化 operation 的 runtime 元数据读取；`Recent` 与 `Rank` 的 tie-break 增加
+  `topics.id` 确定性排序。
+- 查询/读取沿用既有 conversation 域作用域：未叠加 workspace member 活跃性、agent/group
+  的 `canViewTopic` 资源权限与 restricted knowledge base 守卫；`GetTopicContext` 的
+  workspace→personal 回退已实现。
+- `CloneTopic`/`ForkTopic` 复制 `messages` 与 `message_plugins`（与基线 duplicate 一致）；
+  `BranchAtMessage` 额外复制 `message_groups` 与 `messages_files`，未复制
+  `message_translates`/`message_tts`/`message_queries`/`message_query_chunks`/
+  `message_chunks`（基线通用 `copyMessagesInDatabase` 会复制）；分支 tool id/group id
+  使用 sha256 确定性前缀（基线 md5），tool_call_id 的跨行借用种子做了简化。
+- `UpdateModelPin` 未移植 `translateLegacyReasoningConfig` 的 per-model legacy
+  reasoning key 迁移；`BatchMoveToAgent` 未做 goal handoff；`SettleRunningOperation`
+  未实现 `AgentStateManager`（Redis/runtime）未持久化标记兜底与 `settleWaitingForHuman`
+  （router 固定 false）；`GetTopicTranscriptOperation` 只做 DB operation 行校验，
+  未复验 OIDC user active、workspace membership 与 `AI_MODEL_INVOKE` RBAC，也未在本域
+  挂载 internal token 认证链（由 edge middleware 装配负责）。
+- Owned worktree 的设备 gateway 调用（`cleanupOwnedWorktree`/`restoreOwnedWorktree`）
+  不在本轮：无 gateway 时 cleanup 记录 `unreachable`/`pending(deviceOffline)`，restore
+  返回 `unreachable`（无 device 时文案 `Restore it from the desktop app`）或 `needsLocal`；
+  `reportOwnedWorktreeCleanup` 的设备可操作/creator 守卫与 workspace RBAC 未在 store 复刻。
+- `topic_analyses` 基线没有 ConnectRPC；原生以 `app.TopicAnalysisService`（+ store）
+  暴露相同能力，未新增 proto 服务。
+- 未实现：`importHeteroSessions` / `getHeteroSessionImportStatus`（依赖 hetero session
+  importer 运行时）、实时推送/Redis 运行态、AgentRuntime/工作流/LLM 自动摘要、统一跨域
+  TrashService 清理钩子、edge/`cmd/lobe-core` 新 RPC 装配。
+
+### 14.4 真实 PG 测试
+
+`lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 查残留，不触碰
+`lobechat_test_hl`，`-p 1`）：
+
+- `topic_remaining_store_test.go`
+  - `TestTopicCountHasFilesRankSearchAndRecent`：Count 过滤/日期（含 date-only end 与
+    range）、HasTopicFiles（file/trashed/cross-user）、Rank、pg_search BM25 title/content
+    搜索与 boolean-only 拒绝、explicit-null container scope、Recent agent/group/inbox/
+    virtual/visitor 过滤与排序。
+  - `TestTopicMaxTaskDurationAndOperations`：最大任务时长（一年窗口/跨用户）、operation
+    读取。
+  - `TestTopicTranscriptContextAndNamedReachability`：workspace→personal 回退、transcript
+    分页/总数/plugin/metadata.usage fallback/tools、named in conversation（bare/escaped/
+    partial/trashed/thread/self）。
+  - `TestTopicCloneForkBranchAndImport`：clone 复制/usage 重置/凭据元数据剥离/copied 标记/
+    plugin 与 tool id 重映射、fork 前缀与缺失边界、branch 非 user 拒绝/链复制/editedFrom/
+    content 替换、import 两种 JSON 形态/linear chain/plugin/system 过滤/非法与跨 scope。
+  - `TestTopicMaintenanceModelMoveCancelSettle`：UpdateModelPin（reasoningConfig 丢弃/
+    pin 应用/missing）、BatchMoveToAgent（跨 scope 拒绝/topics+messages+threads+
+    project_agents）、CancelRateLimitContinuation（cancelled/busy/unchanged/claimed）、
+    SettleRunningOperation（not_owner/in_flight/conflict/child/root/corrected/missing）。
+- `topic_worktree_analysis_store_test.go`
+  - `TestTopicOwnedWorktreeReceiptDiscardKeepAndClaim`：HMAC receipt（含无 secret）、
+    attested token 仅 creator、running topic hold、discard local claim/二次 claim、
+    keep、pending 无 device 与 device-bound 领取、live topic 清理/跳过、同目录其他 live
+    topic 阻塞。
+  - `TestTopicOwnedWorktreeRecordResultAndRestore`：dirty/dirty+submodule、locked、
+    unreachable(outdated)、failed、restore pending/stale/running busy/keptDirty/
+    removed(local/needsLocal/unreachable)/branchless branchMissing 回退/unknown refused/
+    显式 result 清理。
+  - `TestTopicAnalysisStoreSaveReviewListAndCascade`：Save 插入/upsert/字段 null、
+    作用域读写与跨用户保存拒绝、snapshot fence（新消息/消息删除后重新当前）、多版本、
+    SnapshotTopicUsage（计数/rollup/unmeasured/missing）、SetReview 合并/清除/保留
+    updated_at/重分析保留 review、ListReviewed scoped/unscoped/source 过滤/分页 cursor/
+    非法 cursor/排序、topic/workspace/user 级联。
+
+门禁：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/conversation/...
+go vet ./internal/domain/conversation/...
+golangci-lint run ./internal/domain/conversation/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```
+
 
 ## 6. Message 持久化（L3 conversation Message 粗粒度）
 

@@ -223,6 +223,7 @@ func (v *HeteroOperationVerifier) Verify(ctx context.Context, token string, work
 	}
 	opts := append([]kernel.ActorOption{}, edge.actorOptions()...)
 	opts = append(opts, kernel.WithHeteroCapabilities(claims.Capabilities...))
+	opts = append(opts, kernel.WithHeteroOperationID(claims.OperationID))
 	actor, err := kernel.NewActorContext(principal, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidCredential, err)

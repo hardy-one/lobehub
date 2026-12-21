@@ -262,7 +262,23 @@ func toProtoInboundWebhook(rec *store.InboundWebhookRecord) (*integrationv1.Inbo
 		AccessedAt:          accessedAt,
 		CreatedAt:           createdAt,
 		UpdatedAt:           updatedAt,
+		Identifier:          inboundWebhookIdentifier(rec),
 	}, nil
+}
+
+func inboundWebhookIdentifier(rec *store.InboundWebhookRecord) string {
+	if rec == nil {
+		return ""
+	}
+	switch rec.Kind {
+	case core.WebhookKindGeneric:
+		return core.GenericWebhookIdentifierOf(rec.Config, rec.ID)
+	case core.WebhookKindMCPEvents:
+		if eventName, ok := rec.Config["eventName"].(string); ok {
+			return eventName
+		}
+	}
+	return ""
 }
 
 func connectorCredentialsFromProto(

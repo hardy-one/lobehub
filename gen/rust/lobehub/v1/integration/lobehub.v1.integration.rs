@@ -2158,6 +2158,10 @@ pub struct InboundWebhook {
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(message, optional, tag="24")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// How the Agent knows the webhook: the fixed generic identifier, or the MCP
+    /// Events event name. Renaming for people leaves this unchanged.
+    #[prost(string, tag="25")]
+    pub identifier: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateInboundWebhookRequest {
@@ -2266,6 +2270,69 @@ pub struct RotateInboundWebhookSecretResponse {
     pub webhook: ::core::option::Option<InboundWebhook>,
     #[prost(string, tag="2")]
     pub secret: ::prost::alloc::string::String,
+}
+/// InboundWebhookStateExpectation is one mergeStateIf comparison. When
+/// expect_absent is true the JSON key must be absent; otherwise expected holds
+/// the JSON value to compare (an explicit protobuf NullValue compares JSON null,
+/// distinct from an absent key).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InboundWebhookStateExpectation {
+    #[prost(string, tag="1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub expect_absent: bool,
+    #[prost(message, optional, tag="3")]
+    pub expected: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MergeInboundWebhookStateRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub patch: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, repeated, tag="3")]
+    pub expect: ::prost::alloc::vec::Vec<InboundWebhookStateExpectation>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MergeInboundWebhookStateResponse {
+    #[prost(message, optional, tag="1")]
+    pub webhook: ::core::option::Option<InboundWebhook>,
+    #[prost(bool, tag="2")]
+    pub updated: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReserveInboundWebhookWakeRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Optional overrides of the baseline 30-runs window; omitted/0 uses defaults.
+    #[prost(int32, optional, tag="2")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(int64, optional, tag="3")]
+    pub window_ms: ::core::option::Option<i64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ReserveInboundWebhookWakeResponse {
+    #[prost(message, optional, tag="1")]
+    pub webhook: ::core::option::Option<InboundWebhook>,
+    #[prost(bool, tag="2")]
+    pub reserved: bool,
+    /// Exact wake_window_started_at fence to pass to ReleaseInboundWebhookWake.
+    #[prost(string, tag="3")]
+    pub wake_window: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleaseInboundWebhookWakeRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub wake_window: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ReleaseInboundWebhookWakeResponse {
+    #[prost(message, optional, tag="1")]
+    pub webhook: ::core::option::Option<InboundWebhook>,
+    #[prost(bool, tag="2")]
+    pub released: bool,
 }
 /// InboundWebhookKind mirrors INBOUND_WEBHOOK_KINDS.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]

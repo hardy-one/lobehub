@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Struct, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, Struct, Timestamp, Value } from "@bufbuild/protobuf";
 import { NullableString, NullableStruct } from "./integration_pb.js";
 
 /**
@@ -252,6 +252,14 @@ export class InboundWebhook extends Message<InboundWebhook> {
    */
   updatedAt?: Timestamp;
 
+  /**
+   * How the Agent knows the webhook: the fixed generic identifier, or the MCP
+   * Events event name. Renaming for people leaves this unchanged.
+   *
+   * @generated from field: string identifier = 25;
+   */
+  identifier = "";
+
   constructor(data?: PartialMessage<InboundWebhook>) {
     super();
     proto3.util.initPartial(data, this);
@@ -284,6 +292,7 @@ export class InboundWebhook extends Message<InboundWebhook> {
     { no: 22, name: "accessed_at", kind: "message", T: Timestamp },
     { no: 23, name: "created_at", kind: "message", T: Timestamp },
     { no: 24, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 25, name: "identifier", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhook {
@@ -883,6 +892,340 @@ export class RotateInboundWebhookSecretResponse extends Message<RotateInboundWeb
 
   static equals(a: RotateInboundWebhookSecretResponse | PlainMessage<RotateInboundWebhookSecretResponse> | undefined, b: RotateInboundWebhookSecretResponse | PlainMessage<RotateInboundWebhookSecretResponse> | undefined): boolean {
     return proto3.util.equals(RotateInboundWebhookSecretResponse, a, b);
+  }
+}
+
+/**
+ * InboundWebhookStateExpectation is one mergeStateIf comparison. When
+ * expect_absent is true the JSON key must be absent; otherwise expected holds
+ * the JSON value to compare (an explicit protobuf NullValue compares JSON null,
+ * distinct from an absent key).
+ *
+ * @generated from message lobehub.v1.integration.InboundWebhookStateExpectation
+ */
+export class InboundWebhookStateExpectation extends Message<InboundWebhookStateExpectation> {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key = "";
+
+  /**
+   * @generated from field: bool expect_absent = 2;
+   */
+  expectAbsent = false;
+
+  /**
+   * @generated from field: google.protobuf.Value expected = 3;
+   */
+  expected?: Value;
+
+  constructor(data?: PartialMessage<InboundWebhookStateExpectation>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.InboundWebhookStateExpectation";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "key", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "expect_absent", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "expected", kind: "message", T: Value },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhookStateExpectation {
+    return new InboundWebhookStateExpectation().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InboundWebhookStateExpectation {
+    return new InboundWebhookStateExpectation().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InboundWebhookStateExpectation {
+    return new InboundWebhookStateExpectation().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: InboundWebhookStateExpectation | PlainMessage<InboundWebhookStateExpectation> | undefined, b: InboundWebhookStateExpectation | PlainMessage<InboundWebhookStateExpectation> | undefined): boolean {
+    return proto3.util.equals(InboundWebhookStateExpectation, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MergeInboundWebhookStateRequest
+ */
+export class MergeInboundWebhookStateRequest extends Message<MergeInboundWebhookStateRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct patch = 2;
+   */
+  patch?: Struct;
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.InboundWebhookStateExpectation expect = 3;
+   */
+  expect: InboundWebhookStateExpectation[] = [];
+
+  constructor(data?: PartialMessage<MergeInboundWebhookStateRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MergeInboundWebhookStateRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "patch", kind: "message", T: Struct },
+    { no: 3, name: "expect", kind: "message", T: InboundWebhookStateExpectation, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MergeInboundWebhookStateRequest {
+    return new MergeInboundWebhookStateRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MergeInboundWebhookStateRequest {
+    return new MergeInboundWebhookStateRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MergeInboundWebhookStateRequest {
+    return new MergeInboundWebhookStateRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MergeInboundWebhookStateRequest | PlainMessage<MergeInboundWebhookStateRequest> | undefined, b: MergeInboundWebhookStateRequest | PlainMessage<MergeInboundWebhookStateRequest> | undefined): boolean {
+    return proto3.util.equals(MergeInboundWebhookStateRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MergeInboundWebhookStateResponse
+ */
+export class MergeInboundWebhookStateResponse extends Message<MergeInboundWebhookStateResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  /**
+   * @generated from field: bool updated = 2;
+   */
+  updated = false;
+
+  constructor(data?: PartialMessage<MergeInboundWebhookStateResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MergeInboundWebhookStateResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+    { no: 2, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MergeInboundWebhookStateResponse {
+    return new MergeInboundWebhookStateResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MergeInboundWebhookStateResponse {
+    return new MergeInboundWebhookStateResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MergeInboundWebhookStateResponse {
+    return new MergeInboundWebhookStateResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MergeInboundWebhookStateResponse | PlainMessage<MergeInboundWebhookStateResponse> | undefined, b: MergeInboundWebhookStateResponse | PlainMessage<MergeInboundWebhookStateResponse> | undefined): boolean {
+    return proto3.util.equals(MergeInboundWebhookStateResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReserveInboundWebhookWakeRequest
+ */
+export class ReserveInboundWebhookWakeRequest extends Message<ReserveInboundWebhookWakeRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Optional overrides of the baseline 30-runs window; omitted/0 uses defaults.
+   *
+   * @generated from field: optional int32 limit = 2;
+   */
+  limit?: number;
+
+  /**
+   * @generated from field: optional int64 window_ms = 3;
+   */
+  windowMs?: bigint;
+
+  constructor(data?: PartialMessage<ReserveInboundWebhookWakeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReserveInboundWebhookWakeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 3, name: "window_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReserveInboundWebhookWakeRequest {
+    return new ReserveInboundWebhookWakeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReserveInboundWebhookWakeRequest {
+    return new ReserveInboundWebhookWakeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReserveInboundWebhookWakeRequest {
+    return new ReserveInboundWebhookWakeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReserveInboundWebhookWakeRequest | PlainMessage<ReserveInboundWebhookWakeRequest> | undefined, b: ReserveInboundWebhookWakeRequest | PlainMessage<ReserveInboundWebhookWakeRequest> | undefined): boolean {
+    return proto3.util.equals(ReserveInboundWebhookWakeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReserveInboundWebhookWakeResponse
+ */
+export class ReserveInboundWebhookWakeResponse extends Message<ReserveInboundWebhookWakeResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  /**
+   * @generated from field: bool reserved = 2;
+   */
+  reserved = false;
+
+  /**
+   * Exact wake_window_started_at fence to pass to ReleaseInboundWebhookWake.
+   *
+   * @generated from field: string wake_window = 3;
+   */
+  wakeWindow = "";
+
+  constructor(data?: PartialMessage<ReserveInboundWebhookWakeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReserveInboundWebhookWakeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+    { no: 2, name: "reserved", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "wake_window", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReserveInboundWebhookWakeResponse {
+    return new ReserveInboundWebhookWakeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReserveInboundWebhookWakeResponse {
+    return new ReserveInboundWebhookWakeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReserveInboundWebhookWakeResponse {
+    return new ReserveInboundWebhookWakeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReserveInboundWebhookWakeResponse | PlainMessage<ReserveInboundWebhookWakeResponse> | undefined, b: ReserveInboundWebhookWakeResponse | PlainMessage<ReserveInboundWebhookWakeResponse> | undefined): boolean {
+    return proto3.util.equals(ReserveInboundWebhookWakeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReleaseInboundWebhookWakeRequest
+ */
+export class ReleaseInboundWebhookWakeRequest extends Message<ReleaseInboundWebhookWakeRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string wake_window = 2;
+   */
+  wakeWindow = "";
+
+  constructor(data?: PartialMessage<ReleaseInboundWebhookWakeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReleaseInboundWebhookWakeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "wake_window", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseInboundWebhookWakeRequest {
+    return new ReleaseInboundWebhookWakeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseInboundWebhookWakeRequest {
+    return new ReleaseInboundWebhookWakeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseInboundWebhookWakeRequest {
+    return new ReleaseInboundWebhookWakeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseInboundWebhookWakeRequest | PlainMessage<ReleaseInboundWebhookWakeRequest> | undefined, b: ReleaseInboundWebhookWakeRequest | PlainMessage<ReleaseInboundWebhookWakeRequest> | undefined): boolean {
+    return proto3.util.equals(ReleaseInboundWebhookWakeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReleaseInboundWebhookWakeResponse
+ */
+export class ReleaseInboundWebhookWakeResponse extends Message<ReleaseInboundWebhookWakeResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  /**
+   * @generated from field: bool released = 2;
+   */
+  released = false;
+
+  constructor(data?: PartialMessage<ReleaseInboundWebhookWakeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReleaseInboundWebhookWakeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+    { no: 2, name: "released", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseInboundWebhookWakeResponse {
+    return new ReleaseInboundWebhookWakeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseInboundWebhookWakeResponse {
+    return new ReleaseInboundWebhookWakeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseInboundWebhookWakeResponse {
+    return new ReleaseInboundWebhookWakeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseInboundWebhookWakeResponse | PlainMessage<ReleaseInboundWebhookWakeResponse> | undefined, b: ReleaseInboundWebhookWakeResponse | PlainMessage<ReleaseInboundWebhookWakeResponse> | undefined): boolean {
+    return proto3.util.equals(ReleaseInboundWebhookWakeResponse, a, b);
   }
 }
 

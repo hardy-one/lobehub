@@ -42,7 +42,7 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 		Instructions:     strPtr("Summarize"),
 		SecretCiphertext: strPtr("cipher-secret-1"),
 		Verification:     map[string]any{"scheme": "bearer_token"},
-		Config:           map[string]any{"topicMode": "new"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 		DedupeKey:        strPtr("dk-1"),
 	})
 	if err != nil {
@@ -87,8 +87,8 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 		AgentID:          "agt_personal",
 		Status:           "pending",
 		SecretCiphertext: strPtr("cipher-secret-2"),
-		Verification:     map[string]any{},
-		Config:           map[string]any{},
+		Verification:     map[string]any{"scheme": "standard_webhooks"},
+		Config:           map[string]any{"arguments": map[string]any{}, "eventName": "issue.created"},
 	})
 	if err != nil {
 		t.Fatalf("Create pending: %v", err)
@@ -111,7 +111,8 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 		Kind: "generic", AgentID: "agt_personal", Status: "active",
 		TopicID: strPtr("tpc_personal"), ConnectorID: strPtr(personalConnector),
 		SecretCiphertext: strPtr("cipher-secret-3"),
-		Verification:     map[string]any{}, Config: map[string]any{},
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 	})
 	if err != nil {
 		t.Fatalf("Create with refs: %v", err)
@@ -135,7 +136,7 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 		Name:         store.SetOptional(strPtr("Renamed")),
 		Instructions: store.ClearOptional[*string](),
 		Status:       store.SetOptional("paused"),
-		Config:       store.SetOptional(map[string]any{"topicMode": "reuse"}),
+		Config:       store.SetOptional(map[string]any{"autoApprove": false, "topicMode": "reuse"}),
 		TopicID:      store.ClearOptional[*string](),
 	})
 	if err != nil {
@@ -187,7 +188,8 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 	if _, err := alice.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_personal", Status: "pending",
 		DedupeKey: strPtr("dk-1"), SecretCiphertext: strPtr("x"),
-		Verification: map[string]any{}, Config: map[string]any{},
+		Verification: map[string]any{"scheme": "bearer_token"},
+		Config:       map[string]any{"autoApprove": false, "topicMode": "new"},
 	}); !errors.Is(err, store.ErrWebhookDedupeConflict) {
 		t.Fatalf("dedupe conflict err = %v, want ErrWebhookDedupeConflict", err)
 	}
@@ -201,8 +203,8 @@ func TestInboundWebhookStorePersonalLifecycleAndSecrets(t *testing.T) {
 	}
 	for i, input := range cases {
 		input.SecretCiphertext = strPtr("cipher-ref")
-		input.Verification = map[string]any{}
-		input.Config = map[string]any{}
+		input.Verification = map[string]any{"scheme": "bearer_token"}
+		input.Config = map[string]any{"autoApprove": false, "topicMode": "new"}
 		if _, err := alice.Create(ctx, input); !errors.Is(err, store.ErrReferenceViolation) {
 			t.Fatalf("reference case %d err = %v, want ErrReferenceViolation", i, err)
 		}
@@ -251,8 +253,9 @@ func TestInboundWebhookStoreWorkspaceLifecycleAndIsolation(t *testing.T) {
 	created, err := alice.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_ws_pub", Status: "active",
 		SecretCiphertext: strPtr("ws-cipher-1"),
-		Verification:     map[string]any{}, Config: map[string]any{},
-		DedupeKey: strPtr("ws-dk"),
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
+		DedupeKey:        strPtr("ws-dk"),
 	})
 	if err != nil {
 		t.Fatalf("workspace Create: %v", err)
@@ -287,7 +290,8 @@ func TestInboundWebhookStoreWorkspaceLifecycleAndIsolation(t *testing.T) {
 		Kind: "generic", AgentID: "agt_ws_pub", Status: "active",
 		TopicID: strPtr("tpc_bob_ws"), ConnectorID: strPtr(connector),
 		SecretCiphertext: strPtr("ws-cipher-2"),
-		Verification:     map[string]any{}, Config: map[string]any{},
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 	})
 	if err != nil {
 		t.Fatalf("bob workspace Create with refs: %v", err)
@@ -299,19 +303,24 @@ func TestInboundWebhookStoreWorkspaceLifecycleAndIsolation(t *testing.T) {
 	if _, err := bob.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_bob_priv", Status: "active",
 		SecretCiphertext: strPtr("ws-cipher-3"),
-		Verification:     map[string]any{}, Config: map[string]any{},
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 	}); err != nil {
 		t.Fatalf("bob private agent webhook: %v", err)
 	}
 	if _, err := bob.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_personal", Status: "active",
-		SecretCiphertext: strPtr("x"), Verification: map[string]any{}, Config: map[string]any{},
+		SecretCiphertext: strPtr("x"),
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 	}); !errors.Is(err, store.ErrReferenceViolation) {
 		t.Fatalf("alice personal agent from workspace err = %v", err)
 	}
 	if _, err := aliceOther.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_ws_pub", Status: "active",
-		SecretCiphertext: strPtr("x"), Verification: map[string]any{}, Config: map[string]any{},
+		SecretCiphertext: strPtr("x"),
+		Verification:     map[string]any{"scheme": "bearer_token"},
+		Config:           map[string]any{"autoApprove": false, "topicMode": "new"},
 	}); !errors.Is(err, store.ErrReferenceViolation) {
 		t.Fatalf("cross-workspace agent err = %v", err)
 	}
@@ -339,7 +348,8 @@ func TestInboundWebhookStoreWorkspaceLifecycleAndIsolation(t *testing.T) {
 	if _, err := aliceOther.Create(ctx, store.CreateInboundWebhookInput{
 		Kind: "generic", AgentID: "agt_ws_pub", Status: "active",
 		DedupeKey: strPtr("ws-dk"), SecretCiphertext: strPtr("x"),
-		Verification: map[string]any{}, Config: map[string]any{},
+		Verification: map[string]any{"scheme": "bearer_token"},
+		Config:       map[string]any{"autoApprove": false, "topicMode": "new"},
 	}); !errors.Is(err, store.ErrReferenceViolation) {
 		// Reference validation runs before the insert in the other workspace.
 		t.Fatalf("other workspace same dedupe err = %v", err)

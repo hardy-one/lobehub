@@ -74,6 +74,8 @@ func mapAppError(err error) error {
 		return newConnectError(connect.CodeFailedPrecondition, messageOr(appErr.Message(), "failed precondition"))
 	case app.ErrorKindUnavailable:
 		return newConnectError(connect.CodeUnavailable, messageOr(appErr.Message(), "service unavailable"))
+	case app.ErrorKindRateLimited:
+		return newConnectError(connect.CodeResourceExhausted, messageOr(appErr.Message(), "rate limit exceeded"))
 	case app.ErrorKindInternal:
 		return internalError()
 	default:

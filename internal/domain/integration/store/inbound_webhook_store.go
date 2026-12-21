@@ -224,100 +224,21 @@ func (s *InboundWebhookStore) validateConnectorInScope(
 }
 
 // Create inserts one inbound webhook row and returns its safe projection (the
-// encrypted secret column is never selected).
+// encrypted secret column is never selected). It validates the per-kind
+// config/state/verification schemas and scope references but applies no create
+// quota (CreateWithLimits is the baseline creation path).
 func (s *InboundWebhookStore) Create(
 	ctx context.Context,
 	input CreateInboundWebhookInput,
 ) (*InboundWebhookRecord, error) {
-	if s == nil || s.db == nil {
-		return nil, ErrNilDB
-	}
-	if err := contextError("create inbound webhook", ctx); err != nil {
+	normalizedInput, data, err := s.createValidated(ctx, input)
+	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(s.userID) == "" {
-		return nil, invalidInputError("create inbound webhook", "user id is required")
-	}
-	if strings.TrimSpace(input.AgentID) == "" || strings.TrimSpace(input.Kind) == "" ||
-		strings.TrimSpace(input.Status) == "" {
-		return nil, invalidInputError("create inbound webhook", "agent, kind and status are required")
-	}
-	if err := s.validateAgentInScope(ctx, s.db, "create inbound webhook", input.AgentID); err != nil {
+	if err := s.validateCreateReferences(ctx, s.db, "create inbound webhook", normalizedInput); err != nil {
 		return nil, err
 	}
-	topicID := input.TopicID
-	if topicID != nil && strings.TrimSpace(*topicID) == "" {
-		topicID = nil
-	}
-	if topicID != nil {
-		if err := s.validateTopicInScope(
-			ctx, s.db, "create inbound webhook", *topicID, input.AgentID, s.userID,
-		); err != nil {
-			return nil, err
-		}
-	}
-	connectorID := input.ConnectorID
-	if connectorID != nil && strings.TrimSpace(*connectorID) == "" {
-		connectorID = nil
-	}
-	if connectorID != nil {
-		if err := s.validateConnectorInScope(
-			ctx, s.db, "create inbound webhook", *connectorID,
-		); err != nil {
-			return nil, err
-		}
-	}
-	workspaceArg := any(nil)
-	if s.workspaceID != "" {
-		workspaceArg = s.workspaceID
-	}
-	verificationArg, err := encodeJSONObjectArg(orEmptyObject(input.Verification))
-	if err != nil {
-		return nil, invalidInputError("create inbound webhook", err.Error())
-	}
-	configArg, err := encodeJSONObjectArg(orEmptyObject(input.Config))
-	if err != nil {
-		return nil, invalidInputError("create inbound webhook", err.Error())
-	}
-	stateArg, err := encodeJSONObjectArg(orEmptyObject(input.State))
-	if err != nil {
-		return nil, invalidInputError("create inbound webhook", err.Error())
-	}
-	now := s.now()
-
-	rec, err := scanInboundWebhook(s.db.QueryRowContext(ctx, fmt.Sprintf(`
-		INSERT INTO inbound_webhooks (
-			user_id, workspace_id, kind, name, status, agent_id, topic_id,
-			instructions, secret, verification, config, state, connector_id,
-			dedupe_key, next_maintenance_at, maintenance_failures, last_delivery_at,
-			last_error, wake_count, wake_window_started_at, accessed_at, created_at,
-			updated_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb,
-			$12::jsonb, $13, $14, $15, 0, NULL, NULL, 0, $16, $16, $16, $16
-		)
-		RETURNING %s`, inboundWebhookColumns),
-		s.userID,
-		workspaceArg,
-		input.Kind,
-		nullableStringArg(input.Name),
-		input.Status,
-		input.AgentID,
-		nullableStringArg(topicID),
-		nullableStringArg(input.Instructions),
-		nullableStringArg(input.SecretCiphertext),
-		verificationArg,
-		configArg,
-		stateArg,
-		nullableStringArg(connectorID),
-		nullableStringArg(input.DedupeKey),
-		nullableTimeArg(input.NextMaintenanceAt),
-		now,
-	))
-	if err != nil {
-		return nil, mapDBError("create inbound webhook", ctx, err)
-	}
-	return rec, nil
+	return s.createWithExecutor(ctx, s.db, normalizedInput, data)
 }
 
 func orEmptyObject(value map[string]any) map[string]any {
@@ -445,14 +366,16 @@ func (s *InboundWebhookStore) Update(
 	if update.Status.Set {
 		sets = append(sets, "status = "+b.add(update.Status.Value))
 	}
+	configKinds := []string(nil)
 	if update.Config.Set {
 		if update.Config.Value == nil {
 			return nil, invalidInputError("update inbound webhook", "config must be an object")
 		}
-		raw, err := encodeJSONObjectArg(update.Config.Value)
+		kinds, raw, err := prepareWebhookConfigPatch(update.Config.Value)
 		if err != nil {
-			return nil, invalidInputError("update inbound webhook", err.Error())
+			return nil, err
 		}
+		configKinds = kinds
 		sets = append(sets, "config = "+b.add(raw)+"::jsonb")
 	}
 	if update.TopicID.Set {
@@ -484,6 +407,13 @@ func (s *InboundWebhookStore) Update(
 
 	conditions := s.scopeConditions(b)
 	conditions = append(conditions, "id = "+b.add(normalized)+"::uuid")
+	if len(configKinds) > 0 {
+		kindPlaceholders := make([]string, 0, len(configKinds))
+		for _, kind := range configKinds {
+			kindPlaceholders = append(kindPlaceholders, b.add(kind))
+		}
+		conditions = append(conditions, "kind IN ("+strings.Join(kindPlaceholders, ", ")+")")
+	}
 	rec, err := scanInboundWebhook(s.db.QueryRowContext(ctx, fmt.Sprintf(`
 		UPDATE inbound_webhooks SET %s
 		WHERE %s

@@ -247,3 +247,142 @@ func (h *InboundWebhookHandler) RotateInboundWebhookSecret(
 		Secret:  result.Secret,
 	}), nil
 }
+
+// MergeInboundWebhookState merges state keys with optional compare-and-set
+// expectations.
+func (h *InboundWebhookHandler) MergeInboundWebhookState(
+	ctx context.Context,
+	req *connect.Request[integrationv1.MergeInboundWebhookStateRequest],
+) (*connect.Response[integrationv1.MergeInboundWebhookStateResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	patch := structFromProto(msg.Patch)
+	if patch == nil {
+		return nil, invalidArgument("patch is required")
+	}
+	expectations := make([]store.InboundWebhookStateExpectation, 0, len(msg.GetExpect()))
+	for _, item := range msg.GetExpect() {
+		if item == nil {
+			return nil, invalidArgument("expectation is required")
+		}
+		if item.GetExpectAbsent() {
+			if item.GetExpected() != nil {
+				return nil, invalidArgument("expected value must be omitted when expect_absent is true")
+			}
+			expectations = append(expectations, store.InboundWebhookStateExpectation{
+				Key:    item.GetKey(),
+				Absent: true,
+			})
+			continue
+		}
+		value := item.GetExpected()
+		if value == nil {
+			return nil, invalidArgument("expected value is required unless expect_absent is true")
+		}
+		expectations = append(expectations, store.InboundWebhookStateExpectation{
+			Key:   item.GetKey(),
+			Value: value.AsInterface(),
+		})
+	}
+	rec, updated, err := h.service.MergeInboundWebhookState(
+		ctx, appActor(actor), msg.GetId(), patch, expectations,
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	var webhook *integrationv1.InboundWebhook
+	if rec != nil {
+		webhook, err = toProtoInboundWebhook(rec)
+		if err != nil {
+			return nil, internalError()
+		}
+	}
+	return connect.NewResponse(&integrationv1.MergeInboundWebhookStateResponse{
+		Webhook: webhook,
+		Updated: updated,
+	}), nil
+}
+
+// ReserveInboundWebhookWake reserves one agent run in the webhook's window.
+func (h *InboundWebhookHandler) ReserveInboundWebhookWake(
+	ctx context.Context,
+	req *connect.Request[integrationv1.ReserveInboundWebhookWakeRequest],
+) (*connect.Response[integrationv1.ReserveInboundWebhookWakeResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	limit := 0
+	if msg.Limit != nil {
+		if *msg.Limit <= 0 {
+			return nil, invalidArgument("limit must be positive")
+		}
+		limit = int(*msg.Limit)
+	}
+	windowMS := int64(0)
+	if msg.WindowMs != nil {
+		if *msg.WindowMs <= 0 {
+			return nil, invalidArgument("window_ms must be positive")
+		}
+		windowMS = *msg.WindowMs
+	}
+	rec, window, reserved, err := h.service.ReserveInboundWebhookWake(
+		ctx, appActor(actor), msg.GetId(), limit, windowMS,
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	var webhook *integrationv1.InboundWebhook
+	if rec != nil {
+		webhook, err = toProtoInboundWebhook(rec)
+		if err != nil {
+			return nil, internalError()
+		}
+	}
+	return connect.NewResponse(&integrationv1.ReserveInboundWebhookWakeResponse{
+		Webhook:    webhook,
+		Reserved:   reserved,
+		WakeWindow: window,
+	}), nil
+}
+
+// ReleaseInboundWebhookWake returns one reservation fenced by its window.
+func (h *InboundWebhookHandler) ReleaseInboundWebhookWake(
+	ctx context.Context,
+	req *connect.Request[integrationv1.ReleaseInboundWebhookWakeRequest],
+) (*connect.Response[integrationv1.ReleaseInboundWebhookWakeResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, released, err := h.service.ReleaseInboundWebhookWake(
+		ctx, appActor(actor), req.Msg.GetId(), req.Msg.GetWakeWindow(),
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	var webhook *integrationv1.InboundWebhook
+	if rec != nil {
+		webhook, err = toProtoInboundWebhook(rec)
+		if err != nil {
+			return nil, internalError()
+		}
+	}
+	return connect.NewResponse(&integrationv1.ReleaseInboundWebhookWakeResponse{
+		Webhook:  webhook,
+		Released: released,
+	}), nil
+}

@@ -186,6 +186,68 @@ var (
 	// ErrTaskTopicNotFound is returned when the referenced topic is absent or
 	// outside caller scope.
 	ErrTaskTopicNotFound = errors.New("workspace/store: task topic not found")
+
+	// ErrGoalNotFound is returned when a goal is absent, trashed, or hidden by
+	// the caller's workspace/visibility scope.
+	ErrGoalNotFound = errors.New("workspace/store: goal not found")
+	// ErrGoalConflict matches duplicate goal ids.
+	ErrGoalConflict = errors.New("workspace/store: goal already exists")
+	// ErrGoalArchived is returned when a write would change an archived goal's
+	// status before it is restored.
+	ErrGoalArchived = errors.New("workspace/store: goal is archived; restore it first")
+	// ErrGoalArchiveBlocked is returned when archiving a goal that is not in a
+	// completed or canceled state.
+	ErrGoalArchiveBlocked = errors.New("workspace/store: only a completed or canceled goal can be archived")
+	// ErrGoalProjectNotFound is returned when a goal's project is absent or
+	// invisible in caller scope.
+	ErrGoalProjectNotFound = errors.New("workspace/store: goal project not found")
+	// ErrGoalNodeNotFound is returned when a graph node is absent or outside
+	// the managed goal.
+	ErrGoalNodeNotFound = errors.New("workspace/store: goal node not found")
+	// ErrGoalNodeConflict matches duplicate task bindings on goal_nodes.
+	ErrGoalNodeConflict = errors.New("workspace/store: goal node already exists")
+	// ErrGoalNodeDeleteBlocked is returned when removing a node is not allowed
+	// for the goal's status or the node is bound to a task.
+	ErrGoalNodeDeleteBlocked = errors.New("workspace/store: goal node cannot be removed")
+	// ErrGoalEdgeNotFound is returned when an edge or referenced node is absent.
+	ErrGoalEdgeNotFound = errors.New("workspace/store: goal edge not found")
+	// ErrGoalEdgeConflict matches goal_edges_source_target_kind_unique.
+	ErrGoalEdgeConflict = errors.New("workspace/store: goal edge already exists")
+	// ErrGoalEdgeInvalid covers invalid edge kinds and container-edge rule
+	// violations.
+	ErrGoalEdgeInvalid = errors.New("workspace/store: invalid goal edge")
+	// ErrGoalEdgeDeleteBlocked is returned when removing an edge is attempted on
+	// a non-draft goal.
+	ErrGoalEdgeDeleteBlocked = errors.New("workspace/store: only a draft goal can remove edges")
+	// ErrGoalDecisionNotFound is returned when a decision or its node is absent.
+	ErrGoalDecisionNotFound = errors.New("workspace/store: goal decision not found")
+	// ErrGoalDecisionConflict matches goal_node_decisions_node_id_unique.
+	ErrGoalDecisionConflict = errors.New("workspace/store: goal decision already exists")
+	// ErrGoalDecisionInvalid covers bad authority, status or node kind.
+	ErrGoalDecisionInvalid = errors.New("workspace/store: invalid goal decision")
+	// ErrGoalWorkVersionNotFound is returned when the node or referenced Work
+	// version is absent or invisible in caller scope.
+	ErrGoalWorkVersionNotFound = errors.New("workspace/store: goal work version not found")
+	// ErrGoalWorkVersionConflict matches the unique node/version/relation link.
+	ErrGoalWorkVersionConflict = errors.New("workspace/store: goal node work version already linked")
+	// ErrGoalShareNotFound is returned when a goal has no share row.
+	ErrGoalShareNotFound = errors.New("workspace/store: goal share not found")
+	// ErrGoalShareConflict matches goal_shares_goal_id_unique.
+	ErrGoalShareConflict = errors.New("workspace/store: goal share already exists")
+	// ErrGoalSharePrivate is returned when a non-owner reads a private share.
+	ErrGoalSharePrivate = errors.New("workspace/store: this share is private")
+	// ErrGoalSubscriptionNotFound is returned when a subscription row is absent.
+	ErrGoalSubscriptionNotFound = errors.New("workspace/store: goal subscription not found")
+	// ErrGoalSubscriptionConflict matches the unique subscription bindings.
+	ErrGoalSubscriptionConflict = errors.New("workspace/store: goal subscription already exists")
+	// ErrGoalSubscriptionRevision is returned when the binding revision fence
+	// no longer matches.
+	ErrGoalSubscriptionRevision = errors.New("workspace/store: goal subscription binding revision changed")
+	// ErrGoalSubscriptionSourceNotFound is returned when a widget, version or
+	// metric reference is absent or invisible in caller scope.
+	ErrGoalSubscriptionSourceNotFound = errors.New("workspace/store: goal subscription source not found")
+	// ErrGoalTraceNotFound is returned when a goal has no trace row.
+	ErrGoalTraceNotFound = errors.New("workspace/store: goal trace not found")
 )
 
 // Error is the typed error returned by store operations. Error() includes the
@@ -353,6 +415,24 @@ func conflictSentinels(constraint string) []error {
 		"task_external_links_personal_unique",
 		"task_external_links_workspace_unique":
 		sentinels = append(sentinels, ErrTaskExternalLinkConflict)
+	case "goals_pkey":
+		sentinels = append(sentinels, ErrGoalConflict)
+	case "goal_nodes_task_id_unique":
+		sentinels = append(sentinels, ErrGoalNodeConflict)
+	case "goal_nodes_goal_id_id_unique", "goal_nodes_pkey":
+		sentinels = append(sentinels, ErrGoalNodeConflict)
+	case "goal_edges_source_target_kind_unique":
+		sentinels = append(sentinels, ErrGoalEdgeConflict)
+	case "goal_node_decisions_node_id_unique", "goal_node_decisions_pkey":
+		sentinels = append(sentinels, ErrGoalDecisionConflict)
+	case "goal_node_work_versions_node_version_relation_unique", "goal_node_work_versions_pkey":
+		sentinels = append(sentinels, ErrGoalWorkVersionConflict)
+	case "goal_shares_goal_id_unique", "goal_shares_pkey":
+		sentinels = append(sentinels, ErrGoalShareConflict)
+	case "goal_subscriptions_goal_widget_metric_unique",
+		"goal_subscriptions_goal_widget_result_unique",
+		"goal_subscriptions_pkey":
+		sentinels = append(sentinels, ErrGoalSubscriptionConflict)
 	}
 	return sentinels
 }

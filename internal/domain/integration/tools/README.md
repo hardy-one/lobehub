@@ -1,8 +1,11 @@
-# integration/tools — ToolRegistry 与首批 Tier 1 Builtin Tools（spec §6.5）
+# integration/tools — ToolRegistry 与 Tier 1 Builtin Tools（spec §6.5）
 
-本包实现 `integration.ToolRegistry` 与第一批进程内原生 Go Tier 1 工具：
+本包实现 `integration.ToolRegistry` 与进程内原生 Go Tier 1 工具。首批（LOBE-797）：
 `lobe-calculator`、`lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、
-`lobe-task`、`builtin-goal`（legacy alias `lobe-goal`）。
+`lobe-task`、`builtin-goal`（legacy alias `lobe-goal`）。第三批（LOBE-802）：
+`lobe-notebook`、`lobe-page-agent`、`lobe-brief`、`lobe-verify`、
+`lobe-acceptance-evidence`、`lobe-self-feedback-intent`、`lobe-activator`、
+`lobe-creds`、`lobe-user-interaction`。
 
 ## 基线
 
@@ -14,6 +17,11 @@
 - 对照包：`packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
   各包只提供 manifest/types；执行器语义对照
   `apps/server/src/services/toolExecution/serverRuntimes/*` 与对应 `ExecutionRuntime`。
+- 第三批交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-content-o`，
+  分支 `refactor/native-layer3-integration-tools-content-o`，从主线
+  `refactor/native-backend` HEAD `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。
+  对照包：`packages/builtin-tool-{notebook,page-agent,brief,verify,acceptance-evidence,self-iteration,activator,creds,user-interaction}`
+  与 `apps/server/src/services/toolExecution/serverRuntimes/{notebook,pageAgent,brief,verifyResult,acceptanceEvidence,selfFeedbackIntent,activator,creds,userInteraction}.ts`。
 
 ## 基础设施
 
@@ -148,10 +156,85 @@
   - 支持 legacy alias `lobe-goal` 查找与执行，Execution 返回 canonical
     `builtin-goal`。
 
+## 第三批工具（内容 / 交互 / 验证，LOBE-802）
+
+`ContentInteractionDependencies`（`content_types.go`）与 `NewContentInteractionTools`
+（`content_builtins.go`）为 9 个工具提供必需端口；`BuiltinDependencies.ContentInteraction`
+接入 `NewBuiltinTools` / `NewBuiltinRegistry`，缺任一端口即失败，不注册空壳。所有工具
+`RequiresActor=true`，身份只从 `Scope` 读取，忽略工具参数中的身份字段。
+
+| 工具 identifier | 已实现动作 | 权限 | Intervention |
+| --- | --- | --- | --- |
+| `lobe-notebook` | `createDocument`、`updateDocument`、`getDocument`、`deleteDocument`（基线全部 4 个） | `notebook:read` / `notebook:write` | `never` |
+| `lobe-page-agent` | `initPage`（基线 manifest 唯一动作） | `page-agent:write` | `never` |
+| `lobe-brief` | `createBrief`、`requestCheckpoint`（基线全部 2 个） | `brief:write` | `createBrief: never`；`requestCheckpoint: required`（type `brief_checkpoint`） |
+| `lobe-verify` | `submitVerifyResult`（基线唯一动作） | `verify:submit` | `never` |
+| `lobe-acceptance-evidence` | `listCriteria`、`submitEvidence`、`disputeCriterion`（基线全部 3 个） | `acceptance-evidence:read` / `acceptance-evidence:write` | `never` |
+| `lobe-self-feedback-intent` | `declareSelfFeedbackIntent`（基线唯一动作） | `self-iteration:declare` | `never` |
+| `lobe-activator` | `activateTools`（基线 manifest 唯一动作） | `activator:activate` | `required`（type `activateToolsAudit`） |
+| `lobe-creds` | `checkDeviceCredential`、`authorizeDeviceCredential`、`connectComposioService`、`initiateOAuthConnect`、`injectCredsToSandbox`、`requestCredsInput`（基线全部 6 个） | `creds:read` / `creds:authorize` / `creds:connect` / `creds:inject` / `creds:request` | `authorizeDeviceCredential: required`（type `device_*_authorization`）；`requestCredsInput: always`（type `creds_input`）；其余 `never` |
+| `lobe-user-interaction` | `askUserQuestion`、`submitUserResponse`、`skipUserResponse`、`cancelUserResponse`、`getInteractionState`（基线全部 5 个） | `user-interaction:ask` / `user-interaction:respond` / `user-interaction:read` | `askUserQuestion: always`（type `user_interaction_question`）；其余 `never` |
+
+### 领域 Ports（第三批）
+
+- `NotebookPort`：文档创建/更新/读取/删除；`Scope.TopicID`/`TaskID` 透传。
+- `PageAgentPort`：`InitPage`；需要 `Scope.DocumentID` 页面上下文。
+- `BriefPort`：`CreateBrief`、`RequestCheckpoint`；执行器负责结果类 brief 忽略 actions、
+  默认 actions、decision metadata 规范化（draft/refs/stats/url 安全/长度上限/
+  recommendedAction 只保留匹配 action key 的值）。
+- `VerifyPort`：`SubmitVerifyResult`；需要 `Scope.OperationID`，父 operation 解析留给端口。
+- `AcceptanceEvidencePort`：`ListCriteria`、`SubmitEvidence`、`DisputeCriterion`；需要
+  `Scope.OperationID`；执行器校验证据引用形状（content/documentId/fileId 至少一个、
+  documentId 与 fileId 互斥、gif/screenshot/video 必须引用 fileId）。
+- `SelfIterationPort`：`DeclareIntent`；需要 `Scope.AgentID`/`UserID`/`TopicID`，仅记录
+  建议性意图，不直接改 memory/skill。
+- `ActivatorPort`：已激活 id、manifest 查询/全量发现、标记激活、不可用原因与 skill
+  fallback；执行器实现基线 wire-name 解析（`identifier____apiName____type`、MD5HASH
+  段、裸 API 名唯一匹配、去重、already-active/notAvailable/notFound）。
+- `CredsPort`：设备凭据检查/授权、Composio 服务解析、OAuth 状态/授权 URL、沙箱注入、
+  凭据 key 列表；`injectCredsToSandbox` 对 `credentials.env` 值全部脱敏为 `******`，
+  内容只输出变量名/file 路径；错误统一走 Registry 脱敏，不泄露凭据或内部 cause。
+- `UserInteractionPort`：问题创建与 submit/skip/cancel/get 生命周期；端口按 Scope 隔离
+  requestId。`askUserQuestion` 返回 `pending`，执行器不会自动提交/确认；需要用户输入的
+  流程由端口状态机与审批门承接。
+
+### 第三批逐工具差异 / 延后项
+
+- **notebook**：保留 deprecated 标识与 4 个动作；文档计数/主题关联由端口负责；
+  `onDocumentsMutated` 回调（客户端重校验）不在 Go 工具层。
+- **page-agent**：仅注册基线 manifest 的 `initPage`；`bash`/`editTitle`/`getPageContent`/
+  `modifyNodes`/`replaceText` 未出现在基线 manifest，未注册；协同编辑器会话由
+  `PageAgentPort` 实现负责。
+- **brief**：`requestCheckpoint` 对齐基线 `humanIntervention: required`；`result` 类
+  brief 忽略自定义 actions；decision metadata 规范化在 Go 侧实现；Brief 持久化/任务
+  pause 与格式化由 `BriefPort` 负责。
+- **verify**：基线无 `humanIntervention`，显式声明 `never` + `verify:submit` 权限；
+  父 operation/run 解析、toulmin 落库与 finalize 由 `VerifyPort` 负责。
+- **acceptance-evidence**：基线无 `humanIntervention`，显式声明权限；计划等待/父 run
+  解析、文档/文件存在性校验与 dispute 仲裁由 `AcceptanceEvidencePort` 负责。
+- **self-iteration**：基线无 `humanIntervention`，显式声明 `self-iteration:declare`；
+  限流/门禁/Agent Signal enqueue 由 `SelfIterationPort` 负责；错误不泄露内部 cause。
+- **activator**：基线为动态 intervention（全部已启用时可跳过审批），Go manifest 只有静态
+  策略，因此统一声明 `required` + `activateToolsAudit`，已激活请求也会要求审批（差异）；
+  `activateSkill` 仅在基线 types/executor 中存在、不在 manifest，未单独注册动作，保留为
+  `activateTools` 未命中时的 skill fallback 端口；Agent Signal outcome 上报延后。
+- **creds**：基线无显式权限枚举，本包新增细粒度权限；`authorizeDeviceCredential` 基线
+  `required`、`requestCredsInput` 基线 `always` 对齐；基线依赖 Market/ManagedDevice/
+  Sandbox 外部服务，本包通过 `CredsPort` 抽象，真实适配器延后；`connectComposioService`
+  保持服务端引导用户到 UI 的语义；`initiateOAuthConnect` 使用 `APP_URL`（默认
+  `https://app.lobehub.com`）构造 redirect URI，OAuth 打开/popup 属客户端。
+- **user-interaction**：`askUserQuestion` 基线 `always` 对齐；`renderDisplayControl` 未
+  进入 Go manifest 数据模型（渲染留在 SPA）；基线服务端使用进程内 Map，本包改为可注入
+  `UserInteractionPort`，由端口保证 Scope 隔离与生命周期状态。
+- 所有端口真实领域/PG 适配器与 `cmd/lobe-core` 装配不在本任务范围；测试使用 fake ports，
+  不依赖外网。
+
 ## 未实现项（后续批次）
 
-- 其余 40+ 个 builtin-tool 包（Tier 1 其余领域/网络类、Tier 2 gateway runner、Tier 3
-  外部 runner、MCP Client/Elicitation 等）全部未注册；详见交付报告清单。
+- 其余 builtin-tool 包（含 Tier 1 其余领域/网络类、Tier 2 gateway runner、Tier 3
+  外部 runner、MCP Client/Elicitation 等）未注册；详见交付报告清单。
+- 第三批中依赖 AgentRuntime/外部服务/客户端渲染的动作延后项见上方“第三批逐工具差异 /
+  延后项”，均以端口 + fake 测试承接，不伪装实现。
 - 未提供真实领域服务/PG 适配器（`KnowledgeBasePort` 等）与 `cmd/lobe-core` 装配；
   端口实现留给主线装配批次。因此本包测试使用 fake ports；真实 PG 临时库验证由现有
   集成域 store/api 测试在同门禁中覆盖。
@@ -171,5 +254,6 @@ make gen-check
 
 `tools` 包测试覆盖：Registry 注册/重复 identifier 与 alias/manifest 校验/列表/查找/
 执行/未知工具/未知动作/非法参数/actor/权限与 intervention 元数据/错误分类与脱敏/
-panic 恢复/scope 透传；Schema 子集校验；六个工具各自成功与失败路径（含 permission、
-invalid arguments、端口错误分类、goal 审批门与 legacy alias）。
+panic 恢复/scope 透传；Schema 子集校验；首批六个工具与第三批九个工具各自成功与失败
+路径（含 manifest、permission、invalid arguments、intervention 审批门、端口错误分类与
+脱敏、凭据脱敏、scope 透传、activator wire-name/skill fallback、user-interaction 状态机）。

@@ -517,6 +517,13 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
 `tools` 包两批工具的测试全部使用注入端口 fake，不访问外网、不启动真实 runner/sandbox，
 也不创建临时数据库。
 
+Inbound webhook 运行期规则测试：`core/inbound_webhook_rules_test.go` 与
+`core/inbound_webhook_payload_test.go` 覆盖 per-kind schema/identifier 与 generic/MCP
+payload 解析；`store/inbound_webhook_rules_store_test.go` 与
+`api/inbound_webhook_rules_handler_test.go` 使用真实 PG 临时库覆盖 identifier 冲突/
+并发、create limit 边界与并发、wake 配额预留/释放/窗口过期/并发、state merge 并发与
+CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、错误脱敏与 secret 不泄露。
+
 ## 差异与缺口
 
 - 不实现 gateway 长连接 / RPC 隧道、真实设备命令执行、并发本地执行器与远程

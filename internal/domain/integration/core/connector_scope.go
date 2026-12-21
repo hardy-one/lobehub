@@ -60,6 +60,41 @@ func ValidateConnectorToolDisplayName(value *string) error {
 	return nil
 }
 
+var (
+	connectorToolDeletePrefixes = []string{
+		"delete", "remove", "destroy", "drop", "unlink", "uninstall", "clear", "purge",
+	}
+	connectorToolUpdatePrefixes = []string{
+		"update", "edit", "modify", "patch", "set", "change", "rename", "move",
+	}
+	connectorToolReadPrefixes = []string{
+		"get", "list", "read", "fetch", "search", "find", "check", "describe",
+		"show", "view", "extract", "query", "count",
+	}
+)
+
+// InferConnectorToolCRUDType mirrors inferCrudType in src/libs/mcp/utils.ts:
+// lowercase prefix matching with priority delete > update > read > write.
+func InferConnectorToolCRUDType(toolName string) string {
+	name := strings.ToLower(toolName)
+	for _, prefix := range connectorToolDeletePrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return ToolCRUDTypeDelete
+		}
+	}
+	for _, prefix := range connectorToolUpdatePrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return ToolCRUDTypeUpdate
+		}
+	}
+	for _, prefix := range connectorToolReadPrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return ToolCRUDTypeRead
+		}
+	}
+	return ToolCRUDTypeWrite
+}
+
 // ValidateConnectorToolCRUDType validates read/write/update/delete.
 func ValidateConnectorToolCRUDType(value string) error {
 	switch value {

@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Struct, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, Struct, Timestamp, Value } from "@bufbuild/protobuf";
 import { Connector } from "./connector_pb.js";
 
 /**
@@ -902,6 +902,436 @@ export class ResetConnectorToolPermissionsResponse extends Message<ResetConnecto
 
   static equals(a: ResetConnectorToolPermissionsResponse | PlainMessage<ResetConnectorToolPermissionsResponse> | undefined, b: ResetConnectorToolPermissionsResponse | PlainMessage<ResetConnectorToolPermissionsResponse> | undefined): boolean {
     return proto3.util.equals(ResetConnectorToolPermissionsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.SyncRemoteConnectorToolsRequest
+ */
+export class SyncRemoteConnectorToolsRequest extends Message<SyncRemoteConnectorToolsRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * Optional OAuth account to connect as; defaults to the primary account.
+   *
+   * @generated from field: optional string link_id = 2;
+   */
+  linkId?: string;
+
+  /**
+   * True replaces the catalog: auto tools no longer listed are removed and
+   * tools carrying local settings are marked unavailable.
+   *
+   * @generated from field: bool replace_catalog = 3;
+   */
+  replaceCatalog = false;
+
+  /**
+   * Optional runtime agent context for strict agent-aware resolution.
+   *
+   * @generated from field: optional string agent_id = 4;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string topic_id = 5;
+   */
+  topicId?: string;
+
+  constructor(data?: PartialMessage<SyncRemoteConnectorToolsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.SyncRemoteConnectorToolsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "link_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "replace_catalog", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SyncRemoteConnectorToolsRequest {
+    return new SyncRemoteConnectorToolsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SyncRemoteConnectorToolsRequest {
+    return new SyncRemoteConnectorToolsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SyncRemoteConnectorToolsRequest {
+    return new SyncRemoteConnectorToolsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SyncRemoteConnectorToolsRequest | PlainMessage<SyncRemoteConnectorToolsRequest> | undefined, b: SyncRemoteConnectorToolsRequest | PlainMessage<SyncRemoteConnectorToolsRequest> | undefined): boolean {
+    return proto3.util.equals(SyncRemoteConnectorToolsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.SyncRemoteConnectorToolsResponse
+ */
+export class SyncRemoteConnectorToolsResponse extends Message<SyncRemoteConnectorToolsResponse> {
+  /**
+   * @generated from field: int32 tool_count = 1;
+   */
+  toolCount = 0;
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.ConnectorTool items = 2;
+   */
+  items: ConnectorTool[] = [];
+
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 3;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<SyncRemoteConnectorToolsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.SyncRemoteConnectorToolsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "tool_count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 2, name: "items", kind: "message", T: ConnectorTool, repeated: true },
+    { no: 3, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SyncRemoteConnectorToolsResponse {
+    return new SyncRemoteConnectorToolsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SyncRemoteConnectorToolsResponse {
+    return new SyncRemoteConnectorToolsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SyncRemoteConnectorToolsResponse {
+    return new SyncRemoteConnectorToolsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SyncRemoteConnectorToolsResponse | PlainMessage<SyncRemoteConnectorToolsResponse> | undefined, b: SyncRemoteConnectorToolsResponse | PlainMessage<SyncRemoteConnectorToolsResponse> | undefined): boolean {
+    return proto3.util.equals(SyncRemoteConnectorToolsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CallConnectorToolRequest
+ */
+export class CallConnectorToolRequest extends Message<CallConnectorToolRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string tool_name = 2;
+   */
+  toolName = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct arguments = 3;
+   */
+  arguments?: Struct;
+
+  /**
+   * Optional OAuth account to call as; defaults to the primary account.
+   *
+   * @generated from field: optional string link_id = 4;
+   */
+  linkId?: string;
+
+  /**
+   * Optional runtime agent context for strict agent-aware resolution.
+   *
+   * @generated from field: optional string agent_id = 5;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string topic_id = 6;
+   */
+  topicId?: string;
+
+  /**
+   * Refuses tools that require human approval when no approver is present.
+   *
+   * @generated from field: bool unattended = 7;
+   */
+  unattended = false;
+
+  constructor(data?: PartialMessage<CallConnectorToolRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CallConnectorToolRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "tool_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "arguments", kind: "message", T: Struct },
+    { no: 4, name: "link_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "unattended", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CallConnectorToolRequest {
+    return new CallConnectorToolRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CallConnectorToolRequest {
+    return new CallConnectorToolRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CallConnectorToolRequest {
+    return new CallConnectorToolRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CallConnectorToolRequest | PlainMessage<CallConnectorToolRequest> | undefined, b: CallConnectorToolRequest | PlainMessage<CallConnectorToolRequest> | undefined): boolean {
+    return proto3.util.equals(CallConnectorToolRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ConnectorToolCallContent
+ */
+export class ConnectorToolCallContent extends Message<ConnectorToolCallContent> {
+  /**
+   * @generated from field: string type = 1;
+   */
+  type = "";
+
+  /**
+   * @generated from field: optional string text = 2;
+   */
+  text?: string;
+
+  /**
+   * @generated from field: optional string data = 3;
+   */
+  data?: string;
+
+  /**
+   * @generated from field: optional string mime_type = 4;
+   */
+  mimeType?: string;
+
+  /**
+   * @generated from field: optional string uri = 5;
+   */
+  uri?: string;
+
+  /**
+   * @generated from field: optional string name = 6;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: optional string title = 7;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string description = 8;
+   */
+  description?: string;
+
+  /**
+   * @generated from field: optional int64 size = 9;
+   */
+  size?: bigint;
+
+  /**
+   * @generated from field: optional lobehub.v1.integration.ConnectorToolResourceContent resource = 10;
+   */
+  resource?: ConnectorToolResourceContent;
+
+  constructor(data?: PartialMessage<ConnectorToolCallContent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorToolCallContent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "data", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "mime_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "uri", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "size", kind: "scalar", T: 3 /* ScalarType.INT64 */, opt: true },
+    { no: 10, name: "resource", kind: "message", T: ConnectorToolResourceContent, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorToolCallContent {
+    return new ConnectorToolCallContent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorToolCallContent {
+    return new ConnectorToolCallContent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorToolCallContent {
+    return new ConnectorToolCallContent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorToolCallContent | PlainMessage<ConnectorToolCallContent> | undefined, b: ConnectorToolCallContent | PlainMessage<ConnectorToolCallContent> | undefined): boolean {
+    return proto3.util.equals(ConnectorToolCallContent, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ConnectorToolResourceContent
+ */
+export class ConnectorToolResourceContent extends Message<ConnectorToolResourceContent> {
+  /**
+   * @generated from field: string uri = 1;
+   */
+  uri = "";
+
+  /**
+   * @generated from field: optional string mime_type = 2;
+   */
+  mimeType?: string;
+
+  /**
+   * @generated from field: optional string text = 3;
+   */
+  text?: string;
+
+  /**
+   * @generated from field: optional string blob = 4;
+   */
+  blob?: string;
+
+  constructor(data?: PartialMessage<ConnectorToolResourceContent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorToolResourceContent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "uri", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "mime_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "blob", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorToolResourceContent {
+    return new ConnectorToolResourceContent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorToolResourceContent {
+    return new ConnectorToolResourceContent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorToolResourceContent {
+    return new ConnectorToolResourceContent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorToolResourceContent | PlainMessage<ConnectorToolResourceContent> | undefined, b: ConnectorToolResourceContent | PlainMessage<ConnectorToolResourceContent> | undefined): boolean {
+    return proto3.util.equals(ConnectorToolResourceContent, a, b);
+  }
+}
+
+/**
+ * ConnectorToolCallResult mirrors the normalized MCP tools/call result.
+ *
+ * @generated from message lobehub.v1.integration.ConnectorToolCallResult
+ */
+export class ConnectorToolCallResult extends Message<ConnectorToolCallResult> {
+  /**
+   * @generated from field: repeated lobehub.v1.integration.ConnectorToolCallContent content = 1;
+   */
+  content: ConnectorToolCallContent[] = [];
+
+  /**
+   * @generated from field: optional google.protobuf.Value structured_content = 2;
+   */
+  structuredContent?: Value;
+
+  /**
+   * @generated from field: bool is_error = 3;
+   */
+  isError = false;
+
+  constructor(data?: PartialMessage<ConnectorToolCallResult>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorToolCallResult";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "content", kind: "message", T: ConnectorToolCallContent, repeated: true },
+    { no: 2, name: "structured_content", kind: "message", T: Value, opt: true },
+    { no: 3, name: "is_error", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorToolCallResult {
+    return new ConnectorToolCallResult().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorToolCallResult {
+    return new ConnectorToolCallResult().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorToolCallResult {
+    return new ConnectorToolCallResult().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorToolCallResult | PlainMessage<ConnectorToolCallResult> | undefined, b: ConnectorToolCallResult | PlainMessage<ConnectorToolCallResult> | undefined): boolean {
+    return proto3.util.equals(ConnectorToolCallResult, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CallConnectorToolResponse
+ */
+export class CallConnectorToolResponse extends Message<CallConnectorToolResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorToolCallResult result = 1;
+   */
+  result?: ConnectorToolCallResult;
+
+  constructor(data?: PartialMessage<CallConnectorToolResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CallConnectorToolResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "result", kind: "message", T: ConnectorToolCallResult },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CallConnectorToolResponse {
+    return new CallConnectorToolResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CallConnectorToolResponse {
+    return new CallConnectorToolResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CallConnectorToolResponse {
+    return new CallConnectorToolResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CallConnectorToolResponse | PlainMessage<CallConnectorToolResponse> | undefined, b: CallConnectorToolResponse | PlainMessage<CallConnectorToolResponse> | undefined): boolean {
+    return proto3.util.equals(CallConnectorToolResponse, a, b);
   }
 }
 

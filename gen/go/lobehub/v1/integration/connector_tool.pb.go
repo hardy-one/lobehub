@@ -1137,6 +1137,530 @@ func (x *ResetConnectorToolPermissionsResponse) GetToolCount() int32 {
 	return 0
 }
 
+type SyncRemoteConnectorToolsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	// Optional OAuth account to connect as; defaults to the primary account.
+	LinkId *string `protobuf:"bytes,2,opt,name=link_id,json=linkId,proto3,oneof" json:"link_id,omitempty"`
+	// True replaces the catalog: auto tools no longer listed are removed and
+	// tools carrying local settings are marked unavailable.
+	ReplaceCatalog bool `protobuf:"varint,3,opt,name=replace_catalog,json=replaceCatalog,proto3" json:"replace_catalog,omitempty"`
+	// Optional runtime agent context for strict agent-aware resolution.
+	AgentId       *string `protobuf:"bytes,4,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	TopicId       *string `protobuf:"bytes,5,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncRemoteConnectorToolsRequest) Reset() {
+	*x = SyncRemoteConnectorToolsRequest{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncRemoteConnectorToolsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncRemoteConnectorToolsRequest) ProtoMessage() {}
+
+func (x *SyncRemoteConnectorToolsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncRemoteConnectorToolsRequest.ProtoReflect.Descriptor instead.
+func (*SyncRemoteConnectorToolsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SyncRemoteConnectorToolsRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+func (x *SyncRemoteConnectorToolsRequest) GetLinkId() string {
+	if x != nil && x.LinkId != nil {
+		return *x.LinkId
+	}
+	return ""
+}
+
+func (x *SyncRemoteConnectorToolsRequest) GetReplaceCatalog() bool {
+	if x != nil {
+		return x.ReplaceCatalog
+	}
+	return false
+}
+
+func (x *SyncRemoteConnectorToolsRequest) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *SyncRemoteConnectorToolsRequest) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
+	}
+	return ""
+}
+
+type SyncRemoteConnectorToolsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ToolCount     int32                  `protobuf:"varint,1,opt,name=tool_count,json=toolCount,proto3" json:"tool_count,omitempty"`
+	Items         []*ConnectorTool       `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	Connector     *Connector             `protobuf:"bytes,3,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncRemoteConnectorToolsResponse) Reset() {
+	*x = SyncRemoteConnectorToolsResponse{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncRemoteConnectorToolsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncRemoteConnectorToolsResponse) ProtoMessage() {}
+
+func (x *SyncRemoteConnectorToolsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncRemoteConnectorToolsResponse.ProtoReflect.Descriptor instead.
+func (*SyncRemoteConnectorToolsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SyncRemoteConnectorToolsResponse) GetToolCount() int32 {
+	if x != nil {
+		return x.ToolCount
+	}
+	return 0
+}
+
+func (x *SyncRemoteConnectorToolsResponse) GetItems() []*ConnectorTool {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *SyncRemoteConnectorToolsResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type CallConnectorToolRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	ToolName    string                 `protobuf:"bytes,2,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	Arguments   *structpb.Struct       `protobuf:"bytes,3,opt,name=arguments,proto3" json:"arguments,omitempty"`
+	// Optional OAuth account to call as; defaults to the primary account.
+	LinkId *string `protobuf:"bytes,4,opt,name=link_id,json=linkId,proto3,oneof" json:"link_id,omitempty"`
+	// Optional runtime agent context for strict agent-aware resolution.
+	AgentId *string `protobuf:"bytes,5,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	TopicId *string `protobuf:"bytes,6,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
+	// Refuses tools that require human approval when no approver is present.
+	Unattended    bool `protobuf:"varint,7,opt,name=unattended,proto3" json:"unattended,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallConnectorToolRequest) Reset() {
+	*x = CallConnectorToolRequest{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallConnectorToolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallConnectorToolRequest) ProtoMessage() {}
+
+func (x *CallConnectorToolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallConnectorToolRequest.ProtoReflect.Descriptor instead.
+func (*CallConnectorToolRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CallConnectorToolRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+func (x *CallConnectorToolRequest) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *CallConnectorToolRequest) GetArguments() *structpb.Struct {
+	if x != nil {
+		return x.Arguments
+	}
+	return nil
+}
+
+func (x *CallConnectorToolRequest) GetLinkId() string {
+	if x != nil && x.LinkId != nil {
+		return *x.LinkId
+	}
+	return ""
+}
+
+func (x *CallConnectorToolRequest) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *CallConnectorToolRequest) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
+	}
+	return ""
+}
+
+func (x *CallConnectorToolRequest) GetUnattended() bool {
+	if x != nil {
+		return x.Unattended
+	}
+	return false
+}
+
+type ConnectorToolCallContent struct {
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	Type          string                        `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Text          *string                       `protobuf:"bytes,2,opt,name=text,proto3,oneof" json:"text,omitempty"`
+	Data          *string                       `protobuf:"bytes,3,opt,name=data,proto3,oneof" json:"data,omitempty"`
+	MimeType      *string                       `protobuf:"bytes,4,opt,name=mime_type,json=mimeType,proto3,oneof" json:"mime_type,omitempty"`
+	Uri           *string                       `protobuf:"bytes,5,opt,name=uri,proto3,oneof" json:"uri,omitempty"`
+	Name          *string                       `protobuf:"bytes,6,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Title         *string                       `protobuf:"bytes,7,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description   *string                       `protobuf:"bytes,8,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Size          *int64                        `protobuf:"varint,9,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	Resource      *ConnectorToolResourceContent `protobuf:"bytes,10,opt,name=resource,proto3,oneof" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorToolCallContent) Reset() {
+	*x = ConnectorToolCallContent{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorToolCallContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorToolCallContent) ProtoMessage() {}
+
+func (x *ConnectorToolCallContent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorToolCallContent.ProtoReflect.Descriptor instead.
+func (*ConnectorToolCallContent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ConnectorToolCallContent) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetText() string {
+	if x != nil && x.Text != nil {
+		return *x.Text
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetData() string {
+	if x != nil && x.Data != nil {
+		return *x.Data
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetMimeType() string {
+	if x != nil && x.MimeType != nil {
+		return *x.MimeType
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetUri() string {
+	if x != nil && x.Uri != nil {
+		return *x.Uri
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ConnectorToolCallContent) GetSize() int64 {
+	if x != nil && x.Size != nil {
+		return *x.Size
+	}
+	return 0
+}
+
+func (x *ConnectorToolCallContent) GetResource() *ConnectorToolResourceContent {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+type ConnectorToolResourceContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uri           string                 `protobuf:"bytes,1,opt,name=uri,proto3" json:"uri,omitempty"`
+	MimeType      *string                `protobuf:"bytes,2,opt,name=mime_type,json=mimeType,proto3,oneof" json:"mime_type,omitempty"`
+	Text          *string                `protobuf:"bytes,3,opt,name=text,proto3,oneof" json:"text,omitempty"`
+	Blob          *string                `protobuf:"bytes,4,opt,name=blob,proto3,oneof" json:"blob,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorToolResourceContent) Reset() {
+	*x = ConnectorToolResourceContent{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorToolResourceContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorToolResourceContent) ProtoMessage() {}
+
+func (x *ConnectorToolResourceContent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorToolResourceContent.ProtoReflect.Descriptor instead.
+func (*ConnectorToolResourceContent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ConnectorToolResourceContent) GetUri() string {
+	if x != nil {
+		return x.Uri
+	}
+	return ""
+}
+
+func (x *ConnectorToolResourceContent) GetMimeType() string {
+	if x != nil && x.MimeType != nil {
+		return *x.MimeType
+	}
+	return ""
+}
+
+func (x *ConnectorToolResourceContent) GetText() string {
+	if x != nil && x.Text != nil {
+		return *x.Text
+	}
+	return ""
+}
+
+func (x *ConnectorToolResourceContent) GetBlob() string {
+	if x != nil && x.Blob != nil {
+		return *x.Blob
+	}
+	return ""
+}
+
+// ConnectorToolCallResult mirrors the normalized MCP tools/call result.
+type ConnectorToolCallResult struct {
+	state             protoimpl.MessageState      `protogen:"open.v1"`
+	Content           []*ConnectorToolCallContent `protobuf:"bytes,1,rep,name=content,proto3" json:"content,omitempty"`
+	StructuredContent *structpb.Value             `protobuf:"bytes,2,opt,name=structured_content,json=structuredContent,proto3,oneof" json:"structured_content,omitempty"`
+	IsError           bool                        `protobuf:"varint,3,opt,name=is_error,json=isError,proto3" json:"is_error,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ConnectorToolCallResult) Reset() {
+	*x = ConnectorToolCallResult{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorToolCallResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorToolCallResult) ProtoMessage() {}
+
+func (x *ConnectorToolCallResult) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorToolCallResult.ProtoReflect.Descriptor instead.
+func (*ConnectorToolCallResult) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ConnectorToolCallResult) GetContent() []*ConnectorToolCallContent {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ConnectorToolCallResult) GetStructuredContent() *structpb.Value {
+	if x != nil {
+		return x.StructuredContent
+	}
+	return nil
+}
+
+func (x *ConnectorToolCallResult) GetIsError() bool {
+	if x != nil {
+		return x.IsError
+	}
+	return false
+}
+
+type CallConnectorToolResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Result        *ConnectorToolCallResult `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallConnectorToolResponse) Reset() {
+	*x = CallConnectorToolResponse{}
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallConnectorToolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallConnectorToolResponse) ProtoMessage() {}
+
+func (x *CallConnectorToolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_tool_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallConnectorToolResponse.ProtoReflect.Descriptor instead.
+func (*CallConnectorToolResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CallConnectorToolResponse) GetResult() *ConnectorToolCallResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
 var File_lobehub_v1_integration_connector_tool_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_connector_tool_proto_rawDesc = "" +
@@ -1229,7 +1753,74 @@ const file_lobehub_v1_integration_connector_tool_proto_rawDesc = "" +
 	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\"F\n" +
 	"%ResetConnectorToolPermissionsResponse\x12\x1d\n" +
 	"\n" +
-	"tool_count\x18\x01 \x01(\x05R\ttoolCount*\x97\x01\n" +
+	"tool_count\x18\x01 \x01(\x05R\ttoolCount\"\xf1\x01\n" +
+	"\x1fSyncRemoteConnectorToolsRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\x12\x1c\n" +
+	"\alink_id\x18\x02 \x01(\tH\x00R\x06linkId\x88\x01\x01\x12'\n" +
+	"\x0freplace_catalog\x18\x03 \x01(\bR\x0ereplaceCatalog\x12\x1e\n" +
+	"\bagent_id\x18\x04 \x01(\tH\x01R\aagentId\x88\x01\x01\x12\x1e\n" +
+	"\btopic_id\x18\x05 \x01(\tH\x02R\atopicId\x88\x01\x01B\n" +
+	"\n" +
+	"\b_link_idB\v\n" +
+	"\t_agent_idB\v\n" +
+	"\t_topic_id\"\xbf\x01\n" +
+	" SyncRemoteConnectorToolsResponse\x12\x1d\n" +
+	"\n" +
+	"tool_count\x18\x01 \x01(\x05R\ttoolCount\x12;\n" +
+	"\x05items\x18\x02 \x03(\v2%.lobehub.v1.integration.ConnectorToolR\x05items\x12?\n" +
+	"\tconnector\x18\x03 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"\xb5\x02\n" +
+	"\x18CallConnectorToolRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\x12\x1b\n" +
+	"\ttool_name\x18\x02 \x01(\tR\btoolName\x125\n" +
+	"\targuments\x18\x03 \x01(\v2\x17.google.protobuf.StructR\targuments\x12\x1c\n" +
+	"\alink_id\x18\x04 \x01(\tH\x00R\x06linkId\x88\x01\x01\x12\x1e\n" +
+	"\bagent_id\x18\x05 \x01(\tH\x01R\aagentId\x88\x01\x01\x12\x1e\n" +
+	"\btopic_id\x18\x06 \x01(\tH\x02R\atopicId\x88\x01\x01\x12\x1e\n" +
+	"\n" +
+	"unattended\x18\a \x01(\bR\n" +
+	"unattendedB\n" +
+	"\n" +
+	"\b_link_idB\v\n" +
+	"\t_agent_idB\v\n" +
+	"\t_topic_id\"\xc5\x03\n" +
+	"\x18ConnectorToolCallContent\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x17\n" +
+	"\x04text\x18\x02 \x01(\tH\x00R\x04text\x88\x01\x01\x12\x17\n" +
+	"\x04data\x18\x03 \x01(\tH\x01R\x04data\x88\x01\x01\x12 \n" +
+	"\tmime_type\x18\x04 \x01(\tH\x02R\bmimeType\x88\x01\x01\x12\x15\n" +
+	"\x03uri\x18\x05 \x01(\tH\x03R\x03uri\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x06 \x01(\tH\x04R\x04name\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\a \x01(\tH\x05R\x05title\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\b \x01(\tH\x06R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04size\x18\t \x01(\x03H\aR\x04size\x88\x01\x01\x12U\n" +
+	"\bresource\x18\n" +
+	" \x01(\v24.lobehub.v1.integration.ConnectorToolResourceContentH\bR\bresource\x88\x01\x01B\a\n" +
+	"\x05_textB\a\n" +
+	"\x05_dataB\f\n" +
+	"\n" +
+	"_mime_typeB\x06\n" +
+	"\x04_uriB\a\n" +
+	"\x05_nameB\b\n" +
+	"\x06_titleB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_sizeB\v\n" +
+	"\t_resource\"\xa4\x01\n" +
+	"\x1cConnectorToolResourceContent\x12\x10\n" +
+	"\x03uri\x18\x01 \x01(\tR\x03uri\x12 \n" +
+	"\tmime_type\x18\x02 \x01(\tH\x00R\bmimeType\x88\x01\x01\x12\x17\n" +
+	"\x04text\x18\x03 \x01(\tH\x01R\x04text\x88\x01\x01\x12\x17\n" +
+	"\x04blob\x18\x04 \x01(\tH\x02R\x04blob\x88\x01\x01B\f\n" +
+	"\n" +
+	"_mime_typeB\a\n" +
+	"\x05_textB\a\n" +
+	"\x05_blob\"\xe3\x01\n" +
+	"\x17ConnectorToolCallResult\x12J\n" +
+	"\acontent\x18\x01 \x03(\v20.lobehub.v1.integration.ConnectorToolCallContentR\acontent\x12J\n" +
+	"\x12structured_content\x18\x02 \x01(\v2\x16.google.protobuf.ValueH\x00R\x11structuredContent\x88\x01\x01\x12\x19\n" +
+	"\bis_error\x18\x03 \x01(\bR\aisErrorB\x15\n" +
+	"\x13_structured_content\"d\n" +
+	"\x19CallConnectorToolResponse\x12G\n" +
+	"\x06result\x18\x01 \x01(\v2/.lobehub.v1.integration.ConnectorToolCallResultR\x06result*\x97\x01\n" +
 	"\fToolCrudType\x12\x1e\n" +
 	"\x1aTOOL_CRUD_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13TOOL_CRUD_TYPE_READ\x10\x01\x12\x18\n" +
@@ -1240,7 +1831,7 @@ const file_lobehub_v1_integration_connector_tool_proto_rawDesc = "" +
 	"%CONNECTOR_TOOL_PERMISSION_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCONNECTOR_TOOL_PERMISSION_AUTO\x10\x01\x12,\n" +
 	"(CONNECTOR_TOOL_PERMISSION_NEEDS_APPROVAL\x10\x02\x12&\n" +
-	"\"CONNECTOR_TOOL_PERMISSION_DISABLED\x10\x032\xd8\a\n" +
+	"\"CONNECTOR_TOOL_PERMISSION_DISABLED\x10\x032\xe2\t\n" +
 	"\x14ConnectorToolService\x12{\n" +
 	"\x12ListConnectorTools\x121.lobehub.v1.integration.ListConnectorToolsRequest\x1a2.lobehub.v1.integration.ListConnectorToolsResponse\x12~\n" +
 	"\x13QueryConnectorTools\x122.lobehub.v1.integration.QueryConnectorToolsRequest\x1a3.lobehub.v1.integration.QueryConnectorToolsResponse\x12u\n" +
@@ -1248,7 +1839,9 @@ const file_lobehub_v1_integration_connector_tool_proto_rawDesc = "" +
 	"\x12SyncConnectorTools\x121.lobehub.v1.integration.SyncConnectorToolsRequest\x1a2.lobehub.v1.integration.SyncConnectorToolsResponse\x12\x90\x01\n" +
 	"\x19DeleteConnectorToolsNotIn\x128.lobehub.v1.integration.DeleteConnectorToolsNotInRequest\x1a9.lobehub.v1.integration.DeleteConnectorToolsNotInResponse\x12\x9c\x01\n" +
 	"\x1dUpdateConnectorToolPermission\x12<.lobehub.v1.integration.UpdateConnectorToolPermissionRequest\x1a=.lobehub.v1.integration.UpdateConnectorToolPermissionResponse\x12\x9c\x01\n" +
-	"\x1dResetConnectorToolPermissions\x12<.lobehub.v1.integration.ResetConnectorToolPermissionsRequest\x1a=.lobehub.v1.integration.ResetConnectorToolPermissionsResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
+	"\x1dResetConnectorToolPermissions\x12<.lobehub.v1.integration.ResetConnectorToolPermissionsRequest\x1a=.lobehub.v1.integration.ResetConnectorToolPermissionsResponse\x12\x8d\x01\n" +
+	"\x18SyncRemoteConnectorTools\x127.lobehub.v1.integration.SyncRemoteConnectorToolsRequest\x1a8.lobehub.v1.integration.SyncRemoteConnectorToolsResponse\x12x\n" +
+	"\x11CallConnectorTool\x120.lobehub.v1.integration.CallConnectorToolRequest\x1a1.lobehub.v1.integration.CallConnectorToolResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_integration_connector_tool_proto_rawDescOnce sync.Once
@@ -1263,7 +1856,7 @@ func file_lobehub_v1_integration_connector_tool_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_integration_connector_tool_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_lobehub_v1_integration_connector_tool_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_lobehub_v1_integration_connector_tool_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_lobehub_v1_integration_connector_tool_proto_goTypes = []any{
 	(ToolCrudType)(0),                             // 0: lobehub.v1.integration.ToolCrudType
 	(ConnectorToolPermission)(0),                  // 1: lobehub.v1.integration.ConnectorToolPermission
@@ -1283,55 +1876,74 @@ var file_lobehub_v1_integration_connector_tool_proto_goTypes = []any{
 	(*UpdateConnectorToolPermissionResponse)(nil), // 15: lobehub.v1.integration.UpdateConnectorToolPermissionResponse
 	(*ResetConnectorToolPermissionsRequest)(nil),  // 16: lobehub.v1.integration.ResetConnectorToolPermissionsRequest
 	(*ResetConnectorToolPermissionsResponse)(nil), // 17: lobehub.v1.integration.ResetConnectorToolPermissionsResponse
-	(*structpb.Struct)(nil),                       // 18: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                 // 19: google.protobuf.Timestamp
-	(*Connector)(nil),                             // 20: lobehub.v1.integration.Connector
+	(*SyncRemoteConnectorToolsRequest)(nil),       // 18: lobehub.v1.integration.SyncRemoteConnectorToolsRequest
+	(*SyncRemoteConnectorToolsResponse)(nil),      // 19: lobehub.v1.integration.SyncRemoteConnectorToolsResponse
+	(*CallConnectorToolRequest)(nil),              // 20: lobehub.v1.integration.CallConnectorToolRequest
+	(*ConnectorToolCallContent)(nil),              // 21: lobehub.v1.integration.ConnectorToolCallContent
+	(*ConnectorToolResourceContent)(nil),          // 22: lobehub.v1.integration.ConnectorToolResourceContent
+	(*ConnectorToolCallResult)(nil),               // 23: lobehub.v1.integration.ConnectorToolCallResult
+	(*CallConnectorToolResponse)(nil),             // 24: lobehub.v1.integration.CallConnectorToolResponse
+	(*structpb.Struct)(nil),                       // 25: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                 // 26: google.protobuf.Timestamp
+	(*Connector)(nil),                             // 27: lobehub.v1.integration.Connector
+	(*structpb.Value)(nil),                        // 28: google.protobuf.Value
 }
 var file_lobehub_v1_integration_connector_tool_proto_depIdxs = []int32{
-	18, // 0: lobehub.v1.integration.ConnectorTool.input_schema:type_name -> google.protobuf.Struct
-	18, // 1: lobehub.v1.integration.ConnectorTool.output_schema:type_name -> google.protobuf.Struct
+	25, // 0: lobehub.v1.integration.ConnectorTool.input_schema:type_name -> google.protobuf.Struct
+	25, // 1: lobehub.v1.integration.ConnectorTool.output_schema:type_name -> google.protobuf.Struct
 	0,  // 2: lobehub.v1.integration.ConnectorTool.crud_type:type_name -> lobehub.v1.integration.ToolCrudType
-	18, // 3: lobehub.v1.integration.ConnectorTool.render_config:type_name -> google.protobuf.Struct
+	25, // 3: lobehub.v1.integration.ConnectorTool.render_config:type_name -> google.protobuf.Struct
 	1,  // 4: lobehub.v1.integration.ConnectorTool.permission:type_name -> lobehub.v1.integration.ConnectorToolPermission
-	18, // 5: lobehub.v1.integration.ConnectorTool.work_artifact_config:type_name -> google.protobuf.Struct
-	18, // 6: lobehub.v1.integration.ConnectorTool.limit_config:type_name -> google.protobuf.Struct
-	18, // 7: lobehub.v1.integration.ConnectorTool.metadata:type_name -> google.protobuf.Struct
-	19, // 8: lobehub.v1.integration.ConnectorTool.accessed_at:type_name -> google.protobuf.Timestamp
-	19, // 9: lobehub.v1.integration.ConnectorTool.created_at:type_name -> google.protobuf.Timestamp
-	19, // 10: lobehub.v1.integration.ConnectorTool.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 5: lobehub.v1.integration.ConnectorTool.work_artifact_config:type_name -> google.protobuf.Struct
+	25, // 6: lobehub.v1.integration.ConnectorTool.limit_config:type_name -> google.protobuf.Struct
+	25, // 7: lobehub.v1.integration.ConnectorTool.metadata:type_name -> google.protobuf.Struct
+	26, // 8: lobehub.v1.integration.ConnectorTool.accessed_at:type_name -> google.protobuf.Timestamp
+	26, // 9: lobehub.v1.integration.ConnectorTool.created_at:type_name -> google.protobuf.Timestamp
+	26, // 10: lobehub.v1.integration.ConnectorTool.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 11: lobehub.v1.integration.ListConnectorToolsResponse.items:type_name -> lobehub.v1.integration.ConnectorTool
 	2,  // 12: lobehub.v1.integration.QueryConnectorToolsResponse.items:type_name -> lobehub.v1.integration.ConnectorTool
 	2,  // 13: lobehub.v1.integration.GetConnectorToolResponse.tool:type_name -> lobehub.v1.integration.ConnectorTool
-	18, // 14: lobehub.v1.integration.ConnectorToolInput.input_schema:type_name -> google.protobuf.Struct
-	18, // 15: lobehub.v1.integration.ConnectorToolInput.output_schema:type_name -> google.protobuf.Struct
+	25, // 14: lobehub.v1.integration.ConnectorToolInput.input_schema:type_name -> google.protobuf.Struct
+	25, // 15: lobehub.v1.integration.ConnectorToolInput.output_schema:type_name -> google.protobuf.Struct
 	0,  // 16: lobehub.v1.integration.ConnectorToolInput.crud_type:type_name -> lobehub.v1.integration.ToolCrudType
 	1,  // 17: lobehub.v1.integration.ConnectorToolInput.default_permission:type_name -> lobehub.v1.integration.ConnectorToolPermission
-	18, // 18: lobehub.v1.integration.ConnectorToolInput.render_config:type_name -> google.protobuf.Struct
-	18, // 19: lobehub.v1.integration.ConnectorToolInput.metadata:type_name -> google.protobuf.Struct
+	25, // 18: lobehub.v1.integration.ConnectorToolInput.render_config:type_name -> google.protobuf.Struct
+	25, // 19: lobehub.v1.integration.ConnectorToolInput.metadata:type_name -> google.protobuf.Struct
 	9,  // 20: lobehub.v1.integration.SyncConnectorToolsRequest.tools:type_name -> lobehub.v1.integration.ConnectorToolInput
 	2,  // 21: lobehub.v1.integration.SyncConnectorToolsResponse.items:type_name -> lobehub.v1.integration.ConnectorTool
-	20, // 22: lobehub.v1.integration.SyncConnectorToolsResponse.connector:type_name -> lobehub.v1.integration.Connector
+	27, // 22: lobehub.v1.integration.SyncConnectorToolsResponse.connector:type_name -> lobehub.v1.integration.Connector
 	1,  // 23: lobehub.v1.integration.UpdateConnectorToolPermissionRequest.permission:type_name -> lobehub.v1.integration.ConnectorToolPermission
 	2,  // 24: lobehub.v1.integration.UpdateConnectorToolPermissionResponse.tool:type_name -> lobehub.v1.integration.ConnectorTool
-	3,  // 25: lobehub.v1.integration.ConnectorToolService.ListConnectorTools:input_type -> lobehub.v1.integration.ListConnectorToolsRequest
-	5,  // 26: lobehub.v1.integration.ConnectorToolService.QueryConnectorTools:input_type -> lobehub.v1.integration.QueryConnectorToolsRequest
-	7,  // 27: lobehub.v1.integration.ConnectorToolService.GetConnectorTool:input_type -> lobehub.v1.integration.GetConnectorToolRequest
-	10, // 28: lobehub.v1.integration.ConnectorToolService.SyncConnectorTools:input_type -> lobehub.v1.integration.SyncConnectorToolsRequest
-	12, // 29: lobehub.v1.integration.ConnectorToolService.DeleteConnectorToolsNotIn:input_type -> lobehub.v1.integration.DeleteConnectorToolsNotInRequest
-	14, // 30: lobehub.v1.integration.ConnectorToolService.UpdateConnectorToolPermission:input_type -> lobehub.v1.integration.UpdateConnectorToolPermissionRequest
-	16, // 31: lobehub.v1.integration.ConnectorToolService.ResetConnectorToolPermissions:input_type -> lobehub.v1.integration.ResetConnectorToolPermissionsRequest
-	4,  // 32: lobehub.v1.integration.ConnectorToolService.ListConnectorTools:output_type -> lobehub.v1.integration.ListConnectorToolsResponse
-	6,  // 33: lobehub.v1.integration.ConnectorToolService.QueryConnectorTools:output_type -> lobehub.v1.integration.QueryConnectorToolsResponse
-	8,  // 34: lobehub.v1.integration.ConnectorToolService.GetConnectorTool:output_type -> lobehub.v1.integration.GetConnectorToolResponse
-	11, // 35: lobehub.v1.integration.ConnectorToolService.SyncConnectorTools:output_type -> lobehub.v1.integration.SyncConnectorToolsResponse
-	13, // 36: lobehub.v1.integration.ConnectorToolService.DeleteConnectorToolsNotIn:output_type -> lobehub.v1.integration.DeleteConnectorToolsNotInResponse
-	15, // 37: lobehub.v1.integration.ConnectorToolService.UpdateConnectorToolPermission:output_type -> lobehub.v1.integration.UpdateConnectorToolPermissionResponse
-	17, // 38: lobehub.v1.integration.ConnectorToolService.ResetConnectorToolPermissions:output_type -> lobehub.v1.integration.ResetConnectorToolPermissionsResponse
-	32, // [32:39] is the sub-list for method output_type
-	25, // [25:32] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	2,  // 25: lobehub.v1.integration.SyncRemoteConnectorToolsResponse.items:type_name -> lobehub.v1.integration.ConnectorTool
+	27, // 26: lobehub.v1.integration.SyncRemoteConnectorToolsResponse.connector:type_name -> lobehub.v1.integration.Connector
+	25, // 27: lobehub.v1.integration.CallConnectorToolRequest.arguments:type_name -> google.protobuf.Struct
+	22, // 28: lobehub.v1.integration.ConnectorToolCallContent.resource:type_name -> lobehub.v1.integration.ConnectorToolResourceContent
+	21, // 29: lobehub.v1.integration.ConnectorToolCallResult.content:type_name -> lobehub.v1.integration.ConnectorToolCallContent
+	28, // 30: lobehub.v1.integration.ConnectorToolCallResult.structured_content:type_name -> google.protobuf.Value
+	23, // 31: lobehub.v1.integration.CallConnectorToolResponse.result:type_name -> lobehub.v1.integration.ConnectorToolCallResult
+	3,  // 32: lobehub.v1.integration.ConnectorToolService.ListConnectorTools:input_type -> lobehub.v1.integration.ListConnectorToolsRequest
+	5,  // 33: lobehub.v1.integration.ConnectorToolService.QueryConnectorTools:input_type -> lobehub.v1.integration.QueryConnectorToolsRequest
+	7,  // 34: lobehub.v1.integration.ConnectorToolService.GetConnectorTool:input_type -> lobehub.v1.integration.GetConnectorToolRequest
+	10, // 35: lobehub.v1.integration.ConnectorToolService.SyncConnectorTools:input_type -> lobehub.v1.integration.SyncConnectorToolsRequest
+	12, // 36: lobehub.v1.integration.ConnectorToolService.DeleteConnectorToolsNotIn:input_type -> lobehub.v1.integration.DeleteConnectorToolsNotInRequest
+	14, // 37: lobehub.v1.integration.ConnectorToolService.UpdateConnectorToolPermission:input_type -> lobehub.v1.integration.UpdateConnectorToolPermissionRequest
+	16, // 38: lobehub.v1.integration.ConnectorToolService.ResetConnectorToolPermissions:input_type -> lobehub.v1.integration.ResetConnectorToolPermissionsRequest
+	18, // 39: lobehub.v1.integration.ConnectorToolService.SyncRemoteConnectorTools:input_type -> lobehub.v1.integration.SyncRemoteConnectorToolsRequest
+	20, // 40: lobehub.v1.integration.ConnectorToolService.CallConnectorTool:input_type -> lobehub.v1.integration.CallConnectorToolRequest
+	4,  // 41: lobehub.v1.integration.ConnectorToolService.ListConnectorTools:output_type -> lobehub.v1.integration.ListConnectorToolsResponse
+	6,  // 42: lobehub.v1.integration.ConnectorToolService.QueryConnectorTools:output_type -> lobehub.v1.integration.QueryConnectorToolsResponse
+	8,  // 43: lobehub.v1.integration.ConnectorToolService.GetConnectorTool:output_type -> lobehub.v1.integration.GetConnectorToolResponse
+	11, // 44: lobehub.v1.integration.ConnectorToolService.SyncConnectorTools:output_type -> lobehub.v1.integration.SyncConnectorToolsResponse
+	13, // 45: lobehub.v1.integration.ConnectorToolService.DeleteConnectorToolsNotIn:output_type -> lobehub.v1.integration.DeleteConnectorToolsNotInResponse
+	15, // 46: lobehub.v1.integration.ConnectorToolService.UpdateConnectorToolPermission:output_type -> lobehub.v1.integration.UpdateConnectorToolPermissionResponse
+	17, // 47: lobehub.v1.integration.ConnectorToolService.ResetConnectorToolPermissions:output_type -> lobehub.v1.integration.ResetConnectorToolPermissionsResponse
+	19, // 48: lobehub.v1.integration.ConnectorToolService.SyncRemoteConnectorTools:output_type -> lobehub.v1.integration.SyncRemoteConnectorToolsResponse
+	24, // 49: lobehub.v1.integration.ConnectorToolService.CallConnectorTool:output_type -> lobehub.v1.integration.CallConnectorToolResponse
+	41, // [41:50] is the sub-list for method output_type
+	32, // [32:41] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_connector_tool_proto_init() }
@@ -1343,13 +1955,18 @@ func file_lobehub_v1_integration_connector_tool_proto_init() {
 	file_lobehub_v1_integration_connector_tool_proto_msgTypes[0].OneofWrappers = []any{}
 	file_lobehub_v1_integration_connector_tool_proto_msgTypes[5].OneofWrappers = []any{}
 	file_lobehub_v1_integration_connector_tool_proto_msgTypes[7].OneofWrappers = []any{}
+	file_lobehub_v1_integration_connector_tool_proto_msgTypes[16].OneofWrappers = []any{}
+	file_lobehub_v1_integration_connector_tool_proto_msgTypes[18].OneofWrappers = []any{}
+	file_lobehub_v1_integration_connector_tool_proto_msgTypes[19].OneofWrappers = []any{}
+	file_lobehub_v1_integration_connector_tool_proto_msgTypes[20].OneofWrappers = []any{}
+	file_lobehub_v1_integration_connector_tool_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_connector_tool_proto_rawDesc), len(file_lobehub_v1_integration_connector_tool_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

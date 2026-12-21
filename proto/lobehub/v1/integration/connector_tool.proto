@@ -42,6 +42,16 @@ service ConnectorToolService {
 
   // Resets every available tool of a visible connector back to auto.
   rpc ResetConnectorToolPermissions(ResetConnectorToolPermissionsRequest) returns (ResetConnectorToolPermissionsResponse);
+
+  // Connects to the connector's configured remote MCP server, lists its tools
+  // and synchronizes user_connector_tools metadata. Requests are validated
+  // against the SSRF policy and credentials are decrypted through the keyvault
+  // boundary; credentials never appear in responses or errors.
+  rpc SyncRemoteConnectorTools(SyncRemoteConnectorToolsRequest) returns (SyncRemoteConnectorToolsResponse);
+
+  // Calls tools/call on the connector's configured remote MCP server for an
+  // already synchronized, callable tool and maps the MCP result or error.
+  rpc CallConnectorTool(CallConnectorToolRequest) returns (CallConnectorToolResponse);
 }
 
 // ToolCrudType mirrors ToolCRUDType in the baseline schema.
@@ -165,4 +175,66 @@ message ResetConnectorToolPermissionsRequest {
 
 message ResetConnectorToolPermissionsResponse {
   int32 tool_count = 1;
+}
+
+message SyncRemoteConnectorToolsRequest {
+  string connector_id = 1;
+  // Optional OAuth account to connect as; defaults to the primary account.
+  optional string link_id = 2;
+  // True replaces the catalog: auto tools no longer listed are removed and
+  // tools carrying local settings are marked unavailable.
+  bool replace_catalog = 3;
+  // Optional runtime agent context for strict agent-aware resolution.
+  optional string agent_id = 4;
+  optional string topic_id = 5;
+}
+
+message SyncRemoteConnectorToolsResponse {
+  int32 tool_count = 1;
+  repeated ConnectorTool items = 2;
+  Connector connector = 3;
+}
+
+message CallConnectorToolRequest {
+  string connector_id = 1;
+  string tool_name = 2;
+  google.protobuf.Struct arguments = 3;
+  // Optional OAuth account to call as; defaults to the primary account.
+  optional string link_id = 4;
+  // Optional runtime agent context for strict agent-aware resolution.
+  optional string agent_id = 5;
+  optional string topic_id = 6;
+  // Refuses tools that require human approval when no approver is present.
+  bool unattended = 7;
+}
+
+message ConnectorToolCallContent {
+  string type = 1;
+  optional string text = 2;
+  optional string data = 3;
+  optional string mime_type = 4;
+  optional string uri = 5;
+  optional string name = 6;
+  optional string title = 7;
+  optional string description = 8;
+  optional int64 size = 9;
+  optional ConnectorToolResourceContent resource = 10;
+}
+
+message ConnectorToolResourceContent {
+  string uri = 1;
+  optional string mime_type = 2;
+  optional string text = 3;
+  optional string blob = 4;
+}
+
+// ConnectorToolCallResult mirrors the normalized MCP tools/call result.
+message ConnectorToolCallResult {
+  repeated ConnectorToolCallContent content = 1;
+  optional google.protobuf.Value structured_content = 2;
+  bool is_error = 3;
+}
+
+message CallConnectorToolResponse {
+  ConnectorToolCallResult result = 1;
 }

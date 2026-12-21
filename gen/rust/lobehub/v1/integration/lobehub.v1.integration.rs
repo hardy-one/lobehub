@@ -1587,6 +1587,101 @@ pub struct ResetConnectorToolPermissionsResponse {
     #[prost(int32, tag="1")]
     pub tool_count: i32,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SyncRemoteConnectorToolsRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    /// Optional OAuth account to connect as; defaults to the primary account.
+    #[prost(string, optional, tag="2")]
+    pub link_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// True replaces the catalog: auto tools no longer listed are removed and
+    /// tools carrying local settings are marked unavailable.
+    #[prost(bool, tag="3")]
+    pub replace_catalog: bool,
+    /// Optional runtime agent context for strict agent-aware resolution.
+    #[prost(string, optional, tag="4")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncRemoteConnectorToolsResponse {
+    #[prost(int32, tag="1")]
+    pub tool_count: i32,
+    #[prost(message, repeated, tag="2")]
+    pub items: ::prost::alloc::vec::Vec<ConnectorTool>,
+    #[prost(message, optional, tag="3")]
+    pub connector: ::core::option::Option<Connector>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CallConnectorToolRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub arguments: ::core::option::Option<::prost_types::Struct>,
+    /// Optional OAuth account to call as; defaults to the primary account.
+    #[prost(string, optional, tag="4")]
+    pub link_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional runtime agent context for strict agent-aware resolution.
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Refuses tools that require human approval when no approver is present.
+    #[prost(bool, tag="7")]
+    pub unattended: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConnectorToolCallContent {
+    #[prost(string, tag="1")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub text: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub data: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub mime_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int64, optional, tag="9")]
+    pub size: ::core::option::Option<i64>,
+    #[prost(message, optional, tag="10")]
+    pub resource: ::core::option::Option<ConnectorToolResourceContent>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConnectorToolResourceContent {
+    #[prost(string, tag="1")]
+    pub uri: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub mime_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub text: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub blob: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ConnectorToolCallResult mirrors the normalized MCP tools/call result.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConnectorToolCallResult {
+    #[prost(message, repeated, tag="1")]
+    pub content: ::prost::alloc::vec::Vec<ConnectorToolCallContent>,
+    #[prost(message, optional, tag="2")]
+    pub structured_content: ::core::option::Option<::prost_types::Value>,
+    #[prost(bool, tag="3")]
+    pub is_error: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CallConnectorToolResponse {
+    #[prost(message, optional, tag="1")]
+    pub result: ::core::option::Option<ConnectorToolCallResult>,
+}
 /// ToolCrudType mirrors ToolCRUDType in the baseline schema.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]

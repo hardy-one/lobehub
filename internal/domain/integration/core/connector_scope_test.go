@@ -208,3 +208,27 @@ func TestConnectorOAuthAndToolValidation(t *testing.T) {
 		t.Fatal("blank link name accepted")
 	}
 }
+
+func TestInferConnectorToolCRUDType(t *testing.T) {
+	cases := map[string]string{
+		"deleteIssue":             ToolCRUDTypeDelete,
+		"remove_member":           ToolCRUDTypeDelete,
+		"updateIssue":             ToolCRUDTypeUpdate,
+		"patchDocument":           ToolCRUDTypeUpdate,
+		"getReactions":            ToolCRUDTypeRead,
+		"listPins":                ToolCRUDTypeRead,
+		"searchMessages":          ToolCRUDTypeRead,
+		"createIssue":             ToolCRUDTypeWrite,
+		"sendMessage":             ToolCRUDTypeWrite,
+		"":                        ToolCRUDTypeWrite,
+		"  LIST_REMOTE_RESOURCES": ToolCRUDTypeWrite,
+	}
+	for name, want := range cases {
+		if got := InferConnectorToolCRUDType(name); got != want {
+			t.Fatalf("InferConnectorToolCRUDType(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := InferConnectorToolCRUDType("list_remote_resources"); got != ToolCRUDTypeRead {
+		t.Fatalf("lowercase tool inferred as %q", got)
+	}
+}

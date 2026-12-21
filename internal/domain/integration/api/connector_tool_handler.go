@@ -24,9 +24,18 @@ var _ integrationv1connect.ConnectorToolServiceHandler = (*ConnectorToolHandler)
 // NewConnectorToolHandler builds a handler over the PostgreSQL pool.
 func NewConnectorToolHandler(db *sql.DB, opts ...HandlerOption) *ConnectorToolHandler {
 	cfg := newHandlerConfig(opts)
-	serviceOpts := make([]app.ConnectorToolServiceOption, 0, 1)
+	serviceOpts := make([]app.ConnectorToolServiceOption, 0, 4)
 	if cfg.clock != nil {
 		serviceOpts = append(serviceOpts, app.WithConnectorToolClock(cfg.clock))
+	}
+	if cfg.cipher != nil {
+		serviceOpts = append(serviceOpts, app.WithConnectorToolSecretCipher(cfg.cipher))
+	}
+	if cfg.ssrfConfig != nil {
+		serviceOpts = append(serviceOpts, app.WithConnectorToolSSRFConfig(*cfg.ssrfConfig))
+	}
+	if cfg.mcpTimeout > 0 {
+		serviceOpts = append(serviceOpts, app.WithConnectorToolMCPTimeout(cfg.mcpTimeout))
 	}
 	return &ConnectorToolHandler{service: app.NewConnectorToolService(db, serviceOpts...)}
 }
@@ -248,5 +257,83 @@ func (h *ConnectorToolHandler) ResetConnectorToolPermissions(
 	}
 	return connect.NewResponse(&integrationv1.ResetConnectorToolPermissionsResponse{
 		ToolCount: int32(count),
+	}), nil
+}
+
+// SyncRemoteConnectorTools connects to the connector's remote MCP server,
+// lists its tools and synchronizes the connector tool catalog.
+func (h *ConnectorToolHandler) SyncRemoteConnectorTools(
+	ctx context.Context,
+	req *connect.Request[integrationv1.SyncRemoteConnectorToolsRequest],
+) (*connect.Response[integrationv1.SyncRemoteConnectorToolsResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	toolCount, records, connector, err := h.service.SyncRemoteConnectorTools(
+		ctx, appActor(actor), app.ConnectorRemoteSyncInput{
+			ConnectorID:    msg.GetConnectorId(),
+			LinkID:         msg.GetLinkId(),
+			AgentID:        msg.GetAgentId(),
+			TopicID:        msg.GetTopicId(),
+			ReplaceCatalog: msg.GetReplaceCatalog(),
+		},
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	items, err := toProtoConnectorTools(records)
+	if err != nil {
+		return nil, internalError()
+	}
+	protoConnector, err := toProtoConnector(connector)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.SyncRemoteConnectorToolsResponse{
+		ToolCount: int32(toolCount),
+		Items:     items,
+		Connector: protoConnector,
+	}), nil
+}
+
+// CallConnectorTool executes tools/call for one synchronized tool and maps the
+// normalized MCP result.
+func (h *ConnectorToolHandler) CallConnectorTool(
+	ctx context.Context,
+	req *connect.Request[integrationv1.CallConnectorToolRequest],
+) (*connect.Response[integrationv1.CallConnectorToolResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	result, err := h.service.CallConnectorTool(
+		ctx, appActor(actor), app.ConnectorToolCallInput{
+			ConnectorID: msg.GetConnectorId(),
+			ToolName:    msg.GetToolName(),
+			LinkID:      msg.GetLinkId(),
+			AgentID:     msg.GetAgentId(),
+			TopicID:     msg.GetTopicId(),
+			Arguments:   structFromProto(msg.GetArguments()),
+			Unattended:  msg.GetUnattended(),
+		},
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	protoResult, err := toProtoConnectorToolCallResult(result)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.CallConnectorToolResponse{
+		Result: protoResult,
 	}), nil
 }

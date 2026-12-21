@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { DeleteConnectorToolsNotInRequest, DeleteConnectorToolsNotInResponse, GetConnectorToolRequest, GetConnectorToolResponse, ListConnectorToolsRequest, ListConnectorToolsResponse, QueryConnectorToolsRequest, QueryConnectorToolsResponse, ResetConnectorToolPermissionsRequest, ResetConnectorToolPermissionsResponse, SyncConnectorToolsRequest, SyncConnectorToolsResponse, UpdateConnectorToolPermissionRequest, UpdateConnectorToolPermissionResponse } from "./connector_tool_pb.js";
+import { CallConnectorToolRequest, CallConnectorToolResponse, DeleteConnectorToolsNotInRequest, DeleteConnectorToolsNotInResponse, GetConnectorToolRequest, GetConnectorToolResponse, ListConnectorToolsRequest, ListConnectorToolsResponse, QueryConnectorToolsRequest, QueryConnectorToolsResponse, ResetConnectorToolPermissionsRequest, ResetConnectorToolPermissionsResponse, SyncConnectorToolsRequest, SyncConnectorToolsResponse, SyncRemoteConnectorToolsRequest, SyncRemoteConnectorToolsResponse, UpdateConnectorToolPermissionRequest, UpdateConnectorToolPermissionResponse } from "./connector_tool_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -101,6 +101,32 @@ export const ConnectorToolService = {
       name: "ResetConnectorToolPermissions",
       I: ResetConnectorToolPermissionsRequest,
       O: ResetConnectorToolPermissionsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Connects to the connector's configured remote MCP server, lists its tools
+     * and synchronizes user_connector_tools metadata. Requests are validated
+     * against the SSRF policy and credentials are decrypted through the keyvault
+     * boundary; credentials never appear in responses or errors.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.SyncRemoteConnectorTools
+     */
+    syncRemoteConnectorTools: {
+      name: "SyncRemoteConnectorTools",
+      I: SyncRemoteConnectorToolsRequest,
+      O: SyncRemoteConnectorToolsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Calls tools/call on the connector's configured remote MCP server for an
+     * already synchronized, callable tool and maps the MCP result or error.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.CallConnectorTool
+     */
+    callConnectorTool: {
+      name: "CallConnectorTool",
+      I: CallConnectorToolRequest,
+      O: CallConnectorToolResponse,
       kind: MethodKind.Unary,
     },
   }

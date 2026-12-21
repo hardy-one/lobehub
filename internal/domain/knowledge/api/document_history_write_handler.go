@@ -58,6 +58,13 @@ func (h *KnowledgeBaseHandler) SaveDocumentHistory(
 		return nil, err
 	}
 
+	if err := h.assertNotRestricted(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+	if err := h.authorizeDocumentView(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+
 	var rawEditorData any
 	if err := json.Unmarshal([]byte(msg.GetEditorData()), &rawEditorData); err != nil {
 		return nil, invalidArgument("editorData must be valid JSON")
@@ -108,6 +115,10 @@ func (h *KnowledgeBaseHandler) SnapshotPageVersion(
 	}
 	if msg.GetSaveSource() != knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL {
 		return nil, invalidArgument("saveSource must be manual")
+	}
+
+	if err := h.assertNotRestricted(ctx, actor, documentID); err != nil {
+		return nil, err
 	}
 
 	st, err := h.requestDocumentStore(actor)

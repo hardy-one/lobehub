@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 )
 
 // ErrNilDB is returned when a DocumentStore is built without a database
@@ -30,19 +32,22 @@ const documentSummaryColumns = `id, knowledge_base_id, parent_id, file_id, file_
 // select().from(documents) in the baseline.
 const documentFullColumns = documentSummaryColumns + `, content, editor_data, pages`
 
-// ordinaryAccessPredicate mirrors DocumentModel.readScope() for the ordinary
-// document access scope:
-//   - documentMatchesAccessScope(documents.metadata, ordinary): documents
-//     whose metadata carries an agentShare provenance key are excluded.
-//   - notAgentShareFileReference(documents.fileId): documents backed by a file
-//     whose metadata carries an agentShare provenance key are excluded.
-const ordinaryAccessPredicate = `NOT COALESCE(metadata ? 'agentShare', false)
-	AND NOT EXISTS (
-		SELECT 1
-		FROM files
-		WHERE files.id = documents.file_id
-			AND COALESCE(files.metadata ? 'agentShare', false)
-	)`
+// ordinaryDocumentAccessPredicate mirrors documentMatchesAccessScope with
+// ordinaryDocumentAccessScope: documents whose metadata carries an agentShare
+// provenance key are excluded. The file reference predicate is appended
+// separately, matching DocumentModel.readScope (which always keeps
+// notAgentShareFileReference in addition to the document scope).
+const ordinaryDocumentAccessPredicate = `NOT COALESCE(metadata ? 'agentShare', false)`
+
+// ordinaryFileReferencePredicate mirrors fileReferenceMatchesAccessScope with
+// ordinaryFileAccessScope: documents backed by a file whose metadata carries an
+// agentShare provenance key are excluded.
+const ordinaryFileReferencePredicate = `NOT EXISTS (
+	SELECT 1
+	FROM files
+	WHERE files.id = documents.file_id
+		AND COALESCE(files.metadata ? 'agentShare', false)
+)`
 
 type scopeKind int
 
@@ -164,17 +169,95 @@ type DocumentStore struct {
 	db             *sql.DB
 	scope          readScope
 	includeTrashed bool
+	accessScope    core.DocumentAccessScope
+	accessScopeErr error
 }
 
 // NewDocumentStore creates a per-request document read store. A nil db is
 // accepted so callers can build a store unconditionally; all queries then
 // return ErrNilDB.
 func NewDocumentStore(db *sql.DB, opts DocumentStoreOptions) *DocumentStore {
+	accessScope, accessScopeErr := normalizeDocumentAccessScope(opts.DocumentAccessScope)
 	return &DocumentStore{
 		db:             db,
 		scope:          newReadScope(opts),
 		includeTrashed: opts.IncludeTrashed,
+		accessScope:    accessScope,
+		accessScopeErr: accessScopeErr,
 	}
+}
+
+// normalizeDocumentAccessScope treats the zero value as ordinary, matching the
+// baseline default and keeping existing callers source-compatible, and rejects
+// malformed explicit scopes.
+func normalizeDocumentAccessScope(
+	scope core.DocumentAccessScope,
+) (core.DocumentAccessScope, error) {
+	if scope.Type == "" && scope.ShareID == "" && scope.TopicID == "" && scope.VisitorUserID == "" {
+		return core.OrdinaryDocumentAccessScope(), nil
+	}
+	if err := scope.Validate(); err != nil {
+		return core.DocumentAccessScope{}, err
+	}
+	return scope, nil
+}
+
+// validateAccessScope reports a malformed configured scope before any query.
+func (s *DocumentStore) validateAccessScope() error {
+	if s.accessScopeErr != nil {
+		return s.accessScopeErr
+	}
+	if err := s.accessScope.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// documentAccessPredicate renders documentMatchesAccessScope for the configured
+// scope using placeholders starting at start. For agentShare scopes the three
+// provenance values are bound parameters; ordinary uses no parameters.
+func (s *DocumentStore) documentAccessPredicate(start int) (string, []any) {
+	if s.accessScope.Type != core.DocumentAccessScopeTypeAgentShare {
+		return ordinaryDocumentAccessPredicate, nil
+	}
+	return fmt.Sprintf(
+		`metadata -> 'agentShare' ->> 'shareId' = $%d
+			AND metadata -> 'agentShare' ->> 'visitorUserId' = $%d
+			AND metadata -> 'agentShare' ->> 'topicId' = $%d`,
+		start, start+1, start+2,
+	), []any{s.accessScope.ShareID, s.accessScope.VisitorUserID, s.accessScope.TopicID}
+}
+
+// accessPredicate renders the full DocumentModel.readScope provenance pair:
+// documentMatchesAccessScope + notAgentShareFileReference.
+func (s *DocumentStore) accessPredicate(start int) (string, []any) {
+	documentSQL, documentArgs := s.documentAccessPredicate(start)
+	fileSQL, fileArgs := fileReferencePredicate(start, core.OrdinaryFileAccessScope())
+	args := make([]any, 0, len(documentArgs)+len(fileArgs))
+	args = append(args, documentArgs...)
+	args = append(args, fileArgs...)
+	return documentSQL + " AND " + fileSQL, args
+}
+
+// fileReferencePredicate renders fileReferenceMatchesAccessScope for the given
+// file scope. accessStart is the first placeholder for agent-share provenance
+// parameters.
+func fileReferencePredicate(
+	accessStart int,
+	scope core.FileAccessScope,
+) (string, []any) {
+	if scope.Type == core.FileAccessScopeTypeAgentShare {
+		return fmt.Sprintf(
+			`EXISTS (
+				SELECT 1 FROM files
+				WHERE files.id = documents.file_id
+					AND files.metadata -> 'agentShare' ->> 'shareId' = $%d
+					AND files.metadata -> 'agentShare' ->> 'visitorUserId' = $%d
+			)`,
+			accessStart, accessStart+1,
+		), []any{scope.ShareID, scope.VisitorUserID}
+	}
+	return ordinaryFileReferencePredicate, nil
 }
 
 // FindByID returns the document in the caller's read scope, or nil when the
@@ -200,7 +283,10 @@ func (s *DocumentStore) FindByIDFull(ctx context.Context, id string) (*DocumentR
 	if s.db == nil {
 		return nil, ErrNilDB
 	}
-	scopeSQL, scopeArgs := s.scope.predicate(2)
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
+	scopeSQL, scopeArgs := s.scopeAndAccessPredicate(2)
 	trashPlaceholder := len(scopeArgs) + 2
 	query := fmt.Sprintf(
 		`SELECT %s
@@ -208,9 +294,8 @@ func (s *DocumentStore) FindByIDFull(ctx context.Context, id string) (*DocumentR
 		 WHERE id = $1
 			AND (%s)
 			AND ($%d::boolean OR is_deleted IS NOT TRUE)
-			AND %s
 		 LIMIT 1`,
-		documentFullColumns, scopeSQL, trashPlaceholder, ordinaryAccessPredicate,
+		documentFullColumns, scopeSQL, trashPlaceholder,
 	)
 	args := make([]any, 0, len(scopeArgs)+2)
 	args = append(args, id)
@@ -238,7 +323,10 @@ func (s *DocumentStore) findByID(ctx context.Context, id string, includeTrashed 
 	if s.db == nil {
 		return nil, ErrNilDB
 	}
-	scopeSQL, scopeArgs := s.scope.predicate(2)
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
+	scopeSQL, scopeArgs := s.scopeAndAccessPredicate(2)
 	trashPlaceholder := len(scopeArgs) + 2
 	query := fmt.Sprintf(
 		`SELECT %s
@@ -246,9 +334,8 @@ func (s *DocumentStore) findByID(ctx context.Context, id string, includeTrashed 
 		 WHERE id = $1
 			AND (%s)
 			AND ($%d::boolean OR is_deleted IS NOT TRUE)
-			AND %s
 		 LIMIT 1`,
-		documentColumns, scopeSQL, trashPlaceholder, ordinaryAccessPredicate,
+		documentColumns, scopeSQL, trashPlaceholder,
 	)
 	args := make([]any, 0, len(scopeArgs)+2)
 	args = append(args, id)
@@ -267,8 +354,19 @@ func (s *DocumentStore) findByID(ctx context.Context, id string, includeTrashed 
 // TRUE because documents is a trash-aware table), ordinary document
 // provenance, and ordinary file-reference provenance.
 func (s *DocumentStore) readScopePredicate(start int) (string, []any) {
+	scopeSQL, scopeArgs := s.scopeAndAccessPredicate(start)
+	return fmt.Sprintf("%s AND is_deleted IS NOT TRUE", scopeSQL), scopeArgs
+}
+
+// scopeAndAccessPredicate combines ownership/visibility, document provenance
+// and file-reference provenance with placeholders starting at start.
+func (s *DocumentStore) scopeAndAccessPredicate(start int) (string, []any) {
 	scopeSQL, scopeArgs := s.scope.predicate(start)
-	return fmt.Sprintf("(%s) AND is_deleted IS NOT TRUE AND %s", scopeSQL, ordinaryAccessPredicate), scopeArgs
+	accessSQL, accessArgs := s.accessPredicate(start + len(scopeArgs))
+	args := make([]any, 0, len(scopeArgs)+len(accessArgs))
+	args = append(args, scopeArgs...)
+	args = append(args, accessArgs...)
+	return fmt.Sprintf("(%s) AND (%s)", scopeSQL, accessSQL), args
 }
 
 // ownershipPredicate mirrors DocumentModel.ownership(): workspace/visibility
@@ -289,6 +387,9 @@ func (s *DocumentStore) ownershipPredicate(start int) (string, []any) {
 func (s *DocumentStore) FindByIDs(ctx context.Context, ids []string) ([]*DocumentRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
+	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
 	}
 	if len(ids) == 0 {
 		return []*DocumentRecord{}, nil
@@ -311,7 +412,7 @@ func (s *DocumentStore) FindByIDs(ctx context.Context, ids []string) ([]*Documen
 		args = append(args, id)
 	}
 	next := len(unique) + 1
-	scopeSQL, scopeArgs := s.scope.predicate(next)
+	scopeSQL, scopeArgs := s.scopeAndAccessPredicate(next)
 	args = append(args, scopeArgs...)
 	trashPlaceholder := next + len(scopeArgs)
 	args = append(args, s.includeTrashed)
@@ -321,10 +422,9 @@ func (s *DocumentStore) FindByIDs(ctx context.Context, ids []string) ([]*Documen
 		 FROM documents
 		 WHERE id IN (%s)
 			AND (%s)
-			AND ($%d::boolean OR is_deleted IS NOT TRUE)
-			AND %s`,
+			AND ($%d::boolean OR is_deleted IS NOT TRUE)`,
 		documentColumns, strings.Join(placeholders, ", "), scopeSQL,
-		trashPlaceholder, ordinaryAccessPredicate,
+		trashPlaceholder,
 	)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)

@@ -11,15 +11,6 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 )
 
-// ErrAgentShareScopeUnsupported is returned when a caller asks the file store
-// adapter for the agentShare FileAccessScope. The baseline filters agent-share
-// files by shareId + visitorUserId stored in metadata.agentShare; this layer
-// has no share schema or permission checks for that scope yet, so it refuses
-// the request instead of silently falling back to the ordinary scope.
-var ErrAgentShareScopeUnsupported = errors.New(
-	"knowledge/store: agentShare file access scope is unsupported",
-)
-
 // FileStoreOptions configures a per-request FileStore.
 type FileStoreOptions struct {
 	// UserID is the authenticated caller. It is always required for personal
@@ -81,6 +72,35 @@ const fileColumns = `id, user_id, file_type, name, size, url, metadata,
 // the key's value (null and false included). Only key presence matters.
 const ordinaryFileAccessPredicate = `NOT COALESCE(metadata ? 'agentShare', false)`
 
+// normalizeFileAccessScope applies the baseline default ordinary scope when no
+// explicit scope is supplied and validates explicit scopes without silently
+// widening or narrowing them.
+func normalizeFileAccessScope(scopes []core.FileAccessScope) (core.FileAccessScope, error) {
+	scope := core.OrdinaryFileAccessScope()
+	if len(scopes) > 0 {
+		scope = scopes[0]
+	}
+	if err := scope.Validate(); err != nil {
+		return core.FileAccessScope{}, err
+	}
+	return scope, nil
+}
+
+// fileAccessPredicate renders fileMatchesAccessScope for files.metadata using
+// placeholders starting at start. The agentShare variant binds shareId and
+// visitorUserId; TopicID is carried by callers but is not part of the baseline
+// file provenance predicate.
+func fileAccessPredicate(start int, scope core.FileAccessScope) (string, []any) {
+	if scope.Type == core.FileAccessScopeTypeAgentShare {
+		return fmt.Sprintf(
+			`metadata -> 'agentShare' ->> 'shareId' = $%d
+				AND metadata -> 'agentShare' ->> 'visitorUserId' = $%d`,
+			start, start+1,
+		), []any{scope.ShareID, scope.VisitorUserID}
+	}
+	return ordinaryFileAccessPredicate, nil
+}
+
 // FileStore reads files for one caller and scope.
 //
 // A FileStore is immutable after construction and safe for concurrent use.
@@ -110,27 +130,36 @@ func NewFileStore(db *sql.DB, opts FileStoreOptions) *FileStore {
 //
 // Database and context errors are wrapped with %w and never converted into
 // not-found.
-func (s *FileStore) FindByID(ctx context.Context, id string) (*FileRecord, error) {
+func (s *FileStore) FindByID(
+	ctx context.Context,
+	id string,
+	fileScopes ...core.FileAccessScope,
+) (*FileRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	fileScope, err := normalizeFileAccessScope(fileScopes)
+	if err != nil {
+		return nil, err
+	}
 	scopeSQL, scopeArgs := s.scope.predicate(2)
-	trashPlaceholder := len(scopeArgs) + 2
+	accessSQL, accessArgs := fileAccessPredicate(2+len(scopeArgs), fileScope)
+	trashPlaceholder := 2 + len(scopeArgs) + len(accessArgs)
+	args := make([]any, 0, 2+len(scopeArgs)+len(accessArgs))
+	args = append(args, id)
+	args = append(args, scopeArgs...)
+	args = append(args, accessArgs...)
+	args = append(args, s.includeTrashed)
 	query := fmt.Sprintf(
 		`SELECT %s
 		 FROM files
 		 WHERE id = $1
 			AND (%s)
 			AND ($%d::boolean OR is_deleted IS NOT TRUE)
-			AND %s
-		 LIMIT 1`,
-		fileColumns, scopeSQL, trashPlaceholder, ordinaryFileAccessPredicate,
+			AND (%s)
+			LIMIT 1`,
+		fileColumns, scopeSQL, trashPlaceholder, accessSQL,
 	)
-	args := make([]any, 0, len(scopeArgs)+2)
-	args = append(args, id)
-	args = append(args, scopeArgs...)
-	args = append(args, s.includeTrashed)
-
 	rec, err := scanFile(s.db.QueryRowContext(ctx, query, args...))
 	if err != nil {
 		return nil, fmt.Errorf("knowledge/store: find file by id: %w", err)
@@ -150,9 +179,17 @@ func (s *FileStore) FindByID(ctx context.Context, id string) (*FileRecord, error
 //
 // Database and context errors are wrapped with %w and never converted into
 // not-found.
-func (s *FileStore) FindByIDs(ctx context.Context, ids []string) ([]*FileRecord, error) {
+func (s *FileStore) FindByIDs(
+	ctx context.Context,
+	ids []string,
+	fileScopes ...core.FileAccessScope,
+) ([]*FileRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
+	}
+	fileScope, err := normalizeFileAccessScope(fileScopes)
+	if err != nil {
+		return nil, err
 	}
 	if len(ids) == 0 {
 		return []*FileRecord{}, nil
@@ -176,8 +213,10 @@ func (s *FileStore) FindByIDs(ctx context.Context, ids []string) ([]*FileRecord,
 	}
 	next := len(unique) + 1
 	scopeSQL, scopeArgs := s.scope.predicate(next)
+	accessSQL, accessArgs := fileAccessPredicate(next+len(scopeArgs), fileScope)
+	trashPlaceholder := next + len(scopeArgs) + len(accessArgs)
 	args = append(args, scopeArgs...)
-	trashPlaceholder := next + len(scopeArgs)
+	args = append(args, accessArgs...)
 	args = append(args, s.includeTrashed)
 
 	query := fmt.Sprintf(
@@ -186,9 +225,9 @@ func (s *FileStore) FindByIDs(ctx context.Context, ids []string) ([]*FileRecord,
 		 WHERE id IN (%s)
 			AND (%s)
 			AND ($%d::boolean OR is_deleted IS NOT TRUE)
-			AND %s`,
+			AND (%s)`,
 		fileColumns, strings.Join(placeholders, ", "), scopeSQL,
-		trashPlaceholder, ordinaryFileAccessPredicate,
+		trashPlaceholder, accessSQL,
 	)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -283,9 +322,10 @@ func scanFile(row rowScanner) (*FileRecord, error) {
 
 // FileStoreAttachmentLookup adapts FileStore to core.AttachmentFileLookup.
 //
-// Only the ordinary FileAccessScope is supported. Invalid scopes return
-// core.ErrInvalidFileAccessScope; the valid agentShare scope returns
-// ErrAgentShareScopeUnsupported instead of falling back to ordinary.
+// Both valid scope variants are supported: ordinary filters out agentShare
+// provenance, and agentShare matches files whose metadata.agentShare carries
+// the requested shareId and visitorUserId. Invalid scopes return
+// core.ErrInvalidFileAccessScope without touching the database.
 type FileStoreAttachmentLookup struct {
 	store *FileStore
 }
@@ -298,8 +338,8 @@ func NewFileStoreAttachmentLookup(store *FileStore) *FileStoreAttachmentLookup {
 	return &FileStoreAttachmentLookup{store: store}
 }
 
-// FindByIDs implements core.AttachmentFileLookup. It validates scope first,
-// rejects agentShare, and delegates ordinary scope reads to FileStore.FindByIDs.
+// FindByIDs implements core.AttachmentFileLookup. It validates scope first and
+// delegates the scoped read to FileStore.FindByIDs.
 func (l *FileStoreAttachmentLookup) FindByIDs(
 	ctx context.Context,
 	ids []string,
@@ -308,20 +348,10 @@ func (l *FileStoreAttachmentLookup) FindByIDs(
 	if err := scope.Validate(); err != nil {
 		return nil, err
 	}
-	switch scope.Type {
-	case core.FileAccessScopeTypeOrdinary:
-		// Supported.
-	case core.FileAccessScopeTypeAgentShare:
-		return nil, ErrAgentShareScopeUnsupported
-	default:
-		return nil, fmt.Errorf(
-			"%w: unsupported scope type %q", core.ErrInvalidFileAccessScope, scope.Type,
-		)
-	}
 	if l == nil || l.store == nil {
 		return nil, ErrNilDB
 	}
-	records, err := l.store.FindByIDs(ctx, ids)
+	records, err := l.store.FindByIDs(ctx, ids, scope)
 	if err != nil {
 		return nil, err
 	}

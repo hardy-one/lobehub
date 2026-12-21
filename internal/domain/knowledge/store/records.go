@@ -1,6 +1,10 @@
 package store
 
-import "time"
+import (
+	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
+)
 
 // MaxParentWalkDepth mirrors MAX_DOCUMENT_PARENT_WALK_DEPTH in
 // packages/database/src/models/document.ts. A node counts as depth 1, so the
@@ -45,6 +49,13 @@ type DocumentStoreOptions struct {
 	// IncludeTrashed skips the is_deleted IS NOT TRUE filter. It is intended
 	// for recycle-bin and internal test reads only; the default is false.
 	IncludeTrashed bool
+	// DocumentAccessScope selects the agent-share provenance boundary. The
+	// zero value is ordinary ({type: "ordinary"}): documents carrying an
+	// agentShare metadata key (or backed by an agentShare file) are excluded.
+	// An agentShare scope matches metadata.agentShare shareId/topicId/
+	// visitorUserId instead, mirroring DocumentModel.readScope. Invalid scope
+	// shapes make store operations fail with core.ErrInvalidDocumentAccessScope.
+	DocumentAccessScope core.DocumentAccessScope
 }
 
 // Optional is a patch field that distinguishes "not provided" from a provided

@@ -537,17 +537,38 @@ func TestFileStoreAttachmentLookupAndCoreIntegration(t *testing.T) {
 		}
 	}
 
-	// Valid agentShare scope is explicitly unsupported, never silently ordinary.
+	// Valid agentShare scope resolves only files carrying matching provenance.
 	agentShare := core.AgentShareFileAccessScope("share_1", "visitor_1")
-	if _, err := lookup.FindByIDs(
-		ctx, []string{"f_audio"}, agentShare,
-	); !errors.Is(err, store.ErrAgentShareScopeUnsupported) {
-		t.Fatalf("agentShare error = %v, want ErrAgentShareScopeUnsupported", err)
+	shareRecords, err := lookup.FindByIDs(
+		ctx, []string{"f_audio", "f_text", "f_agent_share", "f_agent_share"}, agentShare,
+	)
+	if err != nil {
+		t.Fatalf("agentShare lookup error: %v", err)
 	}
-	if _, err := lookup.FindByIDs(
-		ctx, []string{"f_audio"}, core.AgentShareFileAccessScopeWithTopic("share_1", "visitor_1", "topic_1"),
-	); !errors.Is(err, store.ErrAgentShareScopeUnsupported) {
-		t.Fatalf("agentShare+topic error = %v, want ErrAgentShareScopeUnsupported", err)
+	if len(shareRecords) != 1 || shareRecords[0].ID != "f_agent_share" ||
+		shareRecords[0].Name != "share.txt" || shareRecords[0].URL != "https://files.test/share.txt" {
+		t.Fatalf("agentShare lookup = %+v, want only f_agent_share", shareRecords)
+	}
+	wrongVisitor, err := lookup.FindByIDs(
+		ctx, []string{"f_agent_share"},
+		core.AgentShareFileAccessScope("share_1", "visitor_2"),
+	)
+	if err != nil || len(wrongVisitor) != 0 {
+		t.Fatalf("wrong visitor lookup = (%+v, %v), want empty/nil", wrongVisitor, err)
+	}
+	wrongShare, err := lookup.FindByIDs(
+		ctx, []string{"f_agent_share"},
+		core.AgentShareFileAccessScope("share_2", "visitor_1"),
+	)
+	if err != nil || len(wrongShare) != 0 {
+		t.Fatalf("wrong share lookup = (%+v, %v), want empty/nil", wrongShare, err)
+	}
+	topicScoped, err := lookup.FindByIDs(
+		ctx, []string{"f_agent_share"},
+		core.AgentShareFileAccessScopeWithTopic("share_1", "visitor_1", "topic_1"),
+	)
+	if err != nil || len(topicScoped) != 1 || topicScoped[0].ID != "f_agent_share" {
+		t.Fatalf("agentShare+topic lookup = (%+v, %v), want f_agent_share", topicScoped, err)
 	}
 
 	// nil lookup / nil store.
@@ -656,15 +677,29 @@ func TestFileStoreAttachmentLookupAndCoreIntegration(t *testing.T) {
 		t.Fatalf("GetFullFileURL calls = %d, want 0", noSignAccessor.fullCalls)
 	}
 
-	// agentShare scope propagates the explicit unsupported error through core.
-	_, err = core.ResolveAttachmentMetadata(
+	// agentShare scope resolves provenance-tagged attachments through core too.
+	shareAccessor := &fakeFileURLAccessor{
+		fullFn: func(_ context.Context, storedURL string) (string, error) {
+			return "https://cdn.test/" + strings.TrimPrefix(storedURL, "https://files.test/"), nil
+		},
+	}
+	shareItems, err := core.ResolveAttachmentMetadata(
 		ctx,
-		core.ResolveAttachmentMetadataInput{FileIDs: []string{"f_audio"}, Scope: agentShare},
+		core.ResolveAttachmentMetadataInput{
+			FileIDs: []string{"f_agent_share", "f_audio", "missing"},
+			Scope:   agentShare,
+		},
 		lookup,
-		accessor,
+		shareAccessor,
 		proxyBuilder,
 	)
-	if !errors.Is(err, store.ErrAgentShareScopeUnsupported) {
-		t.Fatalf("ResolveAttachmentMetadata agentShare error = %v", err)
+	if err != nil {
+		t.Fatalf("ResolveAttachmentMetadata agentShare error: %v", err)
+	}
+	if len(shareItems) != 1 || shareItems[0].ID != "f_agent_share" ||
+		shareItems[0].Name != "share.txt" ||
+		shareItems[0].URL != "https://cdn.test/share.txt" ||
+		shareItems[0].DownloadURL != "https://lobe.test/f/f_agent_share" {
+		t.Fatalf("agentShare metadata items = %+v, want f_agent_share", shareItems)
 	}
 }

@@ -38,6 +38,11 @@
   ordinary `agentShare` provenance / 约束错误映射 / 列表分页）；删除按任务要求写
   `is_deleted=true` + `deleted_at`（软删）而非基线的物理删除，S3 字节流 / 上传解析 / 文件物理删除 /
   `fileShare` 不在本层。
+- **LOBE-753 agentShare 访问作用域**：`DocumentStoreOptions.DocumentAccessScope` 支持 ordinary /
+  agentShare（`shareId + topicId + visitorUserId`）文档 provenance，`FileStore.FindByID/FindByIDs/
+  FindByFileID/FileStoreAttachmentLookup` 支持 `core.FileAccessScope` 的 agentShare 变体，
+  `FileWriteStoreOptions.AccessScope` / `FileDeleteOptions.AccessScope` 支持写入 provenance 注入与
+  作用域删除；`QueryFiles` 保持基线 ordinary 列表谓词。
 
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
@@ -66,6 +71,7 @@ type DocumentStoreOptions struct {
     WorkspaceID           *string // nil 或空白 = personal；非空按基线 trim
     CallerAgentVisibility CallerAgentVisibility
     IncludeTrashed        bool // 默认 false，仅回收站/内部测试
+    DocumentAccessScope   core.DocumentAccessScope // 零值 = ordinary；agentShare 支持 provenance
 }
 
 type DocumentRecord struct {
@@ -148,7 +154,7 @@ func (s *DocumentStore) DeleteAll(ctx context.Context) (int64, error)
 func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, error)
 func (s *DocumentStore) FindBySlug(ctx context.Context, slug string) (*DocumentRecord, error)
 func (s *DocumentStore) FindBySource(ctx context.Context, source, sourceType string) (*DocumentSourceRecord, error)
-func (s *DocumentStore) FindByFileID(ctx context.Context, fileID string) (*DocumentRecord, error)
+func (s *DocumentStore) FindByFileID(ctx context.Context, fileID string, fileScopes ...core.FileAccessScope) (*DocumentRecord, error)
 
 func NewDocumentParentLookup(store *DocumentStore) *DocumentParentLookup
 
@@ -160,7 +166,11 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
 约定：
 
 - `DocumentStore` 构造后不可变，可并发使用；调用方按请求构造实例（`UserID` / `WorkspaceID` /
-  `CallerAgentVisibility` 不跨请求共享）。
+  `CallerAgentVisibility` / `DocumentAccessScope` 不跨请求共享）。`DocumentAccessScope` 零值等价
+  ordinary；agentShare 作用域按 `metadata->'agentShare'` 的 `shareId`/`topicId`/`visitorUserId`
+  精确匹配，`readScope` 仍保留 `notAgentShareFileReference`（文件带 agentShare 时文档不可见，
+  与基线一致），`Create` / `Update` 的 `scopeMetadata` 会剥离调用方 provenance 并注入本 store 的
+  provenance。非法 scope 返回 `core.ErrInvalidDocumentAccessScope`。
 - SQL NULL 的 `KnowledgeBaseID` / `ParentID` / `FileID` / `WorkspaceID` / `Title` / `Filename`
   映射为空字符串；`SoftDeleted` 仅在 `is_deleted IS TRUE` 时为 true；`Metadata` 仅在 jsonb 为
   对象时解码为 map（SQL NULL、JSON `null` 与非对象 JSON 得到 nil map；作用域判断仍在 SQL 内完成）。
@@ -170,7 +180,9 @@ var _ core.FileParentLookup = (*DocumentStore)(nil)
   `FindOrCreateFolder` / `FindBySlug` / `FindByFileID` 返回完整行。`FindByIDFull` 复用与 `FindByID`
   相同的作用域 / 软删 /agentShare provenance 谓词（并尊重 `IncludeTrashed`），不改变 `FindByID` 契约。
 - `FindByID` / `FindByIDFull` 不存在、不可见、已删除返回 `(*DocumentRecord)(nil), nil`；数据库 /
-  上下文错误用 `%w` 原样包装，绝不转成 not-found。
+  上下文错误用 `%w` 原样包装，绝不转成 not-found。`FindByFileID` 默认使用 ordinary 文件作用域，
+  传 `core.AgentShareFileAccessScope(shareId, visitorUserId)` 时按文件 provenance 匹配；非法文件
+  scope 返回 `core.ErrInvalidFileAccessScope`。
 - `FindByIDWithTrashed` 仅跳过 `is_deleted IS NOT TRUE`，作用域 / 可见性 /agent-share provenance
   仍生效；`IncludeTrashed: true` 让普通 `FindByID` 采用同样语义。
 - nil `*sql.DB` 返回 `ErrNilDB`；nil `*DocumentParentLookup` 或其 store 返回
@@ -368,11 +380,9 @@ type FileRecord struct {
     AccessedAt, CreatedAt, UpdatedAt          time.Time
 }
 
-var ErrAgentShareScopeUnsupported = errors.New("knowledge/store: agentShare file access scope is unsupported")
-
 func NewFileStore(db *sql.DB, opts FileStoreOptions) *FileStore
-func (s *FileStore) FindByID(ctx context.Context, id string) (*FileRecord, error)
-func (s *FileStore) FindByIDs(ctx context.Context, ids []string) ([]*FileRecord, error)
+func (s *FileStore) FindByID(ctx context.Context, id string, fileScopes ...core.FileAccessScope) (*FileRecord, error)
+func (s *FileStore) FindByIDs(ctx context.Context, ids []string, fileScopes ...core.FileAccessScope) ([]*FileRecord, error)
 
 type FileStoreAttachmentLookup struct { /* wraps *FileStore */ }
 func NewFileStoreAttachmentLookup(store *FileStore) *FileStoreAttachmentLookup
@@ -399,10 +409,16 @@ var _ core.AttachmentFileLookup = (*FileStoreAttachmentLookup)(nil)
 - `FindByIDs` 空输入**不查库**直接返回非 nil 空切片；非空输入保持输入顺序、同一 id 重复出现只返回
   一行；不存在 / 不可见 / 已软删 /agent-share 的 id 被省略。基线 `findByIds` 未规定顺序（由 PostgreSQL
   决定），本实现按任务允许选择输入顺序，属于可观察差异（见 §7）。
+- `FileStore.FindByID` / `FindByIDs` 的可变参数 `fileScopes ...core.FileAccessScope` 省略时使用
+  ordinary scope（排除 metadata 含 `agentShare` 键的文件）；传 `core.AgentShareFileAccessScope(shareId,
+  visitorUserId)` 时匹配 `metadata->'agentShare'` 的 shareId + visitorUserId（topicId 被接受但不参与
+  文件 provenance 谓词）；非法 scope 返回 `core.ErrInvalidFileAccessScope`，不会静默退回 ordinary。
+  仍叠加调用者 personal/workspace/visibility scope 与 `is_deleted` 过滤。
 - `FileStoreAttachmentLookup.FindByIDs` 先校验 `core.FileAccessScope`：非法 scope 返回
-  `core.ErrInvalidFileAccessScope`（`errors.Is` 可匹配）；ordinary scope 走真实 `FileStore.FindByIDs`
-  并映射为 `core.AttachmentFileRecord`（`Size` 非 nil，指向行内 size）；`agentShare` scope 返回
-  `ErrAgentShareScopeUnsupported`，绝不静默退回 ordinary；nil lookup /nil store 返回 `ErrNilDB`。
+  `core.ErrInvalidFileAccessScope`（`errors.Is` 可匹配）；ordinary 与 agentShare 均委托真实
+  `FileStore.FindByIDs(ctx, ids, scope)` 并映射为 `core.AttachmentFileRecord`（`Size` 非 nil，指向
+  行内 size），因此 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 可直接解析
+  agentShare 附件；nil lookup /nil store 返回 `ErrNilDB`。
 
 ### AsyncTaskStore 与 FileStore task-id 写入（L3-18）导出 API
 
@@ -513,6 +529,7 @@ type FileWriteStoreOptions struct {
     UserID      string
     WorkspaceID *string            // nil 或空白 = personal；非空按基线 trim
     Clock       func() time.Time   // nil → time.Now
+    AccessScope core.FileAccessScope // 零值 = ordinary；agentShare 注入并匹配 provenance
 }
 
 type CreateFileInput struct {
@@ -1083,9 +1100,11 @@ AND NOT EXISTS (
 - 文件侧子查询只按 `files.id = documents.file_id` 关联，与基线一样**不**对 `files` 行做 workspace /user
   过滤；因此引用 “他人 workspace 文件且该文件带 agentShare provenance” 的文档同样被排除。
 - 过滤在 personal 与 workspace 模式、以及 `IncludeTrashed` 下都生效（provenance 不是回收站状态）。
-- 基线 `DocumentAccessScope` 还有 `agentShare` 变体（按 `shareId/topicId/visitorUserId` 匹配
-  provenance，见 `documentVisibility.ts:10-20`、`fileVisibility.ts:29-49`）；本任务只交付**普通**
-  作用域，不提供 `agentShare` 访问作用域（不发明更宽松权限，见 §7）。
+- LOBE-753 已实现基线 `DocumentAccessScope` 的 `agentShare` 变体（`shareId`/`topicId`/`visitorUserId`
+  三元组匹配，`documentVisibility.ts:10-20`）：`DocumentStoreOptions.DocumentAccessScope` 选择作用域，
+  文档 `readScope` 与 `QueryDocuments`/`FolderBreadcrumb`/`FindBySlug`/`FindBySource`/`FindByIDs`/
+  `Create`/`Update`/`Delete` 全部套用，`scopeMetadata` 在 agentShare 下注入服务端 provenance；
+  `FindByFileID` 接受 `core.FileAccessScope` ordinary/agentShare 变体。ordinary 行为保持不变。
 
 ## 4. 父链递归 CTE 与 depth 512
 
@@ -1211,9 +1230,11 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 - **workspace visibility 默认**：`Create` 未提供 `Visibility` 时显式写 `'public'`（等价 schema 默认）；
   显式值（含 personal 模式）按入参存储，读取时 personal 忽略该列。`buildWorkspacePayload` 的
   `userId` / `workspaceId` 覆盖与 `normalizeWorkspaceId` trim / 空白→NULL 语义由 store scope 提供。
-- **scopeMetadata**：ordinary 作用域只做 `stripAgentShareDocumentProvenance`：对象 metadata 浅拷贝后
+- **scopeMetadata**：ordinary 作用域做 `stripAgentShareDocumentProvenance`：对象 metadata 浅拷贝后
   删除顶层 `agentShare`，不修改调用方 map；嵌套 `agentShare` 保留；仅含 `agentShare` 的对象得到 `{}`；
-  `nil` metadata 保持 SQL NULL。不实现 `agentShare` 文档访问作用域（不会注入 provenance，见 §7）。
+  `nil` metadata 保持 SQL NULL。agentShare 作用域在剥离后注入 `agentShare: {shareId, topicId,
+  visitorUserId}`（`nil` metadata 变为仅含 provenance 的对象），与基线 `DocumentModel.scopeMetadata`
+  一致。
 - **updatedAt 单调**：`Update` 与 `SyncFromFile` 均使用 DB 时钟的 `nextDocumentUpdatedAt`，而不是 Go
   时钟，避免应用与数据库时钟偏差；同一毫秒内的连续写由 `updated_at + 1ms` 保证严格递增。
 - **sync 的 agent 绑定排除**：`agent_documents` 与文档同一事务（`defaultNow()` 固定）创建时
@@ -1350,8 +1371,10 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 - **NULL / JSON 映射**：字符串 NULL → 空串（与 `DocumentRecord` 一致）；`metadata` 仅 JSON 对象解码为
   `map[string]any`，SQL NULL / JSON null / 非对象 → nil map；`Content` / `EditorData` / `Pages` 在 query
   投影中为 nil。
-- **无 agentShare 访问作用域**：仍只支持 ordinary 作用域（排除带 `agentShare` 键的文档 / 文件），
-  不实现按 `shareId/topicId/visitorUserId` 匹配的宽松变体。
+- **agentShare 访问作用域（LOBE-753）**：文档/文件读与查询按 `DocumentAccessScope` /
+  `FileAccessScope` 精确匹配 provenance（文档含 topicId，文件只含 shareId + visitorUserId），
+  写入路径在 agentShare store 中剥离调用方 provenance 后注入服务端 provenance；ordinary 仍按
+  `notAgentShareDocument` / `notAgentShareFile` 排除任何含 `agentShare` 键的行。
 
 ## 5.7 Chunk / Embedding 基线映射（L3-24）
 
@@ -1400,11 +1423,11 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 
 | 本层（`file_write_store.go`） | 基线（file:line）                                                                                       | 语义                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NewFileWriteStore` / scope    | `FileModel` constructor / `ownership`（`file.ts:75-84`）、`buildWorkspaceWhere`（`workspace.ts:88-176`） | 与 `FileStore` 相同的 personal / workspace / visibility 谓词；写路径附加 `is_deleted IS NOT TRUE` 与 ordinary `NOT COALESCE(metadata ? 'agentShare', false)`；空白 workspace 归 personal，非空 trim                                                                                                                                                                                                                                                                                                                |
-| `CreateFile`                   | `FileModel.create`（`file.ts:101-133`）、`idGenerator('files')`（`idGenerator.ts:62-71`）、`stripAgentShareFileProvenance`（`upload.ts:141-146`） | `user_id` / `workspace_id` 取 store scope；`visibility` 缺省 `'public'`；`id` 缺省 `file_<12>`；`created_at` / `updated_at` / `accessed_at` 缺省 `Clock`；对象 metadata 剥离顶层 `agentShare`，非对象原样；`KnowledgeBaseID` 非空时同事务插入 `knowledge_base_files`（失败回滚）；`RETURNING` 完整 `FileRecord`。`insertToGlobalFiles` / `global_files` 不实现                                                                                                                                                    |
-| `UpdateFile`                   | `FileModel.update`（`file.ts:718-722`）                                                                 | `id + 普通 scope + 未软删 + 非 agentShare` 内 patch 内容列，始终用 `Clock` 刷新 `updated_at`（空 patch 也推进），`RETURNING` 完整行；未命中返回 `(nil, nil)`。比基线 `update`（只套 ownership）额外收紧 agentShare provenance；不模拟 Drizzle `accessed_at` 的 `$onUpdate` 副作用                                                                                                                                                                                                                                  |
-| `DeleteFile` / `DeleteFiles`   | `FileModel.delete`（`file.ts:261-266`）、`deleteMany` / `FileDeletionRepository.deleteMany`（`fileDeletion/index.ts:103-130`）、`trashStamp`（`softDelete.ts:30-38`） | 按任务要求软删：`is_deleted = true`、`deleted_at = Clock`，不改 `updated_at`；空 ids 不查库；重复 id 去重；`RestrictToCreator` 对齐 `deleteMany`；越权 / 缺失 / 已软删 / `agentShare` 不触碰。基线是硬删并级联 chunk / 镜像文档 / async task / `global_files`，本层不做这些级联与物理删除                                                                                                                                                                                                                        |
-| `QueryFiles`                   | `FileModel.query`（`file.ts:370-500`）、`libraryVisibleFile` / `ownChatAttachment`（`fileVisibility.ts:14-26`）、`buildFileCategoryFilter`（`fileTypeCategory.ts:57-95`） | scope + `is_deleted IS NOT TRUE` + 列表可见性（隐藏 source 除本人 `chat-attachment` 外排除，`agentShare` 恒排除）+ `category` / `q`（原始 ILIKE）/ `visibility` / `sorter` + `sortType`（默认 `created_at DESC`）；扩展 `FileType` / `ParentID` / `Limit` / `Offset` / `Total` 与 `id ASC` tie-breaker。不实现 `knowledgeBaseId` join、`showFilesInKnowledgeBase`、`excludeKnowledgeBaseIds`、`callerAgentVisibility`、`sourceFilter`、`includeContentPreview` |
+| `NewFileWriteStore` / scope    | `FileModel` constructor / `ownership`（`file.ts:75-84`）、`buildWorkspaceWhere`（`workspace.ts:88-176`） | 与 `FileStore` 相同的 personal / workspace / visibility 谓词；写路径附加 `is_deleted IS NOT TRUE` 与配置的 `AccessScope` provenance 谓词（零值 ordinary；agentShare 按 shareId+visitorUserId 匹配）；空白 workspace 归 personal，非空 trim；非法 scope 返回 `core.ErrInvalidFileAccessScope` |
+| `CreateFile`                   | `FileModel.create`（`file.ts:101-133`）、`idGenerator('files')`（`idGenerator.ts:62-71`）、`stripAgentShareFileProvenance`（`upload.ts:141-146`） | `user_id` / `workspace_id` 取 store scope；`visibility` 缺省 `'public'`；`id` 缺省 `file_<12>`；`created_at` / `updated_at` / `accessed_at` 缺省 `Clock`；ordinary 作用域剥离调用方顶层 `agentShare`，agentShare 作用域剥离后注入 `{shareId, visitorUserId}`；`KnowledgeBaseID` 非空时同事务插入 `knowledge_base_files`（失败回滚）；`RETURNING` 完整 `FileRecord`。`insertToGlobalFiles` / `global_files` 不实现 |
+| `UpdateFile`                   | `FileModel.update`（`file.ts:718-722`）                                                                 | `id + scope + 未软删 + 配置 AccessScope provenance` 内 patch 内容列，始终用 `Clock` 刷新 `updated_at`（空 patch 也推进），`RETURNING` 完整行；未命中返回 `(nil, nil)`。metadata 写入经 scopeFileMetadata（ordinary 剥离；agentShare 强制注入本 store provenance）；不模拟 Drizzle `accessed_at` 的 `$onUpdate` 副作用 |
+| `DeleteFile` / `DeleteFiles`   | `FileModel.delete`（`file.ts:261-266`）、`deleteMany` / `FileDeletionRepository.deleteMany`（`fileDeletion/index.ts:103-130`）、`trashStamp`（`softDelete.ts:30-38`） | 按任务要求软删：`is_deleted = true`、`deleted_at = Clock`，不改 `updated_at`；空 ids 不查库；重复 id 去重；`RestrictToCreator` 对齐 `deleteMany`；`FileDeleteOptions.AccessScope` 可逐次覆盖 store 作用域；越权 / 缺失 / 已软删 / 非当前 provenance 不触碰。基线是硬删并级联 chunk / 镜像文档 / async task / `global_files`，本层不做这些级联与物理删除 |
+| `QueryFiles`                   | `FileModel.query`（`file.ts:370-500`）、`libraryVisibleFile` / `ownChatAttachment`（`fileVisibility.ts:14-26`）、`buildFileCategoryFilter`（`fileTypeCategory.ts:57-95`） | scope + `is_deleted IS NOT TRUE` + 基线 ordinary 列表可见性（隐藏 source 除本人 `chat-attachment` 外排除，`agentShare` 恒排除，与配置 AccessScope 无关）+ `category` / `q`（原始 ILIKE）/ `visibility` / `sorter` + `sortType`（默认 `created_at DESC`）；扩展 `FileType` / `ParentID` / `Limit` / `Offset` / `Total` 与 `id ASC` tie-breaker。不实现 `knowledgeBaseId` join、`showFilesInKnowledgeBase`、`excludeKnowledgeBaseIds`、`callerAgentVisibility`、`sourceFilter`、`includeContentPreview` |
 | 列 / JSON / NULL / 约束         | `schemas/file.ts:221-295`、`db/schema.sql:2699-2720,12218-12284,20320-20390`                               | 完整 `files` 20 列；`metadata` jsonb（非对象读取为 nil map）；NULL 字符串列映射空串；唯一 `files_pkey` / `files_client_id_user_id_unique` 与所有 FK / 长度错误经 `mapWriteError` 归类为 `WriteError`，不泄露 SQL / 绑定值                                                                                                                                                                                                                                                                                            |
 
 **明确未移植的基线能力**：S3 上传 / 下载 / 预签名（`FileUploadModel` / `FileService`）、
@@ -1428,6 +1451,7 @@ creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不
 | `TestDocumentStoreNullVisibilityTreatedAsPublic`              | 临时放宽 `NOT NULL` 构造 NULL visibility，验证 workspace 标准 / 他人 /public-agent 都按 public 可见，随后恢复约束                                                                                                                                                                                       |
 | `TestDocumentStoreTrashSemantics`                             | `is_deleted` true/false/NULL 三值；`is_deleted IS NOT TRUE`；仅 `deleted_at` 非空不隐藏；`FindByIDWithTrashed` 与 `IncludeTrashed` 的 SoftDeleted/DeletedAt；回收站读仍保持 workspace/visibility 隔离；personal 回收站                                                                                  |
 | `TestDocumentStoreOrdinaryAccessScopeAndAgentShareProvenance` | metadata `agentShare` 存在（含 null/false）、嵌套、JSON null、NULL；文件 metadata `agentShare`；他人带 agentShare 的文件仍排除；personal 同样生效；`IncludeTrashed` 不绕过 provenance                                                                                                                   |
+| `TestDocumentStoreAgentShareScopeAndProvenance` | LOBE-753：agentShare 文档作用域 create/update 注入并剥离伪造 provenance；FindByID/Full/IDs/Slug/Source/QueryDocuments/FolderBreadcrumb/FindOrCreateFolder/Delete 精确匹配 shareId+topicId+visitorUserId；ordinary/错 share/错 topic/错 visitor/错用户/跨 workspace 不可见；`FindByFileID` 支持 ordinary/agentShare 文件作用域；文档引用 agentShare 文件仍排除；非法 scope 报 `core.ErrInvalidDocumentAccessScope` / `core.ErrInvalidFileAccessScope` |
 | `TestDocumentStoreFindByIDs`                                  | 空输入不查库（关闭的池上成功，非空输入报错）；输入顺序、去重、过滤不可见 / 删除；`IncludeTrashed`                                                                                                                                                                                                       |
 | `TestDocumentStoreSQLInjectionAndSpecialCharacters`           | 含 `' OR '1'='1` 的 workspace/id、`; DROP` 标题、`%`、`_`、Unicode、换行、`$1`；参数化不扩大结果集、文档数不变                                                                                                                                                                                          |
 | `TestDocumentStoreNilDBAndErrors`                             | nil db / nil store → `ErrNilDB`；nil lookup → `ErrNilDocumentStore`                                                                                                                                                                                                                                     |
@@ -1516,21 +1540,22 @@ creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不
 | `TestFileStorePersonalScopeAndRecordMapping`      | personal `workspace_id IS NULL` + user；空白 workspace 归一 personal / 非空 trim；`visibility` 在 personal 被忽略；`is_deleted` true/false/NULL 三值与仅 `deleted_at` 可见；全列映射（file\_hash、client\_id、source、parent\_id、时间戳、size、name/url/type）；NULL 字符串列→空串；metadata NULL/JSON null / 数组 / 标量→nil map，对象→map；`IncludeTrashed` 返回 `SoftDeleted`/`DeletedAt` 且保持隔离；bob 与跨 workspace 行不可见                                                                                              |
 | `TestFileStoreWorkspaceScopeMatrix`               | alice/bob/carol、ws1/ws2：public /private/owner；workspace 标准过滤（public + NULL + 自己的 private/owner）；他人 private/owner 不可见、跨 workspace 与 personal↔workspace 隔离；同 workspace 他人 public 可见；`IncludeTrashed` 回收站读仍保持 visibility/workspace 隔离                                                                                                                                                                                                                                                          |
 | `TestFileStoreOrdinaryScopeAndFindByIDs`          | metadata `agentShare` 存在（对象 /null/false）被排除、嵌套与 JSON null 不排除；`IncludeTrashed` 不绕过 provenance；`FindByIDs` 输入顺序、重复 id 去重、缺失 / 不可见 / 删除省略；注入样式 id 参数化不扩权；空 ids 对关闭池成功（不查库），非空在关闭池报错；FindByID 缺失返回 `(nil, nil)`                                                                                                                                                                                                                                         |
+| `TestFileStoreAndWriteStoreAgentShareScope`       | LOBE-753：FileStore FindByID/FindByIDs agentShare scope 精确匹配 shareId+visitorUserId（含 topic 参数不影响），ordinary 排除 agentShare；personal/workspace/跨用户隔离；非法 scope 与 nil DB；AttachmentLookup agentShare；FileWriteStore AccessScope 创建/更新注入 provenance、DeleteFile/DeleteFiles 作用域与 override、QueryFiles 保持 ordinary 列表；非法写入 scope 报错 |
 | `TestFileStoreNilDBAndContextCancellation`        | nil `*FileStore` / nil `*sql.DB` 的 `FindByID`/`FindByIDs` → `ErrNilDB`；已取消 context 返回 `context.Canceled`（`%w` 包装，不转 not-found）；缺失 id 返回 `(nil, nil)`                                                                                                                                                                                                                                                                                                                                                            |
-| `TestFileStoreAttachmentLookupAndCoreIntegration` | 5 类非法 scope → `core.ErrInvalidFileAccessScope`；合法 `agentShare`（含带 topic）→ `ErrAgentShareScopeUnsupported`；nil lookup / nil store → `ErrNilDB`；ordinary 真实 PG 查询映射 `core.AttachmentFileRecord`（含 size 指针与 metadata）；空 ids 不查库；真实适配器驱动 `core.ResolveAttachmentMetadata`（fake URL accessor + `core.NewFileProxyURLBuilder`）：顺序 / 去重 / 缺失与隐藏省略、签名 URL / 原 URL、signUrls=false 不调用 accessor、`DownloadURL=/f/<id>`；`agentShare` 经 core 传播 `ErrAgentShareScopeUnsupported` |
+| `TestFileStoreAttachmentLookupAndCoreIntegration` | 5 类非法 scope → `core.ErrInvalidFileAccessScope`；合法 `agentShare`（含带 topic）解析匹配 provenance 的附件（错误 visitor/share 为空，topic 不参与文件匹配）；nil lookup / nil store → `ErrNilDB`；ordinary 真实 PG 查询映射 `core.AttachmentFileRecord`（含 size 指针与 metadata）；空 ids 不查库；真实适配器驱动 `core.ResolveAttachmentMetadata`（fake URL accessor + `core.NewFileProxyURLBuilder`）：顺序 / 去重 / 缺失与隐藏省略、签名 URL / 原 URL、signUrls=false 不调用 accessor、`DownloadURL=/f/<id>`；agentShare scope 经 core 解析 provenance 附件；`TestFileStoreAndWriteStoreAgentShareScope` 覆盖 FindByID/FindByIDs agentShare 匹配、跨用户/workspace 隔离、FileWrite 注入/删除作用域与 QueryFiles 保持 ordinary |
 
 基线映射（`file_store.go`）：
 
 | 本层                        | 基线（file:line）                                                                                                                                                                                                                                                              | 语义                                                                                                                                                                                                                                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NewFileStore` / scope      | `FileModel` constructor / `ownership`（`packages/database/src/models/file.ts:75-84`）、`buildWorkspaceWhere` / `buildScopeWhere` / `normalizeWorkspaceId`（`packages/database/src/utils/workspace.ts:88-176`）、`notTrashed`（`packages/database/src/utils/softDelete.ts:20`） | personal：`user_id = caller AND workspace_id IS NULL`（visibility 忽略）；workspace：`workspace_id = ws AND (visibility IS NULL OR visibility = 'public' OR (visibility IN ('private','owner') AND user_id = caller))`；`files` 在 `TRASH_AWARE_TABLES` 中附加 `is_deleted IS NOT TRUE`（`IncludeTrashed` 跳过） |
-| `FindByID`                  | `findById`（`file.ts:556-570`）                                                                                                                                                                                                                                                | `id = ? AND ownership() AND fileMatchesAccessScope(metadata, ordinary)`，`LIMIT 1`；ordinary = `notAgentShareFile(metadata)` = `NOT COALESCE(metadata ? 'agentShare', false)`（`fileVisibility.ts:10-11, 29-35`）                                                                                                |
-| `FindByIDs`                 | `findByIds`（`file.ts:506-514`）                                                                                                                                                                                                                                               | 同一 scope + `id IN (...)`；空输入直接返回；本层额外规定输入顺序 + 去重（基线不保证顺序）                                                                                                                                                                                                                        |
-| `FileStoreAttachmentLookup` | `FileModel.findByIds(ids, accessScope)`（`file.ts:506-514`）、`FileAccessScope`（`packages/types/src/files/upload.ts:127-137`）                                                                                                                                                | 校验 scope；ordinary 委托真实查询；`agentShare` 明确不支持（当前无 share schema / 权限支撑）；输出 `core.AttachmentFileRecord` 供 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 使用                                                                                                          |
+| `FindByID`                  | `findById`（`file.ts:556-570`）                                                                                                                                                                                                                                                | `id = ? AND ownership() AND fileMatchesAccessScope(metadata, accessScope)`，`LIMIT 1`；ordinary = `notAgentShareFile(metadata)` = `NOT COALESCE(metadata ? 'agentShare', false)`；agentShare = `metadata->'agentShare'` 的 shareId + visitorUserId 精确匹配（`fileVisibility.ts:10-11, 29-49`） |
+| `FindByIDs`                 | `findByIds`（`file.ts:506-514`）                                                                                                                                                                                                                                               | 同一 scope + `id IN (...)`；空输入直接返回；本层额外规定输入顺序 + 去重（基线不保证顺序）；支持 ordinary / agentShare scope 参数                                                                                                                                                                                  |
+| `FileStoreAttachmentLookup` | `FileModel.findByIds(ids, accessScope)`（`file.ts:506-514`）、`FileAccessScope`（`packages/types/src/files/upload.ts:127-137`）                                                                                                                                                | 校验 scope；ordinary / agentShare 均委托真实 scoped 查询；输出 `core.AttachmentFileRecord` 供 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 使用                                                                                                                                               |
 | schema / 列映射             | `packages/database/src/schemas/file.ts:221-295`、`db/schema.sql:2699-2720`                                                                                                                                                                                                     | 读取 `public.files` 全列；NULL / 空串、jsonb metadata、三值软删除与 `DocumentRecord` 一致                                                                                                                                                                                                                        |
 
-未做 / 缺口（store E）：文件上传 / 创建 / 更新 / 删除、`deleteMany`、S3 URL 签名 / `FileURLAccessor`
-实现、文档解析器、`agentShare` 文件作用域（无 schema / 权限，显式报错）、RAG/chunk/embedding、proto/API
+未做 / 缺口（store E，agentShare 文件作用域已由 LOBE-753 补齐）：文件上传 / 创建 / 更新 / 删除、`deleteMany`、S3 URL 签名 / `FileURLAccessor`
+实现、文档解析器、RAG/chunk/embedding、proto/API
 与前端均不在本层。`FileStore` 只实现只读 `FindByID` / `FindByIDs`，未实现 `findMeetingAudio` /
 `findKnowledgeBaseIds` / 列表过滤等其它 `FileModel` 方法。文件元数据写侧（创建 / 更新 / 软删 /
 批量软删 / 列表查询）已由 L3-30 `FileWriteStore` 补齐，见 §1 / §5.8 / §6.9；S3 上传 / 存储对象删除、
@@ -1653,16 +1678,19 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
   wiring；L3-18 只提供 `CreateTask` / `FindTaskByID` / `UpdateTask` 持久化原语。
 - API / ConnectRPC /proto/ 路由；顶层 `knowledge/ports.go` re-export；`ListChildren` 及列表 / 搜索
   （store H 已提供 `QueryDocuments` / `FolderBreadcrumb` 存储原语，API/handler 尚未接线）。
-- `agentShare` 访问作用域（文档 `DocumentAccessScope` 与文件 `FileAccessScope` 的 agentShare 变体均未实现；
-  文件侧返回 `ErrAgentShareScopeUnsupported`，不静默退回 ordinary）。
+- `agentShare` 访问作用域的写入/读取原语已由 LOBE-753 补齐（见 §1 / §6.4）；store 层不做
+  agentShare 的 share 生命周期/权限校验（由上层 agent-share 鉴权与 visitor context 负责）。
 
 **Document 已知差异 / 限制**：
 
 1. **CTE 不做作用域过滤**：与基线一致（见 §4）；调用方必须先用带作用域的读取把关入口，尤其
    `AssertValidFileParent` 在基线中不预先校验 `parent.id` 的可见性。
 2. **`FindByIDs` 顺序**：按输入顺序返回并对重复 id 去重；基线 `inArray` 无 `ORDER BY`，顺序不确定。
-3. **`agentShare` 访问作用域未实现**：当前仅支持 `ordinaryDocumentAccessScope` 的文档 / 文件 provenance
-   排除，绝不实现更宽松匹配。
+3. **`agentShare` 访问作用域（LOBE-753 已实现）**：`DocumentStoreOptions.DocumentAccessScope` 支持
+   ordinary 与 agentShare（shareId + topicId + visitorUserId）精确匹配；`readScope` 仍叠加
+   `notAgentShareFileReference`（基线 DocumentModel.readScope），`Create` / `Update` 注入服务端
+   provenance，`FindByFileID` 接受 `FileAccessScope`（`FindByFileID` 不套文档 metadata 的 agentShare
+   排除，保留基线不对称）。非法 scope 明确报错。
 4. **Metadata 解码**：只把 jsonb 对象解码为 `map[string]any`；非对象 JSON 得到 nil map（数据库层 jsonb
    本身不会非法），不返回解码错误；作用域判断不受影响。
 5. **读取投影分级**：`DocumentRecord` 含完整 schema 字段，但 `FindByID` / `FindByIDs` 延续 L3-8 的
@@ -1694,9 +1722,10 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 20. **`FindByFileID` 的 agentShare 不对称**：基线 `findByFileId` 只用 `ownership` +
     `fileReferenceMatchesAccessScope`，不使用 `readScope`；因此文档 metadata 的 `agentShare` 不排除该
     结果（文件 metadata 的 `agentShare` 排除）。测试锁定该差异，后续收紧需作为差异评审。
-21. **`FindByFileID` 只支持 ordinary 文件访问作用域**：不提供 `agentShare` 的 `FileAccessScope`
-    变体（按 `shareId` / `visitorUserId` 匹配）；不静默放宽，调用方不能通过本方法读取
-    agent-share 文件派生文档。
+21. **`FindByFileID` 的 `FileAccessScope`（LOBE-753 已实现）**：默认 ordinary，传
+    `core.AgentShareFileAccessScope(shareId, visitorUserId)` 可按文件 provenance 读取 agent-share
+    文件派生文档；非法 scope 返回 `core.ErrInvalidFileAccessScope`。文档 metadata 的 agentShare
+    仍不参与本方法（见第 20 条）。
 22. **`SyncFromFile` 返回顺序**：基线 `returning({ id })` 未规定顺序；本实现排序后返回（确定性）。
 23. **数据库错误细节**：写路径只暴露 `WriteError` 的 Kind / SQLState / ConstraintName；原始驱动错误
     仅通过 `Cause()` 显式获取，不进入 `Error()` 文本或日志默认路径。
@@ -1778,10 +1807,11 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     `deleteMany`、`findMeetingAudio` / `findKnowledgeBaseIds` / 列表过滤；不实现 `FileURLAccessor`（S3
     签名）或文档解析器。`FileStoreAttachmentLookup` 的 `Size` 恒为非 nil 指针（`files.size` NOT NULL），
     `Metadata` 为只读解码 map，不修改行。
-36. **`agentShare` 文件作用域明确不支持**：合法 `agentShare` scope 返回
-    `ErrAgentShareScopeUnsupported`（经 core 解析器原样传播），避免无 share schema / 权限校验时静默
-    退回 ordinary；非法 scope 返回 `core.ErrInvalidFileAccessScope`。ordinary 作用域仍按基线
-    `notAgentShareFile` 排除 metadata 含 `agentShare` 键（含 null/false）的文件。
+36. **`agentShare` 文件作用域（LOBE-753 已实现）**：`FileStore.FindByID/FindByIDs` 与
+    `FileStoreAttachmentLookup.FindByIDs` 支持 ordinary / agentShare 两类 `core.FileAccessScope`；
+    agentShare 按 `metadata->'agentShare'` 的 `shareId` + `visitorUserId` 匹配（topicId 不参与文件
+    匹配），非法 scope 返回 `core.ErrInvalidFileAccessScope`，不会静默退回 ordinary。ordinary 仍按
+    基线 `notAgentShareFile` 排除 metadata 含 `agentShare` 键（含 null/false）的文件。
 37. **数据库与上下文错误**：`FindByID` / `FindByIDs` 用 `fmt.Errorf("%w")` 保留底层错误（`errors.Is`
     可匹配 `context.Canceled` / `context.DeadlineExceeded`），不转成 not-found；nil store /nil db 统一
     返回 `ErrNilDB`；空 ids 不查库（但在 nil db 上仍先返回 `ErrNilDB`，与 `DocumentStore` 一致）。

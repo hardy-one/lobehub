@@ -60,6 +60,7 @@ func TestDocumentQueryAndBreadcrumbServicePG(t *testing.T) {
 	insertWorkspace(t, "ws_2", "carol")
 	writeInsertMember(t, "ws_1", "alice", "owner")
 	writeInsertMember(t, "ws_1", "bob", "member")
+	writeInsertMember(t, "ws_2", "carol", "owner")
 
 	insertKnowledgeBaseFixture(t, "kb_1", "alice", "", "public", "", false)
 	insertFileFixture(t, "file_in_kb", "alice", "", "public", false)
@@ -755,18 +756,20 @@ func TestDocumentHistoryWriteServicePG(t *testing.T) {
 
 	// Scope isolation and missing/trashed documents -> NotFound.
 	scopeCases := []struct {
-		name   string
-		server testServer
-		docID  string
+		name        string
+		server      testServer
+		docID       string
+		wantCode    connect.Code
+		wantMessage string
 	}{
-		{"bob personal cannot save alice personal", bobPersonal, "docs_personal"},
-		{"alice ws cannot save own personal", aliceWS, "docs_personal"},
-		{"alice ws cannot save bob private", aliceWS, "docs_ws_bob_private"},
-		{"alice ws cannot save ws2 public", aliceWS, "docs_ws2_public"},
-		{"carol personal cannot save ws1 public", carolPersonal, "docs_ws_public"},
-		{"carol ws2 cannot save ws1 public", carolWS2, "docs_ws_public"},
-		{"trashed doc", alicePersonal, "docs_trashed"},
-		{"missing doc", alicePersonal, "docs_missing"},
+		{"bob personal cannot save alice personal", bobPersonal, "docs_personal", connect.CodeNotFound, "document not found"},
+		{"alice ws cannot save own personal", aliceWS, "docs_personal", connect.CodeNotFound, "document not found"},
+		{"alice ws cannot save bob private", aliceWS, "docs_ws_bob_private", connect.CodePermissionDenied, "You do not have permission to view this document"},
+		{"alice ws cannot save ws2 public", aliceWS, "docs_ws2_public", connect.CodeNotFound, "document not found"},
+		{"carol personal cannot save ws1 public", carolPersonal, "docs_ws_public", connect.CodeNotFound, "document not found"},
+		{"carol ws2 cannot save ws1 public", carolWS2, "docs_ws_public", connect.CodeNotFound, "document not found"},
+		{"trashed doc", alicePersonal, "docs_trashed", connect.CodeNotFound, "document not found"},
+		{"missing doc", alicePersonal, "docs_missing", connect.CodeNotFound, "document not found"},
 	}
 	for _, tc := range scopeCases {
 		t.Run("save/"+tc.name, func(t *testing.T) {
@@ -775,9 +778,9 @@ func TestDocumentHistoryWriteServicePG(t *testing.T) {
 				EditorData: "{}",
 				SaveSource: knowledgev1.DocumentHistorySaveSource_DOCUMENT_HISTORY_SAVE_SOURCE_MANUAL,
 			}))
-			connectErr := requireCode(t, err, connect.CodeNotFound)
-			if connectErr.Message() != "document not found" {
-				t.Fatalf("message = %q", connectErr.Message())
+			connectErr := requireCode(t, err, tc.wantCode)
+			if connectErr.Message() != tc.wantMessage {
+				t.Fatalf("message = %q, want %q", connectErr.Message(), tc.wantMessage)
 			}
 		})
 	}

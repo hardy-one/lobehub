@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -23,6 +24,15 @@ type FileWriteStoreOptions struct {
 	// Clock supplies created_at / updated_at / accessed_at on create,
 	// updated_at on update and deleted_at on delete. It defaults to time.Now.
 	Clock func() time.Time
+	// AccessScope selects the file provenance boundary for writes. The zero
+	// value is ordinaryFileAccessScope: caller metadata loses top-level
+	// agentShare provenance and ordinary reads/updates/deletes exclude
+	// agentShare rows. An agentShare scope injects {shareId, visitorUserId}
+	// into created/updated metadata and scopes updates/deletes to matching
+	// provenance. QueryFiles always keeps the baseline ordinary listing
+	// predicate. Invalid scope shapes make operations fail with
+	// core.ErrInvalidFileAccessScope.
+	AccessScope core.FileAccessScope
 }
 
 // FileWriteStore writes rows of public.files for one caller and scope.
@@ -38,9 +48,11 @@ type FileWriteStoreOptions struct {
 // use. Construct one per request so caller and workspace options never leak
 // across requests.
 type FileWriteStore struct {
-	db    *sql.DB
-	scope readScope
-	clock func() time.Time
+	db          *sql.DB
+	scope       readScope
+	clock       func() time.Time
+	accessScope core.FileAccessScope
+	accessErr   error
 }
 
 // NewFileWriteStore creates a per-request file write store. A nil db is
@@ -51,11 +63,55 @@ func NewFileWriteStore(db *sql.DB, opts FileWriteStoreOptions) *FileWriteStore {
 	if clock == nil {
 		clock = time.Now
 	}
+	accessScope, accessErr := normalizeFileWriteAccessScope(opts.AccessScope)
 	return &FileWriteStore{
-		db:    db,
-		scope: makeReadScope(opts.UserID, opts.WorkspaceID, CallerAgentVisibilityPrivate),
-		clock: clock,
+		db:          db,
+		scope:       makeReadScope(opts.UserID, opts.WorkspaceID, CallerAgentVisibilityPrivate),
+		clock:       clock,
+		accessScope: accessScope,
+		accessErr:   accessErr,
 	}
+}
+
+func normalizeFileWriteAccessScope(
+	scope core.FileAccessScope,
+) (core.FileAccessScope, error) {
+	if scope.Type == "" && scope.ShareID == "" && scope.TopicID == "" && scope.VisitorUserID == "" {
+		return core.OrdinaryFileAccessScope(), nil
+	}
+	if err := scope.Validate(); err != nil {
+		return core.FileAccessScope{}, err
+	}
+	return scope, nil
+}
+
+func (s *FileWriteStore) validateAccessScope() error {
+	if s.accessErr != nil {
+		return s.accessErr
+	}
+	return s.accessScope.Validate()
+}
+
+func resolveDeleteAccessScope(
+	storeScope core.FileAccessScope,
+	storeErr error,
+	options []FileDeleteOptions,
+) (core.FileAccessScope, error) {
+	scope := storeScope
+	if len(options) > 0 && options[0].AccessScope != nil {
+		scope = *options[0].AccessScope
+		if err := scope.Validate(); err != nil {
+			return core.FileAccessScope{}, err
+		}
+		return scope, nil
+	}
+	if storeErr != nil {
+		return core.FileAccessScope{}, storeErr
+	}
+	if err := scope.Validate(); err != nil {
+		return core.FileAccessScope{}, err
+	}
+	return scope, nil
 }
 
 // CreateFileInput is the write payload for FileWriteStore.CreateFile.
@@ -125,6 +181,10 @@ type FileDeleteOptions struct {
 	// caller, matching deleteMany's restrictToCreator option. Personal mode
 	// already requires user_id = caller, so the switch is redundant there.
 	RestrictToCreator bool
+	// AccessScope overrides the store's configured file provenance scope for
+	// this call, mirroring FileModel.delete(id, { accessScope }). A nil value
+	// uses the scope supplied to NewFileWriteStore.
+	AccessScope *core.FileAccessScope
 }
 
 // FileQuerySortField mirrors the sortable fields of FileModel.query in
@@ -226,6 +286,9 @@ func (s *FileWriteStore) CreateFile(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 
 	id := input.ID
 	if id == "" {
@@ -246,7 +309,7 @@ func (s *FileWriteStore) CreateFile(
 	updatedAt := timeOr(now, input.UpdatedAt)
 	accessedAt := timeOr(now, input.AccessedAt)
 
-	metadataArg, err := encodeJSONArg("metadata", scopeFileMetadata(input.Metadata))
+	metadataArg, err := encodeJSONArg("metadata", s.scopeFileMetadata(input.Metadata))
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +417,9 @@ func (s *FileWriteStore) UpdateFile(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 
 	sets := make([]string, 0, 13)
 	args := []any{id}
@@ -375,7 +441,7 @@ func (s *FileWriteStore) UpdateFile(
 		add("url", patch.URL.Value)
 	}
 	if patch.Metadata.Set {
-		encoded, err := encodeJSONArg("metadata", scopeFileMetadata(patch.Metadata.Value))
+		encoded, err := encodeJSONArg("metadata", s.scopeFileMetadata(patch.Metadata.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -406,15 +472,17 @@ func (s *FileWriteStore) UpdateFile(
 	add("updated_at", s.clock().UTC())
 
 	scopeSQL, scopeArgs := s.scope.predicate(len(args) + 1)
+	accessSQL, accessArgs := fileAccessPredicate(len(args)+1+len(scopeArgs), s.accessScope)
 	args = append(args, scopeArgs...)
+	args = append(args, accessArgs...)
 	query := fmt.Sprintf(
 		`UPDATE files SET %s
 		 WHERE id = $1
 			AND (%s)
 			AND is_deleted IS NOT TRUE
-			AND %s
+			AND (%s)
 		 RETURNING %s`,
-		strings.Join(sets, ", "), scopeSQL, ordinaryFileAccessPredicate, fileColumns,
+		strings.Join(sets, ", "), scopeSQL, accessSQL, fileColumns,
 	)
 
 	rec, err := scanFile(s.db.QueryRowContext(ctx, query, args...))
@@ -437,23 +505,33 @@ func (s *FileWriteStore) UpdateFile(
 //
 // Rows that are missing, already soft-deleted, out of scope or carrying
 // agentShare provenance affect zero rows without error.
-func (s *FileWriteStore) DeleteFile(ctx context.Context, id string) (int64, error) {
+func (s *FileWriteStore) DeleteFile(
+	ctx context.Context,
+	id string,
+	options ...FileDeleteOptions,
+) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	fileScope, err := resolveDeleteAccessScope(s.accessScope, s.accessErr, options)
+	if err != nil {
+		return 0, err
+	}
 
 	scopeSQL, scopeArgs := s.scope.predicate(3)
-	args := make([]any, 0, 2+len(scopeArgs))
+	accessSQL, accessArgs := fileAccessPredicate(3+len(scopeArgs), fileScope)
+	args := make([]any, 0, 2+len(scopeArgs)+len(accessArgs))
 	args = append(args, s.clock().UTC(), id)
 	args = append(args, scopeArgs...)
+	args = append(args, accessArgs...)
 	query := fmt.Sprintf(
 		`UPDATE files
 		 SET is_deleted = true, deleted_at = $1
 		 WHERE id = $2
 			AND (%s)
 			AND is_deleted IS NOT TRUE
-			AND %s`,
-		scopeSQL, ordinaryFileAccessPredicate,
+			AND (%s)`,
+		scopeSQL, accessSQL,
 	)
 
 	result, err := s.db.ExecContext(ctx, query, args...)
@@ -483,6 +561,10 @@ func (s *FileWriteStore) DeleteFiles(
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	fileScope, scopeErr := resolveDeleteAccessScope(s.accessScope, s.accessErr, options)
+	if scopeErr != nil {
+		return 0, scopeErr
+	}
 
 	unique := make([]string, 0, len(ids))
 	seen := make(map[string]struct{}, len(ids))
@@ -509,13 +591,15 @@ func (s *FileWriteStore) DeleteFiles(
 	}
 
 	scopeSQL, scopeArgs := s.scope.predicate(len(args) + 1)
+	accessSQL, accessArgs := fileAccessPredicate(len(args)+1+len(scopeArgs), fileScope)
 	args = append(args, scopeArgs...)
+	args = append(args, accessArgs...)
 
 	conditions := []string{
 		"id IN (" + strings.Join(placeholders, ", ") + ")",
 		"(" + scopeSQL + ")",
 		"is_deleted IS NOT TRUE",
-		ordinaryFileAccessPredicate,
+		"(" + accessSQL + ")",
 	}
 	if len(options) > 0 && options[0].RestrictToCreator {
 		conditions = append(conditions, "user_id = "+addArg(s.scope.userID))
@@ -556,6 +640,9 @@ func (s *FileWriteStore) QueryFiles(
 ) (QueryFilesResult, error) {
 	if s == nil || s.db == nil {
 		return QueryFilesResult{}, ErrNilDB
+	}
+	if err := s.validateAccessScope(); err != nil {
+		return QueryFilesResult{}, err
 	}
 	if params.Limit != nil && *params.Limit < 0 {
 		return QueryFilesResult{}, fmt.Errorf(
@@ -722,25 +809,40 @@ func fileCategoryCondition(
 
 // scopeFileMetadata mirrors stripAgentShareFileProvenance from
 // packages/types/src/files/upload.ts: a JSON object loses its top-level
-// agentShare key; non-object JSON is returned unchanged. The caller's map is
-// never mutated.
-func scopeFileMetadata(metadata any) any {
-	if metadata == nil {
-		return nil
-	}
+// agentShare key; non-object JSON is returned unchanged. For an agentShare
+// access scope the store injects its own {shareId, visitorUserId} provenance
+// into object metadata. The caller's map is never mutated.
+func (s *FileWriteStore) scopeFileMetadata(metadata any) any {
 	object, ok := metadata.(map[string]any)
 	if !ok {
-		return metadata
+		if s.accessScope.Type != core.FileAccessScopeTypeAgentShare {
+			return metadata
+		}
+		return map[string]any{
+			"agentShare": map[string]any{
+				"shareId":       s.accessScope.ShareID,
+				"visitorUserId": s.accessScope.VisitorUserID,
+			},
+		}
 	}
 	if object == nil {
-		return nil
+		if s.accessScope.Type != core.FileAccessScopeTypeAgentShare {
+			return nil
+		}
+		object = map[string]any{}
 	}
-	sanitized := make(map[string]any, len(object))
+	sanitized := make(map[string]any, len(object)+1)
 	for key, value := range object {
 		if key == "agentShare" {
 			continue
 		}
 		sanitized[key] = value
+	}
+	if s.accessScope.Type == core.FileAccessScopeTypeAgentShare {
+		sanitized["agentShare"] = map[string]any{
+			"shareId":       s.accessScope.ShareID,
+			"visitorUserId": s.accessScope.VisitorUserID,
+		}
 	}
 	return sanitized
 }

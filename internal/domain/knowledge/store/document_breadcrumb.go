@@ -63,6 +63,9 @@ func (s *DocumentStore) FolderBreadcrumb(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 
 	startID, err := s.resolveBreadcrumbStart(ctx, slugOrID)
 	if err != nil {

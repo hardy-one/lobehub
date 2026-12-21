@@ -426,6 +426,14 @@ func buildEdgeServer(
 			db,
 			identityapp.WithPushTokenClock(now),
 		)),
+		serviceFactory(identityapi.NewFavoriteHandler(
+			db,
+			identityapp.WithFavoriteClock(now),
+		)),
+		serviceFactory(identityapi.NewTransferRequestHandler(
+			db,
+			identityapp.WithTransferRequestClock(now),
+		)),
 		serviceFactory(agentapi.NewAgentHandler(
 			db,
 			agentapi.WithClock(now),
@@ -437,7 +445,9 @@ func buildEdgeServer(
 		serviceFactory(conversationapi.NewConversationHandler(db)),
 		serviceFactory(conversationapi.NewTrashHandler(db)),
 		serviceFactory(conversationapi.NewChannelHandler(db)),
+		serviceFactory(conversationapi.NewChannelOpsHandler(db)),
 		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
+		serviceFactory(workspaceapi.NewAuditLogHandler(db, workspaceapp.WithClock(now))),
 		serviceFactory(projectHandler),
 		serviceHandlerFactory(projectHandler.WorkingDirectoryHandler),
 		serviceHandlerFactory(projectOpsHandler.ReviewServiceHandler),
@@ -452,6 +462,7 @@ func buildEdgeServer(
 		serviceFactory(agentapi.NewHistoryJobHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewOperationHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewInterventionHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewAgentEvalHandler(db, agentapi.WithClock(now))),
 		serviceFactory(knowledgeBaseHandler),
 		serviceHandlerFactory(knowledgeBaseHandler.OpsHandler),
 		serviceFactory(knowledgeapi.NewDocumentCommentHandler(db, knowledgeapi.WithSocialClock(now))),

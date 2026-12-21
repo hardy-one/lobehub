@@ -10,13 +10,13 @@
 
 ## 1. 文件
 
-| 文件                  | 职责                                                                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doc.go`              | 包说明、装配范围与显式降级规则                                                                                                                                                                          |
-| `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                        |
-| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                     |
-| `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、55 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，以及 LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
+| 文件                  | 职责                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doc.go`              | 包说明、装配范围与显式降级规则                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、60 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，以及 LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
 
 ## 2. 启动方式
 
@@ -54,102 +54,109 @@ Ping 一次，失败即退出并返回非零状态。
 
 ### 3.2 可选
 
-| 变量名                                                                                                                                                                                                                               | 缺省行为 / 说明                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `KEY_VAULTS_FALLBACK_SECRET`                                                                                                                                                                                                         | 可选轮换 secret；不配置则不启用 fallback                                                                   |
-| `LOBE_CORE_ADDR`                                                                                                                                                                                                                     | 监听地址 `host:port`；缺省依次回退 `HOST`/`PORT`，再缺省 `:3010`                                           |
-| `HOST`                                                                                                                                                                                                                               | 仅作为 `LOBE_CORE_ADDR` 未配置时的 host 回退                                                               |
-| `PORT`                                                                                                                                                                                                                               | 仅作为 `LOBE_CORE_ADDR` 未配置时的 port 回退（默认 `3010`）                                                |
-| `LOBE_CORE_SHUTDOWN_TIMEOUT`                                                                                                                                                                                                         | Go duration，默认 `10s`；必须为正数                                                                        |
-| `LOBE_CORE_TRUSTED_PROXIES`                                                                                                                                                                                                          | 逗号分隔的可信代理 IP/CIDR；未配置时忽略转发头，仅取 TCP peer IP                                           |
-| `LOBE_CORE_TRACING_DIR`                                                                                                                                                                                                              | 设置后启用本地文件 tracing payload store，值为根目录；未设置且 `NODE_ENV=development` 时也启用文件 store   |
-| `NODE_ENV`                                                                                                                                                                                                                           | 仅当值为 `development` 且未启用 S3 tracing 时选择文件 tracing store                                        |
-| `ENABLE_LLM_GENERATION_TRACING_S3`                                                                                                                                                                                                   | `1` 启用 S3 tracing store（需完整 `S3_*` 配置；配置缺失 / 非法启动即失败）；`0` 或空为关闭；其他值配置错误 |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_ENDPOINT` / `S3_INTERNAL_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ENABLE_PATH_STYLE` / `S3_SET_ACL` / `S3_PREVIEW_URL_EXPIRE_IN` / `S3_PUBLIC_DOMAIN` / `NEXT_PUBLIC_S3_DOMAIN` | 仅 S3 tracing 启用时由 `internal/platform/storage` 读取 / 校验                                             |
-| `COMFYUI_DEFAULT_URL`                                                                                                                                                                                                                | ComfyUI 客户端默认 base URL；请求内显式 `baseURL` 优先                                                     |
+| 变量名                                                                                                                                                                                                                               | 缺省行为 / 说明                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `KEY_VAULTS_FALLBACK_SECRET`                                                                                                                                                                                                         | 可选轮换 secret；不配置则不启用 fallback                                                                         |
+| `LOBE_CORE_ADDR`                                                                                                                                                                                                                     | 监听地址 `host:port`；缺省依次回退 `HOST`/`PORT`，再缺省 `:3010`                                                 |
+| `HOST`                                                                                                                                                                                                                               | 仅作为 `LOBE_CORE_ADDR` 未配置时的 host 回退                                                                     |
+| `PORT`                                                                                                                                                                                                                               | 仅作为 `LOBE_CORE_ADDR` 未配置时的 port 回退（默认 `3010`）                                                      |
+| `LOBE_CORE_SHUTDOWN_TIMEOUT`                                                                                                                                                                                                         | Go duration，默认 `10s`；必须为正数                                                                              |
+| `LOBE_CORE_TRUSTED_PROXIES`                                                                                                                                                                                                          | 逗号分隔的可信代理 IP/CIDR；未配置时忽略转发头，仅取 TCP peer IP                                                 |
+| `LOBE_CORE_TRACING_DIR`                                                                                                                                                                                                              | 设置后启用本地文件 tracing payload store，值为根目录；未设置且 `NODE_ENV=development` 时也启用文件 store         |
+| `NODE_ENV`                                                                                                                                                                                                                           | 仅当值为 `development` 且未启用 S3 tracing 时选择文件 tracing store                                              |
+| `ENABLE_LLM_GENERATION_TRACING_S3`                                                                                                                                                                                                   | `1` 启用 S3 tracing store（需完整 `S3_*` 配置；配置缺失 / 非法启动即失败）；`0` 或空为关闭；其他值配置错误       |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_ENDPOINT` / `S3_INTERNAL_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ENABLE_PATH_STYLE` / `S3_SET_ACL` / `S3_PREVIEW_URL_EXPIRE_IN` / `S3_PUBLIC_DOMAIN` / `NEXT_PUBLIC_S3_DOMAIN` | 仅 S3 tracing 启用时由 `internal/platform/storage` 读取 / 校验                                                   |
+| `COMFYUI_DEFAULT_URL`                                                                                                                                                                                                                | ComfyUI 客户端默认 base URL；请求内显式 `baseURL` 优先                                                           |
 | `OIDC_ENABLE_API_SCOPES`                                                                                                                                                                                                             | 仅 `OauthAppService` 读取：值为 `1` 时允许 API Key scope 作为 OAuth client scope；未设置时仅允许 OIDC 内建 scope |
-| `ENABLE_OIDC`                                                                                                                                                                                                                        | **当前显式拒绝**：OIDC 登录认证所需用户状态 / 浏览器 Session store 尚未交付；设为真值会以配置错误阻止启动   |
-| `JWKS_KEY`                                                                                                                                                                                                                           | **当前显式拒绝**：同上；非空会以配置错误阻止启动                                                           |
+| `ENABLE_OIDC`                                                                                                                                                                                                                        | **当前显式拒绝**：OIDC 登录认证所需用户状态 / 浏览器 Session store 尚未交付；设为真值会以配置错误阻止启动        |
+| `JWKS_KEY`                                                                                                                                                                                                                           | **当前显式拒绝**：同上；非空会以配置错误阻止启动                                                                 |
 
 说明：浏览器 Session Cookie 认证当前也未接线（`SessionStore` 尚未交付）。
 `internal/edge/authn.Authenticator` 只注入已交付的 API Key verifier；除有意公开的
 `OauthHandoffService` 外，无凭证请求由各 handler 的 actor 校验返回 `Unauthenticated`，
 不会静默当作匿名成功。`OauthAppService` 与 `OauthHandoffService` 的 ConnectRPC
-数据面已挂载，但 OIDC 登录/授权/token 交换仍不在本装配内。上述拒绝规则保证配置了
+数据面已挂载，但 OIDC 登录 / 授权 /token 交换仍不在本装配内。上述拒绝规则保证配置了
 OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 
 ## 4. 已挂载服务
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
 其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
-共挂载全部 55 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
-接入 LOBE-759～764 的 8 个项目/任务/Agent 资源/上传/回收站服务，接入
+共挂载全部 60 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
+接入 LOBE-759～764 的 8 个项目 / 任务 / Agent 资源 / 上传 / 回收站服务，接入
 LOBE-766～770 的 10 个 Goal/Work/AgentQuota/AgentCronJob/AgentHistoryJob/
 DocumentComment/DocumentLike/DocumentShare/FileShare/KnowledgeBaseOps 服务，
-并接入 LOBE-774～778 的 8 个 ProjectReview/ProjectSite/ProjectAgent/
-ProjectChatGroup/Operation/Intervention/Channel/OauthServer 服务）：
+接入 LOBE-774～778 的 8 个 ProjectReview/ProjectSite/ProjectAgent/
+ProjectChatGroup/Operation/Intervention/Channel/OauthServer 服务，
+并接入 LOBE-781～785 的 5 个 WorkspaceAudit/AgentEval/ChannelOps/Favorite/
+ResourceTransferRequest 服务）：
 
 认证属性：除 `lobehub.v1.identity.OauthHandoffService` 为有意公开的合约（无凭证
-可调用，单独验证 200）外，其余 54 个已挂载服务均要求 API Key 认证，未认证请求
+可调用，单独验证 200）外，其余 59 个已挂载服务均要求 API Key 认证，未认证请求
 返回 Connect `unauthenticated`（HTTP 401）；表格中该服务已标注为公开服务。
 
-| ConnectRPC 服务                                 | 路径前缀                                          | 实现来源                                                                                                         |
-| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `lobehub.v1.identity.ResourcePermissionService` | `/lobehub.v1.identity.ResourcePermissionService/` | `identity/api.NewResourcePermissionHandler` + `identity/app.NewResourcePermissionService`                        |
-| `lobehub.v1.identity.IdentityService`           | `/lobehub.v1.identity.IdentityService/`           | `identity/api.NewSessionHandler`                                                                                 |
-| `lobehub.v1.identity.ApiKeyService`             | `/lobehub.v1.identity.ApiKeyService/`             | `identity/api.NewApiKeyHandlerWithService`（显式注入 hash secrets /gatekeeper/clock）                            |
-| `lobehub.v1.identity.AuthService`               | `/lobehub.v1.identity.AuthService/`               | `identity/api.NewAuthHandlerWithService` + `identity/app.NewAuthService`（显式注入 clock）                        |
-| `lobehub.v1.identity.NotificationService`       | `/lobehub.v1.identity.NotificationService/`       | `identity/api.NewNotificationHandler`（注入 `WithNotificationClock(now)`）                                       |
-| `lobehub.v1.identity.OauthAppService`           | `/lobehub.v1.identity.OauthAppService/`           | `identity/api.NewOauthAppHandler`（注入 `WithOAuthAppClock(now)` 与 KeyVaults `WithOAuthAppGateKeeper(gateKeeper)`） |
-| `lobehub.v1.identity.OauthHandoffService`       | `/lobehub.v1.identity.OauthHandoffService/`       | `identity/api.NewOauthHandoffHandler`（公开服务，注入 `WithOAuthHandoffClock(now)`）                              |
-| `lobehub.v1.identity.OauthServerService` | `/lobehub.v1.identity.OauthServerService/` | `identity/api.NewOauthServerHandler`（注入 `WithOAuthServerClock(now)` 与 `WithOAuthServerHashSecrets`） |
-| `lobehub.v1.identity.PushTokenService`          | `/lobehub.v1.identity.PushTokenService/`          | `identity/api.NewPushTokenHandler`（注入 `WithPushTokenClock(now)`）                                              |
-| `lobehub.v1.model.LLMGenerationTracingService`  | `/lobehub.v1.model.LLMGenerationTracingService/`  | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository` |
-| `lobehub.v1.agent.AgentService`                 | `/lobehub.v1.agent.AgentService/`                 | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                               |
-| `lobehub.v1.agent.AgentDocumentService` | `/lobehub.v1.agent.AgentDocumentService/` | `agent/api.NewDocumentHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.AgentShareService` | `/lobehub.v1.agent.AgentShareService/` | `agent/api.NewShareHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.AgentLabelService` | `/lobehub.v1.agent.AgentLabelService/` | `agent/api.NewLabelHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.AgentQuotaService` | `/lobehub.v1.agent.AgentQuotaService/` | `agent/api.NewQuotaHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.AgentCronJobService` | `/lobehub.v1.agent.AgentCronJobService/` | `agent/api.NewCronJobHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.AgentHistoryJobService` | `/lobehub.v1.agent.AgentHistoryJobService/` | `agent/api.NewHistoryJobHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.OperationService` | `/lobehub.v1.agent.OperationService/` | `agent/api.NewOperationHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.agent.InterventionService` | `/lobehub.v1.agent.InterventionService/` | `agent/api.NewInterventionHandler`（注入 `agent/api.WithClock(now)`） |
-| `lobehub.v1.conversation.ConversationService`   | `/lobehub.v1.conversation.ConversationService/`   | `conversation/api.NewConversationHandler`（Topic + Message）                                                     |
-| `lobehub.v1.conversation.TrashService` | `/lobehub.v1.conversation.TrashService/` | `conversation/api.NewTrashHandler`（回收站注册/恢复/彻底删除） |
-| `lobehub.v1.conversation.ChannelService` | `/lobehub.v1.conversation.ChannelService/` | `conversation/api.NewChannelHandler`（Channels/Messages/Threads/Reactions/Pins/Favorites） |
-| `lobehub.v1.workspace.WorkspaceService`         | `/lobehub.v1.workspace.WorkspaceService/`         | `workspace/api.NewWorkspaceHandler`（Workspace/Member/Team/Invitation/UserSettings）                             |
-| `lobehub.v1.workspace.ProjectService` | `/lobehub.v1.workspace.ProjectService/` | `workspace/api.NewProjectHandler`（注入 `workspace/app.WithClock(now)`） |
-| `lobehub.v1.workspace.ProjectWorkingDirectoryService` | `/lobehub.v1.workspace.ProjectWorkingDirectoryService/` | `workspace/api.NewProjectHandler` 的 `WorkingDirectoryHandler`（复用同一 ProjectService 与 clock） |
-| `lobehub.v1.workspace.ProjectReviewService` | `/lobehub.v1.workspace.ProjectReviewService/` | `workspace/api.NewProjectOpsHandler` 的 `ReviewServiceHandler`（注入 `workspace/app.WithClock(now)`） |
-| `lobehub.v1.workspace.ProjectSiteService` | `/lobehub.v1.workspace.ProjectSiteService/` | `workspace/api.NewProjectOpsHandler` 的 `SiteServiceHandler`（复用同一 ProjectOpsService 与 clock） |
-| `lobehub.v1.workspace.ProjectAgentService` | `/lobehub.v1.workspace.ProjectAgentService/` | `workspace/api.NewProjectOpsHandler` 的 `AgentServiceHandler`（复用同一 ProjectOpsService 与 clock） |
-| `lobehub.v1.workspace.ProjectChatGroupService` | `/lobehub.v1.workspace.ProjectChatGroupService/` | `workspace/api.NewProjectOpsHandler` 的 `ChatGroupServiceHandler`（复用同一 ProjectOpsService 与 clock） |
-| `lobehub.v1.workspace.TaskService` | `/lobehub.v1.workspace.TaskService/` | `workspace/api.NewTaskHandler`（Task/Label/Dependency/ExternalLink/Document/Topic） |
-| `lobehub.v1.knowledge.KnowledgeService`         | `/lobehub.v1.knowledge.KnowledgeService/`         | `knowledge/api.NewKnowledgeBaseHandler`（KB + Document/History/Query/Write）                                     |
-| `lobehub.v1.workspace.GoalService` | `/lobehub.v1.workspace.GoalService/` | `workspace/api.NewGoalHandler`（Goal/Graph/Subscription/Share/Trace） |
-| `lobehub.v1.workspace.WorkService` | `/lobehub.v1.workspace.WorkService/` | `workspace/api.NewWorkHandler`（注入 `workspace/app.WithClock(now)`） |
-| `lobehub.v1.knowledge.UserMemoryService`        | `/lobehub.v1.knowledge.UserMemoryService/`        | `knowledge/api.NewUserMemoryHandler`                                                                             |
-| `lobehub.v1.knowledge.KnowledgeBaseOpsService` | `/lobehub.v1.knowledge.KnowledgeBaseOpsService/` | `knowledge/api.NewKnowledgeBaseHandler` 的 `OpsHandler`（复用同一 handler 与 store/权限适配器） |
-| `lobehub.v1.knowledge.DocumentCommentService` | `/lobehub.v1.knowledge.DocumentCommentService/` | `knowledge/api.NewDocumentCommentHandler`（注入 `WithSocialClock(now)`） |
-| `lobehub.v1.knowledge.DocumentLikeService` | `/lobehub.v1.knowledge.DocumentLikeService/` | `knowledge/api.NewDocumentLikeHandler`（注入 `WithSocialClock(now)`） |
-| `lobehub.v1.knowledge.DocumentShareService` | `/lobehub.v1.knowledge.DocumentShareService/` | `knowledge/api.NewDocumentShareHandler`（注入 `WithSocialClock(now)`） |
-| `lobehub.v1.knowledge.FileShareService` | `/lobehub.v1.knowledge.FileShareService/` | `knowledge/api.NewFileShareHandler`（注入 `WithSocialClock(now)`） |
-| `lobehub.v1.knowledge.ExpertiseService`         | `/lobehub.v1.knowledge.ExpertiseService/`         | `knowledge/api.NewExpertiseHandler`                                                                              |
-| `lobehub.v1.integration.DeviceService`          | `/lobehub.v1.integration.DeviceService/`          | `integration/api.NewDeviceHandler`                                                                               |
-| `lobehub.v1.integration.ConnectorService`       | `/lobehub.v1.integration.ConnectorService/`       | `integration/api.NewConnectorHandler`（注入 KeyVaults cipher）                                                   |
-| `lobehub.v1.integration.InboundWebhookService`  | `/lobehub.v1.integration.InboundWebhookService/`  | `integration/api.NewInboundWebhookHandler`（注入 KeyVaults cipher）                                              |
-| `lobehub.v1.integration.AgentBotProviderService` | `/lobehub.v1.integration.AgentBotProviderService/` | `integration/api.NewAgentBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                   |
-| `lobehub.v1.integration.SystemBotProviderService` | `/lobehub.v1.integration.SystemBotProviderService/` | `integration/api.NewSystemBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                  |
-| `lobehub.v1.integration.MessengerInstallationService` | `/lobehub.v1.integration.MessengerInstallationService/` | `integration/api.NewMessengerInstallationHandler`（注入 clock 与 KeyVaults cipher）                        |
-| `lobehub.v1.integration.MessengerAccountLinkService` | `/lobehub.v1.integration.MessengerAccountLinkService/` | `integration/api.NewMessengerAccountLinkHandler`（注入 clock 与 KeyVaults cipher）                         |
-| `lobehub.v1.integration.AgentInboxService` | `/lobehub.v1.integration.AgentInboxService/` | `integration/api.NewAgentInboxHandler`（注入 clock）                                                             |
-| `lobehub.v1.integration.PluginService` | `/lobehub.v1.integration.PluginService/` | `integration/api.NewPluginHandler`（注入 clock）                                                                  |
-| `lobehub.v1.integration.SkillService` | `/lobehub.v1.integration.SkillService/` | `integration/api.NewSkillHandler`（注入 clock）                                                                    |
-| `lobehub.v1.knowledge.FileService` | `/lobehub.v1.knowledge.FileService/` | `knowledge/api.NewFileServiceHandler`（注入 `WithFileServiceClock(now)`；URL accessor 按环境降级） |
-| `lobehub.v1.knowledge.UploadService` | `/lobehub.v1.knowledge.UploadService/` | `knowledge/api.NewUploadServiceHandler`（注入 `WithUploadServiceClock(now)`；对象存储按环境配置降级） |
-| `lobehub.v1.integration.ConnectorOAuthService` | `/lobehub.v1.integration.ConnectorOAuthService/` | `integration/api.NewConnectorOAuthHandler`（注入 clock 与 KeyVaults cipher） |
-| `lobehub.v1.integration.ConnectorToolService` | `/lobehub.v1.integration.ConnectorToolService/` | `integration/api.NewConnectorToolHandler`（注入 clock） |
-| `lobehub.v1.integration.ConnectorScopeService` | `/lobehub.v1.integration.ConnectorScopeService/` | `integration/api.NewConnectorScopeHandler`（注入 clock） |
+| ConnectRPC 服务                                       | 路径前缀                                                | 实现来源                                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `lobehub.v1.identity.ResourcePermissionService`       | `/lobehub.v1.identity.ResourcePermissionService/`       | `identity/api.NewResourcePermissionHandler` + `identity/app.NewResourcePermissionService`                            |
+| `lobehub.v1.identity.IdentityService`                 | `/lobehub.v1.identity.IdentityService/`                 | `identity/api.NewSessionHandler`                                                                                     |
+| `lobehub.v1.identity.ApiKeyService`                   | `/lobehub.v1.identity.ApiKeyService/`                   | `identity/api.NewApiKeyHandlerWithService`（显式注入 hash secrets /gatekeeper/clock）                                |
+| `lobehub.v1.identity.AuthService`                     | `/lobehub.v1.identity.AuthService/`                     | `identity/api.NewAuthHandlerWithService` + `identity/app.NewAuthService`（显式注入 clock）                           |
+| `lobehub.v1.identity.NotificationService`             | `/lobehub.v1.identity.NotificationService/`             | `identity/api.NewNotificationHandler`（注入 `WithNotificationClock(now)`）                                           |
+| `lobehub.v1.identity.OauthAppService`                 | `/lobehub.v1.identity.OauthAppService/`                 | `identity/api.NewOauthAppHandler`（注入 `WithOAuthAppClock(now)` 与 KeyVaults `WithOAuthAppGateKeeper(gateKeeper)`） |
+| `lobehub.v1.identity.OauthHandoffService`             | `/lobehub.v1.identity.OauthHandoffService/`             | `identity/api.NewOauthHandoffHandler`（公开服务，注入 `WithOAuthHandoffClock(now)`）                                 |
+| `lobehub.v1.identity.OauthServerService`              | `/lobehub.v1.identity.OauthServerService/`              | `identity/api.NewOauthServerHandler`（注入 `WithOAuthServerClock(now)` 与 `WithOAuthServerHashSecrets`）             |
+| `lobehub.v1.identity.PushTokenService`                | `/lobehub.v1.identity.PushTokenService/`                | `identity/api.NewPushTokenHandler`（注入 `WithPushTokenClock(now)`）                                                 |
+| `lobehub.v1.identity.FavoriteService`                 | `/lobehub.v1.identity.FavoriteService/`                 | `identity/api.NewFavoriteHandler`（注入 `identity/app.WithFavoriteClock(now)`）                                      |
+| `lobehub.v1.identity.ResourceTransferRequestService`  | `/lobehub.v1.identity.ResourceTransferRequestService/`  | `identity/api.NewTransferRequestHandler`（注入 `identity/app.WithTransferRequestClock(now)`）                        |
+| `lobehub.v1.model.LLMGenerationTracingService`        | `/lobehub.v1.model.LLMGenerationTracingService/`        | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository`     |
+| `lobehub.v1.agent.AgentService`                       | `/lobehub.v1.agent.AgentService/`                       | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                                  |
+| `lobehub.v1.agent.AgentDocumentService`               | `/lobehub.v1.agent.AgentDocumentService/`               | `agent/api.NewDocumentHandler`（注入 `agent/api.WithClock(now)`）                                                    |
+| `lobehub.v1.agent.AgentShareService`                  | `/lobehub.v1.agent.AgentShareService/`                  | `agent/api.NewShareHandler`（注入 `agent/api.WithClock(now)`）                                                       |
+| `lobehub.v1.agent.AgentLabelService`                  | `/lobehub.v1.agent.AgentLabelService/`                  | `agent/api.NewLabelHandler`（注入 `agent/api.WithClock(now)`）                                                       |
+| `lobehub.v1.agent.AgentQuotaService`                  | `/lobehub.v1.agent.AgentQuotaService/`                  | `agent/api.NewQuotaHandler`（注入 `agent/api.WithClock(now)`）                                                       |
+| `lobehub.v1.agent.AgentCronJobService`                | `/lobehub.v1.agent.AgentCronJobService/`                | `agent/api.NewCronJobHandler`（注入 `agent/api.WithClock(now)`）                                                     |
+| `lobehub.v1.agent.AgentHistoryJobService`             | `/lobehub.v1.agent.AgentHistoryJobService/`             | `agent/api.NewHistoryJobHandler`（注入 `agent/api.WithClock(now)`）                                                  |
+| `lobehub.v1.agent.OperationService`                   | `/lobehub.v1.agent.OperationService/`                   | `agent/api.NewOperationHandler`（注入 `agent/api.WithClock(now)`）                                                   |
+| `lobehub.v1.agent.InterventionService`                | `/lobehub.v1.agent.InterventionService/`                | `agent/api.NewInterventionHandler`（注入 `agent/api.WithClock(now)`）                                                |
+| `lobehub.v1.agent.AgentEvalService`                   | `/lobehub.v1.agent.AgentEvalService/`                   | `agent/api.NewAgentEvalHandler`（注入 `agent/api.WithClock(now)`）                                                   |
+| `lobehub.v1.conversation.ConversationService`         | `/lobehub.v1.conversation.ConversationService/`         | `conversation/api.NewConversationHandler`（Topic + Message）                                                         |
+| `lobehub.v1.conversation.TrashService`                | `/lobehub.v1.conversation.TrashService/`                | `conversation/api.NewTrashHandler`（回收站注册 / 恢复 / 彻底删除）                                                   |
+| `lobehub.v1.conversation.ChannelService`              | `/lobehub.v1.conversation.ChannelService/`              | `conversation/api.NewChannelHandler`（Channels/Messages/Threads/Reactions/Pins/Favorites）                           |
+| `lobehub.v1.conversation.ChannelOpsService`           | `/lobehub.v1.conversation.ChannelOpsService/`           | `conversation/api.NewChannelOpsHandler`（Sections/Files/Grants/Jobs/Audit）                                          |
+| `lobehub.v1.workspace.WorkspaceService`               | `/lobehub.v1.workspace.WorkspaceService/`               | `workspace/api.NewWorkspaceHandler`（Workspace/Member/Team/Invitation/UserSettings）                                 |
+| `lobehub.v1.workspace.WorkspaceAuditService`          | `/lobehub.v1.workspace.WorkspaceAuditService/`          | `workspace/api.NewAuditLogHandler`（注入 `workspace/app.WithClock(now)`）                                            |
+| `lobehub.v1.workspace.ProjectService`                 | `/lobehub.v1.workspace.ProjectService/`                 | `workspace/api.NewProjectHandler`（注入 `workspace/app.WithClock(now)`）                                             |
+| `lobehub.v1.workspace.ProjectWorkingDirectoryService` | `/lobehub.v1.workspace.ProjectWorkingDirectoryService/` | `workspace/api.NewProjectHandler` 的 `WorkingDirectoryHandler`（复用同一 ProjectService 与 clock）                   |
+| `lobehub.v1.workspace.ProjectReviewService`           | `/lobehub.v1.workspace.ProjectReviewService/`           | `workspace/api.NewProjectOpsHandler` 的 `ReviewServiceHandler`（注入 `workspace/app.WithClock(now)`）                |
+| `lobehub.v1.workspace.ProjectSiteService`             | `/lobehub.v1.workspace.ProjectSiteService/`             | `workspace/api.NewProjectOpsHandler` 的 `SiteServiceHandler`（复用同一 ProjectOpsService 与 clock）                  |
+| `lobehub.v1.workspace.ProjectAgentService`            | `/lobehub.v1.workspace.ProjectAgentService/`            | `workspace/api.NewProjectOpsHandler` 的 `AgentServiceHandler`（复用同一 ProjectOpsService 与 clock）                 |
+| `lobehub.v1.workspace.ProjectChatGroupService`        | `/lobehub.v1.workspace.ProjectChatGroupService/`        | `workspace/api.NewProjectOpsHandler` 的 `ChatGroupServiceHandler`（复用同一 ProjectOpsService 与 clock）             |
+| `lobehub.v1.workspace.TaskService`                    | `/lobehub.v1.workspace.TaskService/`                    | `workspace/api.NewTaskHandler`（Task/Label/Dependency/ExternalLink/Document/Topic）                                  |
+| `lobehub.v1.knowledge.KnowledgeService`               | `/lobehub.v1.knowledge.KnowledgeService/`               | `knowledge/api.NewKnowledgeBaseHandler`（KB + Document/History/Query/Write）                                         |
+| `lobehub.v1.workspace.GoalService`                    | `/lobehub.v1.workspace.GoalService/`                    | `workspace/api.NewGoalHandler`（Goal/Graph/Subscription/Share/Trace）                                                |
+| `lobehub.v1.workspace.WorkService`                    | `/lobehub.v1.workspace.WorkService/`                    | `workspace/api.NewWorkHandler`（注入 `workspace/app.WithClock(now)`）                                                |
+| `lobehub.v1.knowledge.UserMemoryService`              | `/lobehub.v1.knowledge.UserMemoryService/`              | `knowledge/api.NewUserMemoryHandler`                                                                                 |
+| `lobehub.v1.knowledge.KnowledgeBaseOpsService`        | `/lobehub.v1.knowledge.KnowledgeBaseOpsService/`        | `knowledge/api.NewKnowledgeBaseHandler` 的 `OpsHandler`（复用同一 handler 与 store / 权限适配器）                    |
+| `lobehub.v1.knowledge.DocumentCommentService`         | `/lobehub.v1.knowledge.DocumentCommentService/`         | `knowledge/api.NewDocumentCommentHandler`（注入 `WithSocialClock(now)`）                                             |
+| `lobehub.v1.knowledge.DocumentLikeService`            | `/lobehub.v1.knowledge.DocumentLikeService/`            | `knowledge/api.NewDocumentLikeHandler`（注入 `WithSocialClock(now)`）                                                |
+| `lobehub.v1.knowledge.DocumentShareService`           | `/lobehub.v1.knowledge.DocumentShareService/`           | `knowledge/api.NewDocumentShareHandler`（注入 `WithSocialClock(now)`）                                               |
+| `lobehub.v1.knowledge.FileShareService`               | `/lobehub.v1.knowledge.FileShareService/`               | `knowledge/api.NewFileShareHandler`（注入 `WithSocialClock(now)`）                                                   |
+| `lobehub.v1.knowledge.ExpertiseService`               | `/lobehub.v1.knowledge.ExpertiseService/`               | `knowledge/api.NewExpertiseHandler`                                                                                  |
+| `lobehub.v1.integration.DeviceService`                | `/lobehub.v1.integration.DeviceService/`                | `integration/api.NewDeviceHandler`                                                                                   |
+| `lobehub.v1.integration.ConnectorService`             | `/lobehub.v1.integration.ConnectorService/`             | `integration/api.NewConnectorHandler`（注入 KeyVaults cipher）                                                       |
+| `lobehub.v1.integration.InboundWebhookService`        | `/lobehub.v1.integration.InboundWebhookService/`        | `integration/api.NewInboundWebhookHandler`（注入 KeyVaults cipher）                                                  |
+| `lobehub.v1.integration.AgentBotProviderService`      | `/lobehub.v1.integration.AgentBotProviderService/`      | `integration/api.NewAgentBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                       |
+| `lobehub.v1.integration.SystemBotProviderService`     | `/lobehub.v1.integration.SystemBotProviderService/`     | `integration/api.NewSystemBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                      |
+| `lobehub.v1.integration.MessengerInstallationService` | `/lobehub.v1.integration.MessengerInstallationService/` | `integration/api.NewMessengerInstallationHandler`（注入 clock 与 KeyVaults cipher）                                  |
+| `lobehub.v1.integration.MessengerAccountLinkService`  | `/lobehub.v1.integration.MessengerAccountLinkService/`  | `integration/api.NewMessengerAccountLinkHandler`（注入 clock 与 KeyVaults cipher）                                   |
+| `lobehub.v1.integration.AgentInboxService`            | `/lobehub.v1.integration.AgentInboxService/`            | `integration/api.NewAgentInboxHandler`（注入 clock）                                                                 |
+| `lobehub.v1.integration.PluginService`                | `/lobehub.v1.integration.PluginService/`                | `integration/api.NewPluginHandler`（注入 clock）                                                                     |
+| `lobehub.v1.integration.SkillService`                 | `/lobehub.v1.integration.SkillService/`                 | `integration/api.NewSkillHandler`（注入 clock）                                                                      |
+| `lobehub.v1.knowledge.FileService`                    | `/lobehub.v1.knowledge.FileService/`                    | `knowledge/api.NewFileServiceHandler`（注入 `WithFileServiceClock(now)`；URL accessor 按环境降级）                   |
+| `lobehub.v1.knowledge.UploadService`                  | `/lobehub.v1.knowledge.UploadService/`                  | `knowledge/api.NewUploadServiceHandler`（注入 `WithUploadServiceClock(now)`；对象存储按环境配置降级）                |
+| `lobehub.v1.integration.ConnectorOAuthService`        | `/lobehub.v1.integration.ConnectorOAuthService/`        | `integration/api.NewConnectorOAuthHandler`（注入 clock 与 KeyVaults cipher）                                         |
+| `lobehub.v1.integration.ConnectorToolService`         | `/lobehub.v1.integration.ConnectorToolService/`         | `integration/api.NewConnectorToolHandler`（注入 clock）                                                              |
+| `lobehub.v1.integration.ConnectorScopeService`        | `/lobehub.v1.integration.ConnectorScopeService/`        | `integration/api.NewConnectorScopeHandler`（注入 clock）                                                             |
 
 HTTP 路由：
 
@@ -173,7 +180,7 @@ HTTP 路由：
     feedback 更新仍通过 PostgreSQL repository 工作；启动日志会明确记录 `tracing_store=disabled`。
 - 浏览器 Session / OIDC 登录：未交付 store，当前关闭；显式设置 `ENABLE_OIDC` 或
   `JWKS_KEY` 返回配置错误。`OauthAppService` / `OauthHandoffService` 仅提供 OIDC
-  客户端配置和一次性 handoff 数据面，不提供登录/授权/token 交换。
+  客户端配置和一次性 handoff 数据面，不提供登录 / 授权 /token 交换。
 - Redis / Rust worker / 外部 Provider：启动阶段不连接；未挂载 / 占位服务见下一节，
   不伪造空实现。
 - Knowledge FileService：`NewFileServiceHandler` 的 URL accessor 默认读取
@@ -199,14 +206,21 @@ HTTP 路由：
   PostgreSQL；`OauthServerService` 注入 `WithOAuthServerClock(now)` 与
   `WithOAuthServerHashSecrets`（复用 `KEY_VAULTS_SECRET` /
   `KEY_VAULTS_FALLBACK_SECRET` 做授权码 / 令牌哈希）。均不新增必填环境变量。
+- LOBE-781～785 新挂载服务：`WorkspaceAuditService` / `AgentEvalService` /
+  `ChannelOpsService` / `FavoriteService` / `ResourceTransferRequestService`
+  均只依赖 PostgreSQL 与注入 clock（`ChannelOpsService` 使用 handler 默认 clock），
+  不新增必填环境变量；`WorkspaceAuditService` 与 `ResourceTransferRequestService`
+  要求 workspace 作用域（个人 API Key 认证后分别返回 `failed_precondition` /
+  `invalid_argument`），`FavoriteService` 始终按个人侧边栏作用域读写，
+  `AgentEvalService` 与 `ChannelOpsService` 按 actor 的个人或 workspace 作用域读写。
 
 ### 5.1 明确未挂载服务
 
-| 服务                                          | 原因                                                             |
-| --------------------------------------------- | ---------------------------------------------------------------- |
-| `lobehub.v1.integration.IntegrationService`   | Layer 0 空占位 proto（无 RPC），尚无业务 handler                 |
-| `lobehub.v1.model.ModelService`               | Layer 0 空占位 proto（无 RPC），尚无业务 handler                 |
-| `lobehub.internal.v1.WorkerService`           | 内部 worker gRPC 服务，由 Rust `lobe-worker` 提供，不属于 edge 面 |
+| 服务                                        | 原因                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------- |
+| `lobehub.v1.integration.IntegrationService` | Layer 0 空占位 proto（无 RPC），尚无业务 handler                  |
+| `lobehub.v1.model.ModelService`             | Layer 0 空占位 proto（无 RPC），尚无业务 handler                  |
+| `lobehub.internal.v1.WorkerService`         | 内部 worker gRPC 服务，由 Rust `lobe-worker` 提供，不属于 edge 面 |
 
 `lobe-core` 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth 回调、webhook 回调或
 其它未交付的 `webapi/*` 路由；未知 ConnectRPC 路径返回 404。
@@ -224,7 +238,7 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 `DROP DATABASE ... WITH (FORCE)` 并只检查本次 run 前缀的残留；不会触碰
 `lobechat_test_hl` 或其他已有数据库。测试监听 `127.0.0.1:0` / `httptest`，不使用固定端口。
 
-- `internal/edge/assembly`：对 54 个需要认证的已挂载服务路径发送未认证请求，断言返回
+- `internal/edge/assembly`：对 59 个需要认证的已挂载服务路径发送未认证请求，断言返回
   Connect `unauthenticated`（401）而非 404；对有意公开的 `OauthHandoffService`
   验证无凭证 `OauthHandoffExists` 返回 200 而非 404；覆盖 health、ComfyUI 401、
   API Key 认证闭环（`AgentService`、`NotificationService`、`PluginService`、
@@ -233,29 +247,34 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   `AgentDocumentService`、`AgentLabelService`、`UploadService`、`TrashService`，
   以及 LOBE-766～770 新增的 `GoalService`、`WorkService`、`AgentCronJobService`、
   `AgentHistoryJobService`、LOBE-774～778 新增的 `OperationService`、
-  `InterventionService`、`ChannelService`、`OauthServerService` 返回 200；
+  `InterventionService`、`ChannelService`、`OauthServerService`，以及
+  LOBE-781～785 新增的 `FavoriteService`、`AgentEvalService`、`ChannelOpsService`
+  返回 200；
   `ProjectWorkingDirectoryService`、
   `AgentShareService`、`AgentQuotaService`、`DocumentCommentService`、
   `DocumentLikeService`、`DocumentShareService`、`FileShareService`、
   `KnowledgeBaseOpsService` 以及 LOBE-774～778 的 `ProjectReviewService`、
-  `ProjectSiteService`、`ProjectAgentService`、`ProjectChatGroupService`
-  经认证后返回参数校验 400）、graceful shutdown、
+  `ProjectSiteService`、`ProjectAgentService`、`ProjectChatGroupService`，
+  以及 LOBE-781～785 的 `ResourceTransferRequestService`（`invalid_argument`）与
+  `WorkspaceAuditService`（`failed_precondition`）经认证后返回参数校验 / 前置条件 400）、graceful shutdown、
   ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
-  42 个新增/既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
+  47 个新增 / 既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
   API Key 认证访问 `AgentService/ListAgents`、`NotificationService/ListNotifications`
-  与新增 Knowledge/Integration/Workspace/Agent 资源/Upload/Trash/Goal/Work/
-  AgentCronJob/AgentHistoryJob/Channel/Operation/Intervention/OauthServer 服务、
-  占位/内部服务 404、未知路径 404 与上下文取消后的优雅停机；另有编译后
+  与新增 Knowledge/Integration/Workspace/Agent 资源 / Upload/Trash/Goal/Work/
+  AgentCronJob/AgentHistoryJob/Channel/Operation/Intervention/OauthServer/
+  Favorite/AgentEval/ChannelOps 服务、`ResourceTransferRequestService` 参数校验 400、
+  `WorkspaceAuditService` 前置条件 400、
+  占位 / 内部服务 404、未知路径 404 与上下文取消后的优雅停机；另有编译后
   真实二进制 smoke（`TestBinarySmokeNewServices`）覆盖 health、新增服务 401、
-  API Key 认证 200 与参数校验 400、占位/内部服务 404、`SIGTERM` 退出码 0 与日志脱敏；
+  API Key 认证 200 与参数校验 400、占位 / 内部服务 404、`SIGTERM` 退出码 0 与日志脱敏；
   并保留缺配置 / 非法 DSN 失败路径测试。
 
 ## 7. 明确未做
 
 - 不启动 Redis、River worker、Rust `lobe-worker` 或外部模型 Provider；
 - 不执行数据库迁移（启动流程只连接和 Ping；迁移由部署 / 运维命令执行）；
-- 不实现浏览器 Session 认证、OIDC 登录/授权/token 交换、OIDC HTTP 回调、Passkey/2FA；
+- 不实现浏览器 Session 认证、OIDC 登录 / 授权 /token 交换、OIDC HTTP 回调、Passkey/2FA；
 - 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth HTTP 回调、webhook 回调或其它
   `webapi/*` 路由；
 - 不实现 TLS 终止、容器编排或完整生产部署配置；

@@ -429,6 +429,8 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"identity.OauthAppService", identityv1connect.OauthAppServiceListOauthAppsProcedure},
 		{"identity.OauthServerService", identityv1connect.OauthServerServiceListGrantsProcedure},
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
+		{"identity.FavoriteService", identityv1connect.FavoriteServiceListFavoritesProcedure},
+		{"identity.ResourceTransferRequestService", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
 		{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
 		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
 		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
@@ -437,7 +439,9 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"conversation.ConversationService", conversationv1connect.ConversationServiceGetTopicsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
+		{"conversation.ChannelOpsService", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure},
 		{"workspace.WorkspaceService", workspacev1connect.WorkspaceServiceGetWorkspaceProcedure},
+		{"workspace.WorkspaceAuditService", workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure},
 		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
 		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
 		{"workspace.ProjectReviewService", workspacev1connect.ProjectReviewServiceListProjectCompletionReviewsProcedure},
@@ -452,6 +456,7 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
 		{"agent.OperationService", agentv1connect.OperationServiceListOperationsProcedure},
 		{"agent.InterventionService", agentv1connect.InterventionServiceListInterventionsProcedure},
+		{"agent.AgentEvalService", agentv1connect.AgentEvalServiceListBenchmarksProcedure},
 		{"knowledge.KnowledgeService", knowledgev1connect.KnowledgeServiceGetKnowledgeBaseProcedure},
 		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
@@ -718,6 +723,9 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		{"InterventionService.ListInterventions", agentv1connect.InterventionServiceListInterventionsProcedure, "{}"},
 		{"ChannelService.ListChannels", conversationv1connect.ChannelServiceListChannelsProcedure, "{}"},
 		{"OauthServerService.ListGrants", identityv1connect.OauthServerServiceListGrantsProcedure, "{}"},
+		{"FavoriteService.ListFavorites", identityv1connect.FavoriteServiceListFavoritesProcedure, "{}"},
+		{"AgentEvalService.ListBenchmarks", agentv1connect.AgentEvalServiceListBenchmarksProcedure, "{}"},
+		{"ChannelOpsService.ListChannelSections", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure, "{}"},
 	} {
 		resp, body = doRequest(
 			t,
@@ -750,6 +758,7 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		{"ProjectSiteService.ListProjectSites", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
 		{"ProjectAgentService.ListProjectAgents", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
 		{"ProjectChatGroupService.ListProjectChatGroups", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
+		{"ResourceTransferRequestService.ListTransferRequests", identityv1connect.ResourceTransferRequestServiceListTransferRequestsProcedure},
 	} {
 		resp, body = doRequest(
 			t,
@@ -771,6 +780,26 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 		if payload.Code != "invalid_argument" {
 			t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 		}
+	}
+	resp, body = doRequest(
+		t,
+		client,
+		http.MethodPost,
+		server.URL+workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure,
+		[]byte("{}"),
+		connectJSONHeaders(map[string]string{"X-API-Key": key}),
+	)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs status = %d, want 400 (failed_precondition, not authentication); body=%s", resp.StatusCode, body)
+	}
+	var auditPayload struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(body, &auditPayload); err != nil {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs response is not Connect JSON: %v; body=%s", err, body)
+	}
+	if auditPayload.Code != "failed_precondition" {
+		t.Fatalf("authenticated WorkspaceAuditService.ListAuditLogs Connect code = %q, want failed_precondition; body=%s", auditPayload.Code, body)
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	for {

@@ -2405,5 +2405,629 @@ impl TaskListOrderBy {
         }
     }
 }
+/// WorkNullableStruct is a tri-state patch field for JSONB columns: absent
+/// leaves the column unchanged, present without value clears it to SQL NULL,
+/// and present with value writes the object.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkNullableStruct {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Struct>,
+}
+/// Work mirrors one public.works row. Nullable columns use proto3 optional;
+/// metadata decodes into Struct (unset means SQL NULL or a non-object value).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Work {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub current_version_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub resource_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub resource_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="11")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, tag="12")]
+    pub tool_identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="13")]
+    pub origin_topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub origin_thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub origin_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="16")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="17")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="WorkVisibility", tag="18")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="19")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="20")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="22")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="23")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+/// WorkVersion mirrors one public.work_versions row. cumulative_cost is a
+/// decimal string from numeric(20,6); metadata and cumulative_usage decode into
+/// Struct.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkVersion {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="3")]
+    pub version: i32,
+    #[prost(string, optional, tag="4")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="WorkVersionChangeType", tag="10")]
+    pub change_type: i32,
+    #[prost(string, tag="11")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, tag="12")]
+    pub tool_identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="13")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub root_operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub tool_call_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="20")]
+    pub cumulative_cost: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="21")]
+    pub cumulative_usage: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="22")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// ProjectWork mirrors one public.project_works binding joined with the live
+/// Work it curates.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProjectWork {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="6")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="7")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub work: ::core::option::Option<Work>,
+}
+/// ProjectKnowledgeBase mirrors one public.project_knowledge_bases binding.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectKnowledgeBase {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="6")]
+    pub enabled: bool,
+    #[prost(int32, tag="7")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateWorkRequest {
+    /// Optional caller-reserved id. A generated works id (wk_) is used when unset.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub resource_type: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub resource_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="10")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, tag="11")]
+    pub tool_identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="12")]
+    pub origin_topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub origin_thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub origin_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to PRIVATE when unspecified.
+    #[prost(enumeration="WorkVisibility", optional, tag="15")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="16")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorksRequest {
+    #[prost(string, optional, tag="1")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub resource_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="WorkVisibility", optional, tag="3")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="4")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub origin_topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub origin_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub search: ::prost::alloc::string::String,
+    /// Defaults to 30 when zero; values above 100 are rejected.
+    #[prost(int32, tag="8")]
+    pub limit: i32,
+    /// Opaque keyset cursor returned as next_cursor by the previous page.
+    #[prost(string, tag="9")]
+    pub cursor: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Work>,
+    #[prost(string, tag="2")]
+    pub next_cursor: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateWorkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub title: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub identifier: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub status: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub url: ::core::option::Option<NullableString>,
+    #[prost(enumeration="WorkVisibility", optional, tag="7")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<WorkNullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateWorkStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// An absent wrapper leaves the status unchanged; a present wrapper with no
+    /// value clears it to SQL NULL.
+    #[prost(message, optional, tag="2")]
+    pub status: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateWorkStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreWorkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeWorkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeWorkResponse {
+    #[prost(bool, tag="1")]
+    pub purged: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateWorkVersionRequest {
+    #[prost(string, tag="1")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to CREATED when unspecified.
+    #[prost(enumeration="WorkVersionChangeType", tag="8")]
+    pub change_type: i32,
+    #[prost(string, tag="9")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, tag="10")]
+    pub tool_identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="11")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub root_operation_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub tool_call_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="17")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    /// Decimal string for numeric(20,6).
+    #[prost(string, optional, tag="18")]
+    pub cumulative_cost: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub cumulative_usage: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateWorkVersionResponse {
+    #[prost(message, optional, tag="1")]
+    pub version: ::core::option::Option<WorkVersion>,
+    #[prost(message, optional, tag="2")]
+    pub work: ::core::option::Option<Work>,
+    #[prost(bool, tag="3")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetWorkVersionRequest {
+    #[prost(string, tag="1")]
+    pub work_id: ::prost::alloc::string::String,
+    /// Version row uuid; wins over version when both are set.
+    #[prost(string, optional, tag="2")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    /// 1-based version number within the Work.
+    #[prost(int32, optional, tag="3")]
+    pub version: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetWorkVersionResponse {
+    #[prost(message, optional, tag="1")]
+    pub version: ::core::option::Option<WorkVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkVersionsRequest {
+    #[prost(string, tag="1")]
+    pub work_id: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="2")]
+    pub limit: i32,
+    #[prost(int32, tag="3")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkVersionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkVersion>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishWorkVersionRequest {
+    #[prost(string, tag="1")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub version: i32,
+    /// Optional status override written to the Work's current projection; an
+    /// absent wrapper keeps the version's captured status. The version row
+    /// itself stays immutable.
+    #[prost(message, optional, tag="3")]
+    pub status: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PublishWorkVersionResponse {
+    #[prost(message, optional, tag="1")]
+    pub work: ::core::option::Option<Work>,
+    #[prost(message, optional, tag="2")]
+    pub version: ::core::option::Option<WorkVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkVersionRequest {
+    #[prost(string, tag="1")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub version: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteWorkVersionResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub work_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="3")]
+    pub version: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectWorksRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="2")]
+    pub limit: i32,
+    #[prost(int32, tag="3")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectWorksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectWork>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectWorkRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub work_id: ::prost::alloc::string::String,
+    /// Defaults to 0 when unspecified.
+    #[prost(int32, optional, tag="3")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AddProjectWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectWork>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectWorkRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub work_id: ::prost::alloc::string::String,
+    /// Absent leaves sort_order unchanged.
+    #[prost(int32, optional, tag="3")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateProjectWorkResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectWork>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectWorkRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub work_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectWorkResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub work_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectKnowledgeBasesRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="2")]
+    pub limit: i32,
+    #[prost(int32, tag="3")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectKnowledgeBasesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectKnowledgeBase>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectKnowledgeBaseRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+    /// Defaults to true when unspecified.
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Defaults to 0 when unspecified.
+    #[prost(int32, optional, tag="4")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectKnowledgeBaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectKnowledgeBase>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectKnowledgeBaseRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+    /// Absent leaves the current value unchanged.
+    #[prost(bool, optional, tag="3")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Absent leaves the current value unchanged.
+    #[prost(int32, optional, tag="4")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectKnowledgeBaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<ProjectKnowledgeBase>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectKnowledgeBaseRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectKnowledgeBaseResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+}
+/// WorkVisibility mirrors public.works.visibility values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum WorkVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl WorkVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "WORK_VISIBILITY_UNSPECIFIED",
+            Self::Private => "WORK_VISIBILITY_PRIVATE",
+            Self::Public => "WORK_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "WORK_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "WORK_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "WORK_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// WorkVersionChangeType mirrors public.work_versions.change_type values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum WorkVersionChangeType {
+    Unspecified = 0,
+    Created = 1,
+    Updated = 2,
+}
+impl WorkVersionChangeType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "WORK_VERSION_CHANGE_TYPE_UNSPECIFIED",
+            Self::Created => "WORK_VERSION_CHANGE_TYPE_CREATED",
+            Self::Updated => "WORK_VERSION_CHANGE_TYPE_UPDATED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "WORK_VERSION_CHANGE_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "WORK_VERSION_CHANGE_TYPE_CREATED" => Some(Self::Created),
+            "WORK_VERSION_CHANGE_TYPE_UPDATED" => Some(Self::Updated),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.workspace.tonic.rs");
 // @@protoc_insertion_point(module)

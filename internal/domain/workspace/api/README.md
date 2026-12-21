@@ -341,3 +341,52 @@ viewer → `PermissionDenied`；`context` 取消/超时映射 `Canceled`/`Deadli
 不影响既有 `WorkspaceService` 的 42 个 RPC 行为。真实 PG 测试：
 `task_handler_pg_test.go`、`task_relation_handler_pg_test.go` + `task_test_support_test.go`，
 使用临时库 `lobe_native_workspace_api_*` 并在 `TestMain` 清理。
+
+## 9. WorkService（LOBE-767）
+
+新增 `api/work_handler.go`、`work_mapping.go`、`work_errors.go`，实现
+`proto/lobehub/v1/workspace/work.proto` 的 `WorkService` 共 21 个 unary RPC：
+
+- Work：`CreateWork`、`GetWork`、`ListWorks`、`UpdateWork`、`UpdateWorkStatus`、
+  `DeleteWork`（软删）、`RestoreWork`、`PurgeWork`。
+- WorkVersion：`CreateWorkVersion`、`GetWorkVersion`、`ListWorkVersions`、
+  `PublishWorkVersion`、`DeleteWorkVersion`。
+- ProjectWork：`ListProjectWorks`、`AddProjectWork`、`UpdateProjectWork`、
+  `RemoveProjectWork`。
+- ProjectKnowledgeBase：`ListProjectKnowledgeBases`、`AddProjectKnowledgeBase`、
+  `UpdateProjectKnowledgeBase`、`RemoveProjectKnowledgeBase`。
+
+Actor 与 workspace scope 只来自 `kernel.ActorContext`（`resolveActor` →
+`workspaceapp.Actor`），请求体不含 caller user/workspace 字段；每请求构造
+`app.WorkService`（共享 `WithClock`）。Proto 字段严格对应冻结 schema 列：`Works` 的
+nullable 列用 proto3 `optional`，`Null string` 三态 patch 复用 `NullableString`，
+metadata 用 `WorkNullableStruct` + `Struct`，`cumulative_cost` 用 decimal string；
+`WorkVisibility` / `WorkVersionChangeType` 枚举分别映射 `private|public` 与
+`created|updated`（create 时 UNSPECIFIED 取默认值，list 时 UNSPECIFIED 表示不过滤）。
+`ListWorks` 返回 opaque `next_cursor`（`updated_at|id`），`ListWorkVersions` /
+`ListProjectWorks` / `ListProjectKnowledgeBases` 使用 offset/limit + total（默认 50、
+上限 100）；`ListWorks` 默认 30、上限 100。
+
+错误映射（`mapWorkStoreError`）：`ErrWorkNotFound` / `ErrWorkVersionNotFound` /
+`ErrWorkProjectNotFound` / `ErrWorkKnowledgeBaseNotFound` / `ErrProjectWorkNotFound` /
+`ErrProjectKnowledgeBaseNotFound` / `ErrReferenceViolation` → `NotFound`；唯一冲突
+（`ErrWorkIDConflict` / `ErrWorkResourceConflict` / `ErrWorkVersionConflict` /
+`ErrProjectWorkConflict` / `ErrProjectKnowledgeBaseConflict` / `ErrConflict`）→
+`AlreadyExists`；`ErrWorkVersionCurrent` → `FailedPrecondition`；`ErrInvalidInput` /
+`ErrWorkSharedResource` / 枚举与必填参数校验 → `InvalidArgument`；`ErrPermissionDenied`
+→ `PermissionDenied`；context cancel/deadline → `Canceled`/`DeadlineExceeded`；nil DB 与
+未知数据库错误 → 固定 `Internal "internal error"`，不泄露 SQL/绑定值。
+
+真实 PG 测试（临时库 `lobe_native_workspace_api_*`，结束时清理）：
+`work_handler_pg_test.go`（Work 创建/默认值/冲突/scope/private/更新/状态/软删恢复彻底删除、
+版本创建/幂等去重/查询/历史分页/发布/当前版本删除守卫/列表过滤与 keyset 分页）、
+`work_relation_handler_pg_test.go`（ProjectWork 关联/upsert/权限/排序/解绑/跨 scope/分页；
+ProjectKnowledgeBase 关联/默认值/upsert/共享项目可见性/专用库与回收站过滤/权限/分页/解绑；
+personal scope 隔离）、`work_handler_auth_test.go`（全部 21 个 RPC：缺失 actor 与 anonymous
+→ `Unauthenticated`，nil DB → 通用 `Internal`）。
+
+差异/缺口：`WorkService` 尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配
+任务完成）；未实现 Work 类型 opt-in 读门禁（`includeFileWorks` 等）、资源实时存在性过滤、
+provider 归一化/注册编排、canvas/artboard 发布副作用、goal/delivery 引用守卫与回收站登记；
+`DeleteWork` 为软删（写 `is_deleted`/`deleted_at`），`PurgeWork` 才硬删级联。后续 RPC 不改
+既有 `WorkspaceService` / `ProjectService` / `TaskService` 行为。

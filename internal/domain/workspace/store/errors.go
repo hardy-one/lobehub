@@ -186,6 +186,44 @@ var (
 	// ErrTaskTopicNotFound is returned when the referenced topic is absent or
 	// outside caller scope.
 	ErrTaskTopicNotFound = errors.New("workspace/store: task topic not found")
+
+	// ErrWorkNotFound is returned when a Work is absent, trashed, private to
+	// another user, or outside the caller's workspace/personal scope.
+	ErrWorkNotFound = errors.New("workspace/store: work not found")
+	// ErrWorkIDConflict matches a duplicate works.id primary key.
+	ErrWorkIDConflict = errors.New("workspace/store: work id already exists")
+	// ErrWorkResourceConflict matches works_resource_user_scope_unique /
+	// works_resource_workspace_scope_unique.
+	ErrWorkResourceConflict = errors.New("workspace/store: work resource already registered")
+	// ErrWorkVersionNotFound is returned when a Work version row is absent
+	// inside a visible Work.
+	ErrWorkVersionNotFound = errors.New("workspace/store: work version not found")
+	// ErrWorkVersionConflict matches work_versions_pkey,
+	// work_versions_work_id_version_unique or
+	// work_versions_work_id_tool_call_id_unique.
+	ErrWorkVersionConflict = errors.New("workspace/store: work version already exists")
+	// ErrWorkVersionCurrent is returned when deleting the Work's current
+	// version; publish another version first.
+	ErrWorkVersionCurrent = errors.New("workspace/store: current work version cannot be deleted")
+	// ErrWorkProjectNotFound is returned when a project is absent, trashed,
+	// private to another user, or outside caller scope.
+	ErrWorkProjectNotFound = errors.New("workspace/store: work project not found")
+	// ErrWorkKnowledgeBaseNotFound is returned when a knowledge base is
+	// absent, trashed, outside caller scope, or dedicated to an agent/project.
+	ErrWorkKnowledgeBaseNotFound = errors.New("workspace/store: work knowledge base not found")
+	// ErrWorkSharedResource is returned when a shared workspace project tries
+	// to bind a non-public resource.
+	ErrWorkSharedResource = errors.New("workspace/store: shared project requires a public resource")
+	// ErrProjectWorkNotFound is returned when a project Work binding is absent
+	// in the visible project.
+	ErrProjectWorkNotFound = errors.New("workspace/store: project work binding not found")
+	// ErrProjectWorkConflict matches project_works_pkey.
+	ErrProjectWorkConflict = errors.New("workspace/store: project work binding already exists")
+	// ErrProjectKnowledgeBaseNotFound is returned when a project knowledge
+	// base binding is absent in the visible project.
+	ErrProjectKnowledgeBaseNotFound = errors.New("workspace/store: project knowledge base binding not found")
+	// ErrProjectKnowledgeBaseConflict matches project_knowledge_bases_pkey.
+	ErrProjectKnowledgeBaseConflict = errors.New("workspace/store: project knowledge base binding already exists")
 )
 
 // Error is the typed error returned by store operations. Error() includes the
@@ -353,6 +391,19 @@ func conflictSentinels(constraint string) []error {
 		"task_external_links_personal_unique",
 		"task_external_links_workspace_unique":
 		sentinels = append(sentinels, ErrTaskExternalLinkConflict)
+	case "works_pkey":
+		sentinels = append(sentinels, ErrWorkIDConflict)
+	case "works_resource_user_scope_unique", "works_resource_workspace_scope_unique":
+		sentinels = append(sentinels, ErrWorkResourceConflict)
+	case "work_versions_pkey":
+		sentinels = append(sentinels, ErrWorkVersionConflict)
+	case "work_versions_work_id_version_unique", "work_versions_work_id_tool_call_id_unique":
+		sentinels = append(sentinels, ErrWorkVersionConflict)
+	case "project_works_pkey", "project_works_project_id_work_id_unique":
+		sentinels = append(sentinels, ErrProjectWorkConflict)
+	case "project_knowledge_bases_pkey",
+		"project_knowledge_bases_project_id_knowledge_base_id_unique":
+		sentinels = append(sentinels, ErrProjectKnowledgeBaseConflict)
 	}
 	return sentinels
 }

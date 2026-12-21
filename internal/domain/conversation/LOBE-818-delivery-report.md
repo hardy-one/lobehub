@@ -7,8 +7,8 @@
 - 分支：`refactor/native-layer3-conversation-contact-close-ac`
 - 基线：`2466f136fd2a4405d9f758618c5897960b7c7a5e`（主线 `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite` 的 `refactor/native-backend` HEAD）
 - 基线能力参考：上游 Contacts 基线 `ContactModel`（`fcd202e8ae0^:packages/database/src/models/contact.ts`）、`packages/types/src/contact.ts`、冻结 schema `public.user_contacts` / `user_contact_requests` / `user_contact_tags` / `user_contact_tag_assignments` / `workspace_members` / `agents` / `agent_shares` / `agent_share_grants` / `users` / `workspaces`
-- 实现提交：`e194dcfbd602d52967fcb2f39ad7385ac86a7e03`（`✨ feat(conversation): close contacts relationship aggregation and workspace external semantics (LOBE-818)`）
-- 交付报告提交：本文件所在提交（见 `git log -1`）；未 push。
+- 实现提交（本次代码 HEAD）：`e194dcfbd602d52967fcb2f39ad7385ac86a7e03`（`✨ feat(conversation): close contacts relationship aggregation and workspace external semantics (LOBE-818)`）
+- 交付报告提交：`f413606da6f01509d4f6d5d2caabb1e57dda2237`（`📝 docs(conversation): add LOBE-818 delivery report and gate evidence`）；当前报告修订提交见 `git log -1`；未 push。
 - 证据日志：`/tmp/lobe818-gates.log`（门禁原始输出，交付前可复核；非持久依赖）。
 - 门禁：全部通过；未触碰 `lobechat_test_hl`；本任务创建的 `lobe_native_conversation_{store,api}_*` 临时库均已 DROP，无残留。
 

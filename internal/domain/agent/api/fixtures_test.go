@@ -16,6 +16,8 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_intervention_resolutions,
+		agent_interventions,
 		agent_history_job_topics,
 		agent_history_job_groups,
 		agent_history_job_agents,

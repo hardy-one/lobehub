@@ -72,3 +72,15 @@ error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。
 - `ids.go` 新增 `generateCronJobID` / `generateHistoryJobID`；`errors.go` 新增
   quota window/ledger conflict、cron exhausted、history association conflict 与
   invalid state 映射。
+
+## 域 E Operation / Intervention 应用服务（LOBE-775）
+
+- `operation_service.go`：`OperationService` 复用 `ResourceServiceOption` /
+  `contextScope`；创建/状态更新要求 workspace 非 viewer，读取允许活跃 viewer；
+  list 统一默认 limit 20 / max 100 与 offset 非负；store 错误映射保留
+  NotFound/PermissionDenied/AlreadyExists/FailedPrecondition/InvalidArgument。
+- `intervention_service.go`：`InterventionService` 覆盖 batch 创建（deadline 必须
+  晚于注入 clock）、Get/List、原子 ResolveBatch、Cancel、resolution Get/List；
+  所有写操作要求非 viewer，所有读要求活跃成员，personal/workspace 由 actor 派生。
+- `errors.go` 新增 operation/intervention 冲突和不可迁移状态映射：冲突 →
+  AlreadyExists，非法状态/陈旧 version → FailedPrecondition。

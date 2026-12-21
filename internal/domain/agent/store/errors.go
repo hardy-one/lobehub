@@ -90,6 +90,21 @@ var (
 	// ErrHistoryJobInvalidState matches an invalid history job status
 	// transition or progress change.
 	ErrHistoryJobInvalidState = errors.New("agent/store: agent history job state transition is not allowed")
+	// ErrOperationConflict matches an agent_operations primary-key collision
+	// whose existing row does not match the idempotent create request.
+	ErrOperationConflict = errors.New("agent/store: agent operation already exists")
+	// ErrOperationInvalidState matches an invalid operation transition, stale
+	// expected status, or conflicting terminal replay.
+	ErrOperationInvalidState = errors.New("agent/store: agent operation state transition is not allowed")
+	// ErrInterventionIdentityConflict matches a batch identity collision or
+	// any intervention unique index that makes the sealed snapshot ambiguous.
+	ErrInterventionIdentityConflict = errors.New("agent/store: agent intervention identity conflicts with an existing batch")
+	// ErrInterventionInvalidState matches an invalid intervention transition
+	// or a stale expected version.
+	ErrInterventionInvalidState = errors.New("agent/store: agent intervention state transition is not allowed")
+	// ErrInterventionResolutionConflict matches reuse of a
+	// resolution_request_id for a different decision.
+	ErrInterventionResolutionConflict = errors.New("agent/store: agent intervention resolution request conflicts with an earlier request")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("agent/store: missing reference")
@@ -226,6 +241,15 @@ func conflictSentinels(constraint string) []error {
 		"agent_history_job_groups_job_id_group_id_unique",
 		"agent_history_job_topics_job_id_topic_id_unique":
 		sentinels = append(sentinels, ErrHistoryJobAssociationConflict)
+	case "agent_operations_pkey":
+		sentinels = append(sentinels, ErrOperationConflict)
+	case "agent_interventions_operation_batch_tool_call_unique",
+		"agent_interventions_operation_batch_item_unique",
+		"agent_interventions_owner_activity_item_unique",
+		"agent_interventions_review_token_hash_unique":
+		sentinels = append(sentinels, ErrInterventionIdentityConflict)
+	case "agent_intervention_resolutions_request_unique":
+		sentinels = append(sentinels, ErrInterventionResolutionConflict)
 	}
 	return sentinels
 }

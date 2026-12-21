@@ -187,6 +187,16 @@ func mapStoreError(operation string, err error) error {
 		return conflict("agent history job association already exists")
 	case errors.Is(err, store.ErrHistoryJobInvalidState):
 		return failedPrecondition("agent history job state transition is not allowed")
+	case errors.Is(err, store.ErrOperationConflict):
+		return conflict("agent operation already exists")
+	case errors.Is(err, store.ErrOperationInvalidState):
+		return failedPrecondition("agent operation state transition is not allowed")
+	case errors.Is(err, store.ErrInterventionIdentityConflict):
+		return conflict("agent intervention identity conflicts with an existing batch")
+	case errors.Is(err, store.ErrInterventionInvalidState):
+		return failedPrecondition("agent intervention state transition is not allowed")
+	case errors.Is(err, store.ErrInterventionResolutionConflict):
+		return conflict("agent intervention resolution request conflicts with an earlier request")
 	case errors.Is(err, store.ErrConflict):
 		return conflict("resource already exists")
 	case errors.Is(err, store.ErrNotMember):

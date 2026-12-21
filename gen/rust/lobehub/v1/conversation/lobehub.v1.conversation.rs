@@ -4231,5 +4231,727 @@ impl ChannelJobBlockCode {
         }
     }
 }
+/// ContactNullableString is the tri-state string counterpart; wrapper present
+/// without value clears the nullable column to SQL NULL.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactNullableString {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ContactNullableInt32 is the tri-state int32 counterpart.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactNullableInt32 {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// ContactNullableStruct is the tri-state JSON object counterpart.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ContactNullableStruct {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Struct>,
+}
+/// ContactStringList carries a phone list patch; wrapper present with no values
+/// clears phones to SQL NULL.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactStringList {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// Contact mirrors one public.user_contacts row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Contact {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ContactType", tag="4")]
+    pub r#type: i32,
+    #[prost(string, optional, tag="5")]
+    pub contact_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub remark: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub phones: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateContactRequest {
+    #[prost(enumeration="ContactType", tag="1")]
+    pub r#type: i32,
+    #[prost(string, optional, tag="2")]
+    pub contact_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub remark: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub phones: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateContactResponse {
+    #[prost(message, optional, tag="1")]
+    pub contact: ::core::option::Option<Contact>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContactResponse {
+    #[prost(message, optional, tag="1")]
+    pub contact: ::core::option::Option<Contact>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListContactsRequest {
+    #[prost(enumeration="ContactType", optional, tag="1")]
+    pub r#type: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="2")]
+    pub tag_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="4")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListContactsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Contact>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateContactRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub remark: ::core::option::Option<ContactNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<ContactNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub phones: ::core::option::Option<ContactStringList>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<ContactNullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateContactResponse {
+    #[prost(message, optional, tag="1")]
+    pub contact: ::core::option::Option<Contact>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContactRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContactResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ContactRequest mirrors one public.user_contact_requests row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ContactRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub requester_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub addressee_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub message: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub source: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="ContactRequestStatus", tag="7")]
+    pub status: i32,
+    #[prost(message, optional, tag="8")]
+    pub responded_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SendContactRequestRequest {
+    #[prost(string, tag="1")]
+    pub addressee_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub message: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub source: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SendContactRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ContactRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContactRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ContactRequest>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListContactRequestsRequest {
+    #[prost(enumeration="ContactRequestDirection", optional, tag="1")]
+    pub direction: ::core::option::Option<i32>,
+    #[prost(enumeration="ContactRequestStatus", optional, tag="2")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="3")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="4")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListContactRequestsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ContactRequest>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcceptContactRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AcceptContactRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ContactRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeclineContactRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeclineContactRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ContactRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelContactRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CancelContactRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ContactRequest>,
+}
+/// ContactTag mirrors one public.user_contact_tags row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactTag {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="6")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateContactTagRequest {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="3")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateContactTagResponse {
+    #[prost(message, optional, tag="1")]
+    pub tag: ::core::option::Option<ContactTag>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactTagRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactTagResponse {
+    #[prost(message, optional, tag="1")]
+    pub tag: ::core::option::Option<ContactTag>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListContactTagsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="2")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListContactTagsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ContactTag>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateContactTagRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub name: ::core::option::Option<ContactNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub color: ::core::option::Option<ContactNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub sort_order: ::core::option::Option<ContactNullableInt32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateContactTagResponse {
+    #[prost(message, optional, tag="1")]
+    pub tag: ::core::option::Option<ContactTag>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContactTagRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteContactTagResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ContactTagAssignment mirrors one public.user_contact_tag_assignments row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactTagAssignment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub tag_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub contact_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="5")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssignContactTagRequest {
+    #[prost(string, tag="1")]
+    pub tag_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub contact_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssignContactTagResponse {
+    #[prost(message, optional, tag="1")]
+    pub assignment: ::core::option::Option<ContactTagAssignment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnassignContactTagRequest {
+    #[prost(string, tag="1")]
+    pub tag_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub contact_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnassignContactTagResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListContactTagsForContactRequest {
+    #[prost(string, tag="1")]
+    pub contact_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListContactTagsForContactResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ContactTag>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTagContactsRequest {
+    #[prost(string, tag="1")]
+    pub tag_id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="3")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTagContactsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Contact>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// EmojiPack mirrors one public.emoji_packs row metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmojiPack {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="EmojiPackScope", tag="2")]
+    pub scope: i32,
+    #[prost(string, optional, tag="3")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="EmojiPackKind", tag="5")]
+    pub kind: i32,
+    #[prost(string, tag="6")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="7")]
+    pub removed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(enumeration="EmojiPackVisibility", tag="8")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CustomEmoji mirrors one public.custom_emojis row metadata. It carries the
+/// content hash reference only and never embeds image bytes or uploads files.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CustomEmoji {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub file_hash: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="6")]
+    pub keywords: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="7")]
+    pub bound_emojis: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub animated: bool,
+    #[prost(int32, optional, tag="9")]
+    pub width: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="10")]
+    pub height: ::core::option::Option<i32>,
+    #[prost(int32, tag="11")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="12")]
+    pub removed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UserEmojiPack mirrors one public.user_emoji_packs row joined with its pack
+/// metadata.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UserEmojiPack {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="4")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="5")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub pack: ::core::option::Option<EmojiPack>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListEmojiPacksRequest {
+    #[prost(enumeration="EmojiPackScope", optional, tag="1")]
+    pub scope: ::core::option::Option<i32>,
+    #[prost(enumeration="EmojiPackKind", optional, tag="2")]
+    pub kind: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="3")]
+    pub include_removed: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="4")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListEmojiPacksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<UserEmojiPack>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetEmojiPackResponse {
+    #[prost(message, optional, tag="1")]
+    pub pack: ::core::option::Option<EmojiPack>,
+    #[prost(message, repeated, tag="2")]
+    pub emojis: ::prost::alloc::vec::Vec<CustomEmoji>,
+    #[prost(int64, tag="3")]
+    pub total_emojis: i64,
+    #[prost(bool, tag="4")]
+    pub in_user_packs: bool,
+    #[prost(int32, optional, tag="5")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddUserEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddUserEmojiPackResponse {
+    #[prost(message, optional, tag="1")]
+    pub item: ::core::option::Option<UserEmojiPack>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub sort_order: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUserEmojiPackResponse {
+    #[prost(message, optional, tag="1")]
+    pub item: ::core::option::Option<UserEmojiPack>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveUserEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveUserEmojiPackResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ContactType mirrors CONTACT_TYPES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ContactType {
+    Unspecified = 0,
+    User = 1,
+    Agent = 2,
+}
+impl ContactType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONTACT_TYPE_UNSPECIFIED",
+            Self::User => "CONTACT_TYPE_USER",
+            Self::Agent => "CONTACT_TYPE_AGENT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONTACT_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONTACT_TYPE_USER" => Some(Self::User),
+            "CONTACT_TYPE_AGENT" => Some(Self::Agent),
+            _ => None,
+        }
+    }
+}
+/// ContactRequestStatus mirrors CONTACT_REQUEST_STATUSES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ContactRequestStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Accepted = 2,
+    Declined = 3,
+    Cancelled = 4,
+}
+impl ContactRequestStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONTACT_REQUEST_STATUS_UNSPECIFIED",
+            Self::Pending => "CONTACT_REQUEST_STATUS_PENDING",
+            Self::Accepted => "CONTACT_REQUEST_STATUS_ACCEPTED",
+            Self::Declined => "CONTACT_REQUEST_STATUS_DECLINED",
+            Self::Cancelled => "CONTACT_REQUEST_STATUS_CANCELLED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONTACT_REQUEST_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONTACT_REQUEST_STATUS_PENDING" => Some(Self::Pending),
+            "CONTACT_REQUEST_STATUS_ACCEPTED" => Some(Self::Accepted),
+            "CONTACT_REQUEST_STATUS_DECLINED" => Some(Self::Declined),
+            "CONTACT_REQUEST_STATUS_CANCELLED" => Some(Self::Cancelled),
+            _ => None,
+        }
+    }
+}
+/// ContactRequestDirection selects caller-sent or caller-received requests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ContactRequestDirection {
+    Unspecified = 0,
+    Incoming = 1,
+    Outgoing = 2,
+}
+impl ContactRequestDirection {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONTACT_REQUEST_DIRECTION_UNSPECIFIED",
+            Self::Incoming => "CONTACT_REQUEST_DIRECTION_INCOMING",
+            Self::Outgoing => "CONTACT_REQUEST_DIRECTION_OUTGOING",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONTACT_REQUEST_DIRECTION_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONTACT_REQUEST_DIRECTION_INCOMING" => Some(Self::Incoming),
+            "CONTACT_REQUEST_DIRECTION_OUTGOING" => Some(Self::Outgoing),
+            _ => None,
+        }
+    }
+}
+/// EmojiPackScope mirrors EmojiPackScope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum EmojiPackScope {
+    Unspecified = 0,
+    User = 1,
+    Workspace = 2,
+}
+impl EmojiPackScope {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "EMOJI_PACK_SCOPE_UNSPECIFIED",
+            Self::User => "EMOJI_PACK_SCOPE_USER",
+            Self::Workspace => "EMOJI_PACK_SCOPE_WORKSPACE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "EMOJI_PACK_SCOPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "EMOJI_PACK_SCOPE_USER" => Some(Self::User),
+            "EMOJI_PACK_SCOPE_WORKSPACE" => Some(Self::Workspace),
+            _ => None,
+        }
+    }
+}
+/// EmojiPackKind mirrors EmojiPackKind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum EmojiPackKind {
+    Unspecified = 0,
+    Favorites = 1,
+    Pack = 2,
+}
+impl EmojiPackKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "EMOJI_PACK_KIND_UNSPECIFIED",
+            Self::Favorites => "EMOJI_PACK_KIND_FAVORITES",
+            Self::Pack => "EMOJI_PACK_KIND_PACK",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "EMOJI_PACK_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "EMOJI_PACK_KIND_FAVORITES" => Some(Self::Favorites),
+            "EMOJI_PACK_KIND_PACK" => Some(Self::Pack),
+            _ => None,
+        }
+    }
+}
+/// EmojiPackVisibility mirrors EmojiPackVisibility.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum EmojiPackVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl EmojiPackVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "EMOJI_PACK_VISIBILITY_UNSPECIFIED",
+            Self::Private => "EMOJI_PACK_VISIBILITY_PRIVATE",
+            Self::Public => "EMOJI_PACK_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "EMOJI_PACK_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "EMOJI_PACK_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "EMOJI_PACK_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.conversation.tonic.rs");
 // @@protoc_insertion_point(module)

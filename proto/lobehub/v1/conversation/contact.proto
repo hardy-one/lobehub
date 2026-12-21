@@ -1,0 +1,518 @@
+syntax = "proto3";
+
+package lobehub.v1.conversation;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1";
+
+// ContactService manages the caller's address book entries in
+// public.user_contacts. Actor and workspace scope are derived exclusively from
+// the verified kernel.ActorContext; request messages never carry a caller user
+// id or workspace id.
+service ContactService {
+  // Creates one address book entry owned by the caller in caller scope.
+  rpc CreateContact(CreateContactRequest) returns (CreateContactResponse);
+
+  // Returns one caller-owned contact in caller scope.
+  rpc GetContact(GetContactRequest) returns (GetContactResponse);
+
+  // Lists caller-owned contacts in caller scope newest-created first with
+  // optional type/tag/query filters and pagination.
+  rpc ListContacts(ListContactsRequest) returns (ListContactsResponse);
+
+  // Applies a partial update to one caller-owned contact.
+  rpc UpdateContact(UpdateContactRequest) returns (UpdateContactResponse);
+
+  // Deletes one caller-owned contact; tag assignments cascade.
+  rpc DeleteContact(DeleteContactRequest) returns (DeleteContactResponse);
+}
+
+// ContactRequestService manages public.user_contact_requests: the friend
+// request state machine (pending -> accepted | declined | cancelled).
+service ContactRequestService {
+  // Sends a friend request to another person in caller scope. Repeating a
+  // pending outgoing request returns it; an incoming pending request from the
+  // addressee is accepted instead.
+  rpc SendContactRequest(SendContactRequestRequest) returns (SendContactRequestResponse);
+
+  // Returns one contact request the caller sent or received in caller scope.
+  rpc GetContactRequest(GetContactRequestRequest) returns (GetContactRequestResponse);
+
+  // Lists contact requests the caller sent or received in caller scope with
+  // optional direction/status filters and pagination.
+  rpc ListContactRequests(ListContactRequestsRequest) returns (ListContactRequestsResponse);
+
+  // Accepts a pending incoming request and creates mutual contact entries.
+  rpc AcceptContactRequest(AcceptContactRequestRequest) returns (AcceptContactRequestResponse);
+
+  // Declines a pending incoming request.
+  rpc DeclineContactRequest(DeclineContactRequestRequest) returns (DeclineContactRequestResponse);
+
+  // Cancels a pending outgoing request.
+  rpc CancelContactRequest(CancelContactRequestRequest) returns (CancelContactRequestResponse);
+}
+
+// ContactTagService manages public.user_contact_tags and
+// public.user_contact_tag_assignments. Tags are personal to the caller.
+service ContactTagService {
+  // Creates one caller-owned tag. Tag names are unique per user.
+  rpc CreateContactTag(CreateContactTagRequest) returns (CreateContactTagResponse);
+
+  // Returns one caller-owned tag.
+  rpc GetContactTag(GetContactTagRequest) returns (GetContactTagResponse);
+
+  // Lists caller-owned tags ordered by sort_order, created_at and id.
+  rpc ListContactTags(ListContactTagsRequest) returns (ListContactTagsResponse);
+
+  // Applies a partial update to one caller-owned tag.
+  rpc UpdateContactTag(UpdateContactTagRequest) returns (UpdateContactTagResponse);
+
+  // Deletes one caller-owned tag; assignments cascade.
+  rpc DeleteContactTag(DeleteContactTagRequest) returns (DeleteContactTagResponse);
+
+  // Assigns one caller-owned tag to one caller-owned contact in caller scope.
+  rpc AssignContactTag(AssignContactTagRequest) returns (AssignContactTagResponse);
+
+  // Removes one tag assignment from a caller-owned contact.
+  rpc UnassignContactTag(UnassignContactTagRequest) returns (UnassignContactTagResponse);
+
+  // Lists tags assigned to one caller-owned contact in caller scope.
+  rpc ListContactTagsForContact(ListContactTagsForContactRequest) returns (ListContactTagsForContactResponse);
+
+  // Lists contacts carrying one caller-owned tag in caller scope.
+  rpc ListTagContacts(ListTagContactsRequest) returns (ListTagContactsResponse);
+}
+
+// EmojiPackService manages the caller's public.user_emoji_packs picker
+// entries and reads pack/custom-emoji metadata. It never stores or uploads
+// emoji image files.
+service EmojiPackService {
+  // Lists the emoji packs added to the caller's picker with their pack
+  // metadata, ordered by user_emoji_packs.sort_order and created_at.
+  rpc ListEmojiPacks(ListEmojiPacksRequest) returns (ListEmojiPacksResponse);
+
+  // Returns one accessible emoji pack with its custom emoji metadata.
+  rpc GetEmojiPack(GetEmojiPackRequest) returns (GetEmojiPackResponse);
+
+  // Adds one accessible emoji pack to the caller's picker.
+  rpc AddUserEmojiPack(AddUserEmojiPackRequest) returns (AddUserEmojiPackResponse);
+
+  // Updates the sort_order of one pack in the caller's picker.
+  rpc UpdateUserEmojiPack(UpdateUserEmojiPackRequest) returns (UpdateUserEmojiPackResponse);
+
+  // Removes one pack from the caller's picker.
+  rpc RemoveUserEmojiPack(RemoveUserEmojiPackRequest) returns (RemoveUserEmojiPackResponse);
+}
+
+// ContactType mirrors CONTACT_TYPES.
+enum ContactType {
+  CONTACT_TYPE_UNSPECIFIED = 0;
+  CONTACT_TYPE_USER = 1;
+  CONTACT_TYPE_AGENT = 2;
+}
+
+// ContactRequestStatus mirrors CONTACT_REQUEST_STATUSES.
+enum ContactRequestStatus {
+  CONTACT_REQUEST_STATUS_UNSPECIFIED = 0;
+  CONTACT_REQUEST_STATUS_PENDING = 1;
+  CONTACT_REQUEST_STATUS_ACCEPTED = 2;
+  CONTACT_REQUEST_STATUS_DECLINED = 3;
+  CONTACT_REQUEST_STATUS_CANCELLED = 4;
+}
+
+// ContactRequestDirection selects caller-sent or caller-received requests.
+enum ContactRequestDirection {
+  CONTACT_REQUEST_DIRECTION_UNSPECIFIED = 0;
+  CONTACT_REQUEST_DIRECTION_INCOMING = 1;
+  CONTACT_REQUEST_DIRECTION_OUTGOING = 2;
+}
+
+// EmojiPackScope mirrors EmojiPackScope.
+enum EmojiPackScope {
+  EMOJI_PACK_SCOPE_UNSPECIFIED = 0;
+  EMOJI_PACK_SCOPE_USER = 1;
+  EMOJI_PACK_SCOPE_WORKSPACE = 2;
+}
+
+// EmojiPackKind mirrors EmojiPackKind.
+enum EmojiPackKind {
+  EMOJI_PACK_KIND_UNSPECIFIED = 0;
+  EMOJI_PACK_KIND_FAVORITES = 1;
+  EMOJI_PACK_KIND_PACK = 2;
+}
+
+// EmojiPackVisibility mirrors EmojiPackVisibility.
+enum EmojiPackVisibility {
+  EMOJI_PACK_VISIBILITY_UNSPECIFIED = 0;
+  EMOJI_PACK_VISIBILITY_PRIVATE = 1;
+  EMOJI_PACK_VISIBILITY_PUBLIC = 2;
+}
+
+// ContactNullableString is the tri-state string counterpart; wrapper present
+// without value clears the nullable column to SQL NULL.
+message ContactNullableString {
+  optional string value = 1;
+}
+
+// ContactNullableInt32 is the tri-state int32 counterpart.
+message ContactNullableInt32 {
+  optional int32 value = 1;
+}
+
+// ContactNullableStruct is the tri-state JSON object counterpart.
+message ContactNullableStruct {
+  google.protobuf.Struct value = 1;
+}
+
+// ContactStringList carries a phone list patch; wrapper present with no values
+// clears phones to SQL NULL.
+message ContactStringList {
+  repeated string values = 1;
+}
+
+// Contact mirrors one public.user_contacts row.
+message Contact {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  ContactType type = 4;
+  optional string contact_user_id = 5;
+  optional string agent_id = 6;
+  optional string remark = 7;
+  optional string description = 8;
+  repeated string phones = 9;
+  google.protobuf.Struct metadata = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message CreateContactRequest {
+  ContactType type = 1;
+  optional string contact_user_id = 2;
+  optional string agent_id = 3;
+  optional string remark = 4;
+  optional string description = 5;
+  repeated string phones = 6;
+  google.protobuf.Struct metadata = 7;
+}
+
+message CreateContactResponse {
+  Contact contact = 1;
+}
+
+message GetContactRequest {
+  string id = 1;
+}
+
+message GetContactResponse {
+  Contact contact = 1;
+}
+
+message ListContactsRequest {
+  optional ContactType type = 1;
+  optional string tag_id = 2;
+  optional string query = 3;
+  optional int32 current = 4;
+  optional int32 page_size = 5;
+}
+
+message ListContactsResponse {
+  repeated Contact items = 1;
+  int64 total = 2;
+}
+
+message UpdateContactRequest {
+  string id = 1;
+  ContactNullableString remark = 2;
+  ContactNullableString description = 3;
+  ContactStringList phones = 4;
+  ContactNullableStruct metadata = 5;
+}
+
+message UpdateContactResponse {
+  Contact contact = 1;
+}
+
+message DeleteContactRequest {
+  string id = 1;
+}
+
+message DeleteContactResponse {
+  int64 deleted = 1;
+}
+
+// ContactRequest mirrors one public.user_contact_requests row.
+message ContactRequest {
+  string id = 1;
+  string requester_id = 2;
+  string addressee_id = 3;
+  optional string workspace_id = 4;
+  optional string message = 5;
+  google.protobuf.Struct source = 6;
+  ContactRequestStatus status = 7;
+  google.protobuf.Timestamp responded_at = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message SendContactRequestRequest {
+  string addressee_id = 1;
+  optional string message = 2;
+  google.protobuf.Struct source = 3;
+}
+
+message SendContactRequestResponse {
+  ContactRequest request = 1;
+}
+
+message GetContactRequestRequest {
+  string id = 1;
+}
+
+message GetContactRequestResponse {
+  ContactRequest request = 1;
+}
+
+message ListContactRequestsRequest {
+  optional ContactRequestDirection direction = 1;
+  optional ContactRequestStatus status = 2;
+  optional int32 current = 3;
+  optional int32 page_size = 4;
+}
+
+message ListContactRequestsResponse {
+  repeated ContactRequest items = 1;
+  int64 total = 2;
+}
+
+message AcceptContactRequestRequest {
+  string id = 1;
+}
+
+message AcceptContactRequestResponse {
+  ContactRequest request = 1;
+}
+
+message DeclineContactRequestRequest {
+  string id = 1;
+}
+
+message DeclineContactRequestResponse {
+  ContactRequest request = 1;
+}
+
+message CancelContactRequestRequest {
+  string id = 1;
+}
+
+message CancelContactRequestResponse {
+  ContactRequest request = 1;
+}
+
+// ContactTag mirrors one public.user_contact_tags row.
+message ContactTag {
+  string id = 1;
+  string user_id = 2;
+  string name = 3;
+  optional string color = 4;
+  int32 sort_order = 5;
+  google.protobuf.Timestamp accessed_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message CreateContactTagRequest {
+  string name = 1;
+  optional string color = 2;
+  optional int32 sort_order = 3;
+}
+
+message CreateContactTagResponse {
+  ContactTag tag = 1;
+}
+
+message GetContactTagRequest {
+  string id = 1;
+}
+
+message GetContactTagResponse {
+  ContactTag tag = 1;
+}
+
+message ListContactTagsRequest {
+  optional int32 current = 1;
+  optional int32 page_size = 2;
+}
+
+message ListContactTagsResponse {
+  repeated ContactTag items = 1;
+  int64 total = 2;
+}
+
+message UpdateContactTagRequest {
+  string id = 1;
+  ContactNullableString name = 2;
+  ContactNullableString color = 3;
+  ContactNullableInt32 sort_order = 4;
+}
+
+message UpdateContactTagResponse {
+  ContactTag tag = 1;
+}
+
+message DeleteContactTagRequest {
+  string id = 1;
+}
+
+message DeleteContactTagResponse {
+  int64 deleted = 1;
+}
+
+// ContactTagAssignment mirrors one public.user_contact_tag_assignments row.
+message ContactTagAssignment {
+  string id = 1;
+  string tag_id = 2;
+  string contact_id = 3;
+  string user_id = 4;
+  google.protobuf.Timestamp accessed_at = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message AssignContactTagRequest {
+  string tag_id = 1;
+  string contact_id = 2;
+}
+
+message AssignContactTagResponse {
+  ContactTagAssignment assignment = 1;
+}
+
+message UnassignContactTagRequest {
+  string tag_id = 1;
+  string contact_id = 2;
+}
+
+message UnassignContactTagResponse {
+  int64 deleted = 1;
+}
+
+message ListContactTagsForContactRequest {
+  string contact_id = 1;
+}
+
+message ListContactTagsForContactResponse {
+  repeated ContactTag items = 1;
+}
+
+message ListTagContactsRequest {
+  string tag_id = 1;
+  optional int32 current = 2;
+  optional int32 page_size = 3;
+}
+
+message ListTagContactsResponse {
+  repeated Contact items = 1;
+  int64 total = 2;
+}
+
+// EmojiPack mirrors one public.emoji_packs row metadata.
+message EmojiPack {
+  string id = 1;
+  EmojiPackScope scope = 2;
+  optional string user_id = 3;
+  optional string workspace_id = 4;
+  EmojiPackKind kind = 5;
+  string title = 6;
+  google.protobuf.Timestamp removed_at = 7;
+  EmojiPackVisibility visibility = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+// CustomEmoji mirrors one public.custom_emojis row metadata. It carries the
+// content hash reference only and never embeds image bytes or uploads files.
+message CustomEmoji {
+  string id = 1;
+  string pack_id = 2;
+  optional string user_id = 3;
+  string file_hash = 4;
+  string name = 5;
+  repeated string keywords = 6;
+  repeated string bound_emojis = 7;
+  bool animated = 8;
+  optional int32 width = 9;
+  optional int32 height = 10;
+  int32 sort_order = 11;
+  google.protobuf.Timestamp removed_at = 12;
+  google.protobuf.Timestamp accessed_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// UserEmojiPack mirrors one public.user_emoji_packs row joined with its pack
+// metadata.
+message UserEmojiPack {
+  string id = 1;
+  string user_id = 2;
+  string pack_id = 3;
+  int32 sort_order = 4;
+  google.protobuf.Timestamp created_at = 5;
+  EmojiPack pack = 6;
+}
+
+message ListEmojiPacksRequest {
+  optional EmojiPackScope scope = 1;
+  optional EmojiPackKind kind = 2;
+  optional bool include_removed = 3;
+  optional int32 current = 4;
+  optional int32 page_size = 5;
+}
+
+message ListEmojiPacksResponse {
+  repeated UserEmojiPack items = 1;
+  int64 total = 2;
+}
+
+message GetEmojiPackRequest {
+  string pack_id = 1;
+}
+
+message GetEmojiPackResponse {
+  EmojiPack pack = 1;
+  repeated CustomEmoji emojis = 2;
+  int64 total_emojis = 3;
+  bool in_user_packs = 4;
+  optional int32 sort_order = 5;
+}
+
+message AddUserEmojiPackRequest {
+  string pack_id = 1;
+  optional int32 sort_order = 2;
+}
+
+message AddUserEmojiPackResponse {
+  UserEmojiPack item = 1;
+}
+
+message UpdateUserEmojiPackRequest {
+  string pack_id = 1;
+  int32 sort_order = 2;
+}
+
+message UpdateUserEmojiPackResponse {
+  UserEmojiPack item = 1;
+}
+
+message RemoveUserEmojiPackRequest {
+  string pack_id = 1;
+}
+
+message RemoveUserEmojiPackResponse {
+  int64 deleted = 1;
+}

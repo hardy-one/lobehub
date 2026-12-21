@@ -1,0 +1,45 @@
+package app
+
+import (
+	"context"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
+)
+
+// ContactRepository is the persistence port consumed by ContactService for
+// contacts, requests and tags. The PostgreSQL implementation is
+// store.ContactStore; tests may substitute fakes.
+type ContactRepository interface {
+	CreateContact(ctx context.Context, input store.CreateContactInput) (*store.ContactRecord, error)
+	FindContact(ctx context.Context, contactID string) (*store.ContactRecord, error)
+	QueryContacts(ctx context.Context, params store.QueryContactsParams) (store.QueryContactsResult, error)
+	UpdateContact(ctx context.Context, contactID string, patch store.ContactUpdate) (*store.ContactRecord, error)
+	DeleteContact(ctx context.Context, contactID string) (int64, error)
+
+	SendContactRequest(ctx context.Context, input store.SendContactRequestInput) (*store.ContactRequestRecord, error)
+	FindContactRequest(ctx context.Context, requestID string) (*store.ContactRequestRecord, error)
+	QueryContactRequests(ctx context.Context, params store.QueryContactRequestsParams) (store.QueryContactRequestsResult, error)
+	AcceptContactRequest(ctx context.Context, requestID string) (*store.ContactRequestRecord, error)
+	DeclineContactRequest(ctx context.Context, requestID string) (*store.ContactRequestRecord, error)
+	CancelContactRequest(ctx context.Context, requestID string) (*store.ContactRequestRecord, error)
+
+	CreateContactTag(ctx context.Context, input store.CreateContactTagInput) (*store.ContactTagRecord, error)
+	FindContactTag(ctx context.Context, tagID string) (*store.ContactTagRecord, error)
+	QueryContactTags(ctx context.Context, current, pageSize int) ([]*store.ContactTagRecord, int64, error)
+	UpdateContactTag(ctx context.Context, tagID string, patch store.ContactTagUpdate) (*store.ContactTagRecord, error)
+	DeleteContactTag(ctx context.Context, tagID string) (int64, error)
+	AssignContactTag(ctx context.Context, tagID, contactID string) (*store.ContactTagAssignmentRecord, error)
+	UnassignContactTag(ctx context.Context, tagID, contactID string) (int64, error)
+	ListTagsForContact(ctx context.Context, contactID string) ([]*store.ContactTagRecord, error)
+	ListTagContacts(ctx context.Context, tagID string, current, pageSize int) (store.QueryContactsResult, error)
+}
+
+// EmojiPackRepository is the persistence port consumed by EmojiPackService.
+// The PostgreSQL implementation is store.EmojiPackStore.
+type EmojiPackRepository interface {
+	ListEmojiPacks(ctx context.Context, params store.ListEmojiPacksParams) (store.ListEmojiPacksResult, error)
+	GetEmojiPack(ctx context.Context, packID string) (*store.EmojiPackDetail, error)
+	AddUserEmojiPack(ctx context.Context, input store.AddUserEmojiPackInput) (*store.UserEmojiPackRecord, error)
+	UpdateUserEmojiPack(ctx context.Context, packID string, sortOrder int) (*store.UserEmojiPackRecord, error)
+	RemoveUserEmojiPack(ctx context.Context, packID string) (int64, error)
+}

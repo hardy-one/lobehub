@@ -1021,3 +1021,126 @@ make gen-check
 缺口：sections/message files 列表未分页；jobs 仅持久化状态不执行/不 claim/不调度 worker；
 audit 无外部分发/导出；credential 值本身不入库（仅 grant 元数据）；member/agent grant
 schema 无 expiry 列；统一跨域 TrashService 未注册 channel 子表；edge/cmd 未挂载新服务。
+
+## 12. Contacts / ContactRequests / Tags / EmojiPacks 持久化（L3 conversation 域 I，LOBE-792）
+
+### 12.1 文件与表映射
+
+| 文件 | 职责 |
+| --- | --- |
+| `contact_records.go` | `ContactStore` options/record/输入/查询参数/列投影与扫描；`phones text[]` 经 `to_json(phones)::text` 读取、写入用 `jsonb_array_elements_text` 还原为 `text[]`；请求/tag/assignment 记录与扫描 |
+| `contact_store.go` | `public.user_contacts` CRUD/分页过滤列表；user/agent 类型校验、目标 user 存在/不可加自己校验、agent 按 caller 作用域可见性校验、phones/metadata/remark 归一化、scope 隔离、唯一冲突 |
+| `contact_request_store.go` | `public.user_contact_requests` 发送（含同 scope 双向 pending 检查与 advisory lock 串行化、反向 pending 自动接受）、查询、接受/拒绝/取消状态机；接受时事务内写双向 `user_contacts` |
+| `contact_tag_store.go` | `public.user_contact_tags` CRUD/列表/唯一名称；`public.user_contact_tag_assignments` 分配/解除/按联系人查标签/按标签查联系人；标签与联系人归属+当前 scope 双重校验 |
+| `contact_errors.go` | 新增 Contact/Request/Tag/EmojiPack sentinel、`contactConflictSentinels` 约束名映射（通过 `errors.go` 的 `conflictSentinels` 汇入）与错误构造 helper |
+| `emoji_pack_store.go` | `public.user_emoji_packs` 列表/添加/更新排序/移除；联表 `public.emoji_packs` 读取 pack 元数据、联表 `public.custom_emojis` 读取 emoji 元数据（不读写图片/对象存储）；pack 可见性与 workspace scope 校验 |
+| `core/contact.go` | contact/request/tag/emoji pack 枚举校验与长度限额（remark 64、request message 200、tag name 64、color 32，UTF-16 计数） |
+
+冻结 schema 对象：`public.user_contacts`、`public.user_contact_requests`、
+`public.user_contact_tags`、`public.user_contact_tag_assignments`、
+`public.user_emoji_packs`，以及只读元数据来源 `public.emoji_packs`、`public.custom_emojis`；
+无新迁移。
+
+### 12.2 作用域、状态机、冲突与级联
+
+- **Store scope**：`ContactStoreOptions{UserID, WorkspaceID, Clock}`；`user_contacts` 与
+  `user_contact_requests` 在 personal 下要求 `workspace_id IS NULL`，在 workspace 下要求
+  `workspace_id = actor.workspace_id`，同时 `user_contacts` 限定 `user_id = caller`、
+  requests 限定 caller 为 requester 或 addressee；跨用户/跨 scope/不存在统一按 NotFound
+  处理（查询返回 nil/空/0，写入返回 `ErrContactNotFound`/`ErrContactRequestNotFound`）。
+- **联系人**：`CreateContact` 校验 `type` 仅 `user`/`agent`，user 需存在的
+  `contact_user_id` 且不可为自己、agent 需在 caller 当前作用域可见且未软删的 agent /
+  未删除 agent（personal 仅本人 personal agent，workspace 按 visibility/user 规则），
+  `remark` trim + 64 UTF-16 上限，`phones`/`metadata` JSONB 往返；`UpdateContact` 支持
+  tri-state 清空 remark/description/phones/metadata，始终推进 `updated_at`；
+  `QueryContacts` 支持 `type`、`tag_id`（仅 caller 本人的 tag/assignment）、`query`
+  （remark/description/contact_user_id/agent_id ILIKE）、`current/page_size` 分页，按
+  `(created_at DESC, id ASC)` 排序并返回 total；`DeleteContact` 仅删 caller 当前 scope 行，
+  tag assignments 由 FK CASCADE 清理。
+- **请求状态机**：`pending → accepted | declined | cancelled`。`SendContactRequest` 在事务内
+  先校验 addressee 存在且非自己、message trim + 200 UTF-16 上限，按无序 pair + scope 取
+  `pg_advisory_xact_lock`；如 caller 已有对应联系人 → `ErrContactAlreadyExists`；如已有
+  caller 发出的 pending → 幂等返回原请求；如对方有 pending → 立即接受并创建双向联系人；
+  否则插入 pending（`source` JSONB 保留）。`Accept` 仅 addressee 且 pending，事务内条件
+  更新 `status='accepted'`、写 `responded_at/updated_at` 并 `ON CONFLICT DO NOTHING` 写入
+  两条互向 `user_contacts`；`Decline` 仅 addressee、`Cancel` 仅 requester；非 pending 状态
+  迁移返回 `ErrContactRequestNotPending`，非当事人返回 `ErrContactRequestNotFound`。两个
+  partial unique pending 索引冲突映射 `ErrContactRequestPendingConflict`。
+- **标签**：`user_contact_tags` 按 `user_id=caller` 隔离（schema 无 workspace 列，personal
+  资产），名称 trim 非空 + 64 UTF-16 上限、`(user_id,name)` 唯一冲突映射
+  `ErrContactTagNameConflict`；color 可清空；列表按 `(sort_order, created_at, id)` 分页。
+  `AssignContactTag` 事务内校验 tag 属 caller 且 contact 在 caller 当前 scope，唯一
+  `(tag_id, contact_id)` 冲突映射 `ErrContactTagAssignmentConflict`；`UnassignContactTag`
+  要求双方均属 caller 当前 scope（否则 NotFound），assignment 不存在返回 0；删除 tag 或
+  删除 contact 均由 FK CASCADE 清理 assignments；`ListTagsForContact`/`ListTagContacts`
+  遵循 caller scope（workspace 联系人不会出现在 personal 标签列表）。
+- **Emoji pack**：`EmojiPackStoreOptions{UserID, WorkspaceID, Clock}`；`user_emoji_packs`
+  行仅按 `user_id=caller` 读写，联表 `emoji_packs` 返回完整 pack 元数据。pack 可访问条件
+  （List/Get/Add 共用）：`removed_at IS NULL` 且 `(scope='user' AND user_id=caller) OR
+  (scope='workspace' AND workspace_id=actor.workspace_id) OR visibility='public'`；List
+  只展示可访问 pack 且默认隐藏 `removed_at` 非空 pack（`IncludeRemoved=true` 可见），
+  scope/kind 过滤与分页（按 `u.sort_order, u.created_at, u.id`）。`GetEmojiPack` 额外读取
+  `custom_emojis` 中 `removed_at IS NULL` 的元数据（id/pack_id/user_id/file_hash/name/
+  keywords/bound_emojis/animated/width/height/sort_order/timestamps），按
+  `(sort_order, created_at, id)` 排序，返回 `in_user_packs/sort_order`；不读取也不写入
+  图片字节、对象存储或 files 表。重复添加冲突映射 `ErrEmojiPackConflict`；缺失/越权
+  pack 返回 `ErrEmojiPackNotFound`；更新/删除不存在的 picker entry 返回
+  `ErrEmojiPackEntryNotFound` 或影响 0 行；删除 `emoji_packs`/workspace/user 由 FK CASCADE
+  清理 `user_emoji_packs` 与 `custom_emojis`。
+- **错误分类**：新增 sentinel `ErrContactNotFound`、`ErrContactAlreadyExists`、
+  `ErrContactUserConflict`、`ErrContactAgentConflict`、`ErrContactRequestNotFound`、
+  `ErrContactRequestNotPending`、`ErrContactRequestPendingConflict`、`ErrContactTagNotFound`、
+  `ErrContactTagNameConflict`、`ErrContactTagAssignmentConflict`、`ErrEmojiPackNotFound`、
+  `ErrEmojiPackConflict`、`ErrEmojiPackEntryNotFound`；`Error` 仍仅含 op/分类/SQLSTATE/
+  约束名，不泄漏 SQL/绑定值/驱动消息。
+
+### 12.3 基线差异与缺口
+
+- 基线 `ContactModel` 的 `scopeRole`（workspace member/external 角色判定、colleague vs
+  external 展示差异、external contact 成员配对校验、`openTo`/`removeExternal`/
+  `listExternalWorkspaces`）、`search`/`relationTo`/`listPeople`/`provide 地址簿 card`
+  语义未复制；本轮严格按 `user_id=caller + workspace_id` 存储边界实现单用户 CRUD，不依赖
+  `workspace_members`。
+- `CreateContact` 为低层地址簿 CRUD，直接创建单条 caller 记录，不强制“只由接受请求产生”
+  也不自动生成反向联系人；`AcceptContactRequest` 按基线写双向联系人；`DeleteContact` 只删
+  caller 自己的单条记录（基线 `removeUser` 删除双向记录）。跨 workspace 邀请的接受按本轮
+  strict scope 要求在请求所属 workspace scope 进行（基线允许 addressee 从 personal 接受
+  workspace 邀请）。
+- 请求接受未触发基线 `openContactConversation`/通知推送/实时好友状态；`SendContactRequest`
+  未校验 `source` 中 `channelId/messageId` 是否由对方真实分享（仅保存 JSONB），也未实现
+  `notifyContactRequestAfterResponse`/`notifyContactsChangedAfterResponse`。
+- 联系人 agent 条目仅支持 caller 当前 scope 可见的 agent，未解析 `agent_shares` link
+  share slug/shareId 加入他人 Agent；未实现 `available`/Agent 资料内联投影（RPC 返回
+  `user_contacts` 行字段而非 `ContactUserProfile`/`ContactAgentProfile` 聚合）。
+- 标签为 personal 资产（schema 无 `workspace_id`），跨 workspace 共用；未实现基线
+  未落表的高级分组/批量排序/颜色校验（仅 trim + 长度上限）；分配未限制跨 workspace 的
+  联系人集合（按当前 scope 可见性校验）。
+- EmojiPack 只覆盖 `user_emoji_packs` picker 关联与 `emoji_packs`/`custom_emojis`
+  只读元数据；无 emoji pack 创建/更新/删除、custom emoji 创建/重命名/批量上传/
+  `global_files` 写入或图片处理、favorites 隐式 pack 自动创建、`removed_at` 恢复、
+  pack 分享/发现列表；`GetEmojiPack` 的 emoji 列表不分页。
+- 未在范围：通知/推送发送、实时好友状态、外部 IM 同步、emoji 文件/对象存储上传、
+  头像图片处理、workspace RBAC/角色校验、edge/`cmd/lobe-core` 装配、统一跨域 TrashService。
+
+### 12.4 真实 PG 测试
+
+复用 `lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 并查残留，
+不触碰 `lobechat_test_hl`，`-p 1`）：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestContactStoreCRUDListScopeAndCascade` | user/agent 联系人全字段/默认值/trim/phones JSON 往返/metadata、重复 user/agent 冲突、self/缺失目标/非法类型/超长 remark、更新 tri-state 清空与 updated_at、跨用户/跨 workspace 读写删除隔离、列表分页/type/query 过滤、删除目标用户级联 |
+| `TestContactRequestStoreStateMachineScopeAndAcceptance` | 发送 trim/source/默认 pending、校验 self/缺失用户/超长 message、pending 幂等、反向 pending 自动接受并创建双向联系人、已有联系人冲突、接受/拒绝/取消状态机与非法迁移/非当事人、列表 direction/status/分页过滤、workspace request 与 personal 隔离、接受后 workspace 联系人隔离、user/workspace 删除级联 |
+| `TestContactTagStoreCRUDUniqueAssignmentsAndCascade` | tag 创建/trim/color/sort/紧唯一名称用户隔离、非法输入、列表排序分页、更新重名冲突/清 color/排序、跨用户 tag 读写删除、assignment 唯一/归属/跨 scope/跨用户、按联系人查标签、按标签查联系人及 workspace 隔离、QueryContacts tag 过滤、解除幂等、tag/contact 删除级联 assignments |
+| `TestEmojiPackStoreListGetMetadataAccessAndCascade` | pack 可访问条件（own user/public/当前 workspace）、removed 隐藏、Add 冲突/越权/缺失、列表排序/scope/kind/分页过滤、Get 元数据与 emoji 排序/排除 removed/字段映射/in_user_packs/sort_order、跨用户与跨 workspace 私有 pack 拒绝、picker 更新排序与归属、Remove 幂等、include_removed、pack/workspace/user 删除级联 `custom_emojis`/`user_emoji_packs` |
+
+门禁：
+
+```bash
+go test -p 1 -count=1 ./internal/domain/conversation/...
+go vet ./internal/domain/conversation/...
+golangci-lint run ./internal/domain/conversation/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

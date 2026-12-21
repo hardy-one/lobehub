@@ -160,6 +160,8 @@ func mapStoreError(operation string, err error) error {
 		return rateLimited("inbound webhook workspace subscription limit reached")
 	case errors.Is(err, store.ErrWebhookChannelUnavailable):
 		return badRequest("channel delivery target is unavailable")
+	case errors.Is(err, store.ErrWebhookConfigConflict):
+		return conflict("Webhook configuration changed. Reload the webhook and retry your edit.")
 	case errors.Is(err, store.ErrConnectorConflict):
 		return conflict("connector already exists")
 	case errors.Is(err, store.ErrConnectorLinkNotFound):

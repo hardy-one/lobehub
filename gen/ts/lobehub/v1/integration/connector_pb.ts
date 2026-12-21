@@ -1116,3 +1116,586 @@ export class DeleteConnectorResponse extends Message<DeleteConnectorResponse> {
   }
 }
 
+/**
+ * @generated from message lobehub.v1.integration.BindConnectorAgentRequest
+ */
+export class BindConnectorAgentRequest extends Message<BindConnectorAgentRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId = "";
+
+  constructor(data?: PartialMessage<BindConnectorAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.BindConnectorAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BindConnectorAgentRequest {
+    return new BindConnectorAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BindConnectorAgentRequest {
+    return new BindConnectorAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BindConnectorAgentRequest {
+    return new BindConnectorAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BindConnectorAgentRequest | PlainMessage<BindConnectorAgentRequest> | undefined, b: BindConnectorAgentRequest | PlainMessage<BindConnectorAgentRequest> | undefined): boolean {
+    return proto3.util.equals(BindConnectorAgentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.BindConnectorAgentResponse
+ */
+export class BindConnectorAgentResponse extends Message<BindConnectorAgentResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 1;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<BindConnectorAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.BindConnectorAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BindConnectorAgentResponse {
+    return new BindConnectorAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BindConnectorAgentResponse {
+    return new BindConnectorAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BindConnectorAgentResponse {
+    return new BindConnectorAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BindConnectorAgentResponse | PlainMessage<BindConnectorAgentResponse> | undefined, b: BindConnectorAgentResponse | PlainMessage<BindConnectorAgentResponse> | undefined): boolean {
+    return proto3.util.equals(BindConnectorAgentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UnbindConnectorAgentRequest
+ */
+export class UnbindConnectorAgentRequest extends Message<UnbindConnectorAgentRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  constructor(data?: PartialMessage<UnbindConnectorAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UnbindConnectorAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnbindConnectorAgentRequest {
+    return new UnbindConnectorAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnbindConnectorAgentRequest {
+    return new UnbindConnectorAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnbindConnectorAgentRequest {
+    return new UnbindConnectorAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnbindConnectorAgentRequest | PlainMessage<UnbindConnectorAgentRequest> | undefined, b: UnbindConnectorAgentRequest | PlainMessage<UnbindConnectorAgentRequest> | undefined): boolean {
+    return proto3.util.equals(UnbindConnectorAgentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UnbindConnectorAgentResponse
+ */
+export class UnbindConnectorAgentResponse extends Message<UnbindConnectorAgentResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 1;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<UnbindConnectorAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UnbindConnectorAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnbindConnectorAgentResponse {
+    return new UnbindConnectorAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnbindConnectorAgentResponse {
+    return new UnbindConnectorAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnbindConnectorAgentResponse {
+    return new UnbindConnectorAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnbindConnectorAgentResponse | PlainMessage<UnbindConnectorAgentResponse> | undefined, b: UnbindConnectorAgentResponse | PlainMessage<UnbindConnectorAgentResponse> | undefined): boolean {
+    return proto3.util.equals(UnbindConnectorAgentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CopyConnectorToAgentRequest
+ */
+export class CopyConnectorToAgentRequest extends Message<CopyConnectorToAgentRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId = "";
+
+  constructor(data?: PartialMessage<CopyConnectorToAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CopyConnectorToAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CopyConnectorToAgentRequest {
+    return new CopyConnectorToAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CopyConnectorToAgentRequest {
+    return new CopyConnectorToAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CopyConnectorToAgentRequest {
+    return new CopyConnectorToAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CopyConnectorToAgentRequest | PlainMessage<CopyConnectorToAgentRequest> | undefined, b: CopyConnectorToAgentRequest | PlainMessage<CopyConnectorToAgentRequest> | undefined): boolean {
+    return proto3.util.equals(CopyConnectorToAgentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CopyConnectorToAgentResponse
+ */
+export class CopyConnectorToAgentResponse extends Message<CopyConnectorToAgentResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 1;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<CopyConnectorToAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CopyConnectorToAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CopyConnectorToAgentResponse {
+    return new CopyConnectorToAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CopyConnectorToAgentResponse {
+    return new CopyConnectorToAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CopyConnectorToAgentResponse {
+    return new CopyConnectorToAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CopyConnectorToAgentResponse | PlainMessage<CopyConnectorToAgentResponse> | undefined, b: CopyConnectorToAgentResponse | PlainMessage<CopyConnectorToAgentResponse> | undefined): boolean {
+    return proto3.util.equals(CopyConnectorToAgentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MountConnectorToAgentRequest
+ */
+export class MountConnectorToAgentRequest extends Message<MountConnectorToAgentRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId = "";
+
+  constructor(data?: PartialMessage<MountConnectorToAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MountConnectorToAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MountConnectorToAgentRequest {
+    return new MountConnectorToAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MountConnectorToAgentRequest {
+    return new MountConnectorToAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MountConnectorToAgentRequest {
+    return new MountConnectorToAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MountConnectorToAgentRequest | PlainMessage<MountConnectorToAgentRequest> | undefined, b: MountConnectorToAgentRequest | PlainMessage<MountConnectorToAgentRequest> | undefined): boolean {
+    return proto3.util.equals(MountConnectorToAgentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MountConnectorToAgentResponse
+ */
+export class MountConnectorToAgentResponse extends Message<MountConnectorToAgentResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 1;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<MountConnectorToAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MountConnectorToAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MountConnectorToAgentResponse {
+    return new MountConnectorToAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MountConnectorToAgentResponse {
+    return new MountConnectorToAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MountConnectorToAgentResponse {
+    return new MountConnectorToAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MountConnectorToAgentResponse | PlainMessage<MountConnectorToAgentResponse> | undefined, b: MountConnectorToAgentResponse | PlainMessage<MountConnectorToAgentResponse> | undefined): boolean {
+    return proto3.util.equals(MountConnectorToAgentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UnmountConnectorFromAgentRequest
+ */
+export class UnmountConnectorFromAgentRequest extends Message<UnmountConnectorFromAgentRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  constructor(data?: PartialMessage<UnmountConnectorFromAgentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UnmountConnectorFromAgentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnmountConnectorFromAgentRequest {
+    return new UnmountConnectorFromAgentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnmountConnectorFromAgentRequest {
+    return new UnmountConnectorFromAgentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnmountConnectorFromAgentRequest {
+    return new UnmountConnectorFromAgentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnmountConnectorFromAgentRequest | PlainMessage<UnmountConnectorFromAgentRequest> | undefined, b: UnmountConnectorFromAgentRequest | PlainMessage<UnmountConnectorFromAgentRequest> | undefined): boolean {
+    return proto3.util.equals(UnmountConnectorFromAgentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UnmountConnectorFromAgentResponse
+ */
+export class UnmountConnectorFromAgentResponse extends Message<UnmountConnectorFromAgentResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.Connector connector = 1;
+   */
+  connector?: Connector;
+
+  constructor(data?: PartialMessage<UnmountConnectorFromAgentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UnmountConnectorFromAgentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector", kind: "message", T: Connector },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnmountConnectorFromAgentResponse {
+    return new UnmountConnectorFromAgentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnmountConnectorFromAgentResponse {
+    return new UnmountConnectorFromAgentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnmountConnectorFromAgentResponse {
+    return new UnmountConnectorFromAgentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnmountConnectorFromAgentResponse | PlainMessage<UnmountConnectorFromAgentResponse> | undefined, b: UnmountConnectorFromAgentResponse | PlainMessage<UnmountConnectorFromAgentResponse> | undefined): boolean {
+    return proto3.util.equals(UnmountConnectorFromAgentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ConnectorManagePolicy
+ */
+export class ConnectorManagePolicy extends Message<ConnectorManagePolicy> {
+  /**
+   * all_members or admins_only.
+   *
+   * @generated from field: string member_manage = 1;
+   */
+  memberManage = "";
+
+  /**
+   * @generated from field: bool can_edit_policy = 2;
+   */
+  canEditPolicy = false;
+
+  /**
+   * @generated from field: bool can_manage = 3;
+   */
+  canManage = false;
+
+  constructor(data?: PartialMessage<ConnectorManagePolicy>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorManagePolicy";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "member_manage", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "can_edit_policy", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "can_manage", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorManagePolicy {
+    return new ConnectorManagePolicy().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorManagePolicy {
+    return new ConnectorManagePolicy().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorManagePolicy {
+    return new ConnectorManagePolicy().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorManagePolicy | PlainMessage<ConnectorManagePolicy> | undefined, b: ConnectorManagePolicy | PlainMessage<ConnectorManagePolicy> | undefined): boolean {
+    return proto3.util.equals(ConnectorManagePolicy, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetConnectorManagePolicyRequest
+ */
+export class GetConnectorManagePolicyRequest extends Message<GetConnectorManagePolicyRequest> {
+  constructor(data?: PartialMessage<GetConnectorManagePolicyRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetConnectorManagePolicyRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetConnectorManagePolicyRequest {
+    return new GetConnectorManagePolicyRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetConnectorManagePolicyRequest {
+    return new GetConnectorManagePolicyRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetConnectorManagePolicyRequest {
+    return new GetConnectorManagePolicyRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetConnectorManagePolicyRequest | PlainMessage<GetConnectorManagePolicyRequest> | undefined, b: GetConnectorManagePolicyRequest | PlainMessage<GetConnectorManagePolicyRequest> | undefined): boolean {
+    return proto3.util.equals(GetConnectorManagePolicyRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetConnectorManagePolicyResponse
+ */
+export class GetConnectorManagePolicyResponse extends Message<GetConnectorManagePolicyResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorManagePolicy policy = 1;
+   */
+  policy?: ConnectorManagePolicy;
+
+  constructor(data?: PartialMessage<GetConnectorManagePolicyResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetConnectorManagePolicyResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "policy", kind: "message", T: ConnectorManagePolicy },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetConnectorManagePolicyResponse {
+    return new GetConnectorManagePolicyResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetConnectorManagePolicyResponse {
+    return new GetConnectorManagePolicyResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetConnectorManagePolicyResponse {
+    return new GetConnectorManagePolicyResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetConnectorManagePolicyResponse | PlainMessage<GetConnectorManagePolicyResponse> | undefined, b: GetConnectorManagePolicyResponse | PlainMessage<GetConnectorManagePolicyResponse> | undefined): boolean {
+    return proto3.util.equals(GetConnectorManagePolicyResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpdateConnectorManagePolicyRequest
+ */
+export class UpdateConnectorManagePolicyRequest extends Message<UpdateConnectorManagePolicyRequest> {
+  /**
+   * all_members or admins_only.
+   *
+   * @generated from field: string member_manage = 1;
+   */
+  memberManage = "";
+
+  constructor(data?: PartialMessage<UpdateConnectorManagePolicyRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpdateConnectorManagePolicyRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "member_manage", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateConnectorManagePolicyRequest {
+    return new UpdateConnectorManagePolicyRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateConnectorManagePolicyRequest {
+    return new UpdateConnectorManagePolicyRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateConnectorManagePolicyRequest {
+    return new UpdateConnectorManagePolicyRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateConnectorManagePolicyRequest | PlainMessage<UpdateConnectorManagePolicyRequest> | undefined, b: UpdateConnectorManagePolicyRequest | PlainMessage<UpdateConnectorManagePolicyRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateConnectorManagePolicyRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpdateConnectorManagePolicyResponse
+ */
+export class UpdateConnectorManagePolicyResponse extends Message<UpdateConnectorManagePolicyResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorManagePolicy policy = 1;
+   */
+  policy?: ConnectorManagePolicy;
+
+  constructor(data?: PartialMessage<UpdateConnectorManagePolicyResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpdateConnectorManagePolicyResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "policy", kind: "message", T: ConnectorManagePolicy },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateConnectorManagePolicyResponse {
+    return new UpdateConnectorManagePolicyResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateConnectorManagePolicyResponse {
+    return new UpdateConnectorManagePolicyResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateConnectorManagePolicyResponse {
+    return new UpdateConnectorManagePolicyResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateConnectorManagePolicyResponse | PlainMessage<UpdateConnectorManagePolicyResponse> | undefined, b: UpdateConnectorManagePolicyResponse | PlainMessage<UpdateConnectorManagePolicyResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateConnectorManagePolicyResponse, a, b);
+  }
+}
+

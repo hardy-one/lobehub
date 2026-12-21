@@ -51,6 +51,27 @@ const (
 	// ConnectorServiceDeleteConnectorProcedure is the fully-qualified name of the ConnectorService's
 	// DeleteConnector RPC.
 	ConnectorServiceDeleteConnectorProcedure = "/lobehub.v1.integration.ConnectorService/DeleteConnector"
+	// ConnectorServiceBindConnectorAgentProcedure is the fully-qualified name of the ConnectorService's
+	// BindConnectorAgent RPC.
+	ConnectorServiceBindConnectorAgentProcedure = "/lobehub.v1.integration.ConnectorService/BindConnectorAgent"
+	// ConnectorServiceUnbindConnectorAgentProcedure is the fully-qualified name of the
+	// ConnectorService's UnbindConnectorAgent RPC.
+	ConnectorServiceUnbindConnectorAgentProcedure = "/lobehub.v1.integration.ConnectorService/UnbindConnectorAgent"
+	// ConnectorServiceCopyConnectorToAgentProcedure is the fully-qualified name of the
+	// ConnectorService's CopyConnectorToAgent RPC.
+	ConnectorServiceCopyConnectorToAgentProcedure = "/lobehub.v1.integration.ConnectorService/CopyConnectorToAgent"
+	// ConnectorServiceMountConnectorToAgentProcedure is the fully-qualified name of the
+	// ConnectorService's MountConnectorToAgent RPC.
+	ConnectorServiceMountConnectorToAgentProcedure = "/lobehub.v1.integration.ConnectorService/MountConnectorToAgent"
+	// ConnectorServiceUnmountConnectorFromAgentProcedure is the fully-qualified name of the
+	// ConnectorService's UnmountConnectorFromAgent RPC.
+	ConnectorServiceUnmountConnectorFromAgentProcedure = "/lobehub.v1.integration.ConnectorService/UnmountConnectorFromAgent"
+	// ConnectorServiceGetConnectorManagePolicyProcedure is the fully-qualified name of the
+	// ConnectorService's GetConnectorManagePolicy RPC.
+	ConnectorServiceGetConnectorManagePolicyProcedure = "/lobehub.v1.integration.ConnectorService/GetConnectorManagePolicy"
+	// ConnectorServiceUpdateConnectorManagePolicyProcedure is the fully-qualified name of the
+	// ConnectorService's UpdateConnectorManagePolicy RPC.
+	ConnectorServiceUpdateConnectorManagePolicyProcedure = "/lobehub.v1.integration.ConnectorService/UpdateConnectorManagePolicy"
 )
 
 // ConnectorServiceClient is a client for the lobehub.v1.integration.ConnectorService service.
@@ -73,6 +94,20 @@ type ConnectorServiceClient interface {
 	UpdateConnectorStatus(context.Context, *connect.Request[integration.UpdateConnectorStatusRequest]) (*connect.Response[integration.UpdateConnectorStatusResponse], error)
 	// Hard-deletes one visible base connector (baseline connector.delete).
 	DeleteConnector(context.Context, *connect.Request[integration.DeleteConnectorRequest]) (*connect.Response[integration.DeleteConnectorResponse], error)
+	// Binds an existing connector to an agent (baseline bindAgent).
+	BindConnectorAgent(context.Context, *connect.Request[integration.BindConnectorAgentRequest]) (*connect.Response[integration.BindConnectorAgentResponse], error)
+	// Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+	UnbindConnectorAgent(context.Context, *connect.Request[integration.UnbindConnectorAgentRequest]) (*connect.Response[integration.UnbindConnectorAgentResponse], error)
+	// Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+	CopyConnectorToAgent(context.Context, *connect.Request[integration.CopyConnectorToAgentRequest]) (*connect.Response[integration.CopyConnectorToAgentResponse], error)
+	// Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+	MountConnectorToAgent(context.Context, *connect.Request[integration.MountConnectorToAgentRequest]) (*connect.Response[integration.MountConnectorToAgentResponse], error)
+	// Clears a connector's agent mount lock (baseline unmountFromAgent).
+	UnmountConnectorFromAgent(context.Context, *connect.Request[integration.UnmountConnectorFromAgentRequest]) (*connect.Response[integration.UnmountConnectorFromAgentResponse], error)
+	// Returns the caller's standing under the workspace connector member-manage policy.
+	GetConnectorManagePolicy(context.Context, *connect.Request[integration.GetConnectorManagePolicyRequest]) (*connect.Response[integration.GetConnectorManagePolicyResponse], error)
+	// Updates the workspace connector member-manage policy (owners/admins only).
+	UpdateConnectorManagePolicy(context.Context, *connect.Request[integration.UpdateConnectorManagePolicyRequest]) (*connect.Response[integration.UpdateConnectorManagePolicyResponse], error)
 }
 
 // NewConnectorServiceClient constructs a client for the lobehub.v1.integration.ConnectorService
@@ -122,17 +157,66 @@ func NewConnectorServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(connectorServiceMethods.ByName("DeleteConnector")),
 			connect.WithClientOptions(opts...),
 		),
+		bindConnectorAgent: connect.NewClient[integration.BindConnectorAgentRequest, integration.BindConnectorAgentResponse](
+			httpClient,
+			baseURL+ConnectorServiceBindConnectorAgentProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("BindConnectorAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		unbindConnectorAgent: connect.NewClient[integration.UnbindConnectorAgentRequest, integration.UnbindConnectorAgentResponse](
+			httpClient,
+			baseURL+ConnectorServiceUnbindConnectorAgentProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("UnbindConnectorAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		copyConnectorToAgent: connect.NewClient[integration.CopyConnectorToAgentRequest, integration.CopyConnectorToAgentResponse](
+			httpClient,
+			baseURL+ConnectorServiceCopyConnectorToAgentProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("CopyConnectorToAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		mountConnectorToAgent: connect.NewClient[integration.MountConnectorToAgentRequest, integration.MountConnectorToAgentResponse](
+			httpClient,
+			baseURL+ConnectorServiceMountConnectorToAgentProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("MountConnectorToAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		unmountConnectorFromAgent: connect.NewClient[integration.UnmountConnectorFromAgentRequest, integration.UnmountConnectorFromAgentResponse](
+			httpClient,
+			baseURL+ConnectorServiceUnmountConnectorFromAgentProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("UnmountConnectorFromAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		getConnectorManagePolicy: connect.NewClient[integration.GetConnectorManagePolicyRequest, integration.GetConnectorManagePolicyResponse](
+			httpClient,
+			baseURL+ConnectorServiceGetConnectorManagePolicyProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("GetConnectorManagePolicy")),
+			connect.WithClientOptions(opts...),
+		),
+		updateConnectorManagePolicy: connect.NewClient[integration.UpdateConnectorManagePolicyRequest, integration.UpdateConnectorManagePolicyResponse](
+			httpClient,
+			baseURL+ConnectorServiceUpdateConnectorManagePolicyProcedure,
+			connect.WithSchema(connectorServiceMethods.ByName("UpdateConnectorManagePolicy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // connectorServiceClient implements ConnectorServiceClient.
 type connectorServiceClient struct {
-	createConnector       *connect.Client[integration.CreateConnectorRequest, integration.CreateConnectorResponse]
-	getConnector          *connect.Client[integration.GetConnectorRequest, integration.GetConnectorResponse]
-	listConnectors        *connect.Client[integration.ListConnectorsRequest, integration.ListConnectorsResponse]
-	updateConnector       *connect.Client[integration.UpdateConnectorRequest, integration.UpdateConnectorResponse]
-	updateConnectorStatus *connect.Client[integration.UpdateConnectorStatusRequest, integration.UpdateConnectorStatusResponse]
-	deleteConnector       *connect.Client[integration.DeleteConnectorRequest, integration.DeleteConnectorResponse]
+	createConnector             *connect.Client[integration.CreateConnectorRequest, integration.CreateConnectorResponse]
+	getConnector                *connect.Client[integration.GetConnectorRequest, integration.GetConnectorResponse]
+	listConnectors              *connect.Client[integration.ListConnectorsRequest, integration.ListConnectorsResponse]
+	updateConnector             *connect.Client[integration.UpdateConnectorRequest, integration.UpdateConnectorResponse]
+	updateConnectorStatus       *connect.Client[integration.UpdateConnectorStatusRequest, integration.UpdateConnectorStatusResponse]
+	deleteConnector             *connect.Client[integration.DeleteConnectorRequest, integration.DeleteConnectorResponse]
+	bindConnectorAgent          *connect.Client[integration.BindConnectorAgentRequest, integration.BindConnectorAgentResponse]
+	unbindConnectorAgent        *connect.Client[integration.UnbindConnectorAgentRequest, integration.UnbindConnectorAgentResponse]
+	copyConnectorToAgent        *connect.Client[integration.CopyConnectorToAgentRequest, integration.CopyConnectorToAgentResponse]
+	mountConnectorToAgent       *connect.Client[integration.MountConnectorToAgentRequest, integration.MountConnectorToAgentResponse]
+	unmountConnectorFromAgent   *connect.Client[integration.UnmountConnectorFromAgentRequest, integration.UnmountConnectorFromAgentResponse]
+	getConnectorManagePolicy    *connect.Client[integration.GetConnectorManagePolicyRequest, integration.GetConnectorManagePolicyResponse]
+	updateConnectorManagePolicy *connect.Client[integration.UpdateConnectorManagePolicyRequest, integration.UpdateConnectorManagePolicyResponse]
 }
 
 // CreateConnector calls lobehub.v1.integration.ConnectorService.CreateConnector.
@@ -165,6 +249,43 @@ func (c *connectorServiceClient) DeleteConnector(ctx context.Context, req *conne
 	return c.deleteConnector.CallUnary(ctx, req)
 }
 
+// BindConnectorAgent calls lobehub.v1.integration.ConnectorService.BindConnectorAgent.
+func (c *connectorServiceClient) BindConnectorAgent(ctx context.Context, req *connect.Request[integration.BindConnectorAgentRequest]) (*connect.Response[integration.BindConnectorAgentResponse], error) {
+	return c.bindConnectorAgent.CallUnary(ctx, req)
+}
+
+// UnbindConnectorAgent calls lobehub.v1.integration.ConnectorService.UnbindConnectorAgent.
+func (c *connectorServiceClient) UnbindConnectorAgent(ctx context.Context, req *connect.Request[integration.UnbindConnectorAgentRequest]) (*connect.Response[integration.UnbindConnectorAgentResponse], error) {
+	return c.unbindConnectorAgent.CallUnary(ctx, req)
+}
+
+// CopyConnectorToAgent calls lobehub.v1.integration.ConnectorService.CopyConnectorToAgent.
+func (c *connectorServiceClient) CopyConnectorToAgent(ctx context.Context, req *connect.Request[integration.CopyConnectorToAgentRequest]) (*connect.Response[integration.CopyConnectorToAgentResponse], error) {
+	return c.copyConnectorToAgent.CallUnary(ctx, req)
+}
+
+// MountConnectorToAgent calls lobehub.v1.integration.ConnectorService.MountConnectorToAgent.
+func (c *connectorServiceClient) MountConnectorToAgent(ctx context.Context, req *connect.Request[integration.MountConnectorToAgentRequest]) (*connect.Response[integration.MountConnectorToAgentResponse], error) {
+	return c.mountConnectorToAgent.CallUnary(ctx, req)
+}
+
+// UnmountConnectorFromAgent calls
+// lobehub.v1.integration.ConnectorService.UnmountConnectorFromAgent.
+func (c *connectorServiceClient) UnmountConnectorFromAgent(ctx context.Context, req *connect.Request[integration.UnmountConnectorFromAgentRequest]) (*connect.Response[integration.UnmountConnectorFromAgentResponse], error) {
+	return c.unmountConnectorFromAgent.CallUnary(ctx, req)
+}
+
+// GetConnectorManagePolicy calls lobehub.v1.integration.ConnectorService.GetConnectorManagePolicy.
+func (c *connectorServiceClient) GetConnectorManagePolicy(ctx context.Context, req *connect.Request[integration.GetConnectorManagePolicyRequest]) (*connect.Response[integration.GetConnectorManagePolicyResponse], error) {
+	return c.getConnectorManagePolicy.CallUnary(ctx, req)
+}
+
+// UpdateConnectorManagePolicy calls
+// lobehub.v1.integration.ConnectorService.UpdateConnectorManagePolicy.
+func (c *connectorServiceClient) UpdateConnectorManagePolicy(ctx context.Context, req *connect.Request[integration.UpdateConnectorManagePolicyRequest]) (*connect.Response[integration.UpdateConnectorManagePolicyResponse], error) {
+	return c.updateConnectorManagePolicy.CallUnary(ctx, req)
+}
+
 // ConnectorServiceHandler is an implementation of the lobehub.v1.integration.ConnectorService
 // service.
 type ConnectorServiceHandler interface {
@@ -186,6 +307,20 @@ type ConnectorServiceHandler interface {
 	UpdateConnectorStatus(context.Context, *connect.Request[integration.UpdateConnectorStatusRequest]) (*connect.Response[integration.UpdateConnectorStatusResponse], error)
 	// Hard-deletes one visible base connector (baseline connector.delete).
 	DeleteConnector(context.Context, *connect.Request[integration.DeleteConnectorRequest]) (*connect.Response[integration.DeleteConnectorResponse], error)
+	// Binds an existing connector to an agent (baseline bindAgent).
+	BindConnectorAgent(context.Context, *connect.Request[integration.BindConnectorAgentRequest]) (*connect.Response[integration.BindConnectorAgentResponse], error)
+	// Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+	UnbindConnectorAgent(context.Context, *connect.Request[integration.UnbindConnectorAgentRequest]) (*connect.Response[integration.UnbindConnectorAgentResponse], error)
+	// Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+	CopyConnectorToAgent(context.Context, *connect.Request[integration.CopyConnectorToAgentRequest]) (*connect.Response[integration.CopyConnectorToAgentResponse], error)
+	// Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+	MountConnectorToAgent(context.Context, *connect.Request[integration.MountConnectorToAgentRequest]) (*connect.Response[integration.MountConnectorToAgentResponse], error)
+	// Clears a connector's agent mount lock (baseline unmountFromAgent).
+	UnmountConnectorFromAgent(context.Context, *connect.Request[integration.UnmountConnectorFromAgentRequest]) (*connect.Response[integration.UnmountConnectorFromAgentResponse], error)
+	// Returns the caller's standing under the workspace connector member-manage policy.
+	GetConnectorManagePolicy(context.Context, *connect.Request[integration.GetConnectorManagePolicyRequest]) (*connect.Response[integration.GetConnectorManagePolicyResponse], error)
+	// Updates the workspace connector member-manage policy (owners/admins only).
+	UpdateConnectorManagePolicy(context.Context, *connect.Request[integration.UpdateConnectorManagePolicyRequest]) (*connect.Response[integration.UpdateConnectorManagePolicyResponse], error)
 }
 
 // NewConnectorServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -231,6 +366,48 @@ func NewConnectorServiceHandler(svc ConnectorServiceHandler, opts ...connect.Han
 		connect.WithSchema(connectorServiceMethods.ByName("DeleteConnector")),
 		connect.WithHandlerOptions(opts...),
 	)
+	connectorServiceBindConnectorAgentHandler := connect.NewUnaryHandler(
+		ConnectorServiceBindConnectorAgentProcedure,
+		svc.BindConnectorAgent,
+		connect.WithSchema(connectorServiceMethods.ByName("BindConnectorAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceUnbindConnectorAgentHandler := connect.NewUnaryHandler(
+		ConnectorServiceUnbindConnectorAgentProcedure,
+		svc.UnbindConnectorAgent,
+		connect.WithSchema(connectorServiceMethods.ByName("UnbindConnectorAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceCopyConnectorToAgentHandler := connect.NewUnaryHandler(
+		ConnectorServiceCopyConnectorToAgentProcedure,
+		svc.CopyConnectorToAgent,
+		connect.WithSchema(connectorServiceMethods.ByName("CopyConnectorToAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceMountConnectorToAgentHandler := connect.NewUnaryHandler(
+		ConnectorServiceMountConnectorToAgentProcedure,
+		svc.MountConnectorToAgent,
+		connect.WithSchema(connectorServiceMethods.ByName("MountConnectorToAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceUnmountConnectorFromAgentHandler := connect.NewUnaryHandler(
+		ConnectorServiceUnmountConnectorFromAgentProcedure,
+		svc.UnmountConnectorFromAgent,
+		connect.WithSchema(connectorServiceMethods.ByName("UnmountConnectorFromAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceGetConnectorManagePolicyHandler := connect.NewUnaryHandler(
+		ConnectorServiceGetConnectorManagePolicyProcedure,
+		svc.GetConnectorManagePolicy,
+		connect.WithSchema(connectorServiceMethods.ByName("GetConnectorManagePolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorServiceUpdateConnectorManagePolicyHandler := connect.NewUnaryHandler(
+		ConnectorServiceUpdateConnectorManagePolicyProcedure,
+		svc.UpdateConnectorManagePolicy,
+		connect.WithSchema(connectorServiceMethods.ByName("UpdateConnectorManagePolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.ConnectorService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConnectorServiceCreateConnectorProcedure:
@@ -245,6 +422,20 @@ func NewConnectorServiceHandler(svc ConnectorServiceHandler, opts ...connect.Han
 			connectorServiceUpdateConnectorStatusHandler.ServeHTTP(w, r)
 		case ConnectorServiceDeleteConnectorProcedure:
 			connectorServiceDeleteConnectorHandler.ServeHTTP(w, r)
+		case ConnectorServiceBindConnectorAgentProcedure:
+			connectorServiceBindConnectorAgentHandler.ServeHTTP(w, r)
+		case ConnectorServiceUnbindConnectorAgentProcedure:
+			connectorServiceUnbindConnectorAgentHandler.ServeHTTP(w, r)
+		case ConnectorServiceCopyConnectorToAgentProcedure:
+			connectorServiceCopyConnectorToAgentHandler.ServeHTTP(w, r)
+		case ConnectorServiceMountConnectorToAgentProcedure:
+			connectorServiceMountConnectorToAgentHandler.ServeHTTP(w, r)
+		case ConnectorServiceUnmountConnectorFromAgentProcedure:
+			connectorServiceUnmountConnectorFromAgentHandler.ServeHTTP(w, r)
+		case ConnectorServiceGetConnectorManagePolicyProcedure:
+			connectorServiceGetConnectorManagePolicyHandler.ServeHTTP(w, r)
+		case ConnectorServiceUpdateConnectorManagePolicyProcedure:
+			connectorServiceUpdateConnectorManagePolicyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -276,4 +467,32 @@ func (UnimplementedConnectorServiceHandler) UpdateConnectorStatus(context.Contex
 
 func (UnimplementedConnectorServiceHandler) DeleteConnector(context.Context, *connect.Request[integration.DeleteConnectorRequest]) (*connect.Response[integration.DeleteConnectorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.DeleteConnector is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) BindConnectorAgent(context.Context, *connect.Request[integration.BindConnectorAgentRequest]) (*connect.Response[integration.BindConnectorAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.BindConnectorAgent is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) UnbindConnectorAgent(context.Context, *connect.Request[integration.UnbindConnectorAgentRequest]) (*connect.Response[integration.UnbindConnectorAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.UnbindConnectorAgent is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) CopyConnectorToAgent(context.Context, *connect.Request[integration.CopyConnectorToAgentRequest]) (*connect.Response[integration.CopyConnectorToAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.CopyConnectorToAgent is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) MountConnectorToAgent(context.Context, *connect.Request[integration.MountConnectorToAgentRequest]) (*connect.Response[integration.MountConnectorToAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.MountConnectorToAgent is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) UnmountConnectorFromAgent(context.Context, *connect.Request[integration.UnmountConnectorFromAgentRequest]) (*connect.Response[integration.UnmountConnectorFromAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.UnmountConnectorFromAgent is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) GetConnectorManagePolicy(context.Context, *connect.Request[integration.GetConnectorManagePolicyRequest]) (*connect.Response[integration.GetConnectorManagePolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.GetConnectorManagePolicy is not implemented"))
+}
+
+func (UnimplementedConnectorServiceHandler) UpdateConnectorManagePolicy(context.Context, *connect.Request[integration.UpdateConnectorManagePolicyRequest]) (*connect.Response[integration.UpdateConnectorManagePolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorService.UpdateConnectorManagePolicy is not implemented"))
 }

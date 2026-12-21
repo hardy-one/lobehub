@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/tools"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 )
@@ -64,7 +63,6 @@ type LobeRuntimePorts struct {
 
 type lobeAgentAdapter struct {
 	plans   *knowledgewiring.PlanDocumentAdapter
-	topics  *conversationwiring.TopicDocumentAdapter
 	runtime LobeRuntimePorts
 	now     func() time.Time
 }
@@ -81,7 +79,6 @@ func newLobeAgentAdapter(
 	}
 	return &lobeAgentAdapter{
 		plans:   knowledgewiring.NewPlanDocumentAdapter(db),
-		topics:  conversationwiring.NewTopicDocumentAdapter(db),
 		runtime: runtime,
 		now:     now,
 	}
@@ -127,9 +124,6 @@ func (a *lobeAgentAdapter) CreatePlan(
 	}
 	rec, err := a.plans.CreatePlan(ctx, scope, topicID, input.Goal, input.Description, input.Context)
 	if err != nil {
-		return nil, err
-	}
-	if err := a.topics.Associate(ctx, scope, rec.ID, topicID); err != nil {
 		return nil, err
 	}
 	return planMap(rec), nil

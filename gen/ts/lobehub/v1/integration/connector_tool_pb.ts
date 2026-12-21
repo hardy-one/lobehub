@@ -1335,3 +1335,565 @@ export class CallConnectorToolResponse extends Message<CallConnectorToolResponse
   }
 }
 
+/**
+ * ConnectorToolElicitation is the public pending projection of one remote MCP
+ * elicitation. It never contains requestState, tool arguments or answers.
+ *
+ * @generated from message lobehub.v1.integration.ConnectorToolElicitation
+ */
+export class ConnectorToolElicitation extends Message<ConnectorToolElicitation> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind = "";
+
+  /**
+   * @generated from field: int32 round = 3;
+   */
+  round = 0;
+
+  /**
+   * @generated from field: string status = 4;
+   */
+  status = "";
+
+  /**
+   * @generated from field: bool continuation_only = 5;
+   */
+  continuationOnly = false;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp deadline = 6;
+   */
+  deadline?: Timestamp;
+
+  /**
+   * requests maps request keys to their normalized public request objects
+   * (mode, message, url, elicitationId and requestedSchema when applicable).
+   *
+   * @generated from field: google.protobuf.Struct requests = 7;
+   */
+  requests?: Struct;
+
+  constructor(data?: PartialMessage<ConnectorToolElicitation>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorToolElicitation";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "round", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 4, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "continuation_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "deadline", kind: "message", T: Timestamp },
+    { no: 7, name: "requests", kind: "message", T: Struct },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorToolElicitation {
+    return new ConnectorToolElicitation().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorToolElicitation {
+    return new ConnectorToolElicitation().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorToolElicitation {
+    return new ConnectorToolElicitation().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorToolElicitation | PlainMessage<ConnectorToolElicitation> | undefined, b: ConnectorToolElicitation | PlainMessage<ConnectorToolElicitation> | undefined): boolean {
+    return proto3.util.equals(ConnectorToolElicitation, a, b);
+  }
+}
+
+/**
+ * ConnectorToolElicitResult is one user decision for a pending request.
+ *
+ * @generated from message lobehub.v1.integration.ConnectorToolElicitResult
+ */
+export class ConnectorToolElicitResult extends Message<ConnectorToolElicitResult> {
+  /**
+   * accept, decline or cancel.
+   *
+   * @generated from field: string action = 1;
+   */
+  action = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct content = 2;
+   */
+  content?: Struct;
+
+  constructor(data?: PartialMessage<ConnectorToolElicitResult>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConnectorToolElicitResult";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "action", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "content", kind: "message", T: Struct },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectorToolElicitResult {
+    return new ConnectorToolElicitResult().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectorToolElicitResult {
+    return new ConnectorToolElicitResult().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectorToolElicitResult {
+    return new ConnectorToolElicitResult().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectorToolElicitResult | PlainMessage<ConnectorToolElicitResult> | undefined, b: ConnectorToolElicitResult | PlainMessage<ConnectorToolElicitResult> | undefined): boolean {
+    return proto3.util.equals(ConnectorToolElicitResult, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.StartConnectorToolCallRequest
+ */
+export class StartConnectorToolCallRequest extends Message<StartConnectorToolCallRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string tool_name = 2;
+   */
+  toolName = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct arguments = 3;
+   */
+  arguments?: Struct;
+
+  /**
+   * @generated from field: optional string link_id = 4;
+   */
+  linkId?: string;
+
+  /**
+   * @generated from field: optional string agent_id = 5;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string topic_id = 6;
+   */
+  topicId?: string;
+
+  /**
+   * @generated from field: bool unattended = 7;
+   */
+  unattended = false;
+
+  constructor(data?: PartialMessage<StartConnectorToolCallRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.StartConnectorToolCallRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "tool_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "arguments", kind: "message", T: Struct },
+    { no: 4, name: "link_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "unattended", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StartConnectorToolCallRequest {
+    return new StartConnectorToolCallRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StartConnectorToolCallRequest {
+    return new StartConnectorToolCallRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StartConnectorToolCallRequest {
+    return new StartConnectorToolCallRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StartConnectorToolCallRequest | PlainMessage<StartConnectorToolCallRequest> | undefined, b: StartConnectorToolCallRequest | PlainMessage<StartConnectorToolCallRequest> | undefined): boolean {
+    return proto3.util.equals(StartConnectorToolCallRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.StartConnectorToolCallResponse
+ */
+export class StartConnectorToolCallResponse extends Message<StartConnectorToolCallResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorToolCallResult result = 1;
+   */
+  result?: ConnectorToolCallResult;
+
+  /**
+   * Present when input_required suspended the call.
+   *
+   * @generated from field: lobehub.v1.integration.ConnectorToolElicitation elicitation = 2;
+   */
+  elicitation?: ConnectorToolElicitation;
+
+  /**
+   * @generated from field: bool input_required = 3;
+   */
+  inputRequired = false;
+
+  constructor(data?: PartialMessage<StartConnectorToolCallResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.StartConnectorToolCallResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "result", kind: "message", T: ConnectorToolCallResult },
+    { no: 2, name: "elicitation", kind: "message", T: ConnectorToolElicitation },
+    { no: 3, name: "input_required", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StartConnectorToolCallResponse {
+    return new StartConnectorToolCallResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StartConnectorToolCallResponse {
+    return new StartConnectorToolCallResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StartConnectorToolCallResponse {
+    return new StartConnectorToolCallResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StartConnectorToolCallResponse | PlainMessage<StartConnectorToolCallResponse> | undefined, b: StartConnectorToolCallResponse | PlainMessage<StartConnectorToolCallResponse> | undefined): boolean {
+    return proto3.util.equals(StartConnectorToolCallResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetConnectorToolCallRequest
+ */
+export class GetConnectorToolCallRequest extends Message<GetConnectorToolCallRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string elicitation_id = 2;
+   */
+  elicitationId = "";
+
+  constructor(data?: PartialMessage<GetConnectorToolCallRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetConnectorToolCallRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "elicitation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetConnectorToolCallRequest {
+    return new GetConnectorToolCallRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetConnectorToolCallRequest {
+    return new GetConnectorToolCallRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetConnectorToolCallRequest {
+    return new GetConnectorToolCallRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetConnectorToolCallRequest | PlainMessage<GetConnectorToolCallRequest> | undefined, b: GetConnectorToolCallRequest | PlainMessage<GetConnectorToolCallRequest> | undefined): boolean {
+    return proto3.util.equals(GetConnectorToolCallRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetConnectorToolCallResponse
+ */
+export class GetConnectorToolCallResponse extends Message<GetConnectorToolCallResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorToolElicitation elicitation = 1;
+   */
+  elicitation?: ConnectorToolElicitation;
+
+  constructor(data?: PartialMessage<GetConnectorToolCallResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetConnectorToolCallResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "elicitation", kind: "message", T: ConnectorToolElicitation },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetConnectorToolCallResponse {
+    return new GetConnectorToolCallResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetConnectorToolCallResponse {
+    return new GetConnectorToolCallResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetConnectorToolCallResponse {
+    return new GetConnectorToolCallResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetConnectorToolCallResponse | PlainMessage<GetConnectorToolCallResponse> | undefined, b: GetConnectorToolCallResponse | PlainMessage<GetConnectorToolCallResponse> | undefined): boolean {
+    return proto3.util.equals(GetConnectorToolCallResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ResolveConnectorToolCallRequest
+ */
+export class ResolveConnectorToolCallRequest extends Message<ResolveConnectorToolCallRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string elicitation_id = 2;
+   */
+  elicitationId = "";
+
+  /**
+   * @generated from field: string resolution_request_id = 3;
+   */
+  resolutionRequestId = "";
+
+  /**
+   * @generated from field: map<string, lobehub.v1.integration.ConnectorToolElicitResult> responses = 4;
+   */
+  responses: { [key: string]: ConnectorToolElicitResult } = {};
+
+  /**
+   * @generated from field: string tool_name = 5;
+   */
+  toolName = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct arguments = 6;
+   */
+  arguments?: Struct;
+
+  /**
+   * @generated from field: optional string link_id = 7;
+   */
+  linkId?: string;
+
+  /**
+   * @generated from field: optional string agent_id = 8;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string topic_id = 9;
+   */
+  topicId?: string;
+
+  /**
+   * @generated from field: bool unattended = 10;
+   */
+  unattended = false;
+
+  constructor(data?: PartialMessage<ResolveConnectorToolCallRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ResolveConnectorToolCallRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "elicitation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "resolution_request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "responses", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "message", T: ConnectorToolElicitResult} },
+    { no: 5, name: "tool_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "arguments", kind: "message", T: Struct },
+    { no: 7, name: "link_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 10, name: "unattended", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveConnectorToolCallRequest {
+    return new ResolveConnectorToolCallRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveConnectorToolCallRequest {
+    return new ResolveConnectorToolCallRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveConnectorToolCallRequest {
+    return new ResolveConnectorToolCallRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveConnectorToolCallRequest | PlainMessage<ResolveConnectorToolCallRequest> | undefined, b: ResolveConnectorToolCallRequest | PlainMessage<ResolveConnectorToolCallRequest> | undefined): boolean {
+    return proto3.util.equals(ResolveConnectorToolCallRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ResolveConnectorToolCallResponse
+ */
+export class ResolveConnectorToolCallResponse extends Message<ResolveConnectorToolCallResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.ConnectorToolCallResult result = 1;
+   */
+  result?: ConnectorToolCallResult;
+
+  /**
+   * Present when the continuation suspended for a later round.
+   *
+   * @generated from field: lobehub.v1.integration.ConnectorToolElicitation elicitation = 2;
+   */
+  elicitation?: ConnectorToolElicitation;
+
+  /**
+   * @generated from field: bool input_required = 3;
+   */
+  inputRequired = false;
+
+  /**
+   * resolved, declined or canceled.
+   *
+   * @generated from field: string status = 4;
+   */
+  status = "";
+
+  constructor(data?: PartialMessage<ResolveConnectorToolCallResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ResolveConnectorToolCallResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "result", kind: "message", T: ConnectorToolCallResult },
+    { no: 2, name: "elicitation", kind: "message", T: ConnectorToolElicitation },
+    { no: 3, name: "input_required", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveConnectorToolCallResponse {
+    return new ResolveConnectorToolCallResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveConnectorToolCallResponse {
+    return new ResolveConnectorToolCallResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveConnectorToolCallResponse {
+    return new ResolveConnectorToolCallResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveConnectorToolCallResponse | PlainMessage<ResolveConnectorToolCallResponse> | undefined, b: ResolveConnectorToolCallResponse | PlainMessage<ResolveConnectorToolCallResponse> | undefined): boolean {
+    return proto3.util.equals(ResolveConnectorToolCallResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CancelConnectorToolCallRequest
+ */
+export class CancelConnectorToolCallRequest extends Message<CancelConnectorToolCallRequest> {
+  /**
+   * @generated from field: string connector_id = 1;
+   */
+  connectorId = "";
+
+  /**
+   * @generated from field: string elicitation_id = 2;
+   */
+  elicitationId = "";
+
+  constructor(data?: PartialMessage<CancelConnectorToolCallRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CancelConnectorToolCallRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "connector_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "elicitation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CancelConnectorToolCallRequest {
+    return new CancelConnectorToolCallRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CancelConnectorToolCallRequest {
+    return new CancelConnectorToolCallRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CancelConnectorToolCallRequest {
+    return new CancelConnectorToolCallRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CancelConnectorToolCallRequest | PlainMessage<CancelConnectorToolCallRequest> | undefined, b: CancelConnectorToolCallRequest | PlainMessage<CancelConnectorToolCallRequest> | undefined): boolean {
+    return proto3.util.equals(CancelConnectorToolCallRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CancelConnectorToolCallResponse
+ */
+export class CancelConnectorToolCallResponse extends Message<CancelConnectorToolCallResponse> {
+  /**
+   * canceled or an already-terminal status.
+   *
+   * @generated from field: string status = 1;
+   */
+  status = "";
+
+  constructor(data?: PartialMessage<CancelConnectorToolCallResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CancelConnectorToolCallResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CancelConnectorToolCallResponse {
+    return new CancelConnectorToolCallResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CancelConnectorToolCallResponse {
+    return new CancelConnectorToolCallResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CancelConnectorToolCallResponse {
+    return new CancelConnectorToolCallResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CancelConnectorToolCallResponse | PlainMessage<CancelConnectorToolCallResponse> | undefined, b: CancelConnectorToolCallResponse | PlainMessage<CancelConnectorToolCallResponse> | undefined): boolean {
+    return proto3.util.equals(CancelConnectorToolCallResponse, a, b);
+  }
+}
+

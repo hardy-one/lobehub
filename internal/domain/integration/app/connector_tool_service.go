@@ -9,6 +9,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/integration"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/core"
+	"github.com/hardy-one/lobehub-native/internal/domain/integration/mcp"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/store"
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
@@ -21,6 +22,29 @@ func WithConnectorToolClock(now func() time.Time) ConnectorToolServiceOption {
 	return func(s *ConnectorToolService) {
 		if now != nil {
 			s.now = now
+		}
+	}
+}
+
+// WithConnectorToolElicitationService injects the MCP elicitation state machine.
+// It defaults to an in-memory service; production wires a persistent store.
+func WithConnectorToolElicitationService(
+	service *mcp.ElicitationService,
+) ConnectorToolServiceOption {
+	return func(s *ConnectorToolService) {
+		if service != nil {
+			s.elicitation = service
+		}
+	}
+}
+
+// WithConnectorToolElicitationTimeout bounds how long a remote MCP
+// input_required suspension remains pending before expiring. Non-positive
+// values keep the default five minutes.
+func WithConnectorToolElicitationTimeout(timeout time.Duration) ConnectorToolServiceOption {
+	return func(s *ConnectorToolService) {
+		if timeout > 0 {
+			s.elicitationTimeout = timeout
 		}
 	}
 }
@@ -41,12 +65,14 @@ type SyncConnectorToolInput struct {
 // ConnectorToolService implements user_connector_tools metadata operations
 // and remote MCP tool sync/call over configured HTTP connectors.
 type ConnectorToolService struct {
-	db         *sql.DB
-	members    *store.MembershipStore
-	cipher     integration.SecretCipher
-	ssrfConfig *ssrf.Config
-	mcpTimeout time.Duration
-	now        func() time.Time
+	db                 *sql.DB
+	members            *store.MembershipStore
+	cipher             integration.SecretCipher
+	ssrfConfig         *ssrf.Config
+	mcpTimeout         time.Duration
+	elicitation        *mcp.ElicitationService
+	elicitationTimeout time.Duration
+	now                func() time.Time
 }
 
 // NewConnectorToolService creates the connector tool service.
@@ -63,6 +89,15 @@ func NewConnectorToolService(
 		if opt != nil {
 			opt(s)
 		}
+	}
+	if s.elicitationTimeout <= 0 {
+		s.elicitationTimeout = mcp.DefaultElicitationTimeout
+	}
+	if s.elicitation == nil {
+		s.elicitation = mcp.NewElicitationService(mcp.ElicitationServiceOptions{
+			Now:            s.now,
+			DefaultTimeout: s.elicitationTimeout,
+		})
 	}
 	return s
 }

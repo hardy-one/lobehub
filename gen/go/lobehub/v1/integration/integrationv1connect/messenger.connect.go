@@ -67,6 +67,18 @@ const (
 	// MessengerAccountLinkServiceUnlinkMessengerProcedure is the fully-qualified name of the
 	// MessengerAccountLinkService's UnlinkMessenger RPC.
 	MessengerAccountLinkServiceUnlinkMessengerProcedure = "/lobehub.v1.integration.MessengerAccountLinkService/UnlinkMessenger"
+	// MessengerAccountLinkServiceIssueMessengerLinkTokenProcedure is the fully-qualified name of the
+	// MessengerAccountLinkService's IssueMessengerLinkToken RPC.
+	MessengerAccountLinkServiceIssueMessengerLinkTokenProcedure = "/lobehub.v1.integration.MessengerAccountLinkService/IssueMessengerLinkToken"
+	// MessengerAccountLinkServicePeekMessengerLinkTokenProcedure is the fully-qualified name of the
+	// MessengerAccountLinkService's PeekMessengerLinkToken RPC.
+	MessengerAccountLinkServicePeekMessengerLinkTokenProcedure = "/lobehub.v1.integration.MessengerAccountLinkService/PeekMessengerLinkToken"
+	// MessengerAccountLinkServiceConsumeMessengerLinkTokenProcedure is the fully-qualified name of the
+	// MessengerAccountLinkService's ConsumeMessengerLinkToken RPC.
+	MessengerAccountLinkServiceConsumeMessengerLinkTokenProcedure = "/lobehub.v1.integration.MessengerAccountLinkService/ConsumeMessengerLinkToken"
+	// MessengerAccountLinkServicePeekConsumedMessengerLinkTokenProcedure is the fully-qualified name of
+	// the MessengerAccountLinkService's PeekConsumedMessengerLinkToken RPC.
+	MessengerAccountLinkServicePeekConsumedMessengerLinkTokenProcedure = "/lobehub.v1.integration.MessengerAccountLinkService/PeekConsumedMessengerLinkToken"
 )
 
 // MessengerInstallationServiceClient is a client for the
@@ -273,6 +285,14 @@ type MessengerAccountLinkServiceClient interface {
 	SetMessengerLinkActiveAgent(context.Context, *connect.Request[integration.SetMessengerLinkActiveAgentRequest]) (*connect.Response[integration.SetMessengerLinkActiveAgentResponse], error)
 	// Deletes the caller's link(s) for a platform (and optional tenant).
 	UnlinkMessenger(context.Context, *connect.Request[integration.UnlinkMessengerRequest]) (*connect.Response[integration.UnlinkMessengerResponse], error)
+	// Issues or reuses a one-shot Redis-backed platform link token.
+	IssueMessengerLinkToken(context.Context, *connect.Request[integration.IssueMessengerLinkTokenRequest]) (*connect.Response[integration.IssueMessengerLinkTokenResponse], error)
+	// Peeks a live link token payload without consuming it.
+	PeekMessengerLinkToken(context.Context, *connect.Request[integration.PeekMessengerLinkTokenRequest]) (*connect.Response[integration.PeekMessengerLinkTokenResponse], error)
+	// Atomically consumes a live link token and writes its consumed marker.
+	ConsumeMessengerLinkToken(context.Context, *connect.Request[integration.ConsumeMessengerLinkTokenRequest]) (*connect.Response[integration.ConsumeMessengerLinkTokenResponse], error)
+	// Returns the consumed marker for a token.
+	PeekConsumedMessengerLinkToken(context.Context, *connect.Request[integration.PeekConsumedMessengerLinkTokenRequest]) (*connect.Response[integration.PeekConsumedMessengerLinkTokenResponse], error)
 }
 
 // NewMessengerAccountLinkServiceClient constructs a client for the
@@ -317,16 +337,44 @@ func NewMessengerAccountLinkServiceClient(httpClient connect.HTTPClient, baseURL
 			connect.WithSchema(messengerAccountLinkServiceMethods.ByName("UnlinkMessenger")),
 			connect.WithClientOptions(opts...),
 		),
+		issueMessengerLinkToken: connect.NewClient[integration.IssueMessengerLinkTokenRequest, integration.IssueMessengerLinkTokenResponse](
+			httpClient,
+			baseURL+MessengerAccountLinkServiceIssueMessengerLinkTokenProcedure,
+			connect.WithSchema(messengerAccountLinkServiceMethods.ByName("IssueMessengerLinkToken")),
+			connect.WithClientOptions(opts...),
+		),
+		peekMessengerLinkToken: connect.NewClient[integration.PeekMessengerLinkTokenRequest, integration.PeekMessengerLinkTokenResponse](
+			httpClient,
+			baseURL+MessengerAccountLinkServicePeekMessengerLinkTokenProcedure,
+			connect.WithSchema(messengerAccountLinkServiceMethods.ByName("PeekMessengerLinkToken")),
+			connect.WithClientOptions(opts...),
+		),
+		consumeMessengerLinkToken: connect.NewClient[integration.ConsumeMessengerLinkTokenRequest, integration.ConsumeMessengerLinkTokenResponse](
+			httpClient,
+			baseURL+MessengerAccountLinkServiceConsumeMessengerLinkTokenProcedure,
+			connect.WithSchema(messengerAccountLinkServiceMethods.ByName("ConsumeMessengerLinkToken")),
+			connect.WithClientOptions(opts...),
+		),
+		peekConsumedMessengerLinkToken: connect.NewClient[integration.PeekConsumedMessengerLinkTokenRequest, integration.PeekConsumedMessengerLinkTokenResponse](
+			httpClient,
+			baseURL+MessengerAccountLinkServicePeekConsumedMessengerLinkTokenProcedure,
+			connect.WithSchema(messengerAccountLinkServiceMethods.ByName("PeekConsumedMessengerLinkToken")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // messengerAccountLinkServiceClient implements MessengerAccountLinkServiceClient.
 type messengerAccountLinkServiceClient struct {
-	upsertMessengerLink         *connect.Client[integration.UpsertMessengerLinkRequest, integration.UpsertMessengerLinkResponse]
-	getMessengerLink            *connect.Client[integration.GetMessengerLinkRequest, integration.GetMessengerLinkResponse]
-	listMessengerLinks          *connect.Client[integration.ListMessengerLinksRequest, integration.ListMessengerLinksResponse]
-	setMessengerLinkActiveAgent *connect.Client[integration.SetMessengerLinkActiveAgentRequest, integration.SetMessengerLinkActiveAgentResponse]
-	unlinkMessenger             *connect.Client[integration.UnlinkMessengerRequest, integration.UnlinkMessengerResponse]
+	upsertMessengerLink            *connect.Client[integration.UpsertMessengerLinkRequest, integration.UpsertMessengerLinkResponse]
+	getMessengerLink               *connect.Client[integration.GetMessengerLinkRequest, integration.GetMessengerLinkResponse]
+	listMessengerLinks             *connect.Client[integration.ListMessengerLinksRequest, integration.ListMessengerLinksResponse]
+	setMessengerLinkActiveAgent    *connect.Client[integration.SetMessengerLinkActiveAgentRequest, integration.SetMessengerLinkActiveAgentResponse]
+	unlinkMessenger                *connect.Client[integration.UnlinkMessengerRequest, integration.UnlinkMessengerResponse]
+	issueMessengerLinkToken        *connect.Client[integration.IssueMessengerLinkTokenRequest, integration.IssueMessengerLinkTokenResponse]
+	peekMessengerLinkToken         *connect.Client[integration.PeekMessengerLinkTokenRequest, integration.PeekMessengerLinkTokenResponse]
+	consumeMessengerLinkToken      *connect.Client[integration.ConsumeMessengerLinkTokenRequest, integration.ConsumeMessengerLinkTokenResponse]
+	peekConsumedMessengerLinkToken *connect.Client[integration.PeekConsumedMessengerLinkTokenRequest, integration.PeekConsumedMessengerLinkTokenResponse]
 }
 
 // UpsertMessengerLink calls lobehub.v1.integration.MessengerAccountLinkService.UpsertMessengerLink.
@@ -355,6 +403,30 @@ func (c *messengerAccountLinkServiceClient) UnlinkMessenger(ctx context.Context,
 	return c.unlinkMessenger.CallUnary(ctx, req)
 }
 
+// IssueMessengerLinkToken calls
+// lobehub.v1.integration.MessengerAccountLinkService.IssueMessengerLinkToken.
+func (c *messengerAccountLinkServiceClient) IssueMessengerLinkToken(ctx context.Context, req *connect.Request[integration.IssueMessengerLinkTokenRequest]) (*connect.Response[integration.IssueMessengerLinkTokenResponse], error) {
+	return c.issueMessengerLinkToken.CallUnary(ctx, req)
+}
+
+// PeekMessengerLinkToken calls
+// lobehub.v1.integration.MessengerAccountLinkService.PeekMessengerLinkToken.
+func (c *messengerAccountLinkServiceClient) PeekMessengerLinkToken(ctx context.Context, req *connect.Request[integration.PeekMessengerLinkTokenRequest]) (*connect.Response[integration.PeekMessengerLinkTokenResponse], error) {
+	return c.peekMessengerLinkToken.CallUnary(ctx, req)
+}
+
+// ConsumeMessengerLinkToken calls
+// lobehub.v1.integration.MessengerAccountLinkService.ConsumeMessengerLinkToken.
+func (c *messengerAccountLinkServiceClient) ConsumeMessengerLinkToken(ctx context.Context, req *connect.Request[integration.ConsumeMessengerLinkTokenRequest]) (*connect.Response[integration.ConsumeMessengerLinkTokenResponse], error) {
+	return c.consumeMessengerLinkToken.CallUnary(ctx, req)
+}
+
+// PeekConsumedMessengerLinkToken calls
+// lobehub.v1.integration.MessengerAccountLinkService.PeekConsumedMessengerLinkToken.
+func (c *messengerAccountLinkServiceClient) PeekConsumedMessengerLinkToken(ctx context.Context, req *connect.Request[integration.PeekConsumedMessengerLinkTokenRequest]) (*connect.Response[integration.PeekConsumedMessengerLinkTokenResponse], error) {
+	return c.peekConsumedMessengerLinkToken.CallUnary(ctx, req)
+}
+
 // MessengerAccountLinkServiceHandler is an implementation of the
 // lobehub.v1.integration.MessengerAccountLinkService service.
 type MessengerAccountLinkServiceHandler interface {
@@ -369,6 +441,14 @@ type MessengerAccountLinkServiceHandler interface {
 	SetMessengerLinkActiveAgent(context.Context, *connect.Request[integration.SetMessengerLinkActiveAgentRequest]) (*connect.Response[integration.SetMessengerLinkActiveAgentResponse], error)
 	// Deletes the caller's link(s) for a platform (and optional tenant).
 	UnlinkMessenger(context.Context, *connect.Request[integration.UnlinkMessengerRequest]) (*connect.Response[integration.UnlinkMessengerResponse], error)
+	// Issues or reuses a one-shot Redis-backed platform link token.
+	IssueMessengerLinkToken(context.Context, *connect.Request[integration.IssueMessengerLinkTokenRequest]) (*connect.Response[integration.IssueMessengerLinkTokenResponse], error)
+	// Peeks a live link token payload without consuming it.
+	PeekMessengerLinkToken(context.Context, *connect.Request[integration.PeekMessengerLinkTokenRequest]) (*connect.Response[integration.PeekMessengerLinkTokenResponse], error)
+	// Atomically consumes a live link token and writes its consumed marker.
+	ConsumeMessengerLinkToken(context.Context, *connect.Request[integration.ConsumeMessengerLinkTokenRequest]) (*connect.Response[integration.ConsumeMessengerLinkTokenResponse], error)
+	// Returns the consumed marker for a token.
+	PeekConsumedMessengerLinkToken(context.Context, *connect.Request[integration.PeekConsumedMessengerLinkTokenRequest]) (*connect.Response[integration.PeekConsumedMessengerLinkTokenResponse], error)
 }
 
 // NewMessengerAccountLinkServiceHandler builds an HTTP handler from the service implementation. It
@@ -408,6 +488,30 @@ func NewMessengerAccountLinkServiceHandler(svc MessengerAccountLinkServiceHandle
 		connect.WithSchema(messengerAccountLinkServiceMethods.ByName("UnlinkMessenger")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messengerAccountLinkServiceIssueMessengerLinkTokenHandler := connect.NewUnaryHandler(
+		MessengerAccountLinkServiceIssueMessengerLinkTokenProcedure,
+		svc.IssueMessengerLinkToken,
+		connect.WithSchema(messengerAccountLinkServiceMethods.ByName("IssueMessengerLinkToken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messengerAccountLinkServicePeekMessengerLinkTokenHandler := connect.NewUnaryHandler(
+		MessengerAccountLinkServicePeekMessengerLinkTokenProcedure,
+		svc.PeekMessengerLinkToken,
+		connect.WithSchema(messengerAccountLinkServiceMethods.ByName("PeekMessengerLinkToken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messengerAccountLinkServiceConsumeMessengerLinkTokenHandler := connect.NewUnaryHandler(
+		MessengerAccountLinkServiceConsumeMessengerLinkTokenProcedure,
+		svc.ConsumeMessengerLinkToken,
+		connect.WithSchema(messengerAccountLinkServiceMethods.ByName("ConsumeMessengerLinkToken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messengerAccountLinkServicePeekConsumedMessengerLinkTokenHandler := connect.NewUnaryHandler(
+		MessengerAccountLinkServicePeekConsumedMessengerLinkTokenProcedure,
+		svc.PeekConsumedMessengerLinkToken,
+		connect.WithSchema(messengerAccountLinkServiceMethods.ByName("PeekConsumedMessengerLinkToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.MessengerAccountLinkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessengerAccountLinkServiceUpsertMessengerLinkProcedure:
@@ -420,6 +524,14 @@ func NewMessengerAccountLinkServiceHandler(svc MessengerAccountLinkServiceHandle
 			messengerAccountLinkServiceSetMessengerLinkActiveAgentHandler.ServeHTTP(w, r)
 		case MessengerAccountLinkServiceUnlinkMessengerProcedure:
 			messengerAccountLinkServiceUnlinkMessengerHandler.ServeHTTP(w, r)
+		case MessengerAccountLinkServiceIssueMessengerLinkTokenProcedure:
+			messengerAccountLinkServiceIssueMessengerLinkTokenHandler.ServeHTTP(w, r)
+		case MessengerAccountLinkServicePeekMessengerLinkTokenProcedure:
+			messengerAccountLinkServicePeekMessengerLinkTokenHandler.ServeHTTP(w, r)
+		case MessengerAccountLinkServiceConsumeMessengerLinkTokenProcedure:
+			messengerAccountLinkServiceConsumeMessengerLinkTokenHandler.ServeHTTP(w, r)
+		case MessengerAccountLinkServicePeekConsumedMessengerLinkTokenProcedure:
+			messengerAccountLinkServicePeekConsumedMessengerLinkTokenHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -447,4 +559,20 @@ func (UnimplementedMessengerAccountLinkServiceHandler) SetMessengerLinkActiveAge
 
 func (UnimplementedMessengerAccountLinkServiceHandler) UnlinkMessenger(context.Context, *connect.Request[integration.UnlinkMessengerRequest]) (*connect.Response[integration.UnlinkMessengerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.MessengerAccountLinkService.UnlinkMessenger is not implemented"))
+}
+
+func (UnimplementedMessengerAccountLinkServiceHandler) IssueMessengerLinkToken(context.Context, *connect.Request[integration.IssueMessengerLinkTokenRequest]) (*connect.Response[integration.IssueMessengerLinkTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.MessengerAccountLinkService.IssueMessengerLinkToken is not implemented"))
+}
+
+func (UnimplementedMessengerAccountLinkServiceHandler) PeekMessengerLinkToken(context.Context, *connect.Request[integration.PeekMessengerLinkTokenRequest]) (*connect.Response[integration.PeekMessengerLinkTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.MessengerAccountLinkService.PeekMessengerLinkToken is not implemented"))
+}
+
+func (UnimplementedMessengerAccountLinkServiceHandler) ConsumeMessengerLinkToken(context.Context, *connect.Request[integration.ConsumeMessengerLinkTokenRequest]) (*connect.Response[integration.ConsumeMessengerLinkTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.MessengerAccountLinkService.ConsumeMessengerLinkToken is not implemented"))
+}
+
+func (UnimplementedMessengerAccountLinkServiceHandler) PeekConsumedMessengerLinkToken(context.Context, *connect.Request[integration.PeekConsumedMessengerLinkTokenRequest]) (*connect.Response[integration.PeekConsumedMessengerLinkTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.MessengerAccountLinkService.PeekConsumedMessengerLinkToken is not implemented"))
 }

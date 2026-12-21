@@ -67,7 +67,9 @@ func (s *WorkStore) IsReferenced(ctx context.Context, workID string) (bool, erro
 				SELECT 1 FROM goal_node_work_versions gnwv
 				INNER JOIN work_versions wv ON wv.id = gnwv.work_version_id
 				WHERE wv.work_id = $1
-			)`, workID).Scan(&referenced); err != nil {
+			)
+			OR EXISTS (SELECT 1 FROM agent_delivery_works WHERE work_id = $1)`,
+		workID).Scan(&referenced); err != nil {
 		return false, mapWorkError("check work references", ctx, err)
 	}
 	return referenced, nil

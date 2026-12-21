@@ -147,8 +147,52 @@ func (a *PlanDocumentAdapter) CreatePlan(
 	if rec == nil {
 		return nil, fmt.Errorf("%w: plan document was not created", tools.ErrUnavailable)
 	}
+	// Validate the topic is visible in the caller's scope and associate the plan
+	// document with it, compensating the document on failure.
+	scopeWorkspace := strings.TrimSpace(scope.WorkspaceID)
+	var topicFound int
+	var topicErr error
+	if scopeWorkspace == "" {
+		topicErr = a.db.QueryRowContext(ctx, `
+			SELECT 1 FROM topics
+			WHERE id = $1 AND user_id = $2 AND workspace_id IS NULL
+				AND is_deleted IS NOT TRUE LIMIT 1`,
+			topicID, strings.TrimSpace(scope.UserID)).Scan(&topicFound)
+	} else {
+		topicErr = a.db.QueryRowContext(ctx, `
+			SELECT 1 FROM topics
+			WHERE id = $1 AND workspace_id = $2 AND is_deleted IS NOT TRUE
+				AND (visibility IS NULL OR visibility = 'public'
+					OR (visibility IN ('private', 'owner') AND user_id = $3))
+			LIMIT 1`,
+			topicID, scopeWorkspace, strings.TrimSpace(scope.UserID)).Scan(&topicFound)
+	}
+	if errors.Is(topicErr, sql.ErrNoRows) {
+		_, _ = documentStore.Delete(context.WithoutCancel(ctx), rec.ID)
+		return nil, tools.ErrNotFound
+	}
+	if topicErr != nil {
+		_, _ = documentStore.Delete(context.WithoutCancel(ctx), rec.ID)
+		return nil, mapKnowledgeToolError(topicErr)
+	}
+	workspaceArg := any(nil)
+	if scopeWorkspace != "" {
+		workspaceArg = scopeWorkspace
+	}
+	_, assocErr := a.db.ExecContext(ctx, `
+		INSERT INTO topic_documents (document_id, topic_id, user_id, workspace_id, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (document_id, topic_id) DO NOTHING`,
+		rec.ID, topicID, strings.TrimSpace(scope.UserID), workspaceArg, a.now())
+	if assocErr != nil {
+		_, _ = documentStore.Delete(context.WithoutCancel(ctx), rec.ID)
+		return nil, mapKnowledgeToolError(assocErr)
+	}
 	full, err := documentStore.FindByIDFull(ctx, rec.ID)
 	if err != nil {
+		_, _ = a.db.ExecContext(context.WithoutCancel(ctx),
+			`DELETE FROM topic_documents WHERE document_id = $1`, rec.ID)
+		_, _ = documentStore.Delete(context.WithoutCancel(ctx), rec.ID)
 		return nil, mapKnowledgeToolError(err)
 	}
 	if full == nil {

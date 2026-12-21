@@ -60,6 +60,18 @@ const (
 	// ConnectorToolServiceCallConnectorToolProcedure is the fully-qualified name of the
 	// ConnectorToolService's CallConnectorTool RPC.
 	ConnectorToolServiceCallConnectorToolProcedure = "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool"
+	// ConnectorToolServiceStartConnectorToolCallProcedure is the fully-qualified name of the
+	// ConnectorToolService's StartConnectorToolCall RPC.
+	ConnectorToolServiceStartConnectorToolCallProcedure = "/lobehub.v1.integration.ConnectorToolService/StartConnectorToolCall"
+	// ConnectorToolServiceGetConnectorToolCallProcedure is the fully-qualified name of the
+	// ConnectorToolService's GetConnectorToolCall RPC.
+	ConnectorToolServiceGetConnectorToolCallProcedure = "/lobehub.v1.integration.ConnectorToolService/GetConnectorToolCall"
+	// ConnectorToolServiceResolveConnectorToolCallProcedure is the fully-qualified name of the
+	// ConnectorToolService's ResolveConnectorToolCall RPC.
+	ConnectorToolServiceResolveConnectorToolCallProcedure = "/lobehub.v1.integration.ConnectorToolService/ResolveConnectorToolCall"
+	// ConnectorToolServiceCancelConnectorToolCallProcedure is the fully-qualified name of the
+	// ConnectorToolService's CancelConnectorToolCall RPC.
+	ConnectorToolServiceCancelConnectorToolCallProcedure = "/lobehub.v1.integration.ConnectorToolService/CancelConnectorToolCall"
 )
 
 // ConnectorToolServiceClient is a client for the lobehub.v1.integration.ConnectorToolService
@@ -94,6 +106,18 @@ type ConnectorToolServiceClient interface {
 	// Calls tools/call on the connector's configured remote MCP server for an
 	// already synchronized, callable tool and maps the MCP result or error.
 	CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error)
+	// Starts a remote tools/call that may suspend with input_required. Returns
+	// either the complete result or a public pending elicitation projection; the
+	// private requestState stays in the configured ElicitationStore.
+	StartConnectorToolCall(context.Context, *connect.Request[integration.StartConnectorToolCallRequest]) (*connect.Response[integration.StartConnectorToolCallResponse], error)
+	// Returns the public projection for one remote MCP elicitation, expiring a
+	// pending item past its deadline to timed_out.
+	GetConnectorToolCall(context.Context, *connect.Request[integration.GetConnectorToolCallRequest]) (*connect.Response[integration.GetConnectorToolCallResponse], error)
+	// Resolves a pending remote MCP elicitation (first-winner, idempotent by
+	// resolution_request_id) and resumes the original tools/call on the server.
+	ResolveConnectorToolCall(context.Context, *connect.Request[integration.ResolveConnectorToolCallRequest]) (*connect.Response[integration.ResolveConnectorToolCallResponse], error)
+	// Cancels a pending remote MCP elicitation; the call is not resumed.
+	CancelConnectorToolCall(context.Context, *connect.Request[integration.CancelConnectorToolCallRequest]) (*connect.Response[integration.CancelConnectorToolCallResponse], error)
 }
 
 // NewConnectorToolServiceClient constructs a client for the
@@ -162,6 +186,30 @@ func NewConnectorToolServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(connectorToolServiceMethods.ByName("CallConnectorTool")),
 			connect.WithClientOptions(opts...),
 		),
+		startConnectorToolCall: connect.NewClient[integration.StartConnectorToolCallRequest, integration.StartConnectorToolCallResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceStartConnectorToolCallProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("StartConnectorToolCall")),
+			connect.WithClientOptions(opts...),
+		),
+		getConnectorToolCall: connect.NewClient[integration.GetConnectorToolCallRequest, integration.GetConnectorToolCallResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceGetConnectorToolCallProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("GetConnectorToolCall")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveConnectorToolCall: connect.NewClient[integration.ResolveConnectorToolCallRequest, integration.ResolveConnectorToolCallResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceResolveConnectorToolCallProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("ResolveConnectorToolCall")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelConnectorToolCall: connect.NewClient[integration.CancelConnectorToolCallRequest, integration.CancelConnectorToolCallResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceCancelConnectorToolCallProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("CancelConnectorToolCall")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -176,6 +224,10 @@ type connectorToolServiceClient struct {
 	resetConnectorToolPermissions *connect.Client[integration.ResetConnectorToolPermissionsRequest, integration.ResetConnectorToolPermissionsResponse]
 	syncRemoteConnectorTools      *connect.Client[integration.SyncRemoteConnectorToolsRequest, integration.SyncRemoteConnectorToolsResponse]
 	callConnectorTool             *connect.Client[integration.CallConnectorToolRequest, integration.CallConnectorToolResponse]
+	startConnectorToolCall        *connect.Client[integration.StartConnectorToolCallRequest, integration.StartConnectorToolCallResponse]
+	getConnectorToolCall          *connect.Client[integration.GetConnectorToolCallRequest, integration.GetConnectorToolCallResponse]
+	resolveConnectorToolCall      *connect.Client[integration.ResolveConnectorToolCallRequest, integration.ResolveConnectorToolCallResponse]
+	cancelConnectorToolCall       *connect.Client[integration.CancelConnectorToolCallRequest, integration.CancelConnectorToolCallResponse]
 }
 
 // ListConnectorTools calls lobehub.v1.integration.ConnectorToolService.ListConnectorTools.
@@ -227,6 +279,28 @@ func (c *connectorToolServiceClient) CallConnectorTool(ctx context.Context, req 
 	return c.callConnectorTool.CallUnary(ctx, req)
 }
 
+// StartConnectorToolCall calls lobehub.v1.integration.ConnectorToolService.StartConnectorToolCall.
+func (c *connectorToolServiceClient) StartConnectorToolCall(ctx context.Context, req *connect.Request[integration.StartConnectorToolCallRequest]) (*connect.Response[integration.StartConnectorToolCallResponse], error) {
+	return c.startConnectorToolCall.CallUnary(ctx, req)
+}
+
+// GetConnectorToolCall calls lobehub.v1.integration.ConnectorToolService.GetConnectorToolCall.
+func (c *connectorToolServiceClient) GetConnectorToolCall(ctx context.Context, req *connect.Request[integration.GetConnectorToolCallRequest]) (*connect.Response[integration.GetConnectorToolCallResponse], error) {
+	return c.getConnectorToolCall.CallUnary(ctx, req)
+}
+
+// ResolveConnectorToolCall calls
+// lobehub.v1.integration.ConnectorToolService.ResolveConnectorToolCall.
+func (c *connectorToolServiceClient) ResolveConnectorToolCall(ctx context.Context, req *connect.Request[integration.ResolveConnectorToolCallRequest]) (*connect.Response[integration.ResolveConnectorToolCallResponse], error) {
+	return c.resolveConnectorToolCall.CallUnary(ctx, req)
+}
+
+// CancelConnectorToolCall calls
+// lobehub.v1.integration.ConnectorToolService.CancelConnectorToolCall.
+func (c *connectorToolServiceClient) CancelConnectorToolCall(ctx context.Context, req *connect.Request[integration.CancelConnectorToolCallRequest]) (*connect.Response[integration.CancelConnectorToolCallResponse], error) {
+	return c.cancelConnectorToolCall.CallUnary(ctx, req)
+}
+
 // ConnectorToolServiceHandler is an implementation of the
 // lobehub.v1.integration.ConnectorToolService service.
 type ConnectorToolServiceHandler interface {
@@ -259,6 +333,18 @@ type ConnectorToolServiceHandler interface {
 	// Calls tools/call on the connector's configured remote MCP server for an
 	// already synchronized, callable tool and maps the MCP result or error.
 	CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error)
+	// Starts a remote tools/call that may suspend with input_required. Returns
+	// either the complete result or a public pending elicitation projection; the
+	// private requestState stays in the configured ElicitationStore.
+	StartConnectorToolCall(context.Context, *connect.Request[integration.StartConnectorToolCallRequest]) (*connect.Response[integration.StartConnectorToolCallResponse], error)
+	// Returns the public projection for one remote MCP elicitation, expiring a
+	// pending item past its deadline to timed_out.
+	GetConnectorToolCall(context.Context, *connect.Request[integration.GetConnectorToolCallRequest]) (*connect.Response[integration.GetConnectorToolCallResponse], error)
+	// Resolves a pending remote MCP elicitation (first-winner, idempotent by
+	// resolution_request_id) and resumes the original tools/call on the server.
+	ResolveConnectorToolCall(context.Context, *connect.Request[integration.ResolveConnectorToolCallRequest]) (*connect.Response[integration.ResolveConnectorToolCallResponse], error)
+	// Cancels a pending remote MCP elicitation; the call is not resumed.
+	CancelConnectorToolCall(context.Context, *connect.Request[integration.CancelConnectorToolCallRequest]) (*connect.Response[integration.CancelConnectorToolCallResponse], error)
 }
 
 // NewConnectorToolServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -322,6 +408,30 @@ func NewConnectorToolServiceHandler(svc ConnectorToolServiceHandler, opts ...con
 		connect.WithSchema(connectorToolServiceMethods.ByName("CallConnectorTool")),
 		connect.WithHandlerOptions(opts...),
 	)
+	connectorToolServiceStartConnectorToolCallHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceStartConnectorToolCallProcedure,
+		svc.StartConnectorToolCall,
+		connect.WithSchema(connectorToolServiceMethods.ByName("StartConnectorToolCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorToolServiceGetConnectorToolCallHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceGetConnectorToolCallProcedure,
+		svc.GetConnectorToolCall,
+		connect.WithSchema(connectorToolServiceMethods.ByName("GetConnectorToolCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorToolServiceResolveConnectorToolCallHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceResolveConnectorToolCallProcedure,
+		svc.ResolveConnectorToolCall,
+		connect.WithSchema(connectorToolServiceMethods.ByName("ResolveConnectorToolCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorToolServiceCancelConnectorToolCallHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceCancelConnectorToolCallProcedure,
+		svc.CancelConnectorToolCall,
+		connect.WithSchema(connectorToolServiceMethods.ByName("CancelConnectorToolCall")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.ConnectorToolService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConnectorToolServiceListConnectorToolsProcedure:
@@ -342,6 +452,14 @@ func NewConnectorToolServiceHandler(svc ConnectorToolServiceHandler, opts ...con
 			connectorToolServiceSyncRemoteConnectorToolsHandler.ServeHTTP(w, r)
 		case ConnectorToolServiceCallConnectorToolProcedure:
 			connectorToolServiceCallConnectorToolHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceStartConnectorToolCallProcedure:
+			connectorToolServiceStartConnectorToolCallHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceGetConnectorToolCallProcedure:
+			connectorToolServiceGetConnectorToolCallHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceResolveConnectorToolCallProcedure:
+			connectorToolServiceResolveConnectorToolCallHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceCancelConnectorToolCallProcedure:
+			connectorToolServiceCancelConnectorToolCallHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -385,4 +503,20 @@ func (UnimplementedConnectorToolServiceHandler) SyncRemoteConnectorTools(context
 
 func (UnimplementedConnectorToolServiceHandler) CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.CallConnectorTool is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) StartConnectorToolCall(context.Context, *connect.Request[integration.StartConnectorToolCallRequest]) (*connect.Response[integration.StartConnectorToolCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.StartConnectorToolCall is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) GetConnectorToolCall(context.Context, *connect.Request[integration.GetConnectorToolCallRequest]) (*connect.Response[integration.GetConnectorToolCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.GetConnectorToolCall is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) ResolveConnectorToolCall(context.Context, *connect.Request[integration.ResolveConnectorToolCallRequest]) (*connect.Response[integration.ResolveConnectorToolCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.ResolveConnectorToolCall is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) CancelConnectorToolCall(context.Context, *connect.Request[integration.CancelConnectorToolCallRequest]) (*connect.Response[integration.CancelConnectorToolCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.CancelConnectorToolCall is not implemented"))
 }

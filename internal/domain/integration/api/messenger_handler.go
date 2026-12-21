@@ -224,12 +224,15 @@ func NewMessengerAccountLinkHandler(
 	opts ...HandlerOption,
 ) *MessengerAccountLinkHandler {
 	cfg := newHandlerConfig(opts)
-	serviceOpts := make([]app.MessengerAccountLinkServiceOption, 0, 2)
+	serviceOpts := make([]app.MessengerAccountLinkServiceOption, 0, 3)
 	if cfg.clock != nil {
 		serviceOpts = append(serviceOpts, app.WithMessengerAccountLinkClock(cfg.clock))
 	}
 	if cfg.cipher != nil {
 		serviceOpts = append(serviceOpts, app.WithMessengerAccountLinkSecretCipher(cfg.cipher))
+	}
+	if cfg.linkTokens != nil {
+		serviceOpts = append(serviceOpts, app.WithMessengerLinkTokenStore(cfg.linkTokens))
 	}
 	return &MessengerAccountLinkHandler{
 		service: app.NewMessengerAccountLinkService(db, serviceOpts...),

@@ -19,15 +19,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	InboundWebhookService_CreateInboundWebhook_FullMethodName       = "/lobehub.v1.integration.InboundWebhookService/CreateInboundWebhook"
-	InboundWebhookService_GetInboundWebhook_FullMethodName          = "/lobehub.v1.integration.InboundWebhookService/GetInboundWebhook"
-	InboundWebhookService_ListInboundWebhooks_FullMethodName        = "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhooks"
-	InboundWebhookService_UpdateInboundWebhook_FullMethodName       = "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhook"
-	InboundWebhookService_DeleteInboundWebhook_FullMethodName       = "/lobehub.v1.integration.InboundWebhookService/DeleteInboundWebhook"
-	InboundWebhookService_RotateInboundWebhookSecret_FullMethodName = "/lobehub.v1.integration.InboundWebhookService/RotateInboundWebhookSecret"
-	InboundWebhookService_MergeInboundWebhookState_FullMethodName   = "/lobehub.v1.integration.InboundWebhookService/MergeInboundWebhookState"
-	InboundWebhookService_ReserveInboundWebhookWake_FullMethodName  = "/lobehub.v1.integration.InboundWebhookService/ReserveInboundWebhookWake"
-	InboundWebhookService_ReleaseInboundWebhookWake_FullMethodName  = "/lobehub.v1.integration.InboundWebhookService/ReleaseInboundWebhookWake"
+	InboundWebhookService_CreateInboundWebhook_FullMethodName              = "/lobehub.v1.integration.InboundWebhookService/CreateInboundWebhook"
+	InboundWebhookService_GetInboundWebhook_FullMethodName                 = "/lobehub.v1.integration.InboundWebhookService/GetInboundWebhook"
+	InboundWebhookService_ListInboundWebhooks_FullMethodName               = "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhooks"
+	InboundWebhookService_UpdateInboundWebhook_FullMethodName              = "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhook"
+	InboundWebhookService_DeleteInboundWebhook_FullMethodName              = "/lobehub.v1.integration.InboundWebhookService/DeleteInboundWebhook"
+	InboundWebhookService_RotateInboundWebhookSecret_FullMethodName        = "/lobehub.v1.integration.InboundWebhookService/RotateInboundWebhookSecret"
+	InboundWebhookService_MergeInboundWebhookState_FullMethodName          = "/lobehub.v1.integration.InboundWebhookService/MergeInboundWebhookState"
+	InboundWebhookService_ReserveInboundWebhookWake_FullMethodName         = "/lobehub.v1.integration.InboundWebhookService/ReserveInboundWebhookWake"
+	InboundWebhookService_ReleaseInboundWebhookWake_FullMethodName         = "/lobehub.v1.integration.InboundWebhookService/ReleaseInboundWebhookWake"
+	InboundWebhookService_ListInboundWebhookDeliveryTargets_FullMethodName = "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhookDeliveryTargets"
+	InboundWebhookService_UpsertInboundWebhookRoute_FullMethodName         = "/lobehub.v1.integration.InboundWebhookService/UpsertInboundWebhookRoute"
+	InboundWebhookService_RemoveInboundWebhookRoute_FullMethodName         = "/lobehub.v1.integration.InboundWebhookService/RemoveInboundWebhookRoute"
+	InboundWebhookService_RecordInboundWebhookDelivery_FullMethodName      = "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookDelivery"
+	InboundWebhookService_RecordInboundWebhookRunStarted_FullMethodName    = "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookRunStarted"
+	InboundWebhookService_UpdateInboundWebhookIfStatus_FullMethodName      = "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhookIfStatus"
 )
 
 // InboundWebhookServiceClient is the client API for InboundWebhookService service.
@@ -84,6 +90,19 @@ type InboundWebhookServiceClient interface {
 	// Returns one reservation fenced by the exact window when execution never
 	// started.
 	ReleaseInboundWebhookWake(ctx context.Context, in *ReleaseInboundWebhookWakeRequest, opts ...grpc.CallOption) (*ReleaseInboundWebhookWakeResponse, error)
+	// Lists the caller's available Channel/Thread delivery targets for an agent.
+	ListInboundWebhookDeliveryTargets(ctx context.Context, in *ListInboundWebhookDeliveryTargetsRequest, opts ...grpc.CallOption) (*ListInboundWebhookDeliveryTargetsResponse, error)
+	// Adds or updates one Channel delivery route on a generic webhook using
+	// config compare-and-set; a concurrent config edit returns AlreadyExists.
+	UpsertInboundWebhookRoute(ctx context.Context, in *UpsertInboundWebhookRouteRequest, opts ...grpc.CallOption) (*UpsertInboundWebhookRouteResponse, error)
+	// Removes one Channel delivery route by route id or (channelId, threadId).
+	RemoveInboundWebhookRoute(ctx context.Context, in *RemoveInboundWebhookRouteRequest, opts ...grpc.CallOption) (*RemoveInboundWebhookRouteResponse, error)
+	// Records a real event delivery, clearing delivery-only error state.
+	RecordInboundWebhookDelivery(ctx context.Context, in *RecordInboundWebhookDeliveryRequest, opts ...grpc.CallOption) (*RecordInboundWebhookDeliveryResponse, error)
+	// Records that a wake started a run, clearing wake quota/credit errors.
+	RecordInboundWebhookRunStarted(ctx context.Context, in *RecordInboundWebhookRunStartedRequest, opts ...grpc.CallOption) (*RecordInboundWebhookRunStartedResponse, error)
+	// Applies a status-guarded runtime maintenance patch.
+	UpdateInboundWebhookIfStatus(ctx context.Context, in *UpdateInboundWebhookIfStatusRequest, opts ...grpc.CallOption) (*UpdateInboundWebhookIfStatusResponse, error)
 }
 
 type inboundWebhookServiceClient struct {
@@ -184,6 +203,66 @@ func (c *inboundWebhookServiceClient) ReleaseInboundWebhookWake(ctx context.Cont
 	return out, nil
 }
 
+func (c *inboundWebhookServiceClient) ListInboundWebhookDeliveryTargets(ctx context.Context, in *ListInboundWebhookDeliveryTargetsRequest, opts ...grpc.CallOption) (*ListInboundWebhookDeliveryTargetsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListInboundWebhookDeliveryTargetsResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_ListInboundWebhookDeliveryTargets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) UpsertInboundWebhookRoute(ctx context.Context, in *UpsertInboundWebhookRouteRequest, opts ...grpc.CallOption) (*UpsertInboundWebhookRouteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertInboundWebhookRouteResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_UpsertInboundWebhookRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) RemoveInboundWebhookRoute(ctx context.Context, in *RemoveInboundWebhookRouteRequest, opts ...grpc.CallOption) (*RemoveInboundWebhookRouteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveInboundWebhookRouteResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_RemoveInboundWebhookRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) RecordInboundWebhookDelivery(ctx context.Context, in *RecordInboundWebhookDeliveryRequest, opts ...grpc.CallOption) (*RecordInboundWebhookDeliveryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordInboundWebhookDeliveryResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_RecordInboundWebhookDelivery_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) RecordInboundWebhookRunStarted(ctx context.Context, in *RecordInboundWebhookRunStartedRequest, opts ...grpc.CallOption) (*RecordInboundWebhookRunStartedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordInboundWebhookRunStartedResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_RecordInboundWebhookRunStarted_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) UpdateInboundWebhookIfStatus(ctx context.Context, in *UpdateInboundWebhookIfStatusRequest, opts ...grpc.CallOption) (*UpdateInboundWebhookIfStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateInboundWebhookIfStatusResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_UpdateInboundWebhookIfStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InboundWebhookServiceServer is the server API for InboundWebhookService service.
 // All implementations must embed UnimplementedInboundWebhookServiceServer
 // for forward compatibility.
@@ -238,6 +317,19 @@ type InboundWebhookServiceServer interface {
 	// Returns one reservation fenced by the exact window when execution never
 	// started.
 	ReleaseInboundWebhookWake(context.Context, *ReleaseInboundWebhookWakeRequest) (*ReleaseInboundWebhookWakeResponse, error)
+	// Lists the caller's available Channel/Thread delivery targets for an agent.
+	ListInboundWebhookDeliveryTargets(context.Context, *ListInboundWebhookDeliveryTargetsRequest) (*ListInboundWebhookDeliveryTargetsResponse, error)
+	// Adds or updates one Channel delivery route on a generic webhook using
+	// config compare-and-set; a concurrent config edit returns AlreadyExists.
+	UpsertInboundWebhookRoute(context.Context, *UpsertInboundWebhookRouteRequest) (*UpsertInboundWebhookRouteResponse, error)
+	// Removes one Channel delivery route by route id or (channelId, threadId).
+	RemoveInboundWebhookRoute(context.Context, *RemoveInboundWebhookRouteRequest) (*RemoveInboundWebhookRouteResponse, error)
+	// Records a real event delivery, clearing delivery-only error state.
+	RecordInboundWebhookDelivery(context.Context, *RecordInboundWebhookDeliveryRequest) (*RecordInboundWebhookDeliveryResponse, error)
+	// Records that a wake started a run, clearing wake quota/credit errors.
+	RecordInboundWebhookRunStarted(context.Context, *RecordInboundWebhookRunStartedRequest) (*RecordInboundWebhookRunStartedResponse, error)
+	// Applies a status-guarded runtime maintenance patch.
+	UpdateInboundWebhookIfStatus(context.Context, *UpdateInboundWebhookIfStatusRequest) (*UpdateInboundWebhookIfStatusResponse, error)
 	mustEmbedUnimplementedInboundWebhookServiceServer()
 }
 
@@ -274,6 +366,24 @@ func (UnimplementedInboundWebhookServiceServer) ReserveInboundWebhookWake(contex
 }
 func (UnimplementedInboundWebhookServiceServer) ReleaseInboundWebhookWake(context.Context, *ReleaseInboundWebhookWakeRequest) (*ReleaseInboundWebhookWakeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReleaseInboundWebhookWake not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) ListInboundWebhookDeliveryTargets(context.Context, *ListInboundWebhookDeliveryTargetsRequest) (*ListInboundWebhookDeliveryTargetsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListInboundWebhookDeliveryTargets not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) UpsertInboundWebhookRoute(context.Context, *UpsertInboundWebhookRouteRequest) (*UpsertInboundWebhookRouteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertInboundWebhookRoute not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) RemoveInboundWebhookRoute(context.Context, *RemoveInboundWebhookRouteRequest) (*RemoveInboundWebhookRouteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveInboundWebhookRoute not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) RecordInboundWebhookDelivery(context.Context, *RecordInboundWebhookDeliveryRequest) (*RecordInboundWebhookDeliveryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordInboundWebhookDelivery not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) RecordInboundWebhookRunStarted(context.Context, *RecordInboundWebhookRunStartedRequest) (*RecordInboundWebhookRunStartedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordInboundWebhookRunStarted not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) UpdateInboundWebhookIfStatus(context.Context, *UpdateInboundWebhookIfStatusRequest) (*UpdateInboundWebhookIfStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateInboundWebhookIfStatus not implemented")
 }
 func (UnimplementedInboundWebhookServiceServer) mustEmbedUnimplementedInboundWebhookServiceServer() {}
 func (UnimplementedInboundWebhookServiceServer) testEmbeddedByValue()                               {}
@@ -458,6 +568,114 @@ func _InboundWebhookService_ReleaseInboundWebhookWake_Handler(srv interface{}, c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InboundWebhookService_ListInboundWebhookDeliveryTargets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListInboundWebhookDeliveryTargetsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).ListInboundWebhookDeliveryTargets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_ListInboundWebhookDeliveryTargets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).ListInboundWebhookDeliveryTargets(ctx, req.(*ListInboundWebhookDeliveryTargetsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_UpsertInboundWebhookRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertInboundWebhookRouteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).UpsertInboundWebhookRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_UpsertInboundWebhookRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).UpsertInboundWebhookRoute(ctx, req.(*UpsertInboundWebhookRouteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_RemoveInboundWebhookRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveInboundWebhookRouteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).RemoveInboundWebhookRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_RemoveInboundWebhookRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).RemoveInboundWebhookRoute(ctx, req.(*RemoveInboundWebhookRouteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_RecordInboundWebhookDelivery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordInboundWebhookDeliveryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).RecordInboundWebhookDelivery(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_RecordInboundWebhookDelivery_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).RecordInboundWebhookDelivery(ctx, req.(*RecordInboundWebhookDeliveryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_RecordInboundWebhookRunStarted_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordInboundWebhookRunStartedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).RecordInboundWebhookRunStarted(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_RecordInboundWebhookRunStarted_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).RecordInboundWebhookRunStarted(ctx, req.(*RecordInboundWebhookRunStartedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_UpdateInboundWebhookIfStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateInboundWebhookIfStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).UpdateInboundWebhookIfStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_UpdateInboundWebhookIfStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).UpdateInboundWebhookIfStatus(ctx, req.(*UpdateInboundWebhookIfStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InboundWebhookService_ServiceDesc is the grpc.ServiceDesc for InboundWebhookService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -500,6 +718,30 @@ var InboundWebhookService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReleaseInboundWebhookWake",
 			Handler:    _InboundWebhookService_ReleaseInboundWebhookWake_Handler,
+		},
+		{
+			MethodName: "ListInboundWebhookDeliveryTargets",
+			Handler:    _InboundWebhookService_ListInboundWebhookDeliveryTargets_Handler,
+		},
+		{
+			MethodName: "UpsertInboundWebhookRoute",
+			Handler:    _InboundWebhookService_UpsertInboundWebhookRoute_Handler,
+		},
+		{
+			MethodName: "RemoveInboundWebhookRoute",
+			Handler:    _InboundWebhookService_RemoveInboundWebhookRoute_Handler,
+		},
+		{
+			MethodName: "RecordInboundWebhookDelivery",
+			Handler:    _InboundWebhookService_RecordInboundWebhookDelivery_Handler,
+		},
+		{
+			MethodName: "RecordInboundWebhookRunStarted",
+			Handler:    _InboundWebhookService_RecordInboundWebhookRunStarted_Handler,
+		},
+		{
+			MethodName: "UpdateInboundWebhookIfStatus",
+			Handler:    _InboundWebhookService_UpdateInboundWebhookIfStatus_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -245,6 +245,26 @@ func TestWorkToolRealPG(t *testing.T) {
 	})
 	requireToolErrorCode(t, err, tools.ErrorCodePermissionDenied)
 
+	// An agent delivery referencing the work blocks deletion until released.
+	seedAgent(t, "agt_work_delivery", aliceID, ptrString(wsOne), "public")
+	execSQL(t, `INSERT INTO agent_deliveries (
+			id, agent_id, user_id, subject_type, subject_id, outcome
+		) VALUES ('99999999-9999-4999-8999-999999999999'::uuid,
+			'agt_work_delivery', $1, 'task', 'tsk_work_delivery', 'unknown')`, aliceID)
+	execSQL(t, `INSERT INTO agent_delivery_works (delivery_id, work_id, workspace_id, role)
+		VALUES ('99999999-9999-4999-8999-999999999999'::uuid, $1, $2, 'primary')`, linkID, wsOne)
+	_, err = registry.Execute(context.Background(), tools.Call{
+		Identifier: tools.WorkIdentifier,
+		Action:     "deleteWork",
+		Arguments:  mustJSONArgs(t, map[string]any{"workId": linkID}),
+		Scope:      scope,
+	})
+	requireToolErrorCode(t, err, tools.ErrorCodeConflict)
+	if got := queryCount(t, `SELECT count(*) FROM works WHERE id = $1 AND is_deleted IS NOT TRUE`, linkID); got != 1 {
+		t.Fatalf("referenced work deleted: rows = %d", got)
+	}
+	execSQL(t, `DELETE FROM agent_deliveries WHERE id = '99999999-9999-4999-8999-999999999999'::uuid`)
+
 	// Delete the link work and verify a follow-up update reports NotFound.
 	executeToolOK(t, registry, tools.Call{
 		Identifier: tools.WorkIdentifier,

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { GetInstallationRequest, GetInstallationResponse, GetMessengerLinkRequest, GetMessengerLinkResponse, ListInstallationsRequest, ListInstallationsResponse, ListMessengerLinksRequest, ListMessengerLinksResponse, RevokeInstallationRequest, RevokeInstallationResponse, RotateInstallationCredentialsRequest, RotateInstallationCredentialsResponse, SetMessengerLinkActiveAgentRequest, SetMessengerLinkActiveAgentResponse, UnlinkMessengerRequest, UnlinkMessengerResponse, UpsertInstallationRequest, UpsertInstallationResponse, UpsertMessengerLinkRequest, UpsertMessengerLinkResponse } from "./messenger_pb.js";
+import { ConsumeMessengerLinkTokenRequest, ConsumeMessengerLinkTokenResponse, GetInstallationRequest, GetInstallationResponse, GetMessengerLinkRequest, GetMessengerLinkResponse, IssueMessengerLinkTokenRequest, IssueMessengerLinkTokenResponse, ListInstallationsRequest, ListInstallationsResponse, ListMessengerLinksRequest, ListMessengerLinksResponse, PeekConsumedMessengerLinkTokenRequest, PeekConsumedMessengerLinkTokenResponse, PeekMessengerLinkTokenRequest, PeekMessengerLinkTokenResponse, RevokeInstallationRequest, RevokeInstallationResponse, RotateInstallationCredentialsRequest, RotateInstallationCredentialsResponse, SetMessengerLinkActiveAgentRequest, SetMessengerLinkActiveAgentResponse, UnlinkMessengerRequest, UnlinkMessengerResponse, UpsertInstallationRequest, UpsertInstallationResponse, UpsertMessengerLinkRequest, UpsertMessengerLinkResponse } from "./messenger_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -148,6 +148,50 @@ export const MessengerAccountLinkService = {
       name: "UnlinkMessenger",
       I: UnlinkMessengerRequest,
       O: UnlinkMessengerResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Issues or reuses a one-shot Redis-backed platform link token.
+     *
+     * @generated from rpc lobehub.v1.integration.MessengerAccountLinkService.IssueMessengerLinkToken
+     */
+    issueMessengerLinkToken: {
+      name: "IssueMessengerLinkToken",
+      I: IssueMessengerLinkTokenRequest,
+      O: IssueMessengerLinkTokenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Peeks a live link token payload without consuming it.
+     *
+     * @generated from rpc lobehub.v1.integration.MessengerAccountLinkService.PeekMessengerLinkToken
+     */
+    peekMessengerLinkToken: {
+      name: "PeekMessengerLinkToken",
+      I: PeekMessengerLinkTokenRequest,
+      O: PeekMessengerLinkTokenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Atomically consumes a live link token and writes its consumed marker.
+     *
+     * @generated from rpc lobehub.v1.integration.MessengerAccountLinkService.ConsumeMessengerLinkToken
+     */
+    consumeMessengerLinkToken: {
+      name: "ConsumeMessengerLinkToken",
+      I: ConsumeMessengerLinkTokenRequest,
+      O: ConsumeMessengerLinkTokenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the consumed marker for a token.
+     *
+     * @generated from rpc lobehub.v1.integration.MessengerAccountLinkService.PeekConsumedMessengerLinkToken
+     */
+    peekConsumedMessengerLinkToken: {
+      name: "PeekConsumedMessengerLinkToken",
+      I: PeekConsumedMessengerLinkTokenRequest,
+      O: PeekConsumedMessengerLinkTokenResponse,
       kind: MethodKind.Unary,
     },
   }

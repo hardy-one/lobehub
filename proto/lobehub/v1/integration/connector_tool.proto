@@ -52,6 +52,22 @@ service ConnectorToolService {
   // Calls tools/call on the connector's configured remote MCP server for an
   // already synchronized, callable tool and maps the MCP result or error.
   rpc CallConnectorTool(CallConnectorToolRequest) returns (CallConnectorToolResponse);
+
+  // Starts a remote tools/call that may suspend with input_required. Returns
+  // either the complete result or a public pending elicitation projection; the
+  // private requestState stays in the configured ElicitationStore.
+  rpc StartConnectorToolCall(StartConnectorToolCallRequest) returns (StartConnectorToolCallResponse);
+
+  // Returns the public projection for one remote MCP elicitation, expiring a
+  // pending item past its deadline to timed_out.
+  rpc GetConnectorToolCall(GetConnectorToolCallRequest) returns (GetConnectorToolCallResponse);
+
+  // Resolves a pending remote MCP elicitation (first-winner, idempotent by
+  // resolution_request_id) and resumes the original tools/call on the server.
+  rpc ResolveConnectorToolCall(ResolveConnectorToolCallRequest) returns (ResolveConnectorToolCallResponse);
+
+  // Cancels a pending remote MCP elicitation; the call is not resumed.
+  rpc CancelConnectorToolCall(CancelConnectorToolCallRequest) returns (CancelConnectorToolCallResponse);
 }
 
 // ToolCrudType mirrors ToolCRUDType in the baseline schema.
@@ -237,4 +253,83 @@ message ConnectorToolCallResult {
 
 message CallConnectorToolResponse {
   ConnectorToolCallResult result = 1;
+}
+
+// ConnectorToolElicitation is the public pending projection of one remote MCP
+// elicitation. It never contains requestState, tool arguments or answers.
+message ConnectorToolElicitation {
+  string id = 1;
+  string kind = 2;
+  int32 round = 3;
+  string status = 4;
+  bool continuation_only = 5;
+  google.protobuf.Timestamp deadline = 6;
+  // requests maps request keys to their normalized public request objects
+  // (mode, message, url, elicitationId and requestedSchema when applicable).
+  google.protobuf.Struct requests = 7;
+}
+
+// ConnectorToolElicitResult is one user decision for a pending request.
+message ConnectorToolElicitResult {
+  // accept, decline or cancel.
+  string action = 1;
+  google.protobuf.Struct content = 2;
+}
+
+message StartConnectorToolCallRequest {
+  string connector_id = 1;
+  string tool_name = 2;
+  google.protobuf.Struct arguments = 3;
+  optional string link_id = 4;
+  optional string agent_id = 5;
+  optional string topic_id = 6;
+  bool unattended = 7;
+}
+
+message StartConnectorToolCallResponse {
+  ConnectorToolCallResult result = 1;
+  // Present when input_required suspended the call.
+  ConnectorToolElicitation elicitation = 2;
+  bool input_required = 3;
+}
+
+message GetConnectorToolCallRequest {
+  string connector_id = 1;
+  string elicitation_id = 2;
+}
+
+message GetConnectorToolCallResponse {
+  ConnectorToolElicitation elicitation = 1;
+}
+
+message ResolveConnectorToolCallRequest {
+  string connector_id = 1;
+  string elicitation_id = 2;
+  string resolution_request_id = 3;
+  map<string, ConnectorToolElicitResult> responses = 4;
+  string tool_name = 5;
+  google.protobuf.Struct arguments = 6;
+  optional string link_id = 7;
+  optional string agent_id = 8;
+  optional string topic_id = 9;
+  bool unattended = 10;
+}
+
+message ResolveConnectorToolCallResponse {
+  ConnectorToolCallResult result = 1;
+  // Present when the continuation suspended for a later round.
+  ConnectorToolElicitation elicitation = 2;
+  bool input_required = 3;
+  // resolved, declined or canceled.
+  string status = 4;
+}
+
+message CancelConnectorToolCallRequest {
+  string connector_id = 1;
+  string elicitation_id = 2;
+}
+
+message CancelConnectorToolCallResponse {
+  // canceled or an already-terminal status.
+  string status = 1;
 }

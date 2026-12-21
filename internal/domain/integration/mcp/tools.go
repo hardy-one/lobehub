@@ -17,6 +17,9 @@ type CallOptions struct {
 	Elicitation *ElicitationService
 	MaxRounds   int
 	Deadline    time.Time
+	// Binding optionally binds the private continuation record to a caller
+	// scope token. It never appears in the public pending projection.
+	Binding string
 }
 
 // InputRequiredError reports that a non-interactive tools/call suspended for
@@ -151,7 +154,7 @@ func (c *Client) StartToolCall(
 	}
 	service := c.serviceFor(opts)
 	deadline := c.deadlineFor(ctx, opts, service)
-	result, checkpoint, err := c.withLegacyHost(ctx, service, deadline, func() (*core.ToolCallResult, *inputRequiredCheckpoint, error) {
+	result, checkpoint, err := c.withLegacyHost(ctx, service, deadline, opts.Binding, func() (*core.ToolCallResult, *inputRequiredCheckpoint, error) {
 		return c.callToolOnce(ctx, params, nil, 1)
 	})
 	if err != nil {
@@ -163,7 +166,7 @@ func (c *Client) StartToolCall(
 	if checkpoint == nil {
 		return nil, nil, protocolError("tools/call", "invalid MCP tool result")
 	}
-	pending, suspendErr := c.suspendCheckpoint(ctx, params, checkpoint, service, deadline)
+	pending, suspendErr := c.suspendCheckpoint(ctx, params, checkpoint, service, deadline, opts.Binding)
 	if suspendErr != nil {
 		return nil, nil, suspendErr
 	}
@@ -193,6 +196,12 @@ func (c *Client) ResumeToolCall(
 		return nil, nil, invalidArgumentError(
 			"tools/call",
 			"MCP continuation call does not match the pending elicitation",
+		)
+	}
+	if record.Binding != "" && record.Binding != opts.Binding {
+		return nil, nil, invalidArgumentError(
+			"tools/call",
+			"MCP continuation binding does not match the pending elicitation",
 		)
 	}
 	if record.SupersededBy != "" {
@@ -261,7 +270,7 @@ func (c *Client) ResumeToolCall(
 	nextRound := record.Pending.Round + 1
 	maxRounds := c.maxRoundsFor(opts)
 	deadline := record.Pending.Deadline
-	result, checkpoint, err := c.withLegacyHost(ctx, service, deadline, func() (*core.ToolCallResult, *inputRequiredCheckpoint, error) {
+	result, checkpoint, err := c.withLegacyHost(ctx, service, deadline, opts.Binding, func() (*core.ToolCallResult, *inputRequiredCheckpoint, error) {
 		return c.callToolOnce(ctx, params, cont, nextRound)
 	})
 	if err != nil {
@@ -282,7 +291,7 @@ func (c *Client) ResumeToolCall(
 			Message: "MCP elicitation exceeded the maximum rounds",
 		}
 	}
-	newPending, suspendErr := c.suspendCheckpoint(ctx, params, checkpoint, service, deadline)
+	newPending, suspendErr := c.suspendCheckpoint(ctx, params, checkpoint, service, deadline, opts.Binding)
 	if suspendErr != nil {
 		return nil, nil, suspendErr
 	}
@@ -364,6 +373,7 @@ func (c *Client) suspendCheckpoint(
 	checkpoint *inputRequiredCheckpoint,
 	service *ElicitationService,
 	deadline time.Time,
+	binding string,
 ) (*PendingElicitation, error) {
 	round := checkpoint.Checkpoint.Round
 	if round <= 0 {
@@ -390,6 +400,7 @@ func (c *Client) suspendCheckpoint(
 		Deadline:   deadline,
 		ToolCallID: callHash,
 		CallHash:   callHash,
+		Binding:    binding,
 	})
 }
 
@@ -443,6 +454,7 @@ func (c *Client) withLegacyHost(
 	ctx context.Context,
 	service *ElicitationService,
 	deadline time.Time,
+	binding string,
 	fn func() (*core.ToolCallResult, *inputRequiredCheckpoint, error),
 ) (*core.ToolCallResult, *inputRequiredCheckpoint, error) {
 	if c.Era() != "legacy" || !c.opts.ElicitationEnabled {
@@ -457,6 +469,7 @@ func (c *Client) withLegacyHost(
 		service:    service,
 		deadline:   deadline,
 		toolCallID: callID,
+		binding:    binding,
 	})
 	defer c.setActiveLegacy(nil)
 	return fn()

@@ -66,6 +66,25 @@ service InboundWebhookService {
   // Returns one reservation fenced by the exact window when execution never
   // started.
   rpc ReleaseInboundWebhookWake(ReleaseInboundWebhookWakeRequest) returns (ReleaseInboundWebhookWakeResponse);
+
+  // Lists the caller's available Channel/Thread delivery targets for an agent.
+  rpc ListInboundWebhookDeliveryTargets(ListInboundWebhookDeliveryTargetsRequest) returns (ListInboundWebhookDeliveryTargetsResponse);
+
+  // Adds or updates one Channel delivery route on a generic webhook using
+  // config compare-and-set; a concurrent config edit returns AlreadyExists.
+  rpc UpsertInboundWebhookRoute(UpsertInboundWebhookRouteRequest) returns (UpsertInboundWebhookRouteResponse);
+
+  // Removes one Channel delivery route by route id or (channelId, threadId).
+  rpc RemoveInboundWebhookRoute(RemoveInboundWebhookRouteRequest) returns (RemoveInboundWebhookRouteResponse);
+
+  // Records a real event delivery, clearing delivery-only error state.
+  rpc RecordInboundWebhookDelivery(RecordInboundWebhookDeliveryRequest) returns (RecordInboundWebhookDeliveryResponse);
+
+  // Records that a wake started a run, clearing wake quota/credit errors.
+  rpc RecordInboundWebhookRunStarted(RecordInboundWebhookRunStartedRequest) returns (RecordInboundWebhookRunStartedResponse);
+
+  // Applies a status-guarded runtime maintenance patch.
+  rpc UpdateInboundWebhookIfStatus(UpdateInboundWebhookIfStatusRequest) returns (UpdateInboundWebhookIfStatusResponse);
 }
 // InboundWebhookKind mirrors INBOUND_WEBHOOK_KINDS.
 enum InboundWebhookKind {
@@ -171,6 +190,10 @@ message UpdateInboundWebhookRequest {
   NullableInboundWebhookStatus status = 4;
   NullableStruct config = 5;
   NullableString topic_id = 6;
+  // Optional config observed by the caller; when the stored config differs a
+  // config-replacing update fails with AlreadyExists instead of overwriting a
+  // concurrent edit.
+  google.protobuf.Struct expected_config = 7;
 }
 
 message UpdateInboundWebhookResponse {
@@ -239,4 +262,100 @@ message ReleaseInboundWebhookWakeRequest {
 message ReleaseInboundWebhookWakeResponse {
   InboundWebhook webhook = 1;
   bool released = 2;
+}
+
+
+message InboundWebhookDeliveryTargetThread {
+  string thread_id = 1;
+  optional string title = 2;
+}
+
+message InboundWebhookDeliveryTargetChannel {
+  string channel_id = 1;
+  string title = 2;
+  repeated InboundWebhookDeliveryTargetThread threads = 3;
+}
+
+message InboundWebhookDeliveryDirectChannel {
+  optional string channel_id = 1;
+  optional string title = 2;
+}
+
+message ListInboundWebhookDeliveryTargetsRequest {
+  string agent_id = 1;
+}
+
+message ListInboundWebhookDeliveryTargetsResponse {
+  bool available = 1;
+  repeated InboundWebhookDeliveryTargetChannel channels = 2;
+  InboundWebhookDeliveryDirectChannel direct_channel = 3;
+}
+
+message InboundWebhookRoute {
+  string id = 1;
+  string channel_id = 2;
+  optional string thread_id = 3;
+  string instructions = 4;
+  bool enabled = 5;
+}
+
+message UpsertInboundWebhookRouteRequest {
+  string id = 1;
+  optional string route_id = 2;
+  string channel_id = 3;
+  optional string thread_id = 4;
+  string instructions = 5;
+  optional bool enabled = 6;
+  optional bool auto_approve = 7;
+}
+
+message UpsertInboundWebhookRouteResponse {
+  InboundWebhook webhook = 1;
+  InboundWebhookRoute route = 2;
+}
+
+message RemoveInboundWebhookRouteRequest {
+  string id = 1;
+  optional string route_id = 2;
+  optional string channel_id = 3;
+  optional string thread_id = 4;
+}
+
+message RemoveInboundWebhookRouteResponse {
+  InboundWebhook webhook = 1;
+}
+
+message RecordInboundWebhookDeliveryRequest {
+  string id = 1;
+  bool is_event = 2;
+}
+
+message RecordInboundWebhookDeliveryResponse {
+  InboundWebhook webhook = 1;
+}
+
+message RecordInboundWebhookRunStartedRequest {
+  string id = 1;
+}
+
+message RecordInboundWebhookRunStartedResponse {
+  InboundWebhook webhook = 1;
+}
+
+message UpdateInboundWebhookIfStatusRequest {
+  string id = 1;
+  repeated InboundWebhookStatus allowed_statuses = 2;
+  NullableInboundWebhookStatus status = 3;
+  NullableString name = 4;
+  NullableString instructions = 5;
+  NullableString last_error = 6;
+  NullableTimestamp next_maintenance_at = 7;
+  NullableTimestamp last_delivery_at = 8;
+  optional int64 maintenance_failures = 9;
+  google.protobuf.Struct state_patch = 10;
+}
+
+message UpdateInboundWebhookIfStatusResponse {
+  InboundWebhook webhook = 1;
+  bool updated = 2;
 }

@@ -496,3 +496,108 @@ func CanManageInboundWebhook(role, actorUserID, creatorUserID string) bool {
 func CanConfigureInboundWebhook(actorUserID, creatorUserID string) bool {
 	return actorUserID == creatorUserID
 }
+
+// Connector member-manage policy values mirror workspace settings.connector.memberManage.
+const (
+	ConnectorMemberManageAllMembers = "all_members"
+	ConnectorMemberManageAdminsOnly = "admins_only"
+)
+
+// ValidateConnectorMemberManage validates the workspace connector policy enum.
+func ValidateConnectorMemberManage(value string) error {
+	switch value {
+	case ConnectorMemberManageAllMembers, ConnectorMemberManageAdminsOnly:
+		return nil
+	default:
+		return validationErr("memberManage", "must be all_members or admins_only")
+	}
+}
+
+// CanManageWorkspaceConnectors mirrors canManageWorkspaceConnectors: owners
+// and admins always may, viewers never, and members unless the workspace
+// restricted shared connector maintenance to admins_only.
+func CanManageWorkspaceConnectors(role string, policy string) bool {
+	if role == WorkspaceRoleOwner || role == WorkspaceRoleAdmin {
+		return true
+	}
+	if role == WorkspaceRoleViewer || role == "" {
+		return false
+	}
+	return role == WorkspaceRoleMember && policy != ConnectorMemberManageAdminsOnly
+}
+
+// CanMaintainConnectorWithPolicy is the policy-aware counterpart of
+// CanMaintainConnector. Personal mode has no workspace policy; shared rows
+// follow the admins_only/all_members member policy while private rows remain
+// creator-or-owner.
+func CanMaintainConnectorWithPolicy(
+	role, actorUserID, creatorUserID, visibility, policy string,
+) bool {
+	if role == "" {
+		return actorUserID == creatorUserID
+	}
+	if role == WorkspaceRoleOwner {
+		return true
+	}
+	if role == WorkspaceRoleAdmin {
+		if visibility == ConnectorVisibilityPrivate {
+			return actorUserID == creatorUserID
+		}
+		return true
+	}
+	if visibility == ConnectorVisibilityPrivate {
+		return actorUserID == creatorUserID
+	}
+	if role != WorkspaceRoleMember {
+		return false
+	}
+	return policy != ConnectorMemberManageAdminsOnly
+}
+
+// CanManageConnectorCredentialsWithPolicy mirrors
+// assertConnectorCredentialsManageable: handing stored credentials to another
+// control requires the shared-connector member policy plus creator-or-owner row
+// management.
+func CanManageConnectorCredentialsWithPolicy(
+	role, actorUserID, creatorUserID, visibility, policy string,
+) bool {
+	if role == "" {
+		return actorUserID == creatorUserID
+	}
+	if role == WorkspaceRoleOwner {
+		return true
+	}
+	if visibility != ConnectorVisibilityPrivate && !CanManageWorkspaceConnectors(role, policy) {
+		return false
+	}
+	return actorUserID == creatorUserID
+}
+
+// CanChangeConnectorVisibilityWithPolicy mirrors resolveVisibilityChange:
+// only the creator decides visibility; publishing to public also requires the
+// member policy to allow shared connector maintenance.
+func CanChangeConnectorVisibilityWithPolicy(
+	role, actorUserID, creatorUserID, requestedVisibility, policy string,
+) bool {
+	if role == "" {
+		return actorUserID == creatorUserID
+	}
+	if actorUserID != creatorUserID {
+		return false
+	}
+	if requestedVisibility == ConnectorVisibilityPublic {
+		return CanManageWorkspaceConnectors(role, policy)
+	}
+	return IsActiveWorkspaceRole(role)
+}
+
+// CanBindPrivateConnectorTarget mirrors assertPrivateConnectorTarget: a
+// private connector may only serve the creator's own private agents.
+func CanBindPrivateConnectorTarget(
+	actorUserID, creatorUserID, connectorVisibility, agentVisibility string,
+) bool {
+	if connectorVisibility != ConnectorVisibilityPrivate {
+		return true
+	}
+	return actorUserID == creatorUserID && agentVisibility == ConnectorVisibilityPrivate
+}

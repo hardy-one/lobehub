@@ -306,22 +306,34 @@ func (a *NotebookAdapter) CreateDocument(
 	if err != nil {
 		return tools.NotebookDocument{}, mapKnowledgeToolError(err)
 	}
+	compensate := func() {
+		cleanupCtx := context.WithoutCancel(ctx)
+		_, _ = a.db.ExecContext(cleanupCtx,
+			`DELETE FROM topic_documents WHERE document_id = $1`, created.ID)
+		_, _ = a.db.ExecContext(cleanupCtx,
+			`DELETE FROM task_documents WHERE document_id = $1`, created.ID)
+		_, _ = app.DeleteDocumentFromInput(cleanupCtx, writeContext, created.ID)
+	}
 	if desc := strings.TrimSpace(input.Description); desc != "" {
 		_, updateErr := a.documentStore(actor).Update(ctx, created.ID, store.DocumentUpdate{
 			Description: store.SetOptional(&desc),
 		})
 		if updateErr != nil {
+			compensate()
 			return tools.NotebookDocument{}, mapKnowledgeToolError(updateErr)
 		}
 	}
 	if err := a.associateTopic(ctx, actor, created.ID, topicID); err != nil {
+		compensate()
 		return tools.NotebookDocument{}, err
 	}
 	if err := a.associateTask(ctx, actor, created.ID, input.TaskID); err != nil {
+		compensate()
 		return tools.NotebookDocument{}, err
 	}
 	record, err := a.loadDocument(ctx, actor, created.ID)
 	if err != nil {
+		compensate()
 		return tools.NotebookDocument{}, err
 	}
 	return notebookRecordToDocument(record), nil

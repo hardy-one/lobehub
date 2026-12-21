@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Struct, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64, Struct, Timestamp } from "@bufbuild/protobuf";
 import { NullableString } from "./integration_pb.js";
 
 /**
@@ -1095,6 +1095,458 @@ export class UnlinkMessengerResponse extends Message<UnlinkMessengerResponse> {
 
   static equals(a: UnlinkMessengerResponse | PlainMessage<UnlinkMessengerResponse> | undefined, b: UnlinkMessengerResponse | PlainMessage<UnlinkMessengerResponse> | undefined): boolean {
     return proto3.util.equals(UnlinkMessengerResponse, a, b);
+  }
+}
+
+/**
+ * MessengerLinkTokenPayload mirrors the Redis LinkTokenPayload.
+ *
+ * @generated from message lobehub.v1.integration.MessengerLinkTokenPayload
+ */
+export class MessengerLinkTokenPayload extends Message<MessengerLinkTokenPayload> {
+  /**
+   * @generated from field: int64 created_at = 1;
+   */
+  createdAt = protoInt64.zero;
+
+  /**
+   * @generated from field: string platform = 2;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: string platform_user_id = 3;
+   */
+  platformUserId = "";
+
+  /**
+   * @generated from field: optional string platform_username = 4;
+   */
+  platformUsername?: string;
+
+  /**
+   * @generated from field: optional string tenant_id = 5;
+   */
+  tenantId?: string;
+
+  /**
+   * @generated from field: optional string tenant_name = 6;
+   */
+  tenantName?: string;
+
+  constructor(data?: PartialMessage<MessengerLinkTokenPayload>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MessengerLinkTokenPayload";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "created_at", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "platform_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "platform_username", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "tenant_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MessengerLinkTokenPayload {
+    return new MessengerLinkTokenPayload().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MessengerLinkTokenPayload {
+    return new MessengerLinkTokenPayload().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MessengerLinkTokenPayload {
+    return new MessengerLinkTokenPayload().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MessengerLinkTokenPayload | PlainMessage<MessengerLinkTokenPayload> | undefined, b: MessengerLinkTokenPayload | PlainMessage<MessengerLinkTokenPayload> | undefined): boolean {
+    return proto3.util.equals(MessengerLinkTokenPayload, a, b);
+  }
+}
+
+/**
+ * MessengerLinkTokenConsumed mirrors the post-consume marker.
+ *
+ * @generated from message lobehub.v1.integration.MessengerLinkTokenConsumed
+ */
+export class MessengerLinkTokenConsumed extends Message<MessengerLinkTokenConsumed> {
+  /**
+   * @generated from field: int64 consumed_at = 1;
+   */
+  consumedAt = protoInt64.zero;
+
+  /**
+   * @generated from field: string platform = 2;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: optional string tenant_id = 3;
+   */
+  tenantId?: string;
+
+  constructor(data?: PartialMessage<MessengerLinkTokenConsumed>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MessengerLinkTokenConsumed";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "consumed_at", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MessengerLinkTokenConsumed {
+    return new MessengerLinkTokenConsumed().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MessengerLinkTokenConsumed {
+    return new MessengerLinkTokenConsumed().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MessengerLinkTokenConsumed {
+    return new MessengerLinkTokenConsumed().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MessengerLinkTokenConsumed | PlainMessage<MessengerLinkTokenConsumed> | undefined, b: MessengerLinkTokenConsumed | PlainMessage<MessengerLinkTokenConsumed> | undefined): boolean {
+    return proto3.util.equals(MessengerLinkTokenConsumed, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.IssueMessengerLinkTokenRequest
+ */
+export class IssueMessengerLinkTokenRequest extends Message<IssueMessengerLinkTokenRequest> {
+  /**
+   * @generated from field: string platform = 1;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: string platform_user_id = 2;
+   */
+  platformUserId = "";
+
+  /**
+   * @generated from field: optional string platform_username = 3;
+   */
+  platformUsername?: string;
+
+  /**
+   * @generated from field: optional string tenant_id = 4;
+   */
+  tenantId?: string;
+
+  /**
+   * @generated from field: optional string tenant_name = 5;
+   */
+  tenantName?: string;
+
+  constructor(data?: PartialMessage<IssueMessengerLinkTokenRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.IssueMessengerLinkTokenRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "platform_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "platform_username", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "tenant_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): IssueMessengerLinkTokenRequest {
+    return new IssueMessengerLinkTokenRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): IssueMessengerLinkTokenRequest {
+    return new IssueMessengerLinkTokenRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): IssueMessengerLinkTokenRequest {
+    return new IssueMessengerLinkTokenRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: IssueMessengerLinkTokenRequest | PlainMessage<IssueMessengerLinkTokenRequest> | undefined, b: IssueMessengerLinkTokenRequest | PlainMessage<IssueMessengerLinkTokenRequest> | undefined): boolean {
+    return proto3.util.equals(IssueMessengerLinkTokenRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.IssueMessengerLinkTokenResponse
+ */
+export class IssueMessengerLinkTokenResponse extends Message<IssueMessengerLinkTokenResponse> {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token = "";
+
+  /**
+   * @generated from field: lobehub.v1.integration.MessengerLinkTokenPayload payload = 2;
+   */
+  payload?: MessengerLinkTokenPayload;
+
+  constructor(data?: PartialMessage<IssueMessengerLinkTokenResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.IssueMessengerLinkTokenResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "payload", kind: "message", T: MessengerLinkTokenPayload },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): IssueMessengerLinkTokenResponse {
+    return new IssueMessengerLinkTokenResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): IssueMessengerLinkTokenResponse {
+    return new IssueMessengerLinkTokenResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): IssueMessengerLinkTokenResponse {
+    return new IssueMessengerLinkTokenResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: IssueMessengerLinkTokenResponse | PlainMessage<IssueMessengerLinkTokenResponse> | undefined, b: IssueMessengerLinkTokenResponse | PlainMessage<IssueMessengerLinkTokenResponse> | undefined): boolean {
+    return proto3.util.equals(IssueMessengerLinkTokenResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.PeekMessengerLinkTokenRequest
+ */
+export class PeekMessengerLinkTokenRequest extends Message<PeekMessengerLinkTokenRequest> {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token = "";
+
+  constructor(data?: PartialMessage<PeekMessengerLinkTokenRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.PeekMessengerLinkTokenRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PeekMessengerLinkTokenRequest {
+    return new PeekMessengerLinkTokenRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PeekMessengerLinkTokenRequest {
+    return new PeekMessengerLinkTokenRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PeekMessengerLinkTokenRequest {
+    return new PeekMessengerLinkTokenRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PeekMessengerLinkTokenRequest | PlainMessage<PeekMessengerLinkTokenRequest> | undefined, b: PeekMessengerLinkTokenRequest | PlainMessage<PeekMessengerLinkTokenRequest> | undefined): boolean {
+    return proto3.util.equals(PeekMessengerLinkTokenRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.PeekMessengerLinkTokenResponse
+ */
+export class PeekMessengerLinkTokenResponse extends Message<PeekMessengerLinkTokenResponse> {
+  /**
+   * @generated from field: optional lobehub.v1.integration.MessengerLinkTokenPayload payload = 1;
+   */
+  payload?: MessengerLinkTokenPayload;
+
+  constructor(data?: PartialMessage<PeekMessengerLinkTokenResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.PeekMessengerLinkTokenResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "payload", kind: "message", T: MessengerLinkTokenPayload, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PeekMessengerLinkTokenResponse {
+    return new PeekMessengerLinkTokenResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PeekMessengerLinkTokenResponse {
+    return new PeekMessengerLinkTokenResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PeekMessengerLinkTokenResponse {
+    return new PeekMessengerLinkTokenResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PeekMessengerLinkTokenResponse | PlainMessage<PeekMessengerLinkTokenResponse> | undefined, b: PeekMessengerLinkTokenResponse | PlainMessage<PeekMessengerLinkTokenResponse> | undefined): boolean {
+    return proto3.util.equals(PeekMessengerLinkTokenResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ConsumeMessengerLinkTokenRequest
+ */
+export class ConsumeMessengerLinkTokenRequest extends Message<ConsumeMessengerLinkTokenRequest> {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token = "";
+
+  constructor(data?: PartialMessage<ConsumeMessengerLinkTokenRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConsumeMessengerLinkTokenRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConsumeMessengerLinkTokenRequest {
+    return new ConsumeMessengerLinkTokenRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConsumeMessengerLinkTokenRequest {
+    return new ConsumeMessengerLinkTokenRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConsumeMessengerLinkTokenRequest {
+    return new ConsumeMessengerLinkTokenRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConsumeMessengerLinkTokenRequest | PlainMessage<ConsumeMessengerLinkTokenRequest> | undefined, b: ConsumeMessengerLinkTokenRequest | PlainMessage<ConsumeMessengerLinkTokenRequest> | undefined): boolean {
+    return proto3.util.equals(ConsumeMessengerLinkTokenRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ConsumeMessengerLinkTokenResponse
+ */
+export class ConsumeMessengerLinkTokenResponse extends Message<ConsumeMessengerLinkTokenResponse> {
+  /**
+   * @generated from field: optional lobehub.v1.integration.MessengerLinkTokenPayload payload = 1;
+   */
+  payload?: MessengerLinkTokenPayload;
+
+  /**
+   * @generated from field: optional lobehub.v1.integration.MessengerLinkTokenConsumed consumed = 2;
+   */
+  consumed?: MessengerLinkTokenConsumed;
+
+  constructor(data?: PartialMessage<ConsumeMessengerLinkTokenResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ConsumeMessengerLinkTokenResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "payload", kind: "message", T: MessengerLinkTokenPayload, opt: true },
+    { no: 2, name: "consumed", kind: "message", T: MessengerLinkTokenConsumed, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConsumeMessengerLinkTokenResponse {
+    return new ConsumeMessengerLinkTokenResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConsumeMessengerLinkTokenResponse {
+    return new ConsumeMessengerLinkTokenResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConsumeMessengerLinkTokenResponse {
+    return new ConsumeMessengerLinkTokenResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConsumeMessengerLinkTokenResponse | PlainMessage<ConsumeMessengerLinkTokenResponse> | undefined, b: ConsumeMessengerLinkTokenResponse | PlainMessage<ConsumeMessengerLinkTokenResponse> | undefined): boolean {
+    return proto3.util.equals(ConsumeMessengerLinkTokenResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.PeekConsumedMessengerLinkTokenRequest
+ */
+export class PeekConsumedMessengerLinkTokenRequest extends Message<PeekConsumedMessengerLinkTokenRequest> {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token = "";
+
+  constructor(data?: PartialMessage<PeekConsumedMessengerLinkTokenRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.PeekConsumedMessengerLinkTokenRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PeekConsumedMessengerLinkTokenRequest {
+    return new PeekConsumedMessengerLinkTokenRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PeekConsumedMessengerLinkTokenRequest {
+    return new PeekConsumedMessengerLinkTokenRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PeekConsumedMessengerLinkTokenRequest {
+    return new PeekConsumedMessengerLinkTokenRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PeekConsumedMessengerLinkTokenRequest | PlainMessage<PeekConsumedMessengerLinkTokenRequest> | undefined, b: PeekConsumedMessengerLinkTokenRequest | PlainMessage<PeekConsumedMessengerLinkTokenRequest> | undefined): boolean {
+    return proto3.util.equals(PeekConsumedMessengerLinkTokenRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponse
+ */
+export class PeekConsumedMessengerLinkTokenResponse extends Message<PeekConsumedMessengerLinkTokenResponse> {
+  /**
+   * @generated from field: optional lobehub.v1.integration.MessengerLinkTokenConsumed consumed = 1;
+   */
+  consumed?: MessengerLinkTokenConsumed;
+
+  constructor(data?: PartialMessage<PeekConsumedMessengerLinkTokenResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "consumed", kind: "message", T: MessengerLinkTokenConsumed, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PeekConsumedMessengerLinkTokenResponse {
+    return new PeekConsumedMessengerLinkTokenResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PeekConsumedMessengerLinkTokenResponse {
+    return new PeekConsumedMessengerLinkTokenResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PeekConsumedMessengerLinkTokenResponse {
+    return new PeekConsumedMessengerLinkTokenResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PeekConsumedMessengerLinkTokenResponse | PlainMessage<PeekConsumedMessengerLinkTokenResponse> | undefined, b: PeekConsumedMessengerLinkTokenResponse | PlainMessage<PeekConsumedMessengerLinkTokenResponse> | undefined): boolean {
+    return proto3.util.equals(PeekConsumedMessengerLinkTokenResponse, a, b);
   }
 }
 

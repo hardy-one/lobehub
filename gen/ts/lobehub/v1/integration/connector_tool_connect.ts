@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CallConnectorToolRequest, CallConnectorToolResponse, DeleteConnectorToolsNotInRequest, DeleteConnectorToolsNotInResponse, GetConnectorToolRequest, GetConnectorToolResponse, ListConnectorToolsRequest, ListConnectorToolsResponse, QueryConnectorToolsRequest, QueryConnectorToolsResponse, ResetConnectorToolPermissionsRequest, ResetConnectorToolPermissionsResponse, SyncConnectorToolsRequest, SyncConnectorToolsResponse, SyncRemoteConnectorToolsRequest, SyncRemoteConnectorToolsResponse, UpdateConnectorToolPermissionRequest, UpdateConnectorToolPermissionResponse } from "./connector_tool_pb.js";
+import { CallConnectorToolRequest, CallConnectorToolResponse, CancelConnectorToolCallRequest, CancelConnectorToolCallResponse, DeleteConnectorToolsNotInRequest, DeleteConnectorToolsNotInResponse, GetConnectorToolCallRequest, GetConnectorToolCallResponse, GetConnectorToolRequest, GetConnectorToolResponse, ListConnectorToolsRequest, ListConnectorToolsResponse, QueryConnectorToolsRequest, QueryConnectorToolsResponse, ResetConnectorToolPermissionsRequest, ResetConnectorToolPermissionsResponse, ResolveConnectorToolCallRequest, ResolveConnectorToolCallResponse, StartConnectorToolCallRequest, StartConnectorToolCallResponse, SyncConnectorToolsRequest, SyncConnectorToolsResponse, SyncRemoteConnectorToolsRequest, SyncRemoteConnectorToolsResponse, UpdateConnectorToolPermissionRequest, UpdateConnectorToolPermissionResponse } from "./connector_tool_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -127,6 +127,54 @@ export const ConnectorToolService = {
       name: "CallConnectorTool",
       I: CallConnectorToolRequest,
       O: CallConnectorToolResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Starts a remote tools/call that may suspend with input_required. Returns
+     * either the complete result or a public pending elicitation projection; the
+     * private requestState stays in the configured ElicitationStore.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.StartConnectorToolCall
+     */
+    startConnectorToolCall: {
+      name: "StartConnectorToolCall",
+      I: StartConnectorToolCallRequest,
+      O: StartConnectorToolCallResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the public projection for one remote MCP elicitation, expiring a
+     * pending item past its deadline to timed_out.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.GetConnectorToolCall
+     */
+    getConnectorToolCall: {
+      name: "GetConnectorToolCall",
+      I: GetConnectorToolCallRequest,
+      O: GetConnectorToolCallResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves a pending remote MCP elicitation (first-winner, idempotent by
+     * resolution_request_id) and resumes the original tools/call on the server.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.ResolveConnectorToolCall
+     */
+    resolveConnectorToolCall: {
+      name: "ResolveConnectorToolCall",
+      I: ResolveConnectorToolCallRequest,
+      O: ResolveConnectorToolCallResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Cancels a pending remote MCP elicitation; the call is not resumed.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorToolService.CancelConnectorToolCall
+     */
+    cancelConnectorToolCall: {
+      name: "CancelConnectorToolCall",
+      I: CancelConnectorToolCallRequest,
+      O: CancelConnectorToolCallResponse,
       kind: MethodKind.Unary,
     },
   }

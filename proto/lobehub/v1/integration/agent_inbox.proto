@@ -3,6 +3,7 @@ syntax = "proto3";
 package lobehub.v1.integration;
 
 import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/agent_mail.proto";
 import "lobehub/v1/integration/integration.proto";
 
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
@@ -41,6 +42,30 @@ service AgentInboxService {
 
   // Counts unread messages for an agent (optionally one account).
   rpc CountUnreadInboxMessages(CountUnreadInboxMessagesRequest) returns (CountUnreadInboxMessagesResponse);
+
+  // Returns one visible inbox item joined with its mail content.
+  rpc GetInboxEntry(GetInboxEntryRequest) returns (GetInboxEntryResponse);
+
+  // Lists visible inbox items joined with their mail content.
+  rpc ListInboxEntries(ListInboxEntriesRequest) returns (ListInboxEntriesResponse);
+
+  // Atomically claims one unread inbox item for a wake run.
+  rpc ClaimInboxWake(ClaimInboxWakeRequest) returns (ClaimInboxWakeResponse);
+
+  // Releases a wake claim lease so a provider retry can wake it.
+  rpc ReleaseInboxWake(ReleaseInboxWakeRequest) returns (ReleaseInboxWakeResponse);
+
+  // Marks a woken item read and optionally stores the run's topic.
+  rpc MarkInboxWoken(MarkInboxWokenRequest) returns (MarkInboxWokenResponse);
+
+  // Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+  rpc ClaimInboxDigest(ClaimInboxDigestRequest) returns (ClaimInboxDigestResponse);
+
+  // Evaluates the hourly wake quota (30/account, 5/account+sender).
+  rpc CheckInboxWakeQuota(CheckInboxWakeQuotaRequest) returns (CheckInboxWakeQuotaResponse);
+
+  // Records that a wait in operation_id returned one inbox item.
+  rpc MarkInboxWaitConsumed(MarkInboxWaitConsumedRequest) returns (MarkInboxWaitConsumedResponse);
 }
 
 // AgentInboxMessage is the projection of one agent_inbox_messages row.
@@ -165,4 +190,117 @@ message CountUnreadInboxMessagesRequest {
 
 message CountUnreadInboxMessagesResponse {
   int32 unread_count = 1;
+}
+
+
+// AgentInboxEntry is one inbox item joined with its source mail content.
+message AgentInboxEntry {
+  string id = 1;
+  string agent_id = 2;
+  optional string account_id = 3;
+  string source_type = 4;
+  string source_id = 5;
+  string from = 6;
+  optional string subject = 7;
+  optional string preview = 8;
+  string text = 9;
+  string to = 10;
+  optional string message_id = 11;
+  optional string provider_message_id = 12;
+  repeated AgentMailAddress reply_to = 13;
+  repeated AgentMailAttachment attachments = 14;
+  repeated string codes = 15;
+  optional string thread_key = 16;
+  google.protobuf.Timestamp received_at = 17;
+  google.protobuf.Timestamp read_at = 18;
+  optional string topic_id = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message GetInboxEntryRequest {
+  string id = 1;
+}
+
+message GetInboxEntryResponse {
+  AgentInboxEntry entry = 1;
+}
+
+message ListInboxEntriesRequest {
+  optional string agent_id = 1;
+  optional string account_id = 2;
+  optional string thread_key = 3;
+  InboxCursor before = 4;
+  // Defaults to 20; must be between 1 and 100.
+  optional int32 limit = 5;
+  bool unread_only = 6;
+  google.protobuf.Timestamp received_after = 7;
+  google.protobuf.Timestamp received_before = 8;
+  optional string from_contains = 9;
+  optional string subject_contains = 10;
+  optional string query_contains = 11;
+}
+
+message ListInboxEntriesResponse {
+  repeated AgentInboxEntry items = 1;
+  InboxCursor next_cursor = 2;
+}
+
+message ClaimInboxWakeRequest {
+  string id = 1;
+}
+
+message ClaimInboxWakeResponse {
+  bool claimed = 1;
+}
+
+message ReleaseInboxWakeRequest {
+  string id = 1;
+}
+
+message ReleaseInboxWakeResponse {
+  bool released = 1;
+}
+
+message MarkInboxWokenRequest {
+  string id = 1;
+  optional string topic_id = 2;
+}
+
+message MarkInboxWokenResponse {
+  AgentInboxMessage message = 1;
+}
+
+message ClaimInboxDigestRequest {
+  string account_id = 1;
+  optional int32 limit = 2;
+  optional google.protobuf.Timestamp since = 3;
+}
+
+message ClaimInboxDigestResponse {
+  repeated string ids = 1;
+  repeated AgentInboxEntry items = 2;
+}
+
+message CheckInboxWakeQuotaRequest {
+  string account_id = 1;
+  optional string from = 2;
+}
+
+message CheckInboxWakeQuotaResponse {
+  bool over_budget = 1;
+  int64 account_count = 2;
+  int64 sender_count = 3;
+  int64 per_account_limit = 4;
+  int64 per_sender_limit = 5;
+  int64 window_ms = 6;
+}
+
+message MarkInboxWaitConsumedRequest {
+  string id = 1;
+  string operation_id = 2;
+}
+
+message MarkInboxWaitConsumedResponse {
+  bool updated = 1;
 }

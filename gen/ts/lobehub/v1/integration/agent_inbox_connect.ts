@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CountUnreadInboxMessagesRequest, CountUnreadInboxMessagesResponse, DeleteInboxMessageRequest, DeleteInboxMessageResponse, DeliverInboxMessageRequest, DeliverInboxMessageResponse, GetInboxMessageRequest, GetInboxMessageResponse, ListInboxMessagesRequest, ListInboxMessagesResponse, MarkAgentInboxReadRequest, MarkAgentInboxReadResponse, MarkInboxMessagesReadRequest, MarkInboxMessagesReadResponse, UpdateInboxMessageRequest, UpdateInboxMessageResponse } from "./agent_inbox_pb.js";
+import { CheckInboxWakeQuotaRequest, CheckInboxWakeQuotaResponse, ClaimInboxDigestRequest, ClaimInboxDigestResponse, ClaimInboxWakeRequest, ClaimInboxWakeResponse, CountUnreadInboxMessagesRequest, CountUnreadInboxMessagesResponse, DeleteInboxMessageRequest, DeleteInboxMessageResponse, DeliverInboxMessageRequest, DeliverInboxMessageResponse, GetInboxEntryRequest, GetInboxEntryResponse, GetInboxMessageRequest, GetInboxMessageResponse, ListInboxEntriesRequest, ListInboxEntriesResponse, ListInboxMessagesRequest, ListInboxMessagesResponse, MarkAgentInboxReadRequest, MarkAgentInboxReadResponse, MarkInboxMessagesReadRequest, MarkInboxMessagesReadResponse, MarkInboxWaitConsumedRequest, MarkInboxWaitConsumedResponse, MarkInboxWokenRequest, MarkInboxWokenResponse, ReleaseInboxWakeRequest, ReleaseInboxWakeResponse, UpdateInboxMessageRequest, UpdateInboxMessageResponse } from "./agent_inbox_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -109,6 +109,94 @@ export const AgentInboxService = {
       name: "CountUnreadInboxMessages",
       I: CountUnreadInboxMessagesRequest,
       O: CountUnreadInboxMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one visible inbox item joined with its mail content.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.GetInboxEntry
+     */
+    getInboxEntry: {
+      name: "GetInboxEntry",
+      I: GetInboxEntryRequest,
+      O: GetInboxEntryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists visible inbox items joined with their mail content.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.ListInboxEntries
+     */
+    listInboxEntries: {
+      name: "ListInboxEntries",
+      I: ListInboxEntriesRequest,
+      O: ListInboxEntriesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Atomically claims one unread inbox item for a wake run.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.ClaimInboxWake
+     */
+    claimInboxWake: {
+      name: "ClaimInboxWake",
+      I: ClaimInboxWakeRequest,
+      O: ClaimInboxWakeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Releases a wake claim lease so a provider retry can wake it.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.ReleaseInboxWake
+     */
+    releaseInboxWake: {
+      name: "ReleaseInboxWake",
+      I: ReleaseInboxWakeRequest,
+      O: ReleaseInboxWakeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Marks a woken item read and optionally stores the run's topic.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.MarkInboxWoken
+     */
+    markInboxWoken: {
+      name: "MarkInboxWoken",
+      I: MarkInboxWokenRequest,
+      O: MarkInboxWokenResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.ClaimInboxDigest
+     */
+    claimInboxDigest: {
+      name: "ClaimInboxDigest",
+      I: ClaimInboxDigestRequest,
+      O: ClaimInboxDigestResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Evaluates the hourly wake quota (30/account, 5/account+sender).
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.CheckInboxWakeQuota
+     */
+    checkInboxWakeQuota: {
+      name: "CheckInboxWakeQuota",
+      I: CheckInboxWakeQuotaRequest,
+      O: CheckInboxWakeQuotaResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Records that a wait in operation_id returned one inbox item.
+     *
+     * @generated from rpc lobehub.v1.integration.AgentInboxService.MarkInboxWaitConsumed
+     */
+    markInboxWaitConsumed: {
+      name: "MarkInboxWaitConsumed",
+      I: MarkInboxWaitConsumedRequest,
+      O: MarkInboxWaitConsumedResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -81,6 +81,10 @@ type UpdateInboundWebhookInput struct {
 	Status       store.Optional[string]
 	Config       store.Optional[map[string]any]
 	TopicID      store.Optional[*string]
+	// ExpectedConfig optionally supplies the config the caller observed.
+	// When set with a config patch, the update is compare-and-set and fails
+	// with Conflict when another edit changed the stored config.
+	ExpectedConfig *map[string]any
 }
 
 // InboundWebhookFilter filters the scoped webhook list.
@@ -341,6 +345,19 @@ func (s *InboundWebhookService) CreateInboundWebhook(
 	if err != nil {
 		return nil, mapStoreError("create inbound webhook", err)
 	}
+	auditMeta := map[string]any{
+		"direction":   "inbound",
+		"kind":        rec.Kind,
+		"autoApprove": data.Config["autoApprove"],
+	}
+	if delivery, ok := data.Config["delivery"].(map[string]any); ok {
+		if channelID, _ := delivery["channelId"].(string); channelID != "" {
+			auditMeta["channelId"] = channelID
+		}
+	}
+	if err := s.auditWebhook(ctx, normalized, "webhook.created", rec, auditMeta); err != nil {
+		return nil, err
+	}
 	return &CreateInboundWebhookResult{Webhook: rec, Secret: plaintext}, nil
 }
 
@@ -456,6 +473,13 @@ func (s *InboundWebhookService) UpdateInboundWebhook(
 		if err != nil {
 			return nil, mapStoreError("update inbound webhook", err)
 		}
+		if err := s.auditWebhook(ctx, normalized, "webhook.updated", rec, map[string]any{
+			"direction": "inbound",
+			"kind":      rec.Kind,
+			"renamed":   true,
+		}); err != nil {
+			return nil, err
+		}
 		return rec, nil
 	}
 
@@ -506,18 +530,45 @@ func (s *InboundWebhookService) UpdateInboundWebhook(
 		}
 		input.Config = store.SetOptional(normalizedConfig)
 	}
-	rec, err := webhookStore.Update(ctx, id, store.InboundWebhookUpdate{
+	update := store.InboundWebhookUpdate{
 		Name:         input.Name,
 		Instructions: input.Instructions,
 		Status:       input.Status,
 		Config:       input.Config,
 		TopicID:      input.TopicID,
-	})
+	}
+	var rec *store.InboundWebhookRecord
+	if input.Config.Set {
+		expected := target.Config
+		if input.ExpectedConfig != nil {
+			expected = *input.ExpectedConfig
+		}
+		rec, err = webhookStore.UpdateWithExpectedConfig(ctx, id, update, expected)
+	} else {
+		rec, err = webhookStore.Update(ctx, id, update)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, notFound("webhook not found")
 	}
 	if err != nil {
 		return nil, mapStoreError("update inbound webhook", err)
+	}
+	auditMeta := map[string]any{"direction": "inbound", "kind": rec.Kind}
+	if input.Config.Set {
+		if autoApprove, ok := rec.Config["autoApprove"]; ok {
+			auditMeta["autoApprove"] = autoApprove
+		}
+		if delivery, ok := rec.Config["delivery"].(map[string]any); ok {
+			if channelID, _ := delivery["channelId"].(string); channelID != "" {
+				auditMeta["channelId"] = channelID
+			}
+		}
+	}
+	if input.Status.Set {
+		auditMeta["paused"] = rec.Status == core.WebhookStatusPaused
+	}
+	if err := s.auditWebhook(ctx, normalized, "webhook.updated", rec, auditMeta); err != nil {
+		return nil, err
 	}
 	return rec, nil
 }
@@ -549,7 +600,10 @@ func (s *InboundWebhookService) DeleteInboundWebhook(
 		}
 		return mapStoreError("delete inbound webhook", err)
 	}
-	return nil
+	return s.auditWebhook(ctx, normalized, "webhook.deleted", target, map[string]any{
+		"direction": "inbound",
+		"kind":      target.Kind,
+	})
 }
 
 // RotateInboundWebhookSecret replaces the webhook secret and returns the
@@ -588,6 +642,13 @@ func (s *InboundWebhookService) RotateInboundWebhookSecret(
 	}
 	if err != nil {
 		return nil, mapStoreError("rotate inbound webhook secret", err)
+	}
+	if err := s.auditWebhook(ctx, normalized, "webhook.updated", rec, map[string]any{
+		"direction":    "inbound",
+		"kind":         rec.Kind,
+		"rotatedToken": true,
+	}); err != nil {
+		return nil, err
 	}
 	return &CreateInboundWebhookResult{Webhook: rec, Secret: plaintext}, nil
 }

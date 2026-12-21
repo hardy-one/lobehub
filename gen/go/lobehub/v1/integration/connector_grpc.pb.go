@@ -19,12 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ConnectorService_CreateConnector_FullMethodName       = "/lobehub.v1.integration.ConnectorService/CreateConnector"
-	ConnectorService_GetConnector_FullMethodName          = "/lobehub.v1.integration.ConnectorService/GetConnector"
-	ConnectorService_ListConnectors_FullMethodName        = "/lobehub.v1.integration.ConnectorService/ListConnectors"
-	ConnectorService_UpdateConnector_FullMethodName       = "/lobehub.v1.integration.ConnectorService/UpdateConnector"
-	ConnectorService_UpdateConnectorStatus_FullMethodName = "/lobehub.v1.integration.ConnectorService/UpdateConnectorStatus"
-	ConnectorService_DeleteConnector_FullMethodName       = "/lobehub.v1.integration.ConnectorService/DeleteConnector"
+	ConnectorService_CreateConnector_FullMethodName             = "/lobehub.v1.integration.ConnectorService/CreateConnector"
+	ConnectorService_GetConnector_FullMethodName                = "/lobehub.v1.integration.ConnectorService/GetConnector"
+	ConnectorService_ListConnectors_FullMethodName              = "/lobehub.v1.integration.ConnectorService/ListConnectors"
+	ConnectorService_UpdateConnector_FullMethodName             = "/lobehub.v1.integration.ConnectorService/UpdateConnector"
+	ConnectorService_UpdateConnectorStatus_FullMethodName       = "/lobehub.v1.integration.ConnectorService/UpdateConnectorStatus"
+	ConnectorService_DeleteConnector_FullMethodName             = "/lobehub.v1.integration.ConnectorService/DeleteConnector"
+	ConnectorService_BindConnectorAgent_FullMethodName          = "/lobehub.v1.integration.ConnectorService/BindConnectorAgent"
+	ConnectorService_UnbindConnectorAgent_FullMethodName        = "/lobehub.v1.integration.ConnectorService/UnbindConnectorAgent"
+	ConnectorService_CopyConnectorToAgent_FullMethodName        = "/lobehub.v1.integration.ConnectorService/CopyConnectorToAgent"
+	ConnectorService_MountConnectorToAgent_FullMethodName       = "/lobehub.v1.integration.ConnectorService/MountConnectorToAgent"
+	ConnectorService_UnmountConnectorFromAgent_FullMethodName   = "/lobehub.v1.integration.ConnectorService/UnmountConnectorFromAgent"
+	ConnectorService_GetConnectorManagePolicy_FullMethodName    = "/lobehub.v1.integration.ConnectorService/GetConnectorManagePolicy"
+	ConnectorService_UpdateConnectorManagePolicy_FullMethodName = "/lobehub.v1.integration.ConnectorService/UpdateConnectorManagePolicy"
 )
 
 // ConnectorServiceClient is the client API for ConnectorService service.
@@ -62,6 +69,20 @@ type ConnectorServiceClient interface {
 	UpdateConnectorStatus(ctx context.Context, in *UpdateConnectorStatusRequest, opts ...grpc.CallOption) (*UpdateConnectorStatusResponse, error)
 	// Hard-deletes one visible base connector (baseline connector.delete).
 	DeleteConnector(ctx context.Context, in *DeleteConnectorRequest, opts ...grpc.CallOption) (*DeleteConnectorResponse, error)
+	// Binds an existing connector to an agent (baseline bindAgent).
+	BindConnectorAgent(ctx context.Context, in *BindConnectorAgentRequest, opts ...grpc.CallOption) (*BindConnectorAgentResponse, error)
+	// Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+	UnbindConnectorAgent(ctx context.Context, in *UnbindConnectorAgentRequest, opts ...grpc.CallOption) (*UnbindConnectorAgentResponse, error)
+	// Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+	CopyConnectorToAgent(ctx context.Context, in *CopyConnectorToAgentRequest, opts ...grpc.CallOption) (*CopyConnectorToAgentResponse, error)
+	// Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+	MountConnectorToAgent(ctx context.Context, in *MountConnectorToAgentRequest, opts ...grpc.CallOption) (*MountConnectorToAgentResponse, error)
+	// Clears a connector's agent mount lock (baseline unmountFromAgent).
+	UnmountConnectorFromAgent(ctx context.Context, in *UnmountConnectorFromAgentRequest, opts ...grpc.CallOption) (*UnmountConnectorFromAgentResponse, error)
+	// Returns the caller's standing under the workspace connector member-manage policy.
+	GetConnectorManagePolicy(ctx context.Context, in *GetConnectorManagePolicyRequest, opts ...grpc.CallOption) (*GetConnectorManagePolicyResponse, error)
+	// Updates the workspace connector member-manage policy (owners/admins only).
+	UpdateConnectorManagePolicy(ctx context.Context, in *UpdateConnectorManagePolicyRequest, opts ...grpc.CallOption) (*UpdateConnectorManagePolicyResponse, error)
 }
 
 type connectorServiceClient struct {
@@ -132,6 +153,76 @@ func (c *connectorServiceClient) DeleteConnector(ctx context.Context, in *Delete
 	return out, nil
 }
 
+func (c *connectorServiceClient) BindConnectorAgent(ctx context.Context, in *BindConnectorAgentRequest, opts ...grpc.CallOption) (*BindConnectorAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BindConnectorAgentResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_BindConnectorAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) UnbindConnectorAgent(ctx context.Context, in *UnbindConnectorAgentRequest, opts ...grpc.CallOption) (*UnbindConnectorAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnbindConnectorAgentResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_UnbindConnectorAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) CopyConnectorToAgent(ctx context.Context, in *CopyConnectorToAgentRequest, opts ...grpc.CallOption) (*CopyConnectorToAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CopyConnectorToAgentResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_CopyConnectorToAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) MountConnectorToAgent(ctx context.Context, in *MountConnectorToAgentRequest, opts ...grpc.CallOption) (*MountConnectorToAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MountConnectorToAgentResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_MountConnectorToAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) UnmountConnectorFromAgent(ctx context.Context, in *UnmountConnectorFromAgentRequest, opts ...grpc.CallOption) (*UnmountConnectorFromAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnmountConnectorFromAgentResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_UnmountConnectorFromAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) GetConnectorManagePolicy(ctx context.Context, in *GetConnectorManagePolicyRequest, opts ...grpc.CallOption) (*GetConnectorManagePolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetConnectorManagePolicyResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_GetConnectorManagePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) UpdateConnectorManagePolicy(ctx context.Context, in *UpdateConnectorManagePolicyRequest, opts ...grpc.CallOption) (*UpdateConnectorManagePolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateConnectorManagePolicyResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_UpdateConnectorManagePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConnectorServiceServer is the server API for ConnectorService service.
 // All implementations must embed UnimplementedConnectorServiceServer
 // for forward compatibility.
@@ -167,6 +258,20 @@ type ConnectorServiceServer interface {
 	UpdateConnectorStatus(context.Context, *UpdateConnectorStatusRequest) (*UpdateConnectorStatusResponse, error)
 	// Hard-deletes one visible base connector (baseline connector.delete).
 	DeleteConnector(context.Context, *DeleteConnectorRequest) (*DeleteConnectorResponse, error)
+	// Binds an existing connector to an agent (baseline bindAgent).
+	BindConnectorAgent(context.Context, *BindConnectorAgentRequest) (*BindConnectorAgentResponse, error)
+	// Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+	UnbindConnectorAgent(context.Context, *UnbindConnectorAgentRequest) (*UnbindConnectorAgentResponse, error)
+	// Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+	CopyConnectorToAgent(context.Context, *CopyConnectorToAgentRequest) (*CopyConnectorToAgentResponse, error)
+	// Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+	MountConnectorToAgent(context.Context, *MountConnectorToAgentRequest) (*MountConnectorToAgentResponse, error)
+	// Clears a connector's agent mount lock (baseline unmountFromAgent).
+	UnmountConnectorFromAgent(context.Context, *UnmountConnectorFromAgentRequest) (*UnmountConnectorFromAgentResponse, error)
+	// Returns the caller's standing under the workspace connector member-manage policy.
+	GetConnectorManagePolicy(context.Context, *GetConnectorManagePolicyRequest) (*GetConnectorManagePolicyResponse, error)
+	// Updates the workspace connector member-manage policy (owners/admins only).
+	UpdateConnectorManagePolicy(context.Context, *UpdateConnectorManagePolicyRequest) (*UpdateConnectorManagePolicyResponse, error)
 	mustEmbedUnimplementedConnectorServiceServer()
 }
 
@@ -194,6 +299,27 @@ func (UnimplementedConnectorServiceServer) UpdateConnectorStatus(context.Context
 }
 func (UnimplementedConnectorServiceServer) DeleteConnector(context.Context, *DeleteConnectorRequest) (*DeleteConnectorResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteConnector not implemented")
+}
+func (UnimplementedConnectorServiceServer) BindConnectorAgent(context.Context, *BindConnectorAgentRequest) (*BindConnectorAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BindConnectorAgent not implemented")
+}
+func (UnimplementedConnectorServiceServer) UnbindConnectorAgent(context.Context, *UnbindConnectorAgentRequest) (*UnbindConnectorAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnbindConnectorAgent not implemented")
+}
+func (UnimplementedConnectorServiceServer) CopyConnectorToAgent(context.Context, *CopyConnectorToAgentRequest) (*CopyConnectorToAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CopyConnectorToAgent not implemented")
+}
+func (UnimplementedConnectorServiceServer) MountConnectorToAgent(context.Context, *MountConnectorToAgentRequest) (*MountConnectorToAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MountConnectorToAgent not implemented")
+}
+func (UnimplementedConnectorServiceServer) UnmountConnectorFromAgent(context.Context, *UnmountConnectorFromAgentRequest) (*UnmountConnectorFromAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnmountConnectorFromAgent not implemented")
+}
+func (UnimplementedConnectorServiceServer) GetConnectorManagePolicy(context.Context, *GetConnectorManagePolicyRequest) (*GetConnectorManagePolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConnectorManagePolicy not implemented")
+}
+func (UnimplementedConnectorServiceServer) UpdateConnectorManagePolicy(context.Context, *UpdateConnectorManagePolicyRequest) (*UpdateConnectorManagePolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateConnectorManagePolicy not implemented")
 }
 func (UnimplementedConnectorServiceServer) mustEmbedUnimplementedConnectorServiceServer() {}
 func (UnimplementedConnectorServiceServer) testEmbeddedByValue()                          {}
@@ -324,6 +450,132 @@ func _ConnectorService_DeleteConnector_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConnectorService_BindConnectorAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BindConnectorAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).BindConnectorAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_BindConnectorAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).BindConnectorAgent(ctx, req.(*BindConnectorAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_UnbindConnectorAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnbindConnectorAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).UnbindConnectorAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_UnbindConnectorAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).UnbindConnectorAgent(ctx, req.(*UnbindConnectorAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_CopyConnectorToAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CopyConnectorToAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).CopyConnectorToAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_CopyConnectorToAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).CopyConnectorToAgent(ctx, req.(*CopyConnectorToAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_MountConnectorToAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MountConnectorToAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).MountConnectorToAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_MountConnectorToAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).MountConnectorToAgent(ctx, req.(*MountConnectorToAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_UnmountConnectorFromAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnmountConnectorFromAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).UnmountConnectorFromAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_UnmountConnectorFromAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).UnmountConnectorFromAgent(ctx, req.(*UnmountConnectorFromAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_GetConnectorManagePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConnectorManagePolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).GetConnectorManagePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_GetConnectorManagePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).GetConnectorManagePolicy(ctx, req.(*GetConnectorManagePolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_UpdateConnectorManagePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateConnectorManagePolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).UpdateConnectorManagePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_UpdateConnectorManagePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).UpdateConnectorManagePolicy(ctx, req.(*UpdateConnectorManagePolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConnectorService_ServiceDesc is the grpc.ServiceDesc for ConnectorService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -354,6 +606,34 @@ var ConnectorService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteConnector",
 			Handler:    _ConnectorService_DeleteConnector_Handler,
+		},
+		{
+			MethodName: "BindConnectorAgent",
+			Handler:    _ConnectorService_BindConnectorAgent_Handler,
+		},
+		{
+			MethodName: "UnbindConnectorAgent",
+			Handler:    _ConnectorService_UnbindConnectorAgent_Handler,
+		},
+		{
+			MethodName: "CopyConnectorToAgent",
+			Handler:    _ConnectorService_CopyConnectorToAgent_Handler,
+		},
+		{
+			MethodName: "MountConnectorToAgent",
+			Handler:    _ConnectorService_MountConnectorToAgent_Handler,
+		},
+		{
+			MethodName: "UnmountConnectorFromAgent",
+			Handler:    _ConnectorService_UnmountConnectorFromAgent_Handler,
+		},
+		{
+			MethodName: "GetConnectorManagePolicy",
+			Handler:    _ConnectorService_GetConnectorManagePolicy_Handler,
+		},
+		{
+			MethodName: "UpdateConnectorManagePolicy",
+			Handler:    _ConnectorService_UpdateConnectorManagePolicy_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

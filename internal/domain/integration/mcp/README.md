@@ -112,8 +112,12 @@ JSON-RPC 2.0 客户端与 Elicitation 挂起/恢复状态机，供后续 AgentRu
   }
   ```
 
-  本包提供 `MemoryElicitationStore` 用于测试与单进程使用；后续 Redis/PG
-  实现可通过 `internal/platform/redis` 等现有边界注入，不直接耦合外部服务。
+  本包提供 `MemoryElicitationStore` 用于测试与单进程使用；LOBE-827 新增
+  `internal/platform/redis/mcpelicitation.Store`（版本 CAS、TTL、opaque payload）
+  与 `app.NewRedisMCPElicitationStore` 适配器，并由 `ConnectorToolService` 的
+  `StartConnectorToolCall`/`GetConnectorToolCall`/`ResolveConnectorToolCall`/
+  `CancelConnectorToolCall` RPC 接入远程 `input_required` 交互恢复（含 caller binding
+  哈希校验）。edge 装配在 `REDIS_URL` 启用时注入该 store；不直接耦合外部服务。
 
 ## 错误分类与脱敏
 
@@ -162,7 +166,6 @@ go test -p 1 -count=1 ./internal/domain/integration/mcp/...
   `DeviceStdioRelay` 接口与基于任意 `io.ReadWriteCloser` 的 stdio 帧传输）。
 - 真实 MCP Apps UI 渲染、Composio 工具/账号执行、Prompts/Resources/Sampling
   业务调用与完整 MCP 生态方法集。
-- Redis/PostgreSQL 版 `ElicitationStore` 持久化实现（仅接口与内存实现）与
-  edge/cmd 装配接线。
-- 生产级分布式唤醒/恢复 worker：跨进程 `Wait` 需由外部存储变更唤醒或重新
-  调用 `Get`/`Wait`（当前状态与幂等答案在注入存储中可跨实例恢复）。
+- PostgreSQL 版 `ElicitationStore`（Redis 版已交付并以 store 注入 edge 装配）；
+  分布式 Wait 唤醒 worker 仍延后：跨进程 `Wait` 需由外部存储变更唤醒或重新
+  调用 `Get`/`Wait`（当前状态与幂等答案在 Redis 中可跨实例恢复）。

@@ -11,8 +11,10 @@ import (
 	integrationv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/integration/mcp"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/store"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/redis/messengerlink"
 	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
@@ -33,11 +35,14 @@ func appActor(actor *kernel.ActorContext) app.Actor {
 }
 
 type handlerConfig struct {
-	clock      func() time.Time
-	cipher     integration.SecretCipher
-	tokens     integration.TokenGenerator
-	ssrfConfig *ssrf.Config
-	mcpTimeout time.Duration
+	clock              func() time.Time
+	cipher             integration.SecretCipher
+	tokens             integration.TokenGenerator
+	ssrfConfig         *ssrf.Config
+	mcpTimeout         time.Duration
+	elicitation        *mcp.ElicitationService
+	elicitationTimeout time.Duration
+	linkTokens         *messengerlink.Store
 }
 
 // HandlerOption configures the integration ConnectRPC handlers.
@@ -82,6 +87,34 @@ func WithMCPTimeout(timeout time.Duration) HandlerOption {
 	return func(c *handlerConfig) {
 		if timeout > 0 {
 			c.mcpTimeout = timeout
+		}
+	}
+}
+
+// WithMCPElicitationService injects the remote MCP elicitation state machine.
+// Production wires a persistent store; tests may use an in-memory store.
+func WithMCPElicitationService(service *mcp.ElicitationService) HandlerOption {
+	return func(c *handlerConfig) {
+		if service != nil {
+			c.elicitation = service
+		}
+	}
+}
+
+// WithMCPElicitationTimeout bounds pending remote MCP input_required items.
+func WithMCPElicitationTimeout(timeout time.Duration) HandlerOption {
+	return func(c *handlerConfig) {
+		if timeout > 0 {
+			c.elicitationTimeout = timeout
+		}
+	}
+}
+
+// WithMessengerLinkTokenStore injects the Redis-backed link token store.
+func WithMessengerLinkTokenStore(store *messengerlink.Store) HandlerOption {
+	return func(c *handlerConfig) {
+		if store != nil {
+			c.linkTokens = store
 		}
 	}
 }

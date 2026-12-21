@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateInboundWebhookRequest, CreateInboundWebhookResponse, DeleteInboundWebhookRequest, DeleteInboundWebhookResponse, GetInboundWebhookRequest, GetInboundWebhookResponse, ListInboundWebhooksRequest, ListInboundWebhooksResponse, MergeInboundWebhookStateRequest, MergeInboundWebhookStateResponse, ReleaseInboundWebhookWakeRequest, ReleaseInboundWebhookWakeResponse, ReserveInboundWebhookWakeRequest, ReserveInboundWebhookWakeResponse, RotateInboundWebhookSecretRequest, RotateInboundWebhookSecretResponse, UpdateInboundWebhookRequest, UpdateInboundWebhookResponse } from "./inbound_webhook_pb.js";
+import { CreateInboundWebhookRequest, CreateInboundWebhookResponse, DeleteInboundWebhookRequest, DeleteInboundWebhookResponse, GetInboundWebhookRequest, GetInboundWebhookResponse, ListInboundWebhookDeliveryTargetsRequest, ListInboundWebhookDeliveryTargetsResponse, ListInboundWebhooksRequest, ListInboundWebhooksResponse, MergeInboundWebhookStateRequest, MergeInboundWebhookStateResponse, RecordInboundWebhookDeliveryRequest, RecordInboundWebhookDeliveryResponse, RecordInboundWebhookRunStartedRequest, RecordInboundWebhookRunStartedResponse, ReleaseInboundWebhookWakeRequest, ReleaseInboundWebhookWakeResponse, RemoveInboundWebhookRouteRequest, RemoveInboundWebhookRouteResponse, ReserveInboundWebhookWakeRequest, ReserveInboundWebhookWakeResponse, RotateInboundWebhookSecretRequest, RotateInboundWebhookSecretResponse, UpdateInboundWebhookIfStatusRequest, UpdateInboundWebhookIfStatusResponse, UpdateInboundWebhookRequest, UpdateInboundWebhookResponse, UpsertInboundWebhookRouteRequest, UpsertInboundWebhookRouteResponse } from "./inbound_webhook_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -141,6 +141,73 @@ export const InboundWebhookService = {
       name: "ReleaseInboundWebhookWake",
       I: ReleaseInboundWebhookWakeRequest,
       O: ReleaseInboundWebhookWakeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the caller's available Channel/Thread delivery targets for an agent.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.ListInboundWebhookDeliveryTargets
+     */
+    listInboundWebhookDeliveryTargets: {
+      name: "ListInboundWebhookDeliveryTargets",
+      I: ListInboundWebhookDeliveryTargetsRequest,
+      O: ListInboundWebhookDeliveryTargetsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Adds or updates one Channel delivery route on a generic webhook using
+     * config compare-and-set; a concurrent config edit returns AlreadyExists.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.UpsertInboundWebhookRoute
+     */
+    upsertInboundWebhookRoute: {
+      name: "UpsertInboundWebhookRoute",
+      I: UpsertInboundWebhookRouteRequest,
+      O: UpsertInboundWebhookRouteResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Removes one Channel delivery route by route id or (channelId, threadId).
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.RemoveInboundWebhookRoute
+     */
+    removeInboundWebhookRoute: {
+      name: "RemoveInboundWebhookRoute",
+      I: RemoveInboundWebhookRouteRequest,
+      O: RemoveInboundWebhookRouteResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Records a real event delivery, clearing delivery-only error state.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookDelivery
+     */
+    recordInboundWebhookDelivery: {
+      name: "RecordInboundWebhookDelivery",
+      I: RecordInboundWebhookDeliveryRequest,
+      O: RecordInboundWebhookDeliveryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Records that a wake started a run, clearing wake quota/credit errors.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookRunStarted
+     */
+    recordInboundWebhookRunStarted: {
+      name: "RecordInboundWebhookRunStarted",
+      I: RecordInboundWebhookRunStartedRequest,
+      O: RecordInboundWebhookRunStartedResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a status-guarded runtime maintenance patch.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhookIfStatus
+     */
+    updateInboundWebhookIfStatus: {
+      name: "UpdateInboundWebhookIfStatus",
+      I: UpdateInboundWebhookIfStatusRequest,
+      O: UpdateInboundWebhookIfStatusResponse,
       kind: MethodKind.Unary,
     },
   }

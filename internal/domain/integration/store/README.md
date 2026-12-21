@@ -297,7 +297,8 @@
 - `ConnectorScopeStore` 不实现 agent 绑定/挂载写路径（`bindAgent` / `copyToAgent` /
   `mountToAgent` 的复制工具行与解绑）、Composio account holder 查询与
   `getDeviceMcpManifest` 等运行期设备能力；`connectorEval` 数据集隔离未实现。
-- 未实现 inbound webhook 配额/限额、wake 计数原子更新、maintenance 扫描、
+- inbound webhook 配额/限额、wake 计数、state merge、route/target 查询、maintenance
+  状态写入与 workspace audit 写入已由既有批次与 LOBE-827 交付；未实现 maintenance sweep、
   delivery 记录与 per-kind JSON schema 校验。
 - `AgentBotProvider` 未实现按 platform/applicationId 的全局 runtime lookup
   （由后续 gateway/装配层补齐）；`SystemBotProvider` 无部署管理员权限层；
@@ -306,12 +307,13 @@
 - `MessengerAccountLink` 未暴露 `findByPlatformUser` /
   `findAllByPlatformWithCredentials` 等 server-only runtime 查询；RPC 只覆盖
   用户自有 link。
-- `AgentInbox` 未实现 `agent_mails` 内容 join、wake claim/release/digest、
-  `markWaitConsumed`、`waitConsumedBy` 写入与完整 RBAC。
+- `AgentInbox` 的 `agent_mails` 内容 join、wake claim/release/markWoken、digest claim、
+  `markWaitConsumed`、`waitConsumedBy` 写入与每小时配额计数已由 LOBE-827 交付；完整 RBAC
+  仍留待后续。
 
 - `AgentMail` 未实现 starred/archived/read 标志（schema 只有 `accessed_at`）；未实现
-  `findTextFromOtherSender` / `findSecretRepeatedFromOtherSender` / `codes` 提取、
-  `hasSentInThreadTo` 与 `AgentInbox` mail join。
+  `findTextFromOtherSender` / `findSecretRepeatedFromOtherSender` / `codes` 提取与
+  `hasSentInThreadTo`；`AgentInbox` mail join 已由 LOBE-827 交付。
 - 未实现 `plugins` / `plugins_tags` 目录与标签持久化：冻结 schema 无这两张表（历史迁移
   已删除），store 不新建绕过上游链的表；目录/标签留给外部 MarketService。
 - `PluginStore` 不实现 `PluginModel` 的 Composio 投影删除（`deleteComposioProjection*` /

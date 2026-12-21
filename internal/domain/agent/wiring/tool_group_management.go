@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -178,4 +179,100 @@ func (a *GroupManagementAdapter) ExecuteAgentTasks(
 		return tools.GroupOrchestrationReceipt{}, err
 	}
 	return a.runtime.ExecuteAgentTasks(ctx, scope, input)
+}
+
+// Vote persists one group vote initiation as a pending signal row after
+// validating the group roster and explicit voter membership. Tallying and
+// member response collection remain an AgentRuntime concern; the persisted
+// signal carries everything a worker needs to run the vote.
+func (a *GroupManagementAdapter) Vote(
+	ctx context.Context,
+	scope tools.Scope,
+	input tools.GroupVoteInput,
+) (tools.GroupOrchestrationReceipt, error) {
+	if a == nil || a.db == nil {
+		return tools.GroupOrchestrationReceipt{}, fmt.Errorf("%w: agent database is not configured", tools.ErrUnavailable)
+	}
+	if strings.TrimSpace(scope.GroupID) == "" {
+		return tools.GroupOrchestrationReceipt{}, tools.ErrFailedPrecondition
+	}
+	question := strings.TrimSpace(input.Question)
+	if question == "" || len(input.Options) == 0 {
+		return tools.GroupOrchestrationReceipt{}, tools.ErrInvalidInput
+	}
+	explicitVoters := make([]string, 0, len(input.VoterAgentIDs))
+	for _, agentID := range input.VoterAgentIDs {
+		if trimmed := strings.TrimSpace(agentID); trimmed != "" {
+			explicitVoters = append(explicitVoters, trimmed)
+		}
+	}
+	groupStore, err := a.groupStoreFor(scope)
+	if err != nil {
+		return tools.GroupOrchestrationReceipt{}, err
+	}
+	groupID := strings.TrimSpace(scope.GroupID)
+	if _, err := groupStore.Get(ctx, groupID); err != nil {
+		return tools.GroupOrchestrationReceipt{}, mapAgentToolError(err)
+	}
+	if len(explicitVoters) > 0 {
+		if err := a.requireMembers(ctx, scope, explicitVoters...); err != nil {
+			return tools.GroupOrchestrationReceipt{}, err
+		}
+	} else {
+		members, listErr := groupStore.ListMembers(ctx, groupID)
+		if listErr != nil {
+			return tools.GroupOrchestrationReceipt{}, mapAgentToolError(listErr)
+		}
+		for _, member := range members {
+			if member.Enabled {
+				explicitVoters = append(explicitVoters, member.AgentID)
+			}
+		}
+	}
+	if len(explicitVoters) == 0 {
+		return tools.GroupOrchestrationReceipt{}, fmt.Errorf("%w: group has no enabled voters", tools.ErrFailedPrecondition)
+	}
+	userID := strings.TrimSpace(scope.UserID)
+	if userID == "" {
+		return tools.GroupOrchestrationReceipt{}, tools.ErrPermissionDenied
+	}
+	payload, err := json.Marshal(map[string]any{
+		"question":         question,
+		"options":          input.Options,
+		"voterAgentIds":    explicitVoters,
+		"requireReasoning": input.RequireReasoning,
+	})
+	if err != nil {
+		return tools.GroupOrchestrationReceipt{}, tools.ErrInvalidInput
+	}
+	metadata, err := json.Marshal(map[string]any{
+		"groupId": groupID,
+	})
+	if err != nil {
+		return tools.GroupOrchestrationReceipt{}, tools.ErrInvalidInput
+	}
+	workspaceArg := any(nil)
+	if ws := strings.TrimSpace(scope.WorkspaceID); ws != "" {
+		workspaceArg = ws
+	}
+	now := a.now()
+	scopeKey := "group-management:vote:" + groupID
+	var voteID string
+	err = a.db.QueryRowContext(ctx, `
+		INSERT INTO signals (
+			user_id, workspace_id, source, type, external_id, payload, status,
+			scope_key, metadata, occurred_at, created_at, updated_at
+		) VALUES ($1, $2, 'group-management', 'vote', gen_random_uuid()::text,
+			$3::jsonb, 'pending', $4, $5::jsonb, $6, $6, $6)
+		RETURNING id::text`,
+		userID, workspaceArg, string(payload), scopeKey, string(metadata), now,
+	).Scan(&voteID)
+	if err != nil {
+		return tools.GroupOrchestrationReceipt{}, mapAgentToolError(err)
+	}
+	return tools.GroupOrchestrationReceipt{
+		Status:   "pending",
+		VoteID:   voteID,
+		AgentIDs: explicitVoters,
+	}, nil
 }

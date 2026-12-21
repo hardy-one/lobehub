@@ -36,6 +36,7 @@ func (c *Client) handleLegacyElicitationRequest(
 		Checkpoint: elicitationCheckpoint{Round: 1},
 		Deadline:   active.deadline,
 		ToolCallID: active.toolCallID,
+		Binding:    active.binding,
 	})
 	if err != nil {
 		return nil, &rpcHandlerError{code: core.CodeInternalError}

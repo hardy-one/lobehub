@@ -1346,6 +1346,552 @@ func (x *UnlinkMessengerResponse) GetDeletedCount() int32 {
 	return 0
 }
 
+// MessengerLinkTokenPayload mirrors the Redis LinkTokenPayload.
+type MessengerLinkTokenPayload struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CreatedAt        int64                  `protobuf:"varint,1,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Platform         string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	PlatformUserId   string                 `protobuf:"bytes,3,opt,name=platform_user_id,json=platformUserId,proto3" json:"platform_user_id,omitempty"`
+	PlatformUsername *string                `protobuf:"bytes,4,opt,name=platform_username,json=platformUsername,proto3,oneof" json:"platform_username,omitempty"`
+	TenantId         *string                `protobuf:"bytes,5,opt,name=tenant_id,json=tenantId,proto3,oneof" json:"tenant_id,omitempty"`
+	TenantName       *string                `protobuf:"bytes,6,opt,name=tenant_name,json=tenantName,proto3,oneof" json:"tenant_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *MessengerLinkTokenPayload) Reset() {
+	*x = MessengerLinkTokenPayload{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessengerLinkTokenPayload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessengerLinkTokenPayload) ProtoMessage() {}
+
+func (x *MessengerLinkTokenPayload) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessengerLinkTokenPayload.ProtoReflect.Descriptor instead.
+func (*MessengerLinkTokenPayload) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *MessengerLinkTokenPayload) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *MessengerLinkTokenPayload) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *MessengerLinkTokenPayload) GetPlatformUserId() string {
+	if x != nil {
+		return x.PlatformUserId
+	}
+	return ""
+}
+
+func (x *MessengerLinkTokenPayload) GetPlatformUsername() string {
+	if x != nil && x.PlatformUsername != nil {
+		return *x.PlatformUsername
+	}
+	return ""
+}
+
+func (x *MessengerLinkTokenPayload) GetTenantId() string {
+	if x != nil && x.TenantId != nil {
+		return *x.TenantId
+	}
+	return ""
+}
+
+func (x *MessengerLinkTokenPayload) GetTenantName() string {
+	if x != nil && x.TenantName != nil {
+		return *x.TenantName
+	}
+	return ""
+}
+
+// MessengerLinkTokenConsumed mirrors the post-consume marker.
+type MessengerLinkTokenConsumed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConsumedAt    int64                  `protobuf:"varint,1,opt,name=consumed_at,json=consumedAt,proto3" json:"consumed_at,omitempty"`
+	Platform      string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	TenantId      *string                `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3,oneof" json:"tenant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessengerLinkTokenConsumed) Reset() {
+	*x = MessengerLinkTokenConsumed{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessengerLinkTokenConsumed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessengerLinkTokenConsumed) ProtoMessage() {}
+
+func (x *MessengerLinkTokenConsumed) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessengerLinkTokenConsumed.ProtoReflect.Descriptor instead.
+func (*MessengerLinkTokenConsumed) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *MessengerLinkTokenConsumed) GetConsumedAt() int64 {
+	if x != nil {
+		return x.ConsumedAt
+	}
+	return 0
+}
+
+func (x *MessengerLinkTokenConsumed) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *MessengerLinkTokenConsumed) GetTenantId() string {
+	if x != nil && x.TenantId != nil {
+		return *x.TenantId
+	}
+	return ""
+}
+
+type IssueMessengerLinkTokenRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Platform         string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	PlatformUserId   string                 `protobuf:"bytes,2,opt,name=platform_user_id,json=platformUserId,proto3" json:"platform_user_id,omitempty"`
+	PlatformUsername *string                `protobuf:"bytes,3,opt,name=platform_username,json=platformUsername,proto3,oneof" json:"platform_username,omitempty"`
+	TenantId         *string                `protobuf:"bytes,4,opt,name=tenant_id,json=tenantId,proto3,oneof" json:"tenant_id,omitempty"`
+	TenantName       *string                `protobuf:"bytes,5,opt,name=tenant_name,json=tenantName,proto3,oneof" json:"tenant_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *IssueMessengerLinkTokenRequest) Reset() {
+	*x = IssueMessengerLinkTokenRequest{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueMessengerLinkTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueMessengerLinkTokenRequest) ProtoMessage() {}
+
+func (x *IssueMessengerLinkTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueMessengerLinkTokenRequest.ProtoReflect.Descriptor instead.
+func (*IssueMessengerLinkTokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *IssueMessengerLinkTokenRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *IssueMessengerLinkTokenRequest) GetPlatformUserId() string {
+	if x != nil {
+		return x.PlatformUserId
+	}
+	return ""
+}
+
+func (x *IssueMessengerLinkTokenRequest) GetPlatformUsername() string {
+	if x != nil && x.PlatformUsername != nil {
+		return *x.PlatformUsername
+	}
+	return ""
+}
+
+func (x *IssueMessengerLinkTokenRequest) GetTenantId() string {
+	if x != nil && x.TenantId != nil {
+		return *x.TenantId
+	}
+	return ""
+}
+
+func (x *IssueMessengerLinkTokenRequest) GetTenantName() string {
+	if x != nil && x.TenantName != nil {
+		return *x.TenantName
+	}
+	return ""
+}
+
+type IssueMessengerLinkTokenResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Token         string                     `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	Payload       *MessengerLinkTokenPayload `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IssueMessengerLinkTokenResponse) Reset() {
+	*x = IssueMessengerLinkTokenResponse{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueMessengerLinkTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueMessengerLinkTokenResponse) ProtoMessage() {}
+
+func (x *IssueMessengerLinkTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueMessengerLinkTokenResponse.ProtoReflect.Descriptor instead.
+func (*IssueMessengerLinkTokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *IssueMessengerLinkTokenResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *IssueMessengerLinkTokenResponse) GetPayload() *MessengerLinkTokenPayload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+type PeekMessengerLinkTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeekMessengerLinkTokenRequest) Reset() {
+	*x = PeekMessengerLinkTokenRequest{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeekMessengerLinkTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeekMessengerLinkTokenRequest) ProtoMessage() {}
+
+func (x *PeekMessengerLinkTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeekMessengerLinkTokenRequest.ProtoReflect.Descriptor instead.
+func (*PeekMessengerLinkTokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PeekMessengerLinkTokenRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type PeekMessengerLinkTokenResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Payload       *MessengerLinkTokenPayload `protobuf:"bytes,1,opt,name=payload,proto3,oneof" json:"payload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeekMessengerLinkTokenResponse) Reset() {
+	*x = PeekMessengerLinkTokenResponse{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeekMessengerLinkTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeekMessengerLinkTokenResponse) ProtoMessage() {}
+
+func (x *PeekMessengerLinkTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeekMessengerLinkTokenResponse.ProtoReflect.Descriptor instead.
+func (*PeekMessengerLinkTokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *PeekMessengerLinkTokenResponse) GetPayload() *MessengerLinkTokenPayload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+type ConsumeMessengerLinkTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConsumeMessengerLinkTokenRequest) Reset() {
+	*x = ConsumeMessengerLinkTokenRequest{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConsumeMessengerLinkTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConsumeMessengerLinkTokenRequest) ProtoMessage() {}
+
+func (x *ConsumeMessengerLinkTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConsumeMessengerLinkTokenRequest.ProtoReflect.Descriptor instead.
+func (*ConsumeMessengerLinkTokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ConsumeMessengerLinkTokenRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type ConsumeMessengerLinkTokenResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Payload       *MessengerLinkTokenPayload  `protobuf:"bytes,1,opt,name=payload,proto3,oneof" json:"payload,omitempty"`
+	Consumed      *MessengerLinkTokenConsumed `protobuf:"bytes,2,opt,name=consumed,proto3,oneof" json:"consumed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConsumeMessengerLinkTokenResponse) Reset() {
+	*x = ConsumeMessengerLinkTokenResponse{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConsumeMessengerLinkTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConsumeMessengerLinkTokenResponse) ProtoMessage() {}
+
+func (x *ConsumeMessengerLinkTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConsumeMessengerLinkTokenResponse.ProtoReflect.Descriptor instead.
+func (*ConsumeMessengerLinkTokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ConsumeMessengerLinkTokenResponse) GetPayload() *MessengerLinkTokenPayload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *ConsumeMessengerLinkTokenResponse) GetConsumed() *MessengerLinkTokenConsumed {
+	if x != nil {
+		return x.Consumed
+	}
+	return nil
+}
+
+type PeekConsumedMessengerLinkTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeekConsumedMessengerLinkTokenRequest) Reset() {
+	*x = PeekConsumedMessengerLinkTokenRequest{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeekConsumedMessengerLinkTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeekConsumedMessengerLinkTokenRequest) ProtoMessage() {}
+
+func (x *PeekConsumedMessengerLinkTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeekConsumedMessengerLinkTokenRequest.ProtoReflect.Descriptor instead.
+func (*PeekConsumedMessengerLinkTokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *PeekConsumedMessengerLinkTokenRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type PeekConsumedMessengerLinkTokenResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Consumed      *MessengerLinkTokenConsumed `protobuf:"bytes,1,opt,name=consumed,proto3,oneof" json:"consumed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeekConsumedMessengerLinkTokenResponse) Reset() {
+	*x = PeekConsumedMessengerLinkTokenResponse{}
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeekConsumedMessengerLinkTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeekConsumedMessengerLinkTokenResponse) ProtoMessage() {}
+
+func (x *PeekConsumedMessengerLinkTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_messenger_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeekConsumedMessengerLinkTokenResponse.ProtoReflect.Descriptor instead.
+func (*PeekConsumedMessengerLinkTokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_messenger_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *PeekConsumedMessengerLinkTokenResponse) GetConsumed() *MessengerLinkTokenConsumed {
+	if x != nil {
+		return x.Consumed
+	}
+	return nil
+}
+
 var File_lobehub_v1_integration_messenger_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_messenger_proto_rawDesc = "" +
@@ -1468,19 +2014,76 @@ const file_lobehub_v1_integration_messenger_proto_rawDesc = "" +
 	"\n" +
 	"_tenant_id\">\n" +
 	"\x17UnlinkMessengerResponse\x12#\n" +
-	"\rdeleted_count\x18\x01 \x01(\x05R\fdeletedCount2\xa5\x05\n" +
+	"\rdeleted_count\x18\x01 \x01(\x05R\fdeletedCount\"\xae\x02\n" +
+	"\x19MessengerLinkTokenPayload\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x01 \x01(\x03R\tcreatedAt\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12(\n" +
+	"\x10platform_user_id\x18\x03 \x01(\tR\x0eplatformUserId\x120\n" +
+	"\x11platform_username\x18\x04 \x01(\tH\x00R\x10platformUsername\x88\x01\x01\x12 \n" +
+	"\ttenant_id\x18\x05 \x01(\tH\x01R\btenantId\x88\x01\x01\x12$\n" +
+	"\vtenant_name\x18\x06 \x01(\tH\x02R\n" +
+	"tenantName\x88\x01\x01B\x14\n" +
+	"\x12_platform_usernameB\f\n" +
+	"\n" +
+	"_tenant_idB\x0e\n" +
+	"\f_tenant_name\"\x89\x01\n" +
+	"\x1aMessengerLinkTokenConsumed\x12\x1f\n" +
+	"\vconsumed_at\x18\x01 \x01(\x03R\n" +
+	"consumedAt\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12 \n" +
+	"\ttenant_id\x18\x03 \x01(\tH\x00R\btenantId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_tenant_id\"\x94\x02\n" +
+	"\x1eIssueMessengerLinkTokenRequest\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12(\n" +
+	"\x10platform_user_id\x18\x02 \x01(\tR\x0eplatformUserId\x120\n" +
+	"\x11platform_username\x18\x03 \x01(\tH\x00R\x10platformUsername\x88\x01\x01\x12 \n" +
+	"\ttenant_id\x18\x04 \x01(\tH\x01R\btenantId\x88\x01\x01\x12$\n" +
+	"\vtenant_name\x18\x05 \x01(\tH\x02R\n" +
+	"tenantName\x88\x01\x01B\x14\n" +
+	"\x12_platform_usernameB\f\n" +
+	"\n" +
+	"_tenant_idB\x0e\n" +
+	"\f_tenant_name\"\x84\x01\n" +
+	"\x1fIssueMessengerLinkTokenResponse\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12K\n" +
+	"\apayload\x18\x02 \x01(\v21.lobehub.v1.integration.MessengerLinkTokenPayloadR\apayload\"5\n" +
+	"\x1dPeekMessengerLinkTokenRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"~\n" +
+	"\x1ePeekMessengerLinkTokenResponse\x12P\n" +
+	"\apayload\x18\x01 \x01(\v21.lobehub.v1.integration.MessengerLinkTokenPayloadH\x00R\apayload\x88\x01\x01B\n" +
+	"\n" +
+	"\b_payload\"8\n" +
+	" ConsumeMessengerLinkTokenRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xe3\x01\n" +
+	"!ConsumeMessengerLinkTokenResponse\x12P\n" +
+	"\apayload\x18\x01 \x01(\v21.lobehub.v1.integration.MessengerLinkTokenPayloadH\x00R\apayload\x88\x01\x01\x12S\n" +
+	"\bconsumed\x18\x02 \x01(\v22.lobehub.v1.integration.MessengerLinkTokenConsumedH\x01R\bconsumed\x88\x01\x01B\n" +
+	"\n" +
+	"\b_payloadB\v\n" +
+	"\t_consumed\"=\n" +
+	"%PeekConsumedMessengerLinkTokenRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\x8a\x01\n" +
+	"&PeekConsumedMessengerLinkTokenResponse\x12S\n" +
+	"\bconsumed\x18\x01 \x01(\v22.lobehub.v1.integration.MessengerLinkTokenConsumedH\x00R\bconsumed\x88\x01\x01B\v\n" +
+	"\t_consumed2\xa5\x05\n" +
 	"\x1cMessengerInstallationService\x12{\n" +
 	"\x12UpsertInstallation\x121.lobehub.v1.integration.UpsertInstallationRequest\x1a2.lobehub.v1.integration.UpsertInstallationResponse\x12r\n" +
 	"\x0fGetInstallation\x12..lobehub.v1.integration.GetInstallationRequest\x1a/.lobehub.v1.integration.GetInstallationResponse\x12x\n" +
 	"\x11ListInstallations\x120.lobehub.v1.integration.ListInstallationsRequest\x1a1.lobehub.v1.integration.ListInstallationsResponse\x12{\n" +
 	"\x12RevokeInstallation\x121.lobehub.v1.integration.RevokeInstallationRequest\x1a2.lobehub.v1.integration.RevokeInstallationResponse\x12\x9c\x01\n" +
-	"\x1dRotateInstallationCredentials\x12<.lobehub.v1.integration.RotateInstallationCredentialsRequest\x1a=.lobehub.v1.integration.RotateInstallationCredentialsResponse2\x9e\x05\n" +
+	"\x1dRotateInstallationCredentials\x12<.lobehub.v1.integration.RotateInstallationCredentialsRequest\x1a=.lobehub.v1.integration.RotateInstallationCredentialsResponse2\xea\t\n" +
 	"\x1bMessengerAccountLinkService\x12~\n" +
 	"\x13UpsertMessengerLink\x122.lobehub.v1.integration.UpsertMessengerLinkRequest\x1a3.lobehub.v1.integration.UpsertMessengerLinkResponse\x12u\n" +
 	"\x10GetMessengerLink\x12/.lobehub.v1.integration.GetMessengerLinkRequest\x1a0.lobehub.v1.integration.GetMessengerLinkResponse\x12{\n" +
 	"\x12ListMessengerLinks\x121.lobehub.v1.integration.ListMessengerLinksRequest\x1a2.lobehub.v1.integration.ListMessengerLinksResponse\x12\x96\x01\n" +
 	"\x1bSetMessengerLinkActiveAgent\x12:.lobehub.v1.integration.SetMessengerLinkActiveAgentRequest\x1a;.lobehub.v1.integration.SetMessengerLinkActiveAgentResponse\x12r\n" +
-	"\x0fUnlinkMessenger\x12..lobehub.v1.integration.UnlinkMessengerRequest\x1a/.lobehub.v1.integration.UnlinkMessengerResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
+	"\x0fUnlinkMessenger\x12..lobehub.v1.integration.UnlinkMessengerRequest\x1a/.lobehub.v1.integration.UnlinkMessengerResponse\x12\x8a\x01\n" +
+	"\x17IssueMessengerLinkToken\x126.lobehub.v1.integration.IssueMessengerLinkTokenRequest\x1a7.lobehub.v1.integration.IssueMessengerLinkTokenResponse\x12\x87\x01\n" +
+	"\x16PeekMessengerLinkToken\x125.lobehub.v1.integration.PeekMessengerLinkTokenRequest\x1a6.lobehub.v1.integration.PeekMessengerLinkTokenResponse\x12\x90\x01\n" +
+	"\x19ConsumeMessengerLinkToken\x128.lobehub.v1.integration.ConsumeMessengerLinkTokenRequest\x1a9.lobehub.v1.integration.ConsumeMessengerLinkTokenResponse\x12\x9f\x01\n" +
+	"\x1ePeekConsumedMessengerLinkToken\x12=.lobehub.v1.integration.PeekConsumedMessengerLinkTokenRequest\x1a>.lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_integration_messenger_proto_rawDescOnce sync.Once
@@ -1494,86 +2097,109 @@ func file_lobehub_v1_integration_messenger_proto_rawDescGZIP() []byte {
 	return file_lobehub_v1_integration_messenger_proto_rawDescData
 }
 
-var file_lobehub_v1_integration_messenger_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_lobehub_v1_integration_messenger_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_lobehub_v1_integration_messenger_proto_goTypes = []any{
-	(*MessengerInstallation)(nil),                 // 0: lobehub.v1.integration.MessengerInstallation
-	(*UpsertInstallationRequest)(nil),             // 1: lobehub.v1.integration.UpsertInstallationRequest
-	(*UpsertInstallationResponse)(nil),            // 2: lobehub.v1.integration.UpsertInstallationResponse
-	(*GetInstallationRequest)(nil),                // 3: lobehub.v1.integration.GetInstallationRequest
-	(*GetInstallationResponse)(nil),               // 4: lobehub.v1.integration.GetInstallationResponse
-	(*ListInstallationsRequest)(nil),              // 5: lobehub.v1.integration.ListInstallationsRequest
-	(*ListInstallationsResponse)(nil),             // 6: lobehub.v1.integration.ListInstallationsResponse
-	(*RevokeInstallationRequest)(nil),             // 7: lobehub.v1.integration.RevokeInstallationRequest
-	(*RevokeInstallationResponse)(nil),            // 8: lobehub.v1.integration.RevokeInstallationResponse
-	(*RotateInstallationCredentialsRequest)(nil),  // 9: lobehub.v1.integration.RotateInstallationCredentialsRequest
-	(*RotateInstallationCredentialsResponse)(nil), // 10: lobehub.v1.integration.RotateInstallationCredentialsResponse
-	(*MessengerAccountLink)(nil),                  // 11: lobehub.v1.integration.MessengerAccountLink
-	(*UpsertMessengerLinkRequest)(nil),            // 12: lobehub.v1.integration.UpsertMessengerLinkRequest
-	(*UpsertMessengerLinkResponse)(nil),           // 13: lobehub.v1.integration.UpsertMessengerLinkResponse
-	(*GetMessengerLinkRequest)(nil),               // 14: lobehub.v1.integration.GetMessengerLinkRequest
-	(*GetMessengerLinkResponse)(nil),              // 15: lobehub.v1.integration.GetMessengerLinkResponse
-	(*ListMessengerLinksRequest)(nil),             // 16: lobehub.v1.integration.ListMessengerLinksRequest
-	(*ListMessengerLinksResponse)(nil),            // 17: lobehub.v1.integration.ListMessengerLinksResponse
-	(*SetMessengerLinkActiveAgentRequest)(nil),    // 18: lobehub.v1.integration.SetMessengerLinkActiveAgentRequest
-	(*SetMessengerLinkActiveAgentResponse)(nil),   // 19: lobehub.v1.integration.SetMessengerLinkActiveAgentResponse
-	(*UnlinkMessengerRequest)(nil),                // 20: lobehub.v1.integration.UnlinkMessengerRequest
-	(*UnlinkMessengerResponse)(nil),               // 21: lobehub.v1.integration.UnlinkMessengerResponse
-	(*structpb.Struct)(nil),                       // 22: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                 // 23: google.protobuf.Timestamp
-	(*NullableString)(nil),                        // 24: lobehub.v1.integration.NullableString
+	(*MessengerInstallation)(nil),                  // 0: lobehub.v1.integration.MessengerInstallation
+	(*UpsertInstallationRequest)(nil),              // 1: lobehub.v1.integration.UpsertInstallationRequest
+	(*UpsertInstallationResponse)(nil),             // 2: lobehub.v1.integration.UpsertInstallationResponse
+	(*GetInstallationRequest)(nil),                 // 3: lobehub.v1.integration.GetInstallationRequest
+	(*GetInstallationResponse)(nil),                // 4: lobehub.v1.integration.GetInstallationResponse
+	(*ListInstallationsRequest)(nil),               // 5: lobehub.v1.integration.ListInstallationsRequest
+	(*ListInstallationsResponse)(nil),              // 6: lobehub.v1.integration.ListInstallationsResponse
+	(*RevokeInstallationRequest)(nil),              // 7: lobehub.v1.integration.RevokeInstallationRequest
+	(*RevokeInstallationResponse)(nil),             // 8: lobehub.v1.integration.RevokeInstallationResponse
+	(*RotateInstallationCredentialsRequest)(nil),   // 9: lobehub.v1.integration.RotateInstallationCredentialsRequest
+	(*RotateInstallationCredentialsResponse)(nil),  // 10: lobehub.v1.integration.RotateInstallationCredentialsResponse
+	(*MessengerAccountLink)(nil),                   // 11: lobehub.v1.integration.MessengerAccountLink
+	(*UpsertMessengerLinkRequest)(nil),             // 12: lobehub.v1.integration.UpsertMessengerLinkRequest
+	(*UpsertMessengerLinkResponse)(nil),            // 13: lobehub.v1.integration.UpsertMessengerLinkResponse
+	(*GetMessengerLinkRequest)(nil),                // 14: lobehub.v1.integration.GetMessengerLinkRequest
+	(*GetMessengerLinkResponse)(nil),               // 15: lobehub.v1.integration.GetMessengerLinkResponse
+	(*ListMessengerLinksRequest)(nil),              // 16: lobehub.v1.integration.ListMessengerLinksRequest
+	(*ListMessengerLinksResponse)(nil),             // 17: lobehub.v1.integration.ListMessengerLinksResponse
+	(*SetMessengerLinkActiveAgentRequest)(nil),     // 18: lobehub.v1.integration.SetMessengerLinkActiveAgentRequest
+	(*SetMessengerLinkActiveAgentResponse)(nil),    // 19: lobehub.v1.integration.SetMessengerLinkActiveAgentResponse
+	(*UnlinkMessengerRequest)(nil),                 // 20: lobehub.v1.integration.UnlinkMessengerRequest
+	(*UnlinkMessengerResponse)(nil),                // 21: lobehub.v1.integration.UnlinkMessengerResponse
+	(*MessengerLinkTokenPayload)(nil),              // 22: lobehub.v1.integration.MessengerLinkTokenPayload
+	(*MessengerLinkTokenConsumed)(nil),             // 23: lobehub.v1.integration.MessengerLinkTokenConsumed
+	(*IssueMessengerLinkTokenRequest)(nil),         // 24: lobehub.v1.integration.IssueMessengerLinkTokenRequest
+	(*IssueMessengerLinkTokenResponse)(nil),        // 25: lobehub.v1.integration.IssueMessengerLinkTokenResponse
+	(*PeekMessengerLinkTokenRequest)(nil),          // 26: lobehub.v1.integration.PeekMessengerLinkTokenRequest
+	(*PeekMessengerLinkTokenResponse)(nil),         // 27: lobehub.v1.integration.PeekMessengerLinkTokenResponse
+	(*ConsumeMessengerLinkTokenRequest)(nil),       // 28: lobehub.v1.integration.ConsumeMessengerLinkTokenRequest
+	(*ConsumeMessengerLinkTokenResponse)(nil),      // 29: lobehub.v1.integration.ConsumeMessengerLinkTokenResponse
+	(*PeekConsumedMessengerLinkTokenRequest)(nil),  // 30: lobehub.v1.integration.PeekConsumedMessengerLinkTokenRequest
+	(*PeekConsumedMessengerLinkTokenResponse)(nil), // 31: lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponse
+	(*structpb.Struct)(nil),                        // 32: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                  // 33: google.protobuf.Timestamp
+	(*NullableString)(nil),                         // 34: lobehub.v1.integration.NullableString
 }
 var file_lobehub_v1_integration_messenger_proto_depIdxs = []int32{
-	22, // 0: lobehub.v1.integration.MessengerInstallation.metadata:type_name -> google.protobuf.Struct
-	23, // 1: lobehub.v1.integration.MessengerInstallation.token_expires_at:type_name -> google.protobuf.Timestamp
-	23, // 2: lobehub.v1.integration.MessengerInstallation.revoked_at:type_name -> google.protobuf.Timestamp
-	23, // 3: lobehub.v1.integration.MessengerInstallation.accessed_at:type_name -> google.protobuf.Timestamp
-	23, // 4: lobehub.v1.integration.MessengerInstallation.created_at:type_name -> google.protobuf.Timestamp
-	23, // 5: lobehub.v1.integration.MessengerInstallation.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 6: lobehub.v1.integration.UpsertInstallationRequest.credentials:type_name -> google.protobuf.Struct
-	22, // 7: lobehub.v1.integration.UpsertInstallationRequest.metadata:type_name -> google.protobuf.Struct
-	23, // 8: lobehub.v1.integration.UpsertInstallationRequest.token_expires_at:type_name -> google.protobuf.Timestamp
+	32, // 0: lobehub.v1.integration.MessengerInstallation.metadata:type_name -> google.protobuf.Struct
+	33, // 1: lobehub.v1.integration.MessengerInstallation.token_expires_at:type_name -> google.protobuf.Timestamp
+	33, // 2: lobehub.v1.integration.MessengerInstallation.revoked_at:type_name -> google.protobuf.Timestamp
+	33, // 3: lobehub.v1.integration.MessengerInstallation.accessed_at:type_name -> google.protobuf.Timestamp
+	33, // 4: lobehub.v1.integration.MessengerInstallation.created_at:type_name -> google.protobuf.Timestamp
+	33, // 5: lobehub.v1.integration.MessengerInstallation.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 6: lobehub.v1.integration.UpsertInstallationRequest.credentials:type_name -> google.protobuf.Struct
+	32, // 7: lobehub.v1.integration.UpsertInstallationRequest.metadata:type_name -> google.protobuf.Struct
+	33, // 8: lobehub.v1.integration.UpsertInstallationRequest.token_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 9: lobehub.v1.integration.UpsertInstallationResponse.installation:type_name -> lobehub.v1.integration.MessengerInstallation
 	0,  // 10: lobehub.v1.integration.GetInstallationResponse.installation:type_name -> lobehub.v1.integration.MessengerInstallation
 	0,  // 11: lobehub.v1.integration.ListInstallationsResponse.items:type_name -> lobehub.v1.integration.MessengerInstallation
 	0,  // 12: lobehub.v1.integration.RevokeInstallationResponse.installation:type_name -> lobehub.v1.integration.MessengerInstallation
-	22, // 13: lobehub.v1.integration.RotateInstallationCredentialsRequest.credentials:type_name -> google.protobuf.Struct
-	23, // 14: lobehub.v1.integration.RotateInstallationCredentialsRequest.token_expires_at:type_name -> google.protobuf.Timestamp
+	32, // 13: lobehub.v1.integration.RotateInstallationCredentialsRequest.credentials:type_name -> google.protobuf.Struct
+	33, // 14: lobehub.v1.integration.RotateInstallationCredentialsRequest.token_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 15: lobehub.v1.integration.RotateInstallationCredentialsResponse.installation:type_name -> lobehub.v1.integration.MessengerInstallation
-	23, // 16: lobehub.v1.integration.MessengerAccountLink.accessed_at:type_name -> google.protobuf.Timestamp
-	23, // 17: lobehub.v1.integration.MessengerAccountLink.created_at:type_name -> google.protobuf.Timestamp
-	23, // 18: lobehub.v1.integration.MessengerAccountLink.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 19: lobehub.v1.integration.UpsertMessengerLinkRequest.credentials:type_name -> google.protobuf.Struct
-	24, // 20: lobehub.v1.integration.UpsertMessengerLinkRequest.active_agent_id:type_name -> lobehub.v1.integration.NullableString
+	33, // 16: lobehub.v1.integration.MessengerAccountLink.accessed_at:type_name -> google.protobuf.Timestamp
+	33, // 17: lobehub.v1.integration.MessengerAccountLink.created_at:type_name -> google.protobuf.Timestamp
+	33, // 18: lobehub.v1.integration.MessengerAccountLink.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 19: lobehub.v1.integration.UpsertMessengerLinkRequest.credentials:type_name -> google.protobuf.Struct
+	34, // 20: lobehub.v1.integration.UpsertMessengerLinkRequest.active_agent_id:type_name -> lobehub.v1.integration.NullableString
 	11, // 21: lobehub.v1.integration.UpsertMessengerLinkResponse.link:type_name -> lobehub.v1.integration.MessengerAccountLink
 	11, // 22: lobehub.v1.integration.GetMessengerLinkResponse.link:type_name -> lobehub.v1.integration.MessengerAccountLink
 	11, // 23: lobehub.v1.integration.ListMessengerLinksResponse.items:type_name -> lobehub.v1.integration.MessengerAccountLink
-	24, // 24: lobehub.v1.integration.SetMessengerLinkActiveAgentRequest.active_agent_id:type_name -> lobehub.v1.integration.NullableString
+	34, // 24: lobehub.v1.integration.SetMessengerLinkActiveAgentRequest.active_agent_id:type_name -> lobehub.v1.integration.NullableString
 	11, // 25: lobehub.v1.integration.SetMessengerLinkActiveAgentResponse.link:type_name -> lobehub.v1.integration.MessengerAccountLink
-	1,  // 26: lobehub.v1.integration.MessengerInstallationService.UpsertInstallation:input_type -> lobehub.v1.integration.UpsertInstallationRequest
-	3,  // 27: lobehub.v1.integration.MessengerInstallationService.GetInstallation:input_type -> lobehub.v1.integration.GetInstallationRequest
-	5,  // 28: lobehub.v1.integration.MessengerInstallationService.ListInstallations:input_type -> lobehub.v1.integration.ListInstallationsRequest
-	7,  // 29: lobehub.v1.integration.MessengerInstallationService.RevokeInstallation:input_type -> lobehub.v1.integration.RevokeInstallationRequest
-	9,  // 30: lobehub.v1.integration.MessengerInstallationService.RotateInstallationCredentials:input_type -> lobehub.v1.integration.RotateInstallationCredentialsRequest
-	12, // 31: lobehub.v1.integration.MessengerAccountLinkService.UpsertMessengerLink:input_type -> lobehub.v1.integration.UpsertMessengerLinkRequest
-	14, // 32: lobehub.v1.integration.MessengerAccountLinkService.GetMessengerLink:input_type -> lobehub.v1.integration.GetMessengerLinkRequest
-	16, // 33: lobehub.v1.integration.MessengerAccountLinkService.ListMessengerLinks:input_type -> lobehub.v1.integration.ListMessengerLinksRequest
-	18, // 34: lobehub.v1.integration.MessengerAccountLinkService.SetMessengerLinkActiveAgent:input_type -> lobehub.v1.integration.SetMessengerLinkActiveAgentRequest
-	20, // 35: lobehub.v1.integration.MessengerAccountLinkService.UnlinkMessenger:input_type -> lobehub.v1.integration.UnlinkMessengerRequest
-	2,  // 36: lobehub.v1.integration.MessengerInstallationService.UpsertInstallation:output_type -> lobehub.v1.integration.UpsertInstallationResponse
-	4,  // 37: lobehub.v1.integration.MessengerInstallationService.GetInstallation:output_type -> lobehub.v1.integration.GetInstallationResponse
-	6,  // 38: lobehub.v1.integration.MessengerInstallationService.ListInstallations:output_type -> lobehub.v1.integration.ListInstallationsResponse
-	8,  // 39: lobehub.v1.integration.MessengerInstallationService.RevokeInstallation:output_type -> lobehub.v1.integration.RevokeInstallationResponse
-	10, // 40: lobehub.v1.integration.MessengerInstallationService.RotateInstallationCredentials:output_type -> lobehub.v1.integration.RotateInstallationCredentialsResponse
-	13, // 41: lobehub.v1.integration.MessengerAccountLinkService.UpsertMessengerLink:output_type -> lobehub.v1.integration.UpsertMessengerLinkResponse
-	15, // 42: lobehub.v1.integration.MessengerAccountLinkService.GetMessengerLink:output_type -> lobehub.v1.integration.GetMessengerLinkResponse
-	17, // 43: lobehub.v1.integration.MessengerAccountLinkService.ListMessengerLinks:output_type -> lobehub.v1.integration.ListMessengerLinksResponse
-	19, // 44: lobehub.v1.integration.MessengerAccountLinkService.SetMessengerLinkActiveAgent:output_type -> lobehub.v1.integration.SetMessengerLinkActiveAgentResponse
-	21, // 45: lobehub.v1.integration.MessengerAccountLinkService.UnlinkMessenger:output_type -> lobehub.v1.integration.UnlinkMessengerResponse
-	36, // [36:46] is the sub-list for method output_type
-	26, // [26:36] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	22, // 26: lobehub.v1.integration.IssueMessengerLinkTokenResponse.payload:type_name -> lobehub.v1.integration.MessengerLinkTokenPayload
+	22, // 27: lobehub.v1.integration.PeekMessengerLinkTokenResponse.payload:type_name -> lobehub.v1.integration.MessengerLinkTokenPayload
+	22, // 28: lobehub.v1.integration.ConsumeMessengerLinkTokenResponse.payload:type_name -> lobehub.v1.integration.MessengerLinkTokenPayload
+	23, // 29: lobehub.v1.integration.ConsumeMessengerLinkTokenResponse.consumed:type_name -> lobehub.v1.integration.MessengerLinkTokenConsumed
+	23, // 30: lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponse.consumed:type_name -> lobehub.v1.integration.MessengerLinkTokenConsumed
+	1,  // 31: lobehub.v1.integration.MessengerInstallationService.UpsertInstallation:input_type -> lobehub.v1.integration.UpsertInstallationRequest
+	3,  // 32: lobehub.v1.integration.MessengerInstallationService.GetInstallation:input_type -> lobehub.v1.integration.GetInstallationRequest
+	5,  // 33: lobehub.v1.integration.MessengerInstallationService.ListInstallations:input_type -> lobehub.v1.integration.ListInstallationsRequest
+	7,  // 34: lobehub.v1.integration.MessengerInstallationService.RevokeInstallation:input_type -> lobehub.v1.integration.RevokeInstallationRequest
+	9,  // 35: lobehub.v1.integration.MessengerInstallationService.RotateInstallationCredentials:input_type -> lobehub.v1.integration.RotateInstallationCredentialsRequest
+	12, // 36: lobehub.v1.integration.MessengerAccountLinkService.UpsertMessengerLink:input_type -> lobehub.v1.integration.UpsertMessengerLinkRequest
+	14, // 37: lobehub.v1.integration.MessengerAccountLinkService.GetMessengerLink:input_type -> lobehub.v1.integration.GetMessengerLinkRequest
+	16, // 38: lobehub.v1.integration.MessengerAccountLinkService.ListMessengerLinks:input_type -> lobehub.v1.integration.ListMessengerLinksRequest
+	18, // 39: lobehub.v1.integration.MessengerAccountLinkService.SetMessengerLinkActiveAgent:input_type -> lobehub.v1.integration.SetMessengerLinkActiveAgentRequest
+	20, // 40: lobehub.v1.integration.MessengerAccountLinkService.UnlinkMessenger:input_type -> lobehub.v1.integration.UnlinkMessengerRequest
+	24, // 41: lobehub.v1.integration.MessengerAccountLinkService.IssueMessengerLinkToken:input_type -> lobehub.v1.integration.IssueMessengerLinkTokenRequest
+	26, // 42: lobehub.v1.integration.MessengerAccountLinkService.PeekMessengerLinkToken:input_type -> lobehub.v1.integration.PeekMessengerLinkTokenRequest
+	28, // 43: lobehub.v1.integration.MessengerAccountLinkService.ConsumeMessengerLinkToken:input_type -> lobehub.v1.integration.ConsumeMessengerLinkTokenRequest
+	30, // 44: lobehub.v1.integration.MessengerAccountLinkService.PeekConsumedMessengerLinkToken:input_type -> lobehub.v1.integration.PeekConsumedMessengerLinkTokenRequest
+	2,  // 45: lobehub.v1.integration.MessengerInstallationService.UpsertInstallation:output_type -> lobehub.v1.integration.UpsertInstallationResponse
+	4,  // 46: lobehub.v1.integration.MessengerInstallationService.GetInstallation:output_type -> lobehub.v1.integration.GetInstallationResponse
+	6,  // 47: lobehub.v1.integration.MessengerInstallationService.ListInstallations:output_type -> lobehub.v1.integration.ListInstallationsResponse
+	8,  // 48: lobehub.v1.integration.MessengerInstallationService.RevokeInstallation:output_type -> lobehub.v1.integration.RevokeInstallationResponse
+	10, // 49: lobehub.v1.integration.MessengerInstallationService.RotateInstallationCredentials:output_type -> lobehub.v1.integration.RotateInstallationCredentialsResponse
+	13, // 50: lobehub.v1.integration.MessengerAccountLinkService.UpsertMessengerLink:output_type -> lobehub.v1.integration.UpsertMessengerLinkResponse
+	15, // 51: lobehub.v1.integration.MessengerAccountLinkService.GetMessengerLink:output_type -> lobehub.v1.integration.GetMessengerLinkResponse
+	17, // 52: lobehub.v1.integration.MessengerAccountLinkService.ListMessengerLinks:output_type -> lobehub.v1.integration.ListMessengerLinksResponse
+	19, // 53: lobehub.v1.integration.MessengerAccountLinkService.SetMessengerLinkActiveAgent:output_type -> lobehub.v1.integration.SetMessengerLinkActiveAgentResponse
+	21, // 54: lobehub.v1.integration.MessengerAccountLinkService.UnlinkMessenger:output_type -> lobehub.v1.integration.UnlinkMessengerResponse
+	25, // 55: lobehub.v1.integration.MessengerAccountLinkService.IssueMessengerLinkToken:output_type -> lobehub.v1.integration.IssueMessengerLinkTokenResponse
+	27, // 56: lobehub.v1.integration.MessengerAccountLinkService.PeekMessengerLinkToken:output_type -> lobehub.v1.integration.PeekMessengerLinkTokenResponse
+	29, // 57: lobehub.v1.integration.MessengerAccountLinkService.ConsumeMessengerLinkToken:output_type -> lobehub.v1.integration.ConsumeMessengerLinkTokenResponse
+	31, // 58: lobehub.v1.integration.MessengerAccountLinkService.PeekConsumedMessengerLinkToken:output_type -> lobehub.v1.integration.PeekConsumedMessengerLinkTokenResponse
+	45, // [45:59] is the sub-list for method output_type
+	31, // [31:45] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_messenger_proto_init() }
@@ -1590,13 +2216,19 @@ func file_lobehub_v1_integration_messenger_proto_init() {
 	file_lobehub_v1_integration_messenger_proto_msgTypes[14].OneofWrappers = []any{}
 	file_lobehub_v1_integration_messenger_proto_msgTypes[18].OneofWrappers = []any{}
 	file_lobehub_v1_integration_messenger_proto_msgTypes[20].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[22].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[23].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[24].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[27].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[29].OneofWrappers = []any{}
+	file_lobehub_v1_integration_messenger_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_messenger_proto_rawDesc), len(file_lobehub_v1_integration_messenger_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

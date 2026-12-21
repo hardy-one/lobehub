@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/integration/core"
 )
 
 const inboundWebhookColumns = `id::text, user_id, workspace_id, kind, name, status,
@@ -339,11 +341,16 @@ func (s *InboundWebhookStore) FindByID(
 	return rec, nil
 }
 
-// Update applies a partial patch to one scoped webhook.
-func (s *InboundWebhookStore) Update(
+// updateWithExpected applies a partial patch to one scoped webhook. When
+// expected is non-nil the update only applies while the stored config still
+// equals it (compare-and-set) and visible; a visible row whose config differs
+// returns ErrWebhookConfigConflict when checkConflict is set.
+func (s *InboundWebhookStore) updateWithExpected(
 	ctx context.Context,
 	id string,
 	update InboundWebhookUpdate,
+	expected *map[string]any,
+	checkConflict bool,
 ) (*InboundWebhookRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
@@ -414,6 +421,16 @@ func (s *InboundWebhookStore) Update(
 		}
 		conditions = append(conditions, "kind IN ("+strings.Join(kindPlaceholders, ", ")+")")
 	}
+	if expected != nil {
+		expectedRaw, encodeErr := encodeJSONObjectArg(*expected)
+		if encodeErr != nil {
+			return nil, invalidInputError("update inbound webhook", encodeErr.Error())
+		}
+		conditions = append(conditions,
+			"config = "+b.add(expectedRaw)+"::jsonb",
+			"status IN ('active', 'error', 'terminated', 'paused')",
+		)
+	}
 	rec, err := scanInboundWebhook(s.db.QueryRowContext(ctx, fmt.Sprintf(`
 		UPDATE inbound_webhooks SET %s
 		WHERE %s
@@ -422,6 +439,18 @@ func (s *InboundWebhookStore) Update(
 		b.args...,
 	))
 	if errors.Is(err, sql.ErrNoRows) {
+		if checkConflict && expected != nil && len(configKinds) > 0 {
+			current, findErr := s.FindByID(ctx, id)
+			if findErr == nil && current != nil &&
+				core.IsVisibleWebhookStatus(current.Status) &&
+				webhookKindInList(configKinds, current.Kind) {
+				return nil, &Error{
+					Op:        "update inbound webhook",
+					Kind:      ErrorKindConflict,
+					Sentinels: []error{ErrWebhookConfigConflict},
+				}
+			}
+		}
 		return nil, ErrNotFound
 	}
 	if err != nil {

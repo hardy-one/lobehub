@@ -1802,6 +1802,358 @@ impl SessionGroupVisibility {
         }
     }
 }
+/// Favorite mirrors one public.user_favorites row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Favorite {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="FavoriteType", tag="4")]
+    pub r#type: i32,
+    #[prost(string, tag="5")]
+    pub target_id: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub icon: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="9")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddFavoriteRequest {
+    #[prost(enumeration="FavoriteType", tag="1")]
+    pub r#type: i32,
+    #[prost(string, tag="2")]
+    pub target_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub icon: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddFavoriteResponse {
+    #[prost(message, optional, tag="1")]
+    pub favorite: ::core::option::Option<Favorite>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveFavoriteRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveFavoriteResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveFavoriteByTargetRequest {
+    #[prost(enumeration="FavoriteType", tag="1")]
+    pub r#type: i32,
+    #[prost(string, tag="2")]
+    pub target_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveFavoriteByTargetResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListFavoritesRequest {
+    #[prost(enumeration="FavoriteType", optional, tag="1")]
+    pub r#type: ::core::option::Option<i32>,
+    /// limit defaults to FAVORITE_LIMIT (1000); valid range 1..1000.
+    #[prost(int32, optional, tag="2")]
+    pub limit: ::core::option::Option<i32>,
+    /// offset defaults to 0 and must not be negative.
+    #[prost(int32, optional, tag="3")]
+    pub offset: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListFavoritesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Favorite>,
+    #[prost(int64, tag="2")]
+    pub total_count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckFavoriteRequest {
+    #[prost(enumeration="FavoriteType", tag="1")]
+    pub r#type: i32,
+    #[prost(string, tag="2")]
+    pub target_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckFavoriteResponse {
+    #[prost(bool, tag="1")]
+    pub exists: bool,
+    #[prost(message, optional, tag="2")]
+    pub favorite: ::core::option::Option<Favorite>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountFavoritesRequest {
+    #[prost(enumeration="FavoriteType", optional, tag="1")]
+    pub r#type: ::core::option::Option<i32>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountFavoritesResponse {
+    #[prost(int64, tag="1")]
+    pub count: i64,
+}
+/// ResourceTransferRequest mirrors one public.resource_transfer_requests row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResourceTransferRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="TransferResourceType", tag="2")]
+    pub resource_type: i32,
+    #[prost(string, tag="3")]
+    pub resource_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub initiator_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub recipient_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub previous_owner_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="TransferRequestStatus", tag="8")]
+    pub status: i32,
+    #[prost(message, optional, tag="9")]
+    pub options: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="10")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub resolved_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTransferRequestRequest {
+    #[prost(enumeration="TransferResourceType", tag="1")]
+    pub resource_type: i32,
+    #[prost(string, tag="2")]
+    pub resource_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub recipient_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub options: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTransferRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ResourceTransferRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTransferRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTransferRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ResourceTransferRequest>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTransferRequestsRequest {
+    #[prost(enumeration="TransferRequestStatus", optional, tag="1")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(enumeration="TransferResourceType", optional, tag="2")]
+    pub resource_type: ::core::option::Option<i32>,
+    /// limit defaults to 50; valid range 1..100.
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+    /// offset defaults to 0 and must not be negative.
+    #[prost(int32, optional, tag="4")]
+    pub offset: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTransferRequestsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ResourceTransferRequest>,
+    #[prost(int64, tag="2")]
+    pub total_count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ApproveTransferRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ApproveTransferRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ResourceTransferRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RejectTransferRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RejectTransferRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ResourceTransferRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelTransferRequestRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CancelTransferRequestResponse {
+    #[prost(message, optional, tag="1")]
+    pub request: ::core::option::Option<ResourceTransferRequest>,
+}
+/// FavoriteType mirrors FAVORITE_TYPES in packages/types/src/favorite.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum FavoriteType {
+    Unspecified = 0,
+    Agent = 1,
+    Dashboard = 2,
+    Goal = 3,
+    Group = 4,
+    Library = 5,
+    Page = 6,
+    Project = 7,
+    Route = 8,
+    Task = 9,
+    Topic = 10,
+}
+impl FavoriteType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FAVORITE_TYPE_UNSPECIFIED",
+            Self::Agent => "FAVORITE_TYPE_AGENT",
+            Self::Dashboard => "FAVORITE_TYPE_DASHBOARD",
+            Self::Goal => "FAVORITE_TYPE_GOAL",
+            Self::Group => "FAVORITE_TYPE_GROUP",
+            Self::Library => "FAVORITE_TYPE_LIBRARY",
+            Self::Page => "FAVORITE_TYPE_PAGE",
+            Self::Project => "FAVORITE_TYPE_PROJECT",
+            Self::Route => "FAVORITE_TYPE_ROUTE",
+            Self::Task => "FAVORITE_TYPE_TASK",
+            Self::Topic => "FAVORITE_TYPE_TOPIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FAVORITE_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "FAVORITE_TYPE_AGENT" => Some(Self::Agent),
+            "FAVORITE_TYPE_DASHBOARD" => Some(Self::Dashboard),
+            "FAVORITE_TYPE_GOAL" => Some(Self::Goal),
+            "FAVORITE_TYPE_GROUP" => Some(Self::Group),
+            "FAVORITE_TYPE_LIBRARY" => Some(Self::Library),
+            "FAVORITE_TYPE_PAGE" => Some(Self::Page),
+            "FAVORITE_TYPE_PROJECT" => Some(Self::Project),
+            "FAVORITE_TYPE_ROUTE" => Some(Self::Route),
+            "FAVORITE_TYPE_TASK" => Some(Self::Task),
+            "FAVORITE_TYPE_TOPIC" => Some(Self::Topic),
+            _ => None,
+        }
+    }
+}
+/// TransferResourceType mirrors TRANSFER_RESOURCE_TYPES in
+/// packages/types/src/resourceTransfer.ts. Only AGENT and AGENT_GROUP are
+/// currently wired for member transfer, matching the baseline service.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TransferResourceType {
+    Unspecified = 0,
+    Agent = 1,
+    AgentGroup = 2,
+    Document = 3,
+    File = 4,
+    KnowledgeBase = 5,
+}
+impl TransferResourceType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TRANSFER_RESOURCE_TYPE_UNSPECIFIED",
+            Self::Agent => "TRANSFER_RESOURCE_TYPE_AGENT",
+            Self::AgentGroup => "TRANSFER_RESOURCE_TYPE_AGENT_GROUP",
+            Self::Document => "TRANSFER_RESOURCE_TYPE_DOCUMENT",
+            Self::File => "TRANSFER_RESOURCE_TYPE_FILE",
+            Self::KnowledgeBase => "TRANSFER_RESOURCE_TYPE_KNOWLEDGE_BASE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TRANSFER_RESOURCE_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "TRANSFER_RESOURCE_TYPE_AGENT" => Some(Self::Agent),
+            "TRANSFER_RESOURCE_TYPE_AGENT_GROUP" => Some(Self::AgentGroup),
+            "TRANSFER_RESOURCE_TYPE_DOCUMENT" => Some(Self::Document),
+            "TRANSFER_RESOURCE_TYPE_FILE" => Some(Self::File),
+            "TRANSFER_RESOURCE_TYPE_KNOWLEDGE_BASE" => Some(Self::KnowledgeBase),
+            _ => None,
+        }
+    }
+}
+/// TransferRequestStatus mirrors RESOURCE_TRANSFER_REQUEST_STATUSES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TransferRequestStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Accepted = 2,
+    Declined = 3,
+    Cancelled = 4,
+    Expired = 5,
+}
+impl TransferRequestStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TRANSFER_REQUEST_STATUS_UNSPECIFIED",
+            Self::Pending => "TRANSFER_REQUEST_STATUS_PENDING",
+            Self::Accepted => "TRANSFER_REQUEST_STATUS_ACCEPTED",
+            Self::Declined => "TRANSFER_REQUEST_STATUS_DECLINED",
+            Self::Cancelled => "TRANSFER_REQUEST_STATUS_CANCELLED",
+            Self::Expired => "TRANSFER_REQUEST_STATUS_EXPIRED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TRANSFER_REQUEST_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "TRANSFER_REQUEST_STATUS_PENDING" => Some(Self::Pending),
+            "TRANSFER_REQUEST_STATUS_ACCEPTED" => Some(Self::Accepted),
+            "TRANSFER_REQUEST_STATUS_DECLINED" => Some(Self::Declined),
+            "TRANSFER_REQUEST_STATUS_CANCELLED" => Some(Self::Cancelled),
+            "TRANSFER_REQUEST_STATUS_EXPIRED" => Some(Self::Expired),
+            _ => None,
+        }
+    }
+}
 /// Notification mirrors one public.notifications row.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Notification {

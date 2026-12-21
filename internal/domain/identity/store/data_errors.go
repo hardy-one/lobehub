@@ -176,6 +176,8 @@ func dataConflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrPushTokenIDTaken)
 	case "idx_push_tokens_user_device":
 		sentinels = append(sentinels, ErrPushTokenDeviceTaken)
+	case "resource_transfer_requests_pending_resource_unique":
+		sentinels = append(sentinels, ErrTransferRequestAlreadyPending)
 	}
 	return sentinels
 }

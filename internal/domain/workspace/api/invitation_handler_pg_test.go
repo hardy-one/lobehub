@@ -13,9 +13,11 @@ import (
 
 func TestWorkspaceHandlerPGInvitationLifecyclePermissionsAndIsolation(t *testing.T) {
 	resetDatabase(t)
-	for _, id := range []string{"owner", "admin", "member", "outsider", "invitee"} {
+	for _, id := range []string{"owner", "admin", "member"} {
 		insertUser(t, id)
 	}
+	insertUserWithEmail(t, "outsider", "outsider@example.com")
+	insertUserWithEmail(t, "invitee", "invitee@example.com")
 	ctx := workspaceTestContext(t)
 	owner := startWorkspaceServer(t, testDB, testActor(t, "owner", ""))
 	admin := startWorkspaceServer(t, testDB, testActor(t, "admin", ""))
@@ -235,11 +237,25 @@ func TestWorkspaceHandlerPGInvitationLifecyclePermissionsAndIsolation(t *testing
 		return err
 	}(), connect.CodeNotFound)
 
+	// A different user cannot accept an email-addressed invitation.
+	requireCode(t, func() error {
+		_, err := outsider.client.AcceptWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.AcceptWorkspaceInvitationRequest{
+			Token: invite1.GetToken(),
+		}))
+		return err
+	}(), connect.CodePermissionDenied)
+	if got := countRows(t, "workspace_members", "workspace_id = $1 AND user_id = 'outsider'", ws1); got != 0 {
+		t.Fatalf("non-target invitation accept leaked membership rows: %d", got)
+	}
+
 	accepted, err := invitee.client.AcceptWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.AcceptWorkspaceInvitationRequest{
 		Token: invite1.GetToken(),
 	}))
 	if err != nil || accepted.Msg.GetInvitation().GetStatus() != workspacev1.WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_ACCEPTED {
 		t.Fatalf("AcceptWorkspaceInvitation single-use = %+v err=%v", accepted, err)
+	}
+	if role, deletedAt, config := queryMembership(t, ws1, "invitee"); role != "admin" || deletedAt.Valid || config != "{}" {
+		t.Fatalf("accepted invitation membership = role:%q deleted:%v config:%q", role, deletedAt, config)
 	}
 	requireCode(t, func() error {
 		_, err := invitee.client.AcceptWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.AcceptWorkspaceInvitationRequest{
@@ -267,6 +283,9 @@ func TestWorkspaceHandlerPGInvitationLifecyclePermissionsAndIsolation(t *testing
 	}))
 	if err != nil || acceptedLinkAgain.Msg.GetInvitation().GetStatus() != workspacev1.WorkspaceInvitationStatus_WORKSPACE_INVITATION_STATUS_PENDING {
 		t.Fatalf("AcceptWorkspaceInvitation link second = %+v err=%v", acceptedLinkAgain, err)
+	}
+	if role, deletedAt, _ := queryMembership(t, ws1, "invitee"); role != "admin" || deletedAt.Valid {
+		t.Fatalf("existing member reused by link accept changed role: role:%q deleted:%v", role, deletedAt)
 	}
 
 	requireCode(t, func() error {

@@ -75,6 +75,9 @@ const (
 	// WorkspaceServiceRemoveWorkspaceMemberProcedure is the fully-qualified name of the
 	// WorkspaceService's RemoveWorkspaceMember RPC.
 	WorkspaceServiceRemoveWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceMember"
+	// WorkspaceServiceLeaveWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// LeaveWorkspace RPC.
+	WorkspaceServiceLeaveWorkspaceProcedure = "/lobehub.v1.workspace.WorkspaceService/LeaveWorkspace"
 	// WorkspaceServiceRestoreWorkspaceMemberProcedure is the fully-qualified name of the
 	// WorkspaceService's RestoreWorkspaceMember RPC.
 	WorkspaceServiceRestoreWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember"
@@ -205,9 +208,14 @@ type WorkspaceServiceClient interface {
 	// their own profile; editing another member requires Admin/Owner.
 	UpdateWorkspaceMemberProfile(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error)
 	// Soft-deletes an active non-primary-owner membership, clears its profile
-	// and removes its workspace team memberships (baseline
-	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	// and cleans the member's workspace devices, collaborator grants, project
+	// memberships, team memberships and task assignments in one transaction
+	// (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+	// manager cannot remove themselves here (use LeaveWorkspace).
 	RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error)
+	// Removes the authenticated actor from the workspace with the same cleanup
+	// as RemoveWorkspaceMember. The primary owner cannot leave.
+	LeaveWorkspace(context.Context, *connect.Request[workspace.LeaveWorkspaceRequest]) (*connect.Response[workspace.LeaveWorkspaceResponse], error)
 	// Revives a soft-deleted membership with a new role (baseline
 	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
 	RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error)
@@ -289,9 +297,10 @@ type WorkspaceServiceClient interface {
 	// revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
 	// Admin/Owner.
 	UpdateWorkspaceInvitationStatus(context.Context, *connect.Request[workspace.UpdateWorkspaceInvitationStatusRequest]) (*connect.Response[workspace.UpdateWorkspaceInvitationStatusResponse], error)
-	// Accepts an invitation token: a pending single-use invitation becomes
-	// accepted, while a reusable link stays pending. Membership insertion is
-	// left to a later app-layer flow.
+	// Accepts an invitation token and atomically creates or reuses the caller's
+	// workspace membership. A pending single-use invitation becomes accepted,
+	// while a reusable link stays pending; an email-addressed invitation only
+	// admits a user whose account email matches case-insensitively.
 	AcceptWorkspaceInvitation(context.Context, *connect.Request[workspace.AcceptWorkspaceInvitationRequest]) (*connect.Response[workspace.AcceptWorkspaceInvitationResponse], error)
 }
 
@@ -388,6 +397,12 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+WorkspaceServiceRemoveWorkspaceMemberProcedure,
 			connect.WithSchema(workspaceServiceMethods.ByName("RemoveWorkspaceMember")),
+			connect.WithClientOptions(opts...),
+		),
+		leaveWorkspace: connect.NewClient[workspace.LeaveWorkspaceRequest, workspace.LeaveWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceLeaveWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("LeaveWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
 		restoreWorkspaceMember: connect.NewClient[workspace.RestoreWorkspaceMemberRequest, workspace.RestoreWorkspaceMemberResponse](
@@ -571,6 +586,7 @@ type workspaceServiceClient struct {
 	updateWorkspaceMemberRole             *connect.Client[workspace.UpdateWorkspaceMemberRoleRequest, workspace.UpdateWorkspaceMemberRoleResponse]
 	updateWorkspaceMemberProfile          *connect.Client[workspace.UpdateWorkspaceMemberProfileRequest, workspace.UpdateWorkspaceMemberProfileResponse]
 	removeWorkspaceMember                 *connect.Client[workspace.RemoveWorkspaceMemberRequest, workspace.RemoveWorkspaceMemberResponse]
+	leaveWorkspace                        *connect.Client[workspace.LeaveWorkspaceRequest, workspace.LeaveWorkspaceResponse]
 	restoreWorkspaceMember                *connect.Client[workspace.RestoreWorkspaceMemberRequest, workspace.RestoreWorkspaceMemberResponse]
 	purgeWorkspaceMember                  *connect.Client[workspace.PurgeWorkspaceMemberRequest, workspace.PurgeWorkspaceMemberResponse]
 	listWorkspaceTeams                    *connect.Client[workspace.ListWorkspaceTeamsRequest, workspace.ListWorkspaceTeamsResponse]
@@ -671,6 +687,11 @@ func (c *workspaceServiceClient) UpdateWorkspaceMemberProfile(ctx context.Contex
 // RemoveWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember.
 func (c *workspaceServiceClient) RemoveWorkspaceMember(ctx context.Context, req *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error) {
 	return c.removeWorkspaceMember.CallUnary(ctx, req)
+}
+
+// LeaveWorkspace calls lobehub.v1.workspace.WorkspaceService.LeaveWorkspace.
+func (c *workspaceServiceClient) LeaveWorkspace(ctx context.Context, req *connect.Request[workspace.LeaveWorkspaceRequest]) (*connect.Response[workspace.LeaveWorkspaceResponse], error) {
+	return c.leaveWorkspace.CallUnary(ctx, req)
 }
 
 // RestoreWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.RestoreWorkspaceMember.
@@ -869,9 +890,14 @@ type WorkspaceServiceHandler interface {
 	// their own profile; editing another member requires Admin/Owner.
 	UpdateWorkspaceMemberProfile(context.Context, *connect.Request[workspace.UpdateWorkspaceMemberProfileRequest]) (*connect.Response[workspace.UpdateWorkspaceMemberProfileResponse], error)
 	// Soft-deletes an active non-primary-owner membership, clears its profile
-	// and removes its workspace team memberships (baseline
-	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	// and cleans the member's workspace devices, collaborator grants, project
+	// memberships, team memberships and task assignments in one transaction
+	// (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+	// manager cannot remove themselves here (use LeaveWorkspace).
 	RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error)
+	// Removes the authenticated actor from the workspace with the same cleanup
+	// as RemoveWorkspaceMember. The primary owner cannot leave.
+	LeaveWorkspace(context.Context, *connect.Request[workspace.LeaveWorkspaceRequest]) (*connect.Response[workspace.LeaveWorkspaceResponse], error)
 	// Revives a soft-deleted membership with a new role (baseline
 	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
 	RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error)
@@ -953,9 +979,10 @@ type WorkspaceServiceHandler interface {
 	// revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
 	// Admin/Owner.
 	UpdateWorkspaceInvitationStatus(context.Context, *connect.Request[workspace.UpdateWorkspaceInvitationStatusRequest]) (*connect.Response[workspace.UpdateWorkspaceInvitationStatusResponse], error)
-	// Accepts an invitation token: a pending single-use invitation becomes
-	// accepted, while a reusable link stays pending. Membership insertion is
-	// left to a later app-layer flow.
+	// Accepts an invitation token and atomically creates or reuses the caller's
+	// workspace membership. A pending single-use invitation becomes accepted,
+	// while a reusable link stays pending; an email-addressed invitation only
+	// admits a user whose account email matches case-insensitively.
 	AcceptWorkspaceInvitation(context.Context, *connect.Request[workspace.AcceptWorkspaceInvitationRequest]) (*connect.Response[workspace.AcceptWorkspaceInvitationResponse], error)
 }
 
@@ -1048,6 +1075,12 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		WorkspaceServiceRemoveWorkspaceMemberProcedure,
 		svc.RemoveWorkspaceMember,
 		connect.WithSchema(workspaceServiceMethods.ByName("RemoveWorkspaceMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceLeaveWorkspaceHandler := connect.NewUnaryHandler(
+		WorkspaceServiceLeaveWorkspaceProcedure,
+		svc.LeaveWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("LeaveWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
 	workspaceServiceRestoreWorkspaceMemberHandler := connect.NewUnaryHandler(
@@ -1242,6 +1275,8 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceUpdateWorkspaceMemberProfileHandler.ServeHTTP(w, r)
 		case WorkspaceServiceRemoveWorkspaceMemberProcedure:
 			workspaceServiceRemoveWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceLeaveWorkspaceProcedure:
+			workspaceServiceLeaveWorkspaceHandler.ServeHTTP(w, r)
 		case WorkspaceServiceRestoreWorkspaceMemberProcedure:
 			workspaceServiceRestoreWorkspaceMemberHandler.ServeHTTP(w, r)
 		case WorkspaceServicePurgeWorkspaceMemberProcedure:
@@ -1359,6 +1394,10 @@ func (UnimplementedWorkspaceServiceHandler) UpdateWorkspaceMemberProfile(context
 
 func (UnimplementedWorkspaceServiceHandler) RemoveWorkspaceMember(context.Context, *connect.Request[workspace.RemoveWorkspaceMemberRequest]) (*connect.Response[workspace.RemoveWorkspaceMemberResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) LeaveWorkspace(context.Context, *connect.Request[workspace.LeaveWorkspaceRequest]) (*connect.Response[workspace.LeaveWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.LeaveWorkspace is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) RestoreWorkspaceMember(context.Context, *connect.Request[workspace.RestoreWorkspaceMemberRequest]) (*connect.Response[workspace.RestoreWorkspaceMemberResponse], error) {

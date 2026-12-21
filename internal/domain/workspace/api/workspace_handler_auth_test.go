@@ -101,6 +101,12 @@ func validWorkspaceRPCCalls(ctx context.Context, client workspacev1connect.Works
 			}))
 			return err
 		},
+		"LeaveWorkspace": func() error {
+			_, err := client.LeaveWorkspace(ctx, connect.NewRequest(&workspacev1.LeaveWorkspaceRequest{
+				WorkspaceId: "ws_x",
+			}))
+			return err
+		},
 		"RestoreWorkspaceMember": func() error {
 			_, err := client.RestoreWorkspaceMember(ctx, connect.NewRequest(&workspacev1.RestoreWorkspaceMemberRequest{
 				WorkspaceId: "ws_x",

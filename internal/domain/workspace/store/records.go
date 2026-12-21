@@ -142,11 +142,15 @@ type MemberProfileUpdate struct {
 	BadgeColor       Optional[*string]
 }
 
-// RemoveMemberResult reports a member removal and the workspace team rows
-// deleted in the same transaction.
+// RemoveMemberResult reports a member removal (or leave) and the rows cleaned
+// across domain-owned tables in the same transaction.
 type RemoveMemberResult struct {
-	Removed                bool
-	TeamMembershipsRemoved int64
+	Removed                    bool
+	TeamMembershipsRemoved     int64
+	RemovedDeviceIDs           []string
+	ResourcePermissionsRemoved int64
+	ProjectMembersRemoved      int64
+	TaskAssignmentsCleared     int64
 }
 
 const workspaceColumns = `id, slug, name, description, avatar, primary_owner_id,

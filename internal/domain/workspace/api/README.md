@@ -1,6 +1,6 @@
 # workspace API — `WorkspaceService` ConnectRPC handler（L3-29 + L3-32）
 
-本目录把 `lobehub.v1.workspace.WorkspaceService` 的 41 个 unary RPC 接通到 L3-27 / L3-33 合入的
+本目录把 `lobehub.v1.workspace.WorkspaceService` 的 42 个 unary RPC 接通到 L3-27 / L3-33 合入的
 `store.WorkspaceStore`、`store.WorkspaceMemberStore`、`store.WorkspaceTeamStore`、
 `store.WorkspaceUserSettingsStore` 与 `store.WorkspaceInvitationStore`。本层只做协议适配：
 生成接口实现、请求校验与映射、响应映射、错误码翻译、actor 注入消费；不修改 store 语义。
@@ -9,19 +9,21 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `workspace_handler.go` | `WorkspaceHandler`：实现生成的 `WorkspaceServiceHandler` 接口、`NewWorkspaceHandler(db)`、`Handler`/`Mount`、16 个 workspace/member RPC、`resolveActor`、`effectiveWorkspaceID`、按请求构造各 scoped store |
+| `workspace_handler.go` | `WorkspaceHandler`：实现生成的 `WorkspaceServiceHandler` 接口、`NewWorkspaceHandler(db)`、`Handler`/`Mount`、17 个 workspace/member RPC（含 `LeaveWorkspace`）、`resolveActor`、`effectiveWorkspaceID`、按请求构造各 scoped store；已在 `internal/edge/assembly` 挂载 |
 | `mapping.go` | `store.WorkspaceRecord` / `WorkspaceMemberRecord` / `UserWorkspace` → proto 映射；角色枚举、`Struct`、`Timestamp`、nullable 与 tri-state patch 映射 |
 | `team_handler.go` / `team_mapping.go` | 11 个 Team / TeamMember RPC、name/identifier/description 校验、`WorkspaceTeam*` proto 映射 |
 | `user_settings_handler.go` / `user_settings_mapping.go` | 4 个用户工作区偏好 RPC（读取 / 替换 / 合并 / 删除）与 `WorkspaceUserSettings` 映射 |
 | `invitation_handler.go` / `invitation_mapping.go` | 10 个 Invitation / 分享链接 / 接受 RPC、email/status/timestamp 校验、`WorkspaceInvitation*` proto 映射 |
+| `../app/lifecycle_service.go` | `LifecycleService`：邀请接受（不 pin workspace，store 事务内校验并加入 membership）、成员移除、`LeaveWorkspace` 与 `DeleteWorkspace` 的 app 编排包装 |
 | `errors.go` | store 错误 → ConnectRPC code；Internal/未知错误固定通用消息，不转发 SQL/绑定值/驱动消息 |
-| `workspace_handler_auth_test.go` | 全部 41 个 RPC：缺失 actor / anonymous → `Unauthenticated`；nil DB → 固定 `Internal "internal error"`；原有资源参数校验 |
+| `workspace_handler_auth_test.go` | 全部 42 个 RPC：缺失 actor / anonymous → `Unauthenticated`；nil DB → 固定 `Internal "internal error"`；原有资源参数校验 |
 | `workspace_resources_validation_test.go` | L3-32 新增 RPC 的请求校验与 scoped fallback |
 | `workspace_handler_pg_test.go` | 真实 PG：workspace 创建/读取/按 slug/list/更新（含 NULL clear）/slug 冲突/删除级联/owner 权限边界，ownership transfer 全路径 |
 | `member_handler_pg_test.go` | 真实 PG：成员 list/get/add/upsert/改角色/profile、软删移除/恢复/清理、权限边界、跨 workspace 隔离、伪造请求头无效、scoped fallback |
 | `team_handler_pg_test.go` | 真实 PG：team CRUD、标识符冲突/检查、成员批量添加幂等、成员角色更新/移除、团队删除级联、角色限制、跨 workspace 隔离、伪造请求头无效 |
 | `user_settings_handler_pg_test.go` | 真实 PG：空默认、深层合并、整包替换、按用户/工作区隔离、非成员拒绝、跨 scope `NotFound`、删除幂等 |
-| `invitation_handler_pg_test.go` | 真实 PG：单次邀请/分享链接创建、待处理/有效链接列表与计数、权限边界、token 查找、接受/重复接受/过期/撤销状态流转、跨 workspace 隔离、伪造请求头无效 |
+| `invitation_handler_pg_test.go` | 真实 PG：单次邀请/分享链接创建、待处理/有效链接列表与计数、权限边界、token 查找、接受/重复接受/过期/撤销状态流转、接受后 membership 创建/复用、跨 workspace 隔离、伪造请求头无效 |
+| `lifecycle_handler_pg_test.go` | 真实 PG：邀请接受落库（邮箱不匹配/过期/撤销拒绝、角色写入、链接复用幂等）、成员 leave/remove 跨域清理（devices/resource_permissions/project_members/team_members/tasks）、owner 守卫、跨 workspace 越权、真实事务回滚、pending agent-transfer 删除守卫 |
 | `main_test.go` / `fixtures_test.go` / `handler_test_support_test.go` | 临时 PG17 库 harness（`lobe_native_workspace_api_<pid>_<token>_main`，测试后 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`）与 h2c/httptest 支持 |
 
 ## 2. RPC ↔ 基线映射
@@ -32,7 +34,7 @@
 `workspaceMember.ts`、`workspaceTeam.ts`，`apps/server/src/routers/lambda/workspaceUserSettings.ts`，
 以及 `internal/domain/workspace/store/README.md`。
 
-### 2.1 Workspace / Member（L3-29 的 16 个 RPC，行为不变）
+### 2.1 Workspace / Member（L3-29/L3-C 的 17 个 RPC）
 
 | Proto RPC | 请求 → store | 基线来源 | 权限 / 行为 |
 | --- | --- | --- | --- |
@@ -42,14 +44,15 @@
 | `GetWorkspaceBySlug` | slug → `FindBySlug` + `HasActiveMembership` | `WorkspaceModel.findBySlug` | 同上 |
 | `ListWorkspaces` | — → `ListUserWorkspaces` | `WorkspaceModel.listUserWorkspaces` / `workspace.list` | 仅调用者活跃 membership，附归一化前原始角色；`updated_at DESC, id ASC` |
 | `UpdateWorkspace` | id + tri-state name/slug/description/avatar → `WorkspaceStore.Update` | `WorkspaceModel.update` / `workspace.update`（cloud `wsAdminProcedure`） | 活跃 Admin/Owner；Member/Viewer/非成员 `PermissionDenied`；缺失 `NotFound` |
-| `DeleteWorkspace` | id → `FindByID` + `GetActiveMembershipRole` + `WorkspaceStore.Delete` | `WorkspaceModel.delete` | 仅 primary owner；非成员 `NotFound`、成员非 owner `PermissionDenied`；硬删 + FK 级联 |
+| `DeleteWorkspace` | id → `FindByID` + `GetActiveMembershipRole` + `WorkspaceStore.Delete` | `WorkspaceModel.delete` | 仅 primary owner；非成员 `NotFound`、成员非 owner `PermissionDenied`；存在 pending `transfer` 类型 `agent_history_jobs`（source/target 指向该 workspace）时 `FailedPrecondition`；硬删 + FK 级联 |
 | `TransferWorkspaceOwnership` | workspace_id + new_primary_owner_user_id → `TransferPrimaryOwnership` | `WorkspaceModel.transferPrimaryOwnership` | 仅当前 primary owner；目标须活跃 Admin / legacy owner label；事务内交换 owner/admin |
 | `GetWorkspaceMember` | workspace_id + user_id → `GetMember` | `WorkspaceMemberModel.getMember` | 活跃成员可读；缺失/已移除 `NotFound` |
 | `ListWorkspaceMembers` | workspace_id + include_deleted → `ListMembers` | `WorkspaceMemberModel.listMembers` / `workspaceMember.list` | 活跃成员可读；默认排墓碑，`include_deleted=true` 含 `deleted_at`；`user_id ASC` |
 | `AddWorkspaceMember` | workspace_id + user_id + role（UNSPECIFIED 默认 member）→ `AddMember` | `WorkspaceMemberModel.addMember` | 活跃 Admin/Owner；`(workspace_id, user_id)` upsert / 复活；不能授予 owner；缺 user FK `NotFound` |
-| `UpdateWorkspaceMemberRole` | workspace_id + user_id + role → `UpdateMemberRole` | `WorkspaceMemberModel.updateMemberRole` / `workspaceMember.updateRole` | 活跃 Admin/Owner；仅 admin/member/viewer；primary owner 降级 `FailedPrecondition`；缺失/已移除 `NotFound` |
+| `UpdateWorkspaceMemberRole` | workspace_id + user_id + role → `UpdateMemberRole` | `WorkspaceMemberModel.updateMemberRole` / `workspaceMember.updateRole` | 活跃 Admin/Owner；仅 admin/member/viewer；primary owner 降级 `FailedPrecondition`；降级为 viewer 时同事务清空该成员在本 workspace 的 tasks.assignee_user_id；缺失/已移除 `NotFound` |
 | `UpdateWorkspaceMemberProfile` | workspace_id + user_id + title/responsibilities/nickname/badge_color tri-state → `UpdateMemberProfile` | `WorkspaceMemberModel.updateMemberProfile` / `workspaceMember.updateProfile` | 本成员可自编辑；编辑他人需 Admin/Owner；config 按 key 合并/删除，保留其他 key |
-| `RemoveWorkspaceMember` | workspace_id + user_id → `RemoveMember` | `WorkspaceMemberModel.removeMember` / `workspaceMember.remove` | 活跃 Admin/Owner；写软删墓碑、清 profile/config、删 workspace team memberships；primary owner `FailedPrecondition`；重复移除幂等返回 `removed=false` |
+| `RemoveWorkspaceMember` | workspace_id + user_id → `RemoveMember` | `WorkspaceMemberModel.removeMember` / `workspaceMember.remove` | 活跃 Admin/Owner；单事务写软删墓碑、清 profile/config，清理本 workspace 内该成员的 devices（private 或 shared_from_device_id 非空）、resource_permissions、project_members、workspace_team_members，并清空 tasks.assignee_user_id；primary owner 或移除自己 `FailedPrecondition`；重复移除幂等返回 `removed=false` |
+| `LeaveWorkspace` | workspace_id（可空回退 actor scope）+ actor → `LeaveWorkspace` | cloud `workspaceMember.remove` 附注“use leave”策略 | 本人离开且需为活跃成员；同 `RemoveWorkspaceMember` 的跨域清理；primary owner `FailedPrecondition`；非成员 `PermissionDenied`；跨 scope `NotFound`；重复离开幂等返回 `left=false` |
 | `RestoreWorkspaceMember` | workspace_id + user_id + role → `RestoreRemovedMember` | `WorkspaceMemberModel.restoreMember` | 活跃 Admin/Owner；仅恢复墓碑（active/missing `NotFound`）；不接受 owner |
 | `PurgeWorkspaceMember` | workspace_id + user_id → `PurgeRemovedMember` | `WorkspaceMemberModel.purgeRemovedMember` | 活跃 Admin/Owner；只硬删墓碑，活跃成员不删，返回 `purged` |
 
@@ -91,7 +94,7 @@
 | `RevokeWorkspaceInvitation` | workspace_id + id → `RevokeInvitation` | `WorkspaceMemberModel.revokeInvitation` / `workspaceMember.revokeInvitation` | 活跃 Admin/Owner；workspace 作用域内把任意邀请置 `revoked`；缺失 `NotFound` |
 | `RevokeWorkspaceLinkInvitation` | workspace_id + id → `RevokeLinkInvitation` | `WorkspaceMemberModel.revokeLinkInvitation` | 活跃 Admin/Owner；只撤销 pending reusable 链接并刷新 `updated_at`；幂等返回 `revoked` |
 | `UpdateWorkspaceInvitationStatus` | workspace_id + id + status → `UpdateInvitationStatus` | `WorkspaceMemberModel.updateInvitationStatus` | 活跃 Admin/Owner；仅接受 `ACCEPTED`/`EXPIRED`/`REVOKED`，只改 status 不改 `updated_at`；缺失 `NotFound` |
-| `AcceptWorkspaceInvitation` | token → `AcceptInvitation` | store native 接受状态机（基线模型无接受流程） | 已认证即可；单次邀请 pending→accepted，可复用链接保持 pending；重复/非 pending/过期分别 `FailedPrecondition`；缺失 `NotFound`；不插入 membership |
+| `AcceptWorkspaceInvitation` | token → `AcceptInvitation` | store native 接受状态机（基线模型无接受流程） | 已认证即可；事务内锁邀请并校验 status/过期/邮箱归属（有 email 的邀请仅匹配 `users.email` 忽略大小写，不匹配 `PermissionDenied`）；原子创建/复活/复用 caller 的 workspace membership（保留已有活跃角色），单次邀请 pending→accepted，可复用链接保持 pending；重复/非 pending/过期 `FailedPrecondition`；缺失 `NotFound`；失败整体回滚 |
 
 角色枚举 `WorkspaceMemberRole` 与基线内置角色一致：`owner`/`admin`/`member`/`viewer`；团队与
 邀请写入只接受 `admin`/`member`/`viewer`（`OWNER` 被拒绝）。邀请状态枚举
@@ -151,8 +154,9 @@ api.NewWorkspaceHandler(db).Mount(mux) // 挂载 /lobehub.v1.workspace.Workspace
 | `ErrInvitationIDConflict` / `ErrInvitationTokenConflict` / `ErrUserSettingsIDConflict` / `ErrUserSettingsConflict` / `ErrConflict` | `AlreadyExists` | 对应固定文案 |
 | `ErrReferenceViolation` | `NotFound` | `referenced record not found` |
 | `ErrNotFound`、`ErrTargetNotMember`、`ErrScopeMismatch` | `NotFound` | 固定文案（`ErrScopeMismatch` → `workspace not found`） |
-| `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotBeDemoted` | `FailedPrecondition` | 固定文案 |
+| `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotLeave`、`ErrOwnerCannotBeDemoted`、`ErrCannotRemoveSelf`、`ErrPendingAgentTransfer` | `FailedPrecondition` | 固定文案（primary owner leave/remove、self-remove、pending agent transfer） |
 | `ErrInvitationNotPending` / `ErrInvitationExpired` | `FailedPrecondition` | `workspace invitation is not pending` / `has expired` |
+| `ErrInvitationEmailMismatch` | `PermissionDenied` | `invitation is not addressed to this user` |
 | `ErrPermissionDenied` | `PermissionDenied` | `permission denied` |
 | `context.Canceled` / `context.DeadlineExceeded` | `Canceled` / `DeadlineExceeded` | 固定文案 |
 | `ErrNilDB`、`ErrDatabase`、未知/非 store 错误 | `Internal` | 固定 `"internal error"`，不含 cause/SQL/绑定值 |
@@ -162,7 +166,7 @@ handler 自身的前置校验错误只使用安全消息；`connect.NewError` �
 
 ## 5. 生成物与门禁
 
-`proto/lobehub/v1/workspace/workspace.proto` 的 `WorkspaceService` 从 16 个 RPC 扩展为 41 个
+`proto/lobehub/v1/workspace/workspace.proto` 的 `WorkspaceService` 从 16 个 RPC 扩展为 42 个
 unary RPC；`make gen` 重新生成 `gen/go`（protobuf + gRPC + ConnectRPC）、`gen/ts`（connect-es / pb）
 与 `gen/rust`（prost/tonic），全部随本任务提交；`make gen-check` 零差异。
 `buf lint` / `buf breaking --against buf.baseline.bin` 通过。其它域 proto 与 RPC 未改动。
@@ -180,9 +184,8 @@ make gen-check
 
 ## 6. 差异与缺口
 
-- `AcceptWorkspaceInvitation` 只执行 store 的邀请状态流转：单次邀请置 accepted、可复用链接
-  保持 pending；**不插入 workspace membership**，也不写 audit log、不发邮件。这些跨 store
-  编排属于后续 app/wiring 层能力，未在本层伪造。
+- `AcceptWorkspaceInvitation` 已在同一事务内完成邀请状态流转与 membership 创建/复活/复用，
+  但不写 workspace audit log、不发/重发邮件、不推通知，也不触发限流。
 - `FindWorkspaceInvitationByToken` / `AcceptWorkspaceInvitation` 不按 actor workspace pin，原因见
   §3；管理员邀请管理 RPC 仍按 workspace 作用域 + Admin/Owner 权限校验。
 - 邀请无分页/搜索/按 email 过滤 RPC：store 未提供相应查询；`ListPendingInvitations` /
@@ -206,11 +209,13 @@ make gen-check
   未在 proto 中发明字段/RPC。
 - `workspace_members.deleted_at` 是成员墓碑；`workspaces` 没有 `deleted_at`/`is_deleted` 列，
   `DeleteWorkspace` 是硬删 + FK 级联，不存在 workspace 软删/回收站 RPC。
-- 基线 `removeMember` 的跨域清理（devices、resource_permissions、project_members、
-  tasks.assignee_user_id）、workspace 删除的 pending agent-transfer 守卫、移除自己应走 `leave`
-  的策略未在本层实现（store README §3.3/§6 已记录，等待 app/wiring 或后续任务）。
+- `RemoveWorkspaceMember` / `LeaveWorkspace` 已在 store 事务内完成 workspace-owned 关联清理
+  （devices、resource_permissions、project_members、workspace_team_members、tasks.assignee_user_id），
+  但不会向 gateway/unenroll 在线 socket，也不清理其他 workspace 的成员关系/偏好/审计日志。
+  `DeleteWorkspace` 的 pending agent-transfer 守卫只覆盖 `agent_history_jobs` 表中
+  `status='pending' AND type='transfer'` 的行（source 或 target）；非 transfer/copy 任务不阻塞。
 - 基线 `listMembers` 的 profile join（`WorkspaceMemberSummary.user`）与 `listRemovedMembers`
   的 users/audit 归因未暴露：store 只返回 membership 行，proto 不发明 user 对象字段。
 - 仅暴露 store 支撑的 `GetWorkspaceMember` / `ListWorkspaceMembers` 等核心成员操作；
   `GetRolesInWorkspaces`、`GetNicknames`、`HasOwnerAccess` 等内部 helper 未单独开 RPC。
-- 尚未在 edge Hono/Connect 路由挂载本服务，也未实现 API key scope/限流/tracing 中间件。
+- 本服务已由 `internal/edge/assembly` 挂载到 Connect 路由；仍未实现 API key scope/限流/tracing 中间件。

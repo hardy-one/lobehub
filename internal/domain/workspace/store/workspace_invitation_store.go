@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/workspace/core"
@@ -632,13 +633,27 @@ func (s *WorkspaceInvitationStore) updateInvitationStatus(
 	return invitation, nil
 }
 
-// AcceptInvitation validates an invitation token and performs the accept-time
-// state transition: a pending single-use invitation becomes accepted, while a
-// reusable share link stays pending so it can admit more members. Repeated
-// accept of a consumed single-use invitation, a revoked invitation, or an
-// expired invitation returns ErrInvitationNotPending or ErrInvitationExpired.
-// Unknown tokens return (nil, nil). Membership insertion, audit logs, and
-// email delivery are intentionally left to the app layer.
+// AcceptInvitation validates an invitation token and atomically joins the
+// caller (the store's UserID) to the invitation's workspace:
+//
+//   - the invitation is locked FOR UPDATE;
+//   - status must be pending (otherwise ErrInvitationNotPending);
+//   - expires_at, when present, must be strictly after the store clock
+//     (otherwise ErrInvitationExpired, leaving status unchanged);
+//   - an invitation addressed to an email only admits a user whose
+//     users.email matches case-insensitively (otherwise
+//     ErrInvitationEmailMismatch, leaving the invitation untouched);
+//   - an absent membership is inserted with the invitation role, a
+//     soft-deleted membership is revived with that role, and an already-active
+//     membership is reused without changing its role (so repeating a reusable
+//     link accept is idempotent and a primary owner cannot be demoted);
+//   - a single-use invitation becomes accepted while a reusable share link
+//     stays pending.
+//
+// Unknown tokens and tokens outside a pinned workspace return (nil, nil). Any
+// failure rolls back both the membership write and the status transition.
+// Audit logs, notifications, and email delivery remain outside this store; the
+// caller's email is read from public.users inside the same transaction.
 func (s *WorkspaceInvitationStore) AcceptInvitation(
 	ctx context.Context,
 	token string,
@@ -681,6 +696,21 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(
 	if invitation.ExpiresAt != nil && !now.Before(*invitation.ExpiresAt) {
 		return nil, ErrInvitationExpired
 	}
+
+	if strings.TrimSpace(s.userID) == "" {
+		return nil, fmt.Errorf("%w: user id is required to accept an invitation", ErrInvalidInput)
+	}
+	if err := authorizeInvitationEmail(ctx, tx, s.userID, invitation.Email); err != nil {
+		return nil, err
+	}
+	role, err := normalizeInvitationRole(invitation.Role)
+	if err != nil {
+		return nil, err
+	}
+	if err := joinWorkspaceForInvitation(ctx, tx, invitation.WorkspaceID, s.userID, role, now); err != nil {
+		return nil, err
+	}
+
 	if invitation.Reusable {
 		if err := tx.Commit(); err != nil {
 			return nil, mapDBError("commit accept workspace link invitation", ctx, err)
@@ -703,6 +733,70 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(
 		return nil, mapDBError("commit accept workspace invitation", ctx, err)
 	}
 	return accepted, nil
+}
+
+// authorizeInvitationEmail enforces an email-addressed invitation inside the
+// accept transaction. Invitations without an email (including reusable share
+// links) admit any authenticated user holding the token.
+func authorizeInvitationEmail(
+	ctx context.Context,
+	tx *sql.Tx,
+	userID string,
+	invitationEmail *string,
+) error {
+	if invitationEmail == nil {
+		return nil
+	}
+	target := strings.TrimSpace(*invitationEmail)
+	if target == "" {
+		return nil
+	}
+	var userEmail sql.NullString
+	err := tx.QueryRowContext(ctx, `
+		SELECT email FROM users WHERE id = $1
+		FOR SHARE`, userID).Scan(&userEmail)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvitationEmailMismatch
+		}
+		return mapDBError("read invited user email", ctx, err)
+	}
+	if !userEmail.Valid || !strings.EqualFold(strings.TrimSpace(userEmail.String), target) {
+		return ErrInvitationEmailMismatch
+	}
+	return nil
+}
+
+// joinWorkspaceForInvitation inserts, revives, or reuses one membership row in
+// the same transaction as the invitation transition. An active membership is
+// left untouched; a tombstone is revived with role; an absent pair is inserted.
+func joinWorkspaceForInvitation(
+	ctx context.Context,
+	tx *sql.Tx,
+	workspaceID string,
+	userID string,
+	role string,
+	now time.Time,
+) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO workspace_members (
+			workspace_id, user_id, role, joined_at, updated_at, config
+		) VALUES ($1, $2, $3, $4, $4, '{}'::jsonb)
+		ON CONFLICT (workspace_id, user_id) DO UPDATE
+		SET deleted_at = NULL,
+			joined_at = EXCLUDED.joined_at,
+			updated_at = EXCLUDED.updated_at,
+			role = EXCLUDED.role
+		WHERE workspace_members.deleted_at IS NOT NULL`,
+		workspaceID,
+		userID,
+		role,
+		now,
+	)
+	if err != nil {
+		return mapDBError("join workspace membership for invitation", ctx, err)
+	}
+	return nil
 }
 
 func scanWorkspaceInvitations(

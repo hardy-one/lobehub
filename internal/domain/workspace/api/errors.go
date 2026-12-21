@@ -88,15 +88,25 @@ func mapWorkspaceStoreError(err error) error {
 		return newConnectError(connect.CodeFailedPrecondition, "target user must be an admin")
 	case errors.Is(err, store.ErrOwnerCannotBeRemoved):
 		return newConnectError(connect.CodeFailedPrecondition, "primary owner cannot be removed")
+	case errors.Is(err, store.ErrOwnerCannotLeave):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"primary owner cannot leave; transfer ownership first")
 	case errors.Is(err, store.ErrOwnerCannotBeDemoted):
 		return newConnectError(connect.CodeFailedPrecondition,
 			"primary owner role changes only through ownership transfer")
+	case errors.Is(err, store.ErrCannotRemoveSelf):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"cannot remove yourself; leave the workspace instead")
 	case errors.Is(err, store.ErrInvitationNotPending):
 		return newConnectError(connect.CodeFailedPrecondition, "workspace invitation is not pending")
 	case errors.Is(err, store.ErrInvitationExpired):
 		return newConnectError(connect.CodeFailedPrecondition, "workspace invitation has expired")
+	case errors.Is(err, store.ErrInvitationEmailMismatch):
+		return newConnectError(connect.CodePermissionDenied, "invitation is not addressed to this user")
 	case errors.Is(err, store.ErrInvalidInvitationStatus):
 		return invalidArgument("invalid workspace invitation status")
+	case errors.Is(err, store.ErrPendingAgentTransfer):
+		return newConnectError(connect.CodeFailedPrecondition, "workspace has a pending agent transfer")
 	case errors.Is(err, store.ErrNotFound):
 		return notFoundError("resource not found")
 	case errors.Is(err, store.ErrPermissionDenied):

@@ -218,6 +218,8 @@ func TestWorkspaceExtendedHandlerRequestValidation(t *testing.T) {
 		requireInvalid(t, err)
 		_, err = server.client.AcceptWorkspaceInvitation(ctx, connect.NewRequest(&workspacev1.AcceptWorkspaceInvitationRequest{}))
 		requireInvalid(t, err)
+		_, err = server.client.LeaveWorkspace(ctx, connect.NewRequest(&workspacev1.LeaveWorkspaceRequest{}))
+		requireInvalid(t, err)
 	})
 
 	t.Run("scoped actor workspace fallback", func(t *testing.T) {
@@ -226,6 +228,8 @@ func TestWorkspaceExtendedHandlerRequestValidation(t *testing.T) {
 		_, err = scoped.client.GetWorkspaceUserPreference(ctx, connect.NewRequest(&workspacev1.GetWorkspaceUserPreferenceRequest{}))
 		requireCode(t, err, connect.CodePermissionDenied)
 		_, err = scoped.client.ListWorkspacePendingInvitations(ctx, connect.NewRequest(&workspacev1.ListWorkspacePendingInvitationsRequest{}))
+		requireCode(t, err, connect.CodePermissionDenied)
+		_, err = scoped.client.LeaveWorkspace(ctx, connect.NewRequest(&workspacev1.LeaveWorkspaceRequest{}))
 		requireCode(t, err, connect.CodePermissionDenied)
 	})
 }

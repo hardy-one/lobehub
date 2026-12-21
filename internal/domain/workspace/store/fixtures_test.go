@@ -17,6 +17,13 @@ func resetWorkspaceTables(t *testing.T) {
 		DELETE FROM workspace_user_settings;
 		DELETE FROM workspace_invitations;
 		DELETE FROM workspace_members;
+		DELETE FROM workspace_audit_logs;
+		DELETE FROM project_members;
+		DELETE FROM projects;
+		DELETE FROM tasks;
+		DELETE FROM resource_permissions;
+		DELETE FROM devices;
+		DELETE FROM agent_history_jobs;
 		DELETE FROM workspaces;
 		DELETE FROM users;`)
 	if err != nil {
@@ -29,6 +36,14 @@ func mustInsertUser(t *testing.T, id string) {
 	if _, err := testDB.ExecContext(context.Background(),
 		`INSERT INTO users (id) VALUES ($1)`, id); err != nil {
 		t.Fatalf("insert user %s: %v", id, err)
+	}
+}
+
+func mustInsertUserWithEmail(t *testing.T, id, email string) {
+	t.Helper()
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO users (id, email) VALUES ($1, $2)`, id, email); err != nil {
+		t.Fatalf("insert user %s with email: %v", id, err)
 	}
 }
 

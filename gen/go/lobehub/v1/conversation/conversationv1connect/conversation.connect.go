@@ -153,6 +153,42 @@ const (
 	// ConversationServicePurgeMessagesProcedure is the fully-qualified name of the
 	// ConversationService's PurgeMessages RPC.
 	ConversationServicePurgeMessagesProcedure = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
+	// ConversationServiceGetThreadProcedure is the fully-qualified name of the ConversationService's
+	// GetThread RPC.
+	ConversationServiceGetThreadProcedure = "/lobehub.v1.conversation.ConversationService/GetThread"
+	// ConversationServiceListThreadsProcedure is the fully-qualified name of the ConversationService's
+	// ListThreads RPC.
+	ConversationServiceListThreadsProcedure = "/lobehub.v1.conversation.ConversationService/ListThreads"
+	// ConversationServiceCreateThreadProcedure is the fully-qualified name of the ConversationService's
+	// CreateThread RPC.
+	ConversationServiceCreateThreadProcedure = "/lobehub.v1.conversation.ConversationService/CreateThread"
+	// ConversationServiceUpdateThreadProcedure is the fully-qualified name of the ConversationService's
+	// UpdateThread RPC.
+	ConversationServiceUpdateThreadProcedure = "/lobehub.v1.conversation.ConversationService/UpdateThread"
+	// ConversationServiceDeleteThreadProcedure is the fully-qualified name of the ConversationService's
+	// DeleteThread RPC.
+	ConversationServiceDeleteThreadProcedure = "/lobehub.v1.conversation.ConversationService/DeleteThread"
+	// ConversationServiceDeleteAllThreadsProcedure is the fully-qualified name of the
+	// ConversationService's DeleteAllThreads RPC.
+	ConversationServiceDeleteAllThreadsProcedure = "/lobehub.v1.conversation.ConversationService/DeleteAllThreads"
+	// ConversationServiceEnableTopicShareProcedure is the fully-qualified name of the
+	// ConversationService's EnableTopicShare RPC.
+	ConversationServiceEnableTopicShareProcedure = "/lobehub.v1.conversation.ConversationService/EnableTopicShare"
+	// ConversationServiceDisableTopicShareProcedure is the fully-qualified name of the
+	// ConversationService's DisableTopicShare RPC.
+	ConversationServiceDisableTopicShareProcedure = "/lobehub.v1.conversation.ConversationService/DisableTopicShare"
+	// ConversationServiceGetTopicShareProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicShare RPC.
+	ConversationServiceGetTopicShareProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicShare"
+	// ConversationServiceUpdateTopicShareVisibilityProcedure is the fully-qualified name of the
+	// ConversationService's UpdateTopicShareVisibility RPC.
+	ConversationServiceUpdateTopicShareVisibilityProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTopicShareVisibility"
+	// ConversationServiceGetTopicShareAccessProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicShareAccess RPC.
+	ConversationServiceGetTopicShareAccessProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicShareAccess"
+	// ConversationServiceRecordTopicShareViewProcedure is the fully-qualified name of the
+	// ConversationService's RecordTopicShareView RPC.
+	ConversationServiceRecordTopicShareViewProcedure = "/lobehub.v1.conversation.ConversationService/RecordTopicShareView"
 )
 
 // ConversationServiceClient is a client for the lobehub.v1.conversation.ConversationService
@@ -290,6 +326,46 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
+	// Returns one visible live thread by id (baseline ThreadModel.findById).
+	// Missing, soft-deleted or out-of-scope ids return NotFound.
+	GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error)
+	// Lists visible live threads in caller scope with optional topic/parent/
+	// agent/group/type/status filters, updated_at DESC ordering and pagination.
+	ListThreads(context.Context, *connect.Request[conversation.ListThreadsRequest]) (*connect.Response[conversation.ListThreadsResponse], error)
+	// Creates one thread in caller scope (baseline ThreadModel.create). The
+	// topic, source message, parent thread, agent and group references must
+	// exist in caller scope.
+	CreateThread(context.Context, *connect.Request[conversation.CreateThreadRequest]) (*connect.Response[conversation.CreateThreadResponse], error)
+	// Applies a partial update to one visible live thread (baseline
+	// ThreadModel.update) and advances updated_at.
+	UpdateThread(context.Context, *connect.Request[conversation.UpdateThreadRequest]) (*connect.Response[conversation.UpdateThreadResponse], error)
+	// Hard-deletes one visible live thread (baseline ThreadModel.delete).
+	DeleteThread(context.Context, *connect.Request[conversation.DeleteThreadRequest]) (*connect.Response[conversation.DeleteThreadResponse], error)
+	// Hard-deletes every live thread created by the caller in caller scope
+	// (baseline ThreadModel.deleteAll).
+	DeleteAllThreads(context.Context, *connect.Request[conversation.DeleteAllThreadsRequest]) (*connect.Response[conversation.DeleteAllThreadsResponse], error)
+	// Creates or returns the existing share for a visible live topic in caller
+	// scope (baseline TopicShareModel.create). The share owner stays the topic
+	// creator; visibility defaults to private.
+	EnableTopicShare(context.Context, *connect.Request[conversation.EnableTopicShareRequest]) (*connect.Response[conversation.EnableTopicShareResponse], error)
+	// Disables sharing for a topic by deleting its share row (baseline
+	// TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+	// NotFound; a visible topic with no share returns deleted=0.
+	DisableTopicShare(context.Context, *connect.Request[conversation.DisableTopicShareRequest]) (*connect.Response[conversation.DisableTopicShareResponse], error)
+	// Returns the share row for a topic visible in caller scope (baseline
+	// TopicShareModel.getByTopicId). Missing shares return NotFound.
+	GetTopicShare(context.Context, *connect.Request[conversation.GetTopicShareRequest]) (*connect.Response[conversation.GetTopicShareResponse], error)
+	// Updates the share visibility for a topic visible in caller scope
+	// (baseline TopicShareModel.updateVisibility).
+	UpdateTopicShareVisibility(context.Context, *connect.Request[conversation.UpdateTopicShareVisibilityRequest]) (*connect.Response[conversation.UpdateTopicShareVisibilityResponse], error)
+	// Resolves public-link access metadata for a live, non-trashed topic share
+	// (baseline TopicShareModel.findByShareId plus visibility access check).
+	// Private shares are visible to the share owner only; link shares are
+	// visible to any authenticated caller.
+	GetTopicShareAccess(context.Context, *connect.Request[conversation.GetTopicShareAccessRequest]) (*connect.Response[conversation.GetTopicShareAccessResponse], error)
+	// Records one page view on an accessible live share and returns the updated
+	// row (baseline TopicShareModel.incrementPageViewCount).
+	RecordTopicShareView(context.Context, *connect.Request[conversation.RecordTopicShareViewRequest]) (*connect.Response[conversation.RecordTopicShareViewResponse], error)
 }
 
 // NewConversationServiceClient constructs a client for the
@@ -544,6 +620,78 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
 			connect.WithClientOptions(opts...),
 		),
+		getThread: connect.NewClient[conversation.GetThreadRequest, conversation.GetThreadResponse](
+			httpClient,
+			baseURL+ConversationServiceGetThreadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetThread")),
+			connect.WithClientOptions(opts...),
+		),
+		listThreads: connect.NewClient[conversation.ListThreadsRequest, conversation.ListThreadsResponse](
+			httpClient,
+			baseURL+ConversationServiceListThreadsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ListThreads")),
+			connect.WithClientOptions(opts...),
+		),
+		createThread: connect.NewClient[conversation.CreateThreadRequest, conversation.CreateThreadResponse](
+			httpClient,
+			baseURL+ConversationServiceCreateThreadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CreateThread")),
+			connect.WithClientOptions(opts...),
+		),
+		updateThread: connect.NewClient[conversation.UpdateThreadRequest, conversation.UpdateThreadResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateThreadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateThread")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteThread: connect.NewClient[conversation.DeleteThreadRequest, conversation.DeleteThreadResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteThreadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteThread")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAllThreads: connect.NewClient[conversation.DeleteAllThreadsRequest, conversation.DeleteAllThreadsResponse](
+			httpClient,
+			baseURL+ConversationServiceDeleteAllThreadsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DeleteAllThreads")),
+			connect.WithClientOptions(opts...),
+		),
+		enableTopicShare: connect.NewClient[conversation.EnableTopicShareRequest, conversation.EnableTopicShareResponse](
+			httpClient,
+			baseURL+ConversationServiceEnableTopicShareProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("EnableTopicShare")),
+			connect.WithClientOptions(opts...),
+		),
+		disableTopicShare: connect.NewClient[conversation.DisableTopicShareRequest, conversation.DisableTopicShareResponse](
+			httpClient,
+			baseURL+ConversationServiceDisableTopicShareProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DisableTopicShare")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicShare: connect.NewClient[conversation.GetTopicShareRequest, conversation.GetTopicShareResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicShareProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicShare")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTopicShareVisibility: connect.NewClient[conversation.UpdateTopicShareVisibilityRequest, conversation.UpdateTopicShareVisibilityResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTopicShareVisibilityProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicShareVisibility")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicShareAccess: connect.NewClient[conversation.GetTopicShareAccessRequest, conversation.GetTopicShareAccessResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicShareAccessProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicShareAccess")),
+			connect.WithClientOptions(opts...),
+		),
+		recordTopicShareView: connect.NewClient[conversation.RecordTopicShareViewRequest, conversation.RecordTopicShareViewResponse](
+			httpClient,
+			baseURL+ConversationServiceRecordTopicShareViewProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RecordTopicShareView")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -589,6 +737,18 @@ type conversationServiceClient struct {
 	restoreMessages              *connect.Client[conversation.RestoreMessagesRequest, conversation.RestoreMessagesResponse]
 	listTrashedMessages          *connect.Client[conversation.ListTrashedMessagesRequest, conversation.ListTrashedMessagesResponse]
 	purgeMessages                *connect.Client[conversation.PurgeMessagesRequest, conversation.PurgeMessagesResponse]
+	getThread                    *connect.Client[conversation.GetThreadRequest, conversation.GetThreadResponse]
+	listThreads                  *connect.Client[conversation.ListThreadsRequest, conversation.ListThreadsResponse]
+	createThread                 *connect.Client[conversation.CreateThreadRequest, conversation.CreateThreadResponse]
+	updateThread                 *connect.Client[conversation.UpdateThreadRequest, conversation.UpdateThreadResponse]
+	deleteThread                 *connect.Client[conversation.DeleteThreadRequest, conversation.DeleteThreadResponse]
+	deleteAllThreads             *connect.Client[conversation.DeleteAllThreadsRequest, conversation.DeleteAllThreadsResponse]
+	enableTopicShare             *connect.Client[conversation.EnableTopicShareRequest, conversation.EnableTopicShareResponse]
+	disableTopicShare            *connect.Client[conversation.DisableTopicShareRequest, conversation.DisableTopicShareResponse]
+	getTopicShare                *connect.Client[conversation.GetTopicShareRequest, conversation.GetTopicShareResponse]
+	updateTopicShareVisibility   *connect.Client[conversation.UpdateTopicShareVisibilityRequest, conversation.UpdateTopicShareVisibilityResponse]
+	getTopicShareAccess          *connect.Client[conversation.GetTopicShareAccessRequest, conversation.GetTopicShareAccessResponse]
+	recordTopicShareView         *connect.Client[conversation.RecordTopicShareViewRequest, conversation.RecordTopicShareViewResponse]
 }
 
 // GetTopicDetail calls lobehub.v1.conversation.ConversationService.GetTopicDetail.
@@ -796,6 +956,67 @@ func (c *conversationServiceClient) PurgeMessages(ctx context.Context, req *conn
 	return c.purgeMessages.CallUnary(ctx, req)
 }
 
+// GetThread calls lobehub.v1.conversation.ConversationService.GetThread.
+func (c *conversationServiceClient) GetThread(ctx context.Context, req *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error) {
+	return c.getThread.CallUnary(ctx, req)
+}
+
+// ListThreads calls lobehub.v1.conversation.ConversationService.ListThreads.
+func (c *conversationServiceClient) ListThreads(ctx context.Context, req *connect.Request[conversation.ListThreadsRequest]) (*connect.Response[conversation.ListThreadsResponse], error) {
+	return c.listThreads.CallUnary(ctx, req)
+}
+
+// CreateThread calls lobehub.v1.conversation.ConversationService.CreateThread.
+func (c *conversationServiceClient) CreateThread(ctx context.Context, req *connect.Request[conversation.CreateThreadRequest]) (*connect.Response[conversation.CreateThreadResponse], error) {
+	return c.createThread.CallUnary(ctx, req)
+}
+
+// UpdateThread calls lobehub.v1.conversation.ConversationService.UpdateThread.
+func (c *conversationServiceClient) UpdateThread(ctx context.Context, req *connect.Request[conversation.UpdateThreadRequest]) (*connect.Response[conversation.UpdateThreadResponse], error) {
+	return c.updateThread.CallUnary(ctx, req)
+}
+
+// DeleteThread calls lobehub.v1.conversation.ConversationService.DeleteThread.
+func (c *conversationServiceClient) DeleteThread(ctx context.Context, req *connect.Request[conversation.DeleteThreadRequest]) (*connect.Response[conversation.DeleteThreadResponse], error) {
+	return c.deleteThread.CallUnary(ctx, req)
+}
+
+// DeleteAllThreads calls lobehub.v1.conversation.ConversationService.DeleteAllThreads.
+func (c *conversationServiceClient) DeleteAllThreads(ctx context.Context, req *connect.Request[conversation.DeleteAllThreadsRequest]) (*connect.Response[conversation.DeleteAllThreadsResponse], error) {
+	return c.deleteAllThreads.CallUnary(ctx, req)
+}
+
+// EnableTopicShare calls lobehub.v1.conversation.ConversationService.EnableTopicShare.
+func (c *conversationServiceClient) EnableTopicShare(ctx context.Context, req *connect.Request[conversation.EnableTopicShareRequest]) (*connect.Response[conversation.EnableTopicShareResponse], error) {
+	return c.enableTopicShare.CallUnary(ctx, req)
+}
+
+// DisableTopicShare calls lobehub.v1.conversation.ConversationService.DisableTopicShare.
+func (c *conversationServiceClient) DisableTopicShare(ctx context.Context, req *connect.Request[conversation.DisableTopicShareRequest]) (*connect.Response[conversation.DisableTopicShareResponse], error) {
+	return c.disableTopicShare.CallUnary(ctx, req)
+}
+
+// GetTopicShare calls lobehub.v1.conversation.ConversationService.GetTopicShare.
+func (c *conversationServiceClient) GetTopicShare(ctx context.Context, req *connect.Request[conversation.GetTopicShareRequest]) (*connect.Response[conversation.GetTopicShareResponse], error) {
+	return c.getTopicShare.CallUnary(ctx, req)
+}
+
+// UpdateTopicShareVisibility calls
+// lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility.
+func (c *conversationServiceClient) UpdateTopicShareVisibility(ctx context.Context, req *connect.Request[conversation.UpdateTopicShareVisibilityRequest]) (*connect.Response[conversation.UpdateTopicShareVisibilityResponse], error) {
+	return c.updateTopicShareVisibility.CallUnary(ctx, req)
+}
+
+// GetTopicShareAccess calls lobehub.v1.conversation.ConversationService.GetTopicShareAccess.
+func (c *conversationServiceClient) GetTopicShareAccess(ctx context.Context, req *connect.Request[conversation.GetTopicShareAccessRequest]) (*connect.Response[conversation.GetTopicShareAccessResponse], error) {
+	return c.getTopicShareAccess.CallUnary(ctx, req)
+}
+
+// RecordTopicShareView calls lobehub.v1.conversation.ConversationService.RecordTopicShareView.
+func (c *conversationServiceClient) RecordTopicShareView(ctx context.Context, req *connect.Request[conversation.RecordTopicShareViewRequest]) (*connect.Response[conversation.RecordTopicShareViewResponse], error) {
+	return c.recordTopicShareView.CallUnary(ctx, req)
+}
+
 // ConversationServiceHandler is an implementation of the
 // lobehub.v1.conversation.ConversationService service.
 type ConversationServiceHandler interface {
@@ -931,6 +1152,46 @@ type ConversationServiceHandler interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
+	// Returns one visible live thread by id (baseline ThreadModel.findById).
+	// Missing, soft-deleted or out-of-scope ids return NotFound.
+	GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error)
+	// Lists visible live threads in caller scope with optional topic/parent/
+	// agent/group/type/status filters, updated_at DESC ordering and pagination.
+	ListThreads(context.Context, *connect.Request[conversation.ListThreadsRequest]) (*connect.Response[conversation.ListThreadsResponse], error)
+	// Creates one thread in caller scope (baseline ThreadModel.create). The
+	// topic, source message, parent thread, agent and group references must
+	// exist in caller scope.
+	CreateThread(context.Context, *connect.Request[conversation.CreateThreadRequest]) (*connect.Response[conversation.CreateThreadResponse], error)
+	// Applies a partial update to one visible live thread (baseline
+	// ThreadModel.update) and advances updated_at.
+	UpdateThread(context.Context, *connect.Request[conversation.UpdateThreadRequest]) (*connect.Response[conversation.UpdateThreadResponse], error)
+	// Hard-deletes one visible live thread (baseline ThreadModel.delete).
+	DeleteThread(context.Context, *connect.Request[conversation.DeleteThreadRequest]) (*connect.Response[conversation.DeleteThreadResponse], error)
+	// Hard-deletes every live thread created by the caller in caller scope
+	// (baseline ThreadModel.deleteAll).
+	DeleteAllThreads(context.Context, *connect.Request[conversation.DeleteAllThreadsRequest]) (*connect.Response[conversation.DeleteAllThreadsResponse], error)
+	// Creates or returns the existing share for a visible live topic in caller
+	// scope (baseline TopicShareModel.create). The share owner stays the topic
+	// creator; visibility defaults to private.
+	EnableTopicShare(context.Context, *connect.Request[conversation.EnableTopicShareRequest]) (*connect.Response[conversation.EnableTopicShareResponse], error)
+	// Disables sharing for a topic by deleting its share row (baseline
+	// TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+	// NotFound; a visible topic with no share returns deleted=0.
+	DisableTopicShare(context.Context, *connect.Request[conversation.DisableTopicShareRequest]) (*connect.Response[conversation.DisableTopicShareResponse], error)
+	// Returns the share row for a topic visible in caller scope (baseline
+	// TopicShareModel.getByTopicId). Missing shares return NotFound.
+	GetTopicShare(context.Context, *connect.Request[conversation.GetTopicShareRequest]) (*connect.Response[conversation.GetTopicShareResponse], error)
+	// Updates the share visibility for a topic visible in caller scope
+	// (baseline TopicShareModel.updateVisibility).
+	UpdateTopicShareVisibility(context.Context, *connect.Request[conversation.UpdateTopicShareVisibilityRequest]) (*connect.Response[conversation.UpdateTopicShareVisibilityResponse], error)
+	// Resolves public-link access metadata for a live, non-trashed topic share
+	// (baseline TopicShareModel.findByShareId plus visibility access check).
+	// Private shares are visible to the share owner only; link shares are
+	// visible to any authenticated caller.
+	GetTopicShareAccess(context.Context, *connect.Request[conversation.GetTopicShareAccessRequest]) (*connect.Response[conversation.GetTopicShareAccessResponse], error)
+	// Records one page view on an accessible live share and returns the updated
+	// row (baseline TopicShareModel.incrementPageViewCount).
+	RecordTopicShareView(context.Context, *connect.Request[conversation.RecordTopicShareViewRequest]) (*connect.Response[conversation.RecordTopicShareViewResponse], error)
 }
 
 // NewConversationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -1180,6 +1441,78 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conversationServiceGetThreadHandler := connect.NewUnaryHandler(
+		ConversationServiceGetThreadProcedure,
+		svc.GetThread,
+		connect.WithSchema(conversationServiceMethods.ByName("GetThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceListThreadsHandler := connect.NewUnaryHandler(
+		ConversationServiceListThreadsProcedure,
+		svc.ListThreads,
+		connect.WithSchema(conversationServiceMethods.ByName("ListThreads")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCreateThreadHandler := connect.NewUnaryHandler(
+		ConversationServiceCreateThreadProcedure,
+		svc.CreateThread,
+		connect.WithSchema(conversationServiceMethods.ByName("CreateThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateThreadHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateThreadProcedure,
+		svc.UpdateThread,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteThreadHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteThreadProcedure,
+		svc.DeleteThread,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDeleteAllThreadsHandler := connect.NewUnaryHandler(
+		ConversationServiceDeleteAllThreadsProcedure,
+		svc.DeleteAllThreads,
+		connect.WithSchema(conversationServiceMethods.ByName("DeleteAllThreads")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceEnableTopicShareHandler := connect.NewUnaryHandler(
+		ConversationServiceEnableTopicShareProcedure,
+		svc.EnableTopicShare,
+		connect.WithSchema(conversationServiceMethods.ByName("EnableTopicShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDisableTopicShareHandler := connect.NewUnaryHandler(
+		ConversationServiceDisableTopicShareProcedure,
+		svc.DisableTopicShare,
+		connect.WithSchema(conversationServiceMethods.ByName("DisableTopicShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicShareHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicShareProcedure,
+		svc.GetTopicShare,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTopicShareVisibilityHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTopicShareVisibilityProcedure,
+		svc.UpdateTopicShareVisibility,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicShareVisibility")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicShareAccessHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicShareAccessProcedure,
+		svc.GetTopicShareAccess,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicShareAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRecordTopicShareViewHandler := connect.NewUnaryHandler(
+		ConversationServiceRecordTopicShareViewProcedure,
+		svc.RecordTopicShareView,
+		connect.WithSchema(conversationServiceMethods.ByName("RecordTopicShareView")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.conversation.ConversationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConversationServiceGetTopicDetailProcedure:
@@ -1262,6 +1595,30 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceListTrashedMessagesHandler.ServeHTTP(w, r)
 		case ConversationServicePurgeMessagesProcedure:
 			conversationServicePurgeMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceGetThreadProcedure:
+			conversationServiceGetThreadHandler.ServeHTTP(w, r)
+		case ConversationServiceListThreadsProcedure:
+			conversationServiceListThreadsHandler.ServeHTTP(w, r)
+		case ConversationServiceCreateThreadProcedure:
+			conversationServiceCreateThreadHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateThreadProcedure:
+			conversationServiceUpdateThreadHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteThreadProcedure:
+			conversationServiceDeleteThreadHandler.ServeHTTP(w, r)
+		case ConversationServiceDeleteAllThreadsProcedure:
+			conversationServiceDeleteAllThreadsHandler.ServeHTTP(w, r)
+		case ConversationServiceEnableTopicShareProcedure:
+			conversationServiceEnableTopicShareHandler.ServeHTTP(w, r)
+		case ConversationServiceDisableTopicShareProcedure:
+			conversationServiceDisableTopicShareHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicShareProcedure:
+			conversationServiceGetTopicShareHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTopicShareVisibilityProcedure:
+			conversationServiceUpdateTopicShareVisibilityHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicShareAccessProcedure:
+			conversationServiceGetTopicShareAccessHandler.ServeHTTP(w, r)
+		case ConversationServiceRecordTopicShareViewProcedure:
+			conversationServiceRecordTopicShareViewHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1429,4 +1786,52 @@ func (UnimplementedConversationServiceHandler) ListTrashedMessages(context.Conte
 
 func (UnimplementedConversationServiceHandler) PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetThread is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ListThreads(context.Context, *connect.Request[conversation.ListThreadsRequest]) (*connect.Response[conversation.ListThreadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ListThreads is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CreateThread(context.Context, *connect.Request[conversation.CreateThreadRequest]) (*connect.Response[conversation.CreateThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CreateThread is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateThread(context.Context, *connect.Request[conversation.UpdateThreadRequest]) (*connect.Response[conversation.UpdateThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateThread is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteThread(context.Context, *connect.Request[conversation.DeleteThreadRequest]) (*connect.Response[conversation.DeleteThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteThread is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DeleteAllThreads(context.Context, *connect.Request[conversation.DeleteAllThreadsRequest]) (*connect.Response[conversation.DeleteAllThreadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteAllThreads is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) EnableTopicShare(context.Context, *connect.Request[conversation.EnableTopicShareRequest]) (*connect.Response[conversation.EnableTopicShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.EnableTopicShare is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DisableTopicShare(context.Context, *connect.Request[conversation.DisableTopicShareRequest]) (*connect.Response[conversation.DisableTopicShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DisableTopicShare is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicShare(context.Context, *connect.Request[conversation.GetTopicShareRequest]) (*connect.Response[conversation.GetTopicShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicShare is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTopicShareVisibility(context.Context, *connect.Request[conversation.UpdateTopicShareVisibilityRequest]) (*connect.Response[conversation.UpdateTopicShareVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicShareAccess(context.Context, *connect.Request[conversation.GetTopicShareAccessRequest]) (*connect.Response[conversation.GetTopicShareAccessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicShareAccess is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RecordTopicShareView(context.Context, *connect.Request[conversation.RecordTopicShareViewRequest]) (*connect.Response[conversation.RecordTopicShareViewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RecordTopicShareView is not implemented"))
 }

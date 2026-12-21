@@ -59,6 +59,18 @@ const (
 	ConversationService_RestoreMessages_FullMethodName              = "/lobehub.v1.conversation.ConversationService/RestoreMessages"
 	ConversationService_ListTrashedMessages_FullMethodName          = "/lobehub.v1.conversation.ConversationService/ListTrashedMessages"
 	ConversationService_PurgeMessages_FullMethodName                = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
+	ConversationService_GetThread_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/GetThread"
+	ConversationService_ListThreads_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/ListThreads"
+	ConversationService_CreateThread_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/CreateThread"
+	ConversationService_UpdateThread_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/UpdateThread"
+	ConversationService_DeleteThread_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/DeleteThread"
+	ConversationService_DeleteAllThreads_FullMethodName             = "/lobehub.v1.conversation.ConversationService/DeleteAllThreads"
+	ConversationService_EnableTopicShare_FullMethodName             = "/lobehub.v1.conversation.ConversationService/EnableTopicShare"
+	ConversationService_DisableTopicShare_FullMethodName            = "/lobehub.v1.conversation.ConversationService/DisableTopicShare"
+	ConversationService_GetTopicShare_FullMethodName                = "/lobehub.v1.conversation.ConversationService/GetTopicShare"
+	ConversationService_UpdateTopicShareVisibility_FullMethodName   = "/lobehub.v1.conversation.ConversationService/UpdateTopicShareVisibility"
+	ConversationService_GetTopicShareAccess_FullMethodName          = "/lobehub.v1.conversation.ConversationService/GetTopicShareAccess"
+	ConversationService_RecordTopicShareView_FullMethodName         = "/lobehub.v1.conversation.ConversationService/RecordTopicShareView"
 )
 
 // ConversationServiceClient is the client API for ConversationService service.
@@ -207,6 +219,46 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(ctx context.Context, in *PurgeMessagesRequest, opts ...grpc.CallOption) (*PurgeMessagesResponse, error)
+	// Returns one visible live thread by id (baseline ThreadModel.findById).
+	// Missing, soft-deleted or out-of-scope ids return NotFound.
+	GetThread(ctx context.Context, in *GetThreadRequest, opts ...grpc.CallOption) (*GetThreadResponse, error)
+	// Lists visible live threads in caller scope with optional topic/parent/
+	// agent/group/type/status filters, updated_at DESC ordering and pagination.
+	ListThreads(ctx context.Context, in *ListThreadsRequest, opts ...grpc.CallOption) (*ListThreadsResponse, error)
+	// Creates one thread in caller scope (baseline ThreadModel.create). The
+	// topic, source message, parent thread, agent and group references must
+	// exist in caller scope.
+	CreateThread(ctx context.Context, in *CreateThreadRequest, opts ...grpc.CallOption) (*CreateThreadResponse, error)
+	// Applies a partial update to one visible live thread (baseline
+	// ThreadModel.update) and advances updated_at.
+	UpdateThread(ctx context.Context, in *UpdateThreadRequest, opts ...grpc.CallOption) (*UpdateThreadResponse, error)
+	// Hard-deletes one visible live thread (baseline ThreadModel.delete).
+	DeleteThread(ctx context.Context, in *DeleteThreadRequest, opts ...grpc.CallOption) (*DeleteThreadResponse, error)
+	// Hard-deletes every live thread created by the caller in caller scope
+	// (baseline ThreadModel.deleteAll).
+	DeleteAllThreads(ctx context.Context, in *DeleteAllThreadsRequest, opts ...grpc.CallOption) (*DeleteAllThreadsResponse, error)
+	// Creates or returns the existing share for a visible live topic in caller
+	// scope (baseline TopicShareModel.create). The share owner stays the topic
+	// creator; visibility defaults to private.
+	EnableTopicShare(ctx context.Context, in *EnableTopicShareRequest, opts ...grpc.CallOption) (*EnableTopicShareResponse, error)
+	// Disables sharing for a topic by deleting its share row (baseline
+	// TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+	// NotFound; a visible topic with no share returns deleted=0.
+	DisableTopicShare(ctx context.Context, in *DisableTopicShareRequest, opts ...grpc.CallOption) (*DisableTopicShareResponse, error)
+	// Returns the share row for a topic visible in caller scope (baseline
+	// TopicShareModel.getByTopicId). Missing shares return NotFound.
+	GetTopicShare(ctx context.Context, in *GetTopicShareRequest, opts ...grpc.CallOption) (*GetTopicShareResponse, error)
+	// Updates the share visibility for a topic visible in caller scope
+	// (baseline TopicShareModel.updateVisibility).
+	UpdateTopicShareVisibility(ctx context.Context, in *UpdateTopicShareVisibilityRequest, opts ...grpc.CallOption) (*UpdateTopicShareVisibilityResponse, error)
+	// Resolves public-link access metadata for a live, non-trashed topic share
+	// (baseline TopicShareModel.findByShareId plus visibility access check).
+	// Private shares are visible to the share owner only; link shares are
+	// visible to any authenticated caller.
+	GetTopicShareAccess(ctx context.Context, in *GetTopicShareAccessRequest, opts ...grpc.CallOption) (*GetTopicShareAccessResponse, error)
+	// Records one page view on an accessible live share and returns the updated
+	// row (baseline TopicShareModel.incrementPageViewCount).
+	RecordTopicShareView(ctx context.Context, in *RecordTopicShareViewRequest, opts ...grpc.CallOption) (*RecordTopicShareViewResponse, error)
 }
 
 type conversationServiceClient struct {
@@ -617,6 +669,126 @@ func (c *conversationServiceClient) PurgeMessages(ctx context.Context, in *Purge
 	return out, nil
 }
 
+func (c *conversationServiceClient) GetThread(ctx context.Context, in *GetThreadRequest, opts ...grpc.CallOption) (*GetThreadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetThreadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetThread_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListThreads(ctx context.Context, in *ListThreadsRequest, opts ...grpc.CallOption) (*ListThreadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListThreadsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListThreads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateThread(ctx context.Context, in *CreateThreadRequest, opts ...grpc.CallOption) (*CreateThreadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateThreadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateThread_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateThread(ctx context.Context, in *UpdateThreadRequest, opts ...grpc.CallOption) (*UpdateThreadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateThreadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateThread_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteThread(ctx context.Context, in *DeleteThreadRequest, opts ...grpc.CallOption) (*DeleteThreadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteThreadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteThread_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteAllThreads(ctx context.Context, in *DeleteAllThreadsRequest, opts ...grpc.CallOption) (*DeleteAllThreadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAllThreadsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteAllThreads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) EnableTopicShare(ctx context.Context, in *EnableTopicShareRequest, opts ...grpc.CallOption) (*EnableTopicShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnableTopicShareResponse)
+	err := c.cc.Invoke(ctx, ConversationService_EnableTopicShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DisableTopicShare(ctx context.Context, in *DisableTopicShareRequest, opts ...grpc.CallOption) (*DisableTopicShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DisableTopicShareResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DisableTopicShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicShare(ctx context.Context, in *GetTopicShareRequest, opts ...grpc.CallOption) (*GetTopicShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicShareResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTopicShareVisibility(ctx context.Context, in *UpdateTopicShareVisibilityRequest, opts ...grpc.CallOption) (*UpdateTopicShareVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTopicShareVisibilityResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTopicShareVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicShareAccess(ctx context.Context, in *GetTopicShareAccessRequest, opts ...grpc.CallOption) (*GetTopicShareAccessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicShareAccessResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicShareAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RecordTopicShareView(ctx context.Context, in *RecordTopicShareViewRequest, opts ...grpc.CallOption) (*RecordTopicShareViewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordTopicShareViewResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RecordTopicShareView_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConversationServiceServer is the server API for ConversationService service.
 // All implementations must embed UnimplementedConversationServiceServer
 // for forward compatibility.
@@ -763,6 +935,46 @@ type ConversationServiceServer interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error)
+	// Returns one visible live thread by id (baseline ThreadModel.findById).
+	// Missing, soft-deleted or out-of-scope ids return NotFound.
+	GetThread(context.Context, *GetThreadRequest) (*GetThreadResponse, error)
+	// Lists visible live threads in caller scope with optional topic/parent/
+	// agent/group/type/status filters, updated_at DESC ordering and pagination.
+	ListThreads(context.Context, *ListThreadsRequest) (*ListThreadsResponse, error)
+	// Creates one thread in caller scope (baseline ThreadModel.create). The
+	// topic, source message, parent thread, agent and group references must
+	// exist in caller scope.
+	CreateThread(context.Context, *CreateThreadRequest) (*CreateThreadResponse, error)
+	// Applies a partial update to one visible live thread (baseline
+	// ThreadModel.update) and advances updated_at.
+	UpdateThread(context.Context, *UpdateThreadRequest) (*UpdateThreadResponse, error)
+	// Hard-deletes one visible live thread (baseline ThreadModel.delete).
+	DeleteThread(context.Context, *DeleteThreadRequest) (*DeleteThreadResponse, error)
+	// Hard-deletes every live thread created by the caller in caller scope
+	// (baseline ThreadModel.deleteAll).
+	DeleteAllThreads(context.Context, *DeleteAllThreadsRequest) (*DeleteAllThreadsResponse, error)
+	// Creates or returns the existing share for a visible live topic in caller
+	// scope (baseline TopicShareModel.create). The share owner stays the topic
+	// creator; visibility defaults to private.
+	EnableTopicShare(context.Context, *EnableTopicShareRequest) (*EnableTopicShareResponse, error)
+	// Disables sharing for a topic by deleting its share row (baseline
+	// TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+	// NotFound; a visible topic with no share returns deleted=0.
+	DisableTopicShare(context.Context, *DisableTopicShareRequest) (*DisableTopicShareResponse, error)
+	// Returns the share row for a topic visible in caller scope (baseline
+	// TopicShareModel.getByTopicId). Missing shares return NotFound.
+	GetTopicShare(context.Context, *GetTopicShareRequest) (*GetTopicShareResponse, error)
+	// Updates the share visibility for a topic visible in caller scope
+	// (baseline TopicShareModel.updateVisibility).
+	UpdateTopicShareVisibility(context.Context, *UpdateTopicShareVisibilityRequest) (*UpdateTopicShareVisibilityResponse, error)
+	// Resolves public-link access metadata for a live, non-trashed topic share
+	// (baseline TopicShareModel.findByShareId plus visibility access check).
+	// Private shares are visible to the share owner only; link shares are
+	// visible to any authenticated caller.
+	GetTopicShareAccess(context.Context, *GetTopicShareAccessRequest) (*GetTopicShareAccessResponse, error)
+	// Records one page view on an accessible live share and returns the updated
+	// row (baseline TopicShareModel.incrementPageViewCount).
+	RecordTopicShareView(context.Context, *RecordTopicShareViewRequest) (*RecordTopicShareViewResponse, error)
 	mustEmbedUnimplementedConversationServiceServer()
 }
 
@@ -892,6 +1104,42 @@ func (UnimplementedConversationServiceServer) ListTrashedMessages(context.Contex
 }
 func (UnimplementedConversationServiceServer) PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) GetThread(context.Context, *GetThreadRequest) (*GetThreadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetThread not implemented")
+}
+func (UnimplementedConversationServiceServer) ListThreads(context.Context, *ListThreadsRequest) (*ListThreadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListThreads not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateThread(context.Context, *CreateThreadRequest) (*CreateThreadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateThread not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateThread(context.Context, *UpdateThreadRequest) (*UpdateThreadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateThread not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteThread(context.Context, *DeleteThreadRequest) (*DeleteThreadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteThread not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteAllThreads(context.Context, *DeleteAllThreadsRequest) (*DeleteAllThreadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAllThreads not implemented")
+}
+func (UnimplementedConversationServiceServer) EnableTopicShare(context.Context, *EnableTopicShareRequest) (*EnableTopicShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnableTopicShare not implemented")
+}
+func (UnimplementedConversationServiceServer) DisableTopicShare(context.Context, *DisableTopicShareRequest) (*DisableTopicShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DisableTopicShare not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicShare(context.Context, *GetTopicShareRequest) (*GetTopicShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicShare not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTopicShareVisibility(context.Context, *UpdateTopicShareVisibilityRequest) (*UpdateTopicShareVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTopicShareVisibility not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicShareAccess(context.Context, *GetTopicShareAccessRequest) (*GetTopicShareAccessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicShareAccess not implemented")
+}
+func (UnimplementedConversationServiceServer) RecordTopicShareView(context.Context, *RecordTopicShareViewRequest) (*RecordTopicShareViewResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordTopicShareView not implemented")
 }
 func (UnimplementedConversationServiceServer) mustEmbedUnimplementedConversationServiceServer() {}
 func (UnimplementedConversationServiceServer) testEmbeddedByValue()                             {}
@@ -1634,6 +1882,222 @@ func _ConversationService_PurgeMessages_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConversationService_GetThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetThreadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetThread(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetThread_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetThread(ctx, req.(*GetThreadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListThreads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListThreadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListThreads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListThreads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListThreads(ctx, req.(*ListThreadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateThreadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateThread(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateThread_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateThread(ctx, req.(*CreateThreadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateThreadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateThread(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateThread_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateThread(ctx, req.(*UpdateThreadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteThreadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteThread(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteThread_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteThread(ctx, req.(*DeleteThreadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteAllThreads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAllThreadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteAllThreads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteAllThreads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteAllThreads(ctx, req.(*DeleteAllThreadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_EnableTopicShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnableTopicShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).EnableTopicShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_EnableTopicShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).EnableTopicShare(ctx, req.(*EnableTopicShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DisableTopicShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisableTopicShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DisableTopicShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DisableTopicShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DisableTopicShare(ctx, req.(*DisableTopicShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicShare(ctx, req.(*GetTopicShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTopicShareVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTopicShareVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTopicShareVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTopicShareVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTopicShareVisibility(ctx, req.(*UpdateTopicShareVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicShareAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicShareAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicShareAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicShareAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicShareAccess(ctx, req.(*GetTopicShareAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RecordTopicShareView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordTopicShareViewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RecordTopicShareView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RecordTopicShareView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RecordTopicShareView(ctx, req.(*RecordTopicShareViewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConversationService_ServiceDesc is the grpc.ServiceDesc for ConversationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1800,6 +2264,54 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeMessages",
 			Handler:    _ConversationService_PurgeMessages_Handler,
+		},
+		{
+			MethodName: "GetThread",
+			Handler:    _ConversationService_GetThread_Handler,
+		},
+		{
+			MethodName: "ListThreads",
+			Handler:    _ConversationService_ListThreads_Handler,
+		},
+		{
+			MethodName: "CreateThread",
+			Handler:    _ConversationService_CreateThread_Handler,
+		},
+		{
+			MethodName: "UpdateThread",
+			Handler:    _ConversationService_UpdateThread_Handler,
+		},
+		{
+			MethodName: "DeleteThread",
+			Handler:    _ConversationService_DeleteThread_Handler,
+		},
+		{
+			MethodName: "DeleteAllThreads",
+			Handler:    _ConversationService_DeleteAllThreads_Handler,
+		},
+		{
+			MethodName: "EnableTopicShare",
+			Handler:    _ConversationService_EnableTopicShare_Handler,
+		},
+		{
+			MethodName: "DisableTopicShare",
+			Handler:    _ConversationService_DisableTopicShare_Handler,
+		},
+		{
+			MethodName: "GetTopicShare",
+			Handler:    _ConversationService_GetTopicShare_Handler,
+		},
+		{
+			MethodName: "UpdateTopicShareVisibility",
+			Handler:    _ConversationService_UpdateTopicShareVisibility_Handler,
+		},
+		{
+			MethodName: "GetTopicShareAccess",
+			Handler:    _ConversationService_GetTopicShareAccess_Handler,
+		},
+		{
+			MethodName: "RecordTopicShareView",
+			Handler:    _ConversationService_RecordTopicShareView_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

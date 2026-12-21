@@ -188,6 +188,58 @@ service ConversationService {
   // Permanently deletes trashed messages in caller scope and returns removed
   // ids (baseline MessageModel.purgeMessages). Live rows are never touched.
   rpc PurgeMessages(PurgeMessagesRequest) returns (PurgeMessagesResponse);
+
+  // Returns one visible live thread by id (baseline ThreadModel.findById).
+  // Missing, soft-deleted or out-of-scope ids return NotFound.
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse);
+
+  // Lists visible live threads in caller scope with optional topic/parent/
+  // agent/group/type/status filters, updated_at DESC ordering and pagination.
+  rpc ListThreads(ListThreadsRequest) returns (ListThreadsResponse);
+
+  // Creates one thread in caller scope (baseline ThreadModel.create). The
+  // topic, source message, parent thread, agent and group references must
+  // exist in caller scope.
+  rpc CreateThread(CreateThreadRequest) returns (CreateThreadResponse);
+
+  // Applies a partial update to one visible live thread (baseline
+  // ThreadModel.update) and advances updated_at.
+  rpc UpdateThread(UpdateThreadRequest) returns (UpdateThreadResponse);
+
+  // Hard-deletes one visible live thread (baseline ThreadModel.delete).
+  rpc DeleteThread(DeleteThreadRequest) returns (DeleteThreadResponse);
+
+  // Hard-deletes every live thread created by the caller in caller scope
+  // (baseline ThreadModel.deleteAll).
+  rpc DeleteAllThreads(DeleteAllThreadsRequest) returns (DeleteAllThreadsResponse);
+
+  // Creates or returns the existing share for a visible live topic in caller
+  // scope (baseline TopicShareModel.create). The share owner stays the topic
+  // creator; visibility defaults to private.
+  rpc EnableTopicShare(EnableTopicShareRequest) returns (EnableTopicShareResponse);
+
+  // Disables sharing for a topic by deleting its share row (baseline
+  // TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+  // NotFound; a visible topic with no share returns deleted=0.
+  rpc DisableTopicShare(DisableTopicShareRequest) returns (DisableTopicShareResponse);
+
+  // Returns the share row for a topic visible in caller scope (baseline
+  // TopicShareModel.getByTopicId). Missing shares return NotFound.
+  rpc GetTopicShare(GetTopicShareRequest) returns (GetTopicShareResponse);
+
+  // Updates the share visibility for a topic visible in caller scope
+  // (baseline TopicShareModel.updateVisibility).
+  rpc UpdateTopicShareVisibility(UpdateTopicShareVisibilityRequest) returns (UpdateTopicShareVisibilityResponse);
+
+  // Resolves public-link access metadata for a live, non-trashed topic share
+  // (baseline TopicShareModel.findByShareId plus visibility access check).
+  // Private shares are visible to the share owner only; link shares are
+  // visible to any authenticated caller.
+  rpc GetTopicShareAccess(GetTopicShareAccessRequest) returns (GetTopicShareAccessResponse);
+
+  // Records one page view on an accessible live share and returns the updated
+  // row (baseline TopicShareModel.incrementPageViewCount).
+  rpc RecordTopicShareView(RecordTopicShareViewRequest) returns (RecordTopicShareViewResponse);
 }
 
 // TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
@@ -903,4 +955,247 @@ message PurgeMessagesRequest {
 
 message PurgeMessagesResponse {
   repeated string removed_ids = 1;
+}
+
+// ThreadType mirrors THREAD_TYPE in packages/database/src/schemas/topic.ts.
+enum ThreadType {
+  THREAD_TYPE_UNSPECIFIED = 0;
+  THREAD_TYPE_CONTINUATION = 1;
+  THREAD_TYPE_STANDALONE = 2;
+  THREAD_TYPE_ISOLATION = 3;
+  THREAD_TYPE_EVAL = 4;
+}
+
+// ThreadStatus mirrors THREAD_STATUS in packages/database/src/schemas/topic.ts.
+enum ThreadStatus {
+  THREAD_STATUS_UNSPECIFIED = 0;
+  THREAD_STATUS_ACTIVE = 1;
+  THREAD_STATUS_PROCESSING = 2;
+  THREAD_STATUS_PENDING = 3;
+  THREAD_STATUS_IN_REVIEW = 4;
+  THREAD_STATUS_TODO = 5;
+  THREAD_STATUS_CANCEL = 6;
+  THREAD_STATUS_COMPLETED = 7;
+  THREAD_STATUS_FAILED = 8;
+}
+
+// TopicShareVisibility mirrors ShareVisibility in packages/types/src/topic:
+// 'private' (owner only) | 'link' (anyone with the link).
+enum TopicShareVisibility {
+  TOPIC_SHARE_VISIBILITY_UNSPECIFIED = 0;
+  TOPIC_SHARE_VISIBILITY_PRIVATE = 1;
+  TOPIC_SHARE_VISIBILITY_LINK = 2;
+}
+
+// NullableThreadType is the tri-state ThreadType counterpart. Present without
+// value is rejected because threads.type is NOT NULL.
+message NullableThreadType {
+  optional ThreadType value = 1;
+}
+
+// NullableThreadStatus is the tri-state ThreadStatus counterpart; present
+// without value clears the nullable status column to SQL NULL.
+message NullableThreadStatus {
+  optional ThreadStatus value = 1;
+}
+
+// Thread mirrors one public.threads row returned by ThreadStore. Nullable
+// columns use proto3 optional so SQL NULL stays distinct from zero values;
+// metadata decodes into Struct and editor_data into Value.
+message Thread {
+  string id = 1;
+  optional string title = 2;
+  google.protobuf.Value editor_data = 3;
+  ThreadType type = 4;
+  optional ThreadStatus status = 5;
+  string topic_id = 6;
+  optional string source_message_id = 7;
+  optional string parent_thread_id = 8;
+  string user_id = 9;
+  google.protobuf.Timestamp last_active_at = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  optional string client_id = 14;
+  optional string content = 15;
+  optional string agent_id = 16;
+  optional string group_id = 17;
+  google.protobuf.Struct metadata = 18;
+  optional string workspace_id = 19;
+  google.protobuf.Timestamp deleted_at = 20;
+  optional bool is_deleted = 21;
+}
+
+// ThreadCreateInput is the writable payload for CreateThread. Ownership
+// columns, id generation (thd_<16>) and timestamps are owned by the store;
+// a missing status defaults to active.
+message ThreadCreateInput {
+  optional string id = 1;
+  optional string title = 2;
+  optional string content = 3;
+  google.protobuf.Value editor_data = 4;
+  ThreadType type = 5;
+  optional ThreadStatus status = 6;
+  string topic_id = 7;
+  optional string source_message_id = 8;
+  optional string parent_thread_id = 9;
+  optional string client_id = 10;
+  optional string agent_id = 11;
+  optional string group_id = 12;
+  google.protobuf.Struct metadata = 13;
+}
+
+// ThreadUpdateValue is the partial update payload for UpdateThread. Every
+// field is tri-state (absent = unchanged, present without value = clear to
+// NULL) except type, which cannot be cleared because threads.type is NOT NULL.
+message ThreadUpdateValue {
+  NullableString title = 1;
+  NullableString content = 2;
+  NullableValue editor_data = 3;
+  NullableThreadType type = 4;
+  NullableThreadStatus status = 5;
+  NullableString source_message_id = 6;
+  NullableString parent_thread_id = 7;
+  NullableString client_id = 8;
+  NullableString agent_id = 9;
+  NullableString group_id = 10;
+  NullableStruct metadata = 11;
+}
+
+message GetThreadRequest {
+  string id = 1;
+}
+
+message GetThreadResponse {
+  Thread thread = 1;
+}
+
+message ListThreadsRequest {
+  optional string topic_id = 1;
+  // Present empty matches parent_thread_id IS NULL; absent means no filter.
+  optional string parent_thread_id = 2;
+  // Present empty matches agent_id IS NULL; absent means no filter.
+  optional string agent_id = 3;
+  // Present empty matches group_id IS NULL; absent means no filter.
+  optional string group_id = 4;
+  repeated ThreadType types = 5;
+  repeated ThreadStatus statuses = 6;
+  // Zero-based page index (default 0).
+  optional int32 current = 7;
+  // Page size (default 100; the handler rejects present values above 100).
+  optional int32 page_size = 8;
+}
+
+message ListThreadsResponse {
+  repeated Thread items = 1;
+  int64 total = 2;
+}
+
+message CreateThreadRequest {
+  ThreadCreateInput input = 1;
+}
+
+message CreateThreadResponse {
+  Thread thread = 1;
+}
+
+message UpdateThreadRequest {
+  string id = 1;
+  ThreadUpdateValue value = 2;
+}
+
+message UpdateThreadResponse {
+  Thread thread = 1;
+}
+
+message DeleteThreadRequest {
+  string id = 1;
+}
+
+message DeleteThreadResponse {
+  int64 deleted = 1;
+}
+
+message DeleteAllThreadsRequest {}
+
+message DeleteAllThreadsResponse {
+  int64 deleted = 1;
+}
+
+// TopicShare mirrors one public.topic_shares row returned by TopicShareStore.
+message TopicShare {
+  string id = 1;
+  string topic_id = 2;
+  string user_id = 3;
+  TopicShareVisibility visibility = 4;
+  int32 page_view_count = 5;
+  google.protobuf.Timestamp accessed_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  optional string workspace_id = 9;
+}
+
+// TopicShareAccessMetadata is the public access projection for a live share
+// joined with its non-trashed topic.
+message TopicShareAccessMetadata {
+  string share_id = 1;
+  string topic_id = 2;
+  string owner_id = 3;
+  TopicShareVisibility visibility = 4;
+  optional string workspace_id = 5;
+  optional string title = 6;
+  optional string agent_id = 7;
+  optional string group_id = 8;
+  int32 page_view_count = 9;
+}
+
+message EnableTopicShareRequest {
+  string topic_id = 1;
+  // Visibility defaults to private when absent.
+  optional TopicShareVisibility visibility = 2;
+}
+
+message EnableTopicShareResponse {
+  TopicShare share = 1;
+}
+
+message DisableTopicShareRequest {
+  string topic_id = 1;
+}
+
+message DisableTopicShareResponse {
+  int64 deleted = 1;
+}
+
+message GetTopicShareRequest {
+  string topic_id = 1;
+}
+
+message GetTopicShareResponse {
+  TopicShare share = 1;
+}
+
+message UpdateTopicShareVisibilityRequest {
+  string topic_id = 1;
+  TopicShareVisibility visibility = 2;
+}
+
+message UpdateTopicShareVisibilityResponse {
+  TopicShare share = 1;
+}
+
+message GetTopicShareAccessRequest {
+  string share_id = 1;
+}
+
+message GetTopicShareAccessResponse {
+  TopicShareAccessMetadata metadata = 1;
+}
+
+message RecordTopicShareViewRequest {
+  string share_id = 1;
+}
+
+message RecordTopicShareViewResponse {
+  TopicShare share = 1;
 }

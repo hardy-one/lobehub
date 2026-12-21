@@ -858,3 +858,64 @@ func (s *ProjectEnvironmentStore) Remove(ctx, projectID, linkID string) (bool, e
   外链唯一/URL、document/topic 作用域与幂等、删除级联。
 - 未新增表、字段、迁移或后台任务；未实现回收站软删/恢复、task comments/activities/
   chat group/share、异步调度与 edge 挂载（由后续装配任务完成）。
+
+## 9. Goal / GoalGraph / Share / Subscription / Trace 持久化（LOBE-766）
+
+新增 `store/goal_scope.go`、`store/goal_records.go`、`store/goal_store.go`、
+`store/goal_graph_store.go`、`store/goal_share_store.go`、
+`store/goal_subscription_store.go`、`store/goal_trace_store.go`，统一经 `GoalStore`
+暴露；基于冻结 schema 的 `public.goals`、`goal_nodes`、`goal_edges`、
+`goal_node_decisions`、`goal_node_work_versions`、`goal_events`、`goal_shares`、
+`goal_subscriptions`、`goal_traces`，未新增表或迁移。
+
+- `GoalStore`（`goal_store.go`）：`Create` 同事务插入 goal、种子根 `problem` 节点
+  （status active，title=goal title）与 node created 事件，生成 `goal_<12>` id；
+  `FindByID` / `List`（只列有 graph node 的 goal；archived tab、status/agent/
+  project/topic 过滤、offset 分页、finding/task 计数、pending decision 计数、
+  sign-off 判定）；`Update` 三态 patch，title 变更同步改名根 problem 节点并追
+  `updated` 事件；`UpdateStatus` 写 started_at/completed_at、追加 goal 事件、
+  归档 goal 拒绝改状态（`ErrGoalArchived`）；`Delete` 硬删 + FK 级联；`Archive`
+  仅允许 achieved/canceled 且保留首次 archived_at；`Restore` 清空 archived_at。
+- `GoalStore`（`goal_graph_store.go`）：`GetGraph`（nodes/edges/decisions/newest
+  200 events/work version links）；`CreateNode`（校验 kind/status/confidence，
+  experiment 必须 answers question，支持 scope_id/question_id 同事务建 contains/
+  answers 边）；`UpdateNode`（title/description/priority/confidence/status/
+  task_id 绑定；resolved_at 规则、retired 终结、retire 时关闭关联 task 的
+  acceptances、事件轨迹）；`DeleteNodes`（仅 draft 且未绑定 task，FK 级联边，
+  unlinked 事件）；`CreateEdge`（写入口径排除 revises、自环、缺失节点、重复
+  冲突与 `core.ValidateContainerEdge` 容器规则）；`DeleteEdges`（仅 draft 且
+  creator/owner，unlinked 事件）；`AttachWorkVersion`（work 在 scope 内可见、
+  唯一冲突、updated 事件）；`CreateDecision` / `ResolveDecision` /
+  `CancelDecision`（唯一 node 决策、pending→resolved/canceled、节点状态联动、
+  `briefs` 结算）；`ListEvents`（按 (created_at 毫秒, id) keyset 分页，
+  entity_type/event_type 过滤）。
+- `GoalStore`（`goal_share_store.go`）：`CreateShare`（22 位 CSPRNG base64url
+  share token，`goal_shares_goal_id_unique` 单行；重复 create 按请求更新
+  visibility，share owner 恒为 goal 创建者）；`GetShareByGoal` /
+  `UpdateShareVisibility` / `DeleteShareByGoal`；`GetSharedGoal`（无 caller scope
+  解析，join goals 且 `is_deleted IS NOT TRUE`，private 仅 owner，非 owner 读
+  自增 `page_view_count`，以 share owner scope 读取图）。
+- `GoalStore`（`goal_subscription_store.go`）：`ListSubscriptions`；
+  `BindSubscription`（校验 goal manage、widget/version/metric 同 scope 与
+  published_version/content_hash/`metadata.widgetContentHash`/binding.metric
+  匹配、wake/freshness 策略、criterionKey 唯一；写 cursor baseline 含
+  lastWakeAt/latest run）；`UpdateSubscription`（revision CAS，enabled 时重验
+  source，重新启用重置 cursor，revision+1）。
+- `GoalStore`（`goal_trace_store.go`）：`GetTrace` / `ListTraces`（join goals
+  作用域，started_at DESC） / `UpsertTrace`（ON CONFLICT goal_id 全字段更新，
+  created_at 保留），JSONB 桶映射。
+
+权限与错误：workspace 读需 active member（含 viewer），`goals` 按 visibility
+（public 或 creator 私有）与 `is_deleted IS NOT TRUE` 过滤；写需 non-viewer
+editor，Update/Status/Delete/Archive/Restore/Share/UpdateSubscription/Trace
+再要求 creator 或 workspace owner（`requireGoalManageable`）；`Create` / `Update`
+的 projectId 复用 task 的 project 可见性与 project viewer 守卫。新增 sentinel
+覆盖 goal/node/edge/decision/work-version/share/subscription/trace 缺失、冲突、
+归档、草稿删除、revision、source 等；`conflictSentinels` 映射新增唯一约束。
+
+真实 PG 测试：`goal_fixtures_test.go`、`goal_store_test.go`、
+`goal_graph_store_test.go`、`goal_share_subscription_trace_store_test.go`，使用
+临时库 `lobe_native_workspace_store_*`，覆盖 CRUD/分页过滤/roll-up、跨 scope 与
+viewer/member/owner/project 权限、节点/边/容器规则、决策/briefs、work version
+可见性、事件 keyset、草稿删改、分享/公开读取/计数、订阅 source/策略/冲突/
+revision、trace upsert/list 与删除级联。

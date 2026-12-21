@@ -341,3 +341,41 @@ viewer → `PermissionDenied`；`context` 取消/超时映射 `Canceled`/`Deadli
 不影响既有 `WorkspaceService` 的 42 个 RPC 行为。真实 PG 测试：
 `task_handler_pg_test.go`、`task_relation_handler_pg_test.go` + `task_test_support_test.go`，
 使用临时库 `lobe_native_workspace_api_*` 并在 `TestMain` 清理。
+
+## 9. GoalService（LOBE-766）
+
+`proto/lobehub/v1/workspace/goal.proto` 新增独立 `GoalService`（31 个 unary RPC），
+生成 Go（pb/grpc/connect）、TypeScript（pb/connect-es）与 Rust（prost/tonic）产物；
+不修改既有 `WorkspaceService`/`ProjectService`/`TaskService` 行为。`api/goal_handler.go`
+实现生成接口，`api/goal_mapping.go` 做记录/枚举/Struct/Value/Timestamp/Nullable 三态
+映射，`api/goal_errors.go` 统一错误码；每请求构造 `app.GoalService`（薄编排 + actor
+校验），所有 scope 只来自 `resolveGoalActor(ctx)`。
+
+RPC 分组：
+
+- Goal：`CreateGoal`、`GetGoal`、`ListGoals`、`UpdateGoal`、`UpdateGoalStatus`、
+  `DeleteGoal`、`ArchiveGoal`、`RestoreGoal`。
+- Graph：`GetGoalGraph`、`CreateGoalNode`、`UpdateGoalNode`、`DeleteGoalNode`、
+  `CreateGoalEdge`、`DeleteGoalEdge`、`AttachGoalNodeWorkVersion`、
+  `CreateGoalDecision`、`ResolveGoalDecision`、`CancelGoalDecision`、`ListGoalEvents`。
+- Share：`CreateGoalShare`、`GetGoalShare`、`UpdateGoalShareVisibility`、
+  `DeleteGoalShare`、`GetSharedGoal`（允许匿名/无 actor 读取 link share，owner 判定
+  按可选 actor user id）。
+- Subscription：`ListGoalSubscriptions`、`BindGoalSubscription`、
+  `UpdateGoalSubscription`。
+- Trace：`GetGoalTrace`、`ListGoalTraces`、`UpsertGoalTrace`。
+
+错误映射：goal/node/edge/decision/work-version/share/subscription/source/trace 缺失
+与不可见 → `NotFound`；唯一/重复 → `AlreadyExists`；`ErrGoalArchived`、草稿删改
+阻断、subscription revision 变化 → `FailedPrecondition`；归档非终态（对齐基线
+BAD_REQUEST）、输入/枚举/容器边/决策参数错误 → `InvalidArgument`；share private
+与权限/项目 viewer 拒绝 → `PermissionDenied`；`context` 取消/超时 →
+`Canceled`/`DeadlineExceeded`；未知数据库错误 → 固定 `Internal`（不透传 SQL/驱动
+消息/绑定值）。`ListGoalEvents` 使用 `<RFC3339Nano>|<id>` 不透明 cursor 并在 API
+层编解码。
+
+真实 PG 测试：`goal_handler_pg_test.go`、
+`goal_graph_share_subscription_handler_pg_test.go`、`goal_test_support_test.go`，
+临时库 `lobe_native_workspace_api_*`，`TestMain` 结束 `DROP DATABASE ... WITH
+(FORCE)` 并检查残留，不触碰 `lobechat_test_hl`。Goal 服务未挂载到
+`internal/edge/assembly` / `cmd/lobe-core`（范围外，由后续装配任务完成）。

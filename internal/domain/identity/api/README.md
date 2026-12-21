@@ -470,3 +470,30 @@ make gen-check
 - `auth_handler_auth_test.go`（离线）：31 RPC 缺失/匿名 actor → Unauthenticated；nil DB 全部 → 固定 Internal；30 类缺参/空 patch/非法时间戳/分页边界 → InvalidArgument。
 - `auth_handler_pg_test.go`（真实 PG17）：资料确保/创建/三态更新/清空/唯一冲突/删除、账号限制与敏感响应检查（protojson 不含 token/hash）、会话分页/过期/更新/清理/隔离、验证 owner 过滤/consume/过期/跨用户拒绝、passkey CRUD/全局唯一、2FA 开关同步与响应脱敏。
 - 缺口：未接 `internal/edge/server` 默认路由与 `cmd/lobe-core`（仅提供 `Mount`/`NewAuthHandler`）；未实现登录/注册/OAuth 回调、WebAuthn 验签、通知、头像上传；验证归属为启发式（`public.verifications` 无 user_id）；`accounts` 无 `(provider_id, account_id)` 唯一约束；`two_factor` 无 `verified` 列；profile 管理仅 self scope，无 admin 跨用户管理 RPC。
+
+## 11. OIDC / handoff / notification / push token ConnectRPC（L3 identity C，LOBE-749）
+
+新增独立 proto 与 handler：
+
+- `proto/lobehub/v1/identity/oidc.proto`：`OauthAppService`（7 RPC）、`OauthHandoffService`（4 RPC）；生成 Go/TS/Rust 与 connect 文件。
+- `proto/lobehub/v1/identity/notification.proto`：`NotificationService`（16 RPC：列表/计数/已读/归档/创建/删除/delivery 创建/状态更新/列表）。
+- `proto/lobehub/v1/identity/push_token.proto`：`PushTokenService`（2 RPC：Register/Unregister）。
+- `api/oauth_app_handler.go`、`oauth_handoff_handler.go`、`notification_handler.go`、`push_token_handler.go`：每个均提供 `New*HandlerWithService` 与 `Handler/Mount`，默认从 `kernel.ActorContext` 取 actor（handoff 为公开服务）；不依赖请求中的 caller id/workspace id。
+- `api/data_mapping.go`：proto ↔ store/app 记录映射、可选字段三态 patch、时间戳校验与 `OauthAppType` 枚举映射；读取路径不包含 secret/token 列。
+
+### 11.1 错误映射与安全
+
+- 复用 `mapAppError`/`newConnectError`：匿名/缺失 actor → `Unauthenticated`；非法输入/空 patch/非法 cursor/limit/时间戳 → `InvalidArgument`；跨用户/跨 workspace/缺失 → `NotFound`；workspace 非成员/普通成员写 OIDC/非创建者操作 machine client → `PermissionDenied`；唯一冲突 → `AlreadyExists`；store/SQL/加密故障 → 固定 `Internal "internal error"`（不包含 SQL、cause、client_secret、expo_token、payload）。
+- `OauthApp` 读响应只含 `has_secret`；plaintext secret 只在 `CreateOauthApp` 与 `RotateOauthAppSecret` 返回一次。`OauthHandoff` 的 `Create` 响应不回显 payload，`FetchAndConsume` 才返回一次。`Notification` 与 `PushToken` 响应不包含凭据。
+- 公开 `OauthHandoff` 服务有意不要求 actor；其余 3 个服务要求非匿名有效 principal。
+
+### 11.2 真实 PG 测试与缺口
+
+真实 PG17 测试复用 `main_test.go` 临时库 `lobe_native_identity_api_*`，结束 `DROP DATABASE ... WITH (FORCE)` 并核对残留，不触碰 `lobechat_test_hl`：
+
+- `oauth_app_handler_pg_test.go`：web/device 创建与默认值、secret 只返回一次且 DB 加密、List/Get 不泄漏、issue_secret=false + rotate、三态更新/校验、启用禁用、删除级联、跨用户/跨 workspace 隔离、workspace 成员读/admin 写/非成员拒绝、machine client creator guard、未认证拒绝。
+- `oauth_handoff_handler_pg_test.go`：公开创建幂等/冲突/不回显 payload、exists、错误 client 不消费、fetch 一次性消费、5 分钟边界与 cleanup。
+- `notification_handler_pg_test.go`：创建/去重、列表分页/过滤/cursor、计数、已读/归档/删除、delivery 创建/状态三态更新/列表、跨用户隔离、workspace 作用域与成员守卫。
+- `push_token_handler_pg_test.go`：注册/upsert/响应脱敏、Lobot 校验、无效输入、唯一索引作用域、注销匹配/幂等、跨用户隔离、未认证拒绝。
+
+缺口：handler 尚未加入 `internal/edge/server` 默认路由、`cmd/lobe-core` 装配或 OpenAPI/edge 路由层；`withScopedPermission`/API key scope 守卫、OIDC 授权/回调/token 交换、通知/推送发送、notification 实时流均不在本切片。后续装配任务需挂载 4 个 handler 并由 edge authn 注入已验证 `ActorContext`。

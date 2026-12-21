@@ -258,3 +258,19 @@ svc := app.NewAuthService(db,
 - `auth_service_test.go`（离线）：actor principal 矩阵、store sentinel → app error kind、profile 校验消息。
 - `auth_service_pg_test.go`（真实 PG17）：资料 CRUD/归一/唯一冲突/三态清空、accounts CRUD/分页/外键、sessions 过期计算/隔离/撤销/清理、verifications owner guard/consume/过期/隔离、passkeys 与 2FA 状态同步。
 - 缺口：未实现 OIDC/OAuth 授权服务器、WebAuthn 挑战/验签、登录回调 HTTP 路由、邮件/短信发送、用户头像文件存储；用户删除只删 `users` 行依赖 schema 级联，未复刻基线 `UserModel.deleteUser` 的 share-visitor/channel/transfer 业务清理；`normalized_email` 在 RPC 中只读、未自动随 email 归一；验证表无 user_id 的 owner 判定为启发式（见 store README）；accounts 的 `(provider_id, account_id)` 未新增唯一约束（schema 无此索引）。
+
+## 7. OIDC / handoff / notification / push token 编排（L3 identity C，LOBE-749）
+
+新增 `oauth_app_service.go`、`oauth_handoff_service.go`、`notification_service.go`、`push_token_service.go` 与共享 `data_access.go`：
+
+- `OAuthAppService`：actor 必须为非匿名已验证 principal（BrowserSession/OIDC/APIKey/Internal）；personal 作用域写自己；workspace 模式读取要求活跃成员、所有写操作（Create/Update/SetEnabled/RotateSecret/Delete）要求活跃 `owner`/`admin`。`client_credentials` 客户端在重新启用或轮换 secret 时要求调用者是创建者（其他 admin 仍可按基线禁用/删除）。`CreateOauthApp` 组合 `device/web` 默认 grant、response_type、auth method、OIDC scopes、redirect URI 校验、logo/名称/描述校验；`issue_secret` 缺省 true 但仅 web 生效。`UpdateOauthApp` 校验非空 patch 与三态 clear；`Select` 按 `OIDC_ENABLE_API_SCOPES`（可由 `WithOAuthAppAPIScopesEnabled` 注入）校验 API scope。所有 plaintext secret 仅 Create 响应（一次）与 Rotate 响应出现一次。
+- `OAuthHandoffService`：public 无 actor；负责参数规则、store 调用与 NotFound/AlreadyExists/InvalidArgument 映射；不把 payload 放进 create/exists/cleanup 结果。
+- `NotificationService`：actor 必须有效；workspace 模式要求活跃成员；校验 category/cursor/limit/ids/channel/status，映射 store 的 dedupe/cascade 语义与错误。创建/删除/已读/归档/计数/delivery 全部在 actor scope 内。无实际通知发送与实时推送。
+- `PushTokenService`：actor 必须是有效已验证 user（workspace 不参与 `push_tokens`）；应用 `core.ValidatePushTokenRegister`（含 Lobot APNs 规则）；`Unregister` 幂等返回成功，带 token 时由 store 精确匹配。
+- `data_access.go`：`normalizeDataActor` 复用 `authorizeAuthActor`；`requireActiveWorkspaceMembership`/`requireWorkspaceAdminRole` 调用 `store.ActiveWorkspaceRole`；`mapIdentityDataStoreError` 将 store typed errors 映射为 `app.Error`（AlreadyExists/BadRequest/NotFound/FailedPrecondition/Forbidden/Unauthenticated/Internal）。
+
+### 7.1 缺口
+
+- 本切片未接入 `withScopedPermission` / `oauth_app:read|write` API key scope 守卫、workspace 审计日志、动态注册 token/`openPlatform` RPC；OIDC workspace 成员/管理员校验依赖本层直接查询 `workspace_members`。
+- 未实现完整 OIDC 授权端点、回调路由、token 交换、PKCE/设备授权流程与 OIDC provider 持久化。
+- 未实现邮件/短信/推送发送、APNs/FCM 集成、Lobot Live Activity 业务注册、notification 实时流或 retention worker；`NotificationStore` 的写入只影响数据库状态。

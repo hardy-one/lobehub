@@ -211,3 +211,14 @@ go build ./...
 - `VerificationOwnedBy(identifier, value, userID, email)`：`public.verifications` 无 user_id 时的共享归属规则——`value == userID`、identifier 含 userID、identifier 含 email、或 JSON value 的 `email` 等于用户 email；空 userID 永不归属。app 层在 owner guard/consume guard 中复用，store 层 SQL 过滤做预筛后 app 复核。
 
 真实 PG/离线测试见 `auth_test.go`、`../store/*_auth*`/`auth_*` 与 `../app/auth_service_pg_test.go`。
+
+## 13. OIDC / OAuth handoff / Notification / Push token 纯规则（L3 identity C，LOBE-749）
+
+本批新增 4 个纯规则文件（无 I/O，仅依赖标准库）：
+
+- `oauth_app.go`：`ValidateOAuthAppType/Name/Description/LogoURI`；`NormalizeAndValidateRedirectURIs`（trim、去重、绝对 https、仅 loopback 允许 http、拒绝 wildcard/fragment/credentials，最多 20 条且每条 ≤2000）；`NormalizeAndValidateOAuthScopes`（OIDC 4 个内建 scope + 由 app 注入的 API key scope 谓词、`*` 永不作为 OAuth scope、`OIDC_ENABLE_API_SCOPES` 开关语义）；`DefaultOAuthScopes`、`DeviceOAuthGrants`、`WebOAuthGrants`、`IsConfidentialOAuthClient`、`IsMachineOAuthClient`。
+- `oauth_handoff.go`：`ValidateOAuthHandoffCreate/Lookup`、`OAuthHandoffTTL=5m`、`OAuthHandoffCutoff`、`IsOAuthHandoffExpired`。
+- `notification.go`：UUID/分类/limit（0=默认 20，1..50）/批量 id（1..100）/channel（`inbox|email|push|im`）/status（`pending|sent|delivered|failed`）校验，以及 `ValidateNotificationCreate` 与 delivery 创建/更新校验。
+- `push_token.go`：`ValidatePushTokenRegister` 对齐基线 zod + Lobot refinement（iOS + APNs 环境 + hex device token）；默认 app `lobehub`；APNs 环境仅 `sandbox|production`；Live Activity token 1..512。
+
+测试见 `oauth_app_test.go`、`oauth_handoff_test.go`、`notification_test.go`、`push_token_test.go`；模型层默认值由 app 组合（`core` 只给纯函数）。

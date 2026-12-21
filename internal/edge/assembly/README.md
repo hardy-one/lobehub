@@ -189,7 +189,9 @@ HTTP 路由：
 
 ### 4.1 API key scope 覆盖审计（LOBE-812）
 
-- 已挂载服务：**71** 个；proto 中已挂载 RPC：**1036** 个；显式 service 规则：
+- 已挂载服务：**71** 个；proto 中已挂载 RPC：**1050** 个（含 LOBE-829 新增的
+  `ModerateRemoveTopicComment`/`CreateTopicDocument` 与 LOBE-830 的 12 个 EmojiPack
+  CRUD RPC）；显式 service 规则：
   **72** 个（另保留未挂载占位 `IntegrationService` 的 1 条规则）；
   procedure 级覆盖：**41** 条（含 LOBE-822 的 `UpdateGenerationTopic` /
   `SetGenerationTopicVisibility` 叠加 `file:write`）；无规则缺失；未知

@@ -800,5 +800,591 @@ impl AgentSlugUpdateReason {
         }
     }
 }
+/// AgentDocument is the projection of one public.agent_documents binding joined
+/// with its backing public.documents metadata row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentDocument {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub document_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub template_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="7")]
+    pub access_self: i32,
+    #[prost(int32, tag="8")]
+    pub access_shared: i32,
+    #[prost(int32, tag="9")]
+    pub access_public: i32,
+    #[prost(string, tag="10")]
+    pub policy_load: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="11")]
+    pub policy: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, tag="12")]
+    pub policy_load_position: ::prost::alloc::string::String,
+    #[prost(string, tag="13")]
+    pub policy_load_format: ::prost::alloc::string::String,
+    #[prost(string, tag="14")]
+    pub policy_load_rule: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="15")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="16")]
+    pub deleted_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub deleted_by_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub delete_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, tag="21")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, tag="22")]
+    pub filename: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="23")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="24")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(string, tag="25")]
+    pub source_type: ::prost::alloc::string::String,
+    #[prost(string, tag="26")]
+    pub source: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="27")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="28")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="29")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, tag="30")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="31")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="32")]
+    pub document_created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="33")]
+    pub document_updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentDocumentRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    /// When provided, associates this existing visible document instead of
+    /// creating a new backing documents row.
+    #[prost(string, optional, tag="2")]
+    pub document_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub filename: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub source_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="12")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="13")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="14")]
+    pub template_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="15")]
+    pub access_self: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="16")]
+    pub access_shared: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="17")]
+    pub access_public: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="18")]
+    pub policy_load: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub policy: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="20")]
+    pub policy_load_position: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="21")]
+    pub policy_load_format: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="22")]
+    pub policy_load_rule: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<AgentDocument>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentDocumentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<AgentDocument>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentDocumentsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub document_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub template_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub policy_load: ::core::option::Option<::prost::alloc::string::String>,
+    /// all (or empty), file (non-web), web.
+    #[prost(string, optional, tag="5")]
+    pub source_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="7")]
+    pub include_deleted: bool,
+    #[prost(bool, tag="8")]
+    pub deleted_only: bool,
+    #[prost(int32, tag="9")]
+    pub limit: i32,
+    #[prost(int32, tag="10")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentDocumentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentDocument>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentDocumentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub template_id: ::core::option::Option<ResourceNullableString>,
+    #[prost(int32, optional, tag="3")]
+    pub access_self: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="4")]
+    pub access_shared: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub access_public: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="6")]
+    pub policy_load: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="7")]
+    pub policy: ::core::option::Option<ResourceNullableValue>,
+    #[prost(message, optional, tag="8")]
+    pub policy_load_position: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="9")]
+    pub policy_load_format: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="10")]
+    pub policy_load_rule: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="11")]
+    pub title: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="12")]
+    pub filename: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="13")]
+    pub content: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="14")]
+    pub description: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="15")]
+    pub file_type: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="16")]
+    pub parent_id: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="17")]
+    pub metadata: ::core::option::Option<ResourceNullableValue>,
+    #[prost(message, optional, tag="18")]
+    pub editor_data: ::core::option::Option<ResourceNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<AgentDocument>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentDocumentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub delete_reason: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentDocumentResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreAgentDocumentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreAgentDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<AgentDocument>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentShare {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub visibility: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub share_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, tag="5")]
+    pub user_view_count: i32,
+    #[prost(message, optional, tag="6")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentShareGrant {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub share_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub source: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub revoked_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateAgentShareRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub visibility: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<AgentShare>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentShareRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<AgentShare>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentShareRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub visibility: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub share_config_patch: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<AgentShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAgentShareSlugRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub slug: ::core::option::Option<ResourceNullableString>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentShareSlugResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<AgentShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentShareRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentShareResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub share_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GrantAgentShareRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GrantAgentShareResponse {
+    #[prost(string, repeated, tag="1")]
+    pub granted: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub share_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentShareGrantsRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="3")]
+    pub include_revoked: bool,
+    #[prost(int32, tag="4")]
+    pub limit: i32,
+    #[prost(int32, tag="5")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentShareGrantsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentShareGrant>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAgentShareGrantRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAgentShareGrantResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+    #[prost(string, tag="2")]
+    pub share_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckAgentShareAccessRequest {
+    #[prost(string, optional, tag="1")]
+    pub share_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub slug_or_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CheckAgentShareAccessResponse {
+    #[prost(bool, tag="1")]
+    pub allowed: bool,
+    /// owner, link, card_grant, card_denied.
+    #[prost(string, tag="2")]
+    pub reason: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub share: ::core::option::Option<AgentShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentLabel {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="5")]
+    pub archived: bool,
+    #[prost(string, tag="6")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="8")]
+    pub usage_count: i32,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentLabelAssignment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub label_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateAgentLabelRequest {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub color: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateAgentLabelResponse {
+    #[prost(message, optional, tag="1")]
+    pub label: ::core::option::Option<AgentLabel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentLabelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentLabelResponse {
+    #[prost(message, optional, tag="1")]
+    pub label: ::core::option::Option<AgentLabel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentLabelsRequest {
+    #[prost(string, optional, tag="1")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="2")]
+    pub archived: ::core::option::Option<bool>,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentLabelsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentLabel>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAgentLabelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub name: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<ResourceNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub color: ::core::option::Option<ResourceNullableString>,
+    #[prost(bool, optional, tag="5")]
+    pub archived: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAgentLabelResponse {
+    #[prost(message, optional, tag="1")]
+    pub label: ::core::option::Option<AgentLabel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentLabelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentLabelResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetAgentLabelsRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub label_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetAgentLabelsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub label_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ToggleAgentLabelRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub label_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub assigned: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ToggleAgentLabelResponse {
+    #[prost(string, repeated, tag="1")]
+    pub label_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentLabelAssignmentsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub label_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentLabelAssignmentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentLabelAssignment>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+/// ResourceNullableString is a tri-state patch field: absent wrapper leaves the
+/// column unchanged, a present wrapper with unset value clears a nullable column
+/// to SQL NULL, and a present value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResourceNullableString {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ResourceNullableValue is the arbitrary JSON tri-state counterpart. A present
+/// wrapper with no value clears the column to SQL NULL.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResourceNullableValue {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Value>,
+}
 include!("lobehub.v1.agent.tonic.rs");
 // @@protoc_insertion_point(module)

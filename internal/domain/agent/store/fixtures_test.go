@@ -16,6 +16,12 @@ func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
 		agent_accounts,
+		agent_label_assignments,
+		agent_labels,
+		agent_share_grants,
+		agent_shares,
+		agent_documents,
+		documents,
 		agents,
 		workspace_members,
 		workspaces,
@@ -48,6 +54,13 @@ func insertWorkspaceMember(t *testing.T, workspaceID, userID, role string) {
 	t.Helper()
 	execSQL(t, `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`,
 		workspaceID, userID, role)
+}
+
+func insertRawAgent(t *testing.T, id, userID string, workspaceID *string, visibility, slug string, virtual bool) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agents (id, user_id, workspace_id, visibility, slug, virtual, title)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		id, userID, workspaceID, visibility, slug, virtual, "Raw "+id)
 }
 
 func countRows(t *testing.T, query string, args ...any) int {

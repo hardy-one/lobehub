@@ -120,3 +120,33 @@
   permission/topic comments、pending transfer/copy/remap、share、owned group、
   foreign content 与批量回滚、trash 注册 meta/children/30 天过期、restore 清理、
   purge 级联并解绑存活 topic、member vs owner empty-trash、private 可见性隔离。
+
+
+## 域 C 资源 Store（LOBE-761）
+
+- `agent_document_store.go`：`AgentDocumentStore` 操作 `public.agent_documents`
+  JOIN `public.documents`；`Create`（新建 backing document + binding 或
+  `document_id` 幂等关联）、`GetByID`、`List`（agent/document/template/policy/
+  source_type/keyword/deleted 过滤 + 分页 + total）、`Update`（同事务双表 patch，
+  先单独 builder 避免跨语句 placeholder 复用）、`SoftDelete`/`Restore`；作用域
+  同时校验 binding、document 可见性、agent 可见/未删。
+- `agent_share_store.go`：`AgentShareStore` 操作 `public.agent_shares` /
+  `public.agent_share_grants`；创建幂等（`ON CONFLICT (agent_id) DO NOTHING`、
+  advisory lock 种子 slug）、visibility/config/slug 更新（slug 全局唯一与保留词）、
+  `DeleteShare`、`GrantDirect`（agent 行锁 + 仅恢复 revoked）、`ListGrants` 分页/
+  revoked、`RevokeGrant`；访问解析 `GetShareForAccessByID`/`BySlugOrID`（忽略
+  caller scope、拒绝 deleted agent）与 `HasLiveGrant`。
+- `agent_label_store.go`：`AgentLabelStore` 操作 `public.agent_labels` /
+  `public.agent_label_assignments`；CRUD + 名称唯一冲突映射、`ListLabels`
+  按 scope/query/archived/分页与相关性 usage_count（可见 listed agents 子查询）、
+  `SetAgentLabels`（事务校验全部 label 存在再替换、archived 新分配过滤、保留既有）、
+  `ToggleAgentLabel`、`ListAssignments` 过滤/分页。
+- 冲突/错误新增 sentinel：`ErrDocumentBindingConflict`、`ErrLabelNameConflict`、
+  `ErrLabelNotFound`、`ErrLabelArchived`、`ErrShareSlugConflict`，分别由
+  `mapDBError` 的约束名映射与 app 层语义映射；Postgres UPDATE 的 SET 列不带表别名。
+
+测试：`agent_document_store_test.go`、`agent_share_store_test.go`、
+`agent_label_store_test.go` 覆盖 personal/workspace 作用域、CRUD/分页/过滤、
+跨用户/跨 workspace/隐藏 private agent、唯一冲突/保留 slug/archived 复用、
+幂等关联、软删/恢复、share grant 恢复/revoked/级联、label 分配替换/toggle/
+archived/usage 可见性/删除级联与 nil DB/canceled context。

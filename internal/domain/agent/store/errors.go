@@ -61,6 +61,21 @@ var (
 	// agent_accounts_agent_kind_provider_identifier_unique: the same agent
 	// already holds this live kind/provider/identifier combination.
 	ErrAccountAgentConflict = errors.New("agent/store: agent already has a live account with this kind, provider and identifier")
+	// ErrDocumentBindingConflict matches
+	// agent_documents_agent_document_user_unique: the same agent already binds
+	// this document for the caller.
+	ErrDocumentBindingConflict = errors.New("agent/store: agent already binds this document")
+	// ErrLabelNameConflict matches agent_labels_user_id_name_unique or
+	// agent_labels_workspace_id_name_unique.
+	ErrLabelNameConflict = errors.New("agent/store: agent label name already exists in this scope")
+	// ErrLabelNotFound matches a label id missing from the caller's scope.
+	ErrLabelNotFound = errors.New("agent/store: agent label not found in current scope")
+	// ErrLabelArchived matches an archived label that cannot receive a new
+	// assignment.
+	ErrLabelArchived = errors.New("agent/store: agent label is archived")
+	// ErrShareSlugConflict matches a custom share slug already held by another
+	// share.
+	ErrShareSlugConflict = errors.New("agent/store: agent share slug already exists")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("agent/store: missing reference")
@@ -183,6 +198,12 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrAccountRoutingConflict)
 	case "agent_accounts_agent_kind_provider_identifier_unique":
 		sentinels = append(sentinels, ErrAccountAgentConflict)
+	case "agent_documents_agent_document_user_unique":
+		sentinels = append(sentinels, ErrDocumentBindingConflict)
+	case "agent_labels_user_id_name_unique", "agent_labels_workspace_id_name_unique":
+		sentinels = append(sentinels, ErrLabelNameConflict)
+	case "agent_label_assignments_label_id_agent_id_unique":
+		sentinels = append(sentinels, ErrConflict)
 	}
 	return sentinels
 }

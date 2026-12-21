@@ -16,6 +16,22 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		agent_history_job_topics,
+		agent_history_job_groups,
+		agent_history_job_agents,
+		agent_history_jobs,
+		agent_quota_usage_ledger,
+		agent_quota_calibrations,
+		agent_quota_snapshots,
+		agent_quota_windows,
+		agent_cron_jobs,
+		agent_provider_accounts,
+		agent_operations,
+		devices,
+		chat_groups,
+		topics,
+		messages,
+		sessions,
 		agent_accounts,
 		agent_label_assignments,
 		agent_labels,
@@ -62,6 +78,56 @@ func insertRawAgent(t *testing.T, id, userID string, workspaceID *string, visibi
 	execSQL(t, `INSERT INTO agents (id, user_id, workspace_id, visibility, slug, virtual, title)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		id, userID, workspaceID, visibility, slug, virtual, "Raw "+id)
+}
+
+func insertProviderAccount(t *testing.T, id, userID string, workspaceID *string, provider, visibility string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agent_provider_accounts (id, user_id, workspace_id, provider, visibility)
+		VALUES ($1::uuid, $2, $3, $4, $5)`,
+		id, userID, workspaceID, provider, visibility)
+}
+
+func insertDevice(t *testing.T, id, userID string, workspaceID *string, visibility string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO devices (
+		id, user_id, device_id, identity_source, workspace_id, visibility
+	) VALUES ($1::uuid, $2, $3, 'test', $4, $5)`,
+		id, userID, "dev_"+id, workspaceID, visibility)
+}
+
+func insertTopic(t *testing.T, id, userID string, workspaceID *string, agentID *string, visibility *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO topics (id, user_id, workspace_id, agent_id, title, visibility)
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		id, userID, workspaceID, agentID, "Topic "+id, visibility)
+}
+
+func insertMessage(t *testing.T, id, userID string, workspaceID *string, topicID, agentID *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO messages (id, role, content, user_id, workspace_id, topic_id, agent_id)
+		VALUES ($1, 'user', 'hello', $2, $3, $4, $5)`,
+		id, userID, workspaceID, topicID, agentID)
+}
+
+func insertOperation(t *testing.T, id, userID string, workspaceID *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO agent_operations (id, user_id, workspace_id, status)
+		VALUES ($1, $2, $3, 'completed')`,
+		id, userID, workspaceID)
+}
+
+func insertGroup(t *testing.T, id, userID string, workspaceID *string, visibility string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO chat_groups (id, user_id, workspace_id, title, visibility)
+		VALUES ($1, $2, $3, $4, $5)`,
+		id, userID, workspaceID, "Group "+id, visibility)
+}
+
+func insertSession(t *testing.T, id, userID string, workspaceID *string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO sessions (id, slug, user_id, workspace_id)
+		VALUES ($1, $2, $3, $4)`,
+		id, "slug-"+id, userID, workspaceID)
 }
 
 func countRows(t *testing.T, query string, args ...any) int {

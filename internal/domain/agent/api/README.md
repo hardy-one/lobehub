@@ -106,3 +106,39 @@
   workspace 共享标签、viewer/非成员拒绝、member 可标注可见 public agent、
   private agent 隐藏与 usage_count 可见性差异、assignment 隔离与 agent 删除级联；
   missing/anonymous/nil DB 错误映射。
+
+## 域 D 配额与调度 Handler（LOBE-768）
+
+- `quota_handler.go`：`QuotaHandler` 实现 `AgentQuotaService`（11 RPC）：
+  window upsert/list、snapshot create/list/latest、calibration create/latest/list、
+  ledger create/list、usage summary；映射 `QuotaWindow`、`QuotaSnapshot`、
+  `QuotaCalibration`、`QuotaUsageLedger` 与 `google.protobuf.Value`/`Struct`、
+  可选时间戳/数值；`GetLatestQuotaCalibration` 用 `found` 区分无校准。
+- `cron_job_handler.go`：`CronJobHandler` 实现 `AgentCronJobService`（7 RPC）：
+  CRUD、列表过滤/分页、Pause/Resume（含 `reset_executions` / `max_executions`）、
+  软删响应；`QuotaNullableString`/`QuotaNullableInt32`/`QuotaNullableValue`
+  三态 wrapper，execution_conditions 强制 JSON 对象。
+- `history_job_handler.go`：`HistoryJobHandler` 实现 `AgentHistoryJobService`（6 RPC）：
+  创建（含 topic activity_at 缺失时由 app 补 now）、读取/列表（附 agents/groups/topics
+  junction）、状态/进度更新、topic 优先、删除；source user/workspace 一律来自
+  `kernel.ActorContext`，target workspace 由请求指定并交 app 校验成员权限。
+- `agent_quota_support_test.go`：三种服务共用的 httptest/h2c 客户端装配。
+
+测试矩阵（真实 PG + httptest/h2c）：
+
+- `quota_handler_test.go`：personal upsert（peak 单调/最早 429）、window 过滤与分页、
+  snapshot 时间序列/latest bucket、calibration latest/列表、ledger 幂等（同 scope
+  created=false、跨 scope AlreadyExists）、越权链接写 NULL、summary 聚合、跨用户/
+  跨 workspace/private account 隐藏、viewer 读写权限、非成员拒绝、无效参数及
+  missing/anonymous/nil DB 映射。
+- `cron_job_handler_test.go`：personal CRUD、cron/timezone/conditions 校验、
+  更新重置 last_executed_at / remaining_executions、Pause/Resume 与耗尽
+  FailedPrecondition、reset 恢复、软删幂等、跨用户 NotFound；workspace public/
+  private agent 可见性、viewer 只读、非成员拒绝、跨 workspace/跨 group 拒绝、
+  missing/anonymous/nil DB 映射。
+- `history_job_handler_test.go`：personal→workspace copy（agent/group/session/topic
+  关联与 topic 优先级排序）、personal copy、workspace→workspace transfer、
+  同 scope transfer FailedPrecondition、目标 workspace 成员/非成员/viewer 校验、
+  private target 隐藏、Get/List 过滤与分页、状态机 pending→completed/进度单调/
+  不可回退、topic 优先、删除级联、无效 payload/状态/topic 与 missing/anonymous/
+  nil DB 映射。

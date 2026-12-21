@@ -105,6 +105,30 @@ func nullableBool(value sql.NullBool) *bool {
 	return &copied
 }
 
+func nullableInt(value sql.NullInt64) *int {
+	if !value.Valid {
+		return nil
+	}
+	copied := int(value.Int64)
+	return &copied
+}
+
+func nullableInt64(value sql.NullInt64) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	copied := value.Int64
+	return &copied
+}
+
+func nullableFloat64(value sql.NullFloat64) *float64 {
+	if !value.Valid {
+		return nil
+	}
+	copied := value.Float64
+	return &copied
+}
+
 func nullableTimeArg(value *time.Time) any {
 	if value == nil {
 		return nil
@@ -165,6 +189,28 @@ func decodeJSONValue(raw []byte) (any, error) {
 	return value, nil
 }
 
+func decodeJSONObjectRequired(raw []byte) (map[string]any, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var value map[string]any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, fmt.Errorf("decode json object: %w", err)
+	}
+	return value, nil
+}
+
+func decodeFloatMap(raw []byte) (map[string]float64, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var value map[string]float64
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, fmt.Errorf("decode float map: %w", err)
+	}
+	return value, nil
+}
+
 func decodeStringList(raw []byte) ([]string, error) {
 	if len(raw) == 0 {
 		return nil, nil
@@ -174,6 +220,43 @@ func decodeStringList(raw []byte) ([]string, error) {
 		return nil, fmt.Errorf("decode string list: %w", err)
 	}
 	return values, nil
+}
+
+// scopedRowCondition returns the workspace-aware ownership predicate for a
+// table carrying user_id and workspace_id. Personal mode requires the caller's
+// user_id and a NULL workspace; workspace mode matches the workspace only.
+func scopedRowCondition(b *queryBuilder, alias, userID, workspaceID string) string {
+	if workspaceID == "" {
+		return fmt.Sprintf(
+			"%s.user_id = %s AND %s.workspace_id IS NULL",
+			alias, b.add(userID), alias,
+		)
+	}
+	return fmt.Sprintf("%s.workspace_id = %s", alias, b.add(workspaceID))
+}
+
+// scopedVisibilityCondition mirrors buildWorkspaceWhere for tables carrying a
+// visibility column: workspace rows are visible when public/NULL or owned by
+// the caller (private/owner); personal rows are always caller-scoped.
+func scopedVisibilityCondition(b *queryBuilder, alias, userID, workspaceID string) string {
+	if workspaceID == "" {
+		return fmt.Sprintf(
+			"%s.user_id = %s AND %s.workspace_id IS NULL",
+			alias, b.add(userID), alias,
+		)
+	}
+	workspace := b.add(workspaceID)
+	user := b.add(userID)
+	return fmt.Sprintf(
+		`%s.workspace_id = %s AND (%s.visibility IS NULL OR %s.visibility = 'public'
+			OR (%s.visibility IN ('private', 'owner') AND %s.user_id = %s))`,
+		alias, workspace, alias, alias, alias, alias, user,
+	)
+}
+
+// scopedLiveCondition excludes recycle-bin rows from ordinary reads.
+func scopedLiveCondition(alias string) string {
+	return alias + ".is_deleted IS NOT TRUE"
 }
 
 // MembershipStore reads active workspace membership roles from

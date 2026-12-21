@@ -1,0 +1,673 @@
+syntax = "proto3";
+
+package lobehub.v1.agent;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1";
+
+// AgentQuotaService exposes persisted provider quota observations and
+// projections backed by public.agent_quota_windows,
+// public.agent_quota_snapshots, public.agent_quota_calibrations and
+// public.agent_quota_usage_ledger. Every RPC derives the acting user and
+// workspace scope exclusively from the verified kernel.ActorContext injected
+// by the edge authn layer; request messages never carry a caller user id.
+//
+// Quota rows inherit the visibility of their owning provider account
+// (public.agent_provider_accounts): personal calls require an account in the
+// caller's personal scope, and workspace calls require an account in the
+// verified workspace that is public or owned by the caller. Writes require an
+// active non-viewer workspace member. No RPC calls a model or charges a
+// provider; usage is recorded only as explicitly reported ledger rows.
+service AgentQuotaService {
+  // Creates or updates one quota window by its natural key
+  // (account_id, limit_type, scope_key, resets_at). On conflict, the peak
+  // utilization is preserved with GREATEST and rate_limited_at keeps the
+  // earliest observation, mirroring AgentQuotaWindowModel.upsert.
+  rpc UpsertQuotaWindow(UpsertQuotaWindowRequest) returns (UpsertQuotaWindowResponse);
+
+  // Lists quota windows for one visible account, newest reset first, with
+  // optional limit_type, scope_key and reset-time filters plus pagination.
+  rpc ListQuotaWindows(ListQuotaWindowsRequest) returns (ListQuotaWindowsResponse);
+
+  // Appends one provider utilization snapshot for a visible account
+  // (baseline AgentQuotaSnapshotModel.append).
+  rpc CreateQuotaSnapshot(CreateQuotaSnapshotRequest) returns (CreateQuotaSnapshotResponse);
+
+  // Lists snapshots for one visible account, oldest captured first, with
+  // optional limit_type, scope_key and capture-time filters plus pagination.
+  rpc ListQuotaSnapshots(ListQuotaSnapshotsRequest) returns (ListQuotaSnapshotsResponse);
+
+  // Returns the newest snapshot per (limit_type, scope_key) bucket for one
+  // visible account (baseline AgentQuotaSnapshotModel.latestPerBucket).
+  rpc GetLatestQuotaSnapshots(GetLatestQuotaSnapshotsRequest) returns (GetLatestQuotaSnapshotsResponse);
+
+  // Appends one learned capacity calibration for a visible account
+  // (baseline AgentQuotaCalibrationModel.insert).
+  rpc CreateQuotaCalibration(CreateQuotaCalibrationRequest) returns (CreateQuotaCalibrationResponse);
+
+  // Returns the newest calibration for one (account, limit_type, scope_key)
+  // bucket (baseline AgentQuotaCalibrationModel.latest). found is false when
+  // no calibration has been persisted for the bucket.
+  rpc GetLatestQuotaCalibration(GetLatestQuotaCalibrationRequest) returns (GetLatestQuotaCalibrationResponse);
+
+  // Lists calibrations for one visible account, newest first, with optional
+  // limit_type, scope_key and calibration-time filters plus pagination.
+  rpc ListQuotaCalibrations(ListQuotaCalibrationsRequest) returns (ListQuotaCalibrationsResponse);
+
+  // Appends one usage ledger row for the caller. When account_id is supplied
+  // the account must be visible in the caller's scope. The insert is
+  // idempotent by external_event_id: a replay in the same scope returns the
+  // existing row with created=false, while a key held by another scope returns
+  // AlreadyExists. Provenance links to agents/topics/messages/operations are
+  // kept only when the linked row exists in the caller's scope and are stored
+  // as SQL NULL otherwise (baseline linkIfVisible).
+  rpc CreateQuotaUsageLedger(CreateQuotaUsageLedgerRequest) returns (CreateQuotaUsageLedgerResponse);
+
+  // Lists usage ledger rows in the caller's scope, oldest occurred first, with
+  // optional account/provider/model/attribution and occurrence-time filters
+  // plus pagination.
+  rpc ListQuotaUsageLedger(ListQuotaUsageLedgerRequest) returns (ListQuotaUsageLedgerResponse);
+
+  // Aggregates reported ledger cost and token totals in the caller's scope.
+  // This is a pure data summary; it does not estimate model pricing, debit a
+  // balance, or call any model provider.
+  rpc GetQuotaUsageSummary(GetQuotaUsageSummaryRequest) returns (GetQuotaUsageSummaryResponse);
+}
+
+// AgentCronJobService manages persisted cron jobs in public.agent_cron_jobs.
+// Reads and writes are scoped to the caller's personal or verified workspace
+// and additionally require the owning agent to be visible and live in that
+// scope. Writes require an active non-viewer workspace member. Scheduling and
+// execution are out of scope; this service persists configuration and state.
+service AgentCronJobService {
+  // Creates one cron job for a visible live agent. remaining_executions is
+  // initialized to max_executions (NULL means unlimited) and enabled defaults
+  // to true.
+  rpc CreateAgentCronJob(CreateAgentCronJobRequest) returns (CreateAgentCronJobResponse);
+
+  // Returns one live cron job in the caller's scope.
+  rpc GetAgentCronJob(GetAgentCronJobRequest) returns (GetAgentCronJobResponse);
+
+  // Lists live cron jobs in the caller's scope, newest first, with optional
+  // agent_id, group_id, enabled and keyword filters plus pagination.
+  rpc ListAgentCronJobs(ListAgentCronJobsRequest) returns (ListAgentCronJobsResponse);
+
+  // Patches cron job configuration. Changing cron_pattern or timezone resets
+  // last_executed_at; setting or clearing max_executions resets
+  // remaining_executions to match.
+  rpc UpdateAgentCronJob(UpdateAgentCronJobRequest) returns (UpdateAgentCronJobResponse);
+
+  // Soft-deletes one cron job by stamping deleted_at/is_deleted and disabling
+  // it. Deleted jobs are hidden from all reads.
+  rpc DeleteAgentCronJob(DeleteAgentCronJobRequest) returns (DeleteAgentCronJobResponse);
+
+  // Pauses a live cron job by setting enabled=false.
+  rpc PauseAgentCronJob(PauseAgentCronJobRequest) returns (PauseAgentCronJobResponse);
+
+  // Resumes a live cron job by setting enabled=true. A job whose finite
+  // remaining_executions has reached zero fails with FailedPrecondition unless
+  // reset_executions is true, which resets counters and re-enables the job.
+  rpc ResumeAgentCronJob(ResumeAgentCronJobRequest) returns (ResumeAgentCronJobResponse);
+}
+
+// AgentHistoryJobService manages public.agent_history_jobs and its
+// agent/group/topic association tables. Jobs are bookkeeping records for
+// asynchronous conversation history operations; no drain or replay worker is
+// implemented here. Jobs are visible to their source/target user and to a
+// workspace that is one side of the job scope.
+service AgentHistoryJobService {
+  // Creates one pending history job with its agent, group and per-topic
+  // associations in one transaction. Target agent/group/topic/session references
+  // must be visible in the target scope.
+  rpc CreateAgentHistoryJob(CreateAgentHistoryJobRequest) returns (CreateAgentHistoryJobResponse);
+
+  // Returns one visible history job with its agent, group and topic
+  // associations.
+  rpc GetAgentHistoryJob(GetAgentHistoryJobRequest) returns (GetAgentHistoryJobResponse);
+
+  // Lists visible history jobs, newest first, with optional status, type,
+  // association and creation-time filters plus pagination.
+  rpc ListAgentHistoryJobs(ListAgentHistoryJobsRequest) returns (ListAgentHistoryJobsResponse);
+
+  // Advances a job's status and completed topic count. pending -> completed
+  // stamps completed_at and defaults completed_topics to total_topics;
+  // completed jobs cannot return to pending or lose progress.
+  rpc UpdateAgentHistoryJobStatus(UpdateAgentHistoryJobStatusRequest) returns (UpdateAgentHistoryJobStatusResponse);
+
+  // Marks one pending job's topic as prioritized so a drain worker picks it
+  // first (baseline prioritizeTopic).
+  rpc PrioritizeAgentHistoryJobTopic(PrioritizeAgentHistoryJobTopicRequest) returns (PrioritizeAgentHistoryJobTopicResponse);
+
+  // Deletes one visible history job; junction and topic rows cascade.
+  rpc DeleteAgentHistoryJob(DeleteAgentHistoryJobRequest) returns (DeleteAgentHistoryJobResponse);
+}
+
+// QuotaNullableString is a tri-state patch field: absent leaves the column
+// unchanged, present with unset value clears it to SQL NULL, and present with
+// a value sets it.
+message QuotaNullableString {
+  optional string value = 1;
+}
+
+// QuotaNullableInt32 is the tri-state integer counterpart.
+message QuotaNullableInt32 {
+  optional int32 value = 1;
+}
+
+// QuotaNullableValue is the tri-state arbitrary JSON counterpart.
+message QuotaNullableValue {
+  google.protobuf.Value value = 1;
+}
+
+// QuotaWindow mirrors one public.agent_quota_windows row.
+message QuotaWindow {
+  string id = 1;
+  string account_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string limit_type = 5;
+  string scope_key = 6;
+  google.protobuf.Timestamp resets_at = 7;
+  google.protobuf.Timestamp window_start_at = 8;
+  int32 window_seconds = 9;
+  int32 peak_utilization = 10;
+  optional int32 last_utilization = 11;
+  optional google.protobuf.Timestamp rate_limited_at = 12;
+  optional double observed_cost_usd = 13;
+  optional int64 observed_tokens = 14;
+  optional double estimated_capacity_usd = 15;
+  bool contaminated = 16;
+  optional google.protobuf.Timestamp first_seen_at = 17;
+  optional google.protobuf.Timestamp last_seen_at = 18;
+  google.protobuf.Timestamp accessed_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message UpsertQuotaWindowRequest {
+  string account_id = 1;
+  string limit_type = 2;
+  optional string scope_key = 3;
+  google.protobuf.Timestamp resets_at = 4;
+  google.protobuf.Timestamp window_start_at = 5;
+  int32 window_seconds = 6;
+  optional int32 peak_utilization = 7;
+  optional int32 last_utilization = 8;
+  optional google.protobuf.Timestamp rate_limited_at = 9;
+  optional double observed_cost_usd = 10;
+  optional int64 observed_tokens = 11;
+  optional double estimated_capacity_usd = 12;
+  optional bool contaminated = 13;
+  optional google.protobuf.Timestamp first_seen_at = 14;
+  optional google.protobuf.Timestamp last_seen_at = 15;
+}
+
+message UpsertQuotaWindowResponse {
+  QuotaWindow window = 1;
+}
+
+message ListQuotaWindowsRequest {
+  string account_id = 1;
+  optional string limit_type = 2;
+  optional string scope_key = 3;
+  optional google.protobuf.Timestamp resets_from = 4;
+  optional google.protobuf.Timestamp resets_to = 5;
+  int32 limit = 6;
+  int32 offset = 7;
+}
+
+message ListQuotaWindowsResponse {
+  repeated QuotaWindow items = 1;
+  int32 total = 2;
+}
+
+// QuotaSnapshot mirrors one public.agent_quota_snapshots row.
+message QuotaSnapshot {
+  string id = 1;
+  string account_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  optional string device_id = 5;
+  string limit_type = 6;
+  string scope_key = 7;
+  optional google.protobuf.Timestamp resets_at = 8;
+  int32 utilization = 9;
+  optional string severity = 10;
+  optional bool is_active = 11;
+  google.protobuf.Timestamp captured_at = 12;
+  google.protobuf.Struct raw = 13;
+  google.protobuf.Timestamp created_at = 14;
+}
+
+message CreateQuotaSnapshotRequest {
+  string account_id = 1;
+  optional string device_id = 2;
+  string limit_type = 3;
+  optional string scope_key = 4;
+  optional google.protobuf.Timestamp resets_at = 5;
+  int32 utilization = 6;
+  optional string severity = 7;
+  optional bool is_active = 8;
+  optional google.protobuf.Timestamp captured_at = 9;
+  google.protobuf.Struct raw = 10;
+}
+
+message CreateQuotaSnapshotResponse {
+  QuotaSnapshot snapshot = 1;
+}
+
+message ListQuotaSnapshotsRequest {
+  string account_id = 1;
+  optional string limit_type = 2;
+  optional string scope_key = 3;
+  optional google.protobuf.Timestamp captured_from = 4;
+  optional google.protobuf.Timestamp captured_to = 5;
+  int32 limit = 6;
+  int32 offset = 7;
+}
+
+message ListQuotaSnapshotsResponse {
+  repeated QuotaSnapshot items = 1;
+  int32 total = 2;
+}
+
+message GetLatestQuotaSnapshotsRequest {
+  string account_id = 1;
+  optional string limit_type = 2;
+  optional string scope_key = 3;
+}
+
+message GetLatestQuotaSnapshotsResponse {
+  repeated QuotaSnapshot items = 1;
+}
+
+// QuotaCalibration mirrors one public.agent_quota_calibrations row.
+message QuotaCalibration {
+  string id = 1;
+  string account_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string limit_type = 5;
+  string scope_key = 6;
+  double capacity_usd = 7;
+  optional int64 capacity_tokens_equivalent = 8;
+  google.protobuf.Struct model_mix = 9;
+  int32 sample_count = 10;
+  optional double confidence = 11;
+  optional string method = 12;
+  optional int32 window_seconds = 13;
+  google.protobuf.Timestamp calibrated_at = 14;
+  google.protobuf.Struct metadata = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message CreateQuotaCalibrationRequest {
+  string account_id = 1;
+  string limit_type = 2;
+  optional string scope_key = 3;
+  double capacity_usd = 4;
+  optional int64 capacity_tokens_equivalent = 5;
+  google.protobuf.Struct model_mix = 6;
+  int32 sample_count = 7;
+  optional double confidence = 8;
+  optional string method = 9;
+  optional int32 window_seconds = 10;
+  optional google.protobuf.Timestamp calibrated_at = 11;
+  google.protobuf.Struct metadata = 12;
+}
+
+message CreateQuotaCalibrationResponse {
+  QuotaCalibration calibration = 1;
+}
+
+message GetLatestQuotaCalibrationRequest {
+  string account_id = 1;
+  string limit_type = 2;
+  optional string scope_key = 3;
+}
+
+message GetLatestQuotaCalibrationResponse {
+  QuotaCalibration calibration = 1;
+  bool found = 2;
+}
+
+message ListQuotaCalibrationsRequest {
+  string account_id = 1;
+  optional string limit_type = 2;
+  optional string scope_key = 3;
+  optional google.protobuf.Timestamp calibrated_from = 4;
+  optional google.protobuf.Timestamp calibrated_to = 5;
+  int32 limit = 6;
+  int32 offset = 7;
+}
+
+message ListQuotaCalibrationsResponse {
+  repeated QuotaCalibration items = 1;
+  int32 total = 2;
+}
+
+// QuotaUsageLedger mirrors one public.agent_quota_usage_ledger row.
+message QuotaUsageLedger {
+  string id = 1;
+  optional string account_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string provider = 5;
+  optional string model = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+  optional int32 input_tokens = 8;
+  optional int32 output_tokens = 9;
+  optional int32 cache_read_tokens = 10;
+  optional int32 cache_write_tokens = 11;
+  optional int32 reasoning_tokens = 12;
+  optional double cost_usd = 13;
+  optional string cost_source = 14;
+  optional string message_id = 15;
+  optional string operation_id = 16;
+  optional string topic_id = 17;
+  optional string agent_id = 18;
+  optional string external_event_id = 19;
+  google.protobuf.Struct metadata = 20;
+  google.protobuf.Timestamp created_at = 21;
+}
+
+message CreateQuotaUsageLedgerRequest {
+  optional string account_id = 1;
+  string provider = 2;
+  optional string model = 3;
+  optional google.protobuf.Timestamp occurred_at = 4;
+  optional int32 input_tokens = 5;
+  optional int32 output_tokens = 6;
+  optional int32 cache_read_tokens = 7;
+  optional int32 cache_write_tokens = 8;
+  optional int32 reasoning_tokens = 9;
+  optional double cost_usd = 10;
+  optional string cost_source = 11;
+  optional string message_id = 12;
+  optional string operation_id = 13;
+  optional string topic_id = 14;
+  optional string agent_id = 15;
+  optional string external_event_id = 16;
+  google.protobuf.Struct metadata = 17;
+}
+
+message CreateQuotaUsageLedgerResponse {
+  QuotaUsageLedger ledger = 1;
+  bool created = 2;
+}
+
+message ListQuotaUsageLedgerRequest {
+  optional string account_id = 1;
+  optional string provider = 2;
+  optional string model = 3;
+  optional string agent_id = 4;
+  optional string topic_id = 5;
+  optional string message_id = 6;
+  optional string operation_id = 7;
+  optional google.protobuf.Timestamp occurred_from = 8;
+  optional google.protobuf.Timestamp occurred_to = 9;
+  int32 limit = 10;
+  int32 offset = 11;
+}
+
+message ListQuotaUsageLedgerResponse {
+  repeated QuotaUsageLedger items = 1;
+  int32 total = 2;
+}
+
+message GetQuotaUsageSummaryRequest {
+  optional string account_id = 1;
+  optional string provider = 2;
+  optional google.protobuf.Timestamp occurred_from = 3;
+  optional google.protobuf.Timestamp occurred_to = 4;
+}
+
+message GetQuotaUsageSummaryResponse {
+  int64 entry_count = 1;
+  double total_cost_usd = 2;
+  int64 input_tokens = 3;
+  int64 output_tokens = 4;
+  int64 cache_read_tokens = 5;
+  int64 cache_write_tokens = 6;
+  int64 reasoning_tokens = 7;
+}
+
+// AgentCronJob mirrors one public.agent_cron_jobs row.
+message AgentCronJob {
+  string id = 1;
+  string agent_id = 2;
+  optional string group_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  optional string name = 6;
+  optional string description = 7;
+  bool enabled = 8;
+  string cron_pattern = 9;
+  optional string timezone = 10;
+  string content = 11;
+  google.protobuf.Value edit_data = 12;
+  optional int32 max_executions = 13;
+  optional int32 remaining_executions = 14;
+  google.protobuf.Struct execution_conditions = 15;
+  optional google.protobuf.Timestamp last_executed_at = 16;
+  int32 total_executions = 17;
+  google.protobuf.Timestamp accessed_at = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+  optional google.protobuf.Timestamp deleted_at = 21;
+  optional bool is_deleted = 22;
+}
+
+message CreateAgentCronJobRequest {
+  string agent_id = 1;
+  optional string group_id = 2;
+  optional string name = 3;
+  optional string description = 4;
+  optional bool enabled = 5;
+  string cron_pattern = 6;
+  optional string timezone = 7;
+  string content = 8;
+  google.protobuf.Value edit_data = 9;
+  optional int32 max_executions = 10;
+  google.protobuf.Struct execution_conditions = 11;
+}
+
+message CreateAgentCronJobResponse {
+  AgentCronJob job = 1;
+}
+
+message GetAgentCronJobRequest {
+  string id = 1;
+}
+
+message GetAgentCronJobResponse {
+  AgentCronJob job = 1;
+}
+
+message ListAgentCronJobsRequest {
+  optional string agent_id = 1;
+  optional string group_id = 2;
+  optional bool enabled = 3;
+  optional string keyword = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListAgentCronJobsResponse {
+  repeated AgentCronJob items = 1;
+  int32 total = 2;
+}
+
+message UpdateAgentCronJobRequest {
+  string id = 1;
+  QuotaNullableString name = 2;
+  QuotaNullableString description = 3;
+  optional bool enabled = 4;
+  optional string cron_pattern = 5;
+  QuotaNullableString timezone = 6;
+  optional string content = 7;
+  QuotaNullableValue edit_data = 8;
+  QuotaNullableInt32 max_executions = 9;
+  QuotaNullableValue execution_conditions = 10;
+}
+
+message UpdateAgentCronJobResponse {
+  AgentCronJob job = 1;
+}
+
+message DeleteAgentCronJobRequest {
+  string id = 1;
+}
+
+message DeleteAgentCronJobResponse {
+  bool deleted = 1;
+  string id = 2;
+  optional google.protobuf.Timestamp deleted_at = 3;
+}
+
+message PauseAgentCronJobRequest {
+  string id = 1;
+}
+
+message PauseAgentCronJobResponse {
+  AgentCronJob job = 1;
+}
+
+message ResumeAgentCronJobRequest {
+  string id = 1;
+  bool reset_executions = 2;
+  optional int32 max_executions = 3;
+}
+
+message ResumeAgentCronJobResponse {
+  AgentCronJob job = 1;
+}
+
+// AgentHistoryJobAgent mirrors one public.agent_history_job_agents row.
+message AgentHistoryJobAgent {
+  string id = 1;
+  string job_id = 2;
+  string agent_id = 3;
+}
+
+// AgentHistoryJobGroup mirrors one public.agent_history_job_groups row.
+message AgentHistoryJobGroup {
+  string id = 1;
+  string job_id = 2;
+  string group_id = 3;
+}
+
+// AgentHistoryJobTopic mirrors one public.agent_history_job_topics row.
+message AgentHistoryJobTopic {
+  string id = 1;
+  string job_id = 2;
+  string topic_id = 3;
+  bool priority = 4;
+  google.protobuf.Timestamp activity_at = 5;
+  google.protobuf.Struct payload = 6;
+}
+
+// AgentHistoryJob mirrors one public.agent_history_jobs row plus its junction
+// associations. Agent_ids/session_ids/group_ids are the job snapshot columns;
+// agents/groups/topics are the live junction rows.
+message AgentHistoryJob {
+  string id = 1;
+  string status = 2;
+  string type = 3;
+  google.protobuf.Struct payload = 4;
+  repeated string agent_ids = 5;
+  repeated string session_ids = 6;
+  repeated string group_ids = 7;
+  string source_user_id = 8;
+  optional string source_workspace_id = 9;
+  string target_user_id = 10;
+  optional string target_workspace_id = 11;
+  int32 total_topics = 12;
+  int32 completed_topics = 13;
+  optional google.protobuf.Timestamp completed_at = 14;
+  google.protobuf.Timestamp accessed_at = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+  repeated AgentHistoryJobAgent agents = 18;
+  repeated AgentHistoryJobGroup groups = 19;
+  repeated AgentHistoryJobTopic topics = 20;
+}
+
+message AgentHistoryJobTopicInput {
+  string topic_id = 1;
+  bool priority = 2;
+  optional google.protobuf.Timestamp activity_at = 3;
+  google.protobuf.Struct payload = 4;
+}
+
+message CreateAgentHistoryJobRequest {
+  string type = 1;
+  google.protobuf.Struct payload = 2;
+  repeated string agent_ids = 3;
+  repeated string session_ids = 4;
+  repeated string group_ids = 5;
+  string target_user_id = 6;
+  optional string target_workspace_id = 7;
+  int32 total_topics = 8;
+  repeated AgentHistoryJobTopicInput topics = 9;
+}
+
+message CreateAgentHistoryJobResponse {
+  AgentHistoryJob job = 1;
+}
+
+message GetAgentHistoryJobRequest {
+  string id = 1;
+}
+
+message GetAgentHistoryJobResponse {
+  AgentHistoryJob job = 1;
+}
+
+message ListAgentHistoryJobsRequest {
+  optional string status = 1;
+  optional string type = 2;
+  optional string agent_id = 3;
+  optional string group_id = 4;
+  optional string topic_id = 5;
+  optional google.protobuf.Timestamp created_from = 6;
+  optional google.protobuf.Timestamp created_to = 7;
+  int32 limit = 8;
+  int32 offset = 9;
+}
+
+message ListAgentHistoryJobsResponse {
+  repeated AgentHistoryJob items = 1;
+  int32 total = 2;
+}
+
+message UpdateAgentHistoryJobStatusRequest {
+  string id = 1;
+  string status = 2;
+  optional int32 completed_topics = 3;
+  optional google.protobuf.Timestamp completed_at = 4;
+}
+
+message UpdateAgentHistoryJobStatusResponse {
+  AgentHistoryJob job = 1;
+}
+
+message PrioritizeAgentHistoryJobTopicRequest {
+  string job_id = 1;
+  string topic_id = 2;
+}
+
+message PrioritizeAgentHistoryJobTopicResponse {
+  AgentHistoryJobTopic topic = 1;
+}
+
+message DeleteAgentHistoryJobRequest {
+  string id = 1;
+}
+
+message DeleteAgentHistoryJobResponse {
+  bool deleted = 1;
+  string id = 2;
+}

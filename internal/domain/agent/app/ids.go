@@ -53,3 +53,23 @@ func generateAgentSlug() (string, error) {
 	}
 	return strings.Join([]string{random[0:4], random[4:8], random[8:12]}, "-"), nil
 }
+
+// generateCronJobID mirrors idGenerator('agentCronJobs'): `cron_` + 12 random
+// lowercase alphanumeric characters.
+func generateCronJobID() (string, error) {
+	random, err := randomBase36(12)
+	if err != nil {
+		return "", err
+	}
+	return "cron_" + random, nil
+}
+
+// generateHistoryJobID mirrors idGenerator('agentHistoryJobs'): `ahj_` + 12
+// random lowercase alphanumeric characters.
+func generateHistoryJobID() (string, error) {
+	random, err := randomBase36(12)
+	if err != nil {
+		return "", err
+	}
+	return "ahj_" + random, nil
+}

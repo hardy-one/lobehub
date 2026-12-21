@@ -76,6 +76,20 @@ var (
 	// ErrShareSlugConflict matches a custom share slug already held by another
 	// share.
 	ErrShareSlugConflict = errors.New("agent/store: agent share slug already exists")
+	// ErrQuotaWindowConflict matches agent_quota_windows_natural_key_unique.
+	ErrQuotaWindowConflict = errors.New("agent/store: quota window already exists")
+	// ErrQuotaLedgerEventConflict matches
+	// agent_quota_usage_ledger_external_event_unique outside the caller's scope.
+	ErrQuotaLedgerEventConflict = errors.New("agent/store: quota usage ledger event already exists")
+	// ErrCronJobExhausted matches a cron job whose finite execution limit has
+	// reached zero and cannot be resumed without resetting counters.
+	ErrCronJobExhausted = errors.New("agent/store: cron job execution limit is exhausted")
+	// ErrHistoryJobAssociationConflict matches the per-job unique indexes on
+	// agents, groups and topics.
+	ErrHistoryJobAssociationConflict = errors.New("agent/store: agent history job association already exists")
+	// ErrHistoryJobInvalidState matches an invalid history job status
+	// transition or progress change.
+	ErrHistoryJobInvalidState = errors.New("agent/store: agent history job state transition is not allowed")
 	// ErrReferenceViolation matches foreign-key violations and referenced rows
 	// missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("agent/store: missing reference")
@@ -204,6 +218,14 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrLabelNameConflict)
 	case "agent_label_assignments_label_id_agent_id_unique":
 		sentinels = append(sentinels, ErrConflict)
+	case "agent_quota_windows_natural_key_unique":
+		sentinels = append(sentinels, ErrQuotaWindowConflict)
+	case "agent_quota_usage_ledger_external_event_unique":
+		sentinels = append(sentinels, ErrQuotaLedgerEventConflict)
+	case "agent_history_job_agents_job_id_agent_id_unique",
+		"agent_history_job_groups_job_id_group_id_unique",
+		"agent_history_job_topics_job_id_topic_id_unique":
+		sentinels = append(sentinels, ErrHistoryJobAssociationConflict)
 	}
 	return sentinels
 }
@@ -214,6 +236,25 @@ func invalidInputError(op, detail string) error {
 		Kind:      ErrorKindInvalidInput,
 		Sentinels: []error{ErrInvalidInput},
 		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func conflictError(op string, sentinels ...error) error {
+	all := make([]error, 0, len(sentinels)+1)
+	all = append(all, ErrConflict)
+	all = append(all, sentinels...)
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindConflict,
+		Sentinels: all,
+	}
+}
+
+func stateError(op string, sentinel error) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindConflict,
+		Sentinels: []error{sentinel},
 	}
 }
 

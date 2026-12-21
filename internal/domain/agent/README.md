@@ -1,6 +1,6 @@
-# agent — Agent / AgentAccount（L3 agent 域 A+B，粗粒度）
+# agent — Agent / AgentAccount / 资源 / 配额与调度（L3 agent 域 A+B+C+D，粗粒度）
 
-本目录交付 native agent 限界上下文两批基础能力：
+本目录交付 native agent 限界上下文四批基础能力：
 
 - **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、
   纯规则 core、应用编排 app、AgentService ConnectRPC handler 与真实 PG 测试。
@@ -10,6 +10,11 @@
   `public.agent_shares`/`public.agent_share_grants`、`public.agent_labels`/
   `public.agent_label_assignments` 的真实 PG store、权限/app、ConnectRPC
   `AgentDocumentService` / `AgentShareService` / `AgentLabelService` 与真实 PG 测试。
+- **D（LOBE-768）**：`public.agent_quota_{windows,snapshots,calibrations,usage_ledger}`
+  与 `public.agent_cron_jobs` / `public.agent_history_jobs` /
+  `agent_history_job_{agents,groups,topics}` 的真实 PG store、纯规则/app、
+  ConnectRPC `AgentQuotaService` / `AgentCronJobService` /
+  `AgentHistoryJobService` 与真实 PG 测试。
 
 ## 基线与范围
 
@@ -36,6 +41,26 @@
   `packages/database/src/models/agentShare/{index,personGrants}.ts`、
   `packages/database/src/models/agentLabel.ts`；
   `apps/server/src/routers/lambda/{agentDocument/**,share.ts,agentLabel.ts}`。
+- D 基线：`d523dfe9798a0b5a797371e51f097ccce78cbcbf`（主线
+  `refactor/native-backend` 任务启动 SHA；worktree
+  `/home/hardy/Workspace/LobeHub/lobehub-native-agent-quota-d`，分支
+  `refactor/native-layer3-agent-quota-d`）。
+- D 表：`public.agent_cron_jobs`（`db/schema.sql:398-427`）、
+  `agent_history_job_agents`（`:717-726`）、`agent_history_job_groups`（`:728-737`）、
+  `agent_history_job_topics`（`:739-751`）、`agent_history_jobs`（`:753-774`）、
+  `agent_quota_calibrations`（`:1072-1093`）、`agent_quota_snapshots`（`:1096-1116`）、
+  `agent_quota_usage_ledger`（`:1118-1145`）、`agent_quota_windows`（`:1147-1175`）；
+  FK 背靠 `agent_provider_accounts`、`devices`、`agents`、`topics`、`messages`、
+  `agent_operations`、`chat_groups`、`users`、`workspaces`。
+- D 关键唯一索引：`agent_quota_windows_natural_key_unique`
+  （`(account_id, limit_type, scope_key, resets_at)`，`:10068`）、
+  `agent_quota_usage_ledger_external_event_unique`（partial，`:10019`）、
+  `agent_history_job_{agents,groups,topics}_*_unique`（`:9473`/`:9487`/`:9494`）。
+- D 对照模型/路由：`packages/database/src/models/agentQuota.ts`（quota
+  snapshots/ledger/calibrations/windows 段）、`agentCronJob.ts`、
+  `agentHistoryJob.ts`、`agentCopyJob.ts`、`agentTransferJob.ts`；
+  `apps/server/src/routers/lambda/agentQuota.ts`；
+  行为参考 `packages/heterogeneous-agents/src/quota/{types,windows,readings}.ts`。
 - 行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基准 `5270b46b30a`）。
 - 表：`public.agents`（`db/schema.sql:1278-1321`）、`public.agent_accounts`
   （`db/schema.sql:354-373`）。
@@ -267,6 +292,57 @@
     但他人 private agent 与跨 workspace/跨用户 agent 不可见/不可操作；跨 workspace
     标签与分配不可见。
 
+## 域 D 配额与调度实现（LOBE-768）
+
+- **Proto / RPC（独立 proto，24 unary RPC）**：`proto/lobehub/v1/agent/agent_quota.proto`
+  定义三个独立服务，不改 `agent.proto` / `agent_resources.proto`：
+  - `AgentQuotaService`（11）：`UpsertQuotaWindow`、`ListQuotaWindows`、
+    `CreateQuotaSnapshot`、`ListQuotaSnapshots`、`GetLatestQuotaSnapshots`、
+    `CreateQuotaCalibration`、`GetLatestQuotaCalibration`、`ListQuotaCalibrations`、
+    `CreateQuotaUsageLedger`、`ListQuotaUsageLedger`、`GetQuotaUsageSummary`。
+  - `AgentCronJobService`（7）：`CreateAgentCronJob`、`GetAgentCronJob`、
+    `ListAgentCronJobs`、`UpdateAgentCronJob`、`DeleteAgentCronJob`、
+    `PauseAgentCronJob`、`ResumeAgentCronJob`。
+  - `AgentHistoryJobService`（6）：`CreateAgentHistoryJob`、`GetAgentHistoryJob`、
+    `ListAgentHistoryJobs`、`UpdateAgentHistoryJobStatus`、
+    `PrioritizeAgentHistoryJobTopic`、`DeleteAgentHistoryJob`。
+  生成物提交 `gen/go`、`gen/ts`、`gen/rust`；`make gen-check` 保证不漂移。
+- **Quota（`agent_quota_*`）**：所有读写继承 `agent_provider_accounts` 的 personal/
+  workspace visibility；workspace 写入要求 active 非 viewer；account/device 跨 scope
+  返回 NotFound。窗口按自然键 `(account_id, limit_type, scope_key, resets_at)` upsert：
+  `peak_utilization = GREATEST`、`rate_limited_at = COALESCE`（保留最早 429）、
+  `window_start_at = resets_at - window_seconds` 与 utilization 0..100 校验。
+  Snapshot 为 append-only，支持时间序列分页与每 `(limit_type, scope_key)` 最新读数。
+  Calibration 支持创建/最新/列表；Ledger 以 `external_event_id` 幂等（同 scope 返回既有行
+  `created=false`，跨 scope 冲突 → AlreadyExists），provenance 链接仅保留当前 scope
+  可见目标，否则写 NULL；workspace 列表/汇总同时隐藏他人 private account 与未归属他人
+  行。Summary 只聚合已上报 cost/token，不做模型定价、扣费或 provider 调用。
+- **Cron（`agent_cron_jobs`）**：读写需所属 agent 可见且 live；workspace 作用域内
+  agent 需为 public 或 caller 自己的 private；group 可选并做同 scope 校验。创建
+  校验五段 cron / IANA timezone / execution_conditions，`remaining_executions =
+  max_executions`；更新 cron_pattern/timezone 变化清空 `last_executed_at`，
+  max_executions 变化重置 `remaining_executions`；Pause/Resume 持久化启停，
+  remaining=0 时 Resume 返回 FailedPrecondition，`reset_executions` 归零计数并
+  重新启用；Delete 为软删（stamp `deleted_at`/`is_deleted` 并禁用）。
+- **History Job（`agent_history_jobs` + junction）**：单事务创建 job 与
+  agent/group/topic 关联；目标 agent/group/topic/session 必须在 target scope 可见，
+  跨 scope/重复/计数不一致/时间缺失/异常 payload 拒绝并回滚；job 对 source/target
+  user 与 workspace 双作用域可见；状态机 pending→completed、进度单调、completed_at
+  stamp；`PrioritizeAgentHistoryJobTopic` 仅 pending；删除 job 级联 associations，
+  agent/group/topic 删除由 FK 级联 junction 但保留 job 历史。
+- **纯规则边界**：`core/quota.go` 实现 reset 分钟规范化、limit type → 窗口秒数、
+  时间窗口/利用率/校准/ledger 校验、`QuotaWindowAccumulator`（peak/first/last/429）、
+  contamination 阈值、rollover/current utilization、`CalculateQuotaBudget`；
+  `core/scheduling.go` 实现 cron/timezone/execution_conditions 校验与 history job
+  type/status/payload/progress 规则。无 DB/网络/模型依赖。
+- **真实 PG 测试**：`store/agent_{quota,cron_job,history_job}_store_test.go`、`api/{quota,cron_job,history_job}_handler_test.go`、
+  `core/{quota,scheduling}_test.go`，覆盖 CRUD/分页过滤、窗口/快照/校准/ledger/summary、
+  cron 调度字段与启停、history job 状态/关联/级联、跨 user/workspace/private
+  account/agent 越权、唯一/状态/时间窗口校验和 Auth/nil DB 错误映射。
+
+域 D 详细交付报告见
+`docs/development/native-layer3-agent-quota-d-report.md`。
+
 ## 验证命令
 
 ```bash
@@ -301,8 +377,15 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   RPC（可通过 `ListAgentLabelAssignments` 过滤）；`usage_count` 每次列表实时子查询，
   未做物化缓存；标签排序固定 name asc（不支持自定义顺序）。
 
-- 不实现 AgentRuntime / 会话执行 / 消息编排 / Cron / Transfer Job / workflow；
+- 不实现 AgentRuntime / 会话执行 / 消息编排 / 真实 Cron 调度器与 River 执行 /
+  history job 回放与生成 / 模型调用扣费；不启动 Transfer Job workflow；
   不接 LLM、工具、MCP；不接 edge 路由与 `cmd` 装配。
+- **域 D 缺口**：不实现真实调度器、job drain/replay、model pricing/扣费、provider
+  account/binding/login 管理（配额表仅依赖既有 `agent_provider_accounts`）；
+  history job 仅维护簿记与状态/关联，不执行同步/异步迁移；cron job 的 group 校验为
+  粗粒度 scope，不执行 `execution_conditions`；未接 `cmd/lobe-core` / edge 路由；
+  `DeleteAgentCronJob` 采用软删（基线模型为硬删），`Resume` 无新上限时会真正重置
+  `remaining_executions`（修正基线仅保留旧值的行为）。
 - 不实现 `transferAgentOwnership`（同 workspace 成员 handover / pending transfer
   request）、`CreateAgentOnly`、`AddPlatformAgent`/`ListPlatformAgents`、
   `GetBuiltinAgent` 自动建行、知识库/files 挂载、排序 `RankAgents`、设备绑定查询

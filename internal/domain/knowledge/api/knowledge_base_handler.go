@@ -53,6 +53,8 @@ type documentStore interface {
 	FindByIDs(ctx context.Context, ids []string) ([]*store.DocumentRecord, error)
 	QueryDocuments(ctx context.Context, params store.QueryDocumentsParams) (store.QueryDocumentsResult, error)
 	FolderBreadcrumb(ctx context.Context, slugOrID string) ([]store.FolderBreadcrumbItem, error)
+	SetVisibility(ctx context.Context, id string, visibility string) ([]string, error)
+	TransferTo(ctx context.Context, documentID string, targetWorkspaceID *string, targetUserID string, targetVisibility *string, forbidForeignRows bool) ([]string, error)
 }
 
 // documentHistoryStore is the per-request document history surface consumed
@@ -86,6 +88,9 @@ type KnowledgeBaseHandler struct {
 	urlAccessor         core.FileURLAccessor
 	objectStorage       wiring.ObjectStorage
 	now                 func() time.Time
+	documentParse       *wiring.DocumentParseService
+	documentAccess      *wiring.DocumentResourceAccess
+	editLockStore       app.DocumentEditLockStore
 }
 
 // KnowledgeBaseHandlerOption customizes a KnowledgeBaseHandler.
@@ -133,6 +138,30 @@ func WithKnowledgeBaseWriteOptions(
 	}
 }
 
+// WithKnowledgeBaseDocumentParseService replaces the file-parse service used
+// by ParseDocument and ParseFileContent (tests inject fake readers/parsers).
+func WithKnowledgeBaseDocumentParseService(
+	service *wiring.DocumentParseService,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.documentParse = service }
+}
+
+// WithKnowledgeBaseDocumentResourceAccess replaces the document action
+// evaluator used by visibility and transfer guards.
+func WithKnowledgeBaseDocumentResourceAccess(
+	access *wiring.DocumentResourceAccess,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.documentAccess = access }
+}
+
+// WithKnowledgeBaseEditLockStore replaces the collaborative edit lock store
+// used by the lock RPCs (tests inject an in-memory store).
+func WithKnowledgeBaseEditLockStore(
+	store app.DocumentEditLockStore,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.editLockStore = store }
+}
+
 var (
 	_ knowledgev1connect.KnowledgeServiceHandler        = (*KnowledgeBaseHandler)(nil)
 	_ knowledgev1connect.KnowledgeBaseOpsServiceHandler = (*KnowledgeBaseHandler)(nil)
@@ -162,6 +191,9 @@ func NewKnowledgeBaseHandler(
 		canEditDocumentPage: pageAccess.CanEditPage,
 		knowledgeBaseAccess: wiring.NewKnowledgeBaseAccess(db),
 		documentViewAccess:  wiring.NewDocumentViewAccessResolver(db),
+		documentParse:       wiring.NewDefaultDocumentParseService(db),
+		documentAccess:      wiring.NewDocumentResourceAccess(db),
+		editLockStore:       wiring.NewEditLockStoreFromEnv(),
 		now:                 time.Now,
 	}
 	h.newWriteContext = func(actor app.Actor) *app.DocumentWriteContext {

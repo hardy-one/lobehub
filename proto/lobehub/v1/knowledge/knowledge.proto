@@ -98,6 +98,45 @@ service KnowledgeService {
   // matching the baseline fallback; native rooms are not wired yet.
   rpc SnapshotPageVersion(SnapshotPageVersionRequest) returns (SnapshotPageVersionResponse);
 
+  // Parses a file into a fresh page-editor document (baseline parseDocument
+  // via DocumentService.parseDocument). The request id is the file id. Each
+  // call creates a new custom/document row backed by the file.
+  rpc ParseDocument(ParseDocumentRequest) returns (ParseDocumentResponse);
+
+  // Parses a file into its idempotent parse-cache document (baseline
+  // parseFileContent -> DocumentService.parseFile). A visible document already
+  // backed by the file is returned without parsing again. The request id is
+  // the file id.
+  rpc ParseFileContent(ParseFileContentRequest) returns (ParseFileContentResponse);
+
+  // Acquires or refreshes the collaborative edit lease for a workspace
+  // document (baseline acquireDocumentLock). Personal and private documents
+  // always report unlocked.
+  rpc AcquireDocumentLock(AcquireDocumentLockRequest) returns (AcquireDocumentLockResponse);
+
+  // Reads the active collaborative edit lease without acquiring it (baseline
+  // getDocumentLock).
+  rpc GetDocumentLock(GetDocumentLockRequest) returns (GetDocumentLockResponse);
+
+  // Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+  // in personal scope and when the caller no longer holds the lease.
+  rpc ReleaseDocumentLock(ReleaseDocumentLockRequest) returns (ReleaseDocumentLockResponse);
+
+  // Toggles one workspace document's visibility (baseline
+  // setDocumentVisibility). Creator-only; returns the resulting permission
+  // state and document ids.
+  rpc SetDocumentVisibility(SetDocumentVisibilityRequest) returns (SetDocumentVisibilityResponse);
+
+  // Publishes one document into its workspace (baseline
+  // publishDocumentToWorkspace). Thin wrapper around the public visibility
+  // transition, preserving any staged workspace permission level.
+  rpc PublishDocumentToWorkspace(PublishDocumentToWorkspaceRequest) returns (PublishDocumentToWorkspaceResponse);
+
+  // Transfers a document subtree to another workspace or personal scope
+  // (baseline transferDocument), rehoming descendants, anchored files,
+  // comments, likes and history, and syncing workspace permission rows.
+  rpc TransferDocument(TransferDocumentRequest) returns (TransferDocumentResponse);
+
   // Creates one document through the shared write flow (baseline
   // createDocument): slug parent resolution, parent/KB guards, Markdown ->
   // editorData resolution, character-limit check, knowledge-base visibility
@@ -627,4 +666,139 @@ message SnapshotPageVersionRequest {
 message SnapshotPageVersionResponse {
   // True only when a live collaboration room was persisted as a version.
   bool recorded = 1;
+}
+
+// DocumentAccessLevel mirrors the baseline document resource access levels
+// accepted by setDocumentVisibility / transferDocument (`view` | `edit`).
+enum DocumentAccessLevel {
+  DOCUMENT_ACCESS_LEVEL_UNSPECIFIED = 0;
+  DOCUMENT_ACCESS_LEVEL_VIEW = 1;
+  DOCUMENT_ACCESS_LEVEL_EDIT = 2;
+}
+
+// ParseDocumentRequest mirrors the baseline parseDocument input.
+message ParseDocumentRequest {
+  // File id whose bytes are parsed; never a document id.
+  string id = 1;
+}
+
+message ParseDocumentResponse {
+  // The newly created custom/document row backed by the file.
+  Document document = 1;
+}
+
+// ParseFileContentRequest mirrors the baseline parseFileContent input.
+message ParseFileContentRequest {
+  // File id whose parse-cache document is returned or created.
+  string id = 1;
+  // Accepted for baseline input parity. parseFile is always idempotent, so
+  // both values return an existing document without re-parsing.
+  optional bool skip_exist = 2;
+}
+
+message ParseFileContentResponse {
+  Document document = 1;
+}
+
+// DocumentLock mirrors DocumentLockResult in the baseline document service.
+message DocumentLock {
+  // Lease expiry of the active lock, if any.
+  google.protobuf.Timestamp expires_at = 1;
+  // User id currently holding the lock, or unset when unlocked.
+  optional string holder_id = 2;
+  // True when another user (or a stale owner session) holds the lock.
+  bool locked_by_other = 3;
+  // Edit-session owner id currently holding the lock, or unset when
+  // unlocked / legacy.
+  optional string owner_id = 4;
+}
+
+message AcquireDocumentLockRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  // Edit-session owner id. Defaults to the caller's user id when unset.
+  optional string owner_id = 2;
+}
+
+message GetDocumentLockRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  // Edit-session owner id used to decide locked_by_other; unset treats any
+  // owner-scoped holder as another holder.
+  optional string owner_id = 2;
+}
+
+message ReleaseDocumentLockRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  // Edit-session owner id. Defaults to the caller's user id when unset.
+  optional string owner_id = 2;
+}
+
+message AcquireDocumentLockResponse {
+  DocumentLock lock = 1;
+}
+
+message GetDocumentLockResponse {
+  DocumentLock lock = 1;
+}
+
+message ReleaseDocumentLockResponse {
+  // Empty marker; release is a no-op when the caller no longer holds the lease.
+}
+
+// DocumentPermissionState mirrors buildResourcePermissionState in the
+// baseline resourcePermission service combined with documentIds.
+message DocumentPermissionState {
+  // Effective general access level (`edit` or `view`).
+  string access_level = 1;
+  bool can_manage = 2;
+  string creator_id = 3;
+  // Compatibility field (`editor` when access_level is edit, else `viewer`).
+  string general_access = 4;
+  DocumentVisibility visibility = 5;
+  repeated string document_ids = 6;
+}
+
+message SetDocumentVisibilityRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  // Optional workspace-wide access level to persist.
+  optional DocumentAccessLevel access_level = 2;
+  // Required target visibility; UNSPECIFIED is rejected.
+  DocumentVisibility visibility = 3;
+}
+
+message SetDocumentVisibilityResponse {
+  DocumentPermissionState state = 1;
+}
+
+message PublishDocumentToWorkspaceRequest {
+  // Document id. Never carries user/workspace identity.
+  string id = 1;
+  // Optional workspace-wide access level to persist.
+  optional DocumentAccessLevel access_level = 2;
+}
+
+message PublishDocumentToWorkspaceResponse {
+  repeated string document_ids = 1;
+}
+
+// TransferDocumentRequest mirrors the baseline transferDocument input.
+message TransferDocumentRequest {
+  // Root document id of the subtree to transfer.
+  string document_id = 1;
+  // Access level seeded in the target workspace when target_visibility is
+  // public; defaults to `edit`.
+  optional DocumentAccessLevel target_access_level = 2;
+  // Visibility override applied in the target workspace.
+  optional DocumentVisibility target_visibility = 3;
+  // Target workspace id. Unset or empty transfers into the caller's personal
+  // scope, matching the baseline nullable targetWorkspaceId.
+  optional string target_workspace_id = 4;
+}
+
+message TransferDocumentResponse {
+  // Every rehomed document id in the transferred subtree, root included.
+  repeated string document_ids = 1;
 }

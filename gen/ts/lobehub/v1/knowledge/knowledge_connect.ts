@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateDocumentRequest, CreateDocumentResponse, CreateDocumentsRequest, CreateDocumentsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteDocumentRequest, DeleteDocumentResponse, DeleteDocumentsRequest, DeleteDocumentsResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentRequest, GetDocumentResponse, GetFolderBreadcrumbRequest, GetFolderBreadcrumbResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, QueryDocumentsRequest, QueryDocumentsResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, SaveDocumentHistoryRequest, SaveDocumentHistoryResponse, SnapshotPageVersionRequest, SnapshotPageVersionResponse, UpdateDocumentRequest, UpdateDocumentResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
+import { AcquireDocumentLockRequest, AcquireDocumentLockResponse, AddFilesToKnowledgeBaseRequest, AddFilesToKnowledgeBaseResponse, CompareDocumentHistoryItemsRequest, CompareDocumentHistoryItemsResponse, CreateDocumentRequest, CreateDocumentResponse, CreateDocumentsRequest, CreateDocumentsResponse, CreateKnowledgeBaseRequest, CreateKnowledgeBaseResponse, DeleteAllKnowledgeBasesRequest, DeleteAllKnowledgeBasesResponse, DeleteDocumentRequest, DeleteDocumentResponse, DeleteDocumentsRequest, DeleteDocumentsResponse, DeleteKnowledgeBaseRequest, DeleteKnowledgeBaseResponse, GetDocumentHistoryItemRequest, GetDocumentHistoryItemResponse, GetDocumentLockRequest, GetDocumentLockResponse, GetDocumentRequest, GetDocumentResponse, GetFolderBreadcrumbRequest, GetFolderBreadcrumbResponse, GetKnowledgeBaseRequest, GetKnowledgeBaseResponse, ListDocumentHistoryRequest, ListDocumentHistoryResponse, ListKnowledgeBasesRequest, ListKnowledgeBasesResponse, ParseDocumentRequest, ParseDocumentResponse, ParseFileContentRequest, ParseFileContentResponse, PublishDocumentToWorkspaceRequest, PublishDocumentToWorkspaceResponse, QueryDocumentsRequest, QueryDocumentsResponse, ReleaseDocumentLockRequest, ReleaseDocumentLockResponse, RemoveFilesFromKnowledgeBaseRequest, RemoveFilesFromKnowledgeBaseResponse, SaveDocumentHistoryRequest, SaveDocumentHistoryResponse, SetDocumentVisibilityRequest, SetDocumentVisibilityResponse, SnapshotPageVersionRequest, SnapshotPageVersionResponse, TransferDocumentRequest, TransferDocumentResponse, UpdateDocumentRequest, UpdateDocumentResponse, UpdateKnowledgeBaseRequest, UpdateKnowledgeBaseResponse } from "./knowledge_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -229,6 +229,109 @@ export const KnowledgeService = {
       name: "SnapshotPageVersion",
       I: SnapshotPageVersionRequest,
       O: SnapshotPageVersionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Parses a file into a fresh page-editor document (baseline parseDocument
+     * via DocumentService.parseDocument). The request id is the file id. Each
+     * call creates a new custom/document row backed by the file.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.ParseDocument
+     */
+    parseDocument: {
+      name: "ParseDocument",
+      I: ParseDocumentRequest,
+      O: ParseDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Parses a file into its idempotent parse-cache document (baseline
+     * parseFileContent -> DocumentService.parseFile). A visible document already
+     * backed by the file is returned without parsing again. The request id is
+     * the file id.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.ParseFileContent
+     */
+    parseFileContent: {
+      name: "ParseFileContent",
+      I: ParseFileContentRequest,
+      O: ParseFileContentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Acquires or refreshes the collaborative edit lease for a workspace
+     * document (baseline acquireDocumentLock). Personal and private documents
+     * always report unlocked.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.AcquireDocumentLock
+     */
+    acquireDocumentLock: {
+      name: "AcquireDocumentLock",
+      I: AcquireDocumentLockRequest,
+      O: AcquireDocumentLockResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reads the active collaborative edit lease without acquiring it (baseline
+     * getDocumentLock).
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetDocumentLock
+     */
+    getDocumentLock: {
+      name: "GetDocumentLock",
+      I: GetDocumentLockRequest,
+      O: GetDocumentLockResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+     * in personal scope and when the caller no longer holds the lease.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.ReleaseDocumentLock
+     */
+    releaseDocumentLock: {
+      name: "ReleaseDocumentLock",
+      I: ReleaseDocumentLockRequest,
+      O: ReleaseDocumentLockResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Toggles one workspace document's visibility (baseline
+     * setDocumentVisibility). Creator-only; returns the resulting permission
+     * state and document ids.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.SetDocumentVisibility
+     */
+    setDocumentVisibility: {
+      name: "SetDocumentVisibility",
+      I: SetDocumentVisibilityRequest,
+      O: SetDocumentVisibilityResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Publishes one document into its workspace (baseline
+     * publishDocumentToWorkspace). Thin wrapper around the public visibility
+     * transition, preserving any staged workspace permission level.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.PublishDocumentToWorkspace
+     */
+    publishDocumentToWorkspace: {
+      name: "PublishDocumentToWorkspace",
+      I: PublishDocumentToWorkspaceRequest,
+      O: PublishDocumentToWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Transfers a document subtree to another workspace or personal scope
+     * (baseline transferDocument), rehoming descendants, anchored files,
+     * comments, likes and history, and syncing workspace permission rows.
+     *
+     * @generated from rpc lobehub.v1.knowledge.KnowledgeService.TransferDocument
+     */
+    transferDocument: {
+      name: "TransferDocument",
+      I: TransferDocumentRequest,
+      O: TransferDocumentResponse,
       kind: MethodKind.Unary,
     },
     /**

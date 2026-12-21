@@ -438,6 +438,9 @@ func TestFileServicePGConstraintsAndWorkspaceScope(t *testing.T) {
 	}
 	insertWorkspace(t, "ws_1", "alice")
 	insertWorkspace(t, "ws_2", "carol")
+	writeInsertMember(t, "ws_1", "alice", "owner")
+	writeInsertMember(t, "ws_1", "bob", "member")
+	writeInsertMember(t, "ws_2", "carol", "owner")
 	insertGlobalFileForService(t, "hash1", "alice")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

@@ -35,6 +35,14 @@ const (
 	KnowledgeService_GetFolderBreadcrumb_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/GetFolderBreadcrumb"
 	KnowledgeService_SaveDocumentHistory_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/SaveDocumentHistory"
 	KnowledgeService_SnapshotPageVersion_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion"
+	KnowledgeService_ParseDocument_FullMethodName                = "/lobehub.v1.knowledge.KnowledgeService/ParseDocument"
+	KnowledgeService_ParseFileContent_FullMethodName             = "/lobehub.v1.knowledge.KnowledgeService/ParseFileContent"
+	KnowledgeService_AcquireDocumentLock_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/AcquireDocumentLock"
+	KnowledgeService_GetDocumentLock_FullMethodName              = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentLock"
+	KnowledgeService_ReleaseDocumentLock_FullMethodName          = "/lobehub.v1.knowledge.KnowledgeService/ReleaseDocumentLock"
+	KnowledgeService_SetDocumentVisibility_FullMethodName        = "/lobehub.v1.knowledge.KnowledgeService/SetDocumentVisibility"
+	KnowledgeService_PublishDocumentToWorkspace_FullMethodName   = "/lobehub.v1.knowledge.KnowledgeService/PublishDocumentToWorkspace"
+	KnowledgeService_TransferDocument_FullMethodName             = "/lobehub.v1.knowledge.KnowledgeService/TransferDocument"
 	KnowledgeService_CreateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
 	KnowledgeService_CreateDocuments_FullMethodName              = "/lobehub.v1.knowledge.KnowledgeService/CreateDocuments"
 	KnowledgeService_UpdateDocument_FullMethodName               = "/lobehub.v1.knowledge.KnowledgeService/UpdateDocument"
@@ -121,6 +129,37 @@ type KnowledgeServiceClient interface {
 	// document. Without a live collaboration room this returns recorded=false,
 	// matching the baseline fallback; native rooms are not wired yet.
 	SnapshotPageVersion(ctx context.Context, in *SnapshotPageVersionRequest, opts ...grpc.CallOption) (*SnapshotPageVersionResponse, error)
+	// Parses a file into a fresh page-editor document (baseline parseDocument
+	// via DocumentService.parseDocument). The request id is the file id. Each
+	// call creates a new custom/document row backed by the file.
+	ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error)
+	// Parses a file into its idempotent parse-cache document (baseline
+	// parseFileContent -> DocumentService.parseFile). A visible document already
+	// backed by the file is returned without parsing again. The request id is
+	// the file id.
+	ParseFileContent(ctx context.Context, in *ParseFileContentRequest, opts ...grpc.CallOption) (*ParseFileContentResponse, error)
+	// Acquires or refreshes the collaborative edit lease for a workspace
+	// document (baseline acquireDocumentLock). Personal and private documents
+	// always report unlocked.
+	AcquireDocumentLock(ctx context.Context, in *AcquireDocumentLockRequest, opts ...grpc.CallOption) (*AcquireDocumentLockResponse, error)
+	// Reads the active collaborative edit lease without acquiring it (baseline
+	// getDocumentLock).
+	GetDocumentLock(ctx context.Context, in *GetDocumentLockRequest, opts ...grpc.CallOption) (*GetDocumentLockResponse, error)
+	// Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+	// in personal scope and when the caller no longer holds the lease.
+	ReleaseDocumentLock(ctx context.Context, in *ReleaseDocumentLockRequest, opts ...grpc.CallOption) (*ReleaseDocumentLockResponse, error)
+	// Toggles one workspace document's visibility (baseline
+	// setDocumentVisibility). Creator-only; returns the resulting permission
+	// state and document ids.
+	SetDocumentVisibility(ctx context.Context, in *SetDocumentVisibilityRequest, opts ...grpc.CallOption) (*SetDocumentVisibilityResponse, error)
+	// Publishes one document into its workspace (baseline
+	// publishDocumentToWorkspace). Thin wrapper around the public visibility
+	// transition, preserving any staged workspace permission level.
+	PublishDocumentToWorkspace(ctx context.Context, in *PublishDocumentToWorkspaceRequest, opts ...grpc.CallOption) (*PublishDocumentToWorkspaceResponse, error)
+	// Transfers a document subtree to another workspace or personal scope
+	// (baseline transferDocument), rehoming descendants, anchored files,
+	// comments, likes and history, and syncing workspace permission rows.
+	TransferDocument(ctx context.Context, in *TransferDocumentRequest, opts ...grpc.CallOption) (*TransferDocumentResponse, error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -318,6 +357,86 @@ func (c *knowledgeServiceClient) SnapshotPageVersion(ctx context.Context, in *Sn
 	return out, nil
 }
 
+func (c *knowledgeServiceClient) ParseDocument(ctx context.Context, in *ParseDocumentRequest, opts ...grpc.CallOption) (*ParseDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ParseDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_ParseDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) ParseFileContent(ctx context.Context, in *ParseFileContentRequest, opts ...grpc.CallOption) (*ParseFileContentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ParseFileContentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_ParseFileContent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) AcquireDocumentLock(ctx context.Context, in *AcquireDocumentLockRequest, opts ...grpc.CallOption) (*AcquireDocumentLockResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AcquireDocumentLockResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_AcquireDocumentLock_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) GetDocumentLock(ctx context.Context, in *GetDocumentLockRequest, opts ...grpc.CallOption) (*GetDocumentLockResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDocumentLockResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_GetDocumentLock_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) ReleaseDocumentLock(ctx context.Context, in *ReleaseDocumentLockRequest, opts ...grpc.CallOption) (*ReleaseDocumentLockResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseDocumentLockResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_ReleaseDocumentLock_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) SetDocumentVisibility(ctx context.Context, in *SetDocumentVisibilityRequest, opts ...grpc.CallOption) (*SetDocumentVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDocumentVisibilityResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_SetDocumentVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) PublishDocumentToWorkspace(ctx context.Context, in *PublishDocumentToWorkspaceRequest, opts ...grpc.CallOption) (*PublishDocumentToWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishDocumentToWorkspaceResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_PublishDocumentToWorkspace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *knowledgeServiceClient) TransferDocument(ctx context.Context, in *TransferDocumentRequest, opts ...grpc.CallOption) (*TransferDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferDocumentResponse)
+	err := c.cc.Invoke(ctx, KnowledgeService_TransferDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *knowledgeServiceClient) CreateDocument(ctx context.Context, in *CreateDocumentRequest, opts ...grpc.CallOption) (*CreateDocumentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateDocumentResponse)
@@ -447,6 +566,37 @@ type KnowledgeServiceServer interface {
 	// document. Without a live collaboration room this returns recorded=false,
 	// matching the baseline fallback; native rooms are not wired yet.
 	SnapshotPageVersion(context.Context, *SnapshotPageVersionRequest) (*SnapshotPageVersionResponse, error)
+	// Parses a file into a fresh page-editor document (baseline parseDocument
+	// via DocumentService.parseDocument). The request id is the file id. Each
+	// call creates a new custom/document row backed by the file.
+	ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error)
+	// Parses a file into its idempotent parse-cache document (baseline
+	// parseFileContent -> DocumentService.parseFile). A visible document already
+	// backed by the file is returned without parsing again. The request id is
+	// the file id.
+	ParseFileContent(context.Context, *ParseFileContentRequest) (*ParseFileContentResponse, error)
+	// Acquires or refreshes the collaborative edit lease for a workspace
+	// document (baseline acquireDocumentLock). Personal and private documents
+	// always report unlocked.
+	AcquireDocumentLock(context.Context, *AcquireDocumentLockRequest) (*AcquireDocumentLockResponse, error)
+	// Reads the active collaborative edit lease without acquiring it (baseline
+	// getDocumentLock).
+	GetDocumentLock(context.Context, *GetDocumentLockRequest) (*GetDocumentLockResponse, error)
+	// Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+	// in personal scope and when the caller no longer holds the lease.
+	ReleaseDocumentLock(context.Context, *ReleaseDocumentLockRequest) (*ReleaseDocumentLockResponse, error)
+	// Toggles one workspace document's visibility (baseline
+	// setDocumentVisibility). Creator-only; returns the resulting permission
+	// state and document ids.
+	SetDocumentVisibility(context.Context, *SetDocumentVisibilityRequest) (*SetDocumentVisibilityResponse, error)
+	// Publishes one document into its workspace (baseline
+	// publishDocumentToWorkspace). Thin wrapper around the public visibility
+	// transition, preserving any staged workspace permission level.
+	PublishDocumentToWorkspace(context.Context, *PublishDocumentToWorkspaceRequest) (*PublishDocumentToWorkspaceResponse, error)
+	// Transfers a document subtree to another workspace or personal scope
+	// (baseline transferDocument), rehoming descendants, anchored files,
+	// comments, likes and history, and syncing workspace permission rows.
+	TransferDocument(context.Context, *TransferDocumentRequest) (*TransferDocumentResponse, error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -531,6 +681,30 @@ func (UnimplementedKnowledgeServiceServer) SaveDocumentHistory(context.Context, 
 }
 func (UnimplementedKnowledgeServiceServer) SnapshotPageVersion(context.Context, *SnapshotPageVersionRequest) (*SnapshotPageVersionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SnapshotPageVersion not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) ParseDocument(context.Context, *ParseDocumentRequest) (*ParseDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ParseDocument not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) ParseFileContent(context.Context, *ParseFileContentRequest) (*ParseFileContentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ParseFileContent not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) AcquireDocumentLock(context.Context, *AcquireDocumentLockRequest) (*AcquireDocumentLockResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AcquireDocumentLock not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) GetDocumentLock(context.Context, *GetDocumentLockRequest) (*GetDocumentLockResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDocumentLock not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) ReleaseDocumentLock(context.Context, *ReleaseDocumentLockRequest) (*ReleaseDocumentLockResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseDocumentLock not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) SetDocumentVisibility(context.Context, *SetDocumentVisibilityRequest) (*SetDocumentVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDocumentVisibility not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) PublishDocumentToWorkspace(context.Context, *PublishDocumentToWorkspaceRequest) (*PublishDocumentToWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishDocumentToWorkspace not implemented")
+}
+func (UnimplementedKnowledgeServiceServer) TransferDocument(context.Context, *TransferDocumentRequest) (*TransferDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferDocument not implemented")
 }
 func (UnimplementedKnowledgeServiceServer) CreateDocument(context.Context, *CreateDocumentRequest) (*CreateDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateDocument not implemented")
@@ -856,6 +1030,150 @@ func _KnowledgeService_SnapshotPageVersion_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _KnowledgeService_ParseDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ParseDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).ParseDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_ParseDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).ParseDocument(ctx, req.(*ParseDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_ParseFileContent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ParseFileContentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).ParseFileContent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_ParseFileContent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).ParseFileContent(ctx, req.(*ParseFileContentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_AcquireDocumentLock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AcquireDocumentLockRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).AcquireDocumentLock(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_AcquireDocumentLock_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).AcquireDocumentLock(ctx, req.(*AcquireDocumentLockRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_GetDocumentLock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDocumentLockRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).GetDocumentLock(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_GetDocumentLock_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).GetDocumentLock(ctx, req.(*GetDocumentLockRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_ReleaseDocumentLock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseDocumentLockRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).ReleaseDocumentLock(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_ReleaseDocumentLock_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).ReleaseDocumentLock(ctx, req.(*ReleaseDocumentLockRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_SetDocumentVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDocumentVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).SetDocumentVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_SetDocumentVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).SetDocumentVisibility(ctx, req.(*SetDocumentVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_PublishDocumentToWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishDocumentToWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).PublishDocumentToWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_PublishDocumentToWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).PublishDocumentToWorkspace(ctx, req.(*PublishDocumentToWorkspaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _KnowledgeService_TransferDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KnowledgeServiceServer).TransferDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KnowledgeService_TransferDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KnowledgeServiceServer).TransferDocument(ctx, req.(*TransferDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _KnowledgeService_CreateDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateDocumentRequest)
 	if err := dec(in); err != nil {
@@ -1016,6 +1334,38 @@ var KnowledgeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SnapshotPageVersion",
 			Handler:    _KnowledgeService_SnapshotPageVersion_Handler,
+		},
+		{
+			MethodName: "ParseDocument",
+			Handler:    _KnowledgeService_ParseDocument_Handler,
+		},
+		{
+			MethodName: "ParseFileContent",
+			Handler:    _KnowledgeService_ParseFileContent_Handler,
+		},
+		{
+			MethodName: "AcquireDocumentLock",
+			Handler:    _KnowledgeService_AcquireDocumentLock_Handler,
+		},
+		{
+			MethodName: "GetDocumentLock",
+			Handler:    _KnowledgeService_GetDocumentLock_Handler,
+		},
+		{
+			MethodName: "ReleaseDocumentLock",
+			Handler:    _KnowledgeService_ReleaseDocumentLock_Handler,
+		},
+		{
+			MethodName: "SetDocumentVisibility",
+			Handler:    _KnowledgeService_SetDocumentVisibility_Handler,
+		},
+		{
+			MethodName: "PublishDocumentToWorkspace",
+			Handler:    _KnowledgeService_PublishDocumentToWorkspace_Handler,
+		},
+		{
+			MethodName: "TransferDocument",
+			Handler:    _KnowledgeService_TransferDocument_Handler,
 		},
 		{
 			MethodName: "CreateDocument",

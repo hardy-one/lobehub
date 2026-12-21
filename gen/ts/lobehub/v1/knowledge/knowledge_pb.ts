@@ -176,6 +176,35 @@ proto3.util.setEnumType(DocumentQuerySortBy, "lobehub.v1.knowledge.DocumentQuery
 ]);
 
 /**
+ * DocumentAccessLevel mirrors the baseline document resource access levels
+ * accepted by setDocumentVisibility / transferDocument (`view` | `edit`).
+ *
+ * @generated from enum lobehub.v1.knowledge.DocumentAccessLevel
+ */
+export enum DocumentAccessLevel {
+  /**
+   * @generated from enum value: DOCUMENT_ACCESS_LEVEL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DOCUMENT_ACCESS_LEVEL_VIEW = 1;
+   */
+  VIEW = 1,
+
+  /**
+   * @generated from enum value: DOCUMENT_ACCESS_LEVEL_EDIT = 2;
+   */
+  EDIT = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(DocumentAccessLevel)
+proto3.util.setEnumType(DocumentAccessLevel, "lobehub.v1.knowledge.DocumentAccessLevel", [
+  { no: 0, name: "DOCUMENT_ACCESS_LEVEL_UNSPECIFIED" },
+  { no: 1, name: "DOCUMENT_ACCESS_LEVEL_VIEW" },
+  { no: 2, name: "DOCUMENT_ACCESS_LEVEL_EDIT" },
+]);
+
+/**
  * @generated from message lobehub.v1.knowledge.CreateKnowledgeBaseRequest
  */
 export class CreateKnowledgeBaseRequest extends Message<CreateKnowledgeBaseRequest> {
@@ -2975,6 +3004,844 @@ export class SnapshotPageVersionResponse extends Message<SnapshotPageVersionResp
 
   static equals(a: SnapshotPageVersionResponse | PlainMessage<SnapshotPageVersionResponse> | undefined, b: SnapshotPageVersionResponse | PlainMessage<SnapshotPageVersionResponse> | undefined): boolean {
     return proto3.util.equals(SnapshotPageVersionResponse, a, b);
+  }
+}
+
+/**
+ * ParseDocumentRequest mirrors the baseline parseDocument input.
+ *
+ * @generated from message lobehub.v1.knowledge.ParseDocumentRequest
+ */
+export class ParseDocumentRequest extends Message<ParseDocumentRequest> {
+  /**
+   * File id whose bytes are parsed; never a document id.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ParseDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ParseDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ParseDocumentRequest {
+    return new ParseDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ParseDocumentRequest {
+    return new ParseDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ParseDocumentRequest {
+    return new ParseDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ParseDocumentRequest | PlainMessage<ParseDocumentRequest> | undefined, b: ParseDocumentRequest | PlainMessage<ParseDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(ParseDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.ParseDocumentResponse
+ */
+export class ParseDocumentResponse extends Message<ParseDocumentResponse> {
+  /**
+   * The newly created custom/document row backed by the file.
+   *
+   * @generated from field: lobehub.v1.knowledge.Document document = 1;
+   */
+  document?: Document;
+
+  constructor(data?: PartialMessage<ParseDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ParseDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document", kind: "message", T: Document },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ParseDocumentResponse {
+    return new ParseDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ParseDocumentResponse {
+    return new ParseDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ParseDocumentResponse {
+    return new ParseDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ParseDocumentResponse | PlainMessage<ParseDocumentResponse> | undefined, b: ParseDocumentResponse | PlainMessage<ParseDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(ParseDocumentResponse, a, b);
+  }
+}
+
+/**
+ * ParseFileContentRequest mirrors the baseline parseFileContent input.
+ *
+ * @generated from message lobehub.v1.knowledge.ParseFileContentRequest
+ */
+export class ParseFileContentRequest extends Message<ParseFileContentRequest> {
+  /**
+   * File id whose parse-cache document is returned or created.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Accepted for baseline input parity. parseFile is always idempotent, so
+   * both values return an existing document without re-parsing.
+   *
+   * @generated from field: optional bool skip_exist = 2;
+   */
+  skipExist?: boolean;
+
+  constructor(data?: PartialMessage<ParseFileContentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ParseFileContentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "skip_exist", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ParseFileContentRequest {
+    return new ParseFileContentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ParseFileContentRequest {
+    return new ParseFileContentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ParseFileContentRequest {
+    return new ParseFileContentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ParseFileContentRequest | PlainMessage<ParseFileContentRequest> | undefined, b: ParseFileContentRequest | PlainMessage<ParseFileContentRequest> | undefined): boolean {
+    return proto3.util.equals(ParseFileContentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.ParseFileContentResponse
+ */
+export class ParseFileContentResponse extends Message<ParseFileContentResponse> {
+  /**
+   * @generated from field: lobehub.v1.knowledge.Document document = 1;
+   */
+  document?: Document;
+
+  constructor(data?: PartialMessage<ParseFileContentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ParseFileContentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document", kind: "message", T: Document },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ParseFileContentResponse {
+    return new ParseFileContentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ParseFileContentResponse {
+    return new ParseFileContentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ParseFileContentResponse {
+    return new ParseFileContentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ParseFileContentResponse | PlainMessage<ParseFileContentResponse> | undefined, b: ParseFileContentResponse | PlainMessage<ParseFileContentResponse> | undefined): boolean {
+    return proto3.util.equals(ParseFileContentResponse, a, b);
+  }
+}
+
+/**
+ * DocumentLock mirrors DocumentLockResult in the baseline document service.
+ *
+ * @generated from message lobehub.v1.knowledge.DocumentLock
+ */
+export class DocumentLock extends Message<DocumentLock> {
+  /**
+   * Lease expiry of the active lock, if any.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 1;
+   */
+  expiresAt?: Timestamp;
+
+  /**
+   * User id currently holding the lock, or unset when unlocked.
+   *
+   * @generated from field: optional string holder_id = 2;
+   */
+  holderId?: string;
+
+  /**
+   * True when another user (or a stale owner session) holds the lock.
+   *
+   * @generated from field: bool locked_by_other = 3;
+   */
+  lockedByOther = false;
+
+  /**
+   * Edit-session owner id currently holding the lock, or unset when
+   * unlocked / legacy.
+   *
+   * @generated from field: optional string owner_id = 4;
+   */
+  ownerId?: string;
+
+  constructor(data?: PartialMessage<DocumentLock>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.DocumentLock";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "expires_at", kind: "message", T: Timestamp },
+    { no: 2, name: "holder_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "locked_by_other", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "owner_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DocumentLock {
+    return new DocumentLock().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DocumentLock {
+    return new DocumentLock().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DocumentLock {
+    return new DocumentLock().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DocumentLock | PlainMessage<DocumentLock> | undefined, b: DocumentLock | PlainMessage<DocumentLock> | undefined): boolean {
+    return proto3.util.equals(DocumentLock, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.AcquireDocumentLockRequest
+ */
+export class AcquireDocumentLockRequest extends Message<AcquireDocumentLockRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Edit-session owner id. Defaults to the caller's user id when unset.
+   *
+   * @generated from field: optional string owner_id = 2;
+   */
+  ownerId?: string;
+
+  constructor(data?: PartialMessage<AcquireDocumentLockRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.AcquireDocumentLockRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "owner_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AcquireDocumentLockRequest {
+    return new AcquireDocumentLockRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AcquireDocumentLockRequest {
+    return new AcquireDocumentLockRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AcquireDocumentLockRequest {
+    return new AcquireDocumentLockRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AcquireDocumentLockRequest | PlainMessage<AcquireDocumentLockRequest> | undefined, b: AcquireDocumentLockRequest | PlainMessage<AcquireDocumentLockRequest> | undefined): boolean {
+    return proto3.util.equals(AcquireDocumentLockRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.GetDocumentLockRequest
+ */
+export class GetDocumentLockRequest extends Message<GetDocumentLockRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Edit-session owner id used to decide locked_by_other; unset treats any
+   * owner-scoped holder as another holder.
+   *
+   * @generated from field: optional string owner_id = 2;
+   */
+  ownerId?: string;
+
+  constructor(data?: PartialMessage<GetDocumentLockRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.GetDocumentLockRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "owner_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDocumentLockRequest {
+    return new GetDocumentLockRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDocumentLockRequest {
+    return new GetDocumentLockRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDocumentLockRequest {
+    return new GetDocumentLockRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDocumentLockRequest | PlainMessage<GetDocumentLockRequest> | undefined, b: GetDocumentLockRequest | PlainMessage<GetDocumentLockRequest> | undefined): boolean {
+    return proto3.util.equals(GetDocumentLockRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.ReleaseDocumentLockRequest
+ */
+export class ReleaseDocumentLockRequest extends Message<ReleaseDocumentLockRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Edit-session owner id. Defaults to the caller's user id when unset.
+   *
+   * @generated from field: optional string owner_id = 2;
+   */
+  ownerId?: string;
+
+  constructor(data?: PartialMessage<ReleaseDocumentLockRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ReleaseDocumentLockRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "owner_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseDocumentLockRequest {
+    return new ReleaseDocumentLockRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseDocumentLockRequest {
+    return new ReleaseDocumentLockRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseDocumentLockRequest {
+    return new ReleaseDocumentLockRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseDocumentLockRequest | PlainMessage<ReleaseDocumentLockRequest> | undefined, b: ReleaseDocumentLockRequest | PlainMessage<ReleaseDocumentLockRequest> | undefined): boolean {
+    return proto3.util.equals(ReleaseDocumentLockRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.AcquireDocumentLockResponse
+ */
+export class AcquireDocumentLockResponse extends Message<AcquireDocumentLockResponse> {
+  /**
+   * @generated from field: lobehub.v1.knowledge.DocumentLock lock = 1;
+   */
+  lock?: DocumentLock;
+
+  constructor(data?: PartialMessage<AcquireDocumentLockResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.AcquireDocumentLockResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "lock", kind: "message", T: DocumentLock },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AcquireDocumentLockResponse {
+    return new AcquireDocumentLockResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AcquireDocumentLockResponse {
+    return new AcquireDocumentLockResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AcquireDocumentLockResponse {
+    return new AcquireDocumentLockResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AcquireDocumentLockResponse | PlainMessage<AcquireDocumentLockResponse> | undefined, b: AcquireDocumentLockResponse | PlainMessage<AcquireDocumentLockResponse> | undefined): boolean {
+    return proto3.util.equals(AcquireDocumentLockResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.GetDocumentLockResponse
+ */
+export class GetDocumentLockResponse extends Message<GetDocumentLockResponse> {
+  /**
+   * @generated from field: lobehub.v1.knowledge.DocumentLock lock = 1;
+   */
+  lock?: DocumentLock;
+
+  constructor(data?: PartialMessage<GetDocumentLockResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.GetDocumentLockResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "lock", kind: "message", T: DocumentLock },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDocumentLockResponse {
+    return new GetDocumentLockResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDocumentLockResponse {
+    return new GetDocumentLockResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDocumentLockResponse {
+    return new GetDocumentLockResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDocumentLockResponse | PlainMessage<GetDocumentLockResponse> | undefined, b: GetDocumentLockResponse | PlainMessage<GetDocumentLockResponse> | undefined): boolean {
+    return proto3.util.equals(GetDocumentLockResponse, a, b);
+  }
+}
+
+/**
+ * Empty marker; release is a no-op when the caller no longer holds the lease.
+ *
+ * @generated from message lobehub.v1.knowledge.ReleaseDocumentLockResponse
+ */
+export class ReleaseDocumentLockResponse extends Message<ReleaseDocumentLockResponse> {
+  constructor(data?: PartialMessage<ReleaseDocumentLockResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.ReleaseDocumentLockResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseDocumentLockResponse {
+    return new ReleaseDocumentLockResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseDocumentLockResponse {
+    return new ReleaseDocumentLockResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseDocumentLockResponse {
+    return new ReleaseDocumentLockResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseDocumentLockResponse | PlainMessage<ReleaseDocumentLockResponse> | undefined, b: ReleaseDocumentLockResponse | PlainMessage<ReleaseDocumentLockResponse> | undefined): boolean {
+    return proto3.util.equals(ReleaseDocumentLockResponse, a, b);
+  }
+}
+
+/**
+ * DocumentPermissionState mirrors buildResourcePermissionState in the
+ * baseline resourcePermission service combined with documentIds.
+ *
+ * @generated from message lobehub.v1.knowledge.DocumentPermissionState
+ */
+export class DocumentPermissionState extends Message<DocumentPermissionState> {
+  /**
+   * Effective general access level (`edit` or `view`).
+   *
+   * @generated from field: string access_level = 1;
+   */
+  accessLevel = "";
+
+  /**
+   * @generated from field: bool can_manage = 2;
+   */
+  canManage = false;
+
+  /**
+   * @generated from field: string creator_id = 3;
+   */
+  creatorId = "";
+
+  /**
+   * Compatibility field (`editor` when access_level is edit, else `viewer`).
+   *
+   * @generated from field: string general_access = 4;
+   */
+  generalAccess = "";
+
+  /**
+   * @generated from field: lobehub.v1.knowledge.DocumentVisibility visibility = 5;
+   */
+  visibility = DocumentVisibility.UNSPECIFIED;
+
+  /**
+   * @generated from field: repeated string document_ids = 6;
+   */
+  documentIds: string[] = [];
+
+  constructor(data?: PartialMessage<DocumentPermissionState>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.DocumentPermissionState";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "access_level", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "can_manage", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "creator_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "general_access", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "visibility", kind: "enum", T: proto3.getEnumType(DocumentVisibility) },
+    { no: 6, name: "document_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DocumentPermissionState {
+    return new DocumentPermissionState().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DocumentPermissionState {
+    return new DocumentPermissionState().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DocumentPermissionState {
+    return new DocumentPermissionState().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DocumentPermissionState | PlainMessage<DocumentPermissionState> | undefined, b: DocumentPermissionState | PlainMessage<DocumentPermissionState> | undefined): boolean {
+    return proto3.util.equals(DocumentPermissionState, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.SetDocumentVisibilityRequest
+ */
+export class SetDocumentVisibilityRequest extends Message<SetDocumentVisibilityRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Optional workspace-wide access level to persist.
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentAccessLevel access_level = 2;
+   */
+  accessLevel?: DocumentAccessLevel;
+
+  /**
+   * Required target visibility; UNSPECIFIED is rejected.
+   *
+   * @generated from field: lobehub.v1.knowledge.DocumentVisibility visibility = 3;
+   */
+  visibility = DocumentVisibility.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<SetDocumentVisibilityRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SetDocumentVisibilityRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "access_level", kind: "enum", T: proto3.getEnumType(DocumentAccessLevel), opt: true },
+    { no: 3, name: "visibility", kind: "enum", T: proto3.getEnumType(DocumentVisibility) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetDocumentVisibilityRequest {
+    return new SetDocumentVisibilityRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetDocumentVisibilityRequest {
+    return new SetDocumentVisibilityRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetDocumentVisibilityRequest {
+    return new SetDocumentVisibilityRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetDocumentVisibilityRequest | PlainMessage<SetDocumentVisibilityRequest> | undefined, b: SetDocumentVisibilityRequest | PlainMessage<SetDocumentVisibilityRequest> | undefined): boolean {
+    return proto3.util.equals(SetDocumentVisibilityRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.SetDocumentVisibilityResponse
+ */
+export class SetDocumentVisibilityResponse extends Message<SetDocumentVisibilityResponse> {
+  /**
+   * @generated from field: lobehub.v1.knowledge.DocumentPermissionState state = 1;
+   */
+  state?: DocumentPermissionState;
+
+  constructor(data?: PartialMessage<SetDocumentVisibilityResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.SetDocumentVisibilityResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "state", kind: "message", T: DocumentPermissionState },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetDocumentVisibilityResponse {
+    return new SetDocumentVisibilityResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetDocumentVisibilityResponse {
+    return new SetDocumentVisibilityResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetDocumentVisibilityResponse {
+    return new SetDocumentVisibilityResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetDocumentVisibilityResponse | PlainMessage<SetDocumentVisibilityResponse> | undefined, b: SetDocumentVisibilityResponse | PlainMessage<SetDocumentVisibilityResponse> | undefined): boolean {
+    return proto3.util.equals(SetDocumentVisibilityResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.PublishDocumentToWorkspaceRequest
+ */
+export class PublishDocumentToWorkspaceRequest extends Message<PublishDocumentToWorkspaceRequest> {
+  /**
+   * Document id. Never carries user/workspace identity.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Optional workspace-wide access level to persist.
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentAccessLevel access_level = 2;
+   */
+  accessLevel?: DocumentAccessLevel;
+
+  constructor(data?: PartialMessage<PublishDocumentToWorkspaceRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.PublishDocumentToWorkspaceRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "access_level", kind: "enum", T: proto3.getEnumType(DocumentAccessLevel), opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PublishDocumentToWorkspaceRequest {
+    return new PublishDocumentToWorkspaceRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PublishDocumentToWorkspaceRequest {
+    return new PublishDocumentToWorkspaceRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PublishDocumentToWorkspaceRequest {
+    return new PublishDocumentToWorkspaceRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PublishDocumentToWorkspaceRequest | PlainMessage<PublishDocumentToWorkspaceRequest> | undefined, b: PublishDocumentToWorkspaceRequest | PlainMessage<PublishDocumentToWorkspaceRequest> | undefined): boolean {
+    return proto3.util.equals(PublishDocumentToWorkspaceRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.PublishDocumentToWorkspaceResponse
+ */
+export class PublishDocumentToWorkspaceResponse extends Message<PublishDocumentToWorkspaceResponse> {
+  /**
+   * @generated from field: repeated string document_ids = 1;
+   */
+  documentIds: string[] = [];
+
+  constructor(data?: PartialMessage<PublishDocumentToWorkspaceResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.PublishDocumentToWorkspaceResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PublishDocumentToWorkspaceResponse {
+    return new PublishDocumentToWorkspaceResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PublishDocumentToWorkspaceResponse {
+    return new PublishDocumentToWorkspaceResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PublishDocumentToWorkspaceResponse {
+    return new PublishDocumentToWorkspaceResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PublishDocumentToWorkspaceResponse | PlainMessage<PublishDocumentToWorkspaceResponse> | undefined, b: PublishDocumentToWorkspaceResponse | PlainMessage<PublishDocumentToWorkspaceResponse> | undefined): boolean {
+    return proto3.util.equals(PublishDocumentToWorkspaceResponse, a, b);
+  }
+}
+
+/**
+ * TransferDocumentRequest mirrors the baseline transferDocument input.
+ *
+ * @generated from message lobehub.v1.knowledge.TransferDocumentRequest
+ */
+export class TransferDocumentRequest extends Message<TransferDocumentRequest> {
+  /**
+   * Root document id of the subtree to transfer.
+   *
+   * @generated from field: string document_id = 1;
+   */
+  documentId = "";
+
+  /**
+   * Access level seeded in the target workspace when target_visibility is
+   * public; defaults to `edit`.
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentAccessLevel target_access_level = 2;
+   */
+  targetAccessLevel?: DocumentAccessLevel;
+
+  /**
+   * Visibility override applied in the target workspace.
+   *
+   * @generated from field: optional lobehub.v1.knowledge.DocumentVisibility target_visibility = 3;
+   */
+  targetVisibility?: DocumentVisibility;
+
+  /**
+   * Target workspace id. Unset or empty transfers into the caller's personal
+   * scope, matching the baseline nullable targetWorkspaceId.
+   *
+   * @generated from field: optional string target_workspace_id = 4;
+   */
+  targetWorkspaceId?: string;
+
+  constructor(data?: PartialMessage<TransferDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.TransferDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "target_access_level", kind: "enum", T: proto3.getEnumType(DocumentAccessLevel), opt: true },
+    { no: 3, name: "target_visibility", kind: "enum", T: proto3.getEnumType(DocumentVisibility), opt: true },
+    { no: 4, name: "target_workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferDocumentRequest {
+    return new TransferDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TransferDocumentRequest {
+    return new TransferDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TransferDocumentRequest {
+    return new TransferDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TransferDocumentRequest | PlainMessage<TransferDocumentRequest> | undefined, b: TransferDocumentRequest | PlainMessage<TransferDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(TransferDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.knowledge.TransferDocumentResponse
+ */
+export class TransferDocumentResponse extends Message<TransferDocumentResponse> {
+  /**
+   * Every rehomed document id in the transferred subtree, root included.
+   *
+   * @generated from field: repeated string document_ids = 1;
+   */
+  documentIds: string[] = [];
+
+  constructor(data?: PartialMessage<TransferDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.knowledge.TransferDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TransferDocumentResponse {
+    return new TransferDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TransferDocumentResponse {
+    return new TransferDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TransferDocumentResponse {
+    return new TransferDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TransferDocumentResponse | PlainMessage<TransferDocumentResponse> | undefined, b: TransferDocumentResponse | PlainMessage<TransferDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(TransferDocumentResponse, a, b);
   }
 }
 

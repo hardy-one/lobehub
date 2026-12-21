@@ -2681,6 +2681,168 @@ pub struct SnapshotPageVersionResponse {
     #[prost(bool, tag="1")]
     pub recorded: bool,
 }
+/// ParseDocumentRequest mirrors the baseline parseDocument input.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ParseDocumentRequest {
+    /// File id whose bytes are parsed; never a document id.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ParseDocumentResponse {
+    /// The newly created custom/document row backed by the file.
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<Document>,
+}
+/// ParseFileContentRequest mirrors the baseline parseFileContent input.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ParseFileContentRequest {
+    /// File id whose parse-cache document is returned or created.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Accepted for baseline input parity. parseFile is always idempotent, so
+    /// both values return an existing document without re-parsing.
+    #[prost(bool, optional, tag="2")]
+    pub skip_exist: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ParseFileContentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<Document>,
+}
+/// DocumentLock mirrors DocumentLockResult in the baseline document service.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DocumentLock {
+    /// Lease expiry of the active lock, if any.
+    #[prost(message, optional, tag="1")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// User id currently holding the lock, or unset when unlocked.
+    #[prost(string, optional, tag="2")]
+    pub holder_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// True when another user (or a stale owner session) holds the lock.
+    #[prost(bool, tag="3")]
+    pub locked_by_other: bool,
+    /// Edit-session owner id currently holding the lock, or unset when
+    /// unlocked / legacy.
+    #[prost(string, optional, tag="4")]
+    pub owner_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcquireDocumentLockRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Edit-session owner id. Defaults to the caller's user id when unset.
+    #[prost(string, optional, tag="2")]
+    pub owner_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetDocumentLockRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Edit-session owner id used to decide locked_by_other; unset treats any
+    /// owner-scoped holder as another holder.
+    #[prost(string, optional, tag="2")]
+    pub owner_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleaseDocumentLockRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Edit-session owner id. Defaults to the caller's user id when unset.
+    #[prost(string, optional, tag="2")]
+    pub owner_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AcquireDocumentLockResponse {
+    #[prost(message, optional, tag="1")]
+    pub lock: ::core::option::Option<DocumentLock>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetDocumentLockResponse {
+    #[prost(message, optional, tag="1")]
+    pub lock: ::core::option::Option<DocumentLock>,
+}
+/// Empty marker; release is a no-op when the caller no longer holds the lease.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleaseDocumentLockResponse {
+}
+/// DocumentPermissionState mirrors buildResourcePermissionState in the
+/// baseline resourcePermission service combined with documentIds.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DocumentPermissionState {
+    /// Effective general access level (`edit` or `view`).
+    #[prost(string, tag="1")]
+    pub access_level: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub can_manage: bool,
+    #[prost(string, tag="3")]
+    pub creator_id: ::prost::alloc::string::String,
+    /// Compatibility field (`editor` when access_level is edit, else `viewer`).
+    #[prost(string, tag="4")]
+    pub general_access: ::prost::alloc::string::String,
+    #[prost(enumeration="DocumentVisibility", tag="5")]
+    pub visibility: i32,
+    #[prost(string, repeated, tag="6")]
+    pub document_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetDocumentVisibilityRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Optional workspace-wide access level to persist.
+    #[prost(enumeration="DocumentAccessLevel", optional, tag="2")]
+    pub access_level: ::core::option::Option<i32>,
+    /// Required target visibility; UNSPECIFIED is rejected.
+    #[prost(enumeration="DocumentVisibility", tag="3")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetDocumentVisibilityResponse {
+    #[prost(message, optional, tag="1")]
+    pub state: ::core::option::Option<DocumentPermissionState>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishDocumentToWorkspaceRequest {
+    /// Document id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Optional workspace-wide access level to persist.
+    #[prost(enumeration="DocumentAccessLevel", optional, tag="2")]
+    pub access_level: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishDocumentToWorkspaceResponse {
+    #[prost(string, repeated, tag="1")]
+    pub document_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// TransferDocumentRequest mirrors the baseline transferDocument input.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferDocumentRequest {
+    /// Root document id of the subtree to transfer.
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    /// Access level seeded in the target workspace when target_visibility is
+    /// public; defaults to `edit`.
+    #[prost(enumeration="DocumentAccessLevel", optional, tag="2")]
+    pub target_access_level: ::core::option::Option<i32>,
+    /// Visibility override applied in the target workspace.
+    #[prost(enumeration="DocumentVisibility", optional, tag="3")]
+    pub target_visibility: ::core::option::Option<i32>,
+    /// Target workspace id. Unset or empty transfers into the caller's personal
+    /// scope, matching the baseline nullable targetWorkspaceId.
+    #[prost(string, optional, tag="4")]
+    pub target_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferDocumentResponse {
+    /// Every rehomed document id in the transferred subtree, root included.
+    #[prost(string, repeated, tag="1")]
+    pub document_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// KnowledgeBaseVisibility mirrors KNOWLEDGE_BASE_VISIBILITY in the baseline
 /// database schema (`private` | `public`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -2844,6 +3006,37 @@ impl DocumentQuerySortBy {
             "DOCUMENT_QUERY_SORT_BY_UPDATED_AT" => Some(Self::UpdatedAt),
             "DOCUMENT_QUERY_SORT_BY_CREATED_AT" => Some(Self::CreatedAt),
             "DOCUMENT_QUERY_SORT_BY_TITLE" => Some(Self::Title),
+            _ => None,
+        }
+    }
+}
+/// DocumentAccessLevel mirrors the baseline document resource access levels
+/// accepted by setDocumentVisibility / transferDocument (`view` | `edit`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum DocumentAccessLevel {
+    Unspecified = 0,
+    View = 1,
+    Edit = 2,
+}
+impl DocumentAccessLevel {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DOCUMENT_ACCESS_LEVEL_UNSPECIFIED",
+            Self::View => "DOCUMENT_ACCESS_LEVEL_VIEW",
+            Self::Edit => "DOCUMENT_ACCESS_LEVEL_EDIT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DOCUMENT_ACCESS_LEVEL_UNSPECIFIED" => Some(Self::Unspecified),
+            "DOCUMENT_ACCESS_LEVEL_VIEW" => Some(Self::View),
+            "DOCUMENT_ACCESS_LEVEL_EDIT" => Some(Self::Edit),
             _ => None,
         }
     }

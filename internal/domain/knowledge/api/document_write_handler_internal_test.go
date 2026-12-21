@@ -341,6 +341,34 @@ func (f *fakeSequenceDocumentStore) FolderBreadcrumb(
 	return nil, nil
 }
 
+func (f *fakeSequenceDocumentStore) SetVisibility(
+	_ context.Context,
+	id string,
+	visibility string,
+) ([]string, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if rec := f.records[id]; rec != nil {
+		rec.Visibility = visibility
+	}
+	return []string{id}, nil
+}
+
+func (f *fakeSequenceDocumentStore) TransferTo(
+	_ context.Context,
+	documentID string,
+	_ *string,
+	_ string,
+	_ *string,
+	_ bool,
+) ([]string, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []string{documentID}, nil
+}
+
 type documentWriteTestEnv struct {
 	handler      *KnowledgeBaseHandler
 	lookup       *fakeWriteDocumentLookup

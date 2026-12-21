@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// FileService is the ConnectRPC metadata contract for the knowledge file
+// domain. It manages rows of public.files and their optional
+// knowledge_base_files link; it does not stream upload bytes or process
+// chunks. Callers supply an already stored object key/url in CreateFile.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id.
+service FileService {
+  // Creates a file metadata row in the caller's personal or workspace scope.
+  // A non-empty knowledge_base_id inserts the knowledge_base_files link in the
+  // same transaction. The returned file contains the stored row.
+  rpc CreateFile(CreateFileRequest) returns (CreateFileResponse);
+
+  // Returns one visible, live, ordinary file row. Missing, soft-deleted or
+  // out-of-scope rows return NotFound.
+  rpc GetFile(GetFileRequest) returns (GetFileResponse);
+
+  // Lists visible, live, ordinary files with the baseline query filters,
+  // deterministic ordering and pagination. Total is the pre-pagination count.
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+
+  // Patches metadata columns of one visible live ordinary file. Omitted fields
+  // stay unchanged; an explicit empty nullable string clears the column to
+  // SQL NULL. updated_at advances on every call (baseline FileModel.update).
+  rpc UpdateFile(UpdateFileRequest) returns (UpdateFileResponse);
+
+  // Deletes one visible live ordinary file. The default mode is the baseline
+  // physical delete with chunk/mirror-document/task/global-file cascades;
+  // SOFT stamps is_deleted + deleted_at instead.
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+
+  // Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
+  // physical mode accepts restrict_to_creator and remove_global_file.
+  rpc DeleteFiles(DeleteFilesRequest) returns (DeleteFilesResponse);
+
+  // Resolves the access URL for one visible file using the configured object
+  // storage adapter. Production deployments may receive the stable /f/{id}
+  // proxy URL; development/signing paths return a SigV4 presigned URL.
+  rpc GetFileAccessURL(GetFileAccessURLRequest) returns (GetFileAccessURLResponse);
+}
+
+// FileVisibility mirrors the files.visibility values in the baseline schema.
+enum FileVisibility {
+  FILE_VISIBILITY_UNSPECIFIED = 0;
+  FILE_VISIBILITY_PRIVATE = 1;
+  FILE_VISIBILITY_PUBLIC = 2;
+}
+
+// FileDeleteMode selects physical or recycle-bin deletion.
+enum FileDeleteMode {
+  // Unspecified defaults to HARD, matching FileModel.delete.
+  FILE_DELETE_MODE_UNSPECIFIED = 0;
+  FILE_DELETE_MODE_HARD = 1;
+  FILE_DELETE_MODE_SOFT = 2;
+}
+
+// File mirrors the columns of public.files exposed by FileModel.
+message File {
+  string id = 1;
+  string user_id = 2;
+  string file_type = 3;
+  string name = 4;
+  int32 size = 5;
+  // Stored object key or URL. Use GetFileAccessURL for a browser/model URL.
+  string url = 6;
+  google.protobuf.Struct metadata = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  optional string file_hash = 10;
+  optional string chunk_task_id = 11;
+  optional string embedding_task_id = 12;
+  google.protobuf.Timestamp accessed_at = 13;
+  optional string client_id = 14;
+  optional string source = 15;
+  optional string parent_id = 16;
+  optional string workspace_id = 17;
+  FileVisibility visibility = 18;
+  bool is_deleted = 19;
+  google.protobuf.Timestamp deleted_at = 20;
+}
+
+message CreateFileRequest {
+  // Optional explicit id; empty generates file_<12>.
+  optional string id = 1;
+  string file_type = 2;
+  string name = 3;
+  int32 size = 4;
+  // Already-uploaded object key or stored URL.
+  string url = 5;
+  optional string file_hash = 6;
+  optional string source = 7;
+  optional string parent_id = 8;
+  optional string client_id = 9;
+  google.protobuf.Struct metadata = 10;
+  // Unset uses the schema default public.
+  optional FileVisibility visibility = 11;
+  // When non-empty, links the file to this knowledge base in the same
+  // transaction.
+  optional string knowledge_base_id = 12;
+  optional string chunk_task_id = 13;
+  optional string embedding_task_id = 14;
+}
+
+message CreateFileResponse {
+  File file = 1;
+}
+
+message GetFileRequest {
+  string id = 1;
+}
+
+message GetFileResponse {
+  File file = 1;
+}
+
+message ListFilesRequest {
+  // Baseline FilesTabs category: audios, documents, files, images, videos,
+  // websites, pages, all or home. Unknown values add no constraint.
+  string category = 1;
+  optional string file_type = 2;
+  // Unset: no parent filter. Present empty: root rows (parent_id IS NULL).
+  // Present non-empty: direct children of that parent id.
+  optional string parent_id = 3;
+  // Case-insensitive substring match on files.name (raw ILIKE pattern).
+  string keyword = 4;
+  optional FileVisibility visibility = 5;
+  // createdAt, updatedAt, name or size.
+  string sorter = 6;
+  // asc or desc; defaults to descending when sorter/sort_type are absent.
+  string sort_type = 7;
+  // Defaults to 50; at most 100.
+  optional int32 limit = 8;
+  // Defaults to 0.
+  optional int32 offset = 9;
+}
+
+message ListFilesResponse {
+  repeated File files = 1;
+  int64 total = 2;
+}
+
+// UpdateFileValue carries an explicit patch. Nullable string fields clear to
+// SQL NULL when present with an empty value.
+message UpdateFileValue {
+  optional string file_type = 1;
+  optional string name = 2;
+  optional int32 size = 3;
+  optional string url = 4;
+  // Unset leaves metadata unchanged; an empty Struct stores {}.
+  google.protobuf.Struct metadata = 5;
+  optional string file_hash = 6;
+  optional string source = 7;
+  optional string parent_id = 8;
+  optional string client_id = 9;
+  optional string chunk_task_id = 10;
+  optional string embedding_task_id = 11;
+  optional FileVisibility visibility = 12;
+}
+
+message UpdateFileRequest {
+  string id = 1;
+  UpdateFileValue value = 2;
+}
+
+message UpdateFileResponse {
+  File file = 1;
+}
+
+message ReleasedFileObject {
+  string file_id = 1;
+  string url = 2;
+}
+
+message DeleteFileRequest {
+  string id = 1;
+  // Unspecified defaults to HARD.
+  FileDeleteMode mode = 2;
+  // Physical mode only; unset defaults to true.
+  optional bool remove_global_file = 3;
+}
+
+message DeleteFileResponse {
+  int64 deleted = 1;
+  int64 global_files_deleted = 2;
+  // Rows whose backing object no longer has a database reference. Stored
+  // object deletion is outside this RPC.
+  repeated ReleasedFileObject released_objects = 3;
+}
+
+message DeleteFilesRequest {
+  repeated string ids = 1;
+  // Unspecified defaults to HARD.
+  FileDeleteMode mode = 2;
+  // Physical mode only; limits deletion to rows created by the caller.
+  bool restrict_to_creator = 3;
+  // Physical mode only; unset defaults to true.
+  optional bool remove_global_file = 4;
+}
+
+message DeleteFilesResponse {
+  int64 deleted = 1;
+  int64 global_files_deleted = 2;
+  // Rows whose backing object no longer has a database reference. Stored
+  // object deletion is outside this RPC.
+  repeated ReleasedFileObject released_objects = 3;
+}
+
+message GetFileAccessURLRequest {
+  string id = 1;
+}
+
+message GetFileAccessURLResponse {
+  string url = 1;
+}

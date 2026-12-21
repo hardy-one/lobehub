@@ -35,9 +35,10 @@
   本层。
 - **L3-30（store J）**：`FileWriteStore` 写侧存储，覆盖基线 `FileModel` 的文件元数据
   `create` / `update` / `delete` / `deleteMany` / `query` 核心语义（scope / visibility / 软删除 /
-  ordinary `agentShare` provenance / 约束错误映射 / 列表分页）；删除按任务要求写
-  `is_deleted=true` + `deleted_at`（软删）而非基线的物理删除，S3 字节流 / 上传解析 / 文件物理删除 /
-  `fileShare` 不在本层。
+  ordinary `agentShare` provenance / 约束错误映射 / 列表分页）；`DeleteFile` / `DeleteFiles` 提供
+  `is_deleted=true` + `deleted_at` 软删，LOBE-754 补充 `HardDeleteFile` / `HardDeleteFiles` 对齐基线
+  `FileModel.delete` / `deleteMany` 的物理删除、chunk / 镜像文档 / async task / `global_files` 级联与
+  `knowledge_base_files` FK 级联。S3 字节流 / 上传解析 / 实际对象删除 / `fileShare` 不在本层。
 - **LOBE-753 agentShare 访问作用域**：`DocumentStoreOptions.DocumentAccessScope` 支持 ordinary /
   agentShare（`shareId + topicId + visitorUserId`）文档 provenance，`FileStore.FindByID/FindByIDs/
   FindByFileID/FileStoreAttachmentLookup` 支持 `core.FileAccessScope` 的 agentShare 变体，
@@ -47,9 +48,10 @@
 全部基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（`next`，LOBE-608 冻结
 `5270b46b30a`），行号即该 commit。本层仍不做 move / 回收站恢复 / 转移 / 复制、
 `setVisibility` / `publishToWorkspace` / `transferTo` / `copyToWorkspace` / `deleteWithFiles` /
-`deleteAllWithFiles`、成员权限、文件上传 / 解析 / S3 签名 / 物理删除 / `fileShare`、文档解析器、RAG 语义检索 /
+`deleteAllWithFiles`、成员权限、文件上传 / 解析 / S3 签名 / 实际对象清理 / `fileShare`、文档解析器、RAG 语义检索 /
 向量 ANN、embedding provider、API/ConnectRPC，也不在 store 里实现 app 层权限 / 父节点校验；
-L3-24 只交付 chunk/embedding 的真实持久化原语，L3-30 只交付 File 元数据的写入 / 软删 / 列表原语。
+L3-24 只交付 chunk/embedding 的真实持久化原语，L3-30 + LOBE-754 交付 File 元数据的写入 / 软删 / 硬删 /
+列表原语。
 核心规则仍在 `internal/domain/knowledge/core`；
 `store` 仅在 `FileStoreAttachmentLookup` 适配 `core.AttachmentFileLookup` 与
 `DocumentHistoryStore` 复用 `core.IsValidEditorData` 时 import core（比较 diff 复用
@@ -573,6 +575,17 @@ type FileDeleteOptions struct {
     RestrictToCreator bool   // 对齐 deleteMany 的 restrictToCreator
 }
 
+type FileHardDeleteOptions struct {
+    RestrictToCreator bool   // workspace 批量硬删仅限本人创建的行
+    RemoveGlobalFile  *bool  // nil → true；false 保留 global_files
+}
+
+type FileHardDeleteResult struct {
+    Deleted            int64
+    GlobalFilesDeleted int64
+    Released           []*FileRecord // 其 global_files 已无引用的被删文件行
+}
+
 type FileQuerySortField string
 const (
     FileQuerySortCreatedAt FileQuerySortField = "createdAt"
@@ -603,6 +616,8 @@ func (s *FileWriteStore) CreateFile(ctx context.Context, input CreateFileInput) 
 func (s *FileWriteStore) UpdateFile(ctx context.Context, id string, patch FileUpdate) (*FileRecord, error)
 func (s *FileWriteStore) DeleteFile(ctx context.Context, id string) (int64, error)
 func (s *FileWriteStore) DeleteFiles(ctx context.Context, ids []string, options ...FileDeleteOptions) (int64, error)
+func (s *FileWriteStore) HardDeleteFile(ctx context.Context, id string, options ...FileHardDeleteOptions) (FileHardDeleteResult, error)
+func (s *FileWriteStore) HardDeleteFiles(ctx context.Context, ids []string, options ...FileHardDeleteOptions) (FileHardDeleteResult, error)
 func (s *FileWriteStore) QueryFiles(ctx context.Context, params QueryFilesParams) (QueryFilesResult, error)
 ```
 
@@ -627,6 +642,13 @@ func (s *FileWriteStore) QueryFiles(ctx context.Context, params QueryFilesParams
   （0/1）；`DeleteFiles` 空输入不查库直接返回 `0, nil`，重复 id 去重，支持
   `FileDeleteOptions.RestrictToCreator`（workspace 批量删除仅限本人创建的行），返回受影响行数。
   已软删 / 越权 / 缺失 / `agentShare` 行不被触碰；`IncludeTrashed` 可读回软删行以支持后续回收站恢复。
+- `HardDeleteFile` / `HardDeleteFiles` 物理删（基线默认语义）：事务内 `FOR UPDATE` 锁定 scope 内 live
+  ordinary 行；删 `embeddings` / `document_chunks` / `chunks` / `file_chunks`，删 scope 内
+  `source_type='file'` 镜像文档，删关联 `async_tasks`，删除 `files`（FK 级联
+  `knowledge_base_files` / `file_shares` / `files_to_sessions` / `messages_files` 等并置空
+  `file_uploads.file_id`），最后在 `RemoveGlobalFile` 默认 true 时删除无剩余文件且无
+  `custom_emojis` 引用的 `global_files`。结果返回 `Deleted` / `GlobalFilesDeleted` /
+  `Released`（可交调用方清理存储对象的行）；实际 S3 删除仍在调用方/后续层。
 - `QueryFiles` 对齐 `FileModel.query` 核心列表谓词：scope + `is_deleted IS NOT TRUE` +
   `libraryVisibleFile(source, metadata) OR ownChatAttachment(source, user_id, caller)`（隐藏 source
   仅本人 `chat-attachment` 可见，`agentShare` 恒排除）+ 分类 / 名称 / visibility / 排序；额外提供
@@ -1427,14 +1449,15 @@ SELECT 1 AS found FROM ancestors WHERE ancestors.id = $2 LIMIT 1   -- ancestorID
 | `CreateFile`                   | `FileModel.create`（`file.ts:101-133`）、`idGenerator('files')`（`idGenerator.ts:62-71`）、`stripAgentShareFileProvenance`（`upload.ts:141-146`） | `user_id` / `workspace_id` 取 store scope；`visibility` 缺省 `'public'`；`id` 缺省 `file_<12>`；`created_at` / `updated_at` / `accessed_at` 缺省 `Clock`；ordinary 作用域剥离调用方顶层 `agentShare`，agentShare 作用域剥离后注入 `{shareId, visitorUserId}`；`KnowledgeBaseID` 非空时同事务插入 `knowledge_base_files`（失败回滚）；`RETURNING` 完整 `FileRecord`。`insertToGlobalFiles` / `global_files` 不实现 |
 | `UpdateFile`                   | `FileModel.update`（`file.ts:718-722`）                                                                 | `id + scope + 未软删 + 配置 AccessScope provenance` 内 patch 内容列，始终用 `Clock` 刷新 `updated_at`（空 patch 也推进），`RETURNING` 完整行；未命中返回 `(nil, nil)`。metadata 写入经 scopeFileMetadata（ordinary 剥离；agentShare 强制注入本 store provenance）；不模拟 Drizzle `accessed_at` 的 `$onUpdate` 副作用 |
 | `DeleteFile` / `DeleteFiles`   | `FileModel.delete`（`file.ts:261-266`）、`deleteMany` / `FileDeletionRepository.deleteMany`（`fileDeletion/index.ts:103-130`）、`trashStamp`（`softDelete.ts:30-38`） | 按任务要求软删：`is_deleted = true`、`deleted_at = Clock`，不改 `updated_at`；空 ids 不查库；重复 id 去重；`RestrictToCreator` 对齐 `deleteMany`；`FileDeleteOptions.AccessScope` 可逐次覆盖 store 作用域；越权 / 缺失 / 已软删 / 非当前 provenance 不触碰。基线是硬删并级联 chunk / 镜像文档 / async task / `global_files`，本层不做这些级联与物理删除 |
+| `HardDeleteFile` / `HardDeleteFiles` | `FileModel.delete` / `deleteInTransaction`（`file.ts:197-277`）、`deleteMany` / `FileDeletionRepository.deleteMany` / `deleteRows`（`fileDeletion/index.ts:103-130,275-330`） | 物理删除可见 live ordinary 行；`FOR UPDATE` 防并发引用；级联 `deleteFileChunks`（embeddings/document\_chunks/chunks/file\_chunks）、scope 内 `source_type='file'` 镜像 `documents`、`async_tasks`、`files`；`knowledge_base_files` 由 FK 级联；`RemoveGlobalFile` 默认 true 时回收无剩余文件/emoji 引用的 `global_files`，返回 `Released` 行。默认不改 S3 对象 |
 | `QueryFiles`                   | `FileModel.query`（`file.ts:370-500`）、`libraryVisibleFile` / `ownChatAttachment`（`fileVisibility.ts:14-26`）、`buildFileCategoryFilter`（`fileTypeCategory.ts:57-95`） | scope + `is_deleted IS NOT TRUE` + 基线 ordinary 列表可见性（隐藏 source 除本人 `chat-attachment` 外排除，`agentShare` 恒排除，与配置 AccessScope 无关）+ `category` / `q`（原始 ILIKE）/ `visibility` / `sorter` + `sortType`（默认 `created_at DESC`）；扩展 `FileType` / `ParentID` / `Limit` / `Offset` / `Total` 与 `id ASC` tie-breaker。不实现 `knowledgeBaseId` join、`showFilesInKnowledgeBase`、`excludeKnowledgeBaseIds`、`callerAgentVisibility`、`sourceFilter`、`includeContentPreview` |
 | 列 / JSON / NULL / 约束         | `schemas/file.ts:221-295`、`db/schema.sql:2699-2720,12218-12284,20320-20390`                               | 完整 `files` 20 列；`metadata` jsonb（非对象读取为 nil map）；NULL 字符串列映射空串；唯一 `files_pkey` / `files_client_id_user_id_unique` 与所有 FK / 长度错误经 `mapWriteError` 归类为 `WriteError`，不泄露 SQL / 绑定值                                                                                                                                                                                                                                                                                            |
 
-**明确未移植的基线能力**：S3 上传 / 下载 / 预签名（`FileUploadModel` / `FileService`）、
-`insertToGlobalFiles` / `global_files` 去重与回收、`file_uploads` 会话、文件物理删除与 chunk / 镜像文档 /
-async task 级联（`FileDeletionRepository.deleteRows`）、`fileShare` / `file_shares`、`trash_items` 回收站
-登记与 restore / purge、`transferTo` / `copyToWorkspace`、`publishToWorkspace` / `setVisibility` 的
-creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不在本层。
+**明确未移植的基线能力**：S3 上传 / 下载 / 预签名（`FileUploadModel` / `FileService`；签名与
+`FileURLAccessor` 已由 LOBE-754 在 `internal/platform/storage` 与 `wiring` 交付）、`insertToGlobalFiles` /
+`global_files` 去重、`file_uploads` 会话、实际 S3 对象删除、`fileShare` / `file_shares`、`trash_items`
+回收站登记与 restore / purge、`transferTo` / `copyToWorkspace`、`publishToWorkspace` / `setVisibility`
+的 creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不在本层。
 
 ## 6. 真实 PostgreSQL 17 测试矩阵
 
@@ -1554,8 +1577,9 @@ creator-only 校验、文档解析与 embedding 编排、API / ConnectRPC 均不
 | `FileStoreAttachmentLookup` | `FileModel.findByIds(ids, accessScope)`（`file.ts:506-514`）、`FileAccessScope`（`packages/types/src/files/upload.ts:127-137`）                                                                                                                                                | 校验 scope；ordinary / agentShare 均委托真实 scoped 查询；输出 `core.AttachmentFileRecord` 供 `core.ResolveAttachmentMetadata` / `ResolveAttachmentsByFileIDs` 使用                                                                                                                                               |
 | schema / 列映射             | `packages/database/src/schemas/file.ts:221-295`、`db/schema.sql:2699-2720`                                                                                                                                                                                                     | 读取 `public.files` 全列；NULL / 空串、jsonb metadata、三值软删除与 `DocumentRecord` 一致                                                                                                                                                                                                                        |
 
-未做 / 缺口（store E，agentShare 文件作用域已由 LOBE-753 补齐）：文件上传 / 创建 / 更新 / 删除、`deleteMany`、S3 URL 签名 / `FileURLAccessor`
-实现、文档解析器、RAG/chunk/embedding、proto/API
+未做 / 缺口（store E，agentShare 文件作用域已由 LOBE-753 补齐；S3 URL 签名 / `FileURLAccessor`
+实现由 LOBE-754 在 `internal/platform/storage` + `wiring` 交付，不在 store 层）：文件上传 / 创建 / 更新 /
+删除、`deleteMany`、文档解析器、RAG/chunk/embedding、proto/API
 与前端均不在本层。`FileStore` 只实现只读 `FindByID` / `FindByIDs`，未实现 `findMeetingAudio` /
 `findKnowledgeBaseIds` / 列表过滤等其它 `FileModel` 方法。文件元数据写侧（创建 / 更新 / 软删 /
 批量软删 / 列表查询）已由 L3-30 `FileWriteStore` 补齐，见 §1 / §5.8 / §6.9；S3 上传 / 存储对象删除、
@@ -1652,6 +1676,9 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 | `TestFileWriteStoreSoftDeleteAndBatch`                 | `DeleteFile` 写 `is_deleted=true` + `deleted_at=Clock`、不推进 `updated_at`，普通读不可见、`IncludeTrashed` 读回且 scope 隔离仍生效；重复删除保留原 `deleted_at` 并返回 0；缺失 / 他人 / agentShare 行不受影响；空 ids 不查库（含关闭连接池验证）；`DeleteFiles` 去重、只删可见 live 行并返回 affected；软删数据保留，清除印章后可恢复读取；workspace `RestrictToCreator` 只删本人行，非限制模式可删同 workspace 可见 public 行，private / agentShare / 跨 scope 不被误删                                                                                                                                                                                                                  |
 | `TestFileWriteStoreQueryFilesScopeFiltersAndPagination` | personal default 列表排除 acceptance / tool-result / agent-document / skill / agentShare / soft-deleted / 他人 / workspace 行，保留本人 chat-attachment；`FileType` 精确匹配；`ParentID` 未设置 / `Set(nil)` root / 子目录 / `Set("")` 不约束；`Keyword` 大小写不敏感与基线原始 `%` 通配；`visibility` 过滤；`category` 覆盖 images / documents / files / audios / videos / websites / pages / all / unknown；`sorter` + `sortType`（name / size / updatedAt / 非法回退 / 缺 sortType 回退）；`Limit` / `Offset` / `Total`、`Limit 0`、负分页 `ErrInvalidInput`、空结果非 nil 切片；workspace alice/bob/carol 的 public / private / owner / chat-attachment / 隐藏 source 组合隔离 |
 | `TestFileWriteStoreNilDBAndContextCancellation`        | nil store / nil `*sql.DB` 的五个方法均 `ErrNilDB`；已取消 context 的创建 / 更新 / 删除 / 批量删除 / 查询均 `context.Canceled`（含 KB 事务路径）；过期 deadline → `context.DeadlineExceeded`；空批量在取消 context 下短路返回 `0, nil`；真实行往返校验 helper 与 metadata 序列化                                                                                                                                                                                                                                                                                                                                                                                            |
+| `TestFileWriteStoreHardDeleteCascadeAndGlobalFiles`    | 软删保留行与 KB link；`HardDeleteFile` 物理删文件 + KB link FK 级联 + chunks/embeddings/document\_chunks/file\_chunks + 镜像 `source_type='file'` 文档 + `async_tasks` + unreferenced `global_files`；非 file 文档 `file_id` 置空、`file_uploads.file_id` 置空；`Released` 仅含 global object 被回收的行；共享 hash 在仍有现存行时保留、custom emoji 引用时保留；批量硬删去重 / 缺失忽略 / 两个共享文件最后删除才回收 global；无 hash 文件不回收 global |
+| `TestFileWriteStoreHardDeleteScopeAndGlobalFileOption` | personal / workspace / 跨 workspace / 他人 private / agentShare / 已软删隔离；`RemoveGlobalFile=false` 保留 global 且 `Released` 空；`RestrictToCreator` 只删本人行，非限制 workspace 成员可删可见 public 行；owner 可删本人 private |
+| `TestFileWriteStoreHardDeleteNilDBAndContext`          | nil store / nil DB → `ErrNilDB`；空批量短路不查库（关闭连接池）；取消 context → `context.Canceled` 且不删行                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## 7. 明确未做 / 已知差异与限制
 
@@ -1668,8 +1695,9 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
   `create` / `update` / `delete` / `deleteAll` /
   `addFilesToKnowledgeBase` / `removeFilesFromKnowledgeBase`（L3-13）。
 - `files` 元数据创建 / 更新 / 软删 / 批量软删 / 列表查询已由 L3-30 `FileWriteStore` 交付（见 §1 /
-  §5.8 / §6.9）；仍未做 S3 上传 / 下载 / 签名、`FileURLAccessor`、`file_uploads` 上传会话、物理删除与
-  chunk / 镜像文档 / async task 级联、`global_files` 去重与回收、`fileShare`、文档解析器（只读
+  §5.8 / §6.9）；LOBE-754 补齐物理删除与 chunk / 镜像文档 / async task / `global_files` 级联，并在
+  `internal/platform/storage` + `wiring` 交付 SigV4 presigner / `FileURLAccessor`；仍未做 S3 上传 / 下载 /
+  `file_uploads` 上传会话、实际存储对象删除、`global_files` 去重、`fileShare`、文档解析器（只读
   `FileStore` 与 ordinary 附件查找由 store E 交付，L3-18 补 `UpdateTaskIDs` 的 task-id 写入）。
   L3-24 已交付 chunk /embedding 的持久化 store（见 §1 / §5.7）；
   向量 ANN / 语义检索排序、embedding provider /model runtime、后台 embedding/chunk 任务触发、ChunkService
@@ -1954,13 +1982,14 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 
 **FileWriteStore 已知差异 / 限制（L3-30）**：
 
-73. **删除是软删而非基线物理删除**：基线 `FileModel.delete` / `deleteMany`
+73. **软删与硬删分离**：基线 `FileModel.delete` / `deleteMany`
     （`file.ts:197-277,363-364`、`fileDeletion/index.ts:103-130,275-330`）硬删 `files` 行并级联
-    chunk / 镜像文档 / async task / `global_files`；L3-30 按任务要求将可见 ordinary 行盖
+    chunk / 镜像文档 / async task / `global_files`；L3-30 的 `DeleteFile` / `DeleteFiles` 保留软删
+    语义（可见 ordinary 行盖
     `is_deleted = true` + `deleted_at = Clock`（`trashStamp` 契约），不改 `updated_at`、不物理删除、
-    不级联上述关联与 S3 对象。软删行保留数据，`FileStore{IncludeTrashed: true}` 可读回；本层不提供
-    restore / purge 方法，回收站 `trash_items` 登记也不在范围。需要物理删除时由后续专用任务实现，
-    不能把本层 `DeleteFile` 当作 S3 / 物理清理。
+    不级联上述关联与 S3 对象），LOBE-754 新增 `HardDeleteFile` / `HardDeleteFiles` 对齐基线级联。
+    软删行保留数据，`FileStore{IncludeTrashed: true}` 可读回；本层仍不提供回收站 restore / purge /
+    `trash_items` 登记。硬删只返回需调用方清理的 `Released` 行，不执行实际 S3 删除。
 74. **写路径套用 ordinary `agentShare` provenance，比基线 `update` 更严**：基线 `FileModel.update`
     只套 `ownership()`（含 `is_deleted IS NOT TRUE`，但不排除 `agentShare`）；本层
     `UpdateFile` / `DeleteFile` / `DeleteFiles` 为与 `FileStore` ordinary scope 一致，额外排除
@@ -2001,8 +2030,9 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     `Error()` 仅含操作、分类、SQLSTATE、约束名；`Cause()` 显式取原始错误）。`context.Canceled` /
     `context.DeadlineExceeded` 以 `%w` 传播；`DeleteFiles` 空输入短路不查库。nil store / nil DB 全部
     `ErrNilDB`，优先于空输入检查（与 `FileStore.FindByIDs` 一致）。
-82. **未覆盖能力**：S3 上传 / 下载 / 预签名、`file_uploads`、物理删除 / `global_files` 回收、
-    `fileShare`、`trash_items` 回收站登记 / restore / purge、`transferTo` / `copyToWorkspace`、
+82. **未覆盖能力**：S3 上传 / 下载 / 实际对象删除（预签名与 `FileURLAccessor` 在
+    `internal/platform/storage` + `wiring` 实现）、`file_uploads`、`fileShare`、`trash_items`
+    回收站登记 / restore / purge、`transferTo` / `copyToWorkspace`、
     `publishToWorkspace` / `setVisibility` 的 creator-only 校验、app 层权限 / 父节点 / KB 可见性校验、
     chunk / 解析 / embedding 连带处理、ConnectRPC / API 均不在本层。
 

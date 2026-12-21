@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -58,6 +59,7 @@ var ErrContentLengthRequired = errors.New("storage: content length is required f
 type Config struct {
 	AccessKeyID        string
 	SecretAccessKey    string
+	SessionToken       string
 	Endpoint           string
 	InternalEndpoint   string
 	Region             string
@@ -67,6 +69,13 @@ type Config struct {
 	PreviewURLExpireIn time.Duration
 	UploadURLExpireIn  time.Duration
 	PublicDomain       string
+	// Clock supplies the signing timestamp for presigned URLs. It defaults to
+	// time.Now; tests and callers that need deterministic signatures inject a
+	// fixed clock.
+	Clock func() time.Time
+	// HTTPClient optionally replaces the HTTP client used for S3 requests.
+	// Presigned URL generation itself performs no network I/O.
+	HTTPClient *http.Client
 }
 
 // ConfigFromEnv reads the S3_* variables using the baseline semantics:
@@ -108,9 +117,9 @@ func LoadConfigFromEnv() (Config, error) {
 // S3_INTERNAL_ENDPOINT when configured, while presigned URLs always use the
 // public S3_ENDPOINT, matching the baseline S3 class.
 type Client struct {
-	cfg     Config
-	client  *s3.Client
-	presign *s3.PresignClient
+	cfg       Config
+	client    *s3.Client
+	presigner *Presigner
 }
 
 // ObjectInfo describes a stored object.
@@ -149,6 +158,9 @@ func New(cfg Config) (*Client, error) {
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	}
+	if cfg.HTTPClient != nil {
+		baseAWS.HTTPClient = cfg.HTTPClient
+	}
 
 	newS3Client := func(endpoint string) *s3.Client {
 		return s3.NewFromConfig(baseAWS, func(options *s3.Options) {
@@ -161,16 +173,20 @@ func New(cfg Config) (*Client, error) {
 		})
 	}
 
-	presignClient := newS3Client(cfg.Endpoint)
-	serverClient := presignClient
+	serverClient := newS3Client(cfg.Endpoint)
 	if cfg.InternalEndpoint != "" && cfg.InternalEndpoint != cfg.Endpoint {
 		serverClient = newS3Client(cfg.InternalEndpoint)
 	}
 
+	presigner, err := NewPresigner(cfg)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Client{
-		cfg:     cfg,
-		client:  serverClient,
-		presign: s3.NewPresignClient(presignClient),
+		cfg:       cfg,
+		client:    serverClient,
+		presigner: presigner,
 	}, nil
 }
 
@@ -381,6 +397,20 @@ func (c Config) validate() error {
 		}
 	}
 	return nil
+}
+
+func (c Config) validatePresign() error {
+	var missing []string
+	if c.Endpoint == "" {
+		missing = append(missing, EnvEndpoint)
+	}
+	if c.Bucket == "" {
+		missing = append(missing, EnvBucket)
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("storage: missing required S3 configuration: %s", strings.Join(missing, ", "))
+	}
+	return validateEndpoint(EnvEndpoint, c.Endpoint)
 }
 
 func validateEndpoint(name, raw string) error {

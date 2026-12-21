@@ -28,6 +28,10 @@ func documentNotFoundError() error {
 	return newConnectError(connect.CodeNotFound, "document not found")
 }
 
+func fileNotFoundError() error {
+	return newConnectError(connect.CodeNotFound, "file not found")
+}
+
 func documentHistoryNotFoundError() error {
 	return newConnectError(connect.CodeNotFound, "document history not found")
 }
@@ -68,6 +72,8 @@ func mapStoreError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrDocumentNotFound):
 		return documentNotFoundError()
+	case errors.Is(err, store.ErrFileNotFound):
+		return fileNotFoundError()
 	case errors.Is(err, store.ErrHistoryNotFound):
 		return documentHistoryNotFoundError()
 	case errors.Is(err, store.ErrNotFound):

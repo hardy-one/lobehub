@@ -67,7 +67,11 @@ func (h *MessageHandler) GetMessageDetail(ctx context.Context, req *connect.Requ
 	if rec == nil {
 		return nil, messageNotFoundError()
 	}
-	message, err := messageRecordToProto(rec)
+	relations, err := h.messageService(actor).Relations(ctx, []string{rec.ID})
+	if err != nil {
+		return nil, mapMessageStoreError(err)
+	}
+	message, err := messageRecordWithRelationsToProto(rec, relations[rec.ID])
 	if err != nil {
 		return nil, internalError()
 	}
@@ -87,7 +91,7 @@ func (h *MessageHandler) GetMessagesByIds(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapMessageStoreError(err)
 	}
-	messages, err := messageRecordsToProto(records)
+	messages, err := messageRecordsWithRelationsToProto(ctx, h.messageService(actor), records)
 	if err != nil {
 		return nil, internalError()
 	}
@@ -111,7 +115,7 @@ func (h *MessageHandler) GetMessages(ctx context.Context, req *connect.Request[c
 	if err != nil {
 		return nil, mapMessageStoreError(err)
 	}
-	items, err := messageRecordsToProto(result.Items)
+	items, err := messageRecordsWithRelationsToProto(ctx, h.messageService(actor), result.Items)
 	if err != nil {
 		return nil, internalError()
 	}
@@ -134,7 +138,7 @@ func (h *MessageHandler) GetMessagesBySessionId(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mapMessageStoreError(err)
 	}
-	messages, err := messageRecordsToProto(records)
+	messages, err := messageRecordsWithRelationsToProto(ctx, h.messageService(actor), records)
 	if err != nil {
 		return nil, internalError()
 	}
@@ -161,7 +165,11 @@ func (h *MessageHandler) GetMessageByClientId(ctx context.Context, req *connect.
 	if rec == nil {
 		return nil, messageNotFoundError()
 	}
-	message, err := messageRecordToProto(rec)
+	relations, err := h.messageService(actor).Relations(ctx, []string{rec.ID})
+	if err != nil {
+		return nil, mapMessageStoreError(err)
+	}
+	message, err := messageRecordWithRelationsToProto(rec, relations[rec.ID])
 	if err != nil {
 		return nil, internalError()
 	}
@@ -207,7 +215,7 @@ func (h *MessageHandler) GetMessageChildren(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, mapMessageStoreError(err)
 	}
-	messages, err := messageRecordsToProto(records)
+	messages, err := messageRecordsWithRelationsToProto(ctx, h.messageService(actor), records)
 	if err != nil {
 		return nil, internalError()
 	}

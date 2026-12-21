@@ -33,6 +33,18 @@ func mapMessageStoreError(err error) error {
 		return newConnectError(connect.CodeAlreadyExists, "message id already exists")
 	case errors.Is(err, store.ErrConflict):
 		return newConnectError(connect.CodeAlreadyExists, "message already exists")
+	case errors.Is(err, store.ErrExternalServiceUnavailable):
+		return newConnectError(connect.CodeUnimplemented, "operation requires an external service and is deferred")
+	case errors.Is(err, store.ErrMessageNotFound):
+		return notFoundError("message not found")
+	case errors.Is(err, store.ErrMessagePluginNotFound):
+		return notFoundError("message plugin not found")
+	case errors.Is(err, store.ErrMessageGroupNotFound):
+		return notFoundError("message group not found")
+	case errors.Is(err, store.ErrToolCallNotFound):
+		return notFoundError("tool call not found")
+	case errors.Is(err, store.ErrMessageGroupScope):
+		return invalidArgument("message group scope mismatch")
 	case errors.Is(err, store.ErrReferenceViolation):
 		return notFoundError("referenced record not found")
 	case errors.Is(err, store.ErrInvalidInput):

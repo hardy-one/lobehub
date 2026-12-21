@@ -84,6 +84,45 @@ const (
 	ConversationService_RestoreMessages_FullMethodName              = "/lobehub.v1.conversation.ConversationService/RestoreMessages"
 	ConversationService_ListTrashedMessages_FullMethodName          = "/lobehub.v1.conversation.ConversationService/ListTrashedMessages"
 	ConversationService_PurgeMessages_FullMethodName                = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
+	ConversationService_AddFilesToMessage_FullMethodName            = "/lobehub.v1.conversation.ConversationService/AddFilesToMessage"
+	ConversationService_BatchMutate_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/BatchMutate"
+	ConversationService_UpdateMessagePlugin_FullMethodName          = "/lobehub.v1.conversation.ConversationService/UpdateMessagePlugin"
+	ConversationService_UpdatePluginState_FullMethodName            = "/lobehub.v1.conversation.ConversationService/UpdatePluginState"
+	ConversationService_UpdatePluginError_FullMethodName            = "/lobehub.v1.conversation.ConversationService/UpdatePluginError"
+	ConversationService_UpdateToolMessage_FullMethodName            = "/lobehub.v1.conversation.ConversationService/UpdateToolMessage"
+	ConversationService_UpdateToolArguments_FullMethodName          = "/lobehub.v1.conversation.ConversationService/UpdateToolArguments"
+	ConversationService_UpdateMessageGroupMetadata_FullMethodName   = "/lobehub.v1.conversation.ConversationService/UpdateMessageGroupMetadata"
+	ConversationService_UpdateMessageRAG_FullMethodName             = "/lobehub.v1.conversation.ConversationService/UpdateMessageRAG"
+	ConversationService_UpdateTranslate_FullMethodName              = "/lobehub.v1.conversation.ConversationService/UpdateTranslate"
+	ConversationService_UpdateTTS_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/UpdateTTS"
+	ConversationService_AssertToolDispatch_FullMethodName           = "/lobehub.v1.conversation.ConversationService/AssertToolDispatch"
+	ConversationService_DiagnoseTopic_FullMethodName                = "/lobehub.v1.conversation.ConversationService/DiagnoseTopic"
+	ConversationService_RepairTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/RepairTopic"
+	ConversationService_GetMessagesByCursor_FullMethodName          = "/lobehub.v1.conversation.ConversationService/GetMessagesByCursor"
+	ConversationService_ListAll_FullMethodName                      = "/lobehub.v1.conversation.ConversationService/ListAll"
+	ConversationService_Count_FullMethodName                        = "/lobehub.v1.conversation.ConversationService/Count"
+	ConversationService_CountByTopic_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/CountByTopic"
+	ConversationService_CountWords_FullMethodName                   = "/lobehub.v1.conversation.ConversationService/CountWords"
+	ConversationService_TopicStats_FullMethodName                   = "/lobehub.v1.conversation.ConversationService/TopicStats"
+	ConversationService_RankModels_FullMethodName                   = "/lobehub.v1.conversation.ConversationService/RankModels"
+	ConversationService_GetHeatmaps_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/GetHeatmaps"
+	ConversationService_GetTokenHeatmaps_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetTokenHeatmaps"
+	ConversationService_GetReasonings_FullMethodName                = "/lobehub.v1.conversation.ConversationService/GetReasonings"
+	ConversationService_GetMessageOrigin_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetMessageOrigin"
+	ConversationService_GetToolResultPayload_FullMethodName         = "/lobehub.v1.conversation.ConversationService/GetToolResultPayload"
+	ConversationService_GetToolResultPayloads_FullMethodName        = "/lobehub.v1.conversation.ConversationService/GetToolResultPayloads"
+	ConversationService_GetInterventionSnapshot_FullMethodName      = "/lobehub.v1.conversation.ConversationService/GetInterventionSnapshot"
+	ConversationService_GetTopicPreviews_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetTopicPreviews"
+	ConversationService_SearchInTopic_FullMethodName                = "/lobehub.v1.conversation.ConversationService/SearchInTopic"
+	ConversationService_SearchMessages_FullMethodName               = "/lobehub.v1.conversation.ConversationService/SearchMessages"
+	ConversationService_SearchByKeyword_FullMethodName              = "/lobehub.v1.conversation.ConversationService/SearchByKeyword"
+	ConversationService_RemoveMessageQuery_FullMethodName           = "/lobehub.v1.conversation.ConversationService/RemoveMessageQuery"
+	ConversationService_RemoveMessagesByAssistant_FullMethodName    = "/lobehub.v1.conversation.ConversationService/RemoveMessagesByAssistant"
+	ConversationService_RemoveMessagesByGroup_FullMethodName        = "/lobehub.v1.conversation.ConversationService/RemoveMessagesByGroup"
+	ConversationService_CreateCompressionGroup_FullMethodName       = "/lobehub.v1.conversation.ConversationService/CreateCompressionGroup"
+	ConversationService_FinalizeCompression_FullMethodName          = "/lobehub.v1.conversation.ConversationService/FinalizeCompression"
+	ConversationService_CancelCompression_FullMethodName            = "/lobehub.v1.conversation.ConversationService/CancelCompression"
+	ConversationService_GetCompressedGroupMembers_FullMethodName    = "/lobehub.v1.conversation.ConversationService/GetCompressedGroupMembers"
 	ConversationService_GetThread_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/GetThread"
 	ConversationService_ListThreads_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/ListThreads"
 	ConversationService_CreateThread_FullMethodName                 = "/lobehub.v1.conversation.ConversationService/CreateThread"
@@ -341,6 +380,126 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(ctx context.Context, in *PurgeMessagesRequest, opts ...grpc.CallOption) (*PurgeMessagesResponse, error)
+	// Associates existing visible files with one visible live message
+	// (messages_files, baseline MessageModel.addFiles). Idempotent on
+	// (file_id, message_id); unknown/out-of-scope message or file -> NotFound.
+	AddFilesToMessage(ctx context.Context, in *AddFilesToMessageRequest, opts ...grpc.CallOption) (*AddFilesToMessageResponse, error)
+	// Applies a batch (1..200) of createMessage/updateMessage/updateToolMessage
+	// operations in order. Each operation is independent and reports its own
+	// success flag; the envelope success is true only when every operation
+	// succeeded (baseline message.batchMutate).
+	BatchMutate(ctx context.Context, in *BatchMutateRequest, opts ...grpc.CallOption) (*BatchMutateResponse, error)
+	// Replaces the requested fields of one visible live message_plugins row
+	// (baseline MessageModel.updateMessagePlugin).
+	UpdateMessagePlugin(ctx context.Context, in *UpdateMessagePluginRequest, opts ...grpc.CallOption) (*UpdateMessagePluginResponse, error)
+	// Merges top-level keys into one visible live tool message's plugin state
+	// (baseline MessageModel.updatePluginState; SQL `state || patch`).
+	UpdatePluginState(ctx context.Context, in *UpdatePluginStateRequest, opts ...grpc.CallOption) (*UpdatePluginStateResponse, error)
+	// Writes or clears the plugin error column of one visible live tool message
+	// (baseline MessageModel.updateMessagePlugin({ error })).
+	UpdatePluginError(ctx context.Context, in *UpdatePluginErrorRequest, opts ...grpc.CallOption) (*UpdatePluginErrorResponse, error)
+	// Updates one tool message's content, metadata, plugin state and plugin
+	// error in a single transaction, with optimistic snapshot sequencing
+	// (baseline MessageModel.updateToolMessage).
+	UpdateToolMessage(ctx context.Context, in *UpdateToolMessageRequest, opts ...grpc.CallOption) (*UpdateToolMessageResponse, error)
+	// Updates a tool call's arguments in both message_plugins.arguments and the
+	// parent assistant message's tools[].arguments atomically (baseline
+	// MessageModel.updateToolArguments).
+	UpdateToolArguments(ctx context.Context, in *UpdateToolArgumentsRequest, opts ...grpc.CallOption) (*UpdateToolArgumentsResponse, error)
+	// Merges top-level metadata keys into one message_groups row (baseline
+	// CompressionRepository.updateMetadata).
+	UpdateMessageGroupMetadata(ctx context.Context, in *UpdateMessageGroupMetadataRequest, opts ...grpc.CallOption) (*UpdateMessageGroupMetadataResponse, error)
+	// Fail-closed: vector retrieval writes depend on an embedding/RAG service
+	// unavailable in the native data plane. Returns Unimplemented.
+	UpdateMessageRAG(ctx context.Context, in *UpdateMessageRAGRequest, opts ...grpc.CallOption) (*UpdateMessageRAGResponse, error)
+	// Fail-closed: translation generation depends on a model service unavailable
+	// in the native data plane. Returns Unimplemented.
+	UpdateTranslate(ctx context.Context, in *UpdateTranslateRequest, opts ...grpc.CallOption) (*UpdateTranslateResponse, error)
+	// Fail-closed: speech synthesis depends on a model service unavailable in
+	// the native data plane. Returns Unimplemented.
+	UpdateTTS(ctx context.Context, in *UpdateTTSRequest, opts ...grpc.CallOption) (*UpdateTTSResponse, error)
+	// Fail-closed: tool-dispatch replay validation depends on the agent runtime
+	// context replay service unavailable in the native data plane.
+	AssertToolDispatch(ctx context.Context, in *AssertToolDispatchRequest, opts ...grpc.CallOption) (*AssertToolDispatchResponse, error)
+	// Fail-closed: topic spine repair diagnosis is deferred to the topic doctor
+	// layer (requires the conversation-flow planner).
+	DiagnoseTopic(ctx context.Context, in *DiagnoseTopicRequest, opts ...grpc.CallOption) (*DiagnoseTopicResponse, error)
+	// Fail-closed: topic spine repair is deferred to the topic doctor layer.
+	RepairTopic(ctx context.Context, in *RepairTopicRequest, opts ...grpc.CallOption) (*RepairTopicResponse, error)
+	// Round-boundary cursor pagination over a topic's mainline (baseline
+	// MessageModel.queryTopicMessagesByCursor).
+	GetMessagesByCursor(ctx context.Context, in *GetMessagesByCursorRequest, opts ...grpc.CallOption) (*GetMessagesByCursorResponse, error)
+	// Full visible message dump with analytics filters and offset pagination
+	// (baseline MessageModel.queryAll).
+	ListAll(ctx context.Context, in *ListAllRequest, opts ...grpc.CallOption) (*ListAllResponse, error)
+	// Counts visible messages under analytics filters (baseline
+	// MessageModel.count; approximate=true still returns an exact count).
+	Count(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (*CountResponse, error)
+	// Counts visible messages per topic, sorted by count desc then topic id
+	// (baseline MessageModel.countGroupByTopic).
+	CountByTopic(ctx context.Context, in *CountByTopicRequest, opts ...grpc.CallOption) (*CountByTopicResponse, error)
+	// Sums message content length under date filters (baseline
+	// MessageModel.countWords).
+	CountWords(ctx context.Context, in *CountWordsRequest, opts ...grpc.CallOption) (*CountWordsResponse, error)
+	// Per-topic message count distribution (baseline
+	// MessageModel.topicMessageStats).
+	TopicStats(ctx context.Context, in *TopicStatsRequest, opts ...grpc.CallOption) (*TopicStatsResponse, error)
+	// Ranks models by visible message count (baseline MessageModel.rankModels).
+	RankModels(ctx context.Context, in *RankModelsRequest, opts ...grpc.CallOption) (*RankModelsResponse, error)
+	// Daily message-count heatmap for the last year (baseline
+	// MessageModel.getHeatmaps).
+	GetHeatmaps(ctx context.Context, in *GetHeatmapsRequest, opts ...grpc.CallOption) (*GetHeatmapsResponse, error)
+	// Daily assistant token heatmap for the last year (baseline
+	// MessageModel.getTokenHeatmaps).
+	GetTokenHeatmaps(ctx context.Context, in *GetTokenHeatmapsRequest, opts ...grpc.CallOption) (*GetTokenHeatmapsResponse, error)
+	// Stored reasoning objects by message id (baseline
+	// MessageModel.findReasoningByIds).
+	GetReasonings(ctx context.Context, in *GetReasoningsRequest, opts ...grpc.CallOption) (*GetReasoningsResponse, error)
+	// Origin metadata for one visible message (baseline
+	// message.getMessageOrigin).
+	GetMessageOrigin(ctx context.Context, in *GetMessageOriginRequest, opts ...grpc.CallOption) (*GetMessageOriginResponse, error)
+	// Raw tool payload (content + plugin state) for one visible message
+	// (baseline message.getToolResultPayload).
+	GetToolResultPayload(ctx context.Context, in *GetToolResultPayloadRequest, opts ...grpc.CallOption) (*GetToolResultPayloadResponse, error)
+	// Raw tool payloads for several visible messages (baseline
+	// message.getToolResultPayloads).
+	GetToolResultPayloads(ctx context.Context, in *GetToolResultPayloadsRequest, opts ...grpc.CallOption) (*GetToolResultPayloadsResponse, error)
+	// Change probe for intervention cards in a topic (baseline
+	// MessageModel.getInterventionSnapshot).
+	GetInterventionSnapshot(ctx context.Context, in *GetInterventionSnapshotRequest, opts ...grpc.CallOption) (*GetInterventionSnapshotResponse, error)
+	// Fail-closed: topic previews require the feature-flagged server runtime
+	// and conversation-flow tail parser, which are deferred to Layer 4.
+	GetTopicPreviews(ctx context.Context, in *GetTopicPreviewsRequest, opts ...grpc.CallOption) (*GetTopicPreviewsResponse, error)
+	// Literal case-insensitive find over one topic's mainline, excluding tool
+	// rows (baseline MessageModel.searchInTopic).
+	SearchInTopic(ctx context.Context, in *SearchInTopicRequest, opts ...grpc.CallOption) (*SearchInTopicResponse, error)
+	// Full-row keyword search over visible messages (baseline
+	// MessageModel.queryByKeyword; portable ILIKE substring backend).
+	SearchMessages(ctx context.Context, in *SearchMessagesRequest, opts ...grpc.CallOption) (*SearchMessagesResponse, error)
+	// Filtered, paginated keyword search with topic title and snippet
+	// (baseline MessageModel.searchByKeyword; portable ILIKE backend).
+	SearchByKeyword(ctx context.Context, in *SearchByKeywordRequest, opts ...grpc.CallOption) (*SearchByKeywordResponse, error)
+	// Deletes one message_queries row in caller scope (baseline
+	// MessageModel.deleteMessageQuery).
+	RemoveMessageQuery(ctx context.Context, in *RemoveMessageQueryRequest, opts ...grpc.CallOption) (*RemoveMessageQueryResponse, error)
+	// Hard-deletes visible messages for a resolved assistant context
+	// (baseline MessageModel.deleteMessagesBySession with agent condition).
+	RemoveMessagesByAssistant(ctx context.Context, in *RemoveMessagesByAssistantRequest, opts ...grpc.CallOption) (*RemoveMessagesByAssistantResponse, error)
+	// Hard-deletes visible messages of a group / topic (baseline
+	// MessageModel.deleteMessagesBySession(sessionId=null, topicId, groupId)).
+	RemoveMessagesByGroup(ctx context.Context, in *RemoveMessagesByGroupRequest, opts ...grpc.CallOption) (*RemoveMessagesByGroupResponse, error)
+	// Creates a compression message group and marks its members compressed
+	// (baseline CompressionRepository.createCompressionGroup).
+	CreateCompressionGroup(ctx context.Context, in *CreateCompressionGroupRequest, opts ...grpc.CallOption) (*CreateCompressionGroupResponse, error)
+	// Finalizes a compression group and atomically supersedes source groups
+	// (baseline CompressionRepository.finalizeCompressionGroup).
+	FinalizeCompression(ctx context.Context, in *FinalizeCompressionRequest, opts ...grpc.CallOption) (*FinalizeCompressionResponse, error)
+	// Cancels a compression group: clears member message_group_id and deletes
+	// the group (baseline CompressionRepository.deleteCompressionGroup).
+	CancelCompression(ctx context.Context, in *CancelCompressionRequest, opts ...grpc.CallOption) (*CancelCompressionResponse, error)
+	// Pages backwards through a compression group's members
+	// (baseline MessageModel.queryCompressedGroupMembers).
+	GetCompressedGroupMembers(ctx context.Context, in *GetCompressedGroupMembersRequest, opts ...grpc.CallOption) (*GetCompressedGroupMembersResponse, error)
 	// Returns one visible live thread by id (baseline ThreadModel.findById).
 	// Missing, soft-deleted or out-of-scope ids return NotFound.
 	GetThread(ctx context.Context, in *GetThreadRequest, opts ...grpc.CallOption) (*GetThreadResponse, error)
@@ -1086,6 +1245,396 @@ func (c *conversationServiceClient) PurgeMessages(ctx context.Context, in *Purge
 	return out, nil
 }
 
+func (c *conversationServiceClient) AddFilesToMessage(ctx context.Context, in *AddFilesToMessageRequest, opts ...grpc.CallOption) (*AddFilesToMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddFilesToMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_AddFilesToMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) BatchMutate(ctx context.Context, in *BatchMutateRequest, opts ...grpc.CallOption) (*BatchMutateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchMutateResponse)
+	err := c.cc.Invoke(ctx, ConversationService_BatchMutate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateMessagePlugin(ctx context.Context, in *UpdateMessagePluginRequest, opts ...grpc.CallOption) (*UpdateMessagePluginResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMessagePluginResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateMessagePlugin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdatePluginState(ctx context.Context, in *UpdatePluginStateRequest, opts ...grpc.CallOption) (*UpdatePluginStateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePluginStateResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdatePluginState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdatePluginError(ctx context.Context, in *UpdatePluginErrorRequest, opts ...grpc.CallOption) (*UpdatePluginErrorResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePluginErrorResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdatePluginError_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateToolMessage(ctx context.Context, in *UpdateToolMessageRequest, opts ...grpc.CallOption) (*UpdateToolMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateToolMessageResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateToolMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateToolArguments(ctx context.Context, in *UpdateToolArgumentsRequest, opts ...grpc.CallOption) (*UpdateToolArgumentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateToolArgumentsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateToolArguments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateMessageGroupMetadata(ctx context.Context, in *UpdateMessageGroupMetadataRequest, opts ...grpc.CallOption) (*UpdateMessageGroupMetadataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMessageGroupMetadataResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateMessageGroupMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateMessageRAG(ctx context.Context, in *UpdateMessageRAGRequest, opts ...grpc.CallOption) (*UpdateMessageRAGResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateMessageRAGResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateMessageRAG_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTranslate(ctx context.Context, in *UpdateTranslateRequest, opts ...grpc.CallOption) (*UpdateTranslateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTranslateResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTranslate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTTS(ctx context.Context, in *UpdateTTSRequest, opts ...grpc.CallOption) (*UpdateTTSResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTTSResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTTS_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) AssertToolDispatch(ctx context.Context, in *AssertToolDispatchRequest, opts ...grpc.CallOption) (*AssertToolDispatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AssertToolDispatchResponse)
+	err := c.cc.Invoke(ctx, ConversationService_AssertToolDispatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DiagnoseTopic(ctx context.Context, in *DiagnoseTopicRequest, opts ...grpc.CallOption) (*DiagnoseTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiagnoseTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DiagnoseTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RepairTopic(ctx context.Context, in *RepairTopicRequest, opts ...grpc.CallOption) (*RepairTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RepairTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RepairTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessagesByCursor(ctx context.Context, in *GetMessagesByCursorRequest, opts ...grpc.CallOption) (*GetMessagesByCursorResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessagesByCursorResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessagesByCursor_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListAll(ctx context.Context, in *ListAllRequest, opts ...grpc.CallOption) (*ListAllResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAllResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListAll_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) Count(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (*CountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountResponse)
+	err := c.cc.Invoke(ctx, ConversationService_Count_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CountByTopic(ctx context.Context, in *CountByTopicRequest, opts ...grpc.CallOption) (*CountByTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountByTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CountByTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CountWords(ctx context.Context, in *CountWordsRequest, opts ...grpc.CallOption) (*CountWordsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountWordsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CountWords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) TopicStats(ctx context.Context, in *TopicStatsRequest, opts ...grpc.CallOption) (*TopicStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TopicStatsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_TopicStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RankModels(ctx context.Context, in *RankModelsRequest, opts ...grpc.CallOption) (*RankModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RankModelsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RankModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetHeatmaps(ctx context.Context, in *GetHeatmapsRequest, opts ...grpc.CallOption) (*GetHeatmapsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetHeatmapsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetHeatmaps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTokenHeatmaps(ctx context.Context, in *GetTokenHeatmapsRequest, opts ...grpc.CallOption) (*GetTokenHeatmapsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTokenHeatmapsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTokenHeatmaps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetReasonings(ctx context.Context, in *GetReasoningsRequest, opts ...grpc.CallOption) (*GetReasoningsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReasoningsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetReasonings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetMessageOrigin(ctx context.Context, in *GetMessageOriginRequest, opts ...grpc.CallOption) (*GetMessageOriginResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessageOriginResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetMessageOrigin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetToolResultPayload(ctx context.Context, in *GetToolResultPayloadRequest, opts ...grpc.CallOption) (*GetToolResultPayloadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetToolResultPayloadResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetToolResultPayload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetToolResultPayloads(ctx context.Context, in *GetToolResultPayloadsRequest, opts ...grpc.CallOption) (*GetToolResultPayloadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetToolResultPayloadsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetToolResultPayloads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetInterventionSnapshot(ctx context.Context, in *GetInterventionSnapshotRequest, opts ...grpc.CallOption) (*GetInterventionSnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetInterventionSnapshotResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetInterventionSnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicPreviews(ctx context.Context, in *GetTopicPreviewsRequest, opts ...grpc.CallOption) (*GetTopicPreviewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicPreviewsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicPreviews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SearchInTopic(ctx context.Context, in *SearchInTopicRequest, opts ...grpc.CallOption) (*SearchInTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchInTopicResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SearchInTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SearchMessages(ctx context.Context, in *SearchMessagesRequest, opts ...grpc.CallOption) (*SearchMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchMessagesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SearchMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) SearchByKeyword(ctx context.Context, in *SearchByKeywordRequest, opts ...grpc.CallOption) (*SearchByKeywordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchByKeywordResponse)
+	err := c.cc.Invoke(ctx, ConversationService_SearchByKeyword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RemoveMessageQuery(ctx context.Context, in *RemoveMessageQueryRequest, opts ...grpc.CallOption) (*RemoveMessageQueryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveMessageQueryResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RemoveMessageQuery_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RemoveMessagesByAssistant(ctx context.Context, in *RemoveMessagesByAssistantRequest, opts ...grpc.CallOption) (*RemoveMessagesByAssistantResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveMessagesByAssistantResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RemoveMessagesByAssistant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RemoveMessagesByGroup(ctx context.Context, in *RemoveMessagesByGroupRequest, opts ...grpc.CallOption) (*RemoveMessagesByGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveMessagesByGroupResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RemoveMessagesByGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateCompressionGroup(ctx context.Context, in *CreateCompressionGroupRequest, opts ...grpc.CallOption) (*CreateCompressionGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateCompressionGroupResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateCompressionGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) FinalizeCompression(ctx context.Context, in *FinalizeCompressionRequest, opts ...grpc.CallOption) (*FinalizeCompressionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinalizeCompressionResponse)
+	err := c.cc.Invoke(ctx, ConversationService_FinalizeCompression_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CancelCompression(ctx context.Context, in *CancelCompressionRequest, opts ...grpc.CallOption) (*CancelCompressionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelCompressionResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CancelCompression_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetCompressedGroupMembers(ctx context.Context, in *GetCompressedGroupMembersRequest, opts ...grpc.CallOption) (*GetCompressedGroupMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCompressedGroupMembersResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetCompressedGroupMembers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *conversationServiceClient) GetThread(ctx context.Context, in *GetThreadRequest, opts ...grpc.CallOption) (*GetThreadResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetThreadResponse)
@@ -1566,6 +2115,126 @@ type ConversationServiceServer interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error)
+	// Associates existing visible files with one visible live message
+	// (messages_files, baseline MessageModel.addFiles). Idempotent on
+	// (file_id, message_id); unknown/out-of-scope message or file -> NotFound.
+	AddFilesToMessage(context.Context, *AddFilesToMessageRequest) (*AddFilesToMessageResponse, error)
+	// Applies a batch (1..200) of createMessage/updateMessage/updateToolMessage
+	// operations in order. Each operation is independent and reports its own
+	// success flag; the envelope success is true only when every operation
+	// succeeded (baseline message.batchMutate).
+	BatchMutate(context.Context, *BatchMutateRequest) (*BatchMutateResponse, error)
+	// Replaces the requested fields of one visible live message_plugins row
+	// (baseline MessageModel.updateMessagePlugin).
+	UpdateMessagePlugin(context.Context, *UpdateMessagePluginRequest) (*UpdateMessagePluginResponse, error)
+	// Merges top-level keys into one visible live tool message's plugin state
+	// (baseline MessageModel.updatePluginState; SQL `state || patch`).
+	UpdatePluginState(context.Context, *UpdatePluginStateRequest) (*UpdatePluginStateResponse, error)
+	// Writes or clears the plugin error column of one visible live tool message
+	// (baseline MessageModel.updateMessagePlugin({ error })).
+	UpdatePluginError(context.Context, *UpdatePluginErrorRequest) (*UpdatePluginErrorResponse, error)
+	// Updates one tool message's content, metadata, plugin state and plugin
+	// error in a single transaction, with optimistic snapshot sequencing
+	// (baseline MessageModel.updateToolMessage).
+	UpdateToolMessage(context.Context, *UpdateToolMessageRequest) (*UpdateToolMessageResponse, error)
+	// Updates a tool call's arguments in both message_plugins.arguments and the
+	// parent assistant message's tools[].arguments atomically (baseline
+	// MessageModel.updateToolArguments).
+	UpdateToolArguments(context.Context, *UpdateToolArgumentsRequest) (*UpdateToolArgumentsResponse, error)
+	// Merges top-level metadata keys into one message_groups row (baseline
+	// CompressionRepository.updateMetadata).
+	UpdateMessageGroupMetadata(context.Context, *UpdateMessageGroupMetadataRequest) (*UpdateMessageGroupMetadataResponse, error)
+	// Fail-closed: vector retrieval writes depend on an embedding/RAG service
+	// unavailable in the native data plane. Returns Unimplemented.
+	UpdateMessageRAG(context.Context, *UpdateMessageRAGRequest) (*UpdateMessageRAGResponse, error)
+	// Fail-closed: translation generation depends on a model service unavailable
+	// in the native data plane. Returns Unimplemented.
+	UpdateTranslate(context.Context, *UpdateTranslateRequest) (*UpdateTranslateResponse, error)
+	// Fail-closed: speech synthesis depends on a model service unavailable in
+	// the native data plane. Returns Unimplemented.
+	UpdateTTS(context.Context, *UpdateTTSRequest) (*UpdateTTSResponse, error)
+	// Fail-closed: tool-dispatch replay validation depends on the agent runtime
+	// context replay service unavailable in the native data plane.
+	AssertToolDispatch(context.Context, *AssertToolDispatchRequest) (*AssertToolDispatchResponse, error)
+	// Fail-closed: topic spine repair diagnosis is deferred to the topic doctor
+	// layer (requires the conversation-flow planner).
+	DiagnoseTopic(context.Context, *DiagnoseTopicRequest) (*DiagnoseTopicResponse, error)
+	// Fail-closed: topic spine repair is deferred to the topic doctor layer.
+	RepairTopic(context.Context, *RepairTopicRequest) (*RepairTopicResponse, error)
+	// Round-boundary cursor pagination over a topic's mainline (baseline
+	// MessageModel.queryTopicMessagesByCursor).
+	GetMessagesByCursor(context.Context, *GetMessagesByCursorRequest) (*GetMessagesByCursorResponse, error)
+	// Full visible message dump with analytics filters and offset pagination
+	// (baseline MessageModel.queryAll).
+	ListAll(context.Context, *ListAllRequest) (*ListAllResponse, error)
+	// Counts visible messages under analytics filters (baseline
+	// MessageModel.count; approximate=true still returns an exact count).
+	Count(context.Context, *CountRequest) (*CountResponse, error)
+	// Counts visible messages per topic, sorted by count desc then topic id
+	// (baseline MessageModel.countGroupByTopic).
+	CountByTopic(context.Context, *CountByTopicRequest) (*CountByTopicResponse, error)
+	// Sums message content length under date filters (baseline
+	// MessageModel.countWords).
+	CountWords(context.Context, *CountWordsRequest) (*CountWordsResponse, error)
+	// Per-topic message count distribution (baseline
+	// MessageModel.topicMessageStats).
+	TopicStats(context.Context, *TopicStatsRequest) (*TopicStatsResponse, error)
+	// Ranks models by visible message count (baseline MessageModel.rankModels).
+	RankModels(context.Context, *RankModelsRequest) (*RankModelsResponse, error)
+	// Daily message-count heatmap for the last year (baseline
+	// MessageModel.getHeatmaps).
+	GetHeatmaps(context.Context, *GetHeatmapsRequest) (*GetHeatmapsResponse, error)
+	// Daily assistant token heatmap for the last year (baseline
+	// MessageModel.getTokenHeatmaps).
+	GetTokenHeatmaps(context.Context, *GetTokenHeatmapsRequest) (*GetTokenHeatmapsResponse, error)
+	// Stored reasoning objects by message id (baseline
+	// MessageModel.findReasoningByIds).
+	GetReasonings(context.Context, *GetReasoningsRequest) (*GetReasoningsResponse, error)
+	// Origin metadata for one visible message (baseline
+	// message.getMessageOrigin).
+	GetMessageOrigin(context.Context, *GetMessageOriginRequest) (*GetMessageOriginResponse, error)
+	// Raw tool payload (content + plugin state) for one visible message
+	// (baseline message.getToolResultPayload).
+	GetToolResultPayload(context.Context, *GetToolResultPayloadRequest) (*GetToolResultPayloadResponse, error)
+	// Raw tool payloads for several visible messages (baseline
+	// message.getToolResultPayloads).
+	GetToolResultPayloads(context.Context, *GetToolResultPayloadsRequest) (*GetToolResultPayloadsResponse, error)
+	// Change probe for intervention cards in a topic (baseline
+	// MessageModel.getInterventionSnapshot).
+	GetInterventionSnapshot(context.Context, *GetInterventionSnapshotRequest) (*GetInterventionSnapshotResponse, error)
+	// Fail-closed: topic previews require the feature-flagged server runtime
+	// and conversation-flow tail parser, which are deferred to Layer 4.
+	GetTopicPreviews(context.Context, *GetTopicPreviewsRequest) (*GetTopicPreviewsResponse, error)
+	// Literal case-insensitive find over one topic's mainline, excluding tool
+	// rows (baseline MessageModel.searchInTopic).
+	SearchInTopic(context.Context, *SearchInTopicRequest) (*SearchInTopicResponse, error)
+	// Full-row keyword search over visible messages (baseline
+	// MessageModel.queryByKeyword; portable ILIKE substring backend).
+	SearchMessages(context.Context, *SearchMessagesRequest) (*SearchMessagesResponse, error)
+	// Filtered, paginated keyword search with topic title and snippet
+	// (baseline MessageModel.searchByKeyword; portable ILIKE backend).
+	SearchByKeyword(context.Context, *SearchByKeywordRequest) (*SearchByKeywordResponse, error)
+	// Deletes one message_queries row in caller scope (baseline
+	// MessageModel.deleteMessageQuery).
+	RemoveMessageQuery(context.Context, *RemoveMessageQueryRequest) (*RemoveMessageQueryResponse, error)
+	// Hard-deletes visible messages for a resolved assistant context
+	// (baseline MessageModel.deleteMessagesBySession with agent condition).
+	RemoveMessagesByAssistant(context.Context, *RemoveMessagesByAssistantRequest) (*RemoveMessagesByAssistantResponse, error)
+	// Hard-deletes visible messages of a group / topic (baseline
+	// MessageModel.deleteMessagesBySession(sessionId=null, topicId, groupId)).
+	RemoveMessagesByGroup(context.Context, *RemoveMessagesByGroupRequest) (*RemoveMessagesByGroupResponse, error)
+	// Creates a compression message group and marks its members compressed
+	// (baseline CompressionRepository.createCompressionGroup).
+	CreateCompressionGroup(context.Context, *CreateCompressionGroupRequest) (*CreateCompressionGroupResponse, error)
+	// Finalizes a compression group and atomically supersedes source groups
+	// (baseline CompressionRepository.finalizeCompressionGroup).
+	FinalizeCompression(context.Context, *FinalizeCompressionRequest) (*FinalizeCompressionResponse, error)
+	// Cancels a compression group: clears member message_group_id and deletes
+	// the group (baseline CompressionRepository.deleteCompressionGroup).
+	CancelCompression(context.Context, *CancelCompressionRequest) (*CancelCompressionResponse, error)
+	// Pages backwards through a compression group's members
+	// (baseline MessageModel.queryCompressedGroupMembers).
+	GetCompressedGroupMembers(context.Context, *GetCompressedGroupMembersRequest) (*GetCompressedGroupMembersResponse, error)
 	// Returns one visible live thread by id (baseline ThreadModel.findById).
 	// Missing, soft-deleted or out-of-scope ids return NotFound.
 	GetThread(context.Context, *GetThreadRequest) (*GetThreadResponse, error)
@@ -1855,6 +2524,123 @@ func (UnimplementedConversationServiceServer) ListTrashedMessages(context.Contex
 }
 func (UnimplementedConversationServiceServer) PurgeMessages(context.Context, *PurgeMessagesRequest) (*PurgeMessagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) AddFilesToMessage(context.Context, *AddFilesToMessageRequest) (*AddFilesToMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddFilesToMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) BatchMutate(context.Context, *BatchMutateRequest) (*BatchMutateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchMutate not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateMessagePlugin(context.Context, *UpdateMessagePluginRequest) (*UpdateMessagePluginResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMessagePlugin not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdatePluginState(context.Context, *UpdatePluginStateRequest) (*UpdatePluginStateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePluginState not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdatePluginError(context.Context, *UpdatePluginErrorRequest) (*UpdatePluginErrorResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePluginError not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateToolMessage(context.Context, *UpdateToolMessageRequest) (*UpdateToolMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateToolMessage not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateToolArguments(context.Context, *UpdateToolArgumentsRequest) (*UpdateToolArgumentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateToolArguments not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateMessageGroupMetadata(context.Context, *UpdateMessageGroupMetadataRequest) (*UpdateMessageGroupMetadataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMessageGroupMetadata not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateMessageRAG(context.Context, *UpdateMessageRAGRequest) (*UpdateMessageRAGResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateMessageRAG not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTranslate(context.Context, *UpdateTranslateRequest) (*UpdateTranslateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTranslate not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTTS(context.Context, *UpdateTTSRequest) (*UpdateTTSResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTTS not implemented")
+}
+func (UnimplementedConversationServiceServer) AssertToolDispatch(context.Context, *AssertToolDispatchRequest) (*AssertToolDispatchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssertToolDispatch not implemented")
+}
+func (UnimplementedConversationServiceServer) DiagnoseTopic(context.Context, *DiagnoseTopicRequest) (*DiagnoseTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiagnoseTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) RepairTopic(context.Context, *RepairTopicRequest) (*RepairTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RepairTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessagesByCursor(context.Context, *GetMessagesByCursorRequest) (*GetMessagesByCursorResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessagesByCursor not implemented")
+}
+func (UnimplementedConversationServiceServer) ListAll(context.Context, *ListAllRequest) (*ListAllResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAll not implemented")
+}
+func (UnimplementedConversationServiceServer) Count(context.Context, *CountRequest) (*CountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Count not implemented")
+}
+func (UnimplementedConversationServiceServer) CountByTopic(context.Context, *CountByTopicRequest) (*CountByTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountByTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) CountWords(context.Context, *CountWordsRequest) (*CountWordsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountWords not implemented")
+}
+func (UnimplementedConversationServiceServer) TopicStats(context.Context, *TopicStatsRequest) (*TopicStatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TopicStats not implemented")
+}
+func (UnimplementedConversationServiceServer) RankModels(context.Context, *RankModelsRequest) (*RankModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RankModels not implemented")
+}
+func (UnimplementedConversationServiceServer) GetHeatmaps(context.Context, *GetHeatmapsRequest) (*GetHeatmapsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetHeatmaps not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTokenHeatmaps(context.Context, *GetTokenHeatmapsRequest) (*GetTokenHeatmapsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTokenHeatmaps not implemented")
+}
+func (UnimplementedConversationServiceServer) GetReasonings(context.Context, *GetReasoningsRequest) (*GetReasoningsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReasonings not implemented")
+}
+func (UnimplementedConversationServiceServer) GetMessageOrigin(context.Context, *GetMessageOriginRequest) (*GetMessageOriginResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessageOrigin not implemented")
+}
+func (UnimplementedConversationServiceServer) GetToolResultPayload(context.Context, *GetToolResultPayloadRequest) (*GetToolResultPayloadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetToolResultPayload not implemented")
+}
+func (UnimplementedConversationServiceServer) GetToolResultPayloads(context.Context, *GetToolResultPayloadsRequest) (*GetToolResultPayloadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetToolResultPayloads not implemented")
+}
+func (UnimplementedConversationServiceServer) GetInterventionSnapshot(context.Context, *GetInterventionSnapshotRequest) (*GetInterventionSnapshotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetInterventionSnapshot not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicPreviews(context.Context, *GetTopicPreviewsRequest) (*GetTopicPreviewsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicPreviews not implemented")
+}
+func (UnimplementedConversationServiceServer) SearchInTopic(context.Context, *SearchInTopicRequest) (*SearchInTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchInTopic not implemented")
+}
+func (UnimplementedConversationServiceServer) SearchMessages(context.Context, *SearchMessagesRequest) (*SearchMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchMessages not implemented")
+}
+func (UnimplementedConversationServiceServer) SearchByKeyword(context.Context, *SearchByKeywordRequest) (*SearchByKeywordResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchByKeyword not implemented")
+}
+func (UnimplementedConversationServiceServer) RemoveMessageQuery(context.Context, *RemoveMessageQueryRequest) (*RemoveMessageQueryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveMessageQuery not implemented")
+}
+func (UnimplementedConversationServiceServer) RemoveMessagesByAssistant(context.Context, *RemoveMessagesByAssistantRequest) (*RemoveMessagesByAssistantResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveMessagesByAssistant not implemented")
+}
+func (UnimplementedConversationServiceServer) RemoveMessagesByGroup(context.Context, *RemoveMessagesByGroupRequest) (*RemoveMessagesByGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveMessagesByGroup not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateCompressionGroup(context.Context, *CreateCompressionGroupRequest) (*CreateCompressionGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateCompressionGroup not implemented")
+}
+func (UnimplementedConversationServiceServer) FinalizeCompression(context.Context, *FinalizeCompressionRequest) (*FinalizeCompressionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinalizeCompression not implemented")
+}
+func (UnimplementedConversationServiceServer) CancelCompression(context.Context, *CancelCompressionRequest) (*CancelCompressionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelCompression not implemented")
+}
+func (UnimplementedConversationServiceServer) GetCompressedGroupMembers(context.Context, *GetCompressedGroupMembersRequest) (*GetCompressedGroupMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCompressedGroupMembers not implemented")
 }
 func (UnimplementedConversationServiceServer) GetThread(context.Context, *GetThreadRequest) (*GetThreadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetThread not implemented")
@@ -3122,6 +3908,708 @@ func _ConversationService_PurgeMessages_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConversationService_AddFilesToMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddFilesToMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).AddFilesToMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_AddFilesToMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).AddFilesToMessage(ctx, req.(*AddFilesToMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_BatchMutate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchMutateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).BatchMutate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_BatchMutate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).BatchMutate(ctx, req.(*BatchMutateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateMessagePlugin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMessagePluginRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateMessagePlugin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateMessagePlugin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateMessagePlugin(ctx, req.(*UpdateMessagePluginRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdatePluginState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePluginStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdatePluginState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdatePluginState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdatePluginState(ctx, req.(*UpdatePluginStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdatePluginError_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePluginErrorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdatePluginError(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdatePluginError_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdatePluginError(ctx, req.(*UpdatePluginErrorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateToolMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateToolMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateToolMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateToolMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateToolMessage(ctx, req.(*UpdateToolMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateToolArguments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateToolArgumentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateToolArguments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateToolArguments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateToolArguments(ctx, req.(*UpdateToolArgumentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateMessageGroupMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMessageGroupMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateMessageGroupMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateMessageGroupMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateMessageGroupMetadata(ctx, req.(*UpdateMessageGroupMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateMessageRAG_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMessageRAGRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateMessageRAG(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateMessageRAG_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateMessageRAG(ctx, req.(*UpdateMessageRAGRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTranslate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTranslateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTranslate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTranslate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTranslate(ctx, req.(*UpdateTranslateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTTS_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTTSRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTTS(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTTS_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTTS(ctx, req.(*UpdateTTSRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_AssertToolDispatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssertToolDispatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).AssertToolDispatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_AssertToolDispatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).AssertToolDispatch(ctx, req.(*AssertToolDispatchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DiagnoseTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiagnoseTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DiagnoseTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DiagnoseTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DiagnoseTopic(ctx, req.(*DiagnoseTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RepairTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RepairTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RepairTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RepairTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RepairTopic(ctx, req.(*RepairTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessagesByCursor_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessagesByCursorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessagesByCursor(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessagesByCursor_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessagesByCursor(ctx, req.(*GetMessagesByCursorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListAll_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAllRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListAll(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListAll_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListAll(ctx, req.(*ListAllRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_Count_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).Count(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_Count_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).Count(ctx, req.(*CountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CountByTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountByTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CountByTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CountByTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CountByTopic(ctx, req.(*CountByTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CountWords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountWordsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CountWords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CountWords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CountWords(ctx, req.(*CountWordsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_TopicStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TopicStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).TopicStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_TopicStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).TopicStats(ctx, req.(*TopicStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RankModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RankModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RankModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RankModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RankModels(ctx, req.(*RankModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetHeatmaps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetHeatmapsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetHeatmaps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetHeatmaps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetHeatmaps(ctx, req.(*GetHeatmapsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTokenHeatmaps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTokenHeatmapsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTokenHeatmaps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTokenHeatmaps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTokenHeatmaps(ctx, req.(*GetTokenHeatmapsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetReasonings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReasoningsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetReasonings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetReasonings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetReasonings(ctx, req.(*GetReasoningsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetMessageOrigin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageOriginRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetMessageOrigin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetMessageOrigin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetMessageOrigin(ctx, req.(*GetMessageOriginRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetToolResultPayload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetToolResultPayloadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetToolResultPayload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetToolResultPayload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetToolResultPayload(ctx, req.(*GetToolResultPayloadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetToolResultPayloads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetToolResultPayloadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetToolResultPayloads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetToolResultPayloads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetToolResultPayloads(ctx, req.(*GetToolResultPayloadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetInterventionSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetInterventionSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetInterventionSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetInterventionSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetInterventionSnapshot(ctx, req.(*GetInterventionSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicPreviews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicPreviewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicPreviews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicPreviews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicPreviews(ctx, req.(*GetTopicPreviewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SearchInTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchInTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SearchInTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SearchInTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SearchInTopic(ctx, req.(*SearchInTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SearchMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SearchMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SearchMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SearchMessages(ctx, req.(*SearchMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_SearchByKeyword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchByKeywordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).SearchByKeyword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_SearchByKeyword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).SearchByKeyword(ctx, req.(*SearchByKeywordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RemoveMessageQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveMessageQueryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RemoveMessageQuery(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RemoveMessageQuery_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RemoveMessageQuery(ctx, req.(*RemoveMessageQueryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RemoveMessagesByAssistant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveMessagesByAssistantRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RemoveMessagesByAssistant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RemoveMessagesByAssistant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RemoveMessagesByAssistant(ctx, req.(*RemoveMessagesByAssistantRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RemoveMessagesByGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveMessagesByGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RemoveMessagesByGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RemoveMessagesByGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RemoveMessagesByGroup(ctx, req.(*RemoveMessagesByGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateCompressionGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateCompressionGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateCompressionGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateCompressionGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateCompressionGroup(ctx, req.(*CreateCompressionGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_FinalizeCompression_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinalizeCompressionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).FinalizeCompression(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_FinalizeCompression_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).FinalizeCompression(ctx, req.(*FinalizeCompressionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CancelCompression_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelCompressionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CancelCompression(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CancelCompression_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CancelCompression(ctx, req.(*CancelCompressionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetCompressedGroupMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCompressedGroupMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetCompressedGroupMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetCompressedGroupMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetCompressedGroupMembers(ctx, req.(*GetCompressedGroupMembersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ConversationService_GetThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetThreadRequest)
 	if err := dec(in); err != nil {
@@ -3838,6 +5326,162 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeMessages",
 			Handler:    _ConversationService_PurgeMessages_Handler,
+		},
+		{
+			MethodName: "AddFilesToMessage",
+			Handler:    _ConversationService_AddFilesToMessage_Handler,
+		},
+		{
+			MethodName: "BatchMutate",
+			Handler:    _ConversationService_BatchMutate_Handler,
+		},
+		{
+			MethodName: "UpdateMessagePlugin",
+			Handler:    _ConversationService_UpdateMessagePlugin_Handler,
+		},
+		{
+			MethodName: "UpdatePluginState",
+			Handler:    _ConversationService_UpdatePluginState_Handler,
+		},
+		{
+			MethodName: "UpdatePluginError",
+			Handler:    _ConversationService_UpdatePluginError_Handler,
+		},
+		{
+			MethodName: "UpdateToolMessage",
+			Handler:    _ConversationService_UpdateToolMessage_Handler,
+		},
+		{
+			MethodName: "UpdateToolArguments",
+			Handler:    _ConversationService_UpdateToolArguments_Handler,
+		},
+		{
+			MethodName: "UpdateMessageGroupMetadata",
+			Handler:    _ConversationService_UpdateMessageGroupMetadata_Handler,
+		},
+		{
+			MethodName: "UpdateMessageRAG",
+			Handler:    _ConversationService_UpdateMessageRAG_Handler,
+		},
+		{
+			MethodName: "UpdateTranslate",
+			Handler:    _ConversationService_UpdateTranslate_Handler,
+		},
+		{
+			MethodName: "UpdateTTS",
+			Handler:    _ConversationService_UpdateTTS_Handler,
+		},
+		{
+			MethodName: "AssertToolDispatch",
+			Handler:    _ConversationService_AssertToolDispatch_Handler,
+		},
+		{
+			MethodName: "DiagnoseTopic",
+			Handler:    _ConversationService_DiagnoseTopic_Handler,
+		},
+		{
+			MethodName: "RepairTopic",
+			Handler:    _ConversationService_RepairTopic_Handler,
+		},
+		{
+			MethodName: "GetMessagesByCursor",
+			Handler:    _ConversationService_GetMessagesByCursor_Handler,
+		},
+		{
+			MethodName: "ListAll",
+			Handler:    _ConversationService_ListAll_Handler,
+		},
+		{
+			MethodName: "Count",
+			Handler:    _ConversationService_Count_Handler,
+		},
+		{
+			MethodName: "CountByTopic",
+			Handler:    _ConversationService_CountByTopic_Handler,
+		},
+		{
+			MethodName: "CountWords",
+			Handler:    _ConversationService_CountWords_Handler,
+		},
+		{
+			MethodName: "TopicStats",
+			Handler:    _ConversationService_TopicStats_Handler,
+		},
+		{
+			MethodName: "RankModels",
+			Handler:    _ConversationService_RankModels_Handler,
+		},
+		{
+			MethodName: "GetHeatmaps",
+			Handler:    _ConversationService_GetHeatmaps_Handler,
+		},
+		{
+			MethodName: "GetTokenHeatmaps",
+			Handler:    _ConversationService_GetTokenHeatmaps_Handler,
+		},
+		{
+			MethodName: "GetReasonings",
+			Handler:    _ConversationService_GetReasonings_Handler,
+		},
+		{
+			MethodName: "GetMessageOrigin",
+			Handler:    _ConversationService_GetMessageOrigin_Handler,
+		},
+		{
+			MethodName: "GetToolResultPayload",
+			Handler:    _ConversationService_GetToolResultPayload_Handler,
+		},
+		{
+			MethodName: "GetToolResultPayloads",
+			Handler:    _ConversationService_GetToolResultPayloads_Handler,
+		},
+		{
+			MethodName: "GetInterventionSnapshot",
+			Handler:    _ConversationService_GetInterventionSnapshot_Handler,
+		},
+		{
+			MethodName: "GetTopicPreviews",
+			Handler:    _ConversationService_GetTopicPreviews_Handler,
+		},
+		{
+			MethodName: "SearchInTopic",
+			Handler:    _ConversationService_SearchInTopic_Handler,
+		},
+		{
+			MethodName: "SearchMessages",
+			Handler:    _ConversationService_SearchMessages_Handler,
+		},
+		{
+			MethodName: "SearchByKeyword",
+			Handler:    _ConversationService_SearchByKeyword_Handler,
+		},
+		{
+			MethodName: "RemoveMessageQuery",
+			Handler:    _ConversationService_RemoveMessageQuery_Handler,
+		},
+		{
+			MethodName: "RemoveMessagesByAssistant",
+			Handler:    _ConversationService_RemoveMessagesByAssistant_Handler,
+		},
+		{
+			MethodName: "RemoveMessagesByGroup",
+			Handler:    _ConversationService_RemoveMessagesByGroup_Handler,
+		},
+		{
+			MethodName: "CreateCompressionGroup",
+			Handler:    _ConversationService_CreateCompressionGroup_Handler,
+		},
+		{
+			MethodName: "FinalizeCompression",
+			Handler:    _ConversationService_FinalizeCompression_Handler,
+		},
+		{
+			MethodName: "CancelCompression",
+			Handler:    _ConversationService_CancelCompression_Handler,
+		},
+		{
+			MethodName: "GetCompressedGroupMembers",
+			Handler:    _ConversationService_GetCompressedGroupMembers_Handler,
 		},
 		{
 			MethodName: "GetThread",

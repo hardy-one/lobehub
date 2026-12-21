@@ -13,3 +13,15 @@ pgx、Redis 或任何 store 包（由 `.golangci.yml` 的 `domain-core-pure` dep
 Unicode 完整大小写折叠与 JS `toUpperCase` 在极端非拉丁码点上存在语言级差异，非拉丁名称按基线
 回落 `TEAM`。`IsWorkspaceSlugValid` 对应 API schema 的格式 / 长度规则；store 本身按真实 PG
 `varchar(100)` 约束映射错误，不拒绝历史短 slug。
+
+## Project 规则（L3 workspace 域 E，LOBE-759）
+
+`project_rules.go` 新增无 I/O 的项目聚合规则，供 store / app / API 共用：
+
+| 规则 | 基线依据 | 语义 |
+| --- | --- | --- |
+| `ProjectStatus*`、`IsProjectStatus`、`IsDirectProjectStatusUpdate`、`CanUpdateProjectStatus` | `packages/types/src/project/index.ts:27-37`；`packages/database/src/models/project/index.ts` `updateStatus` | 状态枚举 `backlog/active/paused/reviewing/completed/canceled/archived`；直接状态更新只允许 backlog/active/paused/canceled/archived；`reviewing` 当前拒绝所有直接更新，`completed` 只能转 `archived`，存在 `completed_review_id` 的已归档项目只能保持/转 `archived`（须先走 review reopen） |
+| `ProjectVisibility*`、`IsProjectVisibility`、`CanReadProject` | `buildWorkspaceWhere`（`packages/database/src/utils/workspace.ts`） | `public` 同 scope 可读，`private` 仅创作者可读 |
+| `IsProjectIDValid`、`IsProjectSlugValid`、`NormalizeProjectIdentifier`、`IsProjectIdentifierLengthValid`、`IsProjectIdentifierFormatValid` | `packages/types/src/project/index.ts:1-7`；`models/projectIdentifier.ts`；`apps/server/src/routers/lambda/project.ts` zod | ID `^prj_[0-9A-Za-z]{12}$`；slug 3 段式小写/数字/单个 `-`/`_`、≤100；identifier trim+大写后 3–6 位；API 用 `^[A-Z][A-Z0-9]{2,5}$`（store 只按 3–6 位归一化） |
+| `CanEditProjects`、`CanManageProjectMembers`、`ResolveProjectRole` | `apps/server/src/routers/lambda/project.ts` `projectWriteProcedure`；`ProjectModel.getPermissions/membersManageable`；`services/acceptanceReview/projectAccess.ts` | 活跃 workspace 角色的 owner/admin/member 可编辑，viewer 只读；项目成员覆盖管理需创作者或 workspace owner/admin；角色解析 override 优先并将 owner/admin 归一化为 admin |
+| `IsProjectMemberRole`、`IsProjectWorkingDirectoryPermission` | `packages/types/src/project/index.ts:41-60` | project member 仅 `viewer/member/admin`；目录权限仅 `readOnly/readWrite` |

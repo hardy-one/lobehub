@@ -105,6 +105,42 @@ var (
 	// ErrPendingAgentTransfer is returned when deleting a workspace while a
 	// pending transfer agent-history job still references it.
 	ErrPendingAgentTransfer = errors.New("workspace/store: workspace has a pending agent transfer")
+	// ErrProjectIDConflict matches a duplicate projects.id primary key.
+	ErrProjectIDConflict = errors.New("workspace/store: project id already exists")
+	// ErrProjectSlugConflict matches projects_slug_user_id_unique /
+	// projects_slug_workspace_id_unique.
+	ErrProjectSlugConflict = errors.New("workspace/store: project slug already exists")
+	// ErrProjectIdentifierConflict matches projects_identifier_user_id_unique /
+	// projects_identifier_workspace_id_unique.
+	ErrProjectIdentifierConflict = errors.New("workspace/store: project identifier already exists")
+	// ErrProjectMemberConflict matches project_members_project_user_unique.
+	ErrProjectMemberConflict = errors.New("workspace/store: project member already exists")
+	// ErrProjectMemberIDConflict matches project_members_pkey.
+	ErrProjectMemberIDConflict = errors.New("workspace/store: project member id already exists")
+	// ErrProjectWorkingDirectoryIDConflict matches project_working_directories_pkey.
+	ErrProjectWorkingDirectoryIDConflict = errors.New("workspace/store: project working directory id already exists")
+	// ErrProjectWorkingDirectoryConflict matches
+	// project_working_directories_project_device_path_unique.
+	ErrProjectWorkingDirectoryConflict = errors.New("workspace/store: project working directory location already exists")
+	// ErrProjectWorkingDirectoryPrimaryConflict matches
+	// project_working_directories_project_primary_unique.
+	ErrProjectWorkingDirectoryPrimaryConflict = errors.New("workspace/store: project already has a primary working directory")
+	// ErrProjectEnvironmentIDConflict matches project_environments_pkey.
+	ErrProjectEnvironmentIDConflict = errors.New("workspace/store: project environment id already exists")
+	// ErrProjectEnvironmentConflict matches
+	// project_environments_project_environment_unique.
+	ErrProjectEnvironmentConflict = errors.New("workspace/store: project environment already linked")
+	// ErrProjectEnvironmentDefaultConflict matches
+	// project_environments_project_default_unique.
+	ErrProjectEnvironmentDefaultConflict = errors.New("workspace/store: project already has a default environment")
+	// ErrInvalidProjectStatus is returned for unsupported project status values.
+	ErrInvalidProjectStatus = errors.New("workspace/store: invalid project status")
+	// ErrProjectStatusTransition is returned when a direct project status update
+	// is not allowed from the current state and completion review state.
+	ErrProjectStatusTransition = errors.New("workspace/store: project status transition not allowed")
+	// ErrProjectMemberRequiresWorkspace is returned when a project member
+	// override is written for a personal (workspace-less) project.
+	ErrProjectMemberRequiresWorkspace = errors.New("workspace/store: project members require a workspace project")
 )
 
 // Error is the typed error returned by store operations. Error() includes the
@@ -238,6 +274,28 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrUserSettingsIDConflict)
 	case "workspace_user_settings_workspace_id_user_id_unique":
 		sentinels = append(sentinels, ErrUserSettingsConflict)
+	case "projects_pkey":
+		sentinels = append(sentinels, ErrProjectIDConflict)
+	case "projects_slug_user_id_unique", "projects_slug_workspace_id_unique":
+		sentinels = append(sentinels, ErrProjectSlugConflict)
+	case "projects_identifier_user_id_unique", "projects_identifier_workspace_id_unique":
+		sentinels = append(sentinels, ErrProjectIdentifierConflict)
+	case "project_members_project_user_unique":
+		sentinels = append(sentinels, ErrProjectMemberConflict)
+	case "project_members_pkey":
+		sentinels = append(sentinels, ErrProjectMemberIDConflict)
+	case "project_working_directories_pkey":
+		sentinels = append(sentinels, ErrProjectWorkingDirectoryIDConflict)
+	case "project_working_directories_project_device_path_unique":
+		sentinels = append(sentinels, ErrProjectWorkingDirectoryConflict)
+	case "project_working_directories_project_primary_unique":
+		sentinels = append(sentinels, ErrProjectWorkingDirectoryPrimaryConflict)
+	case "project_environments_pkey":
+		sentinels = append(sentinels, ErrProjectEnvironmentIDConflict)
+	case "project_environments_project_environment_unique":
+		sentinels = append(sentinels, ErrProjectEnvironmentConflict)
+	case "project_environments_project_default_unique":
+		sentinels = append(sentinels, ErrProjectEnvironmentDefaultConflict)
 	}
 	return sentinels
 }

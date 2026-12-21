@@ -1,0 +1,490 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/workspace/workspace.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// ProjectService is the workspace bounded-context contract for collaborative
+// projects and their direct workspace-owned relations. It covers the
+// PostgreSQL-backed project row, project member role overrides, and project
+// environment links that are part of the frozen schema.
+//
+// Every RPC derives its actor and workspace scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. An empty actor
+// workspace selects personal scope; a non-empty actor workspace pins every
+// read and write to that workspace. Request messages never carry a caller user
+// id or a selectable workspace scope.
+//
+// Out of scope for this service: completion review workflow, project sites,
+// works, project knowledge-base links, agent/chat-group bindings, tasks, goals,
+// dashboards, acceptance, SCM/Linear integration and automatic environment
+// creation.
+service ProjectService {
+  // Reports whether a project identifier is free in the actor's scope
+  // (baseline ProjectModel.isIdentifierTaken). exclude_project_id excludes one
+  // project from the lookup for update flows.
+  rpc CheckProjectIdentifierAvailable(CheckProjectIdentifierAvailableRequest) returns (CheckProjectIdentifierAvailableResponse);
+
+  // Creates a project in the actor's scope with the caller as its creator
+  // (baseline ProjectModel.create / InsertProjectInput). Slug, identifier,
+  // status, visibility and timestamps follow the frozen schema defaults.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+
+  // Resolves one project visible to the actor by exact id, slug or
+  // case-insensitive identifier, with id taking precedence over slug and slug
+  // over identifier (baseline ProjectModel.findByReference).
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse);
+
+  // Lists projects visible to the actor, optionally filtered by status, ordered
+  // by updated_at DESC with id ASC as a deterministic tie-breaker (baseline
+  // ProjectModel.list). Soft-deleted projects are excluded.
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+
+  // Patches name, slug, description, avatar and visibility of a project the
+  // actor may edit. Only the project creator may change visibility (baseline
+  // project.update).
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse);
+
+  // Applies a direct project status change (backlog, active, paused, canceled
+  // or archived). reviewing and completed are settled by the completion review
+  // workflow and are rejected here (baseline ProjectModel.updateStatus).
+  rpc UpdateProjectStatus(UpdateProjectStatusRequest) returns (UpdateProjectStatusResponse);
+
+  // Hard-deletes a project the actor may edit and cascades project-owned rows
+  // (baseline ProjectModel.delete). An environment owned by the project is
+  // released first: deleted when nothing was built from it, otherwise detached
+  // under a project-derived unique name.
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+
+  // Returns one active project member role override for a workspace project.
+  rpc GetProjectMember(GetProjectMemberRequest) returns (GetProjectMemberResponse);
+
+  // Lists active project member role overrides for a workspace project,
+  // joined against active workspace members (baseline
+  // ProjectMemberModel.listByProject).
+  rpc ListProjectMembers(ListProjectMembersRequest) returns (ListProjectMembersResponse);
+
+  // Upserts a project member role override for an active workspace member
+  // (baseline ProjectMemberModel.add). The caller must be the project creator
+  // or an active workspace Admin/Owner.
+  rpc AddProjectMember(AddProjectMemberRequest) returns (AddProjectMemberResponse);
+
+  // Updates the role of an existing project member override. The caller must
+  // be the project creator or an active workspace Admin/Owner.
+  rpc UpdateProjectMemberRole(UpdateProjectMemberRoleRequest) returns (UpdateProjectMemberRoleResponse);
+
+  // Removes a project member role override so the member inherits their
+  // workspace role again (baseline ProjectMemberModel.clearRole).
+  rpc RemoveProjectMember(RemoveProjectMemberRequest) returns (RemoveProjectMemberResponse);
+
+  // Returns one project environment link of the project.
+  rpc GetProjectEnvironment(GetProjectEnvironmentRequest) returns (GetProjectEnvironmentResponse);
+
+  // Lists a project's environment links ordered by sort_order, created_at and
+  // id.
+  rpc ListProjectEnvironments(ListProjectEnvironmentsRequest) returns (ListProjectEnvironmentsResponse);
+
+  // Links an environment visible in the project's scope to the project, or
+  // updates the existing link for that (project, environment) pair.
+  rpc AddProjectEnvironment(AddProjectEnvironmentRequest) returns (AddProjectEnvironmentResponse);
+
+  // Patches an existing project environment link's enabled, default, sort
+  // order and default instance fields.
+  rpc UpdateProjectEnvironment(UpdateProjectEnvironmentRequest) returns (UpdateProjectEnvironmentResponse);
+
+  // Removes a project environment link. The environment row itself is left
+  // intact.
+  rpc RemoveProjectEnvironment(RemoveProjectEnvironmentRequest) returns (RemoveProjectEnvironmentResponse);
+}
+
+// ProjectWorkingDirectoryService manages the device-backed directories bound
+// to a project. It is split from ProjectService so working-directory writes
+// can evolve independently; every operation derives actor scope from the same
+// verified kernel.ActorContext and requires visibility of the owning project.
+service ProjectWorkingDirectoryService {
+  // Lists a project's working directories ordered by sort_order, created_at
+  // and id.
+  rpc ListProjectWorkingDirectories(ListProjectWorkingDirectoriesRequest) returns (ListProjectWorkingDirectoriesResponse);
+
+  // Returns one working directory of the project.
+  rpc GetProjectWorkingDirectory(GetProjectWorkingDirectoryRequest) returns (GetProjectWorkingDirectoryResponse);
+
+  // Creates a working directory on a device visible in the project's scope.
+  // Setting is_primary clears the project's previous primary in the same
+  // transaction.
+  rpc CreateProjectWorkingDirectory(CreateProjectWorkingDirectoryRequest) returns (CreateProjectWorkingDirectoryResponse);
+
+  // Patches a working directory's device, path, name, permission, primary flag
+  // and sort order.
+  rpc UpdateProjectWorkingDirectory(UpdateProjectWorkingDirectoryRequest) returns (UpdateProjectWorkingDirectoryResponse);
+
+  // Removes a working directory binding from the project.
+  rpc DeleteProjectWorkingDirectory(DeleteProjectWorkingDirectoryRequest) returns (DeleteProjectWorkingDirectoryResponse);
+}
+
+// ProjectStatus mirrors public.projects.status values from the frozen schema.
+enum ProjectStatus {
+  PROJECT_STATUS_UNSPECIFIED = 0;
+  PROJECT_STATUS_BACKLOG = 1;
+  PROJECT_STATUS_ACTIVE = 2;
+  PROJECT_STATUS_PAUSED = 3;
+  PROJECT_STATUS_REVIEWING = 4;
+  PROJECT_STATUS_COMPLETED = 5;
+  PROJECT_STATUS_CANCELED = 6;
+  PROJECT_STATUS_ARCHIVED = 7;
+}
+
+// ProjectVisibility mirrors public.projects.visibility values.
+enum ProjectVisibility {
+  PROJECT_VISIBILITY_UNSPECIFIED = 0;
+  PROJECT_VISIBILITY_PRIVATE = 1;
+  PROJECT_VISIBILITY_PUBLIC = 2;
+}
+
+// ProjectMemberRole mirrors public.project_members.role values.
+enum ProjectMemberRole {
+  PROJECT_MEMBER_ROLE_UNSPECIFIED = 0;
+  PROJECT_MEMBER_ROLE_VIEWER = 1;
+  PROJECT_MEMBER_ROLE_MEMBER = 2;
+  PROJECT_MEMBER_ROLE_ADMIN = 3;
+}
+
+// ProjectWorkingDirectoryPermission mirrors
+// public.project_working_directories.permission values.
+enum ProjectWorkingDirectoryPermission {
+  PROJECT_WORKING_DIRECTORY_PERMISSION_UNSPECIFIED = 0;
+  PROJECT_WORKING_DIRECTORY_PERMISSION_READ_ONLY = 1;
+  PROJECT_WORKING_DIRECTORY_PERMISSION_READ_WRITE = 2;
+}
+
+// Project mirrors one public.projects row. Nullable columns use proto3
+// optional; timestamps are unset when the SQL column is NULL.
+message Project {
+  string id = 1;
+  optional string slug = 2;
+  string name = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  optional string identifier = 6;
+  ProjectStatus status = 7;
+  optional int32 sort_order = 8;
+  string user_id = 9;
+  optional string workspace_id = 10;
+  ProjectVisibility visibility = 11;
+  optional string coordinator_agent_id = 12;
+  optional string completed_review_id = 13;
+  google.protobuf.Timestamp started_at = 14;
+  google.protobuf.Timestamp completed_at = 15;
+  google.protobuf.Timestamp archived_at = 16;
+  google.protobuf.Timestamp accessed_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+  google.protobuf.Timestamp deleted_at = 20;
+  optional bool is_deleted = 21;
+}
+
+// ProjectWorkingDirectory mirrors one public.project_working_directories row.
+message ProjectWorkingDirectory {
+  string id = 1;
+  string project_id = 2;
+  optional string device_id = 3;
+  optional string workspace_id = 4;
+  optional string added_by_user_id = 5;
+  string path = 6;
+  string name = 7;
+  ProjectWorkingDirectoryPermission permission = 8;
+  bool is_primary = 9;
+  int32 sort_order = 10;
+  google.protobuf.Timestamp accessed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// ProjectMember mirrors one public.project_members row.
+message ProjectMember {
+  string id = 1;
+  string project_id = 2;
+  string workspace_id = 3;
+  string user_id = 4;
+  optional string added_by_user_id = 5;
+  ProjectMemberRole role = 6;
+  google.protobuf.Timestamp accessed_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// ProjectEnvironment mirrors one public.project_environments row.
+message ProjectEnvironment {
+  string id = 1;
+  string project_id = 2;
+  string environment_id = 3;
+  optional string workspace_id = 4;
+  optional string added_by_user_id = 5;
+  optional string default_instance_id = 6;
+  bool enabled = 7;
+  bool is_default = 8;
+  int32 sort_order = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message CheckProjectIdentifierAvailableRequest {
+  string identifier = 1;
+  // Optional project id excluded from the check for update flows.
+  string exclude_project_id = 2;
+}
+
+message CheckProjectIdentifierAvailableResponse {
+  bool available = 1;
+}
+
+message CreateProjectRequest {
+  // Optional caller-reserved id matching the prj_ shape. Generated when unset.
+  optional string id = 1;
+  string name = 2;
+  // Generated slug when unset; validated with the project slug rules when set.
+  optional string slug = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  // Normalized to upper case and validated as a 3-6 character identifier.
+  optional string identifier = 6;
+  // Defaults to PUBLIC when unspecified.
+  ProjectVisibility visibility = 7;
+  // Optional agent id visible in the actor's scope; validated against agents.
+  optional string coordinator_agent_id = 8;
+}
+
+message CreateProjectResponse {
+  Project project = 1;
+}
+
+message GetProjectRequest {
+  // Project id, slug or case-insensitive identifier.
+  string id = 1;
+}
+
+message GetProjectResponse {
+  Project project = 1;
+}
+
+message ListProjectsRequest {
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 1;
+  int32 offset = 2;
+  // Empty returns every status.
+  repeated ProjectStatus statuses = 3;
+}
+
+message ListProjectsResponse {
+  repeated Project items = 1;
+}
+
+message UpdateProjectRequest {
+  string id = 1;
+  optional string name = 2;
+  // Absent leaves slug unchanged; present without value clears it to NULL.
+  NullableString slug = 3;
+  // Absent leaves description unchanged; present without value clears it.
+  NullableString description = 4;
+  // Absent leaves avatar unchanged; present without value clears it.
+  NullableString avatar = 5;
+  // Only the project creator may provide a visibility change.
+  optional ProjectVisibility visibility = 6;
+}
+
+message UpdateProjectResponse {
+  Project project = 1;
+}
+
+message UpdateProjectStatusRequest {
+  string id = 1;
+  // Must be BACKLOG, ACTIVE, PAUSED, CANCELED or ARCHIVED.
+  ProjectStatus status = 2;
+}
+
+message UpdateProjectStatusResponse {
+  Project project = 1;
+}
+
+message DeleteProjectRequest {
+  string id = 1;
+}
+
+message DeleteProjectResponse {
+  bool deleted = 1;
+  string project_id = 2;
+}
+
+message GetProjectMemberRequest {
+  string project_id = 1;
+  string user_id = 2;
+}
+
+message GetProjectMemberResponse {
+  ProjectMember member = 1;
+}
+
+message ListProjectMembersRequest {
+  string project_id = 1;
+}
+
+message ListProjectMembersResponse {
+  repeated ProjectMember items = 1;
+}
+
+message AddProjectMemberRequest {
+  string project_id = 1;
+  string user_id = 2;
+  // Defaults to MEMBER when unspecified.
+  ProjectMemberRole role = 3;
+}
+
+message AddProjectMemberResponse {
+  ProjectMember member = 1;
+}
+
+message UpdateProjectMemberRoleRequest {
+  string project_id = 1;
+  string user_id = 2;
+  // Must be VIEWER, MEMBER or ADMIN.
+  ProjectMemberRole role = 3;
+}
+
+message UpdateProjectMemberRoleResponse {
+  ProjectMember member = 1;
+}
+
+message RemoveProjectMemberRequest {
+  string project_id = 1;
+  string user_id = 2;
+}
+
+message RemoveProjectMemberResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string user_id = 3;
+}
+
+message GetProjectEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message GetProjectEnvironmentResponse {
+  ProjectEnvironment environment = 1;
+}
+
+message ListProjectEnvironmentsRequest {
+  string project_id = 1;
+}
+
+message ListProjectEnvironmentsResponse {
+  repeated ProjectEnvironment items = 1;
+}
+
+message AddProjectEnvironmentRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  // Optional instance belonging to environment_id.
+  optional string default_instance_id = 3;
+  // Defaults to true when unset.
+  optional bool enabled = 4;
+  // Defaults to false when unset; setting it clears the project's previous default.
+  optional bool is_default = 5;
+  // Defaults to 0 when unset.
+  optional int32 sort_order = 6;
+}
+
+message AddProjectEnvironmentResponse {
+  ProjectEnvironment environment = 1;
+}
+
+message UpdateProjectEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+  // Absent leaves default_instance_id unchanged; present without value clears it.
+  NullableString default_instance_id = 3;
+  optional bool enabled = 4;
+  optional bool is_default = 5;
+  optional int32 sort_order = 6;
+}
+
+message UpdateProjectEnvironmentResponse {
+  ProjectEnvironment environment = 1;
+}
+
+message RemoveProjectEnvironmentRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message RemoveProjectEnvironmentResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string id = 3;
+}
+
+message ListProjectWorkingDirectoriesRequest {
+  string project_id = 1;
+}
+
+message ListProjectWorkingDirectoriesResponse {
+  repeated ProjectWorkingDirectory items = 1;
+}
+
+message GetProjectWorkingDirectoryRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message GetProjectWorkingDirectoryResponse {
+  ProjectWorkingDirectory directory = 1;
+}
+
+message CreateProjectWorkingDirectoryRequest {
+  string project_id = 1;
+  optional string device_id = 2;
+  string path = 3;
+  string name = 4;
+  // Defaults to READ_WRITE when unspecified.
+  ProjectWorkingDirectoryPermission permission = 5;
+  // Defaults to false when unset; setting it clears the project's previous primary.
+  optional bool is_primary = 6;
+  // Defaults to 0 when unset.
+  optional int32 sort_order = 7;
+}
+
+message CreateProjectWorkingDirectoryResponse {
+  ProjectWorkingDirectory directory = 1;
+}
+
+message UpdateProjectWorkingDirectoryRequest {
+  string project_id = 1;
+  string id = 2;
+  // Absent leaves device_id unchanged; present without value clears it.
+  NullableString device_id = 3;
+  optional string path = 4;
+  optional string name = 5;
+  optional ProjectWorkingDirectoryPermission permission = 6;
+  optional bool is_primary = 7;
+  optional int32 sort_order = 8;
+}
+
+message UpdateProjectWorkingDirectoryResponse {
+  ProjectWorkingDirectory directory = 1;
+}
+
+message DeleteProjectWorkingDirectoryRequest {
+  string project_id = 1;
+  string id = 2;
+}
+
+message DeleteProjectWorkingDirectoryResponse {
+  bool deleted = 1;
+  string project_id = 2;
+  string id = 3;
+}

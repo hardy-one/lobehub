@@ -935,3 +935,59 @@ wiring 侧无需重复入队；`RoomWriter` 的空 patch（`hasPatch=false`）�
 - 仅 `documents` 实体接入 outbox；`files` / `knowledgeBases` / `messages` /
   `topics` / `userMemories` 等其它基线触发器和 KB 写入引发的 documents 间接更新
   仍为缺口。
+
+## 13. FileURLAccessor 与 S3 预签名（LOBE-754）
+
+新增 `file_url_accessor.go` 与 `file_url_accessor_test.go`，把对象存储访问接到
+`core.FileURLAccessor`：
+
+```go
+type ObjectStorageCredentialsResolver interface {
+    ResolveCredentials(ctx context.Context) (storage.Credentials, error)
+}
+type ObjectStoragePresigner interface {
+    PresignGet(ctx context.Context, key string, opts storage.PresignGetOptions,
+        credentials storage.Credentials) (string, error)
+}
+type FileStorageKeyResolver interface {
+    ResolveStorageKey(ctx context.Context, fileID string) (string, error)
+}
+
+type S3FileURLAccessorOptions struct {
+    Storage     storage.Config
+    ProxyBaseURL string
+    Dev          bool
+    Disabled     bool
+    Presigner    ObjectStoragePresigner
+    Credentials  ObjectStorageCredentialsResolver
+    KeyResolver  FileStorageKeyResolver
+    Clock        func() time.Time
+    HTTPClient   *http.Client
+}
+func NewS3FileURLAccessor(opts S3FileURLAccessorOptions) (*S3FileURLAccessor, error)
+func NewS3FileURLAccessorFromEnv(db *sql.DB, options ...S3FileURLAccessorOption) (*S3FileURLAccessor, error)
+```
+
+- `GetFileAccessURL` 对齐基线 `FileService.getFileAccessUrl`：非 development 且 file id
+  存在时返回 `${LOBEHUB_URL || APP_URL}/f/{id}` 代理 URL（不依赖 S3 凭据）；development
+  或直接 `GetFullFileURL` 时走存储 key 解析与签名。
+- `GetFullFileURL` 对齐 `S3StaticFileImpl.getFullFileUrl`：`internal://` / 空 URL → `""`；
+  公共域名 + `S3_SET_ACL` 生成稳定 CDN URL；否则调用注入 presigner 返回 SigV4 GET URL；
+  `/f/{id}` 经 `SQLFileStorageKeyResolver`（基线 `FileModel.getFileById` 无作用域查询）
+  反查 `files.url`；支持 path-style bucket 前缀与 virtual-host path。
+- 凭据解析：`EnvObjectStorageCredentials` 读取 `S3_ACCESS_KEY_ID` /
+  `S3_SECRET_ACCESS_KEY`；`KeyVaultsObjectStorageCredentials` 用
+  `platform/crypto.KeyVaultsGateKeeper` 解密 `user_settings.key_vaults` 形状的 AES-GCM
+  JSON（读取同名 key 与可选 `S3_SESSION_TOKEN`）。解析错误统一收敛为
+  `ErrObjectStorageCredentialsMissing`，不包含密文 / 明文 / secret；`ErrObjectStorageDisabled`
+  与 `ErrObjectStorageCredentialsMissing` 由 API 映射为 `FailedPrecondition`。
+- `internal/platform/storage` 新增 `Presigner`（固定 `Clock` 的 S3 SigV4 Query
+  签名，GET/PUT 无网络 I/O）、`Config.Clock` / `Config.HTTPClient` 注入，以及
+  固定测试向量（`X-Amz-Signature =
+  354a0a678c04e4b969cbbed05dbd6562b789379c3d9324d988d6afcdd7da470c`）和注入 HTTP
+  客户端测试。测试不访问外部网络。
+- 测试：`wiring/file_url_accessor_test.go` 覆盖代理 / 公共域名 / 签名 / `/f/{id}`
+  SQL key 解析（真实 PG 在 API PG 测试）/ env 与 KeyVaults 凭据 / 缺少凭据 / 禁用 /
+  注入 presigner 与 clock / secret 脱敏；`storage/presign_clock_test.go` 覆盖固定向量、
+  clock 确定性、PUT ACL、缺凭据不泄露和注入 HTTP client。
+- 本层不实现真实 S3 上传/下载、multipart、病毒扫描、对象删除或 edge/router 装配。

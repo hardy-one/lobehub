@@ -1142,6 +1142,306 @@ impl ExpertiseHitUserDecision {
         }
     }
 }
+/// File mirrors the columns of public.files exposed by FileModel.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct File {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(int32, tag="5")]
+    pub size: i32,
+    /// Stored object key or URL. Use GetFileAccessURL for a browser/model URL.
+    #[prost(string, tag="6")]
+    pub url: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="10")]
+    pub file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub chunk_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub embedding_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="14")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="FileVisibility", tag="18")]
+    pub visibility: i32,
+    #[prost(bool, tag="19")]
+    pub is_deleted: bool,
+    #[prost(message, optional, tag="20")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateFileRequest {
+    /// Optional explicit id; empty generates file_<12>.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(int32, tag="4")]
+    pub size: i32,
+    /// Already-uploaded object key or stored URL.
+    #[prost(string, tag="5")]
+    pub url: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    /// Unset uses the schema default public.
+    #[prost(enumeration="FileVisibility", optional, tag="11")]
+    pub visibility: ::core::option::Option<i32>,
+    /// When non-empty, links the file to this knowledge base in the same
+    /// transaction.
+    #[prost(string, optional, tag="12")]
+    pub knowledge_base_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub chunk_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub embedding_task_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateFileResponse {
+    #[prost(message, optional, tag="1")]
+    pub file: ::core::option::Option<File>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetFileRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetFileResponse {
+    #[prost(message, optional, tag="1")]
+    pub file: ::core::option::Option<File>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListFilesRequest {
+    /// Baseline FilesTabs category: audios, documents, files, images, videos,
+    /// websites, pages, all or home. Unknown values add no constraint.
+    #[prost(string, tag="1")]
+    pub category: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    /// Unset: no parent filter. Present empty: root rows (parent_id IS NULL).
+    /// Present non-empty: direct children of that parent id.
+    #[prost(string, optional, tag="3")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Case-insensitive substring match on files.name (raw ILIKE pattern).
+    #[prost(string, tag="4")]
+    pub keyword: ::prost::alloc::string::String,
+    #[prost(enumeration="FileVisibility", optional, tag="5")]
+    pub visibility: ::core::option::Option<i32>,
+    /// createdAt, updatedAt, name or size.
+    #[prost(string, tag="6")]
+    pub sorter: ::prost::alloc::string::String,
+    /// asc or desc; defaults to descending when sorter/sort_type are absent.
+    #[prost(string, tag="7")]
+    pub sort_type: ::prost::alloc::string::String,
+    /// Defaults to 50; at most 100.
+    #[prost(int32, optional, tag="8")]
+    pub limit: ::core::option::Option<i32>,
+    /// Defaults to 0.
+    #[prost(int32, optional, tag="9")]
+    pub offset: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListFilesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub files: ::prost::alloc::vec::Vec<File>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// UpdateFileValue carries an explicit patch. Nullable string fields clear to
+/// SQL NULL when present with an empty value.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateFileValue {
+    #[prost(string, optional, tag="1")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="3")]
+    pub size: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="4")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    /// Unset leaves metadata unchanged; an empty Struct stores {}.
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="6")]
+    pub file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub chunk_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub embedding_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="FileVisibility", optional, tag="12")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateFileRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateFileValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateFileResponse {
+    #[prost(message, optional, tag="1")]
+    pub file: ::core::option::Option<File>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleasedFileObject {
+    #[prost(string, tag="1")]
+    pub file_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub url: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteFileRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Unspecified defaults to HARD.
+    #[prost(enumeration="FileDeleteMode", tag="2")]
+    pub mode: i32,
+    /// Physical mode only; unset defaults to true.
+    #[prost(bool, optional, tag="3")]
+    pub remove_global_file: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeleteFileResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+    #[prost(int64, tag="2")]
+    pub global_files_deleted: i64,
+    /// Rows whose backing object no longer has a database reference. Stored
+    /// object deletion is outside this RPC.
+    #[prost(message, repeated, tag="3")]
+    pub released_objects: ::prost::alloc::vec::Vec<ReleasedFileObject>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteFilesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Unspecified defaults to HARD.
+    #[prost(enumeration="FileDeleteMode", tag="2")]
+    pub mode: i32,
+    /// Physical mode only; limits deletion to rows created by the caller.
+    #[prost(bool, tag="3")]
+    pub restrict_to_creator: bool,
+    /// Physical mode only; unset defaults to true.
+    #[prost(bool, optional, tag="4")]
+    pub remove_global_file: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeleteFilesResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+    #[prost(int64, tag="2")]
+    pub global_files_deleted: i64,
+    /// Rows whose backing object no longer has a database reference. Stored
+    /// object deletion is outside this RPC.
+    #[prost(message, repeated, tag="3")]
+    pub released_objects: ::prost::alloc::vec::Vec<ReleasedFileObject>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetFileAccessUrlRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetFileAccessUrlResponse {
+    #[prost(string, tag="1")]
+    pub url: ::prost::alloc::string::String,
+}
+/// FileVisibility mirrors the files.visibility values in the baseline schema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum FileVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl FileVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FILE_VISIBILITY_UNSPECIFIED",
+            Self::Private => "FILE_VISIBILITY_PRIVATE",
+            Self::Public => "FILE_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FILE_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "FILE_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "FILE_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// FileDeleteMode selects physical or recycle-bin deletion.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum FileDeleteMode {
+    /// Unspecified defaults to HARD, matching FileModel.delete.
+    Unspecified = 0,
+    Hard = 1,
+    Soft = 2,
+}
+impl FileDeleteMode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FILE_DELETE_MODE_UNSPECIFIED",
+            Self::Hard => "FILE_DELETE_MODE_HARD",
+            Self::Soft => "FILE_DELETE_MODE_SOFT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FILE_DELETE_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "FILE_DELETE_MODE_HARD" => Some(Self::Hard),
+            "FILE_DELETE_MODE_SOFT" => Some(Self::Soft),
+            _ => None,
+        }
+    }
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateKnowledgeBaseRequest {
     /// Display name (z.string() in the baseline; required).

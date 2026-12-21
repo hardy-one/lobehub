@@ -6,7 +6,9 @@
 // (FindByID / FindByIDs) plus the ordinary FileStoreAttachmentLookup adapter
 // for core.AttachmentFileLookup aligned with the baseline FileModel, and the
 // FileWriteStore for scoped file creation, patching, soft deletion and
-// listing aligned with the baseline FileModel create/update/delete/query, and
+// listing aligned with the baseline FileModel create/update/delete/query,
+// plus physical deletion (HardDeleteFile / HardDeleteFiles) aligned with the
+// baseline FileModel/FileDeletionRepository cascade, and
 // the DocumentHistoryStore for scoped document_histories creation,
 // coalescing, listing, reading and trimming aligned with the baseline
 // DocumentHistoryService and DocumentHistoryModel, and the AsyncTaskStore
@@ -14,7 +16,8 @@
 // with the baseline AsyncTaskModel and FileModel.update.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
-// knowledge base writes/permissions, file uploads / storage-object deletion /
-// global-file dedup / file shares, S3 signing, document parsers, agentShare
-// file access scope, RAG and APIs are outside this package.
+// knowledge base writes/permissions, file uploads / actual storage-object
+// deletion / global-file dedup / file shares, S3 signing (implemented in
+// internal/platform/storage and wiring), document parsers, agentShare file
+// access scope, RAG and APIs are outside this package.
 package store

@@ -22,6 +22,9 @@ func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
 		fts_search_sync_outbox,
+		custom_emojis,
+		file_uploads,
+		async_tasks,
 		unstructured_chunks,
 		embeddings,
 		document_chunks,

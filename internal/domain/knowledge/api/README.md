@@ -869,3 +869,81 @@ Rust（同一 package 的 `lobehub.v1.knowledge.rs` / `.tonic.rs` 新增内容�
 - `SetHitDecision` 的 proto 形态为 `decision enum / clear bool`，与基线 `decision: enum|null`
   等价但请求形状不同；`UpdateRule.sections` 里空字符串清空 section（proto3 optional 区分未提供）。
 - `Store` 层 `GetDomain` 的 layer/canon counts 与 `ListByAgent` 依赖 DB 实时查询；未接缓存。
+
+## 9. FileService（LOBE-754，独立 `file.proto`）
+
+本任务新增 `proto/lobehub/v1/knowledge/file.proto`（`package lobehub.v1.knowledge`，不改动
+`knowledge.proto`）定义 `FileService` 7 个 unary RPC，生成物覆盖 Go
+（`file.pb.go` / `file_grpc.pb.go` / `knowledgev1connect/file.connect.go`）、
+TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
+`lobehub.v1.knowledge.rs` / `.tonic.rs` 新增内容）。`make gen-check` 零差异。
+
+文件：
+
+| 文件 | 职责 |
+| --- | --- |
+| `../store/file_hard_delete.go` | `FileWriteStore.HardDeleteFile` / `HardDeleteFiles`：基线物理删除与级联、`knowledge_base_files` FK 级联、`global_files` 引用回收、`Released` 结果 |
+| `../wiring/file_url_accessor.go` | `S3FileURLAccessor` 实现 `core.FileURLAccessor`；env / KeyVaults 凭据、`/f/{id}` key 解析、公共域名 / SigV4 预签名、错误脱敏 |
+| `internal/platform/storage/{presign.go,storage.go}` | 可注入 `Clock` / `HTTPClient` 的 S3 客户端与确定性 SigV4 Query presigner；固定向量测试 |
+| `file_handler.go` | `FileServiceHandler` 实现 `knowledgev1connect.FileServiceHandler`、`NewFileServiceHandler(db, opts...)`、`Mount`、actor 解析、按请求构造 `FileStore` / `FileWriteStore`、URL accessor 注入 |
+| `file_mapping.go` | `store.FileRecord` ↔ `File`、`FileVisibility`、`FileDeleteMode`、`ReleasedFileObject` 映射 |
+| `file_service_handler_test.go` | 无 DB 校验：全部 7 RPC actor 缺失 / 匿名 → `Unauthenticated`；缺参 / 负 size / 零 limit / 非法 mode → `InvalidArgument`；空批量返回 0 |
+| `file_service_pg_test.go` | 真实 PG 17 临时库 + ConnectRPC client：完整 CRUD / 过滤排序分页 / KB link / 约束 / scope 隔离 / 软删与硬删 / 访问 URL（代理、签名成功、无凭据、禁用、internal URL） |
+
+### 9.1 RPC ↔ 基线映射
+
+| Proto RPC | 基线路由器 / 模型（冻结基线 `5270b46b30a`） | 本层实现 |
+| --- | --- | --- |
+| `CreateFile` | `file/upload.ts:96-370` `createFile` → `FileModel.create` + `knowledgeBaseFiles` insert | `FileWriteStore.CreateFile`；`knowledge_base_id` 非空同事务写 `knowledge_base_files`；不支持 multipart，只接受已存对象 key/URL |
+| `GetFile` | `file/queries.ts:16-49` `findById` → `FileModel.findById` | `FileStore.FindByID`；缺失 / 软删 / 跨 scope / `agentShare` → `NotFound`；访问 URL 由独立 RPC 获取（与基线把 signed url 内联返回不同，见差异） |
+| `ListFiles` | `file/queries.ts:99-130` `getFiles` → `FileModel.query` + `QueryFileListSchema` 默认 limit 50 / max 100 | `FileWriteStore.QueryFiles`；默认 limit 50、最大 100、offset 默认 0；`parent_id` 未设置 / 空串 root / 非空子节点；其余过滤 / 分类 / 排序 / 分页一致 |
+| `UpdateFile` | `file/update.ts:16-70` `updateFile` → `FileModel.update` + `DocumentModel.syncFromFile` | `FileWriteStore.UpdateFile`；空串可空字段清为 SQL NULL，空 patch 也推进 `updated_at`；不自动同步 mirror document（缺口） |
+| `DeleteFile` | `file/remove.ts:57-78` `removeFile` → `FileModel.delete`（默认硬删；本 API 可显式 `SOFT`） | `FileWriteStore.HardDeleteFile`（默认）或 `DeleteFile`（软删）；`Deleted` / `GlobalFilesDeleted` / `ReleasedObjects`；实际 S3 对象删除由调用方按 `ReleasedObjects` 处理 |
+| `DeleteFiles` | `file/remove.ts:120-145` `removeFiles` → `findByIds` 预检 + `FileModel.deleteMany` | 先去重并校验空 id；`FindByIDs` 预检要求全部可见（否则 `NotFound`）；`HardDeleteFiles`（默认，支持 `restrict_to_creator` / `remove_global_file`）或 `DeleteFiles` 软删 |
+| `GetFileAccessURL` | `services/file/index.ts:216-223` `getFileAccessUrl` + `S3StaticFileImpl.getFullFileUrl`（`:189-220`） | `FileStore.FindByID` → 注入的 `core.FileURLAccessor`；非 development 且 file id 存在返回 `/f/{id}` 代理 URL；development 或直接 `GetFullFileURL` 走公共域名 / SigV4 预签名 |
+
+### 9.2 请求 / 响应与错误约定
+
+- 身份只来自 `kernel.ActorContext`；请求无 `user_id` / `workspace_id`。缺失 / 匿名 / 非法
+  principal → `Unauthenticated`。personal `workspace_id` 为空，workspace 按 actor workspace 构造
+  per-request store。
+- `CreateFile` 要求非空 `file_type` / `name` / `url`，拒绝负 `size`；`id` 为空生成 `file_<12>`；
+  `visibility` 缺省 `public`；`metadata` 未设置写 SQL NULL，空 `Struct` 写 `{}`；`file_hash` /
+  `knowledge_base_id` 等引用错误经 `WriteErrorReference` → `NotFound`（KB link 写入失败整体回滚）。
+- `File` 映射 `files` 20 列；可空字符串以 proto3 `optional` 表示（空串 / NULL 未设置），
+  `metadata` 为 `Struct`（仅非 nil map 设置），`visibility` 为枚举，`is_deleted` / `deleted_at` 保留。
+- `UpdateFile` 的 `UpdateFileValue` 未设置字段不修改；`file_hash` / `source` / `parent_id` /
+  `client_id` / `chunk_task_id` / `embedding_task_id` 显式空串清为 NULL；`metadata` 无法显式清空
+  （proto `Struct` 无 null，需后续协议扩展）；`value` 必填但允许空 patch 刷新 `updated_at`。
+- `DeleteFile` / `DeleteFiles` 的 `mode` 未指定默认 `HARD`；`SOFT` 写 `is_deleted=true` +
+  `deleted_at=Clock` 并保留 KB link；`HARD` 在事务内物理删除并级联，返回 `released_objects` 供
+  S3 清理，`remove_global_file` 未指定默认 true。`DeleteFiles` 空列表返回 `deleted=0`，任一空 id
+  → `InvalidArgument`，任一不可见 / 缺失 id → `NotFound` 且不删除任何行。
+- 错误码：store `ErrInvalidInput` → `InvalidArgument`，`ErrConflict` → `AlreadyExists`，
+  `ErrReferenceViolation` / `ErrFileNotFound` / `ErrNotFound` → `NotFound`，`ErrNilDB` / 未知 →
+  `Internal "internal error"`；URL 适配器 `ErrObjectStorageDisabled` /
+  `ErrObjectStorageCredentialsMissing` → `FailedPrecondition`，`ErrFileStorageKeyNotFound` →
+  `NotFound`；所有错误不转发 SQL / 绑定值 / 凭据 / 存储内部错误。
+- 真实 PG 测试覆盖：创建 / 读取 / 全字段映射 / 元数据与 NULL、列表分类 / keyword / fileType /
+  visibility / parent / 排序 / limit / offset / invalid pagination、更新 + 时钟推进、软删隐藏但
+  保留行与 KB link、恢复后硬删级联 KB link / global file、批量预检与硬删、重复 id / client_id 唯一、
+  缺失 hash / KB 引用与回滚、workspace public/private / 跨 workspace / personal 隔离、
+  `RestrictToCreator`、签名 URL / 代理 URL / SQL `/f/{id}` key 解析 / 无凭据 / 禁用 / internal URL。
+
+### 9.3 已知差异与缺口
+
+1. **不含 multipart / `file_uploads` 会话**：`CreateFile` 只落元数据，要求调用方先提供对象 key；
+   未实现 `createS3PreSignedUrl` / multipart / 上传大小校验、`file_uploads` 状态机与病毒扫描。
+2. **不实际删除 S3 对象**：硬删仅回收 DB 并返回 `ReleasedObjects`；调用方/后续 worker 才可删除
+   对应对象。`FileWriteStore.CreateFile` 不实现 `global_files` 去重（`insertToGlobalFiles`）。
+3. **权限 B 不在本任务**：未接 restricted knowledge-base 守卫、`withScopedPermission` RBAC
+   / `file:update` / `file:delete` 动作校验；只实现 personal / workspace visibility 与 ordinary
+   `agentShare` provenance 作用域。`UpdateFile` 不调用 `DocumentModel.syncFromFile`。
+4. **与基线 router 的响应形状**：基线 `findById` / `getFiles` 内联返回 `url`（签名/代理）；
+   本服务让 `File.url` 保留存储 key/URL，并新增独立 `GetFileAccessURL` RPC；`source` 原样存储
+   不做 `toFileSource` 丢弃未知值；`UpdateFile` 返回完整 `File` 而非 `{success:true}`。
+5. **`DeleteFile` 默认物理删除、`SOFT` 为显式扩展**：基线只走硬删；软删由 L3-30 契约保留并
+   通过 `FileDeleteMode` 暴露。已软删行不会出现在 get/list/delete 可见集合（回收站 restore /
+   purge 仍未实现）。
+6. **边/命令装配不在范围**：`cmd/lobe-core`、edge router 尚未挂载 `FileService`（LOBE-752/后续
+   装配任务）；`make gen-check` 验证生成物一致。

@@ -14,9 +14,11 @@
 // the Embedding port remains injectable. FTS document search selects between
 // pg_like and ParadeDB pg_search through LoadFtsSearchConfig /
 // FTS_SEARCH_PROVIDER; Elasticsearch has an explicit config/client interface
-// but no native HTTP backend. S3, parser workers, enterprise content
-// policies, collaboration rooms, edit locks, document history, chunk
-// persistence, async trigger execution, mention notifications and API
-// transport are not implemented here; callers inject or defer those
-// separately.
+// but no native HTTP backend. S3FileURLAccessor implements
+// core.FileURLAccessor over the platform/storage SigV4 presigner and supports
+// env or KeyVaults-backed credentials, proxy URLs and public-domain URLs.
+// Upload/download I/O, parser workers, enterprise content policies,
+// collaboration rooms, edit locks, document history, chunk persistence, async
+// trigger execution, mention notifications and API transport are not
+// implemented here; callers inject or defer those separately.
 package wiring

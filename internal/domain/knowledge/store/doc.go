@@ -17,7 +17,9 @@
 // coalescing, listing, reading and trimming aligned with the baseline
 // DocumentHistoryService and DocumentHistoryModel, and the AsyncTaskStore
 // plus FileStore.UpdateTaskIDs primitives for chunk orchestration aligned
-// with the baseline AsyncTaskModel and FileModel.update.
+// with the baseline AsyncTaskModel and FileModel.update, and
+// DocumentStore.FindOrCreateByFileID for advisory-locked idempotent
+// file-backed document creation aligned with DocumentService.parseFile.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
 // knowledge base writes/permissions, actual storage-object I/O / edge upload

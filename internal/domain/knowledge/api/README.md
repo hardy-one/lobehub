@@ -1041,8 +1041,10 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 2. **不接真实 S3 网络或集群**：默认 `S3ObjectStorage` 复用平台 S3 HTTP 客户端与 SigV4
    presigner，测试使用 httptest S3 / in-memory fake；凭据从 env（含 `S3_SESSION_TOKEN`）或
    KeyVaults 解析，错误与日志不含凭据。
-3. **不实现后台 sweeper / 配额 / 病毒扫描 / 文档解析 / Chunk / RAG**：`ClaimExpired` 只提供
-   store 级领取能力，周期任务与 edge/cmd 装配由后续任务完成；上传配额与 `global_files` 去重不在本任务。
+3. **不实现后台 sweeper / 配额 / 病毒扫描 / RAG**：`ClaimExpired` 只提供
+   store 级领取能力，周期任务与 edge/cmd 装配由后续任务完成；上传配额与 `global_files`
+   去重不在本任务。上传 Complete → Document → parse-to-chunks 的同步入库接线已由
+   LOBE-777 补齐（见 §13），但后台 River 调度/重试队列与 embedding 仍在范围外。
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
    分片列表由对象存储 `ListParts` 校验；`CompleteUpload` 支持可选客户端 parts 但以服务端列表为准。
 
@@ -1282,3 +1284,72 @@ member/viewer/removed/non-member/personal + 全局 RBAC grant 生效/过期）�
 9. **`TransferTo` / `CopyToWorkspace` 目标 workspace 存在性**：目标 workspace 不存在时
    由 PostgreSQL 外键/约束失败映射为固定 `Internal`，与其它未校验 FK 的写路径一致。
 10. **知识库可见性审计/事件**：基线 router 未发布 resource event；本层同样未发布。
+
+## 13. LOBE-777 上传完成入库接线（CompleteUpload → Document → chunks）
+
+`UploadServiceHandler` 在 `CompleteUpload` 成功 settle `files` 后调用
+`wiring.KnowledgeIngestService.IngestUploadedFile`（默认由 `NewUploadServiceHandler`
+构造；可用 `WithUploadServiceIngest` 替换或置 nil 关闭），把可解析文件接到 file-backed
+Document 与既有 `ChunkService` / `ContentChunk` / `ChunkContentWorker`（`ChunkDocument`）
+解析分块链路，并通过真实 `ChunkStore.ReplaceByDocumentID` 持久化 `chunks` 与
+`document_chunks`。
+
+### 13.1 接线与顺序
+
+1. `uploads.Complete` 在单事务内写 `files`（+ 可选 `knowledge_base_files`）并将 upload
+   置 `settled`；重复 Complete 返回既有 file。
+2. Complete 随后调用 ingest：
+   - `core.ChunkingLoaderType(file.Name) == ""`（如 `.bin`）→ `Skipped`，不建 Document/task；
+   - 否则 `DocumentStore.FindOrCreateByFileID`（advisory lock + 事务内复查）创建或复用
+     Document：`file_type='custom/document'`、`file_id`、`source=file.url`、
+     `source_type='file'`、`title/filename` 取 metadata title 或去扩展名文件名（fallback
+     `Untitled`）、`parent_id=file.parentId`、`user_id/workspace_id` 来自 actor、metadata
+     剥离 `agentShare`；
+   - 未配置 worker 时到此为止；配置 worker 时经 `app.ChunkService.AsyncParseFileToChunks`
+     建 `chunk` async task（初始 `processing` / 超大 `FileTooLargeToParse`、`error`）、写
+     `files.chunk_task_id` 并同步触发 `TriggerParseFileToChunks`。
+3. 解析执行器读文件字节（`FileContentReader` 端口）、可选调用 `ParseDocument` 更新
+   Document 内容/pages/metadata/计数、经 `ContentChunk` + `ContentChunkWorker` 取
+   worker chunks、空结果记 `NoChunkError`，然后在一个事务内用
+   `ChunkStore.ReplaceByDocumentID` 替换 `chunks` + `document_chunks` 桥接并更新 task
+   `success`。worker/解析失败写 `async_tasks.error`（`{name, body:{detail}}`），不写
+   chunks。
+
+### 13.2 状态机、幂等、重试与取消
+
+- **状态字段**：沿用基线 schema 语义——`documents` 无 parse 状态列，解析状态由
+  `files.chunk_task_id` → `async_tasks.status`（`processing` / `success` / `error`）与
+  `async_tasks.error` 表示；执行期间为 `processing`，失败态可见。
+- **重复 Complete**：`IngestUploadedFile` 默认 `Retry=false`（`skipExist=true`），已有
+  `chunk_task_id` 时跳过新任务；Document 查找返回既有行；`FileUploadStore.Complete`
+  重放忽略 settle 后 ingest 写入、但请求未显式提供的 task id。重复 Complete 不新增
+  Document/chunks/task。
+- **重试**：`KnowledgeIngestService.RetryParseFileToChunks` 强制建新 task 并替换 chunks，
+  Document 复用，不产生重复 chunks。
+- **取消/失败**：预取消 context 在任何写库前返回 `ctx.Err()`；执行中取消回滚未提交的
+  chunk 事务，利用 detached 超时上下文把 task 记为 `TaskCancelled`/`Timeout`，并向客户端
+  映射 `Canceled`/`DeadlineExceeded`，不静默吞错。
+- **错误映射**：`CompleteUpload` 保留既有 `mapUploadError`；新增
+  `store.ErrFileNotFound` → `NotFound`。worker/parse 失败记录在 task error 中，Complete
+  返回已 settle 的上传结果（异步 procedure 已接受语义）。
+
+### 13.3 测试与范围外
+
+`api/upload_ingest_pg_test.go`（临时库 `lobe_native_knowledge_api_*`，全量 Goose 迁移，
+结束 DROP 并校验无残留；`-p 1`）用 loopback fake `WorkerService` gRPC server + 真实
+`ContentChunkWorker` / `DocumentParseWorker` 驱动 HTTP `UploadService`：
+
+- `TestUploadCompleteIngestsDocumentAndChunksWithRealPG`：Complete → Document 创建/解析
+  内容更新 → chunks 与 `document_chunks` 落库（text/index/type/metadata/page_index）；
+  worker 执行中观测 `async_tasks.status=processing` 且 Document 已存在；重复 Complete
+  不新增任何行；`RetryParseFileToChunks` 替换 chunks 不重复。
+- `TestUploadCompleteIngestWorkerFailureAndNoChunks`：worker gRPC 错误落
+  `ServerError`、`chunks`/`document_chunks` 为 0；空 chunks 落 `NoChunkError`。
+- `TestUploadCompleteIngestCancellationAndUnsupportedFile`：worker 阻塞时取消返回
+  `Canceled`、task 落 `TaskCancelled`、无 chunks；预取消不建任务；`.bin` 不建
+  Document/task。
+
+范围外（不作为缺口）：真实 Rust worker/外网、真实 S3 对象读写（`FileContentReader`
+由装配注入）、embedding 生成/自动触发、向量索引/检索、后台 River 调度与重试队列、
+文档评论/分享、edge/cmd 装配；`file_chunks` 仍不由本链路写入（统一以 `document_chunks`
+桥接文档块）。

@@ -1091,9 +1091,17 @@ func (s *FileUploadStore) settledFileMatchesInput(
 		file.Source != stringValue(input.Source) ||
 		file.ParentID != stringValue(input.ParentID) ||
 		file.ClientID != stringValue(input.ClientID) ||
-		file.ChunkTaskID != stringValue(input.ChunkTaskID) ||
-		file.EmbeddingTaskID != stringValue(input.EmbeddingTaskID) ||
 		file.Visibility != visibility {
+		return false
+	}
+	// Parse/embedding tasks are linked onto the settled file after upload
+	// completion and are not part of the caller's replay identity. Compare
+	// them only when the replay explicitly supplies one, matching the
+	// baseline upload retry which never compares async task ids.
+	if input.ChunkTaskID != nil && file.ChunkTaskID != *input.ChunkTaskID {
+		return false
+	}
+	if input.EmbeddingTaskID != nil && file.EmbeddingTaskID != *input.EmbeddingTaskID {
 		return false
 	}
 	expectedMetadata := s.fileWrites.scopeFileMetadata(input.Metadata)

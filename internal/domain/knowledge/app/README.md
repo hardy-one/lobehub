@@ -260,7 +260,7 @@ make gen-check
 | `ChunkFileStore.Update` | `FileModel.update(fileId, value)` | 非 nil 指针字段写入：`EmbeddingTaskID` 或 `ChunkTaskID`；实现负责 updatedAt 与 scope |
 | `AsyncTaskStore.Create` | `AsyncTaskModel.create({type,status,...})` | 返回新 task id；实现按 userId/workspaceId 写入并生成 uuid；本服务只传 `Status/Type`，其余字段为零值 |
 | `AsyncTaskStore.FindByID` | `AsyncTaskModel.findById(taskId)` | 仅 embedding 触发失败分支调用；不存在返回 `(nil, nil)` |
-| `AsyncTaskStore.Update` | `AsyncTaskModel.update(taskId, partial)` | 非 nil 的 `Status`/`Error` 写入；`Error` 序列化为 `{name, body:{detail}}` |
+| `AsyncTaskStore.Update` | `AsyncTaskModel.update(taskId, partial)` | 非 nil 的 `Status`/`Error`/`Metadata` 写入；`Error` 序列化为 `{name, body:{detail}}`，`Metadata` 替换 jsonb 对象（LOBE-777 用于记录非致命 document parse warning） |
 | `AsyncTaskTrigger.TriggerEmbeddingChunks` / `TriggerParseFileToChunks` | 动态 `createAsyncCaller({userId})` + `file.embeddingChunks` / `file.parseFileToChunks` | 返回 nil 表示 procedure 接受；返回 error 表示基线被 catch 的 rejection（含异步 procedure 内业务中间件已把 task 标为 Error 后 reject 的情况）。实现绑定调用者 user scope，参数携带 `FileID/TaskID/WorkspaceID/UserID` |
 | `ContentChunkWorker.ChunkContentInWorker` | `chunkContentInWorker(filename, content)` | 返回 worker 分块结果；错误可为 `core.FileParseError` / `core.FileParseBudgetError`（或包装它们）触发共享限制短路 |
 | `ContentChunker.ChunkContent` | `ContentChunk.chunkContent(params)` | `*app.ContentChunk` 已实现；测试或上层可直接注入 fake；`ChunkService.ChunkContent` 原样委托并保留错误身份 |
@@ -280,7 +280,7 @@ make gen-check
 4. **`ContentChunk` 规则来源**：基线构造时读 `knowledgeEnv.FILE_TYPE_CHUNKING_RULES`；Go 通过 `NewContentChunk(rulesStr, worker)` 显式注入，app 层不读 env。`canUseUnstructured()` 与 `mode` 字段在基线当前实现中未被使用，Go 保留 `Mode` 字段但不参与路由。
 5. **worker 结果类型**：`core.DocumentChunk` 的 `ID` 为 `string`（基线 `id?: string`）；缺省空串在 JSON 输出中因 `NewChunkItem.ID` 的 `omitempty` 省略。`metadata` 原样透传（nil 不补空对象）。
 6. **未实现真实装配**：不包含 DB/Postgres FileModel/AsyncTaskModel、真实 async router / queue / worker 调用、`ContentChunkWorker` 的 Rust lobe-parse worker 适配、embedding 向量存储/检索、`ChunkModel` 写 chunks、HTTP/tRPC/ConnectRPC 路由、proto/生成代码；本包只提供端口与编排。
-7. **`AsyncTaskUpdateParams` 为部分更新**：只支持 `Status`/`Error` 指针字段（本流程所需）；基线 `Partial<AsyncTaskSelectItem>` 的其他列（metadata/duration 等）未建模。
+7. **`AsyncTaskUpdateParams` 为部分更新**：支持 `Status`/`Error` 指针字段与可选 `Metadata` map（LOBE-777 扩展，用于记录 `documentParseError`）；基线 `Partial<AsyncTaskSelectItem>` 的其他列（duration 等）未建模。
 8. **`ChunkServiceConfig.UserID` / `WorkspaceID`**：端口实现需自行按 scope 构造；`UserID` 仅透传到触发参数（对应 `createAsyncCaller({userId})`），File/AsyncTask 端口的 userId/workspaceId 过滤由适配器负责。`WorkspaceID == ""` 代表基线 `undefined`（personal scope）。
 
 ### 7.6 测试覆盖与门禁

@@ -111,6 +111,36 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 		return nil, err
 	}
 
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin create document", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rec, err := s.createDocumentTx(ctx, tx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, []string{rec.ID}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit create document", ctx, err)
+	}
+
+	backfillCreatedDocumentBodies(rec, input)
+	return rec, nil
+}
+
+// createDocumentTx inserts one document row inside tx without committing or
+// enqueueing the FTS outbox. Callers own the transaction and outbox write.
+func (s *DocumentStore) createDocumentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	input CreateDocumentRecord,
+) (*DocumentRecord, error) {
 	id := input.ID
 	if id == "" {
 		generated, err := kernel.NewPrefixedIDSize(kernel.NamespaceDocuments, 16)
@@ -199,12 +229,6 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 		nullableTime(input.UpdatedAt),
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, mapWriteError("begin create document", ctx, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	rec, err := scanDocumentSummary(tx.QueryRowContext(ctx, query, args...))
 	if err != nil {
 		return nil, mapWriteError("create document", ctx, err)
@@ -212,21 +236,18 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 	if rec == nil {
 		return nil, &WriteError{Op: "create document", Kind: WriteErrorDatabase}
 	}
-	if err := enqueueDocumentFtsOutboxTx(
-		ctx, tx, []string{rec.ID}, queue.OutboxPriorityDefault,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, mapWriteError("commit create document", ctx, err)
-	}
+	return rec, nil
+}
 
-	// The caller just sent these bodies; mirror DocumentModel.create and avoid
-	// serializing them back through RETURNING.
+// backfillCreatedDocumentBodies mirrors DocumentModel.create: the caller just
+// sent these bodies, so avoid serializing them back through RETURNING.
+func backfillCreatedDocumentBodies(rec *DocumentRecord, input CreateDocumentRecord) {
+	if rec == nil {
+		return
+	}
 	rec.Content = input.Content
 	rec.EditorData = normalizeJSONValue(input.EditorData)
 	rec.Pages = normalizeJSONValue(input.Pages)
-	return rec, nil
 }
 
 // Update applies patch within the caller's readScope and returns the committed

@@ -605,9 +605,10 @@ make gen-check
    没有 `createAsyncCaller` / 真实 async router 实现、River workflow、后台 task worker 执行、
    APP_URL/WAF 代理处理。trigger 失败时 `TaskTriggerError` / 保留业务 Error 的语义只通过测试
    fake trigger 与真实 `AsyncTaskStore` 验证。
-2. **解析结果落库 / embedding**：不实现 `chunk` / `document_chunks` 表写入、embedding 向量化、
-   检索与 RAG；`ContentChunkWorker` 只返回映射后的 `core.DocumentChunk`，未消费
-   `ChunkDocumentResponse.metadata` 汇总字段，也未将 `DocumentChunk` 写入数据库。
+2. **解析结果落库 / embedding**：L3-21 本身不实现 `chunk` / `document_chunks` 表写入；
+   LOBE-777 已在 §16 通过 `KnowledgeIngestService` 与 `ChunkStore.ReplaceByDocumentID`
+   补齐上传 Complete → Document → 解析分块 → chunks/document_chunks 落库。embedding
+   向量化、检索与 RAG 仍不在本层；`ChunkDocumentResponse.metadata` 汇总字段仍未消费。
 3. **worker 路由范围**：`ContentChunk` 的 `doc2x` 占位、`unstructured` 与 `doc2x,default` 等规则
    保持 app 层既有行为；适配器只实现 `default` 路径的 `ChunkDocument` RPC，未新增 unstructured /
    doc2x 后端，未修改 proto/gen。
@@ -1090,3 +1091,104 @@ type ObjectStorage interface {
   与分页 ListParts、预签名无网络且使用注入 clock、404 分类、500 脱敏、缺凭据/禁用错误、取消/超时、
   env 与 KeyVaults 凭据（含 session token），以及 fake 内存实现；
 - 缺口：不部署真实 S3 集群、不做 edge HTTP multipart 流式路由、病毒扫描或对象生命周期后台任务。
+
+## 16. LOBE-777 knowledge 入库管线 C：上传 Complete → Document → chunks
+
+新增 `knowledge_ingest.go` 与 `document_parse_worker.go`，在既有 L3-21 Chunk 适配器
+（`ChunkFileStore` / `AsyncTaskStore` / `ContentChunkWorker` / `NewChunkService`）之上
+把上传落地文件接到 file-backed Document 与 parse-to-chunks 执行，并复用真实
+`ChunkStore` 持久化 `chunks` 与 `document_chunks`。
+
+### 16.1 导出 API
+
+```go
+type FileContentReader interface {
+    ReadFileContent(ctx context.Context, file *store.FileRecord) ([]byte, error)
+}
+type FileContentReaderFunc func(context.Context, *store.FileRecord) ([]byte, error)
+
+type DocumentContentParser interface {
+    ParseFileContent(ctx context.Context, filename string, content []byte) (core.ParsedFileDocument, error)
+}
+type DocumentContentParserFunc func(context.Context, string, []byte) (core.ParsedFileDocument, error)
+
+// workerclient.ParseDocument -> DocumentContentParser
+func NewDocumentParseWorker(client *workerclient.Client) *DocumentParseWorker
+func (w *DocumentParseWorker) ParseFileContent(ctx context.Context, filename string, content []byte) (core.ParsedFileDocument, error)
+
+type KnowledgeIngestOption func(*knowledgeIngestConfig)
+func WithIngestChunkWorker(app.ContentChunkWorker) KnowledgeIngestOption
+func WithIngestWorkerClient(*workerclient.Client) KnowledgeIngestOption
+func WithIngestDocumentParser(DocumentContentParser) KnowledgeIngestOption
+func WithIngestFileContentReader(FileContentReader) KnowledgeIngestOption
+func WithIngestChunkingRules(string) KnowledgeIngestOption
+func WithIngestClock(func() time.Time) KnowledgeIngestOption
+
+func NewKnowledgeIngestService(db *sql.DB, opts ...KnowledgeIngestOption) *KnowledgeIngestService
+func (s *KnowledgeIngestService) IngestUploadedFile(
+    ctx context.Context, actor app.Actor, fileID string, opts IngestFileOptions,
+) (*IngestResult, error)
+func (s *KnowledgeIngestService) RetryParseFileToChunks(
+    ctx context.Context, actor app.Actor, fileID string,
+) (*IngestResult, error)
+```
+
+`IngestResult` 含 `Document *store.DocumentRecord`、`TaskID *string`、`TaskStatus
+app.AsyncTaskStatus` 与 `Skipped bool`。所有 store 均按每次调用的 `actor` 构造，服务本身
+不可变、可并发使用；`WithIngestChunkWorker` / `WithIngestWorkerClient` 均未配置时只创建
+file-backed Document，不建任务（真实 worker 装配属于后续 cmd/edge 范围）。
+
+### 16.2 基线映射与执行顺序
+
+| 本包实现 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `KnowledgeIngestService.ensureDocument` → `DocumentStore.FindOrCreateByFileID` | `apps/server/src/services/document/index.ts:976-1057` `parseFile` | 先按 `file_id` 查已解析文档；未命中时在同一事务内 `pg_advisory_xact_lock(hashtext('parseFile:' \|\| fileId)::bigint)` 后复查并插入；`file_type='custom/document'`、`source=file.url`、`source_type='file'`、`title/filename` 取 metadata title 或去扩展名文件名（fallback `Untitled`）、`parent_id=file.parentId`、metadata 剥离 `agentShare`；返回 `(document, created, err)` 并同事务写 FTS outbox |
+| `IngestUploadedFile` | `apps/server/src/services/chunk/index.ts:88-144` `asyncParseFileToChunks`；`apps/server/src/routers/async/file.ts:274-540` `parseFileToChunks` | 仅对 `core.ChunkingLoaderType(file.Name) != ""` 的格式建 Document/任务；通过 `app.ChunkService.AsyncParseFileToChunks(ctx, fileID, !Retry)` 建 `chunk` 任务（初始 `processing`，超大 `FileTooLargeToParse` / `error`）、写 `files.chunk_task_id`、触发解析 |
+| `ingestParseTrigger.TriggerParseFileToChunks` | 同上 `file.ts:274-540` | 再置 task `processing` → 读文件字节 → 可选 `ParseDocument` 更新 Document 内容/pages/metadata/字符统计 → `ContentChunk.ChunkContent`（经 `ContentChunkWorker`/`ChunkDocument`）→ 空 chunks 记 `NoChunkError` → `ChunkStore.ReplaceByDocumentID` 原子替换 `chunks` + `document_chunks` → task `success` |
+| `DocumentParseWorker.ParseFileContent` | `apps/server/src/services/document/index.ts:976-1057` + `fileParse` worker | 调 `workerclient.Client.ParseDocument`（只发 filename/content），非空 block 以空行拼接、`core.CapParsedFileDocument` 截断，metadata 写 `format/blockCount/charCount/byteCount`，统计 `total_char_count/total_line_count` |
+| `ChunkContent` 结果转换（`buildDocumentChunkInputs`） | `apps/server/src/routers/async/file.ts:430-487` + `ChunkModel.bulkCreate` | `NewChunkItem{ID, Index, Type:'DocumentChunk', Text, Metadata}` → `store.DocumentChunkInput`：`chunks.id`（空 ID 由 store 生成 UUID）、`text`（UTF-8 清洗）、`metadata`、`index`、`type`；`page_index` 按 `metadata.location.page/slide/index` 映射（可空）；`ChunkStore.ReplaceByDocumentID` 同事务写 `chunks` 与 `document_chunks` |
+
+状态语义沿用基线字段：`documents` 表没有 parse 状态列；解析状态由
+`files.chunk_task_id` → `async_tasks.status`（初始 `processing`，成功 `success`，失败
+`error`）+ `async_tasks.error`（`{name, body:{detail}}`）表达。`CompleteUpload` 执行期间
+任务保持 `processing`，失败态在 `async_tasks.error` 可见（`ServerError` / `FileTooLargeToParse`
+/ `NoChunkError` / `TaskTriggerError` 等）。
+
+### 16.3 失败、重试、取消与幂等
+
+- **幂等 Document**：`DocumentStore.FindOrCreateByFileID` 使用 advisory 事务锁 + 事务内
+  复查；重复 Complete/重试返回同一 Document，不会插入第二条。
+- **幂等 chunks / 重跑**：`ChunkStore.ReplaceByDocumentID` 在单事务内删除该文档旧 chunks
+  并插入新 chunks + `document_chunks` 链接；`RetryParseFileToChunks` 新建 task 并替换，
+  不产生重复 chunks。
+- **重复 Complete**：默认 `Retry=false` 触发 `skipExist=true`，已有 `files.chunk_task_id`
+  时跳过新任务；文档查找返回既有行。`FileUploadStore.Complete` 重放对 settle 后由 ingest
+  写入的 `chunk_task_id`/`embedding_task_id` 在请求未显式提供时不视为冲突。
+- **worker / parser 失败**：worker 错误映射为 `AsyncTaskError`（`ServerError` /
+  `FileTooLargeToParse` / `Timeout` / `TaskCancelled`）写入 task 并返回 `nil`（保留异步
+  procedure 已接受的语义，不静默吞错）；不写 chunks。非共享限制的 `ParseDocument` 失败按
+  基线继续 chunking，同时把错误写入 `async_tasks.metadata.documentParseError`。
+- **取消/超时**：预取消 context 在写库前返回原始 `ctx.Err()`；执行中取消不会写入 chunks
+  （已开始的替换事务回滚），用 detached 超时上下文把 task 记为 `TaskCancelled` /
+  `Timeout`，并向调用方传播原始 context error。
+- **失败回滚**：chunk 落库失败时 `ReplaceByDocumentID` 回滚；task 记 `ServerError`。
+
+### 16.4 真实 PG + fake worker 测试与范围外
+
+`api/upload_ingest_pg_test.go`（`lobe_native_knowledge_api_*` 临时库，Goose 全量迁移，
+结束 DROP 并校验无残留）使用 loopback fake `WorkerService` gRPC server + 真实
+`workerclient.Client` / `ContentChunkWorker` / `DocumentParseWorker` 走完整 HTTP
+`CompleteUpload`：
+
+- 成功：Complete → Document 创建/内容更新 → worker 返回 chunks → `chunks` +
+  `document_chunks` 落库、task `success`、`files.chunk_task_id` 指向任务；worker 执行中
+  观测到 task `processing` 与 Document 已创建；重复 Complete 不新增 document/chunks/task；
+  `RetryParseFileToChunks` 替换 chunks 不重复。
+- 失败：worker gRPC 错误落 task `error` + `ServerError`，`chunks`/`document_chunks` 为 0；
+  空 chunks 落 `NoChunkError`；不可解析扩展名（`.bin`）不建 Document/task。
+- 取消：worker 阻塞时取消 Complete，返回 `Canceled`，task 落 `TaskCancelled`，无 chunks；
+  预取消直接 ingest 返回 `context.Canceled` 且不新增任务。
+
+范围外（不作为缺口）：真实 Rust worker 进程/外网、真正 S3 字节读取（`FileContentReader`
+端口留待装配注入）、embedding 生成与自动 embedding 触发、检索/向量索引、后台 River
+调度与重试队列、文档评论/分享、edge/cmd 装配。

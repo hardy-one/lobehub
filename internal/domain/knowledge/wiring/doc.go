@@ -17,8 +17,12 @@
 // but no native HTTP backend. S3FileURLAccessor implements
 // core.FileURLAccessor over the platform/storage SigV4 presigner and supports
 // env or KeyVaults-backed credentials, proxy URLs and public-domain URLs.
-// Upload/download I/O, parser workers, enterprise content policies,
-// collaboration rooms, edit locks, document history, chunk persistence, async
-// trigger execution, mention notifications and API transport are not
-// implemented here; callers inject or defer those separately.
+// KnowledgeIngestService (NewKnowledgeIngestService) wires settled upload
+// completion to idempotent file-backed documents, parse-to-chunks execution
+// through ContentChunkWorker / ContentChunk / ChunkService, and atomic
+// chunks + document_chunks persistence through ChunkStore; actual worker
+// processes, object-storage byte I/O, embedding execution, background queue
+// scheduling, enterprise content policies, collaboration rooms, edit locks,
+// document history, mention notifications and API transport remain outside
+// this package or are injected by callers.
 package wiring

@@ -2274,8 +2274,9 @@ priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert �
 
 `settled` 行不能被 `Fail` / `Abort` / `MarkReleased` / `MarkExpired` 改写；`released` /
 `expired` 为终态。`Complete` 对已 `settled` 行再次调用时校验请求元数据与既有 `files`
-行一致（类型/名称/size/URL/hash/source/parent/client/chunk/embedding/visibility/metadata，
-以及显式 KB link），完全一致返回同一 file，不一致返回 `ErrUploadConflict`，不会重新插入
+行一致（类型/名称/size/URL/hash/source/parent/client/visibility/metadata，以及显式 KB
+link；`chunk_task_id` / `embedding_task_id` 由 LOBE-777 在 settle 后写入，仅当重放请求
+显式提供时才比较），完全一致返回同一 file，不一致返回 `ErrUploadConflict`，不会重新插入
 `files` 行。schema 没有 `failed` 状态：操作/对象清理失败通过 `active → cleaning` 或保持
 `cleaning` 等待 lease 重试表达，不使用非法状态值。
 
@@ -2297,7 +2298,9 @@ priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert �
 
 - 不实现真实 S3 I/O、multipart HTTP 流式上传、`file_uploads` 后台周期 sweeper 或 edge 路由；
   `ClaimExpired` 只提供当前 scope 的领取原语，调度由后续装配/worker 负责；
-- 不实现上传配额、`global_files` 去重、病毒扫描、文档解析/Chunk 自动工作流、RAG embedding；
+- 不实现上传配额、`global_files` 去重、病毒扫描、RAG embedding；store 不自行编排
+  文档解析/Chunk 自动工作流（LOBE-777 在 `wiring`/`api` 的 CompleteUpload 接线中调用
+  `FindOrCreateByFileID` + `ChunkStore.ReplaceByDocumentID` 完成，见 §15）。
 - `file_uploads` schema 只保存 `multipart_upload_id` 与 `multipart_part_size`，不新增分片表；
   分片 ETag/Size 由对象存储 `ListParts` 与 `Complete` 校验，数据库不持久化逐分片元数据；
 - `Complete` 对已存在 `files.file_hash` 仍只依赖 FK 约束，不自动写入 `global_files`。
@@ -2460,3 +2463,50 @@ user_id = caller))`）与 `is_deleted IS NOT TRUE` 过滤。
   它们属于 agent document 空间迁移/后台流程，不在本任务范围。
 - 存储配额（`businessFileTransferStorageCheck`）与 `deleteWithFiles` 文件对象清理不在
   store 层实现，见 API README §12.5。
+
+## 15. 入库文档幂等创建（LOBE-777）
+
+`store/document_ingest.go` 新增：
+
+```go
+func (s *DocumentStore) FindOrCreateByFileID(
+    ctx context.Context,
+    input CreateDocumentRecord,
+) (*DocumentRecord, bool, error)
+```
+
+行为：
+
+1. 校验 `DocumentStore` / DB / access scope；`input.FileID` 为空或纯空白返回
+   `*WriteError{Kind: WriteErrorInvalidInput}`（`errors.Is(err, ErrInvalidInput)`）。
+2. 开启单事务，先 `SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`，参数为
+   `"parseFile:" + fileID`，与基线 `DocumentService.parseFile` 的文件级串行化一致。
+3. 在事务内用与 `FindByFileID` 相同的谓词复查：ownership/visibility scope、
+   `is_deleted IS NOT TRUE`、`notFileBackedPlaceholder`、ordinary file-reference
+   provenance；命中返回 `(record, false, nil)` 并提交。
+4. 未命中则复用 `createDocumentTx` 插入（`id` / `slug` 默认、scope metadata 剥离
+   `agentShare`、`workspace_id` 归一化、`visibility` 默认 `public`、返回 summary 列并回填
+   content/editor_data/pages），同事务 `enqueueDocumentFtsOutboxTx` 入队后提交，返回
+   `(record, true, nil)`。
+
+并发/重放保证：同一 `file_id` 的并发或重复调用经 advisory lock 串行化，最多插入一行；
+错误经 `mapWriteError` 包装，上下文取消/超时仍可用 `errors.Is` 判断。
+
+`file_upload_store.go` 的 `settledFileMatchesInput` 补充：settle 后由 ingest 写入的
+`files.chunk_task_id` / `embedding_task_id` 在重放请求未显式提供时不再导致
+`ErrUploadConflict`，对齐基线上传重试不比较 async task id 的行为；显式提供不同 task id
+仍冲突。
+
+真实 PG 测试 `store/document_ingest_test.go`（`lobe_native_knowledge_store_*` 临时库）：
+
+- `TestDocumentStoreFindOrCreateByFileIDIdempotent`：首次创建字段/outbox/计数、重放返回
+  同一行且不改标题/不新增行、既有可见文档直接复用、workspace 成员复用 public 文档；
+- `TestDocumentStoreFindOrCreateByFileIDConcurrent`：4 个并发调用同一 file id，仅 1 次
+  `created=true`，全部返回同一 document id，DB 仅 1 行；
+- `TestDocumentStoreFindOrCreateByFileIDValidation`：缺失/空白 file id 返回
+  `WriteErrorInvalidInput`，nil DB 返回 `ErrNilDB`，预取消 context 返回
+  `context.Canceled`。
+
+与基线的差异：`FindOrCreateByFileID` 是原生扩展方法（基线逻辑内嵌在
+`DocumentService.parseFile`），把 advisory lock、复查与创建合并到 store 事务中；不修改
+schema，不新增唯一约束（由 advisory lock 保证本路径串行化）。

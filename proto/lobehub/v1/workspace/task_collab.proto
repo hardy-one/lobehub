@@ -1,0 +1,220 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/workspace/task.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// TaskCommentService is the ConnectRPC contract for public.task_comments.
+// Comments belong to one task and mirror its visibility; the parent task's
+// row scope and project guard are re-checked on every operation.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Request
+// messages never carry a caller user id or workspace id. Workspace reads
+// require an active member (including viewer); writes require an active
+// non-viewer editor and a writable project where the task is filed. Personal
+// scope (empty actor workspace) isolates rows by user id.
+//
+// Out of scope for this service: comment notifications and e-mail, @mention
+// delivery, realtime collaboration, attachment upload, and edge/cmd assembly.
+service TaskCommentService {
+  // Creates one comment on a visible task (baseline
+  // TaskModel.addComment). The comment mirrors the task's visibility and the
+  // caller becomes user_id; author_user_id is set unless author_agent_id names
+  // an agent usable by the caller.
+  rpc CreateTaskComment(CreateTaskCommentRequest) returns (CreateTaskCommentResponse);
+
+  // Returns one comment belonging to one visible task (baseline
+  // TaskModel.findCommentById). Missing, hidden or wrong-task comments and
+  // invisible tasks return NotFound.
+  rpc GetTaskComment(GetTaskCommentRequest) returns (GetTaskCommentResponse);
+
+  // Lists comments of one visible task oldest first with offset pagination
+  // (baseline TaskModel.getComments).
+  rpc ListTaskComments(ListTaskCommentsRequest) returns (ListTaskCommentsResponse);
+
+  // Updates one comment's content and edited state (baseline
+  // TaskModel.updateComment). Only the comment owner or a workspace owner/admin
+  // may modify it; editor_data is replaced and omitted clears the stored JSON
+  // state, matching the baseline REST update.
+  rpc UpdateTaskComment(UpdateTaskCommentRequest) returns (UpdateTaskCommentResponse);
+
+  // Deletes one comment (baseline TaskModel.deleteComment). The frozen
+  // task_comments table has no soft-delete columns, so deletion is the
+  // baseline hard delete and reports NotFound when no row was removed. Only the
+  // comment owner or a workspace owner/admin may delete it.
+  rpc DeleteTaskComment(DeleteTaskCommentRequest) returns (DeleteTaskCommentResponse);
+}
+
+// TaskActivityService is the ConnectRPC contract for public.task_activities,
+// the append-only task event log. Rows are immutable once written: this
+// contract intentionally exposes append and read RPCs only and has no update
+// or delete operation. Rows leave the table only through the task or workspace
+// foreign-key cascades.
+//
+// Every RPC derives its actor and workspace scope exclusively from the
+// verified kernel.ActorContext injected by the edge authn layer. Workspace
+// reads require an active member (including viewer); appends require an active
+// non-viewer editor and a writable project where the task is filed. Personal
+// scope (empty actor workspace) isolates rows by user id.
+//
+// Out of scope for this service: realtime activity streams/SSE consumers,
+// automatic task status-change audit hooks across the repository, and
+// edge/cmd assembly.
+service TaskActivityService {
+  // Appends one immutable event row to a visible task (baseline
+  // TaskModel.addActivity). The row mirrors the task's visibility and the
+  // caller becomes user_id. actor_user_id defaults to the caller unless
+  // actor_agent_id names an agent usable by the caller.
+  rpc AppendTaskActivity(AppendTaskActivityRequest) returns (AppendTaskActivityResponse);
+
+  // Returns one activity row belonging to one visible task. Missing, hidden
+  // or wrong-task activities and invisible tasks return NotFound.
+  rpc GetTaskActivity(GetTaskActivityRequest) returns (GetTaskActivityResponse);
+
+  // Lists activity rows of one visible task oldest first with type, actor,
+  // time filters and offset pagination.
+  rpc ListTaskActivities(ListTaskActivitiesRequest) returns (ListTaskActivitiesResponse);
+}
+
+// TaskComment mirrors one public.task_comments row. Nullable columns use
+// proto3 optional or an unset Timestamp/Value; editor_data decodes the JSONB
+// value as-is.
+message TaskComment {
+  string id = 1;
+  string task_id = 2;
+  string user_id = 3;
+  optional string author_user_id = 4;
+  optional string author_agent_id = 5;
+  string content = 6;
+  google.protobuf.Value editor_data = 7;
+  optional string brief_id = 8;
+  optional string topic_id = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  optional string workspace_id = 13;
+  TaskVisibility visibility = 14;
+}
+
+message CreateTaskCommentRequest {
+  string task_id = 1;
+  string content = 2;
+  optional string author_agent_id = 3;
+  optional string brief_id = 4;
+  optional string topic_id = 5;
+  google.protobuf.Value editor_data = 6;
+}
+
+message CreateTaskCommentResponse {
+  TaskComment comment = 1;
+}
+
+message GetTaskCommentRequest {
+  string task_id = 1;
+  string comment_id = 2;
+}
+
+message GetTaskCommentResponse {
+  TaskComment comment = 1;
+}
+
+message ListTaskCommentsRequest {
+  string task_id = 1;
+  // Page size. Zero uses the default 50; values above 200 are rejected.
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListTaskCommentsResponse {
+  repeated TaskComment items = 1;
+  int64 total = 2;
+}
+
+message UpdateTaskCommentRequest {
+  string task_id = 1;
+  string comment_id = 2;
+  string content = 3;
+  // Rich-editor JSON state. Omitted clears the stored value (baseline update
+  // semantics); present with a value replaces it.
+  google.protobuf.Value editor_data = 4;
+}
+
+message UpdateTaskCommentResponse {
+  TaskComment comment = 1;
+}
+
+message DeleteTaskCommentRequest {
+  string task_id = 1;
+  string comment_id = 2;
+}
+
+message DeleteTaskCommentResponse {
+  bool deleted = 1;
+}
+
+// TaskActivity mirrors one public.task_activities row. Rows are append-only:
+// no mutation or deletion RPC exists.
+message TaskActivity {
+  string id = 1;
+  string task_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  optional string actor_user_id = 5;
+  optional string actor_agent_id = 6;
+  string type = 7;
+  google.protobuf.Value payload = 8;
+  TaskVisibility visibility = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message AppendTaskActivityRequest {
+  string task_id = 1;
+  string type = 2;
+  google.protobuf.Value payload = 3;
+  // Optional actor attribution. actor_user_id may only repeat the
+  // authenticated caller (the server rejects any other id);
+  // actor_user_id and actor_agent_id are mutually exclusive. Both omitted
+  // attributes the event to the authenticated user.
+  optional string actor_user_id = 4;
+  optional string actor_agent_id = 5;
+}
+
+message AppendTaskActivityResponse {
+  TaskActivity activity = 1;
+}
+
+message GetTaskActivityRequest {
+  string task_id = 1;
+  string activity_id = 2;
+}
+
+message GetTaskActivityResponse {
+  TaskActivity activity = 1;
+}
+
+message ListTaskActivitiesRequest {
+  string task_id = 1;
+  // Optional exact type filter; repeated values are OR-ed.
+  repeated string types = 2;
+  // Optional exact filters on the row owner and actor columns.
+  optional string user_id = 3;
+  optional string actor_user_id = 4;
+  optional string actor_agent_id = 5;
+  // Optional created_at range: created_after is inclusive, created_before is
+  // exclusive.
+  google.protobuf.Timestamp created_after = 6;
+  google.protobuf.Timestamp created_before = 7;
+  // Page size. Zero uses the default 50; values above 200 are rejected.
+  int32 limit = 8;
+  int32 offset = 9;
+}
+
+message ListTaskActivitiesResponse {
+  repeated TaskActivity items = 1;
+  int64 total = 2;
+}

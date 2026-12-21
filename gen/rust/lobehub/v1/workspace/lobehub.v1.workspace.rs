@@ -4277,6 +4277,211 @@ impl TaskListOrderBy {
         }
     }
 }
+/// TaskComment mirrors one public.task_comments row. Nullable columns use
+/// proto3 optional or an unset Timestamp/Value; editor_data decodes the JSONB
+/// value as-is.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TaskComment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub author_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub author_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="7")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="8")]
+    pub brief_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="13")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="TaskVisibility", tag="14")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTaskCommentRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub author_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub brief_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTaskCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TaskComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTaskCommentRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub comment_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTaskCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TaskComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTaskCommentsRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    /// Page size. Zero uses the default 50; values above 200 are rejected.
+    #[prost(int32, tag="2")]
+    pub limit: i32,
+    #[prost(int32, tag="3")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTaskCommentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TaskComment>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTaskCommentRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub comment_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    /// Rich-editor JSON state. Omitted clears the stored value (baseline update
+    /// semantics); present with a value replaces it.
+    #[prost(message, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTaskCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TaskComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTaskCommentRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub comment_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTaskCommentResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// TaskActivity mirrors one public.task_activities row. Rows are append-only:
+/// no mutation or deletion RPC exists.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TaskActivity {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub actor_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub actor_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="8")]
+    pub payload: ::core::option::Option<::prost_types::Value>,
+    #[prost(enumeration="TaskVisibility", tag="9")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AppendTaskActivityRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub payload: ::core::option::Option<::prost_types::Value>,
+    /// Optional actor attribution. actor_user_id may only repeat the
+    /// authenticated caller (the server rejects any other id);
+    /// actor_user_id and actor_agent_id are mutually exclusive. Both omitted
+    /// attributes the event to the authenticated user.
+    #[prost(string, optional, tag="4")]
+    pub actor_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub actor_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AppendTaskActivityResponse {
+    #[prost(message, optional, tag="1")]
+    pub activity: ::core::option::Option<TaskActivity>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTaskActivityRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub activity_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTaskActivityResponse {
+    #[prost(message, optional, tag="1")]
+    pub activity: ::core::option::Option<TaskActivity>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTaskActivitiesRequest {
+    #[prost(string, tag="1")]
+    pub task_id: ::prost::alloc::string::String,
+    /// Optional exact type filter; repeated values are OR-ed.
+    #[prost(string, repeated, tag="2")]
+    pub types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Optional exact filters on the row owner and actor columns.
+    #[prost(string, optional, tag="3")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub actor_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub actor_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional created_at range: created_after is inclusive, created_before is
+    /// exclusive.
+    #[prost(message, optional, tag="6")]
+    pub created_after: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_before: ::core::option::Option<::prost_types::Timestamp>,
+    /// Page size. Zero uses the default 50; values above 200 are rejected.
+    #[prost(int32, tag="8")]
+    pub limit: i32,
+    #[prost(int32, tag="9")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTaskActivitiesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TaskActivity>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
 /// WorkNullableStruct is a tri-state patch field for JSONB columns: absent
 /// leaves the column unchanged, present without value clears it to SQL NULL,
 /// and present with value writes the object.

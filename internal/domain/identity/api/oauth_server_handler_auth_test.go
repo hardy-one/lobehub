@@ -188,9 +188,14 @@ func TestOauthServerHandlerRequiresActorForEveryRPC(t *testing.T) {
 			}))
 			return err
 		},
+		"CleanupExpiredOAuthArtifacts": func() error {
+			_, err := client.CleanupExpiredOAuthArtifacts(ctx, connect.NewRequest(
+				&identityv1.CleanupExpiredOAuthArtifactsRequest{}))
+			return err
+		},
 	}
-	if len(calls) != 31 {
-		t.Fatalf("expected 31 RPCs, got %d", len(calls))
+	if len(calls) != 32 {
+		t.Fatalf("expected 32 RPCs, got %d", len(calls))
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
@@ -398,6 +403,11 @@ func TestOauthServerHandlerInvalidArgumentsAndSanitizedInternalErrors(t *testing
 			}))
 			return err
 		},
+		"CleanupExpiredOAuthArtifacts": func() error {
+			_, err := client.CleanupExpiredOAuthArtifacts(ctx, connect.NewRequest(
+				&identityv1.CleanupExpiredOAuthArtifactsRequest{}))
+			return err
+		},
 	}
 	for name, call := range internalCalls {
 		t.Run("internal "+name, func(t *testing.T) {
@@ -459,6 +469,7 @@ func newOAuthServerTestClient(
 	ApproveDeviceCode(context.Context, *connect.Request[identityv1.ApproveDeviceCodeRequest]) (*connect.Response[identityv1.ApproveDeviceCodeResponse], error)
 	DenyDeviceCode(context.Context, *connect.Request[identityv1.DenyDeviceCodeRequest]) (*connect.Response[identityv1.DenyDeviceCodeResponse], error)
 	ConsumeDeviceCode(context.Context, *connect.Request[identityv1.ConsumeDeviceCodeRequest]) (*connect.Response[identityv1.ConsumeDeviceCodeResponse], error)
+	CleanupExpiredOAuthArtifacts(context.Context, *connect.Request[identityv1.CleanupExpiredOAuthArtifactsRequest]) (*connect.Response[identityv1.CleanupExpiredOAuthArtifactsResponse], error)
 } {
 	return identityv1connect.NewOauthServerServiceClient(httpClient, url)
 }

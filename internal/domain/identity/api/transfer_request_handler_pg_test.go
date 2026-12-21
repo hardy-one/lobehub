@@ -7,7 +7,9 @@ import (
 	"connectrpc.com/connect"
 
 	identityv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity"
+	"github.com/hardy-one/lobehub-native/internal/domain/identity"
 	"github.com/hardy-one/lobehub-native/internal/domain/identity/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/identity/store"
 )
 
 func seedTransferFixture(t *testing.T) {
@@ -314,8 +316,8 @@ func TestTransferRequestHandlerPGCreateAuthorizationListAndStateTransitions(t *t
 	requireCode(t, err, connect.CodeFailedPrecondition)
 
 	// Approve: only recipient; unauthorized callers get NotFound; terminal
-	// request status is accepted. Resource ownership is deliberately not
-	// rewritten by this service slice.
+	// request status is accepted and the resource ownership migrates in the
+	// same transaction.
 	clock.Advance(time.Minute)
 	approveBase, err := member.CreateTransferRequest(ctx, connect.NewRequest(&identityv1.CreateTransferRequestRequest{
 		ResourceType: identityv1.TransferResourceType_TRANSFER_RESOURCE_TYPE_AGENT,
@@ -326,6 +328,14 @@ func TestTransferRequestHandlerPGCreateAuthorizationListAndStateTransitions(t *t
 		t.Fatalf("Create approveBase: %v", err)
 	}
 	approveID := approveBase.Msg.GetRequest().GetId()
+	var notificationID string
+	if err := testDB.QueryRowContext(ctx, `INSERT INTO notifications
+		(user_id, category, type, title, content, metadata)
+		VALUES ('member_1', 'transfer', 'resource_transfer', 'Transfer request', 'A transfer is waiting',
+			jsonb_build_object('transfer', jsonb_build_object('requestId', $1::text)))
+		RETURNING id::text`, approveID).Scan(&notificationID); err != nil {
+		t.Fatalf("insert transfer notification: %v", err)
+	}
 	_, err = owner.ApproveTransferRequest(ctx, connect.NewRequest(&identityv1.ApproveTransferRequestRequest{Id: approveID}))
 	requireCode(t, err, connect.CodeNotFound)
 	_, err = other.ApproveTransferRequest(ctx, connect.NewRequest(&identityv1.ApproveTransferRequestRequest{Id: approveID}))
@@ -342,8 +352,40 @@ func TestTransferRequestHandlerPGCreateAuthorizationListAndStateTransitions(t *t
 	if err := testDB.QueryRowContext(ctx, `SELECT user_id FROM agents WHERE id = 'agent_member_2'`).Scan(&ownerAfter); err != nil {
 		t.Fatalf("query agent owner: %v", err)
 	}
-	if ownerAfter != "member_1" {
-		t.Fatalf("agent owner after approve = %q, want unchanged member_1 (ownership migration is out of scope)", ownerAfter)
+	if ownerAfter != "recipient_1" {
+		t.Fatalf("agent owner after approve = %q, want recipient_1", ownerAfter)
+	}
+	var notificationRead bool
+	if err := testDB.QueryRowContext(ctx, `SELECT is_read FROM notifications WHERE id = $1::uuid`,
+		notificationID).Scan(&notificationRead); err != nil {
+		t.Fatalf("query settled notification: %v", err)
+	}
+	if !notificationRead {
+		t.Fatalf("linked transfer notification was not settled")
+	}
+	// Recipient now passes transfer authorization for the migrated resource;
+	// the previous owner no longer does.
+	recipientReq, err := store.LoadPermissionContext(ctx, testDB, store.LoadRequest{
+		ActorUserID: "recipient_1", WorkspaceID: "ws_1",
+		ResourceType: identity.ResourceAgent, ResourceID: "agent_member_2",
+		Action: identity.ActionTransfer,
+	})
+	if err != nil {
+		t.Fatalf("load recipient permission: %v", err)
+	}
+	if decision := identity.EvaluatePermission(recipientReq); !decision.Allowed {
+		t.Fatalf("recipient transfer permission denied: %+v", decision)
+	}
+	oldOwnerReq, err := store.LoadPermissionContext(ctx, testDB, store.LoadRequest{
+		ActorUserID: "member_1", WorkspaceID: "ws_1",
+		ResourceType: identity.ResourceAgent, ResourceID: "agent_member_2",
+		Action: identity.ActionTransfer,
+	})
+	if err != nil {
+		t.Fatalf("load old owner permission: %v", err)
+	}
+	if decision := identity.EvaluatePermission(oldOwnerReq); decision.Allowed {
+		t.Fatalf("old owner still allowed to transfer migrated resource: %+v", decision)
 	}
 
 	// Listing enums/filters validation.

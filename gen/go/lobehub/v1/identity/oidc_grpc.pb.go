@@ -69,7 +69,8 @@ type OauthAppServiceClient interface {
 	// new plaintext exactly once. Public clients and missing clients return
 	// NotFound.
 	RotateOauthAppSecret(ctx context.Context, in *RotateOauthAppSecretRequest, opts ...grpc.CallOption) (*RotateOauthAppSecretResponse, error)
-	// Deletes one visible client and its grants/tokens/consents/device codes.
+	// Deletes one visible client and all its client-scoped artifacts
+	// (authorization codes, grants, tokens, device codes and consents).
 	DeleteOauthApp(ctx context.Context, in *DeleteOauthAppRequest, opts ...grpc.CallOption) (*DeleteOauthAppResponse, error)
 }
 
@@ -192,7 +193,8 @@ type OauthAppServiceServer interface {
 	// new plaintext exactly once. Public clients and missing clients return
 	// NotFound.
 	RotateOauthAppSecret(context.Context, *RotateOauthAppSecretRequest) (*RotateOauthAppSecretResponse, error)
-	// Deletes one visible client and its grants/tokens/consents/device codes.
+	// Deletes one visible client and all its client-scoped artifacts
+	// (authorization codes, grants, tokens, device codes and consents).
 	DeleteOauthApp(context.Context, *DeleteOauthAppRequest) (*DeleteOauthAppResponse, error)
 	mustEmbedUnimplementedOauthAppServiceServer()
 }

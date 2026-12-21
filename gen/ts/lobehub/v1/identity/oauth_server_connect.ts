@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { ApproveDeviceCodeRequest, ApproveDeviceCodeResponse, ConsumeAuthorizationCodeRequest, ConsumeAuthorizationCodeResponse, ConsumeDeviceCodeRequest, ConsumeDeviceCodeResponse, CreateAuthorizationCodeRequest, CreateAuthorizationCodeResponse, CreateDeviceCodeRequest, CreateDeviceCodeResponse, CreateInteractionRequest, CreateInteractionResponse, CreateOauthSessionRequest, CreateOauthSessionResponse, DeleteInteractionRequest, DeleteInteractionResponse, DeleteOauthSessionRequest, DeleteOauthSessionResponse, DenyDeviceCodeRequest, DenyDeviceCodeResponse, GetConsentRequest, GetConsentResponse, GetGrantRequest, GetGrantResponse, GetInteractionRequest, GetInteractionResponse, GetOauthSessionRequest, GetOauthSessionResponse, GrantConsentRequest, GrantConsentResponse, IssueAccessTokenRequest, IssueAccessTokenResponse, IssueRefreshTokenRequest, IssueRefreshTokenResponse, ListConsentsRequest, ListConsentsResponse, ListGrantsRequest, ListGrantsResponse, ListOauthSessionsRequest, ListOauthSessionsResponse, PollDeviceCodeRequest, PollDeviceCodeResponse, RevokeAccessTokenRequest, RevokeAccessTokenResponse, RevokeConsentRequest, RevokeConsentResponse, RevokeGrantRequest, RevokeGrantResponse, RevokeRefreshTokenRequest, RevokeRefreshTokenResponse, RotateRefreshTokenRequest, RotateRefreshTokenResponse, UpdateInteractionRequest, UpdateInteractionResponse, UpdateOauthSessionRequest, UpdateOauthSessionResponse, UpsertGrantRequest, UpsertGrantResponse, ValidateAccessTokenRequest, ValidateAccessTokenResponse, ValidateRefreshTokenRequest, ValidateRefreshTokenResponse } from "./oauth_server_pb.js";
+import { ApproveDeviceCodeRequest, ApproveDeviceCodeResponse, CleanupExpiredOAuthArtifactsRequest, CleanupExpiredOAuthArtifactsResponse, ConsumeAuthorizationCodeRequest, ConsumeAuthorizationCodeResponse, ConsumeDeviceCodeRequest, ConsumeDeviceCodeResponse, CreateAuthorizationCodeRequest, CreateAuthorizationCodeResponse, CreateDeviceCodeRequest, CreateDeviceCodeResponse, CreateInteractionRequest, CreateInteractionResponse, CreateOauthSessionRequest, CreateOauthSessionResponse, DeleteInteractionRequest, DeleteInteractionResponse, DeleteOauthSessionRequest, DeleteOauthSessionResponse, DenyDeviceCodeRequest, DenyDeviceCodeResponse, GetConsentRequest, GetConsentResponse, GetGrantRequest, GetGrantResponse, GetInteractionRequest, GetInteractionResponse, GetOauthSessionRequest, GetOauthSessionResponse, GrantConsentRequest, GrantConsentResponse, IssueAccessTokenRequest, IssueAccessTokenResponse, IssueRefreshTokenRequest, IssueRefreshTokenResponse, ListConsentsRequest, ListConsentsResponse, ListGrantsRequest, ListGrantsResponse, ListOauthSessionsRequest, ListOauthSessionsResponse, PollDeviceCodeRequest, PollDeviceCodeResponse, RevokeAccessTokenRequest, RevokeAccessTokenResponse, RevokeConsentRequest, RevokeConsentResponse, RevokeGrantRequest, RevokeGrantResponse, RevokeRefreshTokenRequest, RevokeRefreshTokenResponse, RotateRefreshTokenRequest, RotateRefreshTokenResponse, UpdateInteractionRequest, UpdateInteractionResponse, UpdateOauthSessionRequest, UpdateOauthSessionResponse, UpsertGrantRequest, UpsertGrantResponse, ValidateAccessTokenRequest, ValidateAccessTokenResponse, ValidateRefreshTokenRequest, ValidateRefreshTokenResponse } from "./oauth_server_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -415,6 +415,21 @@ export const OauthServerService = {
       name: "ConsumeDeviceCode",
       I: ConsumeDeviceCodeRequest,
       O: ConsumeDeviceCodeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes expired authorization-server artifacts at the caller's clock:
+     * the caller's expired authorization codes, access/refresh tokens, grants,
+     * consents, sessions and device codes, plus expired interactions (which have
+     * no owner column and are only removed once expired). Unexpired rows and
+     * other users' rows are untouched.
+     *
+     * @generated from rpc lobehub.v1.identity.OauthServerService.CleanupExpiredOAuthArtifacts
+     */
+    cleanupExpiredOAuthArtifacts: {
+      name: "CleanupExpiredOAuthArtifacts",
+      I: CleanupExpiredOAuthArtifactsRequest,
+      O: CleanupExpiredOAuthArtifactsResponse,
       kind: MethodKind.Unary,
     },
   }

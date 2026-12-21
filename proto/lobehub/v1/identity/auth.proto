@@ -40,8 +40,12 @@ service AuthService {
   // Applies a partial update to the caller's public.users profile row.
   rpc UpdateUserProfile(UpdateUserProfileRequest) returns (UpdateUserProfileResponse);
 
-  // Deletes the caller's public.users row. Schema foreign keys cascade to
-  // accounts, auth_sessions, passkey and two_factor.
+  // Deletes the caller's public.users row after applying the baseline account
+  // deletion cleanup (share-visitor topics, personal channels/digests,
+  // personal pools/labels, project environments) and cascading accounts,
+  // auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+  // artifacts, and caller-owned verifications. A pending agent transfer job
+  // touching the user blocks deletion with FailedPrecondition.
   rpc DeleteUserProfile(DeleteUserProfileRequest) returns (DeleteUserProfileResponse);
 
   // Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.

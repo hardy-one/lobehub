@@ -25,6 +25,8 @@ const (
 	FavoriteService_ListFavorites_FullMethodName          = "/lobehub.v1.identity.FavoriteService/ListFavorites"
 	FavoriteService_CheckFavorite_FullMethodName          = "/lobehub.v1.identity.FavoriteService/CheckFavorite"
 	FavoriteService_CountFavorites_FullMethodName         = "/lobehub.v1.identity.FavoriteService/CountFavorites"
+	FavoriteService_ReorderFavorites_FullMethodName       = "/lobehub.v1.identity.FavoriteService/ReorderFavorites"
+	FavoriteService_UpdateFavorite_FullMethodName         = "/lobehub.v1.identity.FavoriteService/UpdateFavorite"
 )
 
 // FavoriteServiceClient is the client API for FavoriteService service.
@@ -58,6 +60,15 @@ type FavoriteServiceClient interface {
 	CheckFavorite(ctx context.Context, in *CheckFavoriteRequest, opts ...grpc.CallOption) (*CheckFavoriteResponse, error)
 	// Counts favorites in the caller's sidebar, optionally filtered by type.
 	CountFavorites(ctx context.Context, in *CountFavoritesRequest, opts ...grpc.CallOption) (*CountFavoritesResponse, error)
+	// Reorders the caller's sidebar. Ids outside the caller's sidebar are
+	// ignored; favorites omitted from ids keep their place ahead of the listed
+	// ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+	// are accepted.
+	ReorderFavorites(ctx context.Context, in *ReorderFavoritesRequest, opts ...grpc.CallOption) (*ReorderFavoritesResponse, error)
+	// Applies a partial update (path/title/icon) to one favorite in the caller's
+	// sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+	// NotFound.
+	UpdateFavorite(ctx context.Context, in *UpdateFavoriteRequest, opts ...grpc.CallOption) (*UpdateFavoriteResponse, error)
 }
 
 type favoriteServiceClient struct {
@@ -128,6 +139,26 @@ func (c *favoriteServiceClient) CountFavorites(ctx context.Context, in *CountFav
 	return out, nil
 }
 
+func (c *favoriteServiceClient) ReorderFavorites(ctx context.Context, in *ReorderFavoritesRequest, opts ...grpc.CallOption) (*ReorderFavoritesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReorderFavoritesResponse)
+	err := c.cc.Invoke(ctx, FavoriteService_ReorderFavorites_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *favoriteServiceClient) UpdateFavorite(ctx context.Context, in *UpdateFavoriteRequest, opts ...grpc.CallOption) (*UpdateFavoriteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateFavoriteResponse)
+	err := c.cc.Invoke(ctx, FavoriteService_UpdateFavorite_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FavoriteServiceServer is the server API for FavoriteService service.
 // All implementations must embed UnimplementedFavoriteServiceServer
 // for forward compatibility.
@@ -159,6 +190,15 @@ type FavoriteServiceServer interface {
 	CheckFavorite(context.Context, *CheckFavoriteRequest) (*CheckFavoriteResponse, error)
 	// Counts favorites in the caller's sidebar, optionally filtered by type.
 	CountFavorites(context.Context, *CountFavoritesRequest) (*CountFavoritesResponse, error)
+	// Reorders the caller's sidebar. Ids outside the caller's sidebar are
+	// ignored; favorites omitted from ids keep their place ahead of the listed
+	// ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+	// are accepted.
+	ReorderFavorites(context.Context, *ReorderFavoritesRequest) (*ReorderFavoritesResponse, error)
+	// Applies a partial update (path/title/icon) to one favorite in the caller's
+	// sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+	// NotFound.
+	UpdateFavorite(context.Context, *UpdateFavoriteRequest) (*UpdateFavoriteResponse, error)
 	mustEmbedUnimplementedFavoriteServiceServer()
 }
 
@@ -186,6 +226,12 @@ func (UnimplementedFavoriteServiceServer) CheckFavorite(context.Context, *CheckF
 }
 func (UnimplementedFavoriteServiceServer) CountFavorites(context.Context, *CountFavoritesRequest) (*CountFavoritesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CountFavorites not implemented")
+}
+func (UnimplementedFavoriteServiceServer) ReorderFavorites(context.Context, *ReorderFavoritesRequest) (*ReorderFavoritesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReorderFavorites not implemented")
+}
+func (UnimplementedFavoriteServiceServer) UpdateFavorite(context.Context, *UpdateFavoriteRequest) (*UpdateFavoriteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateFavorite not implemented")
 }
 func (UnimplementedFavoriteServiceServer) mustEmbedUnimplementedFavoriteServiceServer() {}
 func (UnimplementedFavoriteServiceServer) testEmbeddedByValue()                         {}
@@ -316,6 +362,42 @@ func _FavoriteService_CountFavorites_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FavoriteService_ReorderFavorites_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReorderFavoritesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FavoriteServiceServer).ReorderFavorites(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FavoriteService_ReorderFavorites_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FavoriteServiceServer).ReorderFavorites(ctx, req.(*ReorderFavoritesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FavoriteService_UpdateFavorite_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateFavoriteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FavoriteServiceServer).UpdateFavorite(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FavoriteService_UpdateFavorite_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FavoriteServiceServer).UpdateFavorite(ctx, req.(*UpdateFavoriteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FavoriteService_ServiceDesc is the grpc.ServiceDesc for FavoriteService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -347,6 +429,14 @@ var FavoriteService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "CountFavorites",
 			Handler:    _FavoriteService_CountFavorites_Handler,
 		},
+		{
+			MethodName: "ReorderFavorites",
+			Handler:    _FavoriteService_ReorderFavorites_Handler,
+		},
+		{
+			MethodName: "UpdateFavorite",
+			Handler:    _FavoriteService_UpdateFavorite_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "lobehub/v1/identity/identity_resources.proto",
@@ -372,8 +462,10 @@ const (
 // user id and workspace id exclusively from the verified kernel.ActorContext.
 // The lifecycle is pending -> accepted | declined | cancelled | expired;
 // expiry is lazy (stamped by the first read/transition past expires_at).
-// Approving the request does not rewrite the underlying resource's ownership
-// column; that cross-domain migration is outside this service.
+// Approving a request atomically flips it to accepted, re-validates membership,
+// resource ownership and transfer authority, rewrites the resource ownership
+// (agents / chat_groups) and settles linked transfer notifications in one
+// transaction; a stale resource or failed guard rolls back every write.
 type ResourceTransferRequestServiceClient interface {
 	// Creates one pending transfer request (7-day TTL) after verifying the
 	// resource exists in the caller's workspace, the caller holds transfer
@@ -475,8 +567,10 @@ func (c *resourceTransferRequestServiceClient) CancelTransferRequest(ctx context
 // user id and workspace id exclusively from the verified kernel.ActorContext.
 // The lifecycle is pending -> accepted | declined | cancelled | expired;
 // expiry is lazy (stamped by the first read/transition past expires_at).
-// Approving the request does not rewrite the underlying resource's ownership
-// column; that cross-domain migration is outside this service.
+// Approving a request atomically flips it to accepted, re-validates membership,
+// resource ownership and transfer authority, rewrites the resource ownership
+// (agents / chat_groups) and settles linked transfer notifications in one
+// transaction; a stale resource or failed guard rolls back every write.
 type ResourceTransferRequestServiceServer interface {
 	// Creates one pending transfer request (7-day TTL) after verifying the
 	// resource exists in the caller's workspace, the caller holds transfer

@@ -78,8 +78,12 @@ export const AuthService = {
       kind: MethodKind.Unary,
     },
     /**
-     * Deletes the caller's public.users row. Schema foreign keys cascade to
-     * accounts, auth_sessions, passkey and two_factor.
+     * Deletes the caller's public.users row after applying the baseline account
+     * deletion cleanup (share-visitor topics, personal channels/digests,
+     * personal pools/labels, project environments) and cascading accounts,
+     * auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+     * artifacts, and caller-owned verifications. A pending agent transfer job
+     * touching the user blocks deletion with FailedPrecondition.
      *
      * @generated from rpc lobehub.v1.identity.AuthService.DeleteUserProfile
      */

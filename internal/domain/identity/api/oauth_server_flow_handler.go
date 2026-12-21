@@ -438,3 +438,39 @@ func (h *OauthServerHandler) ConsumeDeviceCode(
 	}
 	return connect.NewResponse(&identityv1.ConsumeDeviceCodeResponse{Record: mapped}), nil
 }
+
+// CleanupExpiredOAuthArtifacts deletes expired authorization-server artifacts
+// for the caller user and workspace scope.
+func (h *OauthServerHandler) CleanupExpiredOAuthArtifacts(
+	ctx context.Context,
+	req *connect.Request[identityv1.CleanupExpiredOAuthArtifactsRequest],
+) (*connect.Response[identityv1.CleanupExpiredOAuthArtifactsResponse], error) {
+	actor, err := resolveDataActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.ready(); err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	result, err := h.service.CleanupExpiredOAuthArtifacts(ctx, oauthServerActorFromKernel(actor))
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	if result == nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&identityv1.CleanupExpiredOAuthArtifactsResponse{
+		AuthorizationCodesDeleted: result.AuthorizationCodesDeleted,
+		AccessTokensDeleted:       result.AccessTokensDeleted,
+		RefreshTokensDeleted:      result.RefreshTokensDeleted,
+		GrantsDeleted:             result.GrantsDeleted,
+		ConsentsDeleted:           result.ConsentsDeleted,
+		InteractionsDeleted:       result.InteractionsDeleted,
+		SessionsDeleted:           result.SessionsDeleted,
+		DeviceCodesDeleted:        result.DeviceCodesDeleted,
+		TotalDeleted:              result.TotalDeleted,
+	}), nil
+}

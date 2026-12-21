@@ -381,25 +381,6 @@ func (s *UserProfileStore) Update(ctx context.Context, params UserProfileUpdateP
 
 // Delete removes the caller's users row. Schema foreign keys cascade to
 // accounts, auth_sessions, passkey and two_factor.
-func (s *UserProfileStore) Delete(ctx context.Context) (bool, error) {
-	userID, err := s.scopedUserID()
-	if err != nil {
-		return false, err
-	}
-	if err := authContextError("delete user profile", ctx); err != nil {
-		return false, err
-	}
-	result, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, userID)
-	if err != nil {
-		return false, mapAuthDBError("delete user profile", ctx, err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return false, mapAuthDBError("delete user profile", ctx, err)
-	}
-	return affected > 0, nil
-}
-
 // FindByEmail returns the user row matching an exact email, or (nil, nil).
 // It is a global identity lookup used for uniqueness checks.
 func (s *UserProfileStore) FindByEmail(ctx context.Context, email string) (*UserProfileRecord, error) {

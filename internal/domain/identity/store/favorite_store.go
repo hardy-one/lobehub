@@ -455,3 +455,147 @@ func (s *FavoriteStore) Count(ctx context.Context, favoriteType *string) (int64,
 	}
 	return count, nil
 }
+
+// FavoriteUpdateParams describes a partial update to one favorite row. Path
+// and Title are plain (NOT NULL) optional fields; Icon is tri-state because
+// user_favorites.icon is nullable.
+type FavoriteUpdateParams struct {
+	ID    string
+	Icon  Optional[*string]
+	Path  Optional[string]
+	Title Optional[string]
+}
+
+// Reorder rewrites sort_order for the caller's sidebar to the given order.
+// Ids outside this sidebar are ignored; favorites missing from ids keep their
+// relative order ahead of the listed ones, matching FavoriteModel.reorder.
+func (s *FavoriteStore) Reorder(ctx context.Context, ids []string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	if err := dataContextError("reorder favorites", ctx); err != nil {
+		return err
+	}
+	if len(ids) > FavoriteLimit {
+		return fmt.Errorf("%w: ids must contain at most %d entries", ErrDataInvalidArgument, FavoriteLimit)
+	}
+	listed := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if _, err := uuid.Parse(id); err != nil {
+			return fmt.Errorf("%w: id must be a valid uuid", ErrDataInvalidArgument)
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		listed = append(listed, id)
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return mapStoreDataError("begin reorder favorites", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	scopeSQL, scopeArgs := s.scope("user_favorites", 1)
+	rows, err := tx.QueryContext(ctx, fmt.Sprintf(`SELECT id FROM user_favorites
+		WHERE %s ORDER BY sort_order ASC, created_at ASC, id ASC`, scopeSQL), scopeArgs...)
+	if err != nil {
+		return mapStoreDataError("list favorites for reorder", ctx, err)
+	}
+	existing := make([]string, 0)
+	existingSet := make(map[string]struct{})
+	for rows.Next() {
+		var id string
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			rows.Close()
+			return mapStoreDataError("scan favorite for reorder", ctx, scanErr)
+		}
+		existing = append(existing, id)
+		existingSet[id] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return mapStoreDataError("iterate favorites for reorder", ctx, err)
+	}
+	rows.Close()
+
+	order := make([]string, 0, len(existing))
+	for _, id := range existing {
+		if _, inListed := seen[id]; !inListed {
+			order = append(order, id)
+		}
+	}
+	for _, id := range listed {
+		if _, ok := existingSet[id]; ok {
+			order = append(order, id)
+		}
+	}
+
+	for index, id := range order {
+		args := append(append([]any{}, scopeArgs...), index, id)
+		query := fmt.Sprintf(`UPDATE user_favorites SET sort_order = $%d
+			WHERE %s AND id = $%d`, len(scopeArgs)+1, scopeSQL, len(scopeArgs)+2)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return mapStoreDataError("update favorite sort order", ctx, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return mapStoreDataError("commit reorder favorites", ctx, err)
+	}
+	return nil
+}
+
+// Update applies a partial update to one favorite in the caller's sidebar and
+// returns the updated row. Missing or out-of-scope ids return ErrDataNotFound.
+func (s *FavoriteStore) Update(ctx context.Context, params FavoriteUpdateParams) (*FavoriteRecord, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	if err := dataContextError("update favorite", ctx); err != nil {
+		return nil, err
+	}
+	if _, err := uuid.Parse(params.ID); err != nil {
+		return nil, fmt.Errorf("%w: id must be a valid uuid", ErrDataInvalidArgument)
+	}
+	sets := make([]string, 0, 4)
+	args := make([]any, 0, 6)
+	if params.Icon.Set {
+		args = append(args, ptrValue(params.Icon.Value))
+		sets = append(sets, fmt.Sprintf("icon = $%d", len(args)))
+	}
+	if params.Path.Set {
+		if _, err := requireStoreDataText(params.Path.Value, "path"); err != nil {
+			return nil, err
+		}
+		args = append(args, params.Path.Value)
+		sets = append(sets, fmt.Sprintf("path = $%d", len(args)))
+	}
+	if params.Title.Set {
+		if _, err := requireStoreDataText(params.Title.Value, "title"); err != nil {
+			return nil, err
+		}
+		args = append(args, params.Title.Value)
+		sets = append(sets, fmt.Sprintf("title = $%d", len(args)))
+	}
+	if len(sets) == 0 {
+		return nil, fmt.Errorf("%w: value must contain at least one field", ErrDataInvalidArgument)
+	}
+	args = append(args, s.utcNow())
+	sets = append(sets, fmt.Sprintf("updated_at = $%d", len(args)))
+	scopeSQL, scopeArgs := s.scope("user_favorites", len(args)+1)
+	args = append(args, scopeArgs...)
+	args = append(args, params.ID)
+	query := fmt.Sprintf(`UPDATE user_favorites SET %s
+		WHERE %s AND id = $%d RETURNING %s`,
+		strings.Join(sets, ", "), scopeSQL, len(args), favoriteSelectColumns)
+	rec, err := scanFavorite(s.db.QueryRowContext(ctx, query, args...))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrDataNotFound
+	}
+	if err != nil {
+		return nil, mapStoreDataError("update favorite", ctx, err)
+	}
+	return rec, nil
+}

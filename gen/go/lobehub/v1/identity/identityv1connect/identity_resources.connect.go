@@ -54,6 +54,12 @@ const (
 	// FavoriteServiceCountFavoritesProcedure is the fully-qualified name of the FavoriteService's
 	// CountFavorites RPC.
 	FavoriteServiceCountFavoritesProcedure = "/lobehub.v1.identity.FavoriteService/CountFavorites"
+	// FavoriteServiceReorderFavoritesProcedure is the fully-qualified name of the FavoriteService's
+	// ReorderFavorites RPC.
+	FavoriteServiceReorderFavoritesProcedure = "/lobehub.v1.identity.FavoriteService/ReorderFavorites"
+	// FavoriteServiceUpdateFavoriteProcedure is the fully-qualified name of the FavoriteService's
+	// UpdateFavorite RPC.
+	FavoriteServiceUpdateFavoriteProcedure = "/lobehub.v1.identity.FavoriteService/UpdateFavorite"
 	// ResourceTransferRequestServiceCreateTransferRequestProcedure is the fully-qualified name of the
 	// ResourceTransferRequestService's CreateTransferRequest RPC.
 	ResourceTransferRequestServiceCreateTransferRequestProcedure = "/lobehub.v1.identity.ResourceTransferRequestService/CreateTransferRequest"
@@ -95,6 +101,15 @@ type FavoriteServiceClient interface {
 	CheckFavorite(context.Context, *connect.Request[identity.CheckFavoriteRequest]) (*connect.Response[identity.CheckFavoriteResponse], error)
 	// Counts favorites in the caller's sidebar, optionally filtered by type.
 	CountFavorites(context.Context, *connect.Request[identity.CountFavoritesRequest]) (*connect.Response[identity.CountFavoritesResponse], error)
+	// Reorders the caller's sidebar. Ids outside the caller's sidebar are
+	// ignored; favorites omitted from ids keep their place ahead of the listed
+	// ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+	// are accepted.
+	ReorderFavorites(context.Context, *connect.Request[identity.ReorderFavoritesRequest]) (*connect.Response[identity.ReorderFavoritesResponse], error)
+	// Applies a partial update (path/title/icon) to one favorite in the caller's
+	// sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+	// NotFound.
+	UpdateFavorite(context.Context, *connect.Request[identity.UpdateFavoriteRequest]) (*connect.Response[identity.UpdateFavoriteResponse], error)
 }
 
 // NewFavoriteServiceClient constructs a client for the lobehub.v1.identity.FavoriteService service.
@@ -144,6 +159,18 @@ func NewFavoriteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(favoriteServiceMethods.ByName("CountFavorites")),
 			connect.WithClientOptions(opts...),
 		),
+		reorderFavorites: connect.NewClient[identity.ReorderFavoritesRequest, identity.ReorderFavoritesResponse](
+			httpClient,
+			baseURL+FavoriteServiceReorderFavoritesProcedure,
+			connect.WithSchema(favoriteServiceMethods.ByName("ReorderFavorites")),
+			connect.WithClientOptions(opts...),
+		),
+		updateFavorite: connect.NewClient[identity.UpdateFavoriteRequest, identity.UpdateFavoriteResponse](
+			httpClient,
+			baseURL+FavoriteServiceUpdateFavoriteProcedure,
+			connect.WithSchema(favoriteServiceMethods.ByName("UpdateFavorite")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -155,6 +182,8 @@ type favoriteServiceClient struct {
 	listFavorites          *connect.Client[identity.ListFavoritesRequest, identity.ListFavoritesResponse]
 	checkFavorite          *connect.Client[identity.CheckFavoriteRequest, identity.CheckFavoriteResponse]
 	countFavorites         *connect.Client[identity.CountFavoritesRequest, identity.CountFavoritesResponse]
+	reorderFavorites       *connect.Client[identity.ReorderFavoritesRequest, identity.ReorderFavoritesResponse]
+	updateFavorite         *connect.Client[identity.UpdateFavoriteRequest, identity.UpdateFavoriteResponse]
 }
 
 // AddFavorite calls lobehub.v1.identity.FavoriteService.AddFavorite.
@@ -187,6 +216,16 @@ func (c *favoriteServiceClient) CountFavorites(ctx context.Context, req *connect
 	return c.countFavorites.CallUnary(ctx, req)
 }
 
+// ReorderFavorites calls lobehub.v1.identity.FavoriteService.ReorderFavorites.
+func (c *favoriteServiceClient) ReorderFavorites(ctx context.Context, req *connect.Request[identity.ReorderFavoritesRequest]) (*connect.Response[identity.ReorderFavoritesResponse], error) {
+	return c.reorderFavorites.CallUnary(ctx, req)
+}
+
+// UpdateFavorite calls lobehub.v1.identity.FavoriteService.UpdateFavorite.
+func (c *favoriteServiceClient) UpdateFavorite(ctx context.Context, req *connect.Request[identity.UpdateFavoriteRequest]) (*connect.Response[identity.UpdateFavoriteResponse], error) {
+	return c.updateFavorite.CallUnary(ctx, req)
+}
+
 // FavoriteServiceHandler is an implementation of the lobehub.v1.identity.FavoriteService service.
 type FavoriteServiceHandler interface {
 	// Adds a favorite or refreshes its path/title/icon snapshot in place when
@@ -208,6 +247,15 @@ type FavoriteServiceHandler interface {
 	CheckFavorite(context.Context, *connect.Request[identity.CheckFavoriteRequest]) (*connect.Response[identity.CheckFavoriteResponse], error)
 	// Counts favorites in the caller's sidebar, optionally filtered by type.
 	CountFavorites(context.Context, *connect.Request[identity.CountFavoritesRequest]) (*connect.Response[identity.CountFavoritesResponse], error)
+	// Reorders the caller's sidebar. Ids outside the caller's sidebar are
+	// ignored; favorites omitted from ids keep their place ahead of the listed
+	// ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+	// are accepted.
+	ReorderFavorites(context.Context, *connect.Request[identity.ReorderFavoritesRequest]) (*connect.Response[identity.ReorderFavoritesResponse], error)
+	// Applies a partial update (path/title/icon) to one favorite in the caller's
+	// sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+	// NotFound.
+	UpdateFavorite(context.Context, *connect.Request[identity.UpdateFavoriteRequest]) (*connect.Response[identity.UpdateFavoriteResponse], error)
 }
 
 // NewFavoriteServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -253,6 +301,18 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 		connect.WithSchema(favoriteServiceMethods.ByName("CountFavorites")),
 		connect.WithHandlerOptions(opts...),
 	)
+	favoriteServiceReorderFavoritesHandler := connect.NewUnaryHandler(
+		FavoriteServiceReorderFavoritesProcedure,
+		svc.ReorderFavorites,
+		connect.WithSchema(favoriteServiceMethods.ByName("ReorderFavorites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	favoriteServiceUpdateFavoriteHandler := connect.NewUnaryHandler(
+		FavoriteServiceUpdateFavoriteProcedure,
+		svc.UpdateFavorite,
+		connect.WithSchema(favoriteServiceMethods.ByName("UpdateFavorite")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.identity.FavoriteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FavoriteServiceAddFavoriteProcedure:
@@ -267,6 +327,10 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 			favoriteServiceCheckFavoriteHandler.ServeHTTP(w, r)
 		case FavoriteServiceCountFavoritesProcedure:
 			favoriteServiceCountFavoritesHandler.ServeHTTP(w, r)
+		case FavoriteServiceReorderFavoritesProcedure:
+			favoriteServiceReorderFavoritesHandler.ServeHTTP(w, r)
+		case FavoriteServiceUpdateFavoriteProcedure:
+			favoriteServiceUpdateFavoriteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -298,6 +362,14 @@ func (UnimplementedFavoriteServiceHandler) CheckFavorite(context.Context, *conne
 
 func (UnimplementedFavoriteServiceHandler) CountFavorites(context.Context, *connect.Request[identity.CountFavoritesRequest]) (*connect.Response[identity.CountFavoritesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.FavoriteService.CountFavorites is not implemented"))
+}
+
+func (UnimplementedFavoriteServiceHandler) ReorderFavorites(context.Context, *connect.Request[identity.ReorderFavoritesRequest]) (*connect.Response[identity.ReorderFavoritesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.FavoriteService.ReorderFavorites is not implemented"))
+}
+
+func (UnimplementedFavoriteServiceHandler) UpdateFavorite(context.Context, *connect.Request[identity.UpdateFavoriteRequest]) (*connect.Response[identity.UpdateFavoriteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.FavoriteService.UpdateFavorite is not implemented"))
 }
 
 // ResourceTransferRequestServiceClient is a client for the

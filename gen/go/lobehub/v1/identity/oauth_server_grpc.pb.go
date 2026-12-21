@@ -19,37 +19,38 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	OauthServerService_CreateAuthorizationCode_FullMethodName  = "/lobehub.v1.identity.OauthServerService/CreateAuthorizationCode"
-	OauthServerService_ConsumeAuthorizationCode_FullMethodName = "/lobehub.v1.identity.OauthServerService/ConsumeAuthorizationCode"
-	OauthServerService_IssueAccessToken_FullMethodName         = "/lobehub.v1.identity.OauthServerService/IssueAccessToken"
-	OauthServerService_ValidateAccessToken_FullMethodName      = "/lobehub.v1.identity.OauthServerService/ValidateAccessToken"
-	OauthServerService_RevokeAccessToken_FullMethodName        = "/lobehub.v1.identity.OauthServerService/RevokeAccessToken"
-	OauthServerService_IssueRefreshToken_FullMethodName        = "/lobehub.v1.identity.OauthServerService/IssueRefreshToken"
-	OauthServerService_ValidateRefreshToken_FullMethodName     = "/lobehub.v1.identity.OauthServerService/ValidateRefreshToken"
-	OauthServerService_RotateRefreshToken_FullMethodName       = "/lobehub.v1.identity.OauthServerService/RotateRefreshToken"
-	OauthServerService_RevokeRefreshToken_FullMethodName       = "/lobehub.v1.identity.OauthServerService/RevokeRefreshToken"
-	OauthServerService_UpsertGrant_FullMethodName              = "/lobehub.v1.identity.OauthServerService/UpsertGrant"
-	OauthServerService_GetGrant_FullMethodName                 = "/lobehub.v1.identity.OauthServerService/GetGrant"
-	OauthServerService_ListGrants_FullMethodName               = "/lobehub.v1.identity.OauthServerService/ListGrants"
-	OauthServerService_RevokeGrant_FullMethodName              = "/lobehub.v1.identity.OauthServerService/RevokeGrant"
-	OauthServerService_GrantConsent_FullMethodName             = "/lobehub.v1.identity.OauthServerService/GrantConsent"
-	OauthServerService_GetConsent_FullMethodName               = "/lobehub.v1.identity.OauthServerService/GetConsent"
-	OauthServerService_ListConsents_FullMethodName             = "/lobehub.v1.identity.OauthServerService/ListConsents"
-	OauthServerService_RevokeConsent_FullMethodName            = "/lobehub.v1.identity.OauthServerService/RevokeConsent"
-	OauthServerService_CreateInteraction_FullMethodName        = "/lobehub.v1.identity.OauthServerService/CreateInteraction"
-	OauthServerService_GetInteraction_FullMethodName           = "/lobehub.v1.identity.OauthServerService/GetInteraction"
-	OauthServerService_UpdateInteraction_FullMethodName        = "/lobehub.v1.identity.OauthServerService/UpdateInteraction"
-	OauthServerService_DeleteInteraction_FullMethodName        = "/lobehub.v1.identity.OauthServerService/DeleteInteraction"
-	OauthServerService_CreateOauthSession_FullMethodName       = "/lobehub.v1.identity.OauthServerService/CreateOauthSession"
-	OauthServerService_GetOauthSession_FullMethodName          = "/lobehub.v1.identity.OauthServerService/GetOauthSession"
-	OauthServerService_UpdateOauthSession_FullMethodName       = "/lobehub.v1.identity.OauthServerService/UpdateOauthSession"
-	OauthServerService_ListOauthSessions_FullMethodName        = "/lobehub.v1.identity.OauthServerService/ListOauthSessions"
-	OauthServerService_DeleteOauthSession_FullMethodName       = "/lobehub.v1.identity.OauthServerService/DeleteOauthSession"
-	OauthServerService_CreateDeviceCode_FullMethodName         = "/lobehub.v1.identity.OauthServerService/CreateDeviceCode"
-	OauthServerService_PollDeviceCode_FullMethodName           = "/lobehub.v1.identity.OauthServerService/PollDeviceCode"
-	OauthServerService_ApproveDeviceCode_FullMethodName        = "/lobehub.v1.identity.OauthServerService/ApproveDeviceCode"
-	OauthServerService_DenyDeviceCode_FullMethodName           = "/lobehub.v1.identity.OauthServerService/DenyDeviceCode"
-	OauthServerService_ConsumeDeviceCode_FullMethodName        = "/lobehub.v1.identity.OauthServerService/ConsumeDeviceCode"
+	OauthServerService_CreateAuthorizationCode_FullMethodName      = "/lobehub.v1.identity.OauthServerService/CreateAuthorizationCode"
+	OauthServerService_ConsumeAuthorizationCode_FullMethodName     = "/lobehub.v1.identity.OauthServerService/ConsumeAuthorizationCode"
+	OauthServerService_IssueAccessToken_FullMethodName             = "/lobehub.v1.identity.OauthServerService/IssueAccessToken"
+	OauthServerService_ValidateAccessToken_FullMethodName          = "/lobehub.v1.identity.OauthServerService/ValidateAccessToken"
+	OauthServerService_RevokeAccessToken_FullMethodName            = "/lobehub.v1.identity.OauthServerService/RevokeAccessToken"
+	OauthServerService_IssueRefreshToken_FullMethodName            = "/lobehub.v1.identity.OauthServerService/IssueRefreshToken"
+	OauthServerService_ValidateRefreshToken_FullMethodName         = "/lobehub.v1.identity.OauthServerService/ValidateRefreshToken"
+	OauthServerService_RotateRefreshToken_FullMethodName           = "/lobehub.v1.identity.OauthServerService/RotateRefreshToken"
+	OauthServerService_RevokeRefreshToken_FullMethodName           = "/lobehub.v1.identity.OauthServerService/RevokeRefreshToken"
+	OauthServerService_UpsertGrant_FullMethodName                  = "/lobehub.v1.identity.OauthServerService/UpsertGrant"
+	OauthServerService_GetGrant_FullMethodName                     = "/lobehub.v1.identity.OauthServerService/GetGrant"
+	OauthServerService_ListGrants_FullMethodName                   = "/lobehub.v1.identity.OauthServerService/ListGrants"
+	OauthServerService_RevokeGrant_FullMethodName                  = "/lobehub.v1.identity.OauthServerService/RevokeGrant"
+	OauthServerService_GrantConsent_FullMethodName                 = "/lobehub.v1.identity.OauthServerService/GrantConsent"
+	OauthServerService_GetConsent_FullMethodName                   = "/lobehub.v1.identity.OauthServerService/GetConsent"
+	OauthServerService_ListConsents_FullMethodName                 = "/lobehub.v1.identity.OauthServerService/ListConsents"
+	OauthServerService_RevokeConsent_FullMethodName                = "/lobehub.v1.identity.OauthServerService/RevokeConsent"
+	OauthServerService_CreateInteraction_FullMethodName            = "/lobehub.v1.identity.OauthServerService/CreateInteraction"
+	OauthServerService_GetInteraction_FullMethodName               = "/lobehub.v1.identity.OauthServerService/GetInteraction"
+	OauthServerService_UpdateInteraction_FullMethodName            = "/lobehub.v1.identity.OauthServerService/UpdateInteraction"
+	OauthServerService_DeleteInteraction_FullMethodName            = "/lobehub.v1.identity.OauthServerService/DeleteInteraction"
+	OauthServerService_CreateOauthSession_FullMethodName           = "/lobehub.v1.identity.OauthServerService/CreateOauthSession"
+	OauthServerService_GetOauthSession_FullMethodName              = "/lobehub.v1.identity.OauthServerService/GetOauthSession"
+	OauthServerService_UpdateOauthSession_FullMethodName           = "/lobehub.v1.identity.OauthServerService/UpdateOauthSession"
+	OauthServerService_ListOauthSessions_FullMethodName            = "/lobehub.v1.identity.OauthServerService/ListOauthSessions"
+	OauthServerService_DeleteOauthSession_FullMethodName           = "/lobehub.v1.identity.OauthServerService/DeleteOauthSession"
+	OauthServerService_CreateDeviceCode_FullMethodName             = "/lobehub.v1.identity.OauthServerService/CreateDeviceCode"
+	OauthServerService_PollDeviceCode_FullMethodName               = "/lobehub.v1.identity.OauthServerService/PollDeviceCode"
+	OauthServerService_ApproveDeviceCode_FullMethodName            = "/lobehub.v1.identity.OauthServerService/ApproveDeviceCode"
+	OauthServerService_DenyDeviceCode_FullMethodName               = "/lobehub.v1.identity.OauthServerService/DenyDeviceCode"
+	OauthServerService_ConsumeDeviceCode_FullMethodName            = "/lobehub.v1.identity.OauthServerService/ConsumeDeviceCode"
+	OauthServerService_CleanupExpiredOAuthArtifacts_FullMethodName = "/lobehub.v1.identity.OauthServerService/CleanupExpiredOAuthArtifacts"
 )
 
 // OauthServerServiceClient is the client API for OauthServerService service.
@@ -182,6 +183,12 @@ type OauthServerServiceClient interface {
 	// user and client. Replaying a consumed code revokes the grant's artifacts
 	// and fails with FailedPrecondition.
 	ConsumeDeviceCode(ctx context.Context, in *ConsumeDeviceCodeRequest, opts ...grpc.CallOption) (*ConsumeDeviceCodeResponse, error)
+	// Deletes expired authorization-server artifacts at the caller's clock:
+	// the caller's expired authorization codes, access/refresh tokens, grants,
+	// consents, sessions and device codes, plus expired interactions (which have
+	// no owner column and are only removed once expired). Unexpired rows and
+	// other users' rows are untouched.
+	CleanupExpiredOAuthArtifacts(ctx context.Context, in *CleanupExpiredOAuthArtifactsRequest, opts ...grpc.CallOption) (*CleanupExpiredOAuthArtifactsResponse, error)
 }
 
 type oauthServerServiceClient struct {
@@ -502,6 +509,16 @@ func (c *oauthServerServiceClient) ConsumeDeviceCode(ctx context.Context, in *Co
 	return out, nil
 }
 
+func (c *oauthServerServiceClient) CleanupExpiredOAuthArtifacts(ctx context.Context, in *CleanupExpiredOAuthArtifactsRequest, opts ...grpc.CallOption) (*CleanupExpiredOAuthArtifactsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CleanupExpiredOAuthArtifactsResponse)
+	err := c.cc.Invoke(ctx, OauthServerService_CleanupExpiredOAuthArtifacts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OauthServerServiceServer is the server API for OauthServerService service.
 // All implementations must embed UnimplementedOauthServerServiceServer
 // for forward compatibility.
@@ -632,6 +649,12 @@ type OauthServerServiceServer interface {
 	// user and client. Replaying a consumed code revokes the grant's artifacts
 	// and fails with FailedPrecondition.
 	ConsumeDeviceCode(context.Context, *ConsumeDeviceCodeRequest) (*ConsumeDeviceCodeResponse, error)
+	// Deletes expired authorization-server artifacts at the caller's clock:
+	// the caller's expired authorization codes, access/refresh tokens, grants,
+	// consents, sessions and device codes, plus expired interactions (which have
+	// no owner column and are only removed once expired). Unexpired rows and
+	// other users' rows are untouched.
+	CleanupExpiredOAuthArtifacts(context.Context, *CleanupExpiredOAuthArtifactsRequest) (*CleanupExpiredOAuthArtifactsResponse, error)
 	mustEmbedUnimplementedOauthServerServiceServer()
 }
 
@@ -734,6 +757,9 @@ func (UnimplementedOauthServerServiceServer) DenyDeviceCode(context.Context, *De
 }
 func (UnimplementedOauthServerServiceServer) ConsumeDeviceCode(context.Context, *ConsumeDeviceCodeRequest) (*ConsumeDeviceCodeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConsumeDeviceCode not implemented")
+}
+func (UnimplementedOauthServerServiceServer) CleanupExpiredOAuthArtifacts(context.Context, *CleanupExpiredOAuthArtifactsRequest) (*CleanupExpiredOAuthArtifactsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CleanupExpiredOAuthArtifacts not implemented")
 }
 func (UnimplementedOauthServerServiceServer) mustEmbedUnimplementedOauthServerServiceServer() {}
 func (UnimplementedOauthServerServiceServer) testEmbeddedByValue()                            {}
@@ -1314,6 +1340,24 @@ func _OauthServerService_ConsumeDeviceCode_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OauthServerService_CleanupExpiredOAuthArtifacts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CleanupExpiredOAuthArtifactsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OauthServerServiceServer).CleanupExpiredOAuthArtifacts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OauthServerService_CleanupExpiredOAuthArtifacts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OauthServerServiceServer).CleanupExpiredOAuthArtifacts(ctx, req.(*CleanupExpiredOAuthArtifactsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OauthServerService_ServiceDesc is the grpc.ServiceDesc for OauthServerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1444,6 +1488,10 @@ var OauthServerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConsumeDeviceCode",
 			Handler:    _OauthServerService_ConsumeDeviceCode_Handler,
+		},
+		{
+			MethodName: "CleanupExpiredOAuthArtifacts",
+			Handler:    _OauthServerService_CleanupExpiredOAuthArtifacts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

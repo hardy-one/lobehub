@@ -39,6 +39,17 @@ service FavoriteService {
 
   // Counts favorites in the caller's sidebar, optionally filtered by type.
   rpc CountFavorites(CountFavoritesRequest) returns (CountFavoritesResponse);
+
+  // Reorders the caller's sidebar. Ids outside the caller's sidebar are
+  // ignored; favorites omitted from ids keep their place ahead of the listed
+  // ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+  // are accepted.
+  rpc ReorderFavorites(ReorderFavoritesRequest) returns (ReorderFavoritesResponse);
+
+  // Applies a partial update (path/title/icon) to one favorite in the caller's
+  // sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+  // NotFound.
+  rpc UpdateFavorite(UpdateFavoriteRequest) returns (UpdateFavoriteResponse);
 }
 
 // FavoriteType mirrors FAVORITE_TYPES in packages/types/src/favorite.ts.
@@ -132,6 +143,34 @@ message CountFavoritesResponse {
   int64 count = 1;
 }
 
+// FavoriteStringPatch is a tri-state patch for nullable text fields: absent
+// message leaves the column unchanged, present message without value clears it
+// to SQL NULL, and a present value sets it.
+message FavoriteStringPatch {
+  optional string value = 1;
+}
+
+message ReorderFavoritesRequest {
+  repeated string ids = 1;
+}
+
+message ReorderFavoritesResponse {}
+
+message UpdateFavoriteValue {
+  FavoriteStringPatch icon = 1;
+  optional string path = 2;
+  optional string title = 3;
+}
+
+message UpdateFavoriteRequest {
+  string id = 1;
+  UpdateFavoriteValue value = 2;
+}
+
+message UpdateFavoriteResponse {
+  Favorite favorite = 1;
+}
+
 // ResourceTransferRequestService manages public.resource_transfer_requests
 // rows: member-to-member ownership handover requests scoped to one workspace.
 //
@@ -139,8 +178,10 @@ message CountFavoritesResponse {
 // user id and workspace id exclusively from the verified kernel.ActorContext.
 // The lifecycle is pending -> accepted | declined | cancelled | expired;
 // expiry is lazy (stamped by the first read/transition past expires_at).
-// Approving the request does not rewrite the underlying resource's ownership
-// column; that cross-domain migration is outside this service.
+// Approving a request atomically flips it to accepted, re-validates membership,
+// resource ownership and transfer authority, rewrites the resource ownership
+// (agents / chat_groups) and settles linked transfer notifications in one
+// transaction; a stale resource or failed guard rolls back every write.
 service ResourceTransferRequestService {
   // Creates one pending transfer request (7-day TTL) after verifying the
   // resource exists in the caller's workspace, the caller holds transfer

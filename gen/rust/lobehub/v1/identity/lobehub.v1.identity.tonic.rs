@@ -6335,6 +6335,64 @@ pub mod favorite_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn reorder_favorites(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReorderFavoritesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderFavoritesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.identity.FavoriteService/ReorderFavorites",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.identity.FavoriteService",
+                        "ReorderFavorites",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_favorite(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateFavoriteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateFavoriteResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.identity.FavoriteService/UpdateFavorite",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.identity.FavoriteService",
+                        "UpdateFavorite",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -6390,6 +6448,20 @@ pub mod favorite_service_server {
             request: tonic::Request<super::CountFavoritesRequest>,
         ) -> std::result::Result<
             tonic::Response<super::CountFavoritesResponse>,
+            tonic::Status,
+        >;
+        async fn reorder_favorites(
+            &self,
+            request: tonic::Request<super::ReorderFavoritesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderFavoritesResponse>,
+            tonic::Status,
+        >;
+        async fn update_favorite(
+            &self,
+            request: tonic::Request<super::UpdateFavoriteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateFavoriteResponse>,
             tonic::Status,
         >;
     }
@@ -6732,6 +6804,98 @@ pub mod favorite_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = CountFavoritesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.identity.FavoriteService/ReorderFavorites" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReorderFavoritesSvc<T: FavoriteService>(pub Arc<T>);
+                    impl<
+                        T: FavoriteService,
+                    > tonic::server::UnaryService<super::ReorderFavoritesRequest>
+                    for ReorderFavoritesSvc<T> {
+                        type Response = super::ReorderFavoritesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReorderFavoritesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as FavoriteService>::reorder_favorites(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReorderFavoritesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.identity.FavoriteService/UpdateFavorite" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateFavoriteSvc<T: FavoriteService>(pub Arc<T>);
+                    impl<
+                        T: FavoriteService,
+                    > tonic::server::UnaryService<super::UpdateFavoriteRequest>
+                    for UpdateFavoriteSvc<T> {
+                        type Response = super::UpdateFavoriteResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateFavoriteRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as FavoriteService>::update_favorite(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateFavoriteSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -9807,6 +9971,35 @@ pub mod oauth_server_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn cleanup_expired_o_auth_artifacts(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CleanupExpiredOAuthArtifactsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CleanupExpiredOAuthArtifactsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.identity.OauthServerService/CleanupExpiredOAuthArtifacts",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.identity.OauthServerService",
+                        "CleanupExpiredOAuthArtifacts",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -10037,6 +10230,13 @@ pub mod oauth_server_service_server {
             request: tonic::Request<super::ConsumeDeviceCodeRequest>,
         ) -> std::result::Result<
             tonic::Response<super::ConsumeDeviceCodeResponse>,
+            tonic::Status,
+        >;
+        async fn cleanup_expired_o_auth_artifacts(
+            &self,
+            request: tonic::Request<super::CleanupExpiredOAuthArtifactsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CleanupExpiredOAuthArtifactsResponse>,
             tonic::Status,
         >;
     }
@@ -11592,6 +11792,60 @@ pub mod oauth_server_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ConsumeDeviceCodeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.identity.OauthServerService/CleanupExpiredOAuthArtifacts" => {
+                    #[allow(non_camel_case_types)]
+                    struct CleanupExpiredOAuthArtifactsSvc<T: OauthServerService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: OauthServerService,
+                    > tonic::server::UnaryService<
+                        super::CleanupExpiredOAuthArtifactsRequest,
+                    > for CleanupExpiredOAuthArtifactsSvc<T> {
+                        type Response = super::CleanupExpiredOAuthArtifactsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CleanupExpiredOAuthArtifactsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as OauthServerService>::cleanup_expired_o_auth_artifacts(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CleanupExpiredOAuthArtifactsSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

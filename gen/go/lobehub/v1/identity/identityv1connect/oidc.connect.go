@@ -91,7 +91,8 @@ type OauthAppServiceClient interface {
 	// new plaintext exactly once. Public clients and missing clients return
 	// NotFound.
 	RotateOauthAppSecret(context.Context, *connect.Request[identity.RotateOauthAppSecretRequest]) (*connect.Response[identity.RotateOauthAppSecretResponse], error)
-	// Deletes one visible client and its grants/tokens/consents/device codes.
+	// Deletes one visible client and all its client-scoped artifacts
+	// (authorization codes, grants, tokens, device codes and consents).
 	DeleteOauthApp(context.Context, *connect.Request[identity.DeleteOauthAppRequest]) (*connect.Response[identity.DeleteOauthAppResponse], error)
 }
 
@@ -218,7 +219,8 @@ type OauthAppServiceHandler interface {
 	// new plaintext exactly once. Public clients and missing clients return
 	// NotFound.
 	RotateOauthAppSecret(context.Context, *connect.Request[identity.RotateOauthAppSecretRequest]) (*connect.Response[identity.RotateOauthAppSecretResponse], error)
-	// Deletes one visible client and its grants/tokens/consents/device codes.
+	// Deletes one visible client and all its client-scoped artifacts
+	// (authorization codes, grants, tokens, device codes and consents).
 	DeleteOauthApp(context.Context, *connect.Request[identity.DeleteOauthAppRequest]) (*connect.Response[identity.DeleteOauthAppResponse], error)
 }
 

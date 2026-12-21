@@ -33,6 +33,14 @@ var (
 	ErrTransferRequestExpired        = errors.New("identity/store: transfer request expired")
 	ErrTransferRecipientIneligible   = errors.New("identity/store: transfer recipient is not an active member")
 	ErrTransferRecipientViewer       = errors.New("identity/store: transfer recipient cannot own resources")
+	ErrTransferRequestStale          = errors.New("identity/store: transfer resource changed")
+	ErrTransferInitiatorStale        = errors.New("identity/store: transfer initiator authority changed")
+	ErrTransferUnsupported           = errors.New("identity/store: transfer resource type is not supported")
+	ErrTransferAgentOwnedByGroup     = errors.New("identity/store: agent is owned by a chat group")
+	ErrTransferSharedBlocked         = errors.New("identity/store: agent has a share link")
+	ErrTransferInProgress            = errors.New("identity/store: agent transfer job is in progress")
+	ErrTransferCopyInProgress        = errors.New("identity/store: agent copy job is in progress")
+	ErrTransferGroupHiddenMember     = errors.New("identity/store: group has an inaccessible member agent")
 )
 
 var transferResourceTypes = map[string]struct{}{
@@ -246,13 +254,12 @@ func (s *TransferRequestStore) Create(ctx context.Context, params CreateTransfer
 	defer func() { _ = tx.Rollback() }()
 
 	// A stale pending row past its TTL must not block a new request: the
-	// partial unique index only sees status, so stamp it expired first.
-	if _, err := tx.ExecContext(ctx, `UPDATE resource_transfer_requests
-		SET status = 'expired', resolved_at = $1, updated_at = $1
-		WHERE workspace_id = $2 AND resource_type = $3 AND resource_id = $4
-		  AND status = 'pending' AND recipient_id IS NOT NULL AND expires_at <= $1`,
-		now, s.workspaceID, params.ResourceType, params.ResourceID); err != nil {
-		return nil, mapStoreDataError("expire overdue transfer requests", ctx, err)
+	// partial unique index only sees status, so stamp it expired first and
+	// settle its linked notifications in the same transaction.
+	if _, err := expireTransferRowsTx(ctx, tx, `workspace_id = $2 AND resource_type = $3 AND resource_id = $4
+		AND status = 'pending' AND recipient_id IS NOT NULL AND expires_at <= $1`,
+		[]any{s.workspaceID, params.ResourceType, params.ResourceID}, now); err != nil {
+		return nil, err
 	}
 
 	insertQuery := fmt.Sprintf(`INSERT INTO resource_transfer_requests
@@ -333,19 +340,41 @@ func (s *TransferRequestStore) applyLazyExpiry(ctx context.Context, rec *Transfe
 		return rec, nil
 	}
 	now := s.utcNow()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapStoreDataError("begin expire transfer request", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	query := fmt.Sprintf(`UPDATE resource_transfer_requests
 		SET status = 'expired', resolved_at = $1, updated_at = $1
 		WHERE id = $2 AND workspace_id = $3 AND status = 'pending'
 		RETURNING %s`, transferRequestSelectColumns)
-	updated, err := scanTransferRequest(s.db.QueryRowContext(ctx, query, now, rec.ID, s.workspaceID))
+	updated, err := scanTransferRequest(tx.QueryRowContext(ctx, query, now, rec.ID, s.workspaceID))
 	if errors.Is(err, sql.ErrNoRows) {
-		// A racing transition resolved it first; reload whatever won.
+		// A race resolved it first; reload whatever won and still settle its
+		// notice (idempotent when already settled).
 		reloadQuery := fmt.Sprintf(`SELECT %s FROM resource_transfer_requests
 			WHERE id = $1 AND workspace_id = $2 LIMIT 1`, transferRequestSelectColumns)
-		return scanTransferRequest(s.db.QueryRowContext(ctx, reloadQuery, rec.ID, s.workspaceID))
+		reloaded, reloadErr := scanTransferRequest(tx.QueryRowContext(ctx, reloadQuery, rec.ID, s.workspaceID))
+		if reloadErr != nil {
+			return nil, mapStoreDataError("reload transfer request", ctx, reloadErr)
+		}
+		if err := settleTransferNotificationsTx(ctx, tx, []string{rec.ID}, now); err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, mapStoreDataError("commit reload transfer request", ctx, err)
+		}
+		return reloaded, nil
 	}
 	if err != nil {
 		return nil, mapStoreDataError("expire transfer request", ctx, err)
+	}
+	if err := settleTransferNotificationsTx(ctx, tx, []string{rec.ID}, now); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapStoreDataError("commit expire transfer request", ctx, err)
 	}
 	return updated, nil
 }
@@ -381,12 +410,18 @@ func (s *TransferRequestStore) ListForUser(ctx context.Context, opts TransferLis
 	}
 
 	now := s.utcNow()
-	if _, err := s.db.ExecContext(ctx, `UPDATE resource_transfer_requests
-		SET status = 'expired', resolved_at = $1, updated_at = $1
-		WHERE workspace_id = $2 AND (initiator_id = $3 OR recipient_id = $3)
-		  AND status = 'pending' AND expires_at <= $1`,
-		now, s.workspaceID, opts.UserID); err != nil {
-		return nil, 0, mapStoreDataError("expire transfer requests", ctx, err)
+	expireTx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, 0, mapStoreDataError("begin expire transfer requests", ctx, err)
+	}
+	if _, err := expireTransferRowsTx(ctx, expireTx, `workspace_id = $2 AND (initiator_id = $3 OR recipient_id = $3)
+		AND status = 'pending' AND expires_at <= $1`,
+		[]any{s.workspaceID, opts.UserID}, now); err != nil {
+		_ = expireTx.Rollback()
+		return nil, 0, err
+	}
+	if err := expireTx.Commit(); err != nil {
+		return nil, 0, mapStoreDataError("commit expire transfer requests", ctx, err)
 	}
 
 	conditions := []string{
@@ -433,13 +468,6 @@ func (s *TransferRequestStore) ListForUser(ctx context.Context, opts TransferLis
 		return nil, 0, mapStoreDataError("iterate transfer requests", ctx, err)
 	}
 	return out, total, nil
-}
-
-// Approve transitions a live pending request to accepted for its recipient.
-// The recipient's active membership row is locked and re-checked in the same
-// transaction; viewer or removed recipients are rejected.
-func (s *TransferRequestStore) Approve(ctx context.Context, id, recipientID string) (*TransferRequestRecord, error) {
-	return s.transition(ctx, id, recipientID, "recipient", "accepted", true)
 }
 
 // Reject transitions a live pending request to declined for its recipient.
@@ -501,6 +529,9 @@ func (s *TransferRequestStore) transition(
 		if err := s.stampExpiredTx(ctx, tx, rec.ID, now); err != nil {
 			return nil, err
 		}
+		if err := settleTransferNotificationsTx(ctx, tx, []string{rec.ID}, now); err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(); err != nil {
 			return nil, mapStoreDataError("commit expired transfer request", ctx, err)
 		}
@@ -543,6 +574,9 @@ func (s *TransferRequestStore) transition(
 	if err != nil {
 		return nil, mapStoreDataError("update transfer request", ctx, err)
 	}
+	if err := settleTransferNotificationsTx(ctx, tx, []string{updated.ID}, now); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, mapStoreDataError("commit transfer request transition", ctx, err)
 	}
@@ -575,18 +609,29 @@ func (s *TransferRequestStore) InvalidateRequest(ctx context.Context, id string)
 		return false, err
 	}
 	now := s.utcNow()
-	res, err := s.db.ExecContext(ctx, `UPDATE resource_transfer_requests
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, mapStoreDataError("begin invalidate transfer request", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var invalidatedID string
+	err = tx.QueryRowContext(ctx, `UPDATE resource_transfer_requests
 		SET status = 'cancelled', resolved_at = $1, updated_at = $1
-		WHERE id = $2 AND workspace_id = $3 AND status = 'pending'`,
-		now, id, s.workspaceID)
+		WHERE id = $2 AND workspace_id = $3 AND status = 'pending'
+		RETURNING id`, now, id, s.workspaceID).Scan(&invalidatedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, mapStoreDataError("invalidate transfer request", ctx, err)
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return false, mapStoreDataError("invalidate transfer request rows", ctx, err)
+	if err := settleTransferNotificationsTx(ctx, tx, []string{invalidatedID}, now); err != nil {
+		return false, err
 	}
-	return affected > 0, nil
+	if err := tx.Commit(); err != nil {
+		return false, mapStoreDataError("commit invalidate transfer request", ctx, err)
+	}
+	return true, nil
 }
 
 // InvalidateForResources voids every live request for the given resource ids
@@ -605,23 +650,45 @@ func (s *TransferRequestStore) InvalidateForResources(ctx context.Context, resou
 	if len(resourceIDs) == 0 {
 		return 0, nil
 	}
-	placeholders := make([]string, 0, len(resourceIDs))
-	args := []any{s.utcNow(), s.workspaceID, resourceType}
+	now := s.utcNow()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapStoreDataError("begin invalidate transfer resources", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	args := []any{now, s.workspaceID, resourceType}
+	placed := make([]string, 0, len(resourceIDs))
 	for _, resourceID := range resourceIDs {
 		args = append(args, resourceID)
-		placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+		placed = append(placed, fmt.Sprintf("$%d", len(args)))
 	}
 	query := fmt.Sprintf(`UPDATE resource_transfer_requests
 		SET status = 'cancelled', resolved_at = $1, updated_at = $1
 		WHERE workspace_id = $2 AND resource_type = $3
-		  AND resource_id IN (%s) AND status = 'pending'`, strings.Join(placeholders, ", "))
-	res, err := s.db.ExecContext(ctx, query, args...)
+		  AND resource_id IN (%s) AND status = 'pending' RETURNING id`, strings.Join(placed, ", "))
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return 0, mapStoreDataError("invalidate transfer resources", ctx, err)
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return 0, mapStoreDataError("invalidate transfer resources rows", ctx, err)
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			rows.Close()
+			return 0, mapStoreDataError("scan invalidated transfer resources", ctx, scanErr)
+		}
+		ids = append(ids, id)
 	}
-	return affected, nil
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, mapStoreDataError("iterate invalidated transfer resources", ctx, err)
+	}
+	rows.Close()
+	if err := settleTransferNotificationsTx(ctx, tx, ids, now); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapStoreDataError("commit invalidate transfer resources", ctx, err)
+	}
+	return int64(len(ids)), nil
 }

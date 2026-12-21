@@ -4075,6 +4075,154 @@ func (x *ConsumeDeviceCodeResponse) GetRecord() *OauthDeviceCode {
 	return nil
 }
 
+// CleanupExpiredOAuthArtifactsRequest is empty; the actor supplies the user
+// and workspace scope and the service clock supplies the expiry cutoff.
+type CleanupExpiredOAuthArtifactsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CleanupExpiredOAuthArtifactsRequest) Reset() {
+	*x = CleanupExpiredOAuthArtifactsRequest{}
+	mi := &file_lobehub_v1_identity_oauth_server_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CleanupExpiredOAuthArtifactsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CleanupExpiredOAuthArtifactsRequest) ProtoMessage() {}
+
+func (x *CleanupExpiredOAuthArtifactsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_oauth_server_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CleanupExpiredOAuthArtifactsRequest.ProtoReflect.Descriptor instead.
+func (*CleanupExpiredOAuthArtifactsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_oauth_server_proto_rawDescGZIP(), []int{70}
+}
+
+// CleanupExpiredOAuthArtifactsResponse reports how many expired rows were
+// deleted per artifact table.
+type CleanupExpiredOAuthArtifactsResponse struct {
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	AuthorizationCodesDeleted int64                  `protobuf:"varint,1,opt,name=authorization_codes_deleted,json=authorizationCodesDeleted,proto3" json:"authorization_codes_deleted,omitempty"`
+	AccessTokensDeleted       int64                  `protobuf:"varint,2,opt,name=access_tokens_deleted,json=accessTokensDeleted,proto3" json:"access_tokens_deleted,omitempty"`
+	RefreshTokensDeleted      int64                  `protobuf:"varint,3,opt,name=refresh_tokens_deleted,json=refreshTokensDeleted,proto3" json:"refresh_tokens_deleted,omitempty"`
+	GrantsDeleted             int64                  `protobuf:"varint,4,opt,name=grants_deleted,json=grantsDeleted,proto3" json:"grants_deleted,omitempty"`
+	ConsentsDeleted           int64                  `protobuf:"varint,5,opt,name=consents_deleted,json=consentsDeleted,proto3" json:"consents_deleted,omitempty"`
+	InteractionsDeleted       int64                  `protobuf:"varint,6,opt,name=interactions_deleted,json=interactionsDeleted,proto3" json:"interactions_deleted,omitempty"`
+	SessionsDeleted           int64                  `protobuf:"varint,7,opt,name=sessions_deleted,json=sessionsDeleted,proto3" json:"sessions_deleted,omitempty"`
+	DeviceCodesDeleted        int64                  `protobuf:"varint,8,opt,name=device_codes_deleted,json=deviceCodesDeleted,proto3" json:"device_codes_deleted,omitempty"`
+	TotalDeleted              int64                  `protobuf:"varint,9,opt,name=total_deleted,json=totalDeleted,proto3" json:"total_deleted,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) Reset() {
+	*x = CleanupExpiredOAuthArtifactsResponse{}
+	mi := &file_lobehub_v1_identity_oauth_server_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CleanupExpiredOAuthArtifactsResponse) ProtoMessage() {}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_oauth_server_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CleanupExpiredOAuthArtifactsResponse.ProtoReflect.Descriptor instead.
+func (*CleanupExpiredOAuthArtifactsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_oauth_server_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetAuthorizationCodesDeleted() int64 {
+	if x != nil {
+		return x.AuthorizationCodesDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetAccessTokensDeleted() int64 {
+	if x != nil {
+		return x.AccessTokensDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetRefreshTokensDeleted() int64 {
+	if x != nil {
+		return x.RefreshTokensDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetGrantsDeleted() int64 {
+	if x != nil {
+		return x.GrantsDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetConsentsDeleted() int64 {
+	if x != nil {
+		return x.ConsentsDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetInteractionsDeleted() int64 {
+	if x != nil {
+		return x.InteractionsDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetSessionsDeleted() int64 {
+	if x != nil {
+		return x.SessionsDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetDeviceCodesDeleted() int64 {
+	if x != nil {
+		return x.DeviceCodesDeleted
+	}
+	return 0
+}
+
+func (x *CleanupExpiredOAuthArtifactsResponse) GetTotalDeleted() int64 {
+	if x != nil {
+		return x.TotalDeleted
+	}
+	return 0
+}
+
 var File_lobehub_v1_identity_oauth_server_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_identity_oauth_server_proto_rawDesc = "" +
@@ -4393,14 +4541,25 @@ const file_lobehub_v1_identity_oauth_server_proto_rawDesc = "" +
 	"deviceCode\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\"Y\n" +
 	"\x19ConsumeDeviceCodeResponse\x12<\n" +
-	"\x06record\x18\x01 \x01(\v2$.lobehub.v1.identity.OauthDeviceCodeR\x06record*\x80\x02\n" +
+	"\x06record\x18\x01 \x01(\v2$.lobehub.v1.identity.OauthDeviceCodeR\x06record\"%\n" +
+	"#CleanupExpiredOAuthArtifactsRequest\"\xd7\x03\n" +
+	"$CleanupExpiredOAuthArtifactsResponse\x12>\n" +
+	"\x1bauthorization_codes_deleted\x18\x01 \x01(\x03R\x19authorizationCodesDeleted\x122\n" +
+	"\x15access_tokens_deleted\x18\x02 \x01(\x03R\x13accessTokensDeleted\x124\n" +
+	"\x16refresh_tokens_deleted\x18\x03 \x01(\x03R\x14refreshTokensDeleted\x12%\n" +
+	"\x0egrants_deleted\x18\x04 \x01(\x03R\rgrantsDeleted\x12)\n" +
+	"\x10consents_deleted\x18\x05 \x01(\x03R\x0fconsentsDeleted\x121\n" +
+	"\x14interactions_deleted\x18\x06 \x01(\x03R\x13interactionsDeleted\x12)\n" +
+	"\x10sessions_deleted\x18\a \x01(\x03R\x0fsessionsDeleted\x120\n" +
+	"\x14device_codes_deleted\x18\b \x01(\x03R\x12deviceCodesDeleted\x12#\n" +
+	"\rtotal_deleted\x18\t \x01(\x03R\ftotalDeleted*\x80\x02\n" +
 	"\x15OauthDeviceCodeStatus\x12(\n" +
 	"$OAUTH_DEVICE_CODE_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" OAUTH_DEVICE_CODE_STATUS_PENDING\x10\x01\x12%\n" +
 	"!OAUTH_DEVICE_CODE_STATUS_APPROVED\x10\x02\x12#\n" +
 	"\x1fOAUTH_DEVICE_CODE_STATUS_DENIED\x10\x03\x12%\n" +
 	"!OAUTH_DEVICE_CODE_STATUS_CONSUMED\x10\x04\x12$\n" +
-	" OAUTH_DEVICE_CODE_STATUS_EXPIRED\x10\x052\xad\x1b\n" +
+	" OAUTH_DEVICE_CODE_STATUS_EXPIRED\x10\x052\xc3\x1c\n" +
 	"\x12OauthServerService\x12\x84\x01\n" +
 	"\x17CreateAuthorizationCode\x123.lobehub.v1.identity.CreateAuthorizationCodeRequest\x1a4.lobehub.v1.identity.CreateAuthorizationCodeResponse\x12\x87\x01\n" +
 	"\x18ConsumeAuthorizationCode\x124.lobehub.v1.identity.ConsumeAuthorizationCodeRequest\x1a5.lobehub.v1.identity.ConsumeAuthorizationCodeResponse\x12o\n" +
@@ -4434,7 +4593,8 @@ const file_lobehub_v1_identity_oauth_server_proto_rawDesc = "" +
 	"\x0ePollDeviceCode\x12*.lobehub.v1.identity.PollDeviceCodeRequest\x1a+.lobehub.v1.identity.PollDeviceCodeResponse\x12r\n" +
 	"\x11ApproveDeviceCode\x12-.lobehub.v1.identity.ApproveDeviceCodeRequest\x1a..lobehub.v1.identity.ApproveDeviceCodeResponse\x12i\n" +
 	"\x0eDenyDeviceCode\x12*.lobehub.v1.identity.DenyDeviceCodeRequest\x1a+.lobehub.v1.identity.DenyDeviceCodeResponse\x12r\n" +
-	"\x11ConsumeDeviceCode\x12-.lobehub.v1.identity.ConsumeDeviceCodeRequest\x1a..lobehub.v1.identity.ConsumeDeviceCodeResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1b\x06proto3"
+	"\x11ConsumeDeviceCode\x12-.lobehub.v1.identity.ConsumeDeviceCodeRequest\x1a..lobehub.v1.identity.ConsumeDeviceCodeResponse\x12\x93\x01\n" +
+	"\x1cCleanupExpiredOAuthArtifacts\x128.lobehub.v1.identity.CleanupExpiredOAuthArtifactsRequest\x1a9.lobehub.v1.identity.CleanupExpiredOAuthArtifactsResponseBKZIgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1b\x06proto3"
 
 var (
 	file_lobehub_v1_identity_oauth_server_proto_rawDescOnce sync.Once
@@ -4449,167 +4609,169 @@ func file_lobehub_v1_identity_oauth_server_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_identity_oauth_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_lobehub_v1_identity_oauth_server_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
+var file_lobehub_v1_identity_oauth_server_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
 var file_lobehub_v1_identity_oauth_server_proto_goTypes = []any{
-	(OauthDeviceCodeStatus)(0),               // 0: lobehub.v1.identity.OauthDeviceCodeStatus
-	(*OauthAuthorizationCode)(nil),           // 1: lobehub.v1.identity.OauthAuthorizationCode
-	(*OauthAccessToken)(nil),                 // 2: lobehub.v1.identity.OauthAccessToken
-	(*OauthRefreshToken)(nil),                // 3: lobehub.v1.identity.OauthRefreshToken
-	(*OauthGrant)(nil),                       // 4: lobehub.v1.identity.OauthGrant
-	(*OauthConsent)(nil),                     // 5: lobehub.v1.identity.OauthConsent
-	(*OauthInteraction)(nil),                 // 6: lobehub.v1.identity.OauthInteraction
-	(*OauthSession)(nil),                     // 7: lobehub.v1.identity.OauthSession
-	(*OauthDeviceCode)(nil),                  // 8: lobehub.v1.identity.OauthDeviceCode
-	(*CreateAuthorizationCodeRequest)(nil),   // 9: lobehub.v1.identity.CreateAuthorizationCodeRequest
-	(*CreateAuthorizationCodeResponse)(nil),  // 10: lobehub.v1.identity.CreateAuthorizationCodeResponse
-	(*ConsumeAuthorizationCodeRequest)(nil),  // 11: lobehub.v1.identity.ConsumeAuthorizationCodeRequest
-	(*ConsumeAuthorizationCodeResponse)(nil), // 12: lobehub.v1.identity.ConsumeAuthorizationCodeResponse
-	(*IssueAccessTokenRequest)(nil),          // 13: lobehub.v1.identity.IssueAccessTokenRequest
-	(*IssueAccessTokenResponse)(nil),         // 14: lobehub.v1.identity.IssueAccessTokenResponse
-	(*ValidateAccessTokenRequest)(nil),       // 15: lobehub.v1.identity.ValidateAccessTokenRequest
-	(*ValidateAccessTokenResponse)(nil),      // 16: lobehub.v1.identity.ValidateAccessTokenResponse
-	(*RevokeAccessTokenRequest)(nil),         // 17: lobehub.v1.identity.RevokeAccessTokenRequest
-	(*RevokeAccessTokenResponse)(nil),        // 18: lobehub.v1.identity.RevokeAccessTokenResponse
-	(*IssueRefreshTokenRequest)(nil),         // 19: lobehub.v1.identity.IssueRefreshTokenRequest
-	(*IssueRefreshTokenResponse)(nil),        // 20: lobehub.v1.identity.IssueRefreshTokenResponse
-	(*ValidateRefreshTokenRequest)(nil),      // 21: lobehub.v1.identity.ValidateRefreshTokenRequest
-	(*ValidateRefreshTokenResponse)(nil),     // 22: lobehub.v1.identity.ValidateRefreshTokenResponse
-	(*RotateRefreshTokenRequest)(nil),        // 23: lobehub.v1.identity.RotateRefreshTokenRequest
-	(*RotateRefreshTokenResponse)(nil),       // 24: lobehub.v1.identity.RotateRefreshTokenResponse
-	(*RevokeRefreshTokenRequest)(nil),        // 25: lobehub.v1.identity.RevokeRefreshTokenRequest
-	(*RevokeRefreshTokenResponse)(nil),       // 26: lobehub.v1.identity.RevokeRefreshTokenResponse
-	(*UpsertGrantRequest)(nil),               // 27: lobehub.v1.identity.UpsertGrantRequest
-	(*UpsertGrantResponse)(nil),              // 28: lobehub.v1.identity.UpsertGrantResponse
-	(*GetGrantRequest)(nil),                  // 29: lobehub.v1.identity.GetGrantRequest
-	(*GetGrantResponse)(nil),                 // 30: lobehub.v1.identity.GetGrantResponse
-	(*ListGrantsRequest)(nil),                // 31: lobehub.v1.identity.ListGrantsRequest
-	(*ListGrantsResponse)(nil),               // 32: lobehub.v1.identity.ListGrantsResponse
-	(*RevokeGrantRequest)(nil),               // 33: lobehub.v1.identity.RevokeGrantRequest
-	(*RevokeGrantResponse)(nil),              // 34: lobehub.v1.identity.RevokeGrantResponse
-	(*GrantConsentRequest)(nil),              // 35: lobehub.v1.identity.GrantConsentRequest
-	(*GrantConsentResponse)(nil),             // 36: lobehub.v1.identity.GrantConsentResponse
-	(*GetConsentRequest)(nil),                // 37: lobehub.v1.identity.GetConsentRequest
-	(*GetConsentResponse)(nil),               // 38: lobehub.v1.identity.GetConsentResponse
-	(*ListConsentsRequest)(nil),              // 39: lobehub.v1.identity.ListConsentsRequest
-	(*ListConsentsResponse)(nil),             // 40: lobehub.v1.identity.ListConsentsResponse
-	(*RevokeConsentRequest)(nil),             // 41: lobehub.v1.identity.RevokeConsentRequest
-	(*RevokeConsentResponse)(nil),            // 42: lobehub.v1.identity.RevokeConsentResponse
-	(*CreateInteractionRequest)(nil),         // 43: lobehub.v1.identity.CreateInteractionRequest
-	(*CreateInteractionResponse)(nil),        // 44: lobehub.v1.identity.CreateInteractionResponse
-	(*GetInteractionRequest)(nil),            // 45: lobehub.v1.identity.GetInteractionRequest
-	(*GetInteractionResponse)(nil),           // 46: lobehub.v1.identity.GetInteractionResponse
-	(*UpdateInteractionRequest)(nil),         // 47: lobehub.v1.identity.UpdateInteractionRequest
-	(*UpdateInteractionResponse)(nil),        // 48: lobehub.v1.identity.UpdateInteractionResponse
-	(*DeleteInteractionRequest)(nil),         // 49: lobehub.v1.identity.DeleteInteractionRequest
-	(*DeleteInteractionResponse)(nil),        // 50: lobehub.v1.identity.DeleteInteractionResponse
-	(*CreateOauthSessionRequest)(nil),        // 51: lobehub.v1.identity.CreateOauthSessionRequest
-	(*CreateOauthSessionResponse)(nil),       // 52: lobehub.v1.identity.CreateOauthSessionResponse
-	(*GetOauthSessionRequest)(nil),           // 53: lobehub.v1.identity.GetOauthSessionRequest
-	(*GetOauthSessionResponse)(nil),          // 54: lobehub.v1.identity.GetOauthSessionResponse
-	(*UpdateOauthSessionRequest)(nil),        // 55: lobehub.v1.identity.UpdateOauthSessionRequest
-	(*UpdateOauthSessionResponse)(nil),       // 56: lobehub.v1.identity.UpdateOauthSessionResponse
-	(*ListOauthSessionsRequest)(nil),         // 57: lobehub.v1.identity.ListOauthSessionsRequest
-	(*ListOauthSessionsResponse)(nil),        // 58: lobehub.v1.identity.ListOauthSessionsResponse
-	(*DeleteOauthSessionRequest)(nil),        // 59: lobehub.v1.identity.DeleteOauthSessionRequest
-	(*DeleteOauthSessionResponse)(nil),       // 60: lobehub.v1.identity.DeleteOauthSessionResponse
-	(*CreateDeviceCodeRequest)(nil),          // 61: lobehub.v1.identity.CreateDeviceCodeRequest
-	(*CreateDeviceCodeResponse)(nil),         // 62: lobehub.v1.identity.CreateDeviceCodeResponse
-	(*PollDeviceCodeRequest)(nil),            // 63: lobehub.v1.identity.PollDeviceCodeRequest
-	(*PollDeviceCodeResponse)(nil),           // 64: lobehub.v1.identity.PollDeviceCodeResponse
-	(*ApproveDeviceCodeRequest)(nil),         // 65: lobehub.v1.identity.ApproveDeviceCodeRequest
-	(*ApproveDeviceCodeResponse)(nil),        // 66: lobehub.v1.identity.ApproveDeviceCodeResponse
-	(*DenyDeviceCodeRequest)(nil),            // 67: lobehub.v1.identity.DenyDeviceCodeRequest
-	(*DenyDeviceCodeResponse)(nil),           // 68: lobehub.v1.identity.DenyDeviceCodeResponse
-	(*ConsumeDeviceCodeRequest)(nil),         // 69: lobehub.v1.identity.ConsumeDeviceCodeRequest
-	(*ConsumeDeviceCodeResponse)(nil),        // 70: lobehub.v1.identity.ConsumeDeviceCodeResponse
-	(*structpb.Struct)(nil),                  // 71: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),            // 72: google.protobuf.Timestamp
+	(OauthDeviceCodeStatus)(0),                   // 0: lobehub.v1.identity.OauthDeviceCodeStatus
+	(*OauthAuthorizationCode)(nil),               // 1: lobehub.v1.identity.OauthAuthorizationCode
+	(*OauthAccessToken)(nil),                     // 2: lobehub.v1.identity.OauthAccessToken
+	(*OauthRefreshToken)(nil),                    // 3: lobehub.v1.identity.OauthRefreshToken
+	(*OauthGrant)(nil),                           // 4: lobehub.v1.identity.OauthGrant
+	(*OauthConsent)(nil),                         // 5: lobehub.v1.identity.OauthConsent
+	(*OauthInteraction)(nil),                     // 6: lobehub.v1.identity.OauthInteraction
+	(*OauthSession)(nil),                         // 7: lobehub.v1.identity.OauthSession
+	(*OauthDeviceCode)(nil),                      // 8: lobehub.v1.identity.OauthDeviceCode
+	(*CreateAuthorizationCodeRequest)(nil),       // 9: lobehub.v1.identity.CreateAuthorizationCodeRequest
+	(*CreateAuthorizationCodeResponse)(nil),      // 10: lobehub.v1.identity.CreateAuthorizationCodeResponse
+	(*ConsumeAuthorizationCodeRequest)(nil),      // 11: lobehub.v1.identity.ConsumeAuthorizationCodeRequest
+	(*ConsumeAuthorizationCodeResponse)(nil),     // 12: lobehub.v1.identity.ConsumeAuthorizationCodeResponse
+	(*IssueAccessTokenRequest)(nil),              // 13: lobehub.v1.identity.IssueAccessTokenRequest
+	(*IssueAccessTokenResponse)(nil),             // 14: lobehub.v1.identity.IssueAccessTokenResponse
+	(*ValidateAccessTokenRequest)(nil),           // 15: lobehub.v1.identity.ValidateAccessTokenRequest
+	(*ValidateAccessTokenResponse)(nil),          // 16: lobehub.v1.identity.ValidateAccessTokenResponse
+	(*RevokeAccessTokenRequest)(nil),             // 17: lobehub.v1.identity.RevokeAccessTokenRequest
+	(*RevokeAccessTokenResponse)(nil),            // 18: lobehub.v1.identity.RevokeAccessTokenResponse
+	(*IssueRefreshTokenRequest)(nil),             // 19: lobehub.v1.identity.IssueRefreshTokenRequest
+	(*IssueRefreshTokenResponse)(nil),            // 20: lobehub.v1.identity.IssueRefreshTokenResponse
+	(*ValidateRefreshTokenRequest)(nil),          // 21: lobehub.v1.identity.ValidateRefreshTokenRequest
+	(*ValidateRefreshTokenResponse)(nil),         // 22: lobehub.v1.identity.ValidateRefreshTokenResponse
+	(*RotateRefreshTokenRequest)(nil),            // 23: lobehub.v1.identity.RotateRefreshTokenRequest
+	(*RotateRefreshTokenResponse)(nil),           // 24: lobehub.v1.identity.RotateRefreshTokenResponse
+	(*RevokeRefreshTokenRequest)(nil),            // 25: lobehub.v1.identity.RevokeRefreshTokenRequest
+	(*RevokeRefreshTokenResponse)(nil),           // 26: lobehub.v1.identity.RevokeRefreshTokenResponse
+	(*UpsertGrantRequest)(nil),                   // 27: lobehub.v1.identity.UpsertGrantRequest
+	(*UpsertGrantResponse)(nil),                  // 28: lobehub.v1.identity.UpsertGrantResponse
+	(*GetGrantRequest)(nil),                      // 29: lobehub.v1.identity.GetGrantRequest
+	(*GetGrantResponse)(nil),                     // 30: lobehub.v1.identity.GetGrantResponse
+	(*ListGrantsRequest)(nil),                    // 31: lobehub.v1.identity.ListGrantsRequest
+	(*ListGrantsResponse)(nil),                   // 32: lobehub.v1.identity.ListGrantsResponse
+	(*RevokeGrantRequest)(nil),                   // 33: lobehub.v1.identity.RevokeGrantRequest
+	(*RevokeGrantResponse)(nil),                  // 34: lobehub.v1.identity.RevokeGrantResponse
+	(*GrantConsentRequest)(nil),                  // 35: lobehub.v1.identity.GrantConsentRequest
+	(*GrantConsentResponse)(nil),                 // 36: lobehub.v1.identity.GrantConsentResponse
+	(*GetConsentRequest)(nil),                    // 37: lobehub.v1.identity.GetConsentRequest
+	(*GetConsentResponse)(nil),                   // 38: lobehub.v1.identity.GetConsentResponse
+	(*ListConsentsRequest)(nil),                  // 39: lobehub.v1.identity.ListConsentsRequest
+	(*ListConsentsResponse)(nil),                 // 40: lobehub.v1.identity.ListConsentsResponse
+	(*RevokeConsentRequest)(nil),                 // 41: lobehub.v1.identity.RevokeConsentRequest
+	(*RevokeConsentResponse)(nil),                // 42: lobehub.v1.identity.RevokeConsentResponse
+	(*CreateInteractionRequest)(nil),             // 43: lobehub.v1.identity.CreateInteractionRequest
+	(*CreateInteractionResponse)(nil),            // 44: lobehub.v1.identity.CreateInteractionResponse
+	(*GetInteractionRequest)(nil),                // 45: lobehub.v1.identity.GetInteractionRequest
+	(*GetInteractionResponse)(nil),               // 46: lobehub.v1.identity.GetInteractionResponse
+	(*UpdateInteractionRequest)(nil),             // 47: lobehub.v1.identity.UpdateInteractionRequest
+	(*UpdateInteractionResponse)(nil),            // 48: lobehub.v1.identity.UpdateInteractionResponse
+	(*DeleteInteractionRequest)(nil),             // 49: lobehub.v1.identity.DeleteInteractionRequest
+	(*DeleteInteractionResponse)(nil),            // 50: lobehub.v1.identity.DeleteInteractionResponse
+	(*CreateOauthSessionRequest)(nil),            // 51: lobehub.v1.identity.CreateOauthSessionRequest
+	(*CreateOauthSessionResponse)(nil),           // 52: lobehub.v1.identity.CreateOauthSessionResponse
+	(*GetOauthSessionRequest)(nil),               // 53: lobehub.v1.identity.GetOauthSessionRequest
+	(*GetOauthSessionResponse)(nil),              // 54: lobehub.v1.identity.GetOauthSessionResponse
+	(*UpdateOauthSessionRequest)(nil),            // 55: lobehub.v1.identity.UpdateOauthSessionRequest
+	(*UpdateOauthSessionResponse)(nil),           // 56: lobehub.v1.identity.UpdateOauthSessionResponse
+	(*ListOauthSessionsRequest)(nil),             // 57: lobehub.v1.identity.ListOauthSessionsRequest
+	(*ListOauthSessionsResponse)(nil),            // 58: lobehub.v1.identity.ListOauthSessionsResponse
+	(*DeleteOauthSessionRequest)(nil),            // 59: lobehub.v1.identity.DeleteOauthSessionRequest
+	(*DeleteOauthSessionResponse)(nil),           // 60: lobehub.v1.identity.DeleteOauthSessionResponse
+	(*CreateDeviceCodeRequest)(nil),              // 61: lobehub.v1.identity.CreateDeviceCodeRequest
+	(*CreateDeviceCodeResponse)(nil),             // 62: lobehub.v1.identity.CreateDeviceCodeResponse
+	(*PollDeviceCodeRequest)(nil),                // 63: lobehub.v1.identity.PollDeviceCodeRequest
+	(*PollDeviceCodeResponse)(nil),               // 64: lobehub.v1.identity.PollDeviceCodeResponse
+	(*ApproveDeviceCodeRequest)(nil),             // 65: lobehub.v1.identity.ApproveDeviceCodeRequest
+	(*ApproveDeviceCodeResponse)(nil),            // 66: lobehub.v1.identity.ApproveDeviceCodeResponse
+	(*DenyDeviceCodeRequest)(nil),                // 67: lobehub.v1.identity.DenyDeviceCodeRequest
+	(*DenyDeviceCodeResponse)(nil),               // 68: lobehub.v1.identity.DenyDeviceCodeResponse
+	(*ConsumeDeviceCodeRequest)(nil),             // 69: lobehub.v1.identity.ConsumeDeviceCodeRequest
+	(*ConsumeDeviceCodeResponse)(nil),            // 70: lobehub.v1.identity.ConsumeDeviceCodeResponse
+	(*CleanupExpiredOAuthArtifactsRequest)(nil),  // 71: lobehub.v1.identity.CleanupExpiredOAuthArtifactsRequest
+	(*CleanupExpiredOAuthArtifactsResponse)(nil), // 72: lobehub.v1.identity.CleanupExpiredOAuthArtifactsResponse
+	(*structpb.Struct)(nil),                      // 73: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                // 74: google.protobuf.Timestamp
 }
 var file_lobehub_v1_identity_oauth_server_proto_depIdxs = []int32{
-	71,  // 0: lobehub.v1.identity.OauthAuthorizationCode.data:type_name -> google.protobuf.Struct
-	72,  // 1: lobehub.v1.identity.OauthAuthorizationCode.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 2: lobehub.v1.identity.OauthAuthorizationCode.consumed_at:type_name -> google.protobuf.Timestamp
-	72,  // 3: lobehub.v1.identity.OauthAuthorizationCode.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 4: lobehub.v1.identity.OauthAuthorizationCode.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 5: lobehub.v1.identity.OauthAuthorizationCode.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 6: lobehub.v1.identity.OauthAccessToken.data:type_name -> google.protobuf.Struct
-	72,  // 7: lobehub.v1.identity.OauthAccessToken.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 8: lobehub.v1.identity.OauthAccessToken.consumed_at:type_name -> google.protobuf.Timestamp
-	72,  // 9: lobehub.v1.identity.OauthAccessToken.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 10: lobehub.v1.identity.OauthAccessToken.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 11: lobehub.v1.identity.OauthAccessToken.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 12: lobehub.v1.identity.OauthRefreshToken.data:type_name -> google.protobuf.Struct
-	72,  // 13: lobehub.v1.identity.OauthRefreshToken.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 14: lobehub.v1.identity.OauthRefreshToken.consumed_at:type_name -> google.protobuf.Timestamp
-	72,  // 15: lobehub.v1.identity.OauthRefreshToken.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 16: lobehub.v1.identity.OauthRefreshToken.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 17: lobehub.v1.identity.OauthRefreshToken.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 18: lobehub.v1.identity.OauthGrant.data:type_name -> google.protobuf.Struct
-	72,  // 19: lobehub.v1.identity.OauthGrant.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 20: lobehub.v1.identity.OauthGrant.consumed_at:type_name -> google.protobuf.Timestamp
-	72,  // 21: lobehub.v1.identity.OauthGrant.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 22: lobehub.v1.identity.OauthGrant.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 23: lobehub.v1.identity.OauthGrant.updated_at:type_name -> google.protobuf.Timestamp
-	72,  // 24: lobehub.v1.identity.OauthConsent.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 25: lobehub.v1.identity.OauthConsent.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 26: lobehub.v1.identity.OauthConsent.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 27: lobehub.v1.identity.OauthConsent.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 28: lobehub.v1.identity.OauthInteraction.data:type_name -> google.protobuf.Struct
-	72,  // 29: lobehub.v1.identity.OauthInteraction.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 30: lobehub.v1.identity.OauthInteraction.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 31: lobehub.v1.identity.OauthInteraction.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 32: lobehub.v1.identity.OauthInteraction.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 33: lobehub.v1.identity.OauthSession.data:type_name -> google.protobuf.Struct
-	72,  // 34: lobehub.v1.identity.OauthSession.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 35: lobehub.v1.identity.OauthSession.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 36: lobehub.v1.identity.OauthSession.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 37: lobehub.v1.identity.OauthSession.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 38: lobehub.v1.identity.OauthDeviceCode.data:type_name -> google.protobuf.Struct
-	72,  // 39: lobehub.v1.identity.OauthDeviceCode.expires_at:type_name -> google.protobuf.Timestamp
-	72,  // 40: lobehub.v1.identity.OauthDeviceCode.consumed_at:type_name -> google.protobuf.Timestamp
-	72,  // 41: lobehub.v1.identity.OauthDeviceCode.accessed_at:type_name -> google.protobuf.Timestamp
-	72,  // 42: lobehub.v1.identity.OauthDeviceCode.created_at:type_name -> google.protobuf.Timestamp
-	72,  // 43: lobehub.v1.identity.OauthDeviceCode.updated_at:type_name -> google.protobuf.Timestamp
-	71,  // 44: lobehub.v1.identity.CreateAuthorizationCodeRequest.data:type_name -> google.protobuf.Struct
-	72,  // 45: lobehub.v1.identity.CreateAuthorizationCodeRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 0: lobehub.v1.identity.OauthAuthorizationCode.data:type_name -> google.protobuf.Struct
+	74,  // 1: lobehub.v1.identity.OauthAuthorizationCode.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 2: lobehub.v1.identity.OauthAuthorizationCode.consumed_at:type_name -> google.protobuf.Timestamp
+	74,  // 3: lobehub.v1.identity.OauthAuthorizationCode.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 4: lobehub.v1.identity.OauthAuthorizationCode.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 5: lobehub.v1.identity.OauthAuthorizationCode.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 6: lobehub.v1.identity.OauthAccessToken.data:type_name -> google.protobuf.Struct
+	74,  // 7: lobehub.v1.identity.OauthAccessToken.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 8: lobehub.v1.identity.OauthAccessToken.consumed_at:type_name -> google.protobuf.Timestamp
+	74,  // 9: lobehub.v1.identity.OauthAccessToken.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 10: lobehub.v1.identity.OauthAccessToken.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 11: lobehub.v1.identity.OauthAccessToken.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 12: lobehub.v1.identity.OauthRefreshToken.data:type_name -> google.protobuf.Struct
+	74,  // 13: lobehub.v1.identity.OauthRefreshToken.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 14: lobehub.v1.identity.OauthRefreshToken.consumed_at:type_name -> google.protobuf.Timestamp
+	74,  // 15: lobehub.v1.identity.OauthRefreshToken.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 16: lobehub.v1.identity.OauthRefreshToken.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 17: lobehub.v1.identity.OauthRefreshToken.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 18: lobehub.v1.identity.OauthGrant.data:type_name -> google.protobuf.Struct
+	74,  // 19: lobehub.v1.identity.OauthGrant.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 20: lobehub.v1.identity.OauthGrant.consumed_at:type_name -> google.protobuf.Timestamp
+	74,  // 21: lobehub.v1.identity.OauthGrant.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 22: lobehub.v1.identity.OauthGrant.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 23: lobehub.v1.identity.OauthGrant.updated_at:type_name -> google.protobuf.Timestamp
+	74,  // 24: lobehub.v1.identity.OauthConsent.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 25: lobehub.v1.identity.OauthConsent.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 26: lobehub.v1.identity.OauthConsent.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 27: lobehub.v1.identity.OauthConsent.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 28: lobehub.v1.identity.OauthInteraction.data:type_name -> google.protobuf.Struct
+	74,  // 29: lobehub.v1.identity.OauthInteraction.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 30: lobehub.v1.identity.OauthInteraction.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 31: lobehub.v1.identity.OauthInteraction.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 32: lobehub.v1.identity.OauthInteraction.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 33: lobehub.v1.identity.OauthSession.data:type_name -> google.protobuf.Struct
+	74,  // 34: lobehub.v1.identity.OauthSession.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 35: lobehub.v1.identity.OauthSession.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 36: lobehub.v1.identity.OauthSession.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 37: lobehub.v1.identity.OauthSession.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 38: lobehub.v1.identity.OauthDeviceCode.data:type_name -> google.protobuf.Struct
+	74,  // 39: lobehub.v1.identity.OauthDeviceCode.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 40: lobehub.v1.identity.OauthDeviceCode.consumed_at:type_name -> google.protobuf.Timestamp
+	74,  // 41: lobehub.v1.identity.OauthDeviceCode.accessed_at:type_name -> google.protobuf.Timestamp
+	74,  // 42: lobehub.v1.identity.OauthDeviceCode.created_at:type_name -> google.protobuf.Timestamp
+	74,  // 43: lobehub.v1.identity.OauthDeviceCode.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 44: lobehub.v1.identity.CreateAuthorizationCodeRequest.data:type_name -> google.protobuf.Struct
+	74,  // 45: lobehub.v1.identity.CreateAuthorizationCodeRequest.expires_at:type_name -> google.protobuf.Timestamp
 	1,   // 46: lobehub.v1.identity.CreateAuthorizationCodeResponse.record:type_name -> lobehub.v1.identity.OauthAuthorizationCode
 	1,   // 47: lobehub.v1.identity.ConsumeAuthorizationCodeResponse.record:type_name -> lobehub.v1.identity.OauthAuthorizationCode
-	71,  // 48: lobehub.v1.identity.IssueAccessTokenRequest.data:type_name -> google.protobuf.Struct
-	72,  // 49: lobehub.v1.identity.IssueAccessTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 48: lobehub.v1.identity.IssueAccessTokenRequest.data:type_name -> google.protobuf.Struct
+	74,  // 49: lobehub.v1.identity.IssueAccessTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
 	2,   // 50: lobehub.v1.identity.IssueAccessTokenResponse.record:type_name -> lobehub.v1.identity.OauthAccessToken
 	2,   // 51: lobehub.v1.identity.ValidateAccessTokenResponse.record:type_name -> lobehub.v1.identity.OauthAccessToken
-	71,  // 52: lobehub.v1.identity.IssueRefreshTokenRequest.data:type_name -> google.protobuf.Struct
-	72,  // 53: lobehub.v1.identity.IssueRefreshTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 52: lobehub.v1.identity.IssueRefreshTokenRequest.data:type_name -> google.protobuf.Struct
+	74,  // 53: lobehub.v1.identity.IssueRefreshTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
 	3,   // 54: lobehub.v1.identity.IssueRefreshTokenResponse.record:type_name -> lobehub.v1.identity.OauthRefreshToken
 	3,   // 55: lobehub.v1.identity.ValidateRefreshTokenResponse.record:type_name -> lobehub.v1.identity.OauthRefreshToken
-	72,  // 56: lobehub.v1.identity.RotateRefreshTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 56: lobehub.v1.identity.RotateRefreshTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
 	3,   // 57: lobehub.v1.identity.RotateRefreshTokenResponse.record:type_name -> lobehub.v1.identity.OauthRefreshToken
-	71,  // 58: lobehub.v1.identity.UpsertGrantRequest.data:type_name -> google.protobuf.Struct
-	72,  // 59: lobehub.v1.identity.UpsertGrantRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 58: lobehub.v1.identity.UpsertGrantRequest.data:type_name -> google.protobuf.Struct
+	74,  // 59: lobehub.v1.identity.UpsertGrantRequest.expires_at:type_name -> google.protobuf.Timestamp
 	4,   // 60: lobehub.v1.identity.UpsertGrantResponse.record:type_name -> lobehub.v1.identity.OauthGrant
 	4,   // 61: lobehub.v1.identity.GetGrantResponse.record:type_name -> lobehub.v1.identity.OauthGrant
 	4,   // 62: lobehub.v1.identity.ListGrantsResponse.items:type_name -> lobehub.v1.identity.OauthGrant
-	72,  // 63: lobehub.v1.identity.GrantConsentRequest.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 63: lobehub.v1.identity.GrantConsentRequest.expires_at:type_name -> google.protobuf.Timestamp
 	5,   // 64: lobehub.v1.identity.GrantConsentResponse.record:type_name -> lobehub.v1.identity.OauthConsent
 	5,   // 65: lobehub.v1.identity.GetConsentResponse.record:type_name -> lobehub.v1.identity.OauthConsent
 	5,   // 66: lobehub.v1.identity.ListConsentsResponse.items:type_name -> lobehub.v1.identity.OauthConsent
-	71,  // 67: lobehub.v1.identity.CreateInteractionRequest.data:type_name -> google.protobuf.Struct
-	72,  // 68: lobehub.v1.identity.CreateInteractionRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 67: lobehub.v1.identity.CreateInteractionRequest.data:type_name -> google.protobuf.Struct
+	74,  // 68: lobehub.v1.identity.CreateInteractionRequest.expires_at:type_name -> google.protobuf.Timestamp
 	6,   // 69: lobehub.v1.identity.CreateInteractionResponse.record:type_name -> lobehub.v1.identity.OauthInteraction
 	6,   // 70: lobehub.v1.identity.GetInteractionResponse.record:type_name -> lobehub.v1.identity.OauthInteraction
-	71,  // 71: lobehub.v1.identity.UpdateInteractionRequest.data:type_name -> google.protobuf.Struct
-	72,  // 72: lobehub.v1.identity.UpdateInteractionRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 71: lobehub.v1.identity.UpdateInteractionRequest.data:type_name -> google.protobuf.Struct
+	74,  // 72: lobehub.v1.identity.UpdateInteractionRequest.expires_at:type_name -> google.protobuf.Timestamp
 	6,   // 73: lobehub.v1.identity.UpdateInteractionResponse.record:type_name -> lobehub.v1.identity.OauthInteraction
-	71,  // 74: lobehub.v1.identity.CreateOauthSessionRequest.data:type_name -> google.protobuf.Struct
-	72,  // 75: lobehub.v1.identity.CreateOauthSessionRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 74: lobehub.v1.identity.CreateOauthSessionRequest.data:type_name -> google.protobuf.Struct
+	74,  // 75: lobehub.v1.identity.CreateOauthSessionRequest.expires_at:type_name -> google.protobuf.Timestamp
 	7,   // 76: lobehub.v1.identity.CreateOauthSessionResponse.record:type_name -> lobehub.v1.identity.OauthSession
 	7,   // 77: lobehub.v1.identity.GetOauthSessionResponse.record:type_name -> lobehub.v1.identity.OauthSession
-	71,  // 78: lobehub.v1.identity.UpdateOauthSessionRequest.data:type_name -> google.protobuf.Struct
-	72,  // 79: lobehub.v1.identity.UpdateOauthSessionRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 78: lobehub.v1.identity.UpdateOauthSessionRequest.data:type_name -> google.protobuf.Struct
+	74,  // 79: lobehub.v1.identity.UpdateOauthSessionRequest.expires_at:type_name -> google.protobuf.Timestamp
 	7,   // 80: lobehub.v1.identity.UpdateOauthSessionResponse.record:type_name -> lobehub.v1.identity.OauthSession
 	7,   // 81: lobehub.v1.identity.ListOauthSessionsResponse.items:type_name -> lobehub.v1.identity.OauthSession
-	71,  // 82: lobehub.v1.identity.CreateDeviceCodeRequest.data:type_name -> google.protobuf.Struct
-	72,  // 83: lobehub.v1.identity.CreateDeviceCodeRequest.expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 82: lobehub.v1.identity.CreateDeviceCodeRequest.data:type_name -> google.protobuf.Struct
+	74,  // 83: lobehub.v1.identity.CreateDeviceCodeRequest.expires_at:type_name -> google.protobuf.Timestamp
 	8,   // 84: lobehub.v1.identity.CreateDeviceCodeResponse.record:type_name -> lobehub.v1.identity.OauthDeviceCode
 	0,   // 85: lobehub.v1.identity.PollDeviceCodeResponse.status:type_name -> lobehub.v1.identity.OauthDeviceCodeStatus
 	8,   // 86: lobehub.v1.identity.PollDeviceCodeResponse.record:type_name -> lobehub.v1.identity.OauthDeviceCode
@@ -4647,39 +4809,41 @@ var file_lobehub_v1_identity_oauth_server_proto_depIdxs = []int32{
 	65,  // 118: lobehub.v1.identity.OauthServerService.ApproveDeviceCode:input_type -> lobehub.v1.identity.ApproveDeviceCodeRequest
 	67,  // 119: lobehub.v1.identity.OauthServerService.DenyDeviceCode:input_type -> lobehub.v1.identity.DenyDeviceCodeRequest
 	69,  // 120: lobehub.v1.identity.OauthServerService.ConsumeDeviceCode:input_type -> lobehub.v1.identity.ConsumeDeviceCodeRequest
-	10,  // 121: lobehub.v1.identity.OauthServerService.CreateAuthorizationCode:output_type -> lobehub.v1.identity.CreateAuthorizationCodeResponse
-	12,  // 122: lobehub.v1.identity.OauthServerService.ConsumeAuthorizationCode:output_type -> lobehub.v1.identity.ConsumeAuthorizationCodeResponse
-	14,  // 123: lobehub.v1.identity.OauthServerService.IssueAccessToken:output_type -> lobehub.v1.identity.IssueAccessTokenResponse
-	16,  // 124: lobehub.v1.identity.OauthServerService.ValidateAccessToken:output_type -> lobehub.v1.identity.ValidateAccessTokenResponse
-	18,  // 125: lobehub.v1.identity.OauthServerService.RevokeAccessToken:output_type -> lobehub.v1.identity.RevokeAccessTokenResponse
-	20,  // 126: lobehub.v1.identity.OauthServerService.IssueRefreshToken:output_type -> lobehub.v1.identity.IssueRefreshTokenResponse
-	22,  // 127: lobehub.v1.identity.OauthServerService.ValidateRefreshToken:output_type -> lobehub.v1.identity.ValidateRefreshTokenResponse
-	24,  // 128: lobehub.v1.identity.OauthServerService.RotateRefreshToken:output_type -> lobehub.v1.identity.RotateRefreshTokenResponse
-	26,  // 129: lobehub.v1.identity.OauthServerService.RevokeRefreshToken:output_type -> lobehub.v1.identity.RevokeRefreshTokenResponse
-	28,  // 130: lobehub.v1.identity.OauthServerService.UpsertGrant:output_type -> lobehub.v1.identity.UpsertGrantResponse
-	30,  // 131: lobehub.v1.identity.OauthServerService.GetGrant:output_type -> lobehub.v1.identity.GetGrantResponse
-	32,  // 132: lobehub.v1.identity.OauthServerService.ListGrants:output_type -> lobehub.v1.identity.ListGrantsResponse
-	34,  // 133: lobehub.v1.identity.OauthServerService.RevokeGrant:output_type -> lobehub.v1.identity.RevokeGrantResponse
-	36,  // 134: lobehub.v1.identity.OauthServerService.GrantConsent:output_type -> lobehub.v1.identity.GrantConsentResponse
-	38,  // 135: lobehub.v1.identity.OauthServerService.GetConsent:output_type -> lobehub.v1.identity.GetConsentResponse
-	40,  // 136: lobehub.v1.identity.OauthServerService.ListConsents:output_type -> lobehub.v1.identity.ListConsentsResponse
-	42,  // 137: lobehub.v1.identity.OauthServerService.RevokeConsent:output_type -> lobehub.v1.identity.RevokeConsentResponse
-	44,  // 138: lobehub.v1.identity.OauthServerService.CreateInteraction:output_type -> lobehub.v1.identity.CreateInteractionResponse
-	46,  // 139: lobehub.v1.identity.OauthServerService.GetInteraction:output_type -> lobehub.v1.identity.GetInteractionResponse
-	48,  // 140: lobehub.v1.identity.OauthServerService.UpdateInteraction:output_type -> lobehub.v1.identity.UpdateInteractionResponse
-	50,  // 141: lobehub.v1.identity.OauthServerService.DeleteInteraction:output_type -> lobehub.v1.identity.DeleteInteractionResponse
-	52,  // 142: lobehub.v1.identity.OauthServerService.CreateOauthSession:output_type -> lobehub.v1.identity.CreateOauthSessionResponse
-	54,  // 143: lobehub.v1.identity.OauthServerService.GetOauthSession:output_type -> lobehub.v1.identity.GetOauthSessionResponse
-	56,  // 144: lobehub.v1.identity.OauthServerService.UpdateOauthSession:output_type -> lobehub.v1.identity.UpdateOauthSessionResponse
-	58,  // 145: lobehub.v1.identity.OauthServerService.ListOauthSessions:output_type -> lobehub.v1.identity.ListOauthSessionsResponse
-	60,  // 146: lobehub.v1.identity.OauthServerService.DeleteOauthSession:output_type -> lobehub.v1.identity.DeleteOauthSessionResponse
-	62,  // 147: lobehub.v1.identity.OauthServerService.CreateDeviceCode:output_type -> lobehub.v1.identity.CreateDeviceCodeResponse
-	64,  // 148: lobehub.v1.identity.OauthServerService.PollDeviceCode:output_type -> lobehub.v1.identity.PollDeviceCodeResponse
-	66,  // 149: lobehub.v1.identity.OauthServerService.ApproveDeviceCode:output_type -> lobehub.v1.identity.ApproveDeviceCodeResponse
-	68,  // 150: lobehub.v1.identity.OauthServerService.DenyDeviceCode:output_type -> lobehub.v1.identity.DenyDeviceCodeResponse
-	70,  // 151: lobehub.v1.identity.OauthServerService.ConsumeDeviceCode:output_type -> lobehub.v1.identity.ConsumeDeviceCodeResponse
-	121, // [121:152] is the sub-list for method output_type
-	90,  // [90:121] is the sub-list for method input_type
+	71,  // 121: lobehub.v1.identity.OauthServerService.CleanupExpiredOAuthArtifacts:input_type -> lobehub.v1.identity.CleanupExpiredOAuthArtifactsRequest
+	10,  // 122: lobehub.v1.identity.OauthServerService.CreateAuthorizationCode:output_type -> lobehub.v1.identity.CreateAuthorizationCodeResponse
+	12,  // 123: lobehub.v1.identity.OauthServerService.ConsumeAuthorizationCode:output_type -> lobehub.v1.identity.ConsumeAuthorizationCodeResponse
+	14,  // 124: lobehub.v1.identity.OauthServerService.IssueAccessToken:output_type -> lobehub.v1.identity.IssueAccessTokenResponse
+	16,  // 125: lobehub.v1.identity.OauthServerService.ValidateAccessToken:output_type -> lobehub.v1.identity.ValidateAccessTokenResponse
+	18,  // 126: lobehub.v1.identity.OauthServerService.RevokeAccessToken:output_type -> lobehub.v1.identity.RevokeAccessTokenResponse
+	20,  // 127: lobehub.v1.identity.OauthServerService.IssueRefreshToken:output_type -> lobehub.v1.identity.IssueRefreshTokenResponse
+	22,  // 128: lobehub.v1.identity.OauthServerService.ValidateRefreshToken:output_type -> lobehub.v1.identity.ValidateRefreshTokenResponse
+	24,  // 129: lobehub.v1.identity.OauthServerService.RotateRefreshToken:output_type -> lobehub.v1.identity.RotateRefreshTokenResponse
+	26,  // 130: lobehub.v1.identity.OauthServerService.RevokeRefreshToken:output_type -> lobehub.v1.identity.RevokeRefreshTokenResponse
+	28,  // 131: lobehub.v1.identity.OauthServerService.UpsertGrant:output_type -> lobehub.v1.identity.UpsertGrantResponse
+	30,  // 132: lobehub.v1.identity.OauthServerService.GetGrant:output_type -> lobehub.v1.identity.GetGrantResponse
+	32,  // 133: lobehub.v1.identity.OauthServerService.ListGrants:output_type -> lobehub.v1.identity.ListGrantsResponse
+	34,  // 134: lobehub.v1.identity.OauthServerService.RevokeGrant:output_type -> lobehub.v1.identity.RevokeGrantResponse
+	36,  // 135: lobehub.v1.identity.OauthServerService.GrantConsent:output_type -> lobehub.v1.identity.GrantConsentResponse
+	38,  // 136: lobehub.v1.identity.OauthServerService.GetConsent:output_type -> lobehub.v1.identity.GetConsentResponse
+	40,  // 137: lobehub.v1.identity.OauthServerService.ListConsents:output_type -> lobehub.v1.identity.ListConsentsResponse
+	42,  // 138: lobehub.v1.identity.OauthServerService.RevokeConsent:output_type -> lobehub.v1.identity.RevokeConsentResponse
+	44,  // 139: lobehub.v1.identity.OauthServerService.CreateInteraction:output_type -> lobehub.v1.identity.CreateInteractionResponse
+	46,  // 140: lobehub.v1.identity.OauthServerService.GetInteraction:output_type -> lobehub.v1.identity.GetInteractionResponse
+	48,  // 141: lobehub.v1.identity.OauthServerService.UpdateInteraction:output_type -> lobehub.v1.identity.UpdateInteractionResponse
+	50,  // 142: lobehub.v1.identity.OauthServerService.DeleteInteraction:output_type -> lobehub.v1.identity.DeleteInteractionResponse
+	52,  // 143: lobehub.v1.identity.OauthServerService.CreateOauthSession:output_type -> lobehub.v1.identity.CreateOauthSessionResponse
+	54,  // 144: lobehub.v1.identity.OauthServerService.GetOauthSession:output_type -> lobehub.v1.identity.GetOauthSessionResponse
+	56,  // 145: lobehub.v1.identity.OauthServerService.UpdateOauthSession:output_type -> lobehub.v1.identity.UpdateOauthSessionResponse
+	58,  // 146: lobehub.v1.identity.OauthServerService.ListOauthSessions:output_type -> lobehub.v1.identity.ListOauthSessionsResponse
+	60,  // 147: lobehub.v1.identity.OauthServerService.DeleteOauthSession:output_type -> lobehub.v1.identity.DeleteOauthSessionResponse
+	62,  // 148: lobehub.v1.identity.OauthServerService.CreateDeviceCode:output_type -> lobehub.v1.identity.CreateDeviceCodeResponse
+	64,  // 149: lobehub.v1.identity.OauthServerService.PollDeviceCode:output_type -> lobehub.v1.identity.PollDeviceCodeResponse
+	66,  // 150: lobehub.v1.identity.OauthServerService.ApproveDeviceCode:output_type -> lobehub.v1.identity.ApproveDeviceCodeResponse
+	68,  // 151: lobehub.v1.identity.OauthServerService.DenyDeviceCode:output_type -> lobehub.v1.identity.DenyDeviceCodeResponse
+	70,  // 152: lobehub.v1.identity.OauthServerService.ConsumeDeviceCode:output_type -> lobehub.v1.identity.ConsumeDeviceCodeResponse
+	72,  // 153: lobehub.v1.identity.OauthServerService.CleanupExpiredOAuthArtifacts:output_type -> lobehub.v1.identity.CleanupExpiredOAuthArtifactsResponse
+	122, // [122:154] is the sub-list for method output_type
+	90,  // [90:122] is the sub-list for method input_type
 	90,  // [90:90] is the sub-list for extension type_name
 	90,  // [90:90] is the sub-list for extension extendee
 	0,   // [0:90] is the sub-list for field type_name
@@ -4702,7 +4866,7 @@ func file_lobehub_v1_identity_oauth_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_identity_oauth_server_proto_rawDesc), len(file_lobehub_v1_identity_oauth_server_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   70,
+			NumMessages:   72,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

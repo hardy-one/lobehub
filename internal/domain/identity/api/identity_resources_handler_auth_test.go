@@ -37,6 +37,8 @@ func TestFavoriteHandlerAuthAndNilService(t *testing.T) {
 		ListFavorites(context.Context, *connect.Request[identityv1.ListFavoritesRequest]) (*connect.Response[identityv1.ListFavoritesResponse], error)
 		CheckFavorite(context.Context, *connect.Request[identityv1.CheckFavoriteRequest]) (*connect.Response[identityv1.CheckFavoriteResponse], error)
 		CountFavorites(context.Context, *connect.Request[identityv1.CountFavoritesRequest]) (*connect.Response[identityv1.CountFavoritesResponse], error)
+		ReorderFavorites(context.Context, *connect.Request[identityv1.ReorderFavoritesRequest]) (*connect.Response[identityv1.ReorderFavoritesResponse], error)
+		UpdateFavorite(context.Context, *connect.Request[identityv1.UpdateFavoriteRequest]) (*connect.Response[identityv1.UpdateFavoriteResponse], error)
 	}) map[string]func() error {
 		return map[string]func() error{
 			"AddFavorite": func() error {
@@ -68,6 +70,19 @@ func TestFavoriteHandlerAuthAndNilService(t *testing.T) {
 			},
 			"CountFavorites": func() error {
 				_, err := client.CountFavorites(ctx, connect.NewRequest(&identityv1.CountFavoritesRequest{}))
+				return err
+			},
+			"ReorderFavorites": func() error {
+				_, err := client.ReorderFavorites(ctx, connect.NewRequest(&identityv1.ReorderFavoritesRequest{
+					Ids: []string{sampleID},
+				}))
+				return err
+			},
+			"UpdateFavorite": func() error {
+				_, err := client.UpdateFavorite(ctx, connect.NewRequest(&identityv1.UpdateFavoriteRequest{
+					Id:    sampleID,
+					Value: &identityv1.UpdateFavoriteValue{Title: sptr("Title")},
+				}))
 				return err
 			},
 		}

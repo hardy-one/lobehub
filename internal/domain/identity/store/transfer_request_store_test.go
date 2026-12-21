@@ -22,6 +22,7 @@ func TestTransferRequestStoreLifecycleScopeAndTransitions(t *testing.T) {
 	insertWorkspaceMember(t, "ws_1", "viewer", "viewer", false)
 	insertWorkspaceMember(t, "ws_1", "removed", "member", true)
 	insertWorkspaceMember(t, "ws_2", "other", "owner", false)
+	insertAgent(t, "agent_2", "initiator", nullString("ws_1"), "public", "", false, false)
 
 	start := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	current := start
@@ -153,6 +154,13 @@ func TestTransferRequestStoreLifecycleScopeAndTransitions(t *testing.T) {
 	approved, err := store1.Approve(ctx, approveReq.ID, "recipient")
 	if err != nil || approved.Status != "accepted" || approved.ResolvedAt == nil {
 		t.Fatalf("Approve = %+v, %v", approved, err)
+	}
+	var agentOwner string
+	if err := testDB.QueryRowContext(ctx, `SELECT user_id FROM agents WHERE id = 'agent_2'`).Scan(&agentOwner); err != nil {
+		t.Fatalf("query agent owner: %v", err)
+	}
+	if agentOwner != "recipient" {
+		t.Fatalf("agent_2 owner after approve = %q, want recipient", agentOwner)
 	}
 	if _, err := store1.Approve(ctx, approveReq.ID, "recipient"); !errors.Is(err, store.ErrTransferRequestNotPending) {
 		t.Fatalf("repeat Approve error = %v", err)

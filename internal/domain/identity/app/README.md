@@ -326,3 +326,11 @@ svc := app.NewOAuthServerService(db,
 
 - `mapFavoriteStoreError` 与 `mapTransferStoreError` 先处理各自 sentinel，再复用 `mapIdentityDataStoreError`：InvalidArgument → BAD_REQUEST（保留 store 校验消息）、NotFound → NOT_FOUND、AlreadyExists → ALREADY_EXISTS、FailedPrecondition → FAILED_PRECONDITION、内部/未知错误固定 `INTERNAL "internal error"`（不泄漏 SQL/cause）。
 - 缺口：无通知/邮件发送、无后台过期清理 worker（lazy expiry）、无审计/事件、未接入 `withScopedPermission`/API key scope；`Approve` 不执行实际资源移交故资源 owner 保持不变；仅 agent/agentGroup 可发起；favorite 未暴露 reorder/update。
+
+
+## 10. LOBE-825 生命周期收尾
+
+- `TransferRequestService.ApproveTransferRequest` 不再在 app 层先读后审批，而是调用 `store.TransferRequestStore.Approve` 在单事务内完成复核、资源 owner 迁移、请求状态迁移与通知 settle；新增 sentinel 映射：资源变化 `FAILED_PRECONDITION "The resource changed since this request was created"`、代转权限变化 `FAILED_PRECONDITION "The initiator's authority changed since this request was created"`、share/owned group/pending job/hidden member 等 guard 失败映射固定安全消息，未知存储故障继续固定 `INTERNAL "internal error"`。
+- `FavoriteService` 新增 `ReorderFavorites`（≤1000 uuid、未列出项保留顶部顺序）与 `UpdateFavorite`（path/title/icon 三态、空 patch 拒绝、跨用户/缺失 NotFound）。
+- `AuthService.DeleteUserProfile` 通过 `store.UserProfileStore.Delete` 执行基线账户删除清理与级联；`ErrAuthPendingTransfer` 映射 `FAILED_PRECONDITION "account deletion is blocked by a pending transfer"`。
+- `OAuthServerService.CleanupExpiredOAuthArtifacts` 调用 `store.OAuthServerStore.CleanupExpired`，返回各表清理计数。

@@ -443,6 +443,29 @@
   system provider 写，webhook create/rotate secret）返回 `FailedPrecondition`，
   不把任何 secret 明文写入数据库。
 
+## 第三批真实适配器与组合根（LOBE-809）
+
+在 `internal/domain/integration/tools/wiring` 扩展第三批内容/交互/验证工具的领域/PG 组合根，
+复用既有领域 store/写流并保持 805 首批六工具行为：
+
+- `knowledge/wiring`：`NewNotebookAdapter`（文档写流 + topic/task 关联 + 受限 KB 守卫）、
+  `NewPageAgentAdapter`（`DocumentStore` + Markdown snapshot，H1 提标题）。
+- `workspace/wiring`：`NewBriefAdapter`（`TaskStore` 校验/暂停 + `briefs` 持久化 + decision
+  metadata）。
+- `agent/wiring`（新增）：`NewVerifyAdapter`、`NewAcceptanceEvidenceAdapter`、
+  `NewSelfIterationAdapter`、`NewActivatorAdapter`、`NewCredsAdapter`、
+  `NewUserInteractionAdapter`；operation、verify/evidence、signals 与 operation metadata
+  均带 user/workspace scope 校验。
+- 组合根：`NewContentInteractionDependencies` / `NewContentInteractionTools` /
+  `NewContentInteractionRegistry` / `NewCombinedRegistry`（6+9），`NewBuiltinDependencies`
+  同时填充 `ContentInteraction`，`NewBuiltinTools` / `NewRegistry` 仍只注册首批六工具。
+- 敏感边界：creds 只落非明文审批引用，Market/Composio/OAuth/sandbox 依赖动作 fail closed
+  `unavailable`；user-interaction 保持 `always` 审批并按 operation 隔离生命周期；verify/
+  acceptance 校验 operation/plan/文档/文件作用域，`invalid_criterion` 仲裁延后（不伪造裁决）；
+  activator 保持 `required` 审批，skill fallback/outcome 上报延后；self-iteration 仅入
+  `signals` 队列且限额/幂等，不写 memory/skill。不新增表/迁移/ConnectRPC，不接 gateway
+  或外部网络；详见 `tools/README.md` 与 `BUILTIN_TOOLS_WIRING_CONTENT_U_DELIVERY.md`。
+
 ## 验证命令
 
 ```bash
@@ -546,7 +569,8 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
   group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
   port-based 实现，真实适配器留给后续 wiring 任务；`group-management.vote` 按基线显式
   返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、acceptance-evidence、
-  self-iteration、activator、creds、user-interaction）同样按端口实现，真实适配器留给后续装配。
+  self-iteration、activator、creds、user-interaction）由 LOBE-809 接入真实领域/PG 适配器
+  与组合根（`BUILTIN_TOOLS_WIRING_CONTENT_U_DELIVERY.md`）。
   第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）通过
   `BuiltinUIDependencies` 可选注入；前端渲染/Inspector、A2UI processor、Canvas guide/校验、
   Artboard 工作流、Dashboard sandbox runner/动态 dry-run 审批与 AUV device gateway 留给后续装配。

@@ -1,0 +1,57 @@
+# workspace 域
+
+本目录是 LobeHub native 后端的 `workspace` 限界上下文，覆盖 workspace / 成员 / 团队 /
+用户偏好 / 邀请，以及 LOBE-760 新增的 Task 聚合（`tasks`、`task_labels` /
+`task_label_links`、`task_dependencies`、`task_external_links`、`task_documents`、
+`task_topics`）。所有持久化均基于共享冻结 schema `db/schema.sql`，不新增迁移或表。
+
+## 分层
+
+| 层 | 目录 | 职责 |
+| --- | --- | --- |
+| core | `core/` | 不接触 I/O 的纯规则：role 归一化、slug/team identifier、task 状态/优先级/依赖类型、归档守卫、label 名称与颜色、分页默认值与上限 |
+| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore` 与 task 关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
+| app | `app/` | `TaskService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
+| api | `api/` | ConnectRPC handler：从 `kernel.ActorContext` 取 actor，校验请求，映射 store/app 错误为 Connect 状态码，并将行映射为 proto（不含 SQL/驱动细节） |
+
+## Task 聚合（LOBE-760）
+
+- Proto：`proto/lobehub/v1/workspace/task.proto` 定义独立 `TaskService`（29 个 unary RPC），
+  不修改既有 `WorkspaceService` 的 RPC 行为。生成物覆盖 Go（protobuf/gRPC/Connect）、
+  TypeScript（pb/connect-es）与 Rust（prost/tonic）。
+- 能力：task create/get/find/list（过滤 + offset 分页）/update/delete、archive/restore；
+  label registry CRUD 与 task 挂解/set/get；task dependency add/list/remove；task external
+  link get/create/update/delete；task document list/pin/unpin；task topic list/add/remove。
+- 作用域与权限：
+  - actor/workspace 仅来自 `kernel.ActorContext`，请求不携带 caller user id / workspace id。
+  - workspace 模式读需活跃成员（含 viewer），写需 owner/admin/member（拒绝 viewer）；personal
+    模式（无 workspace）按 `user_id` 隔离，不依赖 workspace 成员表。
+  - task 读按 workspace/user + task visibility（public 对成员可见，private 仅创建者可见）
+    + 非回收站过滤；写要求可见 task 且为 editor。
+  - project 绑定校验：project 必须在同一作用域可见（public、创建者或 `project_members`），
+    写路径拒绝 project viewer；task 继承父 task 的 project，跨 project 父子创建/依赖被拒绝。
+  - label registry 在 workspace 内共享、personal 内按用户隔离；写需 editor；group 不可挂到
+    task、不可嵌套，task 每个 group 至多一个 label（挂入新兄弟会替换旧的）。
+- 关键不变量：
+  - `identifier` 前缀取 project.identifier（缺省 `T`），`seq` 在 workspace/personal scope 内
+    最大值 +1；唯一冲突重试最多 5 次；`tasks_identifier_*` 冲突映射为 `AlreadyExists`。
+  - 归档保留 `status`，running 或仍有可触发 heartbeat/schedule（paused schedule 除外）时
+    拒绝（`FailedPrecondition`）；恢复清空 `archived_at`。
+  - dependency 拒绝自依赖、重复（`AlreadyExists`）、递归成环（`FailedPrecondition`）与跨
+    project（`InvalidArgument`）。
+  - external link 每 task 至多一条、同 scope 外链 id 唯一、URL 仅允许绝对 http(s)。
+  - document / topic 关联写入前校验目标在调用者作用域可见；document 关联镜像 task 可见性；
+    topic add 幂等并维护 `tasks.total_topics`，remove 递减。
+  - 删除 task 走 FK 级联清理 dependency/external link/document/label link/topic，子 task 的
+    `parent_task_id` 置空。
+- 错误映射：`ErrTaskNotFound` / 各类关联 NotFound → `NotFound`；各类唯一冲突 →
+  `AlreadyExists`；`ErrTaskArchiveBlocked` / `ErrTaskDependencyCycle` → `FailedPrecondition`；
+  输入/label/依赖参数错误 → `InvalidArgument`；权限拒绝 → `PermissionDenied`；
+  `ErrNilDB` / 未知数据库错误 → 固定 `Internal`（不泄露 SQL/参数）。
+
+## 测试与门禁
+
+真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，
+`TestMain` 结束时 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留，不触碰
+`lobechat_test_hl`。完整门禁命令与 LOBE-760 运行原始输出见
+[`TASK_REPORT.md`](./TASK_REPORT.md)；store/api 细则见 `store/README.md` 与 `api/README.md`。

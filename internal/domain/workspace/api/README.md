@@ -219,3 +219,38 @@ make gen-check
 - 仅暴露 store 支撑的 `GetWorkspaceMember` / `ListWorkspaceMembers` 等核心成员操作；
   `GetRolesInWorkspaces`、`GetNicknames`、`HasOwnerAccess` 等内部 helper 未单独开 RPC。
 - 本服务已由 `internal/edge/assembly` 挂载到 Connect 路由；仍未实现 API key scope/限流/tracing 中间件。
+
+## 7. TaskService（LOBE-760）
+
+新增独立 `api/task_handler.go`、`task_label_handler.go`、`task_relation_handler.go`、
+`task_mapping.go`、`task_errors.go`，实现 `proto/lobehub/v1/workspace/task.proto` 的
+`TaskService` 共 29 个 RPC：
+
+- Task：`CreateTask`、`GetTask`、`FindTask`、`ListTasks`、`UpdateTask`、`DeleteTask`、
+  `ArchiveTask`、`RestoreTask`。
+- Label：`ListTaskLabels`、`CreateTaskLabel`、`UpdateTaskLabel`、`DeleteTaskLabel`、
+  `AttachTaskLabels`、`DetachTaskLabels`、`SetTaskLabels`、`GetTaskLabels`。
+- 关联：`ListTaskDependencies` / `AddTaskDependency` / `RemoveTaskDependency`；
+  `GetTaskExternalLink` / `CreateTaskExternalLink` / `UpdateTaskExternalLink` /
+  `DeleteTaskExternalLink`；`ListTaskDocuments` / `PinTaskDocument` / `UnpinTaskDocument`；
+  `ListTaskTopics` / `AddTaskTopic` / `RemoveTaskTopic`。
+
+Actor 与 workspace scope 只来自 `resolveTaskActor(ctx)`（`kernel.ActorContext`）；请求体无
+caller user/workspace id。每请求构造 `app.TaskService`，由 app 执行 workspace member/editor
+与 project/member 守卫、分页默认/上限、状态/枚举校验后再调用 store。proto 字段严格对应
+冻结 schema 列：`tasks` 全部列（含 archive/recycle-bin 列只读映射）、`task_labels`、
+`task_label_links`、`task_dependencies`、`task_external_links`、`task_documents`、
+`task_topics`；JSONB 用 `Struct`/`Value`，nullable 列用 proto3 `optional`/`TaskNullable*`
+三态 patch。`TaskLabel.usage_count` 是由 `task_label_links` + 可见未归档 task 计算的只读
+计数（对齐 `TaskLabelModel.query`），不是新存储列。
+
+错误映射：task/label/dependency/link/document/topic/project 缺失 → `NotFound`；唯一冲突 →
+`AlreadyExists`；archive 被运行/调度守卫拒绝、依赖成环 → `FailedPrecondition`；非法输入、
+非法枚举、自依赖/跨 project 依赖、group 规则 → `InvalidArgument`；viewer/非成员/项目
+viewer → `PermissionDenied`；`context` 取消/超时映射 `Canceled`/`DeadlineExceeded`；其余
+数据库/未知错误 → 固定 `Internal`，不泄露 cause/SQL/绑定值。
+
+`TaskService` 尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由 LOBE-763 后续装配），
+不影响既有 `WorkspaceService` 的 42 个 RPC 行为。真实 PG 测试：
+`task_handler_pg_test.go`、`task_relation_handler_pg_test.go` + `task_test_support_test.go`，
+使用临时库 `lobe_native_workspace_api_*` 并在 `TestMain` 清理。

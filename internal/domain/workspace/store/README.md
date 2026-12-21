@@ -630,3 +630,44 @@ make gen-check
   member policy、`downgradeToFree`、`setGracePeriod`）；本层已完整读映射 `settings` 并在创建时
   支持可选初始 JSON。
 - ownership 转移后的跨域资源处理（订阅 / 支付 / 资源归属）不在 store 范围。
+
+## 7. Task / TaskLabel / 关联表持久化（LOBE-760）
+
+新增三组 store，均使用冻结 schema，无新表/迁移：
+
+- `store/task_store.go`（`TaskStore`）：`public.tasks` 的 `Create`、`FindByID`、
+  `FindByReference`（`task_` 前缀按 id，其余按大写 identifier）、`List`、`Update`、
+  `Delete`、`Archive`、`Restore`、`AuthorizeScope`、`AuthorizeProject`。`List` 支持
+  status / priority / project / parent（含 roots）/ assignee / creator / visibility /
+  includeArchived / automated / search / created/updated 区间过滤、`createdAt` 或
+  `updatedAt` 倒序 + `seq` 倒序 tie-break、offset/limit 分页与 total；默认 limit 50，上限
+  100。`Create` 在 scope 内取 `max(seq)+1`，identifier 前缀取 project.identifier 或 `T`，
+  唯一冲突最多重试 5 次。`Update` 使用 `Optional[...]` 三态 patch，在 status 进入
+  running/terminal 且未显式给时间戳时补 `started_at`/`completed_at`。`Archive` 在同一事务
+  中锁 task 并执行 `isTaskArchiveBlocked` 守卫，`Restore` 清空 `archived_at`。删除由
+  schema FK 级联清理关联并置空子 task 的 `parent_task_id`。
+- `store/task_label_store.go`（`TaskLabelStore`）：`task_labels` 注册表 CRUD、`List`
+  （含可见、未归档 task 的 usage count）、task 的 `Attach` / `Detach` / `Set` /
+  `GetTaskLabels`。名称同 scope 大小写不敏感唯一；group 不可嵌套、不可挂到 task；
+  同 group 挂入新 label 会替换旧兄弟；`Set` 保留未变 link 的创建时间。`task_label_links`
+  以 task owner 作为 `user_id`，随 task 级联。
+- `store/task_dependency_store.go`：`ListDependencies`、`AddDependency`、
+  `RemoveDependency` 与 external link `GetExternalLink`、`CreateExternalLink`、
+  `UpdateExternalLink`、`DeleteExternalLink`。dependency 校验自依赖、重复、递归 CTE 环、
+  跨 project；external link 校验绝对 http(s) URL、每 task 一条、scope 内 external id 唯一。
+- `store/task_document_topic_store.go`：document `ListTaskDocuments` / `PinDocument` /
+  `UnpinDocument`（校验 document 可见性、link 镜像 task visibility、幂等 pin）与 topic
+  `ListTaskTopics` / `AddTopic` / `RemoveTopic`（校验 topic 可见性、自动 seq、幂等插入、
+  维护 `tasks.total_topics`）。
+- 作用域：workspace 模式 `workspace_id = ws` 且成员权限（读 active member，写非 viewer），
+  personal 模式 `workspace_id IS NULL AND created_by_user_id/user_id = actor`；task 读按
+  visibility 过滤 private；project 写校验 `projects` 可见 + `project_members` 非 viewer。
+- 错误映射新增 sentinel（`store/errors.go`）：task/label/dependency/external-link/
+  document/topic/project/archive 等；`conflictSentinels` 补齐 `tasks_*`、`task_labels_*`、
+  `task_deps_unique_idx`、`task_external_links_*` 约束映射。
+- 真实 PG 测试：`task_store_test.go`、`task_label_store_test.go`、
+  `task_relation_store_test.go` 覆盖 CRUD/分页过滤、归档守卫与恢复、跨 workspace 隔离、
+  viewer/editor 与 project viewer/member 守卫、label 唯一/分组替换、依赖环/重复/跨 project、
+  外链唯一/URL、document/topic 作用域与幂等、删除级联。
+- 未新增表、字段、迁移或后台任务；未实现回收站软删/恢复、task comments/activities/
+  chat group/share、异步调度与 edge 挂载（由后续装配任务完成）。

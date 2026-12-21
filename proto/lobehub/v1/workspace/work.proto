@@ -1,0 +1,509 @@
+syntax = "proto3";
+
+package lobehub.v1.workspace;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/workspace/workspace.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1";
+
+// WorkService is the workspace bounded-context contract for Works, their
+// immutable version history, and the project associations that curate them.
+// Record fields mirror the frozen public.works, public.work_versions,
+// public.project_works and public.project_knowledge_bases tables; the service
+// performs no schema migration and stores no derived preview data.
+//
+// Every RPC derives its actor and workspace scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or a selectable workspace id. Workspace scope requires
+// an active membership for reads and a non-viewer editor role for writes;
+// personal scope (empty actor workspace) isolates rows by user id. Private
+// Works are visible only to their owner within the scope. Project association
+// RPCs additionally require project visibility and reject read-only project
+// members.
+//
+// Out of scope for this service: live rendering or runtime generation of
+// Works, project completion review workflow, automatic review/deployment,
+// object-storage file content, and edge/cmd assembly.
+service WorkService {
+  // Creates one Work identity in caller scope. The caller becomes user_id;
+  // empty ids receive the works prefix (wk_) and empty visibility defaults to
+  // private. The same (resource_type, resource_id) identity in one scope
+  // conflicts.
+  rpc CreateWork(CreateWorkRequest) returns (CreateWorkResponse);
+
+  // Returns one visible live Work by id (baseline WorkModel reads scoped by
+  // workspace/personal ownership and visibility). Missing, trashed, private
+  // out-of-scope or cross-scope Works return NotFound.
+  rpc GetWork(GetWorkRequest) returns (GetWorkResponse);
+
+  // Lists visible live Works with type/resource/visibility/status/origin/
+  // search filters and an opaque updated_at|id keyset cursor ordered by
+  // updated_at DESC, id DESC (baseline WorkModel.listByWorkspace shape).
+  rpc ListWorks(ListWorksRequest) returns (ListWorksResponse);
+
+  // Patches one visible live Work. Omitted fields stay unchanged; nullable
+  // wrappers support explicit SQL NULL clearing (baseline WorkModel update
+  // projections).
+  rpc UpdateWork(UpdateWorkRequest) returns (UpdateWorkResponse);
+
+  // Sets or clears the current status shown by the Work card (baseline
+  // works.status projection).
+  rpc UpdateWorkStatus(UpdateWorkStatusRequest) returns (UpdateWorkStatusResponse);
+
+  // Soft-deletes one visible live Work by stamping is_deleted and deleted_at;
+  // version history and project links are preserved so RestoreWork brings the
+  // card and its project curation back.
+  rpc DeleteWork(DeleteWorkRequest) returns (DeleteWorkResponse);
+
+  // Clears the recycle-bin stamps on one trashed Work in caller scope.
+  rpc RestoreWork(RestoreWorkRequest) returns (RestoreWorkResponse);
+
+  // Hard-deletes one Work in caller scope; FK cascades remove work_versions,
+  // project_works and other Work-owned links.
+  rpc PurgeWork(PurgeWorkRequest) returns (PurgeWorkResponse);
+
+  // Appends one immutable Work version in caller scope, allocating the next
+  // 1-based version number and updating the Work's current projection in one
+  // transaction. A repeated tool_call_id returns the existing version
+  // idempotently; version/tool-call unique races retry before conflicting.
+  rpc CreateWorkVersion(CreateWorkVersionRequest) returns (CreateWorkVersionResponse);
+
+  // Resolves one visible Work version by version row id or by its 1-based
+  // version number within the Work.
+  rpc GetWorkVersion(GetWorkVersionRequest) returns (GetWorkVersionResponse);
+
+  // Lists one visible Work's immutable history, newest version first, with
+  // offset/limit pagination and a total count (baseline
+  // WorkModel.listVersions).
+  rpc ListWorkVersions(ListWorkVersionsRequest) returns (ListWorkVersionsResponse);
+
+  // Publishes one historical version as the Work's current projection
+  // (current_version_id plus card display columns) and optionally overrides
+  // the Work's current status in the same transaction. The immutable version
+  // row is never rewritten.
+  rpc PublishWorkVersion(PublishWorkVersionRequest) returns (PublishWorkVersionResponse);
+
+  // Deletes one non-current historical version. The current version cannot be
+  // deleted (FailedPrecondition); publish another version first.
+  rpc DeleteWorkVersion(DeleteWorkVersionRequest) returns (DeleteWorkVersionResponse);
+
+  // Lists the Works curated by one visible project, joining only live Works
+  // visible in the caller's scope, ordered by sort_order, created_at and id.
+  rpc ListProjectWorks(ListProjectWorksRequest) returns (ListProjectWorksResponse);
+
+  // Associates one visible Work with one writable project (baseline
+  // ProjectModel.addWork). Re-adding the pair updates sort_order in place and
+  // preserves the binding id and creator.
+  rpc AddProjectWork(AddProjectWorkRequest) returns (AddProjectWorkResponse);
+
+  // Patches one project Work binding's sort_order.
+  rpc UpdateProjectWork(UpdateProjectWorkRequest) returns (UpdateProjectWorkResponse);
+
+  // Removes one Work from a project without touching the Work row (baseline
+  // ProjectModel.removeWork).
+  rpc RemoveProjectWork(RemoveProjectWorkRequest) returns (RemoveProjectWorkResponse);
+
+  // Lists the user-curated knowledge bases bound to one visible project,
+  // joining only live knowledge bases visible in the caller's scope and
+  // excluding dedicated agent/project libraries (baseline
+  // ProjectModel.listKnowledgeBases).
+  rpc ListProjectKnowledgeBases(ListProjectKnowledgeBasesRequest) returns (ListProjectKnowledgeBasesResponse);
+
+  // Binds one visible user knowledge base to a writable project (baseline
+  // ProjectModel.addKnowledgeBase). A shared workspace project only accepts
+  // public knowledge bases; re-adding the pair updates enabled/sort_order in
+  // place.
+  rpc AddProjectKnowledgeBase(AddProjectKnowledgeBaseRequest) returns (AddProjectKnowledgeBaseResponse);
+
+  // Patches one project knowledge base binding's enabled flag and sort order.
+  rpc UpdateProjectKnowledgeBase(UpdateProjectKnowledgeBaseRequest) returns (UpdateProjectKnowledgeBaseResponse);
+
+  // Removes one knowledge base binding from a project, leaving the knowledge
+  // base row intact (baseline ProjectModel.removeKnowledgeBase).
+  rpc RemoveProjectKnowledgeBase(RemoveProjectKnowledgeBaseRequest) returns (RemoveProjectKnowledgeBaseResponse);
+}
+
+// WorkVisibility mirrors public.works.visibility values.
+enum WorkVisibility {
+  WORK_VISIBILITY_UNSPECIFIED = 0;
+  WORK_VISIBILITY_PRIVATE = 1;
+  WORK_VISIBILITY_PUBLIC = 2;
+}
+
+// WorkVersionChangeType mirrors public.work_versions.change_type values.
+enum WorkVersionChangeType {
+  WORK_VERSION_CHANGE_TYPE_UNSPECIFIED = 0;
+  WORK_VERSION_CHANGE_TYPE_CREATED = 1;
+  WORK_VERSION_CHANGE_TYPE_UPDATED = 2;
+}
+
+// WorkNullableStruct is a tri-state patch field for JSONB columns: absent
+// leaves the column unchanged, present without value clears it to SQL NULL,
+// and present with value writes the object.
+message WorkNullableStruct {
+  optional google.protobuf.Struct value = 1;
+}
+
+// Work mirrors one public.works row. Nullable columns use proto3 optional;
+// metadata decodes into Struct (unset means SQL NULL or a non-object value).
+message Work {
+  string id = 1;
+  string type = 2;
+  optional string current_version_id = 3;
+  string resource_type = 4;
+  optional string resource_id = 5;
+  optional string title = 6;
+  optional string description = 7;
+  optional string identifier = 8;
+  optional string status = 9;
+  optional string url = 10;
+  string tool_name = 11;
+  string tool_identifier = 12;
+  optional string origin_topic_id = 13;
+  optional string origin_thread_id = 14;
+  optional string origin_agent_id = 15;
+  string user_id = 16;
+  optional string workspace_id = 17;
+  WorkVisibility visibility = 18;
+  google.protobuf.Struct metadata = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  google.protobuf.Timestamp deleted_at = 22;
+  optional bool is_deleted = 23;
+}
+
+// WorkVersion mirrors one public.work_versions row. cumulative_cost is a
+// decimal string from numeric(20,6); metadata and cumulative_usage decode into
+// Struct.
+message WorkVersion {
+  string id = 1;
+  string work_id = 2;
+  int32 version = 3;
+  optional string title = 4;
+  optional string description = 5;
+  optional string content = 6;
+  optional string identifier = 7;
+  optional string status = 8;
+  optional string url = 9;
+  WorkVersionChangeType change_type = 10;
+  string tool_name = 11;
+  string tool_identifier = 12;
+  optional string topic_id = 13;
+  optional string thread_id = 14;
+  optional string message_id = 15;
+  optional string root_operation_id = 16;
+  optional string tool_call_id = 17;
+  optional string agent_id = 18;
+  google.protobuf.Struct metadata = 19;
+  optional string cumulative_cost = 20;
+  google.protobuf.Struct cumulative_usage = 21;
+  google.protobuf.Timestamp created_at = 22;
+}
+
+// ProjectWork mirrors one public.project_works binding joined with the live
+// Work it curates.
+message ProjectWork {
+  string id = 1;
+  string project_id = 2;
+  string work_id = 3;
+  optional string added_by_user_id = 4;
+  optional string workspace_id = 5;
+  int32 sort_order = 6;
+  google.protobuf.Timestamp accessed_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  Work work = 10;
+}
+
+// ProjectKnowledgeBase mirrors one public.project_knowledge_bases binding.
+message ProjectKnowledgeBase {
+  string id = 1;
+  string project_id = 2;
+  string knowledge_base_id = 3;
+  optional string added_by_user_id = 4;
+  optional string workspace_id = 5;
+  bool enabled = 6;
+  int32 sort_order = 7;
+  google.protobuf.Timestamp accessed_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message CreateWorkRequest {
+  // Optional caller-reserved id. A generated works id (wk_) is used when unset.
+  optional string id = 1;
+  string type = 2;
+  string resource_type = 3;
+  optional string resource_id = 4;
+  optional string title = 5;
+  optional string description = 6;
+  optional string identifier = 7;
+  optional string status = 8;
+  optional string url = 9;
+  string tool_name = 10;
+  string tool_identifier = 11;
+  optional string origin_topic_id = 12;
+  optional string origin_thread_id = 13;
+  optional string origin_agent_id = 14;
+  // Defaults to PRIVATE when unspecified.
+  optional WorkVisibility visibility = 15;
+  google.protobuf.Struct metadata = 16;
+}
+
+message CreateWorkResponse {
+  Work work = 1;
+}
+
+message GetWorkRequest {
+  string id = 1;
+}
+
+message GetWorkResponse {
+  Work work = 1;
+}
+
+message ListWorksRequest {
+  optional string type = 1;
+  optional string resource_type = 2;
+  optional WorkVisibility visibility = 3;
+  optional string status = 4;
+  optional string origin_topic_id = 5;
+  optional string origin_agent_id = 6;
+  string search = 7;
+  // Defaults to 30 when zero; values above 100 are rejected.
+  int32 limit = 8;
+  // Opaque keyset cursor returned as next_cursor by the previous page.
+  string cursor = 9;
+}
+
+message ListWorksResponse {
+  repeated Work items = 1;
+  string next_cursor = 2;
+}
+
+message UpdateWorkRequest {
+  string id = 1;
+  NullableString title = 2;
+  NullableString description = 3;
+  NullableString identifier = 4;
+  NullableString status = 5;
+  NullableString url = 6;
+  optional WorkVisibility visibility = 7;
+  WorkNullableStruct metadata = 8;
+}
+
+message UpdateWorkResponse {
+  Work work = 1;
+}
+
+message UpdateWorkStatusRequest {
+  string id = 1;
+  // An absent wrapper leaves the status unchanged; a present wrapper with no
+  // value clears it to SQL NULL.
+  NullableString status = 2;
+}
+
+message UpdateWorkStatusResponse {
+  Work work = 1;
+}
+
+message DeleteWorkRequest {
+  string id = 1;
+}
+
+message DeleteWorkResponse {
+  bool deleted = 1;
+  string id = 2;
+}
+
+message RestoreWorkRequest {
+  string id = 1;
+}
+
+message RestoreWorkResponse {
+  Work work = 1;
+}
+
+message PurgeWorkRequest {
+  string id = 1;
+}
+
+message PurgeWorkResponse {
+  bool purged = 1;
+  string id = 2;
+}
+
+message CreateWorkVersionRequest {
+  string work_id = 1;
+  optional string title = 2;
+  optional string description = 3;
+  optional string content = 4;
+  optional string identifier = 5;
+  optional string status = 6;
+  optional string url = 7;
+  // Defaults to CREATED when unspecified.
+  WorkVersionChangeType change_type = 8;
+  string tool_name = 9;
+  string tool_identifier = 10;
+  optional string topic_id = 11;
+  optional string thread_id = 12;
+  optional string message_id = 13;
+  optional string root_operation_id = 14;
+  optional string tool_call_id = 15;
+  optional string agent_id = 16;
+  google.protobuf.Struct metadata = 17;
+  // Decimal string for numeric(20,6).
+  optional string cumulative_cost = 18;
+  google.protobuf.Struct cumulative_usage = 19;
+}
+
+message CreateWorkVersionResponse {
+  WorkVersion version = 1;
+  Work work = 2;
+  bool created = 3;
+}
+
+message GetWorkVersionRequest {
+  string work_id = 1;
+  // Version row uuid; wins over version when both are set.
+  optional string id = 2;
+  // 1-based version number within the Work.
+  optional int32 version = 3;
+}
+
+message GetWorkVersionResponse {
+  WorkVersion version = 1;
+}
+
+message ListWorkVersionsRequest {
+  string work_id = 1;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListWorkVersionsResponse {
+  repeated WorkVersion items = 1;
+  int64 total = 2;
+}
+
+message PublishWorkVersionRequest {
+  string work_id = 1;
+  int32 version = 2;
+  // Optional status override written to the Work's current projection; an
+  // absent wrapper keeps the version's captured status. The version row
+  // itself stays immutable.
+  NullableString status = 3;
+}
+
+message PublishWorkVersionResponse {
+  Work work = 1;
+  WorkVersion version = 2;
+}
+
+message DeleteWorkVersionRequest {
+  string work_id = 1;
+  int32 version = 2;
+}
+
+message DeleteWorkVersionResponse {
+  bool deleted = 1;
+  string work_id = 2;
+  int32 version = 3;
+}
+
+message ListProjectWorksRequest {
+  string project_id = 1;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListProjectWorksResponse {
+  repeated ProjectWork items = 1;
+  int64 total = 2;
+}
+
+message AddProjectWorkRequest {
+  string project_id = 1;
+  string work_id = 2;
+  // Defaults to 0 when unspecified.
+  optional int32 sort_order = 3;
+}
+
+message AddProjectWorkResponse {
+  ProjectWork binding = 1;
+}
+
+message UpdateProjectWorkRequest {
+  string project_id = 1;
+  string work_id = 2;
+  // Absent leaves sort_order unchanged.
+  optional int32 sort_order = 3;
+}
+
+message UpdateProjectWorkResponse {
+  ProjectWork binding = 1;
+}
+
+message RemoveProjectWorkRequest {
+  string project_id = 1;
+  string work_id = 2;
+}
+
+message RemoveProjectWorkResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string work_id = 3;
+}
+
+message ListProjectKnowledgeBasesRequest {
+  string project_id = 1;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListProjectKnowledgeBasesResponse {
+  repeated ProjectKnowledgeBase items = 1;
+  int64 total = 2;
+}
+
+message AddProjectKnowledgeBaseRequest {
+  string project_id = 1;
+  string knowledge_base_id = 2;
+  // Defaults to true when unspecified.
+  optional bool enabled = 3;
+  // Defaults to 0 when unspecified.
+  optional int32 sort_order = 4;
+}
+
+message AddProjectKnowledgeBaseResponse {
+  ProjectKnowledgeBase binding = 1;
+}
+
+message UpdateProjectKnowledgeBaseRequest {
+  string project_id = 1;
+  string knowledge_base_id = 2;
+  // Absent leaves the current value unchanged.
+  optional bool enabled = 3;
+  // Absent leaves the current value unchanged.
+  optional int32 sort_order = 4;
+}
+
+message UpdateProjectKnowledgeBaseResponse {
+  ProjectKnowledgeBase binding = 1;
+}
+
+message RemoveProjectKnowledgeBaseRequest {
+  string project_id = 1;
+  string knowledge_base_id = 2;
+}
+
+message RemoveProjectKnowledgeBaseResponse {
+  bool removed = 1;
+  string project_id = 2;
+  string knowledge_base_id = 3;
+}

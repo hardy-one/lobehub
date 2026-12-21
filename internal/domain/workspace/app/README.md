@@ -6,4 +6,11 @@
   `ProjectWorkingDirectoryStore` / `ProjectEnvironmentStore`，注入共享 clock，并暴露
   项目、成员、工作目录、环境链接的全部用例。它不把 SQL 或 Connect 错误透传给调用方；
   handler 只做协议校验/映射。`WithClock` 同时作用于 `LifecycleService` 与 `ProjectService`。
+- `task_service.go`（LOBE-760）：`TaskService` 应用层门面，按 `Actor` 构造 task / label
+  store，校验 actor、分页上限与 project 守卫后编排 task、label、依赖、外链、document 与
+  topic 用例。
+- `work_service.go`（LOBE-767）：`WorkService` 应用层门面，按 `Actor` 构造 `WorkStore` /
+  `ProjectWorkStore` / `ProjectKnowledgeBaseStore`，注入共享 `WithClock`，暴露 Work、
+  WorkVersion、ProjectWork 与 ProjectKnowledgeBase 全部用例；分页默认值/上限与 actor 校验
+  在 app 层完成，事务、scope、可见性与权限守卫在 store 层完成。
 - 事务边界与权限前移保留在各 store 内（见 `../store/README.md` §7）。

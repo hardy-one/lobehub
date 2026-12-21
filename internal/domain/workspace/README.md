@@ -3,15 +3,16 @@
 本目录是 LobeHub native 后端的 `workspace` 限界上下文，覆盖 workspace / 成员 / 团队 /
 用户偏好 / 邀请，以及 LOBE-760 新增的 Task 聚合（`tasks`、`task_labels` /
 `task_label_links`、`task_dependencies`、`task_external_links`、`task_documents`、
-`task_topics`）。所有持久化均基于共享冻结 schema `db/schema.sql`，不新增迁移或表。
+`task_topics`）和 LOBE-767 新增的 Work 聚合（`works`、`work_versions`、`project_works`、
+`project_knowledge_bases`）。所有持久化均基于共享冻结 schema `db/schema.sql`，不新增迁移或表。
 
 ## 分层
 
 | 层 | 目录 | 职责 |
 | --- | --- | --- |
 | core | `core/` | 不接触 I/O 的纯规则：role 归一化、slug/team identifier、task 状态/优先级/依赖类型、归档守卫、label 名称与颜色、分页默认值与上限 |
-| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore` 与 task 关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
-| app | `app/` | `TaskService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
+| store | `store/` | 真实 PostgreSQL：workspace / member / team / invitation / user-settings，以及 `TaskStore`、`TaskLabelStore`、`WorkStore`、`ProjectWorkStore`、`ProjectKnowledgeBaseStore` 与关联表；负责作用域、可见性、权限、唯一/冲突、事务与 FK 级联 |
+| app | `app/` | `TaskService`、`WorkService` 与 `LifecycleService`：从 `Actor` 组装作用域，校验输入/分页，执行 workspace 成员、editor、project/member 守卫后编排 store |
 | api | `api/` | ConnectRPC handler：从 `kernel.ActorContext` 取 actor，校验请求，映射 store/app 错误为 Connect 状态码，并将行映射为 proto（不含 SQL/驱动细节） |
 
 ## Task 聚合（LOBE-760）
@@ -49,12 +50,43 @@
   输入/label/依赖参数错误 → `InvalidArgument`；权限拒绝 → `PermissionDenied`；
   `ErrNilDB` / 未知数据库错误 → 固定 `Internal`（不泄露 SQL/参数）。
 
-## 测试与门禁
+## Work 聚合（LOBE-767）
 
-真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，
-`TestMain` 结束时 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留，不触碰
-`lobechat_test_hl`。完整门禁命令与 LOBE-760 运行原始输出见
-[`TASK_REPORT.md`](./TASK_REPORT.md)；store/api 细则见 `store/README.md` 与 `api/README.md`。
+- Proto：`proto/lobehub/v1/workspace/work.proto` 定义独立 `WorkService`（21 个 unary RPC），
+  不修改既有 `WorkspaceService` / `TaskService` / `ProjectService` 行为。生成物覆盖 Go
+  （protobuf/gRPC/Connect）、TypeScript（pb/connect-es）与 Rust（prost/tonic）。
+- 能力：Work create/get/list（过滤 + keyset 分页）/update/status/软删/恢复/彻底删除；
+  WorkVersion create/get/list/publish/delete（版本唯一、`tool_call_id` 幂等去重、发布切换
+  current 投影）；`project_works` 关联 list/add(upsert)/update/remove；
+  `project_knowledge_bases` 关联 list/add(upsert)/update/remove。
+- 作用域与权限：
+  - actor/workspace 仅来自 `kernel.ActorContext`，请求不携带 caller user id / workspace id。
+  - workspace 读需活跃成员，写需非 viewer（owner/admin/member）；personal 模式（空
+    workspace）按 `user_id` 隔离。Work 读按 `visibility`（public 对成员可见，private 仅
+    所有者可见）并排除回收站（`is_deleted IS NOT TRUE AND deleted_at IS NULL`）。
+  - 项目关联校验 project 可见（public / 创建者 / 活跃 `project_members`）并拒绝 project
+    viewer 与 workspace viewer 写入；绑定写入要求 Work 或用户知识库在同一 scope 可见。
+- 关键不变量：
+  - Work 创建默认 private；`(resource_type, resource_id, scope)` 与 share-topic 组成唯一
+    身份，冲突 `AlreadyExists`；空 id 生成 `wk_` 前缀。
+  - WorkVersion 版本号在 Work 行锁内 `max(version)+1` 分配，插入与 `works` 当前投影更新
+    同事务；相同 `tool_call_id` 重放返回已有版本（`created=false`）；版本/工具调用唯一冲突
+    重试最多 5 次；`change_type` 仅 `created`/`updated`。
+  - 发布历史版本切换 `works.current_version_id` 与 title/description/identifier/status/url
+    投影，不重写不可变版本行；当前版本不可删除（`FailedPrecondition`）。
+  - 软删保留版本与项目关联（恢复后原样回来）；彻底删除由 FK 级联 `work_versions`、
+    `project_works` 等。
+  - 共享 workspace 项目（public）只能绑定 public 知识库（对齐 baseline
+    `assertSharedResource`）；ProjectWork 无该限制（对齐 baseline `addWork`）。
+  - 项目/知识库关联 upsert 只更新可变字段，保留 id/added_by/created_at/workspace_id。
+- 错误映射：work/work version/project/binding/knowledge base 缺失 → `NotFound`；各类唯一
+  冲突 → `AlreadyExists`；当前版本删除 → `FailedPrecondition`；非法枚举/参数/共享项目私有
+  资源 → `InvalidArgument`；权限拒绝 → `PermissionDenied`；`ErrNilDB` / 未知数据库错误 →
+  固定 `Internal`（不泄露 SQL/参数）。
+- 测试：`store/work_store_test.go`、`store/work_version_store_test.go`、
+  `store/project_work_store_test.go`、`store/project_knowledge_base_store_test.go`、
+  `api/work_handler_pg_test.go`、`api/work_relation_handler_pg_test.go`、
+  `api/work_handler_auth_test.go`、`core/work_test.go`。
 
 ## Goal 聚合（LOBE-766）
 
@@ -86,3 +118,13 @@
   权限/private share → `PermissionDenied`；未知 DB → 固定 `Internal`。
 - 测试与报告：真实 PG 测试见 store/api 同名 `goal_*_test.go`；完整基线映射、差异、
   缺口与门禁原始输出见 [`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)。
+
+## 测试与门禁
+
+真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，
+`TestMain` 结束时 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留，不触碰
+`lobechat_test_hl`。完整门禁命令与 LOBE-760 运行原始输出见
+[`TASK_REPORT.md`](./TASK_REPORT.md)；LOBE-767 映射、差异、缺口与原始输出见
+[`docs/development/native-layer3-workspace-work-h-report.md`](../../../docs/development/native-layer3-workspace-work-h-report.md)；
+LOBE-766 映射、差异、缺口与门禁原始输出见
+[`GOAL_G_REPORT.md`](./GOAL_G_REPORT.md)；store/api 细则见 `store/README.md` 与 `api/README.md`。

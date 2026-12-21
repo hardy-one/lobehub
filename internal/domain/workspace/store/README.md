@@ -919,3 +919,54 @@ editor，Update/Status/Delete/Archive/Restore/Share/UpdateSubscription/Trace
 viewer/member/owner/project 权限、节点/边/容器规则、决策/briefs、work version
 可见性、事件 keyset、草稿删改、分享/公开读取/计数、订阅 source/策略/冲突/
 revision、trace upsert/list 与删除级联。
+## 10. Work / WorkVersion / ProjectWork / ProjectKnowledgeBase（LOBE-767）
+
+新增三组 store 与共享 scope，均使用冻结 schema，无新表/迁移：
+
+- `store/work_records.go`：`works`、`work_versions`、`project_works`、
+  `project_knowledge_bases` 列清单与扫描器；nullable 列用指针，JSONB（metadata /
+  cumulative_usage）解码为 `map[string]any`，`cumulative_cost` 以 decimal string
+  （`numeric(20,6)::text`）保留精度。
+- `store/work_scope.go`：`workScope`（workspace/personal）与成员权限（读 active member，
+  写非 viewer）；`ownershipSQL`（workspace：`workspace_id = ws AND (visibility <> 'private'
+  OR user_id = actor)`；personal：`workspace_id IS NULL AND user_id = actor`，live 叠加
+  `is_deleted IS NOT TRUE AND deleted_at IS NULL`）；`projectAccess`（project 可见性含
+  public/创建者/活跃 `project_members`，写入拒绝 project viewer）与
+  `knowledgeBaseAccess`（scope + visibility + 非 dedicated type `agent`/`project`）；
+  keyset cursor（`updated_at|id`）、LIKE 转义、UUID 校验与 work sentinel 错误映射。
+- `store/work_store.go`（`WorkStore`）：`Create`、`FindByID`、`List`（type/resource_type/
+  visibility/status/origin_topic_id/origin_agent_id/search 过滤；`updated_at DESC, id DESC`
+  keyset 分页，默认 30、上限 100）、`Update`（`Optional[...]` 三态，metadata 可清空）、
+  `UpdateStatus`、`SoftDelete`（写 `is_deleted=true` + `deleted_at`）、`Restore`（清空
+  回收站标记）、`Purge`（硬删，FK 级联 versions/project_works）；版本方法 `CreateVersion`
+  （Work 行锁内分配 `max(version)+1`、`tool_call_id` 幂等去重、更新 current 投影、唯一冲突
+  重试 5 次）、`FindVersion`（version id 或版本号）、`ListVersions`（version DESC + total）、
+  `PublishVersion`（切换 `current_version_id` 与卡片投影，可选覆盖 status，不改写版本行）、
+  `DeleteVersion`（当前版本拒绝 `ErrWorkVersionCurrent`）。
+- `store/project_work_store.go`（`ProjectWorkStore`）：`List`（join `works` 叠加 work scope/
+  visibility/live，`sort_order, created_at, id` + total/offset）、`Add`（需 project 可写且
+  work 可见，`ON CONFLICT (project_id, work_id)` 仅更新 `sort_order`/`updated_at`）、
+  `Update`（patch `sort_order`）、`Remove`（只解绑，不删 Work）。
+- `store/project_knowledge_base_store.go`（`ProjectKnowledgeBaseStore`）：`List`（join
+  `knowledge_bases`，过滤 dedicated/trashed/跨 scope KB，`sort_order, created_at, id`）、
+  `Add`（KB 需在 scope 可见；共享 public workspace project 只接受 public KB，否则
+  `ErrWorkSharedResource`；upsert 只更新 `enabled`/`sort_order`/`updated_at`）、`Update`、
+  `Remove`。
+- 新增 sentinel（`store/errors.go`）：`ErrWorkNotFound`、`ErrWorkIDConflict`、
+  `ErrWorkResourceConflict`、`ErrWorkVersionNotFound`、`ErrWorkVersionConflict`、
+  `ErrWorkVersionCurrent`、`ErrWorkProjectNotFound`、`ErrWorkKnowledgeBaseNotFound`、
+  `ErrWorkSharedResource`、`ErrProjectWorkNotFound`、`ErrProjectWorkConflict`、
+  `ErrProjectKnowledgeBaseNotFound`、`ErrProjectKnowledgeBaseConflict`；
+  `conflictSentinels` 补齐 `works_*`、`work_versions_*`、`project_works_*`、
+  `project_knowledge_bases_*` 唯一约束。
+- 真实 PG 测试：`work_store_test.go`、`work_version_store_test.go`、
+  `project_work_store_test.go`、`project_knowledge_base_store_test.go`（共享 `work_fixtures_test.go`）
+  覆盖 Work CRUD/默认值/唯一冲突/FK/scope/private/列表过滤与 keyset 分页/三态更新/软删恢复
+  彻底删除；版本 CRUD/幂等去重/唯一冲突/发布切换/当前版本删除守卫/历史分页/级联；项目 Work
+  关联 upsert/排序/解绑/权限/冲突/跨 scope/级联；项目知识库关联默认/upsert/共享项目可见性/
+  dedicated/trashed/跨 scope/权限/冲突/删除保留 KB 行/级联；nil DB 与 context cancel。
+- 缺口：未实现基线中的 Work 类型注册表/opt-in 读门禁（`includeFileWorks` 等）、资源实时
+  存在性过滤（`resourceLiveFilter`）、provider tool-result 归一化与 registration 编排、
+  canvas/artboard 发布副作用、goal/delivery 引用守卫、trash 回收站登记/恢复期、审计与
+  edge/cmd 挂载；`PublishVersion` 只切换本地 current 投影，不触发远端发布。持久化层不
+  截断 description/content（保留完整快照，preview 截断留给展示层）。

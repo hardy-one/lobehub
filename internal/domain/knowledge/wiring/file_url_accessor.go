@@ -65,6 +65,7 @@ func (p EnvObjectStorageCredentials) ResolveCredentials(
 	credentials := storage.Credentials{
 		AccessKeyID:     strings.TrimSpace(getenv(storage.EnvAccessKeyID)),
 		SecretAccessKey: strings.TrimSpace(getenv(storage.EnvSecretAccessKey)),
+		SessionToken:    strings.TrimSpace(getenv(storage.EnvSessionToken)),
 	}
 	if credentials.AccessKeyID == "" || credentials.SecretAccessKey == "" {
 		return storage.Credentials{}, ErrObjectStorageCredentialsMissing
@@ -112,7 +113,7 @@ func (p KeyVaultsObjectStorageCredentials) ResolveCredentials(
 	credentials := storage.Credentials{
 		AccessKeyID:     read(storage.EnvAccessKeyID),
 		SecretAccessKey: read(storage.EnvSecretAccessKey),
-		SessionToken:    read("S3_SESSION_TOKEN"),
+		SessionToken:    read(storage.EnvSessionToken),
 	}
 	if credentials.AccessKeyID == "" || credentials.SecretAccessKey == "" {
 		return storage.Credentials{}, ErrObjectStorageCredentialsMissing

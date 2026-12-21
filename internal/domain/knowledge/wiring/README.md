@@ -1054,3 +1054,39 @@ URL、API key、请求体或响应 reason。
   无 PG hydration（`db == nil`）时作为字段回退，有 PG 时以 PG 数据为准；不接入
   基线 OTel 指标/tracing 观测 hook；未覆盖全量 ES 文档实体（仅 knowledge base
   documents）。
+
+## 15. LOBE-762：可注入对象存储客户端与 multipart
+
+新增 `object_storage.go` / `object_storage_memory.go` / `object_storage_test.go`，实现
+`UploadService` 所需的对象存储控制面端口：
+
+```go
+type ObjectStorage interface {
+    PutObject(ctx, key, body, storage.PutOptions) error
+    DeleteObject(ctx, key) error
+    HeadObject(ctx, key) (storage.ObjectInfo, error)
+    CreateMultipartUpload(ctx, key, storage.CreateMultipartOptions) (string, error)
+    UploadPart(ctx, key, uploadID, partNumber, body, storage.UploadPartOptions) (storage.MultipartPart, error)
+    ListMultipartParts(ctx, key, uploadID) ([]storage.MultipartPart, error)
+    CompleteMultipartUpload(ctx, key, uploadID, parts) error
+    AbortMultipartUpload(ctx, key, uploadID) error
+    PresignPutObject(ctx, key, storage.PresignPutOptions) (*storage.PresignedRequest, error)
+    PresignUploadPart(ctx, key, uploadID, partNumber, storage.PresignUploadPartOptions) (*storage.PresignedRequest, error)
+}
+```
+
+- `S3ObjectStorage` 复用 `internal/platform/storage` 的 S3 HTTP 客户端与 SigV4 presigner；
+  每次操作按 `ObjectStorageCredentialsResolver` 解析凭据（env 的 `S3_ACCESS_KEY_ID` /
+  `S3_SECRET_ACCESS_KEY` / `S3_SESSION_TOKEN`，或 `KeyVaultsObjectStorageCredentials`），
+  支持 `Clock` / `HTTPClient` 注入，不接真实网络测试外部服务；
+- `internal/platform/storage` 新增 `CreateMultipartUpload` / `UploadPart` /
+  `ListMultipartParts`（R2 安全分页终止）/ `CompleteMultipartUpload` / `AbortMultipartUpload` /
+  `PresignUploadPart`，并新增 `ErrObjectNotFound` / `ErrMultipartUploadNotFound` /
+  `ErrOperationFailed` 与不回显 provider 细节的 `OperationError`；`Client` 现在把
+  `SessionToken` 传入静态凭据 provider；
+- `InMemoryObjectStorage` 为并发安全 fake（对象、multipart、分片校验、确定性 presign URL），
+  供 API/服务测试使用；
+- 测试：`object_storage_test.go` 使用 httptest fake S3 验证 Put/Head/Delete、multipart 全生命周期
+  与分页 ListParts、预签名无网络且使用注入 clock、404 分类、500 脱敏、缺凭据/禁用错误、取消/超时、
+  env 与 KeyVaults 凭据（含 session token），以及 fake 内存实现；
+- 缺口：不部署真实 S3 集群、不做 edge HTTP multipart 流式路由、病毒扫描或对象生命周期后台任务。

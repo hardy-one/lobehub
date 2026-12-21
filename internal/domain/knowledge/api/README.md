@@ -966,8 +966,9 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 
 ### 9.3 已知差异与缺口
 
-1. **不含 multipart / `file_uploads` 会话**：`CreateFile` 只落元数据，要求调用方先提供对象 key；
-   未实现 `createS3PreSignedUrl` / multipart / 上传大小校验、`file_uploads` 状态机与病毒扫描。
+1. **`CreateFile` 不含 multipart / `file_uploads` 会话**：`CreateFile` 只落元数据，要求调用方先提供对象
+   key；`file_uploads` 状态机、预签名与 multipart 控制面由 LOBE-762 §10 的独立
+   `UploadService` 交付，病毒扫描仍不在范围。
 2. **不实际删除 S3 对象**：硬删仅回收 DB 并返回 `ReleasedObjects`；调用方/后续 worker 才可删除
    对应对象。`FileWriteStore.CreateFile` 不实现 `global_files` 去重（`insertToGlobalFiles`）。
 3. **权限 B 不在本任务**：未接 restricted knowledge-base 守卫、`withScopedPermission` RBAC
@@ -981,3 +982,62 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
    purge 仍未实现）。
 6. **边/命令装配不在范围**：`cmd/lobe-core`、edge router 尚未挂载 `FileService`（LOBE-752/后续
    装配任务）；`make gen-check` 验证生成物一致。
+
+## 10. UploadService（LOBE-762，独立 `upload.proto`）
+
+新增 `proto/lobehub/v1/knowledge/upload.proto`（`package lobehub.v1.knowledge`，不改
+`file.proto` 的 FileService RPC），定义 6 个 unary RPC 并复用 `File` / `FileVisibility`：
+`InitiateUpload`、`GetUpload`、`UpdateUploadPart`、`CompleteUpload`、`AbortUpload`、
+`ListUploads`。生成物覆盖 Go（`upload.pb.go` / `upload_grpc.pb.go` /
+`knowledgev1connect/upload.connect.go`）、TS（`upload_pb.ts` / `upload_connect.ts`）与 Rust
+（`lobehub.v1.knowledge*.rs` 新增）。`make gen-check` 为零差异。
+
+文件：
+
+| 文件 | 职责 |
+| --- | --- |
+| `../store/file_upload_store.go` | `FileUploadStore`：`file_uploads` 状态机、scope、幂等/冲突/过期与 Complete 原子 File 元数据 |
+| `../wiring/object_storage.go` | `ObjectStorage` 可注入端口与 `S3ObjectStorage` 默认适配（env / KeyVaults 凭据、平台 S3 + SigV4 presigner） |
+| `../wiring/object_storage_memory.go` | `InMemoryObjectStorage` fake（测试用，无网络 I/O） |
+| `upload_handler.go` | `UploadServiceHandler` 实现 `knowledgev1connect.UploadServiceHandler`、`NewUploadServiceHandler(db, opts...)`、`Handler`/`Mount`、actor 解析、按请求 store 工厂、对象存储/URL accessor 注入 |
+| `upload_mapping.go` | `UploadStatus` / `Upload` / `UploadedPart` 映射、预签名 header 映射 |
+| `upload_handler_test.go` | 无 DB 校验：6 个 RPC actor 缺失 / 匿名 → `Unauthenticated`；缺参 / 负 size / 非法 multipart / limit / offset / status → `InvalidArgument`；nil DB → 通用 `Internal` |
+| `upload_service_pg_test.go` | 真实 PG 17 + ConnectRPC：single/multipart 生命周期、FileService 衔接、幂等 Complete、缺片/预完成 fallback、Abort 清理、冲突/过期/回滚/作用域隔离/清理失败重试 |
+
+### 10.1 RPC 与对象存储约定
+
+- `InitiateUpload`：按 `pathname` / `size` 预留；`multipart=true` 时计算
+  `max(32 MiB, ceil(size/10000))` 或使用显式 `part_size`，创建 S3 multipart 并绑定
+  `multipart_upload_id`；single 时返回 pre-signed PUT URL + headers。已有 active 同 scope/size/partSize
+  幂等续期；对象已存在或 pathname 被其他 scope/状态占用返回 `Aborted`；过期返回 `FailedPrecondition`。
+- `UpdateUploadPart`：校验 active/未过期、multipart id 与 part 序号，返回该 part 的 pre-signed PUT
+  URL、`content_length`（最后一片按余数）、`part_size` / `part_count`；不改变 schema 中已存的
+  `multipart_upload_id` / `multipart_part_size`，逐片 ETag/Size 由对象存储持有。
+- `CompleteUpload`：single 走 `HeadObject` 校验大小；multipart 先 `ListParts` 校验连续 part 数量、
+  序号、每片大小（末片余数）与可选客户端 ETag，再 `CompleteMultipartUpload` 并 `HeadObject` 复核；
+  若 S3 已预完成（`NoSuchUpload`）但 Head 大小一致则允许幂等 settle。随后 `FileUploadStore.Complete`
+  在单个事务内写 `files` + FTS outbox + 可选 KB link 并置 `settled`，通过注入的
+  `core.FileURLAccessor` 返回 `access_url`（在 `FileService.GetFileAccessURL` 中一致）。
+- `AbortUpload`：将 active/cleaning 预留推进至清理；对 multipart 调 `AbortMultipartUpload`，再
+  `DeleteObject`（缺失对象/上传按幂等忽略），TTL 已过时终态为 `expired`，否则 `released`；对象清理
+  失败保留 `cleaning` 供重试；已 settled 拒绝（`FailedPrecondition`）。
+- `GetUpload` / `ListUploads`：只读 scope 内记录；List 支持 statuses、pathname 前缀、默认 50 / 最大 100
+  分页；`List` 的 `Total` 为分页前总数。
+- 错误码：上传 store 的 `ErrUploadNotFound` → `NotFound`，`ErrUploadExpired` /
+  `ErrUploadInvalidTransition` → `FailedPrecondition`，`ErrUploadConflict` → `Aborted`，
+  `ErrInvalidInput` → `InvalidArgument`，`ErrReferenceViolation` → `NotFound`；对象存储
+  `ErrObjectStorageDisabled` / `ErrObjectStorageCredentialsMissing` → `FailedPrecondition`，
+  `ErrObjectNotFound` / `ErrMultipartUploadNotFound` → `FailedPrecondition`，
+  `ErrOperationFailed` → `Unavailable`；所有错误不转发 SQL、凭据或 provider 详情。
+
+### 10.2 已知差异与缺口
+
+1. **不提供 edge HTTP multipart 流式路由**：本服务只交付控制面与对象存储端口；
+   客户端直接向 pre-signed S3 URL 上传字节。
+2. **不接真实 S3 网络或集群**：默认 `S3ObjectStorage` 复用平台 S3 HTTP 客户端与 SigV4
+   presigner，测试使用 httptest S3 / in-memory fake；凭据从 env（含 `S3_SESSION_TOKEN`）或
+   KeyVaults 解析，错误与日志不含凭据。
+3. **不实现后台 sweeper / 配额 / 病毒扫描 / 文档解析 / Chunk / RAG**：`ClaimExpired` 只提供
+   store 级领取能力，周期任务与 edge/cmd 装配由后续任务完成；上传配额与 `global_files` 去重不在本任务。
+4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
+   分片列表由对象存储 `ListParts` 校验；`CompleteUpload` 支持可选客户端 parts 但以服务端列表为准。

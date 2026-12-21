@@ -2224,6 +2224,248 @@ impl DocumentQuerySortBy {
         }
     }
 }
+/// Upload mirrors one row of public.file_uploads.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Upload {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub pathname: ::prost::alloc::string::String,
+    #[prost(int32, tag="5")]
+    pub size: i32,
+    #[prost(enumeration="UploadStatus", tag="6")]
+    pub status: i32,
+    #[prost(string, optional, tag="7")]
+    pub multipart_upload_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="8")]
+    pub multipart_part_size: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="9")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="10")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InitiateUploadRequest {
+    /// Storage key/path to reserve. It must not already name an object.
+    #[prost(string, tag="1")]
+    pub pathname: ::prost::alloc::string::String,
+    /// Exact byte count reserved before credentials are issued.
+    #[prost(int32, tag="2")]
+    pub size: i32,
+    /// False/unset issues a single presigned PUT URL; true starts multipart.
+    #[prost(bool, optional, tag="3")]
+    pub multipart: ::core::option::Option<bool>,
+    /// Optional multipart part size. Unset uses max(32 MiB, ceil(size / 10000)).
+    #[prost(int32, optional, tag="4")]
+    pub part_size: ::core::option::Option<i32>,
+    /// Optional S3 Content-Type recorded on a new multipart upload.
+    #[prost(string, optional, tag="5")]
+    pub content_type: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InitiateUploadResponse {
+    #[prost(message, optional, tag="1")]
+    pub upload: ::core::option::Option<Upload>,
+    /// Set for a single upload.
+    #[prost(string, tag="2")]
+    pub upload_url: ::prost::alloc::string::String,
+    /// Headers that must accompany the presigned request.
+    #[prost(map="string, string", tag="3")]
+    pub upload_headers: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    /// Set for a multipart upload.
+    #[prost(string, tag="4")]
+    pub multipart_upload_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="5")]
+    pub part_size: i32,
+    #[prost(int32, tag="6")]
+    pub part_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUploadRequest {
+    /// Either id or pathname identifies the upload. id wins when both are set.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub pathname: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetUploadResponse {
+    #[prost(message, optional, tag="1")]
+    pub upload: ::core::option::Option<Upload>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateUploadPartRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub pathname: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub multipart_upload_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="4")]
+    pub part_number: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateUploadPartResponse {
+    #[prost(message, optional, tag="1")]
+    pub upload: ::core::option::Option<Upload>,
+    #[prost(string, tag="2")]
+    pub multipart_upload_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="3")]
+    pub part_number: i32,
+    #[prost(int32, tag="4")]
+    pub part_size: i32,
+    #[prost(int32, tag="5")]
+    pub part_count: i32,
+    #[prost(int64, tag="6")]
+    pub content_length: i64,
+    #[prost(string, tag="7")]
+    pub upload_url: ::prost::alloc::string::String,
+    #[prost(map="string, string", tag="8")]
+    pub upload_headers: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UploadedPart {
+    #[prost(int32, tag="1")]
+    pub part_number: i32,
+    #[prost(string, tag="2")]
+    pub etag: ::prost::alloc::string::String,
+    #[prost(int64, optional, tag="3")]
+    pub size: ::core::option::Option<i64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteUploadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub pathname: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional assertions validated against the reserved multipart layout.
+    #[prost(int32, optional, tag="3")]
+    pub part_count: ::core::option::Option<i32>,
+    #[prost(message, repeated, tag="4")]
+    pub parts: ::prost::alloc::vec::Vec<UploadedPart>,
+    /// File metadata persisted on settlement.
+    #[prost(string, tag="5")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub name: ::prost::alloc::string::String,
+    /// When set, must equal the reserved size.
+    #[prost(int32, optional, tag="7")]
+    pub size: ::core::option::Option<i32>,
+    /// When set, must equal the reserved pathname.
+    #[prost(string, optional, tag="8")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="FileVisibility", optional, tag="14")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="15")]
+    pub knowledge_base_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub chunk_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub embedding_task_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteUploadResponse {
+    #[prost(message, optional, tag="1")]
+    pub upload: ::core::option::Option<Upload>,
+    #[prost(message, optional, tag="2")]
+    pub file: ::core::option::Option<File>,
+    /// Resolved through the configured FileURLAccessor when available.
+    #[prost(string, tag="3")]
+    pub access_url: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AbortUploadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub pathname: ::core::option::Option<::prost::alloc::string::String>,
+    /// When set, must match the multipart upload attached to the reservation.
+    #[prost(string, optional, tag="3")]
+    pub multipart_upload_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AbortUploadResponse {
+    #[prost(message, optional, tag="1")]
+    pub upload: ::core::option::Option<Upload>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListUploadsRequest {
+    #[prost(enumeration="UploadStatus", repeated, tag="1")]
+    pub statuses: ::prost::alloc::vec::Vec<i32>,
+    #[prost(string, optional, tag="2")]
+    pub pathname_prefix: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to 50; at most 100.
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+    /// Defaults to 0.
+    #[prost(int32, optional, tag="4")]
+    pub offset: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListUploadsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub uploads: ::prost::alloc::vec::Vec<Upload>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UploadStatus {
+    Unspecified = 0,
+    Active = 1,
+    Cleaning = 2,
+    Settled = 3,
+    Released = 4,
+    Expired = 5,
+}
+impl UploadStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "UPLOAD_STATUS_UNSPECIFIED",
+            Self::Active => "UPLOAD_STATUS_ACTIVE",
+            Self::Cleaning => "UPLOAD_STATUS_CLEANING",
+            Self::Settled => "UPLOAD_STATUS_SETTLED",
+            Self::Released => "UPLOAD_STATUS_RELEASED",
+            Self::Expired => "UPLOAD_STATUS_EXPIRED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "UPLOAD_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "UPLOAD_STATUS_ACTIVE" => Some(Self::Active),
+            "UPLOAD_STATUS_CLEANING" => Some(Self::Cleaning),
+            "UPLOAD_STATUS_SETTLED" => Some(Self::Settled),
+            "UPLOAD_STATUS_RELEASED" => Some(Self::Released),
+            "UPLOAD_STATUS_EXPIRED" => Some(Self::Expired),
+            _ => None,
+        }
+    }
+}
 /// UserMemoryStringList carries a present string array for patch semantics.
 /// An absent message leaves the stored array unchanged; an empty values list
 /// writes an empty array.

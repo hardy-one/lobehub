@@ -9,6 +9,10 @@
 // listing aligned with the baseline FileModel create/update/delete/query,
 // plus physical deletion (HardDeleteFile / HardDeleteFiles) aligned with the
 // baseline FileModel/FileDeletionRepository cascade, and
+// the FileUploadStore for scoped public.file_uploads reservations, legal
+// active/cleaning/settled/released/expired transitions, idempotent completion
+// and atomic files metadata settlement aligned with the baseline
+// FileUploadModel / FileUploadService, and
 // the DocumentHistoryStore for scoped document_histories creation,
 // coalescing, listing, reading and trimming aligned with the baseline
 // DocumentHistoryService and DocumentHistoryModel, and the AsyncTaskStore
@@ -16,8 +20,8 @@
 // with the baseline AsyncTaskModel and FileModel.update.
 //
 // Move/restore/transfer flows, app-level permissions and parent validation,
-// knowledge base writes/permissions, file uploads / actual storage-object
-// deletion / global-file dedup / file shares, S3 signing (implemented in
+// knowledge base writes/permissions, actual storage-object I/O / edge upload
+// routes / global-file dedup / file shares, S3 signing (implemented in
 // internal/platform/storage and wiring), document parsers, agentShare file
 // access scope, RAG and APIs are outside this package.
 package store

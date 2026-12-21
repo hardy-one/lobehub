@@ -1,6 +1,6 @@
 # integration/tools — ToolRegistry 与 Tier 1 Builtin Tools（spec §6.5）
 
-本包实现 `integration.ToolRegistry` 与四批进程内原生 Go Tier 1 工具。第一批为
+本包实现 `integration.ToolRegistry` 与五批进程内原生 Go builtin 工具。第一批为
 `lobe-calculator`、`lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、
 `lobe-task`、`builtin-goal`（legacy alias `lobe-goal`）；第二批（LOBE-801）为
 `lobe-work`、`lobe-agent-builder`、`lobe-agent-documents`、`lobe-agent-management`、
@@ -11,7 +11,10 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 `lobe-acceptance-evidence`、`lobe-self-feedback-intent`、`lobe-activator`、
 `lobe-creds`、`lobe-user-interaction`；第四批 UI / 产物协议工具（LOBE-803）为
 `lobe-a2ui`、`builtin-artboard`、`lobe-canvas`、`builtin-dashboard`（legacy alias
-`lobe-dashboard`）、`lobe-attachments`、`lobe-computer-use`。
+`lobe-dashboard`）、`lobe-attachments`、`lobe-computer-use`；第五批 Tier 2/3 与网络工具
+（LOBE-804）为 `lobe-remote-device`、`lobe-local-system`、`claude-code`、`builtin-agent-mail`、
+`lobe-mcp-events`、`lobe-cloud-sandbox`、`lobe-browser`、`lobe-image-generation`、
+`lobe-video-generation`、`lobe-web-browsing`、`lobe-webhook`。
 
 ## 基线
 
@@ -43,6 +46,12 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
   执行语义对照各包 `src/ExecutionRuntime/*`、`@lobehub/a2ui/processor`、
   `apps/server/src/services/toolExecution/serverRuntimes/{a2ui,attachments,auv}.ts` 与
   `packages/prompts/src/textWindow`。
+- 第五批基线（LOBE-804）：`/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`
+  `refactor/native-backend` HEAD `6d2a5822be9d8ad0f34bced2b966c527311fdfc8`。
+  交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-runner-q`，
+  分支 `refactor/native-layer3-integration-tools-runner-q`；未 push。
+- 第五批对照包：`packages/builtin-tool-{remote-device,local-system,claude-code,agent-email,
+  mcp-events,cloud-sandbox,browser,image-generation,video-generation,web-browsing,webhook}`。
 
 ## 基础设施
 
@@ -491,3 +500,97 @@ scope 透传与未支持动作拒绝（含凭据脱敏、activator wire-name/ski
 `canvas_test.go`、`dashboard_test.go`、`auv_test.go`、`builtins_ui_test.go`，覆盖分页窗口、
 十个/五个/四个动作成功与失败、参数与 schema 校验、权限拆分、审批门、错误脱敏、
 scope 透传、legacy dashboard alias 与 `NewBuiltinTools`/`NewBuiltinRegistry` 装配。
+
+## Tier 2/3 与网络工具（LOBE-804，独立批次）
+
+- 基线：主线 `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite` 的
+  `refactor/native-backend` HEAD `6d2a5822be9d8ad0f34bced2b966c527311fdfc8`；
+  行为冻结基线 `/home/hardy/Workspace/LobeHub/lobehub`（`5270b46b30a`）。
+- 交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-runner-q`，
+  分支 `refactor/native-layer3-integration-tools-runner-q`；未 push。
+  交付报告：`BUILTIN_TOOLS_RUNNER_Q_DELIVERY.md`。
+- 对照包：`packages/builtin-tool-{remote-device,local-system,claude-code,agent-email,
+  mcp-events,cloud-sandbox,browser,image-generation,video-generation,web-browsing,webhook}`。
+
+### 注入端口与执行契约
+
+- `RunnerPort`（`Run` / `Resume` / `Cancel`）：外部 runner 统一契约，承载
+  `claude-code`、`cloud-sandbox`、`agent-email`、`mcp-events`、`image-generation`、
+  `video-generation`、`webhook` 以及 `web-browsing.search`；请求只带
+  `ToolIdentifier` / `Action` / 已验证参数 / `TimeoutMs`，Scope 经独立参数原样透传。
+- `DeviceRelayPort`（`Call` / `Resume` / `Cancel`）：设备绑定契约，承载
+  `remote-device`、`local-system`、`browser`；`DeviceID` 来自参数或已验证
+  `Scope.DeviceID`，browser 会话键为 `topic:<Scope.TopicID>`。不建立真实设备隧道。
+- `HTTPPort`（`Do`）+ `SSRFGuard`（`ValidateURL`）：网络工具契约；`web-browsing`
+  crawl 先经 `SSRFGuard` 再调用 `HTTPPort`，search 经 `RunnerPort`。复用
+  `internal/platform/ssrf` 提供 `NewPlatformSSRFGuard` 适配器，并提供
+  `NewHTTPClientPort` / `NewHTTPClientPortWithLimit` 标准库适配器。
+- `RunnerResult.Status`：`completed` / `parked` / `waiting` / `timed_out` / `canceled`；
+  `ToolOutput` 与 `Execution` 新增可选 `Status` 与 `Parked`。parked/waiting 必须携带
+  非空 `Parked.TicketID`，Registry 保证 `Success=false` 且不自动成功；`timed_out`
+  与 `canceled` 同样为 `Success=false` 的非成功终态。
+- `AsyncTool`：所有 11 个工具实现 `Resume(ctx, scope, ticketID)` 与
+  `Cancel(ctx, scope, ticketID)`，路由到注入端口；超时/取消由端口状态机完成，
+  执行器不阻塞等待设备/回调，也不做轮询 sleep。
+- 组合根装配：`BuiltinDependencies.Tier2` 可选启用 11 个工具；为 nil 时严格保持
+  原 6 个 Tier 1 工具行为与既有测试。`NewTier2BuiltinTools` /
+  `NewTier2BuiltinRegistry` 缺任一 `Runner`/`DeviceRelay`/`HTTP`/`SSRF` 端口即 loud
+  fail；`Tier2Identifiers()` 返回排序后的 11 个 canonical identifier。
+
+### 工具清单与基线映射
+
+| identifier | 动作 | 权限 | Intervention | 端口 |
+| --- | --- | --- | --- | --- |
+| `lobe-remote-device` | `listOnlineDevices`、`activateDevice` | `device:read` / `device:write` | never | DeviceRelay |
+| `lobe-local-system` | `readFile`、`searchFiles`、`moveFiles`、`writeFile`、`editFile`、`runCommand`、`getCommandOutput`、`killCommand`、`grepContent`、`globFiles`（10） | `local-system:read` / `local-system:write` | pathScopeAudit 动作静态化为 `required/pathScopeAudit`；`runCommand` 为 `required/shellCommandApproval`；其余 never | DeviceRelay |
+| `claude-code` | `Agent`、`askUserQuestion`、`Bash`、`Edit`、`EnterWorktree`、`ExitWorktree`、`Glob`、`Grep`、`Monitor`、`Read`、`ScheduleWakeup`、`SendMessage`、`Skill`、`TaskCreate`、`TaskGet`、`TaskList`、`TaskOutput`、`TaskStop`、`TaskUpdate`、`TodoWrite`、`ToolSearch`、`WebFetch`、`WebSearch`、`Write`（24） | `claude-code:read` / `claude-code:write` | 执行/变更动作 `required/claudeCodeExecution`，`askUserQuestion` 为 `required/userQuestion`，其余 never | Runner（WebFetch 先经 SSRF） |
+| `builtin-agent-mail` | `listMailboxes`、`createMailbox`、`readInbox`、`searchMessages`、`readMessage`、`readThread`、`sendMessage`、`waitForMessage`（8） | `agent-email:read` / `agent-email:write` | `createMailbox`/`sendMessage` 为 `always/agentEmailOutboundAudit`，其余 never | Runner |
+| `lobe-mcp-events` | `listEventTypes`、`subscribeEvent`、`listSubscriptions`、`renameSubscription`、`checkSubscription`、`unsubscribeEvent`（6） | `mcp-events:read` / `mcp-events:write` | `subscribeEvent`/`unsubscribeEvent` 为 `required/mcpEventsSubscription`，其余 never | Runner |
+| `lobe-cloud-sandbox` | `executeCode`、`listFiles`、`readFile`、`searchFiles`、`moveFiles`、`writeFile`、`editFile`、`runCommand`、`getCommandOutput`、`killCommand`、`grepContent`、`globFiles`、`exportFile`、`analyzeStorage`、`deleteFiles`（15） | `cloud-sandbox:read` / `cloud-sandbox:write` | `executeCode`/`moveFiles`/`writeFile`/`editFile`/`runCommand` 为 `required/sandboxOperation`；`deleteFiles` 为 `always/cloudSandboxDeleteAudit`；其余 never | Runner |
+| `lobe-browser` | `navigate`、`snapshot`、`click`、`fill`、`press`、`scroll`、`setViewport`、`screenshot`、`readPage`（9） | `browser:read` / `browser:control` | never | DeviceRelay |
+| `lobe-image-generation` | `listImageModels`、`getImageModelParameters`、`generateImage`、`getImageGenerationStatus`（4） | `image-generation:read` / `image-generation:write` | never | Runner |
+| `lobe-video-generation` | `listVideoModels`、`getVideoModelParameters`、`generateVideo`、`getVideoGenerationStatus`（4） | `video-generation:read` / `video-generation:write` | never | Runner |
+| `lobe-web-browsing` | `search`（`maxCallsPerOperation: 10`）、`crawlSinglePage`、`crawlMultiPages`（3） | `web-browsing:read` | never | Runner（search）/ HTTP + SSRF（crawl） |
+| `lobe-webhook` | `listWebhooks`、`createWebhook`、`updateWebhook`、`setWebhookRoute`、`removeWebhookRoute`、`sendTestWebhook`、`listWebhookCalls`、`deleteWebhook`（8） | `webhook:read` / `webhook:write` | 变更动作 `required/webhookManagement`，读取 never | Runner |
+
+### 参数校验与差异
+
+- 执行器只做参数语义校验、路由与结果映射：必填字符串非空、合法 http(s) URL
+  （拒绝 userinfo）、ISO-8601 `since`/`until`、timeout/waitTimeout/limit/poll 等数值
+  归一到基线范围（get 类 schema bounds 越界仍由 Registry schema 返回
+  `invalid_arguments`）、browser 必须有 `Scope.TopicID`、video `endImageUrl` 依赖
+  `imageUrl`、webhook update 至少一个变更字段、Claude Code 参数别名/互斥与
+  `ScheduleWakeup.delaySeconds` clamp 到 [60,3600]。
+- 动态审批策略（`local-system` pathScopeAudit、`cloud-sandbox deleteFiles`、
+  `agent-email createMailbox/sendMessage`）在静态 `InterventionPolicy` 中映射为
+  `required`/`always` + 原审批 type；动态 resolver 的 safe/out-of-scope 判定留给后续
+  gateway/组合根，本包不假装已执行动态判定。
+- `claude-code` 基线包无 `manifest.ts`（仅有 `types.ts` 的 `ClaudeCodeApiName`/参数
+  类型），本包据其动作与参数类型补出 24 动作契约 manifest；具体 CC 进程/协议执行
+  留给 RunnerPort。
+- 图像/视频生成只交付模型目录、参数查询、生成与状态查询契约；等待/长耗时由
+  RunnerPort 返回 parked/waiting/timed_out，工具不等待真实 provider。
+- 错误仍由 Registry 统一分类与脱敏：端口未知错误 -> `internal` + 固定消息；SSRF
+  拒绝 -> `permission_denied` 固定消息且不泄漏解析/策略细节；HTTP 非 2xx 仅返回
+  状态码固定错误、不回显 body。
+
+### 未实现项
+
+- 不实现真实 `lobe-gateway`、设备隧道、远程 Stdio 进程、Playwright/容器 Runner、
+  cloud sandbox 执行器、S3/OAuth、真实 SMTP/IMAP、图片/视频 provider 生成、Webhook
+  HTTP receiver/wake 调度或 MCP server 订阅握手；全部由后续装配注入端口实现。
+- 不实现动态审批 resolver、重试/轮询 worker、持久化 parked ticket 状态机；本包只
+  定义并测试可注入的端口/AsyncTool 契约。
+- 不提供真实 HTTP 外部网络访问；测试使用 fake runner/relay/SSRF 与本地
+  `httptest.Server`，不访问外网。
+- 不新增 proto/ConnectRPC、数据库迁移、Node/packages 改动或 `cmd/lobe-core` 装配。
+
+### 测试覆盖
+
+- `tier2_manifest_test.go`：11 工具注册排序、anchor/canonical identifier、全部动作
+  清单、schema 可序列化、权限非空、intervention、maxCalls、必需端口缺失、UI/Tier2
+  nil 保留必需 Tier 1 工具、`NewBuiltinTools` 41 工具。
+- `tier2_runtime_test.go`：11 工具经 Runner/Relay 路由与 scope 透传、权限/actor/
+  审批门、parked/waiting/timed_out 状态不自动成功、Resume/Cancel、无效 parked、
+  端口 deadline 分类、错误脱敏与 sentinel 分类、逐工具非法参数、SSRF 拒绝且不调用
+  Runner/HTTP、HTTP/SSRF 本地测试服务器与 search 路由、平台 SSRF 适配器。

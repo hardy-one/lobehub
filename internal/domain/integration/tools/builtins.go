@@ -6,15 +6,15 @@ import (
 )
 
 // BuiltinDependencies bundles the domain ports required by the Tier 1 builtin
-// tool batches. The composition root supplies adapters over the knowledge,
-// conversation, workspace, agent, project, skill and integration services.
+// tool batches, plus optional UI and Tier2 ports for their respective tools.
+// The composition root supplies adapters over the knowledge, conversation,
+// workspace, agent, project, skill and integration services.
 type BuiltinDependencies struct {
-	KnowledgeBase KnowledgeBasePort
-	Memory        MemoryPort
-	Message       MessagePort
-	Task          TaskPort
-	Goal          GoalPort
-
+	KnowledgeBase     KnowledgeBasePort
+	Memory            MemoryPort
+	Message           MessagePort
+	Task              TaskPort
+	Goal              GoalPort
 	Work              WorkPort
 	AgentBuilder      AgentBuilderPort
 	AgentDocuments    AgentDocumentsPort
@@ -33,14 +33,18 @@ type BuiltinDependencies struct {
 	ContentInteraction ContentInteractionDependencies
 
 	// UI enables the fourth Tier 1 batch (UI/artifact protocol tools). It is
-	// optional so the first-batch contract stays intact; when non-nil every
-	// port inside it is required.
+	// optional; when non-nil every port inside it is required.
 	UI *BuiltinUIDependencies
+
+	// Tier2 optionally enables the 11 Tier 2/3 and network tools. Leaving it nil
+	// preserves the required Tier 1 registry without Tier 2/3 tools.
+	Tier2 *Tier2Dependencies
 }
 
 // NewBuiltinTools builds all registered Tier 1 tools, plus the six UI/artifact
-// protocol tools when deps.UI is set. It fails loudly when a
-// required port is missing instead of registering an unusable shell.
+// protocol tools when deps.UI is set and the 11 Tier 2/3 and network tools when
+// deps.Tier2 is set. It fails loudly when a required port is missing instead of
+// registering an unusable shell.
 func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if deps.KnowledgeBase == nil {
 		return nil, fmt.Errorf("builtin tools: KnowledgeBasePort is required")
@@ -193,11 +197,18 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 		}
 		tools = append(tools, uiTools...)
 	}
+	if deps.Tier2 != nil {
+		tier2Tools, err := NewTier2BuiltinTools(*deps.Tier2)
+		if err != nil {
+			return nil, err
+		}
+		tools = append(tools, tier2Tools...)
+	}
 	return tools, nil
 }
 
 // NewBuiltinRegistry creates a registry containing every registered Tier 1
-// tool wired to deps, plus the UI/artifact tools when deps.UI is set.
+// tool wired to deps, plus UI/artifact and Tier 2/3 tools when configured.
 func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	tools, err := NewBuiltinTools(deps)
 	if err != nil {
@@ -207,8 +218,8 @@ func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 }
 
 // BuiltinIdentifiers lists the canonical identifiers of the first three
-// required Tier 1 batches in sorted order. UI/artifact tools are listed by
-// UIBuiltinIdentifiers.
+// required Tier 1 batches in sorted order. UI/artifact and Tier 2/3 tools are
+// listed by UIBuiltinIdentifiers and Tier2Identifiers.
 func BuiltinIdentifiers() []string {
 	identifiers := []string{
 		CalculatorIdentifier,

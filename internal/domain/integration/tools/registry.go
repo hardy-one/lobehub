@@ -256,7 +256,9 @@ func (r *Registry) Execute(ctx context.Context, call Call) (Execution, error) {
 	}
 	execution.Content = output.Content
 	execution.Output = output.Output
-	execution.Success = true
+	execution.Status = output.Status
+	execution.Parked = output.Parked
+	execution.Success = output.Status == "" || output.Status == RunStatusCompleted
 	return execution, nil
 }
 

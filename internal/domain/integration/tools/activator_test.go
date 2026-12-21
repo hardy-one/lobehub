@@ -86,7 +86,7 @@ func activatorScope() Scope {
 	}
 }
 
-func webBrowsingManifest() ActivatorToolManifest {
+func activatorWebBrowsingManifest() ActivatorToolManifest {
 	return ActivatorToolManifest{
 		Identifier: "lobe-web-browsing",
 		Name:       "Web Browsing",
@@ -99,7 +99,7 @@ func webBrowsingManifest() ActivatorToolManifest {
 }
 
 func TestActivatorToolResolutionAndApproval(t *testing.T) {
-	port := &fakeActivatorPort{manifests: []ActivatorToolManifest{webBrowsingManifest()}}
+	port := &fakeActivatorPort{manifests: []ActivatorToolManifest{activatorWebBrowsingManifest()}}
 	tool, err := NewActivatorTool(port)
 	if err != nil {
 		t.Fatalf("NewActivatorTool: %v", err)
@@ -190,7 +190,7 @@ func TestActivatorToolResolutionAndApproval(t *testing.T) {
 
 func TestActivatorToolNotFoundSkillFallbackAndErrors(t *testing.T) {
 	port := &fakeActivatorPort{
-		manifests: []ActivatorToolManifest{webBrowsingManifest()},
+		manifests: []ActivatorToolManifest{activatorWebBrowsingManifest()},
 		explain:   map[string]string{"lobe-remote-device": "Device switching is off for this run."},
 	}
 	tool, _ := NewActivatorTool(port)
@@ -279,7 +279,7 @@ func TestActivatorAmbiguousBareAPINameNotResolved(t *testing.T) {
 		Name:            "Other Tool",
 		APIDescriptions: []ActivatorAPIDescription{{Name: "search", Description: "Search something else."}},
 	}
-	port := &fakeActivatorPort{manifests: []ActivatorToolManifest{webBrowsingManifest(), other}}
+	port := &fakeActivatorPort{manifests: []ActivatorToolManifest{activatorWebBrowsingManifest(), other}}
 	tool, _ := NewActivatorTool(port)
 	registry := newToolRegistry(t, tool)
 	result := executeOK(t, registry, Call{

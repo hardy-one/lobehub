@@ -57,6 +57,30 @@ const (
 	// AgentInboxServiceCountUnreadInboxMessagesProcedure is the fully-qualified name of the
 	// AgentInboxService's CountUnreadInboxMessages RPC.
 	AgentInboxServiceCountUnreadInboxMessagesProcedure = "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages"
+	// AgentInboxServiceGetInboxEntryProcedure is the fully-qualified name of the AgentInboxService's
+	// GetInboxEntry RPC.
+	AgentInboxServiceGetInboxEntryProcedure = "/lobehub.v1.integration.AgentInboxService/GetInboxEntry"
+	// AgentInboxServiceListInboxEntriesProcedure is the fully-qualified name of the AgentInboxService's
+	// ListInboxEntries RPC.
+	AgentInboxServiceListInboxEntriesProcedure = "/lobehub.v1.integration.AgentInboxService/ListInboxEntries"
+	// AgentInboxServiceClaimInboxWakeProcedure is the fully-qualified name of the AgentInboxService's
+	// ClaimInboxWake RPC.
+	AgentInboxServiceClaimInboxWakeProcedure = "/lobehub.v1.integration.AgentInboxService/ClaimInboxWake"
+	// AgentInboxServiceReleaseInboxWakeProcedure is the fully-qualified name of the AgentInboxService's
+	// ReleaseInboxWake RPC.
+	AgentInboxServiceReleaseInboxWakeProcedure = "/lobehub.v1.integration.AgentInboxService/ReleaseInboxWake"
+	// AgentInboxServiceMarkInboxWokenProcedure is the fully-qualified name of the AgentInboxService's
+	// MarkInboxWoken RPC.
+	AgentInboxServiceMarkInboxWokenProcedure = "/lobehub.v1.integration.AgentInboxService/MarkInboxWoken"
+	// AgentInboxServiceClaimInboxDigestProcedure is the fully-qualified name of the AgentInboxService's
+	// ClaimInboxDigest RPC.
+	AgentInboxServiceClaimInboxDigestProcedure = "/lobehub.v1.integration.AgentInboxService/ClaimInboxDigest"
+	// AgentInboxServiceCheckInboxWakeQuotaProcedure is the fully-qualified name of the
+	// AgentInboxService's CheckInboxWakeQuota RPC.
+	AgentInboxServiceCheckInboxWakeQuotaProcedure = "/lobehub.v1.integration.AgentInboxService/CheckInboxWakeQuota"
+	// AgentInboxServiceMarkInboxWaitConsumedProcedure is the fully-qualified name of the
+	// AgentInboxService's MarkInboxWaitConsumed RPC.
+	AgentInboxServiceMarkInboxWaitConsumedProcedure = "/lobehub.v1.integration.AgentInboxService/MarkInboxWaitConsumed"
 )
 
 // AgentInboxServiceClient is a client for the lobehub.v1.integration.AgentInboxService service.
@@ -77,6 +101,22 @@ type AgentInboxServiceClient interface {
 	MarkAgentInboxRead(context.Context, *connect.Request[integration.MarkAgentInboxReadRequest]) (*connect.Response[integration.MarkAgentInboxReadResponse], error)
 	// Counts unread messages for an agent (optionally one account).
 	CountUnreadInboxMessages(context.Context, *connect.Request[integration.CountUnreadInboxMessagesRequest]) (*connect.Response[integration.CountUnreadInboxMessagesResponse], error)
+	// Returns one visible inbox item joined with its mail content.
+	GetInboxEntry(context.Context, *connect.Request[integration.GetInboxEntryRequest]) (*connect.Response[integration.GetInboxEntryResponse], error)
+	// Lists visible inbox items joined with their mail content.
+	ListInboxEntries(context.Context, *connect.Request[integration.ListInboxEntriesRequest]) (*connect.Response[integration.ListInboxEntriesResponse], error)
+	// Atomically claims one unread inbox item for a wake run.
+	ClaimInboxWake(context.Context, *connect.Request[integration.ClaimInboxWakeRequest]) (*connect.Response[integration.ClaimInboxWakeResponse], error)
+	// Releases a wake claim lease so a provider retry can wake it.
+	ReleaseInboxWake(context.Context, *connect.Request[integration.ReleaseInboxWakeRequest]) (*connect.Response[integration.ReleaseInboxWakeResponse], error)
+	// Marks a woken item read and optionally stores the run's topic.
+	MarkInboxWoken(context.Context, *connect.Request[integration.MarkInboxWokenRequest]) (*connect.Response[integration.MarkInboxWokenResponse], error)
+	// Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+	ClaimInboxDigest(context.Context, *connect.Request[integration.ClaimInboxDigestRequest]) (*connect.Response[integration.ClaimInboxDigestResponse], error)
+	// Evaluates the hourly wake quota (30/account, 5/account+sender).
+	CheckInboxWakeQuota(context.Context, *connect.Request[integration.CheckInboxWakeQuotaRequest]) (*connect.Response[integration.CheckInboxWakeQuotaResponse], error)
+	// Records that a wait in operation_id returned one inbox item.
+	MarkInboxWaitConsumed(context.Context, *connect.Request[integration.MarkInboxWaitConsumedRequest]) (*connect.Response[integration.MarkInboxWaitConsumedResponse], error)
 }
 
 // NewAgentInboxServiceClient constructs a client for the lobehub.v1.integration.AgentInboxService
@@ -138,6 +178,54 @@ func NewAgentInboxServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(agentInboxServiceMethods.ByName("CountUnreadInboxMessages")),
 			connect.WithClientOptions(opts...),
 		),
+		getInboxEntry: connect.NewClient[integration.GetInboxEntryRequest, integration.GetInboxEntryResponse](
+			httpClient,
+			baseURL+AgentInboxServiceGetInboxEntryProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("GetInboxEntry")),
+			connect.WithClientOptions(opts...),
+		),
+		listInboxEntries: connect.NewClient[integration.ListInboxEntriesRequest, integration.ListInboxEntriesResponse](
+			httpClient,
+			baseURL+AgentInboxServiceListInboxEntriesProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("ListInboxEntries")),
+			connect.WithClientOptions(opts...),
+		),
+		claimInboxWake: connect.NewClient[integration.ClaimInboxWakeRequest, integration.ClaimInboxWakeResponse](
+			httpClient,
+			baseURL+AgentInboxServiceClaimInboxWakeProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("ClaimInboxWake")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseInboxWake: connect.NewClient[integration.ReleaseInboxWakeRequest, integration.ReleaseInboxWakeResponse](
+			httpClient,
+			baseURL+AgentInboxServiceReleaseInboxWakeProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("ReleaseInboxWake")),
+			connect.WithClientOptions(opts...),
+		),
+		markInboxWoken: connect.NewClient[integration.MarkInboxWokenRequest, integration.MarkInboxWokenResponse](
+			httpClient,
+			baseURL+AgentInboxServiceMarkInboxWokenProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("MarkInboxWoken")),
+			connect.WithClientOptions(opts...),
+		),
+		claimInboxDigest: connect.NewClient[integration.ClaimInboxDigestRequest, integration.ClaimInboxDigestResponse](
+			httpClient,
+			baseURL+AgentInboxServiceClaimInboxDigestProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("ClaimInboxDigest")),
+			connect.WithClientOptions(opts...),
+		),
+		checkInboxWakeQuota: connect.NewClient[integration.CheckInboxWakeQuotaRequest, integration.CheckInboxWakeQuotaResponse](
+			httpClient,
+			baseURL+AgentInboxServiceCheckInboxWakeQuotaProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("CheckInboxWakeQuota")),
+			connect.WithClientOptions(opts...),
+		),
+		markInboxWaitConsumed: connect.NewClient[integration.MarkInboxWaitConsumedRequest, integration.MarkInboxWaitConsumedResponse](
+			httpClient,
+			baseURL+AgentInboxServiceMarkInboxWaitConsumedProcedure,
+			connect.WithSchema(agentInboxServiceMethods.ByName("MarkInboxWaitConsumed")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -151,6 +239,14 @@ type agentInboxServiceClient struct {
 	markInboxMessagesRead    *connect.Client[integration.MarkInboxMessagesReadRequest, integration.MarkInboxMessagesReadResponse]
 	markAgentInboxRead       *connect.Client[integration.MarkAgentInboxReadRequest, integration.MarkAgentInboxReadResponse]
 	countUnreadInboxMessages *connect.Client[integration.CountUnreadInboxMessagesRequest, integration.CountUnreadInboxMessagesResponse]
+	getInboxEntry            *connect.Client[integration.GetInboxEntryRequest, integration.GetInboxEntryResponse]
+	listInboxEntries         *connect.Client[integration.ListInboxEntriesRequest, integration.ListInboxEntriesResponse]
+	claimInboxWake           *connect.Client[integration.ClaimInboxWakeRequest, integration.ClaimInboxWakeResponse]
+	releaseInboxWake         *connect.Client[integration.ReleaseInboxWakeRequest, integration.ReleaseInboxWakeResponse]
+	markInboxWoken           *connect.Client[integration.MarkInboxWokenRequest, integration.MarkInboxWokenResponse]
+	claimInboxDigest         *connect.Client[integration.ClaimInboxDigestRequest, integration.ClaimInboxDigestResponse]
+	checkInboxWakeQuota      *connect.Client[integration.CheckInboxWakeQuotaRequest, integration.CheckInboxWakeQuotaResponse]
+	markInboxWaitConsumed    *connect.Client[integration.MarkInboxWaitConsumedRequest, integration.MarkInboxWaitConsumedResponse]
 }
 
 // DeliverInboxMessage calls lobehub.v1.integration.AgentInboxService.DeliverInboxMessage.
@@ -193,6 +289,46 @@ func (c *agentInboxServiceClient) CountUnreadInboxMessages(ctx context.Context, 
 	return c.countUnreadInboxMessages.CallUnary(ctx, req)
 }
 
+// GetInboxEntry calls lobehub.v1.integration.AgentInboxService.GetInboxEntry.
+func (c *agentInboxServiceClient) GetInboxEntry(ctx context.Context, req *connect.Request[integration.GetInboxEntryRequest]) (*connect.Response[integration.GetInboxEntryResponse], error) {
+	return c.getInboxEntry.CallUnary(ctx, req)
+}
+
+// ListInboxEntries calls lobehub.v1.integration.AgentInboxService.ListInboxEntries.
+func (c *agentInboxServiceClient) ListInboxEntries(ctx context.Context, req *connect.Request[integration.ListInboxEntriesRequest]) (*connect.Response[integration.ListInboxEntriesResponse], error) {
+	return c.listInboxEntries.CallUnary(ctx, req)
+}
+
+// ClaimInboxWake calls lobehub.v1.integration.AgentInboxService.ClaimInboxWake.
+func (c *agentInboxServiceClient) ClaimInboxWake(ctx context.Context, req *connect.Request[integration.ClaimInboxWakeRequest]) (*connect.Response[integration.ClaimInboxWakeResponse], error) {
+	return c.claimInboxWake.CallUnary(ctx, req)
+}
+
+// ReleaseInboxWake calls lobehub.v1.integration.AgentInboxService.ReleaseInboxWake.
+func (c *agentInboxServiceClient) ReleaseInboxWake(ctx context.Context, req *connect.Request[integration.ReleaseInboxWakeRequest]) (*connect.Response[integration.ReleaseInboxWakeResponse], error) {
+	return c.releaseInboxWake.CallUnary(ctx, req)
+}
+
+// MarkInboxWoken calls lobehub.v1.integration.AgentInboxService.MarkInboxWoken.
+func (c *agentInboxServiceClient) MarkInboxWoken(ctx context.Context, req *connect.Request[integration.MarkInboxWokenRequest]) (*connect.Response[integration.MarkInboxWokenResponse], error) {
+	return c.markInboxWoken.CallUnary(ctx, req)
+}
+
+// ClaimInboxDigest calls lobehub.v1.integration.AgentInboxService.ClaimInboxDigest.
+func (c *agentInboxServiceClient) ClaimInboxDigest(ctx context.Context, req *connect.Request[integration.ClaimInboxDigestRequest]) (*connect.Response[integration.ClaimInboxDigestResponse], error) {
+	return c.claimInboxDigest.CallUnary(ctx, req)
+}
+
+// CheckInboxWakeQuota calls lobehub.v1.integration.AgentInboxService.CheckInboxWakeQuota.
+func (c *agentInboxServiceClient) CheckInboxWakeQuota(ctx context.Context, req *connect.Request[integration.CheckInboxWakeQuotaRequest]) (*connect.Response[integration.CheckInboxWakeQuotaResponse], error) {
+	return c.checkInboxWakeQuota.CallUnary(ctx, req)
+}
+
+// MarkInboxWaitConsumed calls lobehub.v1.integration.AgentInboxService.MarkInboxWaitConsumed.
+func (c *agentInboxServiceClient) MarkInboxWaitConsumed(ctx context.Context, req *connect.Request[integration.MarkInboxWaitConsumedRequest]) (*connect.Response[integration.MarkInboxWaitConsumedResponse], error) {
+	return c.markInboxWaitConsumed.CallUnary(ctx, req)
+}
+
 // AgentInboxServiceHandler is an implementation of the lobehub.v1.integration.AgentInboxService
 // service.
 type AgentInboxServiceHandler interface {
@@ -212,6 +348,22 @@ type AgentInboxServiceHandler interface {
 	MarkAgentInboxRead(context.Context, *connect.Request[integration.MarkAgentInboxReadRequest]) (*connect.Response[integration.MarkAgentInboxReadResponse], error)
 	// Counts unread messages for an agent (optionally one account).
 	CountUnreadInboxMessages(context.Context, *connect.Request[integration.CountUnreadInboxMessagesRequest]) (*connect.Response[integration.CountUnreadInboxMessagesResponse], error)
+	// Returns one visible inbox item joined with its mail content.
+	GetInboxEntry(context.Context, *connect.Request[integration.GetInboxEntryRequest]) (*connect.Response[integration.GetInboxEntryResponse], error)
+	// Lists visible inbox items joined with their mail content.
+	ListInboxEntries(context.Context, *connect.Request[integration.ListInboxEntriesRequest]) (*connect.Response[integration.ListInboxEntriesResponse], error)
+	// Atomically claims one unread inbox item for a wake run.
+	ClaimInboxWake(context.Context, *connect.Request[integration.ClaimInboxWakeRequest]) (*connect.Response[integration.ClaimInboxWakeResponse], error)
+	// Releases a wake claim lease so a provider retry can wake it.
+	ReleaseInboxWake(context.Context, *connect.Request[integration.ReleaseInboxWakeRequest]) (*connect.Response[integration.ReleaseInboxWakeResponse], error)
+	// Marks a woken item read and optionally stores the run's topic.
+	MarkInboxWoken(context.Context, *connect.Request[integration.MarkInboxWokenRequest]) (*connect.Response[integration.MarkInboxWokenResponse], error)
+	// Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+	ClaimInboxDigest(context.Context, *connect.Request[integration.ClaimInboxDigestRequest]) (*connect.Response[integration.ClaimInboxDigestResponse], error)
+	// Evaluates the hourly wake quota (30/account, 5/account+sender).
+	CheckInboxWakeQuota(context.Context, *connect.Request[integration.CheckInboxWakeQuotaRequest]) (*connect.Response[integration.CheckInboxWakeQuotaResponse], error)
+	// Records that a wait in operation_id returned one inbox item.
+	MarkInboxWaitConsumed(context.Context, *connect.Request[integration.MarkInboxWaitConsumedRequest]) (*connect.Response[integration.MarkInboxWaitConsumedResponse], error)
 }
 
 // NewAgentInboxServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -269,6 +421,54 @@ func NewAgentInboxServiceHandler(svc AgentInboxServiceHandler, opts ...connect.H
 		connect.WithSchema(agentInboxServiceMethods.ByName("CountUnreadInboxMessages")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentInboxServiceGetInboxEntryHandler := connect.NewUnaryHandler(
+		AgentInboxServiceGetInboxEntryProcedure,
+		svc.GetInboxEntry,
+		connect.WithSchema(agentInboxServiceMethods.ByName("GetInboxEntry")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceListInboxEntriesHandler := connect.NewUnaryHandler(
+		AgentInboxServiceListInboxEntriesProcedure,
+		svc.ListInboxEntries,
+		connect.WithSchema(agentInboxServiceMethods.ByName("ListInboxEntries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceClaimInboxWakeHandler := connect.NewUnaryHandler(
+		AgentInboxServiceClaimInboxWakeProcedure,
+		svc.ClaimInboxWake,
+		connect.WithSchema(agentInboxServiceMethods.ByName("ClaimInboxWake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceReleaseInboxWakeHandler := connect.NewUnaryHandler(
+		AgentInboxServiceReleaseInboxWakeProcedure,
+		svc.ReleaseInboxWake,
+		connect.WithSchema(agentInboxServiceMethods.ByName("ReleaseInboxWake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceMarkInboxWokenHandler := connect.NewUnaryHandler(
+		AgentInboxServiceMarkInboxWokenProcedure,
+		svc.MarkInboxWoken,
+		connect.WithSchema(agentInboxServiceMethods.ByName("MarkInboxWoken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceClaimInboxDigestHandler := connect.NewUnaryHandler(
+		AgentInboxServiceClaimInboxDigestProcedure,
+		svc.ClaimInboxDigest,
+		connect.WithSchema(agentInboxServiceMethods.ByName("ClaimInboxDigest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceCheckInboxWakeQuotaHandler := connect.NewUnaryHandler(
+		AgentInboxServiceCheckInboxWakeQuotaProcedure,
+		svc.CheckInboxWakeQuota,
+		connect.WithSchema(agentInboxServiceMethods.ByName("CheckInboxWakeQuota")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentInboxServiceMarkInboxWaitConsumedHandler := connect.NewUnaryHandler(
+		AgentInboxServiceMarkInboxWaitConsumedProcedure,
+		svc.MarkInboxWaitConsumed,
+		connect.WithSchema(agentInboxServiceMethods.ByName("MarkInboxWaitConsumed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.AgentInboxService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentInboxServiceDeliverInboxMessageProcedure:
@@ -287,6 +487,22 @@ func NewAgentInboxServiceHandler(svc AgentInboxServiceHandler, opts ...connect.H
 			agentInboxServiceMarkAgentInboxReadHandler.ServeHTTP(w, r)
 		case AgentInboxServiceCountUnreadInboxMessagesProcedure:
 			agentInboxServiceCountUnreadInboxMessagesHandler.ServeHTTP(w, r)
+		case AgentInboxServiceGetInboxEntryProcedure:
+			agentInboxServiceGetInboxEntryHandler.ServeHTTP(w, r)
+		case AgentInboxServiceListInboxEntriesProcedure:
+			agentInboxServiceListInboxEntriesHandler.ServeHTTP(w, r)
+		case AgentInboxServiceClaimInboxWakeProcedure:
+			agentInboxServiceClaimInboxWakeHandler.ServeHTTP(w, r)
+		case AgentInboxServiceReleaseInboxWakeProcedure:
+			agentInboxServiceReleaseInboxWakeHandler.ServeHTTP(w, r)
+		case AgentInboxServiceMarkInboxWokenProcedure:
+			agentInboxServiceMarkInboxWokenHandler.ServeHTTP(w, r)
+		case AgentInboxServiceClaimInboxDigestProcedure:
+			agentInboxServiceClaimInboxDigestHandler.ServeHTTP(w, r)
+		case AgentInboxServiceCheckInboxWakeQuotaProcedure:
+			agentInboxServiceCheckInboxWakeQuotaHandler.ServeHTTP(w, r)
+		case AgentInboxServiceMarkInboxWaitConsumedProcedure:
+			agentInboxServiceMarkInboxWaitConsumedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -326,4 +542,36 @@ func (UnimplementedAgentInboxServiceHandler) MarkAgentInboxRead(context.Context,
 
 func (UnimplementedAgentInboxServiceHandler) CountUnreadInboxMessages(context.Context, *connect.Request[integration.CountUnreadInboxMessagesRequest]) (*connect.Response[integration.CountUnreadInboxMessagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.CountUnreadInboxMessages is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) GetInboxEntry(context.Context, *connect.Request[integration.GetInboxEntryRequest]) (*connect.Response[integration.GetInboxEntryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.GetInboxEntry is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) ListInboxEntries(context.Context, *connect.Request[integration.ListInboxEntriesRequest]) (*connect.Response[integration.ListInboxEntriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.ListInboxEntries is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) ClaimInboxWake(context.Context, *connect.Request[integration.ClaimInboxWakeRequest]) (*connect.Response[integration.ClaimInboxWakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.ClaimInboxWake is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) ReleaseInboxWake(context.Context, *connect.Request[integration.ReleaseInboxWakeRequest]) (*connect.Response[integration.ReleaseInboxWakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.ReleaseInboxWake is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) MarkInboxWoken(context.Context, *connect.Request[integration.MarkInboxWokenRequest]) (*connect.Response[integration.MarkInboxWokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.MarkInboxWoken is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) ClaimInboxDigest(context.Context, *connect.Request[integration.ClaimInboxDigestRequest]) (*connect.Response[integration.ClaimInboxDigestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.ClaimInboxDigest is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) CheckInboxWakeQuota(context.Context, *connect.Request[integration.CheckInboxWakeQuotaRequest]) (*connect.Response[integration.CheckInboxWakeQuotaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.CheckInboxWakeQuota is not implemented"))
+}
+
+func (UnimplementedAgentInboxServiceHandler) MarkInboxWaitConsumed(context.Context, *connect.Request[integration.MarkInboxWaitConsumedRequest]) (*connect.Response[integration.MarkInboxWaitConsumedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.AgentInboxService.MarkInboxWaitConsumed is not implemented"))
 }

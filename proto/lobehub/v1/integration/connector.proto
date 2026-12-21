@@ -44,6 +44,27 @@ service ConnectorService {
 
   // Hard-deletes one visible base connector (baseline connector.delete).
   rpc DeleteConnector(DeleteConnectorRequest) returns (DeleteConnectorResponse);
+
+  // Binds an existing connector to an agent (baseline bindAgent).
+  rpc BindConnectorAgent(BindConnectorAgentRequest) returns (BindConnectorAgentResponse);
+
+  // Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+  rpc UnbindConnectorAgent(UnbindConnectorAgentRequest) returns (UnbindConnectorAgentResponse);
+
+  // Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+  rpc CopyConnectorToAgent(CopyConnectorToAgentRequest) returns (CopyConnectorToAgentResponse);
+
+  // Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+  rpc MountConnectorToAgent(MountConnectorToAgentRequest) returns (MountConnectorToAgentResponse);
+
+  // Clears a connector's agent mount lock (baseline unmountFromAgent).
+  rpc UnmountConnectorFromAgent(UnmountConnectorFromAgentRequest) returns (UnmountConnectorFromAgentResponse);
+
+  // Returns the caller's standing under the workspace connector member-manage policy.
+  rpc GetConnectorManagePolicy(GetConnectorManagePolicyRequest) returns (GetConnectorManagePolicyResponse);
+
+  // Updates the workspace connector member-manage policy (owners/admins only).
+  rpc UpdateConnectorManagePolicy(UpdateConnectorManagePolicyRequest) returns (UpdateConnectorManagePolicyResponse);
 }
 
 // ConnectorSourceType mirrors ConnectorSourceType in the baseline schema.
@@ -204,4 +225,70 @@ message DeleteConnectorRequest {
 
 message DeleteConnectorResponse {
   bool deleted = 1;
+}
+
+
+message BindConnectorAgentRequest {
+  string connector_id = 1;
+  string agent_id = 2;
+}
+
+message BindConnectorAgentResponse {
+  Connector connector = 1;
+}
+
+message UnbindConnectorAgentRequest {
+  string connector_id = 1;
+}
+
+message UnbindConnectorAgentResponse {
+  Connector connector = 1;
+}
+
+message CopyConnectorToAgentRequest {
+  string connector_id = 1;
+  string agent_id = 2;
+}
+
+message CopyConnectorToAgentResponse {
+  Connector connector = 1;
+}
+
+message MountConnectorToAgentRequest {
+  string connector_id = 1;
+  string agent_id = 2;
+}
+
+message MountConnectorToAgentResponse {
+  Connector connector = 1;
+}
+
+message UnmountConnectorFromAgentRequest {
+  string connector_id = 1;
+}
+
+message UnmountConnectorFromAgentResponse {
+  Connector connector = 1;
+}
+
+message ConnectorManagePolicy {
+  // all_members or admins_only.
+  string member_manage = 1;
+  bool can_edit_policy = 2;
+  bool can_manage = 3;
+}
+
+message GetConnectorManagePolicyRequest {}
+
+message GetConnectorManagePolicyResponse {
+  ConnectorManagePolicy policy = 1;
+}
+
+message UpdateConnectorManagePolicyRequest {
+  // all_members or admins_only.
+  string member_manage = 1;
+}
+
+message UpdateConnectorManagePolicyResponse {
+  ConnectorManagePolicy policy = 1;
 }

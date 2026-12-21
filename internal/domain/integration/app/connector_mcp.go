@@ -233,7 +233,11 @@ func (s *ConnectorToolService) SyncRemoteConnectorTools(
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	if err := assertConnectorMaintainable(access, normalized, connector); err != nil {
+	policy, err := connectorMemberPolicy(ctx, s.db, normalized, access)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	if err := assertConnectorMaintainable(access, normalized, connector, policy); err != nil {
 		return 0, nil, nil, err
 	}
 	if !connector.IsEnabled {
@@ -861,6 +865,14 @@ func mapMCPError(err error) error {
 		return failedPrecondition("MCP server authorization failed; reconnect this connector")
 	case mcp.ErrorKindUnsupported:
 		return failedPrecondition("MCP server operation is not supported")
+	case mcp.ErrorKindUserDeclined:
+		return failedPrecondition("MCP user declined the request")
+	case mcp.ErrorKindConflict:
+		return conflict("MCP elicitation state conflict")
+	case mcp.ErrorKindNotFound:
+		return notFound("MCP elicitation not found")
+	case mcp.ErrorKindFailedPrecondition:
+		return failedPrecondition("MCP request failed precondition")
 	default:
 		return unavailable("MCP server request failed")
 	}

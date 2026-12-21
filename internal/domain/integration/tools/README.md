@@ -220,7 +220,7 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 | `agent-signal-feedback-intent` | 同 reflection 的 7 个动作（7/7） | read / write；均 `never` |
 | `agent-signal-skill-management` | `listManagedSkills`、`getManagedSkill`、`createSkillIfAbsent`、`replaceSkillContentCAS`（4/4） | read / write；均 `never` |
 | `lobe-group-agent-builder` | `getAgentInfo`、`searchAgent`、`createAgent`、`createGroup`、`batchCreateAgents`、`inviteAgent`、`removeAgent`、`getAvailableModels`、`searchMarketTools`、`installPlugin`、`updateConfig`、`updateAgentPrompt`、`updateGroup`、`updateGroupPrompt`（14/14） | read / write；`createAgent` / `createGroup` / `batchCreateAgents` 为 `required`，`installPlugin` 为 `always` |
-| `lobe-group-management` | `speak`、`broadcast`、`executeAgentTask`、`executeAgentTasks`、`vote`（5/5） | orchestrate / execute；`executeAgentTask(s)` 为 `required`；`vote` 明确返回 “not yet implemented” |
+| `lobe-group-management` | `speak`、`broadcast`、`executeAgentTask`、`executeAgentTasks`、`vote`（5/5） | orchestrate / execute；`executeAgentTask(s)` 为 `required`；`vote` 持久化 pending signal（voteId） |
 | `lobe-agent` | `analyzeMedia`、`createPlan`、`updatePlan`、`createTodos`、`updateTodos`、`clearTodos`、`askUserQuestion`、`callSubAgent`、`cancelSubAgent`、`vent`（10/10） | read / write；`createPlan` / `createTodos` / `clearTodos` 为 `required`，`askUserQuestion` 为 `always` |
 | `builtin-skills`（alias `lobe-skills`） | `activateSkill`、`readReference`、`runCommand`、`getCommandOutput`、`execScript`、`exportFile`、`listSkills`、`getSkill`、`createSkill`、`updateSkill`（10/10） | read / execute / write；`runCommand` / `execScript` 为 `required` |
 | `lobe-skill-store` | `searchSkill`、`importFromMarket`、`importSkill`（3/3） | read / write；两个 import 动作均为 `required` |
@@ -272,7 +272,7 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
   - 对齐基线**未注释**的 5 个 manifest 动作；`delegate`、`interrupt`、`summarize`、
     `createWorkflow` 在基线 manifest 中已注释，本包同样不注册。
   - `speak`/`broadcast`/`executeAgentTask(s)` 经 `GroupManagementPort` 转发成员调度；
-    `executeAgentTask(s)` 需审批；`vote` 在基线中即未实现，本包显式返回
+    `executeAgentTask(s)` 需审批；`vote` 校验 options/voters 并持久化 pending signal
     `failed_precondition` 并提示改用 `broadcast`。桌面端专属 `runInClient` 不在 Go
     server manifest 中（与基线 server manifest 一致）。
 - **lobe-agent**
@@ -536,7 +536,7 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
   领域适配器。本包自身仍用 fake ports 做 Registry 行为测试，真实适配器由
   `internal/domain/integration/tools/wiring` 的真实 PG 测试覆盖。
 - 未新增 ConnectRPC proto 或 handlers；未触碰 gateway/外部 runner/真实网络。
-- `group-management.vote` 按基线保持显式未实现；其余基线注释掉的动作不注册。
+- `group-management.vote` 持久化 pending vote signal（tally/dispatch 留待 AgentRuntime）；其余基线注释掉的动作不注册。
 - 未对 gateway/外部 Runner/真实网络做任何调用。
 
 ## 第三批真实适配器与组合根（LOBE-809）
@@ -888,8 +888,8 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
   `copyDocument`、`createFolder`、`moveDocuments`（含父子循环保护与 unchanged/failed 状态）、
   `updateLoadRule` 为真实 PG；`modifyNodes` 依赖 Lexical/LiteXML 无头编辑器 worker，经
   `LiteXMLNodeEditor` 延后，缺省 `unavailable`。文档当前在 Go 侧以 Markdown/plain 内容读写，
-  `readDocument` 的 XML 格式回退到内容文本；`currentTopic` 按文档 metadata 过滤（在分页后过滤，
-  与基线分页语义存在差异）。
+  `readDocument` 的 XML 格式回退到内容文本；`currentTopic` 过滤已下推 SQL 元数据条件，分页/
+  总数语义与基线一致。
 - **lobe-agent-management**：`createAgent`、`updateAgent`、`deleteAgent`、
   `getAgentDetail`、`duplicateAgent`、`installPlugin`、`updatePrompt`、`searchAgent`
   （`user`/`all` 本地范围）为真实 PG；`searchMarketTools`（市场）与 `searchAgent` 的
@@ -905,10 +905,11 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
   `inviteAgent`、`removeAgent`（保护 supervisor）、`getAvailableModels`、
   `installPlugin`（定位 supervisor/scope agent）、`updateConfig`、`updateAgentPrompt`、
   `updateGroup`、`updateGroupPrompt` 为真实 PG；`searchMarketTools` 延后。群组创建与
-  agent 创建跨 store，缺少跨域事务，失败补偿为删除新 agent（不保证回滚 group）。
+  agent 创建跨 store，失败时补偿硬删新建 agent 并回滚新建 group；批量创建失败回滚本批
+  新建 agents。
 - **lobe-group-management**：`speak`、`broadcast`、`executeAgentTask`、
   `executeAgentTasks` 先在真实 PG 校验群组/成员，再转发 `GroupDispatchRuntime`；
-  缺省 `unavailable`。`vote` 保持基线未实现。
+  缺省 `unavailable`。`vote` 经 `GroupManagementAdapter.Vote` 持久化 pending signal。
 - **lobe-agent**：`createPlan`、`updatePlan`、`createTodos`、`updateTodos`、`clearTodos`
   真实 PG（`documents` `agent/plan` + `topic_documents` + metadata.todos；
   创建 todos 前必须已有 plan，否则 `failed_precondition`）；`analyzeMedia`、
@@ -944,7 +945,7 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
   viewer 拒绝、NotFound、`modifyNodes` unavailable。
 - `second_batch_group_signal_pg_test.go`：Group Agent Builder 14 动作、审批门、
   supervisor/成员写入、viewer 拒绝、NotFound、market unavailable；Group Management
-  成员校验/四动作转发/`vote` 未实现/群组缺失；Agent Signal 管理技能、CAS、
+  成员校验/四动作转发/`vote` 持久化/显式 voter 校验/群组缺失；Agent Signal 管理技能、CAS、
   memory、proposal 全生命周期、NotFound 与 review operation 前置条件。
 - `second_batch_lobe_skills_pg_test.go`：Lobe Agent 计划/todos/运行时 unavailable/
   参数与状态前置；Skills 6 个 PG 动作 + 4 个命令/导出 unavailable + viewer/NotFound；
@@ -955,11 +956,22 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
 - 未新增 ConnectRPC/proto、未接入 gateway/外部网络、未在 `cmd/lobe-core` 装配。
 - AgentRuntime/工作流/市场/sandbox 命令/媒体理解/用户提问/子 Agent/vent/LiteXML 编辑器
   全部通过显式端口延后并 fail-closed，不伪装成功。
-- 没有跨域事务：group 创建 supervisor/agent 失败补偿仅删除新 agent；plan 创建若
-  `topic_documents` 关联失败不会删除已创建 plan 文档。
+- 群组创建/批量创建、notebook 创建与 plan/topic_documents 关联失败已加入跨 store 补偿
+  （hard delete 新建行/关联），仍非单事务原子提交。
 - Agent Documents 不生成 Lexical editorData/LiteXML 快照，`modifyNodes` 延后；
-  `currentTopic` 列表在分页后按 metadata 过滤。
+  `currentTopic` 过滤已下推 SQL 并修复分页语义。
 - Group Management 只做成员校验与派发端口转发，不实现 K=N barrier、supervisor 恢复。
 - Project 不调用 device gateway `statPath`，在线状态按 `last_seen_at` 启发式判定；
   sandbox runner 排序不持久化。
 - Skill Store 全部延后，Skill legacy 文档 bundle 不迁移；Skills/Agent Signal 不发外部网络。
+
+
+## 第十七批应用层收尾（LOBE-827）
+
+- `lobe-group-management.vote` 校验 question/options（id 唯一）与 voterAgentIds（默认组内
+  enabled 成员），通过 `GroupManagementAdapter.Vote` 写入 `signals` pending 记录并返回
+  `voteId`；真实成员投票分发/tally 仍依赖 AgentRuntime（L4+）。
+- 群组创建/批量创建、`NotebookAdapter.CreateDocument`、`PlanDocumentAdapter.CreatePlan`
+  增加跨 store 失败补偿（硬删新建 agent/group、删除文档及 topic/task 关联）。
+- `lobe-agent-documents` `currentTopic` 过滤下推到 SQL 避免分页后过滤；Work 删除引用检查
+  覆盖 `agent_delivery_works`。`AgentDocuments` LiteXML/Lexical 快照编辑仍按原契约延后。

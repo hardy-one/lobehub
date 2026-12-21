@@ -100,6 +100,7 @@ type elicitationRecord struct {
 	Checkpoint          elicitationCheckpoint        `json:"checkpoint"`
 	ToolCallID          string                       `json:"toolCallId,omitempty"`
 	CallHash            string                       `json:"callHash,omitempty"`
+	Binding             string                       `json:"binding,omitempty"`
 	SupersededBy        string                       `json:"supersededBy,omitempty"`
 	ResolutionRequestID string                       `json:"resolutionRequestId,omitempty"`
 	ResolutionHash      string                       `json:"resolutionHash,omitempty"`
@@ -115,6 +116,7 @@ type suspension struct {
 	Deadline   time.Time
 	ToolCallID string
 	CallHash   string
+	Binding    string
 }
 
 // NewElicitationService creates the state machine with sensible defaults.
@@ -200,6 +202,7 @@ func (s *ElicitationService) suspend(ctx context.Context, input suspension) (*Pe
 		Checkpoint: input.Checkpoint,
 		ToolCallID: input.ToolCallID,
 		CallHash:   input.CallHash,
+		Binding:    input.Binding,
 	}
 	if record.Checkpoint.Round == 0 {
 		record.Checkpoint.Round = input.Round
@@ -225,14 +228,42 @@ func (s *ElicitationService) suspend(ctx context.Context, input suspension) (*Pe
 	return &public, nil
 }
 
-// Get returns the public projection for one elicitation.
+// Get returns the public projection for one elicitation. A pending elicitation
+// whose deadline has passed is transitioned to timed_out before projection.
 func (s *ElicitationService) Get(ctx context.Context, id string) (*PendingElicitation, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		record, version, err := s.loadRecord(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if record.Pending.Status == ElicitationStatusPending &&
+			!record.Pending.Deadline.IsZero() &&
+			!s.now().Before(record.Pending.Deadline) {
+			if updated, ok := s.transition(ctx, record, version, ElicitationStatusTimedOut); ok && updated != nil {
+				record = updated
+			} else {
+				continue
+			}
+		}
+		public := clonePending(record.Pending)
+		return &public, nil
+	}
+	return nil, &Error{
+		Kind:    ErrorKindConflict,
+		Op:      "elicitation",
+		Message: "MCP elicitation state changed concurrently",
+	}
+}
+
+// Binding returns the private continuation binding associated with one
+// elicitation. It never exposes requestState or answers and lets the caller
+// verify ownership before resolving, cancelling or resuming the item.
+func (s *ElicitationService) Binding(ctx context.Context, id string) (string, error) {
 	record, _, err := s.loadRecord(ctx, id)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	public := clonePending(record.Pending)
-	return &public, nil
+	return record.Binding, nil
 }
 
 // Resolve validates and stores the user's first-winner response.

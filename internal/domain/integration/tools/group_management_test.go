@@ -13,6 +13,7 @@ type fakeGroupManagementPort struct {
 	speakIn     GroupSpeakInput
 	taskIn      GroupExecuteTaskInput
 	broadcastIn GroupBroadcastInput
+	voteIn      GroupVoteInput
 	err         error
 }
 
@@ -29,6 +30,11 @@ func (f *fakeGroupManagementPort) Broadcast(_ context.Context, scope Scope, inpu
 func (f *fakeGroupManagementPort) ExecuteAgentTask(_ context.Context, scope Scope, input GroupExecuteTaskInput) (GroupOrchestrationReceipt, error) {
 	f.scope, f.taskIn = scope, input
 	return GroupOrchestrationReceipt{TaskID: "task-1", Deferred: true, Status: "pending"}, f.err
+}
+
+func (f *fakeGroupManagementPort) Vote(_ context.Context, scope Scope, input GroupVoteInput) (GroupOrchestrationReceipt, error) {
+	f.scope, f.voteIn = scope, input
+	return GroupOrchestrationReceipt{VoteID: "vote-1", Status: "pending"}, f.err
 }
 
 func TestGroupManagementToolManifestAndExecution(t *testing.T) {
@@ -98,17 +104,33 @@ func TestGroupManagementToolManifestAndExecution(t *testing.T) {
 		t.Fatalf("missing group code = %q", toolErr.Code)
 	}
 
-	// The baseline manifest exposes vote but the runtime explicitly rejects it.
-	toolErr = executeErr(t, registry, Call{
+	// Vote validates options/voters and forwards to the port.
+	voteResult := executeOK(t, registry, Call{
 		Identifier: GroupManagementIdentifier, Action: "vote",
 		Arguments: mustArgs(t, map[string]any{
-			"question": "Which option?",
-			"options":  []any{map[string]any{"id": "a", "label": "A"}, map[string]any{"id": "b", "label": "B"}},
+			"question":         "Which option?",
+			"options":          []any{map[string]any{"id": "a", "label": "A"}, map[string]any{"id": "b", "label": "B"}},
+			"voterAgentIds":    []any{"agent-2", "agent-3"},
+			"requireReasoning": false,
 		}),
 		Scope: scope,
 	})
-	if toolErr.Code != ErrorCodeFailedPrecondition || !strings.Contains(toolErr.Message, "not yet implemented") {
-		t.Fatalf("vote rejection = %#v", toolErr)
+	voteState := outputMap(t, voteResult)
+	if voteState["type"] != "vote" || voteState["voteId"] != "vote-1" ||
+		voteState["status"] != "pending" || len(port.voteIn.Options) != 2 ||
+		len(port.voteIn.VoterAgentIDs) != 2 || port.voteIn.RequireReasoning {
+		t.Fatalf("vote state = %#v, input = %#v", voteState, port.voteIn)
+	}
+	toolErr = executeErr(t, registry, Call{
+		Identifier: GroupManagementIdentifier, Action: "vote",
+		Arguments: mustArgs(t, map[string]any{
+			"question": "Bad?",
+			"options":  []any{map[string]any{"id": "a", "label": "A"}, map[string]any{"id": "a", "label": "Again"}},
+		}),
+		Scope: scope,
+	})
+	if toolErr.Code != ErrorCodeInvalidArguments || !strings.Contains(toolErr.Message, "unique") {
+		t.Fatalf("duplicate option vote = %#v", toolErr)
 	}
 	assertBatchPermissionDenied(t, registry, speakCall)
 	assertBatchUnknownAction(t, registry, GroupManagementIdentifier, scope)

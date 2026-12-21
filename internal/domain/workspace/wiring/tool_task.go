@@ -567,9 +567,9 @@ func taskModelConfigPatch(
 	config := taskCloneConfig(current)
 	if hasModel {
 		if modelRaw == nil {
-			delete(config, "model")
+			config["model"] = nil
 			if !hasProvider {
-				delete(config, "provider")
+				config["provider"] = nil
 			}
 		} else {
 			model, ok := modelRaw.(string)
@@ -578,13 +578,13 @@ func taskModelConfigPatch(
 			}
 			config["model"] = strings.TrimSpace(model)
 			if !hasProvider {
-				delete(config, "provider")
+				config["provider"] = nil
 			}
 		}
 	}
 	if hasProvider {
 		if providerRaw == nil {
-			delete(config, "provider")
+			config["provider"] = nil
 		} else {
 			provider, ok := providerRaw.(string)
 			if !ok || strings.TrimSpace(provider) == "" {

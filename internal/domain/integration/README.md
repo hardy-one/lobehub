@@ -1,6 +1,6 @@
 # integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools + Remote MCP（L3 integration 域 A/B/C/D/F + ToolRegistry + 多批 Tier 1 / Tier 2/3 工具 + 真实适配器 + MCP 远程接线）
 
-本目录交付 native integration 限界上下文的十六批基础能力（第六批为工具注册与首批 Tier 1 工具，
+本目录交付 native integration 限界上下文的十七批基础能力（第十七批为 LOBE-827 应用层收尾；第六批为工具注册与首批 Tier 1 工具，
 第七批为 agent/skill/project/work 领域第二批 Tier 1 工具，第八批为内容/交互/验证 Tier 1 工具，
 第九批为 UI/产物协议 Tier 1 工具，第十批为 Tier 2/3 与网络工具 Runner/Relay 契约，
 第十一批为首批六工具的真实领域适配器与组合根，第十二批为远程 MCP 连接/工具调用，
@@ -109,6 +109,39 @@
   `ReserveInboundWebhookWake`、`ReleaseInboundWebhookWake`）并重生成 Go/Rust/TS
   生成物。不新增表/迁移，不实现 HTTP receiver/gateway 投递。详见
   `INBOUND_WEBHOOK_RULES_DELIVERY.md`。
+- 第十七批（应用层收尾，LOBE-827）：
+  - MCP Elicitation 持久化：新增 `internal/platform/redis/mcpelicitation`（SHA/版本 CAS、
+    24h TTL、opaque payload）与 `app.NewRedisMCPElicitationStore` 适配器；远程 MCP
+    `input_required` 通过 `ConnectorToolService` 新增
+    `StartConnectorToolCall` / `GetConnectorToolCall` / `ResolveConnectorToolCall` /
+    `CancelConnectorToolCall` RPC 支持交互式挂起、跨进程恢复、decline/cancel/timeout
+    与首胜幂等；caller/connector binding 哈希校验防止跨作用域读取/操作，公开投影不暴露
+    `requestState`/答案。edge 装配在 `REDIS_URL` 启用时注入 Redis store，否则保留内存
+    store。同步更新 `connector_tool.proto` 并 `make gen` 重生成三端生成物。
+  - Inbound webhook 应用层：新增 `ListInboundWebhookDeliveryTargets`、
+    `UpsertInboundWebhookRoute`、`RemoveInboundWebhookRoute`、`RecordInboundWebhookDelivery`、
+    `RecordInboundWebhookRunStarted`、`UpdateInboundWebhookIfStatus` RPC；
+    `UpdateInboundWebhook.expected_config` 提供 config compare-and-set stale-edit 冲突
+    （`CONFLICT`/AlreadyExists）；create/update/delete/rotate/route 写入 workspace audit log；
+    route 按 id 或 `(channelId,threadId)` upsert/remove、20 条上限、同目标冲突与 expected
+    config CAS。不新增表/迁移。
+  - Connector agent 写路径：新增 `BindConnectorAgent` / `UnbindConnectorAgent` /
+    `CopyConnectorToAgent` / `MountConnectorToAgent` / `UnmountConnectorFromAgent` 与
+    `GetConnectorManagePolicy` / `UpdateConnectorManagePolicy` RPC；copy 复制密文与
+    tool catalog、剥离 `mountedByAgentId`；bind/copy/mount 校验 agent 可编辑/私有目标与
+    占用槽位；`workspaces.settings.connector.memberManage`（`all_members` / `admins_only`）
+    接入所有 connector 维护/凭据/可见性/新建写路径，policy 更新写 workspace audit。
+  - AgentInbox / Messenger：实现 `agent_mails` join（`GetInboxEntry`/`ListInboxEntries`）、
+    wake claim/release/markWoken（10 分钟 lease）、digest claim（`FOR UPDATE SKIP LOCKED`，
+    仅 `signal_decisions.outcome='defer'` 且未读未认领条目）、等待消费标记与 30/小时账户 +
+    5/小时发送者配额；新增 `internal/platform/redis/messengerlink` 与
+    `Issue/Peek/Consume/PeekConsumedMessengerLinkToken` RPC（token 复用、GETDEL 消费、
+    24h consumed marker），edge 装配在 Redis 启用时注入。
+  - Tier 1 工具：`lobe-group-management.vote` 改为校验 options/voters 并持久化 pending
+    `signals` 记录（返回 `voteId`），tally/member dispatch 留待运行期；group 创建/批量
+    创建、notebook 创建、plan/topic_documents 关联失败加入跨 store 补偿；`lobe-agent-documents`
+    `currentTopic` 过滤下推 SQL 修复分页语义；Work 删除引用检查覆盖
+    `agent_delivery_works`。
 
 ## 基线与范围
 
@@ -594,35 +627,36 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
 - 不实现 gateway 长连接 / RPC 隧道、真实设备命令执行、并发本地执行器与远程
   设备状态探测；`CheckDeviceExecAccess` 只做授权判定，不更新 `last_used_at`
   （store 提供 `Touch`）。
-- 不实现 inbound webhook HTTP receiver、gateway 投递、测试调用、维护调度、投递
-  日志、清理任务与 workspace audit log；仅交付行生命周期与 secret 轮换。
+- 不实现 inbound webhook HTTP receiver、gateway 投递、测试调用、维护调度与投递
+  日志清理；指定行生命周期/路由/状态维护 RPC 与 workspace audit 写入已交付，
+  `sendTest`/delivery log/sweep 仍留在 L4+。
 - 不实现 OAuth/OIDC 授权与回调 HTTP 路由、真实外部 token exchange/refresh 调度：
   域 D 只接收“已完成授权/刷新”的结果并持久化加密账户与工具元数据；LOBE-806 的
   远程 MCP 同步/调用只按需同步调用 `tools/list`/`tools/call`，不实现并行多账户
   汇总、后台工具刷新 worker 或 token 自动刷新（过期/断开账户 fail closed）。
 - MCP 包不实现真实 OAuth、真实 `lobe-gateway` 路由/设备隧道、远程设备 Stdio 进程
-  管理、MCP Apps UI 渲染、Composio 或 Redis/PG 版 Elicitation 持久化；`DeviceStdioRelay`
-  仅为预留接口，`ElicitationStore` 提供内存实现与清晰可注入接口。详见
+  管理、MCP Apps UI 渲染或 Composio；`DeviceStdioRelay` 仅为预留接口。Redis
+  `ElicitationStore`、caller binding 与远程交互式 suspend/resume/timeout/cancel 已由
+  LOBE-827 交付；跨进程等待唤醒 worker、PG store 与 gateway/cloud MCP 仍延后。详见
   `mcp/README.md`。
 - 不实现 Composio 账号/工具执行、真实 OAuth 授权/refresh 调度、`lobe-gateway`
-  设备隧道/stdio/cloud MCP、MCP Apps UI 或 Redis/PG Elicitation 持久化；远程 MCP
-  仅覆盖配置了 `mcp_server_url` 的 HTTP/SSE connector（Elicitation/`input_required`
-  不交互执行）。也不实现
-  `connectorEval`（数据集隔离与 eval tool 模型）与 agent 绑定/挂载写路径
-  （`bindAgent` / `copyToAgent` / `mountToAgent` 的复制工具行、解绑与 agent 编辑权限）。
-  agent-owned/mounted 行只参与只读运行期解析、私有绑定计数、move-to-base 与 metadata
-  guard；既有 `ConnectorService` RPC 仍只操作 base 行（`agent_id IS NULL`），域 D 的
-  `ConnectorOAuthService` / `ConnectorToolService` / `ConnectorScopeService` 提供
-  agent-aware 读与受控写路径。
-- 不实现完整 cloud RBAC `PermissionEvaluator` 对 connector 的 `admins_only` member
-  policy、workspace audit log 或完整 agent 编辑权限矩阵；当前沿用 workspace 角色 +
+  设备隧道/stdio/cloud MCP 或 MCP Apps UI；远程 MCP 仅覆盖配置了
+  `mcp_server_url` 的 HTTP/SSE connector。`connectorEval`（数据集隔离与 eval tool
+  模型）及完整 agent 编辑权限矩阵仍延后；agent 绑定/解绑/复制/挂载/卸载写路径、工具
+  catalog 复制、私有 connector 目标守卫与 `admins_only` member policy 已由 LOBE-827
+  交付（含 `Get/UpdateConnectorManagePolicy` 与 workspace audit）。既有
+  `ConnectorService` base 行为保留，新增 RPC 覆盖 agent scope 写路径。
+- `admins_only` / `all_members` connector member policy 已接入维护、凭据、可见性与
+  新建写路径，policy 更新写 workspace audit；完整 cloud RBAC `PermissionEvaluator`
+  对 agent/resource 的细粒度编辑矩阵仍延后，当前沿用 workspace 角色 +
   creator/owner/public 行维护规则。
 - 不实现真实 Discord/Telegram/Slack/微信/Lark 平台连接、消息投递、webhook
   回调、OAuth 回调、bot 运行/连接状态探测、owner binding code、credential
   masking/格式校验、平台 feature access、Slack `auth.test` reconcile、
   WeChat/Linq QR/session、push window 与 `/api/v1/agent/inbox` HTTP 入口。
-- 不实现 link token（Redis）签发/消费与 IM 平台 binder 确认通知；账户 link
-  的 RPC 只覆盖已确认持久化的绑定、切换 agent 与解除绑定。
+- Messenger link token Redis 流程已交付（签发/复用、peek、GETDEL 消费、consumed
+  marker、TTL）；真实 IM 平台 binder 确认通知、link code/Web 绑定流程与平台 webhook
+  回调仍延后。账户 link 的持久化 RPC 仍只覆盖已确认绑定、切换 agent 与解绑。
 - 不实现 `AgentBotProvider` 跨作用域 reclaim/delete（严格作用域删除）；Node
   中删除后的 `GatewayService.stopClient` / router invalidation 运行期副作用
   留给 gateway 装配层。
@@ -639,16 +673,17 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
   新版本，保守保留历史不可变语义）；不实现 agent 编辑权限矩阵（`agent:update` /
   resource permission），只按 workspace 角色 + 创建者/owner 行管理规则；不实现
   `draftDocumentId` / `forkedFrom` 的写入路径（保留透传/存储列）。
-- 不实现 `AgentInbox` 的 `agent_mails` 内容 join（正文/附件/codes）、wake
-  claim/digest/`waitConsumedBy` 写入、投递配额、wake 调度与运行期上下文注入；
-  `agent_accounts` / `topics` 仅做直接引用与作用域校验，未交付完整 agent
-  域 store/API。
+- `AgentInbox` 的 `agent_mails` 内容 join（正文/附件/codes/replyTo）、wake
+  claim/release/markWoken、digest claim、waitConsumed 写入与 30/5 每小时配额已由
+  LOBE-827 交付；真实 wake 调度/运行期上下文注入、跨域 agent account store/API 与
+  历史 `deliver` 运行期投递仍延后。
 - 不实现完整 cloud RBAC `PermissionEvaluator` 对 agent/messenger 的细粒度
   权限矩阵；当前按 workspace 角色 + agent 可用性 + 创建者/owner 规则判定。
-- 不实现 inbound webhook HTTP receiver/gateway 投递、重试、测试调用、维护调度、
+- 不实现 inbound webhook HTTP receiver/gateway 投递、重试、测试调用、维护 sweep、
   投递日志清理任务、MCP Events 远端握手/订阅刷新与真实外部平台调用；channel
-  delivery 已按冻结 schema 做目标校验但不会实际把 run 结果投递到 Channel；也不实现
-  workspace audit log 写入。
+  delivery 已按冻结 schema 做目标校验并支持 delivery target 查询/route 配置但不会
+  实际把 run 结果投递到 Channel。webhook 生命周期/route 变更与 connector policy
+  更新已写 workspace audit；receiver/投递运行期审计仍随 L4+ 延后。
 - 不检查 device 的 fixed-agent binding（`agents.agency_config`）阻断删除/降级
   private。
 - `AgentMail` 不提供 starred / archived / read 标志：冻结 schema 的 `agent_mails`
@@ -657,7 +692,9 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
   OAuth、邮件正文/附件对象存储（仅保留 provider 附件描述符）、病毒扫描、定时同步
   worker、通知推送、wake/secret relay 查询（`findTextFromOtherSender`/
   `findSecretRepeatedFromOtherSender`/`codes` 提取）、`hasSentInThreadTo` 与
-  `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
+  `AgentInbox` mail join；`AgentInbox` join 已由 LOBE-827 交付，但 `AgentMail` 的
+  `findTextFromOtherSender`/`findSecretRepeatedFromOtherSender`/`hasSentInThreadTo`
+  查询 helper 仍未暴露 RPC；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
 - `tools/` 交付 registry 与首批 6 个、第二批 15 个 identifier、第三批 9 个 Tier 1 工具的
@@ -668,7 +705,9 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
   group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
   port-based 实现，现已在 LOBE-808 补齐真实领域/PG 适配器与组合根（AgentRuntime、市场、
   sandbox、媒体、子 Agent、LiteXML 编辑器等动作经显式端口延后）；`group-management.vote`
-  按基线显式返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、
+  已实现 options/voters 校验并持久化 pending vote signal（返回 `voteId`），真实成员
+  投票分发/tally 仍属 AgentRuntime。跨 store 创建/关联补偿、`agent-documents`
+  `currentTopic` SQL 分页过滤与 Work `agent_delivery_works` 引用守卫已补齐。第三批 9 个工具包（notebook、page-agent、brief、verify、
   acceptance-evidence、self-iteration、activator、creds、user-interaction）由 LOBE-809
   接入真实领域/PG 适配器与组合根（`BUILTIN_TOOLS_WIRING_CONTENT_U_DELIVERY.md`）。
   第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）已由

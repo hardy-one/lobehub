@@ -27,6 +27,14 @@ const (
 	AgentInboxService_MarkInboxMessagesRead_FullMethodName    = "/lobehub.v1.integration.AgentInboxService/MarkInboxMessagesRead"
 	AgentInboxService_MarkAgentInboxRead_FullMethodName       = "/lobehub.v1.integration.AgentInboxService/MarkAgentInboxRead"
 	AgentInboxService_CountUnreadInboxMessages_FullMethodName = "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages"
+	AgentInboxService_GetInboxEntry_FullMethodName            = "/lobehub.v1.integration.AgentInboxService/GetInboxEntry"
+	AgentInboxService_ListInboxEntries_FullMethodName         = "/lobehub.v1.integration.AgentInboxService/ListInboxEntries"
+	AgentInboxService_ClaimInboxWake_FullMethodName           = "/lobehub.v1.integration.AgentInboxService/ClaimInboxWake"
+	AgentInboxService_ReleaseInboxWake_FullMethodName         = "/lobehub.v1.integration.AgentInboxService/ReleaseInboxWake"
+	AgentInboxService_MarkInboxWoken_FullMethodName           = "/lobehub.v1.integration.AgentInboxService/MarkInboxWoken"
+	AgentInboxService_ClaimInboxDigest_FullMethodName         = "/lobehub.v1.integration.AgentInboxService/ClaimInboxDigest"
+	AgentInboxService_CheckInboxWakeQuota_FullMethodName      = "/lobehub.v1.integration.AgentInboxService/CheckInboxWakeQuota"
+	AgentInboxService_MarkInboxWaitConsumed_FullMethodName    = "/lobehub.v1.integration.AgentInboxService/MarkInboxWaitConsumed"
 )
 
 // AgentInboxServiceClient is the client API for AgentInboxService service.
@@ -60,6 +68,22 @@ type AgentInboxServiceClient interface {
 	MarkAgentInboxRead(ctx context.Context, in *MarkAgentInboxReadRequest, opts ...grpc.CallOption) (*MarkAgentInboxReadResponse, error)
 	// Counts unread messages for an agent (optionally one account).
 	CountUnreadInboxMessages(ctx context.Context, in *CountUnreadInboxMessagesRequest, opts ...grpc.CallOption) (*CountUnreadInboxMessagesResponse, error)
+	// Returns one visible inbox item joined with its mail content.
+	GetInboxEntry(ctx context.Context, in *GetInboxEntryRequest, opts ...grpc.CallOption) (*GetInboxEntryResponse, error)
+	// Lists visible inbox items joined with their mail content.
+	ListInboxEntries(ctx context.Context, in *ListInboxEntriesRequest, opts ...grpc.CallOption) (*ListInboxEntriesResponse, error)
+	// Atomically claims one unread inbox item for a wake run.
+	ClaimInboxWake(ctx context.Context, in *ClaimInboxWakeRequest, opts ...grpc.CallOption) (*ClaimInboxWakeResponse, error)
+	// Releases a wake claim lease so a provider retry can wake it.
+	ReleaseInboxWake(ctx context.Context, in *ReleaseInboxWakeRequest, opts ...grpc.CallOption) (*ReleaseInboxWakeResponse, error)
+	// Marks a woken item read and optionally stores the run's topic.
+	MarkInboxWoken(ctx context.Context, in *MarkInboxWokenRequest, opts ...grpc.CallOption) (*MarkInboxWokenResponse, error)
+	// Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+	ClaimInboxDigest(ctx context.Context, in *ClaimInboxDigestRequest, opts ...grpc.CallOption) (*ClaimInboxDigestResponse, error)
+	// Evaluates the hourly wake quota (30/account, 5/account+sender).
+	CheckInboxWakeQuota(ctx context.Context, in *CheckInboxWakeQuotaRequest, opts ...grpc.CallOption) (*CheckInboxWakeQuotaResponse, error)
+	// Records that a wait in operation_id returned one inbox item.
+	MarkInboxWaitConsumed(ctx context.Context, in *MarkInboxWaitConsumedRequest, opts ...grpc.CallOption) (*MarkInboxWaitConsumedResponse, error)
 }
 
 type agentInboxServiceClient struct {
@@ -150,6 +174,86 @@ func (c *agentInboxServiceClient) CountUnreadInboxMessages(ctx context.Context, 
 	return out, nil
 }
 
+func (c *agentInboxServiceClient) GetInboxEntry(ctx context.Context, in *GetInboxEntryRequest, opts ...grpc.CallOption) (*GetInboxEntryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetInboxEntryResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_GetInboxEntry_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) ListInboxEntries(ctx context.Context, in *ListInboxEntriesRequest, opts ...grpc.CallOption) (*ListInboxEntriesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListInboxEntriesResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_ListInboxEntries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) ClaimInboxWake(ctx context.Context, in *ClaimInboxWakeRequest, opts ...grpc.CallOption) (*ClaimInboxWakeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimInboxWakeResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_ClaimInboxWake_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) ReleaseInboxWake(ctx context.Context, in *ReleaseInboxWakeRequest, opts ...grpc.CallOption) (*ReleaseInboxWakeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseInboxWakeResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_ReleaseInboxWake_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) MarkInboxWoken(ctx context.Context, in *MarkInboxWokenRequest, opts ...grpc.CallOption) (*MarkInboxWokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkInboxWokenResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_MarkInboxWoken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) ClaimInboxDigest(ctx context.Context, in *ClaimInboxDigestRequest, opts ...grpc.CallOption) (*ClaimInboxDigestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimInboxDigestResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_ClaimInboxDigest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) CheckInboxWakeQuota(ctx context.Context, in *CheckInboxWakeQuotaRequest, opts ...grpc.CallOption) (*CheckInboxWakeQuotaResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckInboxWakeQuotaResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_CheckInboxWakeQuota_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentInboxServiceClient) MarkInboxWaitConsumed(ctx context.Context, in *MarkInboxWaitConsumedRequest, opts ...grpc.CallOption) (*MarkInboxWaitConsumedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkInboxWaitConsumedResponse)
+	err := c.cc.Invoke(ctx, AgentInboxService_MarkInboxWaitConsumed_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentInboxServiceServer is the server API for AgentInboxService service.
 // All implementations must embed UnimplementedAgentInboxServiceServer
 // for forward compatibility.
@@ -181,6 +285,22 @@ type AgentInboxServiceServer interface {
 	MarkAgentInboxRead(context.Context, *MarkAgentInboxReadRequest) (*MarkAgentInboxReadResponse, error)
 	// Counts unread messages for an agent (optionally one account).
 	CountUnreadInboxMessages(context.Context, *CountUnreadInboxMessagesRequest) (*CountUnreadInboxMessagesResponse, error)
+	// Returns one visible inbox item joined with its mail content.
+	GetInboxEntry(context.Context, *GetInboxEntryRequest) (*GetInboxEntryResponse, error)
+	// Lists visible inbox items joined with their mail content.
+	ListInboxEntries(context.Context, *ListInboxEntriesRequest) (*ListInboxEntriesResponse, error)
+	// Atomically claims one unread inbox item for a wake run.
+	ClaimInboxWake(context.Context, *ClaimInboxWakeRequest) (*ClaimInboxWakeResponse, error)
+	// Releases a wake claim lease so a provider retry can wake it.
+	ReleaseInboxWake(context.Context, *ReleaseInboxWakeRequest) (*ReleaseInboxWakeResponse, error)
+	// Marks a woken item read and optionally stores the run's topic.
+	MarkInboxWoken(context.Context, *MarkInboxWokenRequest) (*MarkInboxWokenResponse, error)
+	// Claims one account's deferred-for-digest mail items (oldest first) with joined content.
+	ClaimInboxDigest(context.Context, *ClaimInboxDigestRequest) (*ClaimInboxDigestResponse, error)
+	// Evaluates the hourly wake quota (30/account, 5/account+sender).
+	CheckInboxWakeQuota(context.Context, *CheckInboxWakeQuotaRequest) (*CheckInboxWakeQuotaResponse, error)
+	// Records that a wait in operation_id returned one inbox item.
+	MarkInboxWaitConsumed(context.Context, *MarkInboxWaitConsumedRequest) (*MarkInboxWaitConsumedResponse, error)
 	mustEmbedUnimplementedAgentInboxServiceServer()
 }
 
@@ -214,6 +334,30 @@ func (UnimplementedAgentInboxServiceServer) MarkAgentInboxRead(context.Context, 
 }
 func (UnimplementedAgentInboxServiceServer) CountUnreadInboxMessages(context.Context, *CountUnreadInboxMessagesRequest) (*CountUnreadInboxMessagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CountUnreadInboxMessages not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) GetInboxEntry(context.Context, *GetInboxEntryRequest) (*GetInboxEntryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetInboxEntry not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) ListInboxEntries(context.Context, *ListInboxEntriesRequest) (*ListInboxEntriesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListInboxEntries not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) ClaimInboxWake(context.Context, *ClaimInboxWakeRequest) (*ClaimInboxWakeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimInboxWake not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) ReleaseInboxWake(context.Context, *ReleaseInboxWakeRequest) (*ReleaseInboxWakeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseInboxWake not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) MarkInboxWoken(context.Context, *MarkInboxWokenRequest) (*MarkInboxWokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkInboxWoken not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) ClaimInboxDigest(context.Context, *ClaimInboxDigestRequest) (*ClaimInboxDigestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimInboxDigest not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) CheckInboxWakeQuota(context.Context, *CheckInboxWakeQuotaRequest) (*CheckInboxWakeQuotaResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckInboxWakeQuota not implemented")
+}
+func (UnimplementedAgentInboxServiceServer) MarkInboxWaitConsumed(context.Context, *MarkInboxWaitConsumedRequest) (*MarkInboxWaitConsumedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkInboxWaitConsumed not implemented")
 }
 func (UnimplementedAgentInboxServiceServer) mustEmbedUnimplementedAgentInboxServiceServer() {}
 func (UnimplementedAgentInboxServiceServer) testEmbeddedByValue()                           {}
@@ -380,6 +524,150 @@ func _AgentInboxService_CountUnreadInboxMessages_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentInboxService_GetInboxEntry_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetInboxEntryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).GetInboxEntry(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_GetInboxEntry_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).GetInboxEntry(ctx, req.(*GetInboxEntryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_ListInboxEntries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListInboxEntriesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).ListInboxEntries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_ListInboxEntries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).ListInboxEntries(ctx, req.(*ListInboxEntriesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_ClaimInboxWake_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimInboxWakeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).ClaimInboxWake(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_ClaimInboxWake_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).ClaimInboxWake(ctx, req.(*ClaimInboxWakeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_ReleaseInboxWake_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseInboxWakeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).ReleaseInboxWake(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_ReleaseInboxWake_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).ReleaseInboxWake(ctx, req.(*ReleaseInboxWakeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_MarkInboxWoken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkInboxWokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).MarkInboxWoken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_MarkInboxWoken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).MarkInboxWoken(ctx, req.(*MarkInboxWokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_ClaimInboxDigest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimInboxDigestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).ClaimInboxDigest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_ClaimInboxDigest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).ClaimInboxDigest(ctx, req.(*ClaimInboxDigestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_CheckInboxWakeQuota_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckInboxWakeQuotaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).CheckInboxWakeQuota(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_CheckInboxWakeQuota_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).CheckInboxWakeQuota(ctx, req.(*CheckInboxWakeQuotaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentInboxService_MarkInboxWaitConsumed_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkInboxWaitConsumedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentInboxServiceServer).MarkInboxWaitConsumed(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentInboxService_MarkInboxWaitConsumed_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentInboxServiceServer).MarkInboxWaitConsumed(ctx, req.(*MarkInboxWaitConsumedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentInboxService_ServiceDesc is the grpc.ServiceDesc for AgentInboxService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -418,6 +706,38 @@ var AgentInboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CountUnreadInboxMessages",
 			Handler:    _AgentInboxService_CountUnreadInboxMessages_Handler,
+		},
+		{
+			MethodName: "GetInboxEntry",
+			Handler:    _AgentInboxService_GetInboxEntry_Handler,
+		},
+		{
+			MethodName: "ListInboxEntries",
+			Handler:    _AgentInboxService_ListInboxEntries_Handler,
+		},
+		{
+			MethodName: "ClaimInboxWake",
+			Handler:    _AgentInboxService_ClaimInboxWake_Handler,
+		},
+		{
+			MethodName: "ReleaseInboxWake",
+			Handler:    _AgentInboxService_ReleaseInboxWake_Handler,
+		},
+		{
+			MethodName: "MarkInboxWoken",
+			Handler:    _AgentInboxService_MarkInboxWoken_Handler,
+		},
+		{
+			MethodName: "ClaimInboxDigest",
+			Handler:    _AgentInboxService_ClaimInboxDigest_Handler,
+		},
+		{
+			MethodName: "CheckInboxWakeQuota",
+			Handler:    _AgentInboxService_CheckInboxWakeQuota_Handler,
+		},
+		{
+			MethodName: "MarkInboxWaitConsumed",
+			Handler:    _AgentInboxService_MarkInboxWaitConsumed_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

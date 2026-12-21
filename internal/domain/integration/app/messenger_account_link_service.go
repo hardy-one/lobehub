@@ -10,6 +10,7 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/domain/integration"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/store"
+	"github.com/hardy-one/lobehub-native/internal/platform/redis/messengerlink"
 )
 
 // MessengerAccountLinkServiceOption customizes a MessengerAccountLinkService.
@@ -34,6 +35,17 @@ func WithMessengerAccountLinkSecretCipher(
 	}
 }
 
+// WithMessengerLinkTokenStore wires the Redis-backed one-shot link token store.
+func WithMessengerLinkTokenStore(
+	store *messengerlink.Store,
+) MessengerAccountLinkServiceOption {
+	return func(s *MessengerAccountLinkService) {
+		if store != nil {
+			s.linkTokens = store
+		}
+	}
+}
+
 // UpsertMessengerLinkInput is the application payload for confirming or
 // refreshing a user's messenger account link.
 type UpsertMessengerLinkInput struct {
@@ -49,10 +61,11 @@ type UpsertMessengerLinkInput struct {
 // MessengerAccountLinkService implements identity-scoped account links and
 // active-agent routing authorization.
 type MessengerAccountLinkService struct {
-	db      *sql.DB
-	members *store.MembershipStore
-	cipher  integration.SecretCipher
-	now     func() time.Time
+	db         *sql.DB
+	members    *store.MembershipStore
+	cipher     integration.SecretCipher
+	linkTokens *messengerlink.Store
+	now        func() time.Time
 }
 
 // NewMessengerAccountLinkService creates the messenger account-link service.
@@ -317,4 +330,162 @@ func (s *MessengerAccountLinkService) UnlinkMessenger(
 		return 0, mapStoreError("unlink messenger", err)
 	}
 	return deleted, nil
+}
+
+func (s *MessengerAccountLinkService) requireLinkTokenStore() error {
+	if s == nil || s.linkTokens == nil {
+		return failedPrecondition("messenger link token storage is unavailable")
+	}
+	return nil
+}
+
+func mapMessengerLinkTokenError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, messengerlink.ErrUnavailable) {
+		return unavailable("messenger link token storage is unavailable")
+	}
+	return internalError(operation, err)
+}
+
+func validateOptionalLinkText(field string, value *string) error {
+	if value == nil {
+		return nil
+	}
+	if len([]rune(*value)) > 255 {
+		return badRequest(field + " must be at most 255 characters")
+	}
+	return nil
+}
+
+// IssueMessengerLinkToken issues or reuses a one-shot platform link token.
+func (s *MessengerAccountLinkService) IssueMessengerLinkToken(
+	ctx context.Context,
+	actor Actor,
+	platform, platformUserID string,
+	platformUsername, tenantID, tenantName *string,
+) (string, *messengerlink.Payload, error) {
+	if _, _, err := contextScope(ctx, s.members, actor, false); err != nil {
+		return "", nil, err
+	}
+	if err := s.requireLinkTokenStore(); err != nil {
+		return "", nil, err
+	}
+	if err := core.ValidatePlatform(platform); err != nil {
+		return "", nil, validationError(err)
+	}
+	platformUserID = strings.TrimSpace(platformUserID)
+	if platformUserID == "" {
+		return "", nil, badRequest("platformUserId is required")
+	}
+	if len([]rune(platformUserID)) > 255 {
+		return "", nil, badRequest("platformUserId must be at most 255 characters")
+	}
+	if err := validateOptionalTenant(tenantID); err != nil {
+		return "", nil, err
+	}
+	for field, value := range map[string]*string{
+		"platformUsername": platformUsername,
+		"tenantName":       tenantName,
+	} {
+		if err := validateOptionalLinkText(field, value); err != nil {
+			return "", nil, err
+		}
+	}
+	input := messengerlink.IssueInput{
+		Platform:       strings.TrimSpace(platform),
+		PlatformUserID: platformUserID,
+	}
+	if platformUsername != nil {
+		input.PlatformUsername = strings.TrimSpace(*platformUsername)
+	}
+	if tenantID != nil {
+		input.TenantID = strings.TrimSpace(*tenantID)
+	}
+	if tenantName != nil {
+		input.TenantName = strings.TrimSpace(*tenantName)
+	}
+	token, payload, err := s.linkTokens.Issue(ctx, input)
+	if err != nil {
+		return "", nil, mapMessengerLinkTokenError("issue messenger link token", err)
+	}
+	return token, payload, nil
+}
+
+// PeekMessengerLinkToken returns the live token payload or nil.
+func (s *MessengerAccountLinkService) PeekMessengerLinkToken(
+	ctx context.Context,
+	actor Actor,
+	token string,
+) (*messengerlink.Payload, error) {
+	if _, _, err := contextScope(ctx, s.members, actor, false); err != nil {
+		return nil, err
+	}
+	if err := s.requireLinkTokenStore(); err != nil {
+		return nil, err
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, badRequest("token is required")
+	}
+	payload, err := s.linkTokens.Peek(ctx, token)
+	if err != nil {
+		return nil, mapMessengerLinkTokenError("peek messenger link token", err)
+	}
+	return payload, nil
+}
+
+// ConsumeMessengerLinkToken atomically consumes one token and returns the
+// payload plus the consumed marker.
+func (s *MessengerAccountLinkService) ConsumeMessengerLinkToken(
+	ctx context.Context,
+	actor Actor,
+	token string,
+) (*messengerlink.Payload, *messengerlink.ConsumedMarker, error) {
+	if _, _, err := contextScope(ctx, s.members, actor, false); err != nil {
+		return nil, nil, err
+	}
+	if err := s.requireLinkTokenStore(); err != nil {
+		return nil, nil, err
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, nil, badRequest("token is required")
+	}
+	payload, err := s.linkTokens.Consume(ctx, token)
+	if err != nil {
+		return nil, nil, mapMessengerLinkTokenError("consume messenger link token", err)
+	}
+	if payload == nil {
+		return nil, nil, nil
+	}
+	marker, err := s.linkTokens.PeekConsumed(ctx, token)
+	if err != nil {
+		return nil, nil, mapMessengerLinkTokenError("peek consumed messenger link token", err)
+	}
+	return payload, marker, nil
+}
+
+// PeekConsumedMessengerLinkToken returns the consumed marker for a token.
+func (s *MessengerAccountLinkService) PeekConsumedMessengerLinkToken(
+	ctx context.Context,
+	actor Actor,
+	token string,
+) (*messengerlink.ConsumedMarker, error) {
+	if _, _, err := contextScope(ctx, s.members, actor, false); err != nil {
+		return nil, err
+	}
+	if err := s.requireLinkTokenStore(); err != nil {
+		return nil, err
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, badRequest("token is required")
+	}
+	marker, err := s.linkTokens.PeekConsumed(ctx, token)
+	if err != nil {
+		return nil, mapMessengerLinkTokenError("peek consumed messenger link token", err)
+	}
+	return marker, nil
 }

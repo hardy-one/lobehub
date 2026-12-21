@@ -5,7 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Message, proto3, Struct, Timestamp, Value } from "@bufbuild/protobuf";
-import { NullableString, NullableStruct } from "./integration_pb.js";
+import { NullableString, NullableStruct, NullableTimestamp } from "./integration_pb.js";
 
 /**
  * InboundWebhookKind mirrors INBOUND_WEBHOOK_KINDS.
@@ -663,6 +663,15 @@ export class UpdateInboundWebhookRequest extends Message<UpdateInboundWebhookReq
    */
   topicId?: NullableString;
 
+  /**
+   * Optional config observed by the caller; when the stored config differs a
+   * config-replacing update fails with AlreadyExists instead of overwriting a
+   * concurrent edit.
+   *
+   * @generated from field: google.protobuf.Struct expected_config = 7;
+   */
+  expectedConfig?: Struct;
+
   constructor(data?: PartialMessage<UpdateInboundWebhookRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -677,6 +686,7 @@ export class UpdateInboundWebhookRequest extends Message<UpdateInboundWebhookReq
     { no: 4, name: "status", kind: "message", T: NullableInboundWebhookStatus },
     { no: 5, name: "config", kind: "message", T: NullableStruct },
     { no: 6, name: "topic_id", kind: "message", T: NullableString },
+    { no: 7, name: "expected_config", kind: "message", T: Struct },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateInboundWebhookRequest {
@@ -1226,6 +1236,784 @@ export class ReleaseInboundWebhookWakeResponse extends Message<ReleaseInboundWeb
 
   static equals(a: ReleaseInboundWebhookWakeResponse | PlainMessage<ReleaseInboundWebhookWakeResponse> | undefined, b: ReleaseInboundWebhookWakeResponse | PlainMessage<ReleaseInboundWebhookWakeResponse> | undefined): boolean {
     return proto3.util.equals(ReleaseInboundWebhookWakeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.InboundWebhookDeliveryTargetThread
+ */
+export class InboundWebhookDeliveryTargetThread extends Message<InboundWebhookDeliveryTargetThread> {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId = "";
+
+  /**
+   * @generated from field: optional string title = 2;
+   */
+  title?: string;
+
+  constructor(data?: PartialMessage<InboundWebhookDeliveryTargetThread>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.InboundWebhookDeliveryTargetThread";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhookDeliveryTargetThread {
+    return new InboundWebhookDeliveryTargetThread().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryTargetThread {
+    return new InboundWebhookDeliveryTargetThread().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryTargetThread {
+    return new InboundWebhookDeliveryTargetThread().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: InboundWebhookDeliveryTargetThread | PlainMessage<InboundWebhookDeliveryTargetThread> | undefined, b: InboundWebhookDeliveryTargetThread | PlainMessage<InboundWebhookDeliveryTargetThread> | undefined): boolean {
+    return proto3.util.equals(InboundWebhookDeliveryTargetThread, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.InboundWebhookDeliveryTargetChannel
+ */
+export class InboundWebhookDeliveryTargetChannel extends Message<InboundWebhookDeliveryTargetChannel> {
+  /**
+   * @generated from field: string channel_id = 1;
+   */
+  channelId = "";
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title = "";
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.InboundWebhookDeliveryTargetThread threads = 3;
+   */
+  threads: InboundWebhookDeliveryTargetThread[] = [];
+
+  constructor(data?: PartialMessage<InboundWebhookDeliveryTargetChannel>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.InboundWebhookDeliveryTargetChannel";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "threads", kind: "message", T: InboundWebhookDeliveryTargetThread, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhookDeliveryTargetChannel {
+    return new InboundWebhookDeliveryTargetChannel().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryTargetChannel {
+    return new InboundWebhookDeliveryTargetChannel().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryTargetChannel {
+    return new InboundWebhookDeliveryTargetChannel().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: InboundWebhookDeliveryTargetChannel | PlainMessage<InboundWebhookDeliveryTargetChannel> | undefined, b: InboundWebhookDeliveryTargetChannel | PlainMessage<InboundWebhookDeliveryTargetChannel> | undefined): boolean {
+    return proto3.util.equals(InboundWebhookDeliveryTargetChannel, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.InboundWebhookDeliveryDirectChannel
+ */
+export class InboundWebhookDeliveryDirectChannel extends Message<InboundWebhookDeliveryDirectChannel> {
+  /**
+   * @generated from field: optional string channel_id = 1;
+   */
+  channelId?: string;
+
+  /**
+   * @generated from field: optional string title = 2;
+   */
+  title?: string;
+
+  constructor(data?: PartialMessage<InboundWebhookDeliveryDirectChannel>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.InboundWebhookDeliveryDirectChannel";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhookDeliveryDirectChannel {
+    return new InboundWebhookDeliveryDirectChannel().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryDirectChannel {
+    return new InboundWebhookDeliveryDirectChannel().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InboundWebhookDeliveryDirectChannel {
+    return new InboundWebhookDeliveryDirectChannel().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: InboundWebhookDeliveryDirectChannel | PlainMessage<InboundWebhookDeliveryDirectChannel> | undefined, b: InboundWebhookDeliveryDirectChannel | PlainMessage<InboundWebhookDeliveryDirectChannel> | undefined): boolean {
+    return proto3.util.equals(InboundWebhookDeliveryDirectChannel, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ListInboundWebhookDeliveryTargetsRequest
+ */
+export class ListInboundWebhookDeliveryTargetsRequest extends Message<ListInboundWebhookDeliveryTargetsRequest> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  constructor(data?: PartialMessage<ListInboundWebhookDeliveryTargetsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ListInboundWebhookDeliveryTargetsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListInboundWebhookDeliveryTargetsRequest {
+    return new ListInboundWebhookDeliveryTargetsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListInboundWebhookDeliveryTargetsRequest {
+    return new ListInboundWebhookDeliveryTargetsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListInboundWebhookDeliveryTargetsRequest {
+    return new ListInboundWebhookDeliveryTargetsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListInboundWebhookDeliveryTargetsRequest | PlainMessage<ListInboundWebhookDeliveryTargetsRequest> | undefined, b: ListInboundWebhookDeliveryTargetsRequest | PlainMessage<ListInboundWebhookDeliveryTargetsRequest> | undefined): boolean {
+    return proto3.util.equals(ListInboundWebhookDeliveryTargetsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ListInboundWebhookDeliveryTargetsResponse
+ */
+export class ListInboundWebhookDeliveryTargetsResponse extends Message<ListInboundWebhookDeliveryTargetsResponse> {
+  /**
+   * @generated from field: bool available = 1;
+   */
+  available = false;
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.InboundWebhookDeliveryTargetChannel channels = 2;
+   */
+  channels: InboundWebhookDeliveryTargetChannel[] = [];
+
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhookDeliveryDirectChannel direct_channel = 3;
+   */
+  directChannel?: InboundWebhookDeliveryDirectChannel;
+
+  constructor(data?: PartialMessage<ListInboundWebhookDeliveryTargetsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ListInboundWebhookDeliveryTargetsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "available", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "channels", kind: "message", T: InboundWebhookDeliveryTargetChannel, repeated: true },
+    { no: 3, name: "direct_channel", kind: "message", T: InboundWebhookDeliveryDirectChannel },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListInboundWebhookDeliveryTargetsResponse {
+    return new ListInboundWebhookDeliveryTargetsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListInboundWebhookDeliveryTargetsResponse {
+    return new ListInboundWebhookDeliveryTargetsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListInboundWebhookDeliveryTargetsResponse {
+    return new ListInboundWebhookDeliveryTargetsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListInboundWebhookDeliveryTargetsResponse | PlainMessage<ListInboundWebhookDeliveryTargetsResponse> | undefined, b: ListInboundWebhookDeliveryTargetsResponse | PlainMessage<ListInboundWebhookDeliveryTargetsResponse> | undefined): boolean {
+    return proto3.util.equals(ListInboundWebhookDeliveryTargetsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.InboundWebhookRoute
+ */
+export class InboundWebhookRoute extends Message<InboundWebhookRoute> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string channel_id = 2;
+   */
+  channelId = "";
+
+  /**
+   * @generated from field: optional string thread_id = 3;
+   */
+  threadId?: string;
+
+  /**
+   * @generated from field: string instructions = 4;
+   */
+  instructions = "";
+
+  /**
+   * @generated from field: bool enabled = 5;
+   */
+  enabled = false;
+
+  constructor(data?: PartialMessage<InboundWebhookRoute>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.InboundWebhookRoute";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "instructions", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InboundWebhookRoute {
+    return new InboundWebhookRoute().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InboundWebhookRoute {
+    return new InboundWebhookRoute().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InboundWebhookRoute {
+    return new InboundWebhookRoute().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: InboundWebhookRoute | PlainMessage<InboundWebhookRoute> | undefined, b: InboundWebhookRoute | PlainMessage<InboundWebhookRoute> | undefined): boolean {
+    return proto3.util.equals(InboundWebhookRoute, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpsertInboundWebhookRouteRequest
+ */
+export class UpsertInboundWebhookRouteRequest extends Message<UpsertInboundWebhookRouteRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string route_id = 2;
+   */
+  routeId?: string;
+
+  /**
+   * @generated from field: string channel_id = 3;
+   */
+  channelId = "";
+
+  /**
+   * @generated from field: optional string thread_id = 4;
+   */
+  threadId?: string;
+
+  /**
+   * @generated from field: string instructions = 5;
+   */
+  instructions = "";
+
+  /**
+   * @generated from field: optional bool enabled = 6;
+   */
+  enabled?: boolean;
+
+  /**
+   * @generated from field: optional bool auto_approve = 7;
+   */
+  autoApprove?: boolean;
+
+  constructor(data?: PartialMessage<UpsertInboundWebhookRouteRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpsertInboundWebhookRouteRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "route_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "instructions", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 7, name: "auto_approve", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpsertInboundWebhookRouteRequest {
+    return new UpsertInboundWebhookRouteRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpsertInboundWebhookRouteRequest {
+    return new UpsertInboundWebhookRouteRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpsertInboundWebhookRouteRequest {
+    return new UpsertInboundWebhookRouteRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpsertInboundWebhookRouteRequest | PlainMessage<UpsertInboundWebhookRouteRequest> | undefined, b: UpsertInboundWebhookRouteRequest | PlainMessage<UpsertInboundWebhookRouteRequest> | undefined): boolean {
+    return proto3.util.equals(UpsertInboundWebhookRouteRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpsertInboundWebhookRouteResponse
+ */
+export class UpsertInboundWebhookRouteResponse extends Message<UpsertInboundWebhookRouteResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhookRoute route = 2;
+   */
+  route?: InboundWebhookRoute;
+
+  constructor(data?: PartialMessage<UpsertInboundWebhookRouteResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpsertInboundWebhookRouteResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+    { no: 2, name: "route", kind: "message", T: InboundWebhookRoute },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpsertInboundWebhookRouteResponse {
+    return new UpsertInboundWebhookRouteResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpsertInboundWebhookRouteResponse {
+    return new UpsertInboundWebhookRouteResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpsertInboundWebhookRouteResponse {
+    return new UpsertInboundWebhookRouteResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpsertInboundWebhookRouteResponse | PlainMessage<UpsertInboundWebhookRouteResponse> | undefined, b: UpsertInboundWebhookRouteResponse | PlainMessage<UpsertInboundWebhookRouteResponse> | undefined): boolean {
+    return proto3.util.equals(UpsertInboundWebhookRouteResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RemoveInboundWebhookRouteRequest
+ */
+export class RemoveInboundWebhookRouteRequest extends Message<RemoveInboundWebhookRouteRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string route_id = 2;
+   */
+  routeId?: string;
+
+  /**
+   * @generated from field: optional string channel_id = 3;
+   */
+  channelId?: string;
+
+  /**
+   * @generated from field: optional string thread_id = 4;
+   */
+  threadId?: string;
+
+  constructor(data?: PartialMessage<RemoveInboundWebhookRouteRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RemoveInboundWebhookRouteRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "route_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveInboundWebhookRouteRequest {
+    return new RemoveInboundWebhookRouteRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveInboundWebhookRouteRequest {
+    return new RemoveInboundWebhookRouteRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveInboundWebhookRouteRequest {
+    return new RemoveInboundWebhookRouteRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveInboundWebhookRouteRequest | PlainMessage<RemoveInboundWebhookRouteRequest> | undefined, b: RemoveInboundWebhookRouteRequest | PlainMessage<RemoveInboundWebhookRouteRequest> | undefined): boolean {
+    return proto3.util.equals(RemoveInboundWebhookRouteRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RemoveInboundWebhookRouteResponse
+ */
+export class RemoveInboundWebhookRouteResponse extends Message<RemoveInboundWebhookRouteResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  constructor(data?: PartialMessage<RemoveInboundWebhookRouteResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RemoveInboundWebhookRouteResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveInboundWebhookRouteResponse {
+    return new RemoveInboundWebhookRouteResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveInboundWebhookRouteResponse {
+    return new RemoveInboundWebhookRouteResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveInboundWebhookRouteResponse {
+    return new RemoveInboundWebhookRouteResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveInboundWebhookRouteResponse | PlainMessage<RemoveInboundWebhookRouteResponse> | undefined, b: RemoveInboundWebhookRouteResponse | PlainMessage<RemoveInboundWebhookRouteResponse> | undefined): boolean {
+    return proto3.util.equals(RemoveInboundWebhookRouteResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RecordInboundWebhookDeliveryRequest
+ */
+export class RecordInboundWebhookDeliveryRequest extends Message<RecordInboundWebhookDeliveryRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: bool is_event = 2;
+   */
+  isEvent = false;
+
+  constructor(data?: PartialMessage<RecordInboundWebhookDeliveryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RecordInboundWebhookDeliveryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "is_event", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RecordInboundWebhookDeliveryRequest {
+    return new RecordInboundWebhookDeliveryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RecordInboundWebhookDeliveryRequest {
+    return new RecordInboundWebhookDeliveryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RecordInboundWebhookDeliveryRequest {
+    return new RecordInboundWebhookDeliveryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RecordInboundWebhookDeliveryRequest | PlainMessage<RecordInboundWebhookDeliveryRequest> | undefined, b: RecordInboundWebhookDeliveryRequest | PlainMessage<RecordInboundWebhookDeliveryRequest> | undefined): boolean {
+    return proto3.util.equals(RecordInboundWebhookDeliveryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RecordInboundWebhookDeliveryResponse
+ */
+export class RecordInboundWebhookDeliveryResponse extends Message<RecordInboundWebhookDeliveryResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  constructor(data?: PartialMessage<RecordInboundWebhookDeliveryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RecordInboundWebhookDeliveryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RecordInboundWebhookDeliveryResponse {
+    return new RecordInboundWebhookDeliveryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RecordInboundWebhookDeliveryResponse {
+    return new RecordInboundWebhookDeliveryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RecordInboundWebhookDeliveryResponse {
+    return new RecordInboundWebhookDeliveryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RecordInboundWebhookDeliveryResponse | PlainMessage<RecordInboundWebhookDeliveryResponse> | undefined, b: RecordInboundWebhookDeliveryResponse | PlainMessage<RecordInboundWebhookDeliveryResponse> | undefined): boolean {
+    return proto3.util.equals(RecordInboundWebhookDeliveryResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RecordInboundWebhookRunStartedRequest
+ */
+export class RecordInboundWebhookRunStartedRequest extends Message<RecordInboundWebhookRunStartedRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<RecordInboundWebhookRunStartedRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RecordInboundWebhookRunStartedRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RecordInboundWebhookRunStartedRequest {
+    return new RecordInboundWebhookRunStartedRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RecordInboundWebhookRunStartedRequest {
+    return new RecordInboundWebhookRunStartedRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RecordInboundWebhookRunStartedRequest {
+    return new RecordInboundWebhookRunStartedRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RecordInboundWebhookRunStartedRequest | PlainMessage<RecordInboundWebhookRunStartedRequest> | undefined, b: RecordInboundWebhookRunStartedRequest | PlainMessage<RecordInboundWebhookRunStartedRequest> | undefined): boolean {
+    return proto3.util.equals(RecordInboundWebhookRunStartedRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.RecordInboundWebhookRunStartedResponse
+ */
+export class RecordInboundWebhookRunStartedResponse extends Message<RecordInboundWebhookRunStartedResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  constructor(data?: PartialMessage<RecordInboundWebhookRunStartedResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.RecordInboundWebhookRunStartedResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RecordInboundWebhookRunStartedResponse {
+    return new RecordInboundWebhookRunStartedResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RecordInboundWebhookRunStartedResponse {
+    return new RecordInboundWebhookRunStartedResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RecordInboundWebhookRunStartedResponse {
+    return new RecordInboundWebhookRunStartedResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RecordInboundWebhookRunStartedResponse | PlainMessage<RecordInboundWebhookRunStartedResponse> | undefined, b: RecordInboundWebhookRunStartedResponse | PlainMessage<RecordInboundWebhookRunStartedResponse> | undefined): boolean {
+    return proto3.util.equals(RecordInboundWebhookRunStartedResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpdateInboundWebhookIfStatusRequest
+ */
+export class UpdateInboundWebhookIfStatusRequest extends Message<UpdateInboundWebhookIfStatusRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.InboundWebhookStatus allowed_statuses = 2;
+   */
+  allowedStatuses: InboundWebhookStatus[] = [];
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableInboundWebhookStatus status = 3;
+   */
+  status?: NullableInboundWebhookStatus;
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableString name = 4;
+   */
+  name?: NullableString;
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableString instructions = 5;
+   */
+  instructions?: NullableString;
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableString last_error = 6;
+   */
+  lastError?: NullableString;
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableTimestamp next_maintenance_at = 7;
+   */
+  nextMaintenanceAt?: NullableTimestamp;
+
+  /**
+   * @generated from field: lobehub.v1.integration.NullableTimestamp last_delivery_at = 8;
+   */
+  lastDeliveryAt?: NullableTimestamp;
+
+  /**
+   * @generated from field: optional int64 maintenance_failures = 9;
+   */
+  maintenanceFailures?: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Struct state_patch = 10;
+   */
+  statePatch?: Struct;
+
+  constructor(data?: PartialMessage<UpdateInboundWebhookIfStatusRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpdateInboundWebhookIfStatusRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "allowed_statuses", kind: "enum", T: proto3.getEnumType(InboundWebhookStatus), repeated: true },
+    { no: 3, name: "status", kind: "message", T: NullableInboundWebhookStatus },
+    { no: 4, name: "name", kind: "message", T: NullableString },
+    { no: 5, name: "instructions", kind: "message", T: NullableString },
+    { no: 6, name: "last_error", kind: "message", T: NullableString },
+    { no: 7, name: "next_maintenance_at", kind: "message", T: NullableTimestamp },
+    { no: 8, name: "last_delivery_at", kind: "message", T: NullableTimestamp },
+    { no: 9, name: "maintenance_failures", kind: "scalar", T: 3 /* ScalarType.INT64 */, opt: true },
+    { no: 10, name: "state_patch", kind: "message", T: Struct },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateInboundWebhookIfStatusRequest {
+    return new UpdateInboundWebhookIfStatusRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateInboundWebhookIfStatusRequest {
+    return new UpdateInboundWebhookIfStatusRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateInboundWebhookIfStatusRequest {
+    return new UpdateInboundWebhookIfStatusRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateInboundWebhookIfStatusRequest | PlainMessage<UpdateInboundWebhookIfStatusRequest> | undefined, b: UpdateInboundWebhookIfStatusRequest | PlainMessage<UpdateInboundWebhookIfStatusRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateInboundWebhookIfStatusRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.UpdateInboundWebhookIfStatusResponse
+ */
+export class UpdateInboundWebhookIfStatusResponse extends Message<UpdateInboundWebhookIfStatusResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.InboundWebhook webhook = 1;
+   */
+  webhook?: InboundWebhook;
+
+  /**
+   * @generated from field: bool updated = 2;
+   */
+  updated = false;
+
+  constructor(data?: PartialMessage<UpdateInboundWebhookIfStatusResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.UpdateInboundWebhookIfStatusResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "webhook", kind: "message", T: InboundWebhook },
+    { no: 2, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateInboundWebhookIfStatusResponse {
+    return new UpdateInboundWebhookIfStatusResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateInboundWebhookIfStatusResponse {
+    return new UpdateInboundWebhookIfStatusResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateInboundWebhookIfStatusResponse {
+    return new UpdateInboundWebhookIfStatusResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateInboundWebhookIfStatusResponse | PlainMessage<UpdateInboundWebhookIfStatusResponse> | undefined, b: UpdateInboundWebhookIfStatusResponse | PlainMessage<UpdateInboundWebhookIfStatusResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateInboundWebhookIfStatusResponse, a, b);
   }
 }
 

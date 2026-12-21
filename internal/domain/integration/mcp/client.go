@@ -70,6 +70,7 @@ type activeLegacyCall struct {
 	service    *ElicitationService
 	deadline   time.Time
 	toolCallID string
+	binding    string
 }
 
 // NewClient constructs an MCP client over transport. The client owns the

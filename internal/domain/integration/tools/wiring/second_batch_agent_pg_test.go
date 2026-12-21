@@ -453,6 +453,43 @@ func TestAgentDocumentsToolRealPG(t *testing.T) {
 	})
 	requireToolErrorCode(t, err, tools.ErrorCodePermissionDenied)
 
+	// currentTopic filtering runs in SQL before pagination: a newer
+	// agent-scoped document must not consume the limit page.
+	executeToolOK(t, registry, tools.Call{
+		Identifier: tools.AgentDocumentsIdentifier,
+		Action:     "createDocument",
+		Arguments: mustJSONArgs(t, map[string]any{
+			"title": "Topic One", "content": "first", "scope": "currentTopic",
+		}),
+		Scope: scope,
+	})
+	executeToolOK(t, registry, tools.Call{
+		Identifier: tools.AgentDocumentsIdentifier,
+		Action:     "createDocument",
+		Arguments: mustJSONArgs(t, map[string]any{
+			"title": "Topic Two", "content": "second", "scope": "currentTopic",
+		}),
+		Scope: scope,
+	})
+	executeToolOK(t, registry, tools.Call{
+		Identifier: tools.AgentDocumentsIdentifier,
+		Action:     "createDocument",
+		Arguments: mustJSONArgs(t, map[string]any{
+			"title": "Agent Only", "content": "agent", "scope": "agent",
+		}),
+		Scope: scope,
+	})
+	topicList := executeToolOK(t, registry, tools.Call{
+		Identifier: tools.AgentDocumentsIdentifier,
+		Action:     "listDocuments",
+		Arguments:  mustJSONArgs(t, map[string]any{"limit": 1, "scope": "currentTopic"}),
+		Scope:      scope,
+	})
+	topicDocs, _ := decodeOutput(t, topicList.Output)["documents"].([]any)
+	if len(topicDocs) != 1 || topicDocs[0].(map[string]any)["title"] != "Topic Two" {
+		t.Fatalf("currentTopic listDocuments = %v, want Topic Two", topicDocs)
+	}
+
 	_, err = registry.Execute(context.Background(), tools.Call{
 		Identifier: tools.AgentDocumentsIdentifier,
 		Action:     "listDocuments",

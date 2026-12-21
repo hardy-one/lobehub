@@ -13,6 +13,22 @@ type GroupManagementPort interface {
 	Broadcast(ctx context.Context, scope Scope, input GroupBroadcastInput) (GroupOrchestrationReceipt, error)
 	ExecuteAgentTask(ctx context.Context, scope Scope, input GroupExecuteTaskInput) (GroupOrchestrationReceipt, error)
 	ExecuteAgentTasks(ctx context.Context, scope Scope, input GroupExecuteTasksInput) (GroupOrchestrationReceipt, error)
+	Vote(ctx context.Context, scope Scope, input GroupVoteInput) (GroupOrchestrationReceipt, error)
+}
+
+// GroupVoteOption is one choice offered to voters.
+type GroupVoteOption struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// GroupVoteInput is the vote initiation payload.
+type GroupVoteInput struct {
+	Question         string            `json:"question"`
+	Options          []GroupVoteOption `json:"options"`
+	VoterAgentIDs    []string          `json:"voterAgentIds,omitempty"`
+	RequireReasoning bool              `json:"requireReasoning"`
 }
 
 // GroupSpeakInput is the speak payload.
@@ -51,6 +67,7 @@ type GroupOrchestrationReceipt struct {
 	Deferred bool     `json:"deferred,omitempty"`
 	Status   string   `json:"status"`
 	TaskID   string   `json:"taskId,omitempty"`
+	VoteID   string   `json:"voteId,omitempty"`
 }
 
 // GroupManagementTool implements lobe-group-management.
@@ -112,7 +129,7 @@ func (*GroupManagementTool) Manifest() Manifest {
 					}, "agentId", "title", "instruction"), 0, 0),
 					"skipCallSupervisor": map[string]any{"default": false, "type": "boolean"},
 				}, "tasks")),
-			batchAction("vote", "Initiate a vote among agents (not implemented; use broadcast instead).", []string{PermissionGroupManagementOrch}, InterventionPolicy{Mode: InterventionNever},
+			batchAction("vote", "Initiate a vote among group agents on a question with structured options.", []string{PermissionGroupManagementOrch}, InterventionPolicy{Mode: InterventionNever},
 				batchObject(map[string]any{
 					"question": map[string]any{"type": "string"},
 					"options": batchArray(batchObject(map[string]any{
@@ -215,8 +232,73 @@ func (t *GroupManagementTool) Execute(ctx context.Context, inv Invocation) (Tool
 		}
 		return groupReceiptOutput("executeAgentTasks", receipt, fmt.Sprintf("Started %d parallel task(s).", len(tasks))), nil
 	case "vote":
-		return ToolOutput{}, NewError(ErrorCodeFailedPrecondition,
-			"voting is not yet implemented; use broadcast to collect opinions instead")
+		question, err := batchRequireString(inv.Action, inv.Arguments, "question")
+		if err != nil {
+			return ToolOutput{}, err
+		}
+		rawOptions, ok := inv.Arguments["options"].([]any)
+		if !ok || len(rawOptions) == 0 {
+			return ToolOutput{}, actionError(inv.Action, "options", "requires at least one option")
+		}
+		if len(rawOptions) > 20 {
+			return ToolOutput{}, actionError(inv.Action, "options", "must have at most 20 options")
+		}
+		options := make([]GroupVoteOption, 0, len(rawOptions))
+		seenOptionIDs := make(map[string]struct{}, len(rawOptions))
+		for index, raw := range rawOptions {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				return ToolOutput{}, actionError(inv.Action, fmt.Sprintf("options[%d]", index), "must be an object")
+			}
+			id, ok := item["id"].(string)
+			if !ok || strings.TrimSpace(id) == "" || len(id) > 64 {
+				return ToolOutput{}, actionError(inv.Action, fmt.Sprintf("options[%d].id", index), "must be a non-empty string up to 64 characters")
+			}
+			if _, duplicate := seenOptionIDs[id]; duplicate {
+				return ToolOutput{}, actionError(inv.Action, fmt.Sprintf("options[%d].id", index), "must be unique")
+			}
+			label, ok := item["label"].(string)
+			if !ok || strings.TrimSpace(label) == "" {
+				return ToolOutput{}, actionError(inv.Action, fmt.Sprintf("options[%d].label", index), "is required")
+			}
+			description, _ := item["description"].(string)
+			seenOptionIDs[id] = struct{}{}
+			options = append(options, GroupVoteOption{
+				ID: id, Label: label, Description: description,
+			})
+		}
+		voterAgentIDs := cleanNonEmptyStrings(stringSliceArg(inv.Arguments, "voterAgentIds"))
+		requireReasoning := true
+		if raw, ok := inv.Arguments["requireReasoning"].(bool); ok {
+			requireReasoning = raw
+		}
+		receipt, err := t.port.Vote(ctx, inv.Scope, GroupVoteInput{
+			Question:         question,
+			Options:          options,
+			VoterAgentIDs:    voterAgentIDs,
+			RequireReasoning: requireReasoning,
+		})
+		if err != nil {
+			return ToolOutput{}, err
+		}
+		status := receipt.Status
+		if status == "" {
+			status = "pending"
+		}
+		optionIDs := make([]string, 0, len(options))
+		for _, option := range options {
+			optionIDs = append(optionIDs, option.ID)
+		}
+		state := map[string]any{
+			"type":             "vote",
+			"status":           status,
+			"voteId":           receipt.VoteID,
+			"question":         question,
+			"optionIds":        optionIDs,
+			"voterAgentIds":    voterAgentIDs,
+			"requireReasoning": requireReasoning,
+		}
+		return batchPortOutput(state, fmt.Sprintf("Started vote %q with %d option(s).", question, len(options))), nil
 	default:
 		return ToolOutput{}, batchUnknownAction("group-management", inv.Action)
 	}
@@ -261,6 +343,9 @@ func groupReceiptOutput(action string, receipt GroupOrchestrationReceipt, conten
 	}
 	if receipt.TaskID != "" {
 		state["taskId"] = receipt.TaskID
+	}
+	if receipt.VoteID != "" {
+		state["voteId"] = receipt.VoteID
 	}
 	return batchPortOutput(state, content)
 }

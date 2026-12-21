@@ -23,6 +23,7 @@ import (
 	integration "github.com/hardy-one/lobehub-native/internal/domain/integration"
 	integrationapi "github.com/hardy-one/lobehub-native/internal/domain/integration/api"
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/integration/mcp"
 	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
@@ -39,6 +40,8 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/edge/webapi/createimagecomfyui"
 	"github.com/hardy-one/lobehub-native/internal/platform/crypto"
 	"github.com/hardy-one/lobehub-native/internal/platform/postgres"
+	platformredis "github.com/hardy-one/lobehub-native/internal/platform/redis"
+	"github.com/hardy-one/lobehub-native/internal/platform/redis/messengerlink"
 )
 
 type options struct {
@@ -130,6 +133,7 @@ type Runtime struct {
 	servicePaths []string
 	sqlDB        *sql.DB
 	pool         *postgres.Pool
+	redisManager *platformredis.Manager
 
 	closeOnce sync.Once
 	closeErr  error
@@ -205,6 +209,7 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		return nil, fmt.Errorf("assembly: create integration secret cipher: %w", err)
 	}
 
+	redisManager := platformredis.NewManager(platformredis.ConfigFromEnv())
 	edgeServer, err := buildEdgeServer(
 		sqlDB,
 		cfg,
@@ -218,8 +223,10 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		resolved.observer,
 		resolved.rateLimit,
 		resolved.extraServices,
+		redisManager,
 	)
 	if err != nil {
+		_ = redisManager.Close()
 		cleanup()
 		return nil, err
 	}
@@ -268,6 +275,7 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		servicePaths: edgeServer.ServicePaths(),
 		sqlDB:        sqlDB,
 		pool:         pool,
+		redisManager: redisManager,
 	}, nil
 }
 
@@ -359,6 +367,11 @@ func (r *Runtime) Close() error {
 		}
 		if r.pool != nil {
 			r.pool.Close()
+		}
+		if r.redisManager != nil {
+			if err := r.redisManager.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("assembly: close redis manager: %w", err))
+			}
 		}
 		r.closeErr = errors.Join(errs...)
 	})
@@ -460,6 +473,7 @@ func buildEdgeServer(
 	observer middleware.Observer,
 	rateLimit edgeserver.RateLimitOptions,
 	extraServices []edgeserver.ServiceFactory,
+	redisManager *platformredis.Manager,
 ) (*edgeserver.Server, error) {
 	identityService := identityapp.NewResourcePermissionService(db, identityapp.WithClock(now))
 	apiKeyService := identityapp.NewAPIKeyService(
@@ -472,6 +486,20 @@ func buildEdgeServer(
 	integrationOpts := []integrationapi.HandlerOption{
 		integrationapi.WithClock(now),
 		integrationapi.WithSecretCipher(cipher),
+	}
+	if redisManager != nil && redisManager.Config().Enabled() {
+		elicitationService := mcp.NewElicitationService(mcp.ElicitationServiceOptions{
+			Store:          integrationapp.NewRedisMCPElicitationStore(redisManager),
+			Now:            now,
+			DefaultTimeout: mcp.DefaultElicitationTimeout,
+		})
+		integrationOpts = append(integrationOpts,
+			integrationapi.WithMCPElicitationService(elicitationService),
+			integrationapi.WithMCPElicitationTimeout(mcp.DefaultElicitationTimeout),
+			integrationapi.WithMessengerLinkTokenStore(
+				messengerlink.New(redisManager, messengerlink.WithClock(now)),
+			),
+		)
 	}
 	projectHandler := workspaceapi.NewProjectHandler(db, workspaceapp.WithClock(now))
 	projectOpsHandler := workspaceapi.NewProjectOpsHandler(db, workspaceapp.WithClock(now))

@@ -215,3 +215,16 @@ Handler option：
 - `AgentMailHandler` 未提供 starred/archived/read 标志 RPC（冻结 schema 无字段），
   未实现真实 SMTP/IMAP/Gmail/Outlook 收发、OAuth、附件字节存储、病毒扫描、同步
   worker 与 edge/cmd 装配。
+
+
+## 第十七批应用层收尾接口（LOBE-827）
+
+在既有服务上新增向后兼容 RPC：`ConnectorToolService` 的
+`StartConnectorToolCall`/`GetConnectorToolCall`/`ResolveConnectorToolCall`/
+`CancelConnectorToolCall`；`ConnectorService` 的 agent bind/unbind/copy/mount/unmount 与
+policy 查询/更新；`InboundWebhookService` 的 delivery targets、route upsert/remove、
+delivery/run-started/status-guarded 维护写入与 `UpdateInboundWebhook.expected_config`；
+`AgentInboxService` 的 entry join、wake claim/release/markWoken、digest claim、quota 与
+wait-consumed；`MessengerAccountLinkService` 的 link token issue/peek/consume/consumed
+查询。`HandlerOption` 新增 `WithMCPElicitationService`、`WithMCPElicitationTimeout` 与
+`WithMessengerLinkTokenStore`，edge assembly 在 Redis 启用时注入持久化实现。

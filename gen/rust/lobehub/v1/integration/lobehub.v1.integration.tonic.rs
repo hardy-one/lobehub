@@ -1,1129 +1,5 @@
 // @generated
 /// Generated client implementations.
-pub mod integration_service_client {
-    #![allow(
-        unused_variables,
-        dead_code,
-        missing_docs,
-        clippy::wildcard_imports,
-        clippy::let_unit_value,
-    )]
-    use tonic::codegen::*;
-    use tonic::codegen::http::Uri;
-    #[derive(Debug, Clone)]
-    pub struct IntegrationServiceClient<T> {
-        inner: tonic::client::Grpc<T>,
-    }
-    impl IntegrationServiceClient<tonic::transport::Channel> {
-        /// Attempt to create a new client by connecting to a given endpoint.
-        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
-        where
-            D: TryInto<tonic::transport::Endpoint>,
-            D::Error: Into<StdError>,
-        {
-            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
-            Ok(Self::new(conn))
-        }
-    }
-    impl<T> IntegrationServiceClient<T>
-    where
-        T: tonic::client::GrpcService<tonic::body::Body>,
-        T::Error: Into<StdError>,
-        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
-        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
-    {
-        pub fn new(inner: T) -> Self {
-            let inner = tonic::client::Grpc::new(inner);
-            Self { inner }
-        }
-        pub fn with_origin(inner: T, origin: Uri) -> Self {
-            let inner = tonic::client::Grpc::with_origin(inner, origin);
-            Self { inner }
-        }
-        pub fn with_interceptor<F>(
-            inner: T,
-            interceptor: F,
-        ) -> IntegrationServiceClient<InterceptedService<T, F>>
-        where
-            F: tonic::service::Interceptor,
-            T::ResponseBody: Default,
-            T: tonic::codegen::Service<
-                http::Request<tonic::body::Body>,
-                Response = http::Response<
-                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
-                >,
-            >,
-            <T as tonic::codegen::Service<
-                http::Request<tonic::body::Body>,
-            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
-        {
-            IntegrationServiceClient::new(InterceptedService::new(inner, interceptor))
-        }
-        /// Compress requests with the given encoding.
-        ///
-        /// This requires the server to support it otherwise it might respond with an
-        /// error.
-        #[must_use]
-        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.inner = self.inner.send_compressed(encoding);
-            self
-        }
-        /// Enable decompressing responses.
-        #[must_use]
-        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.inner = self.inner.accept_compressed(encoding);
-            self
-        }
-        /// Limits the maximum size of a decoded message.
-        ///
-        /// Default: `4MB`
-        #[must_use]
-        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
-            self.inner = self.inner.max_decoding_message_size(limit);
-            self
-        }
-        /// Limits the maximum size of an encoded message.
-        ///
-        /// Default: `usize::MAX`
-        #[must_use]
-        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
-            self.inner = self.inner.max_encoding_message_size(limit);
-            self
-        }
-    }
-}
-/// Generated server implementations.
-pub mod integration_service_server {
-    #![allow(
-        unused_variables,
-        dead_code,
-        missing_docs,
-        clippy::wildcard_imports,
-        clippy::let_unit_value,
-    )]
-    use tonic::codegen::*;
-    /// Generated trait containing gRPC methods that should be implemented for use with IntegrationServiceServer.
-    #[async_trait]
-    pub trait IntegrationService: std::marker::Send + std::marker::Sync + 'static {}
-    #[derive(Debug)]
-    pub struct IntegrationServiceServer<T> {
-        inner: Arc<T>,
-        accept_compression_encodings: EnabledCompressionEncodings,
-        send_compression_encodings: EnabledCompressionEncodings,
-        max_decoding_message_size: Option<usize>,
-        max_encoding_message_size: Option<usize>,
-    }
-    impl<T> IntegrationServiceServer<T> {
-        pub fn new(inner: T) -> Self {
-            Self::from_arc(Arc::new(inner))
-        }
-        pub fn from_arc(inner: Arc<T>) -> Self {
-            Self {
-                inner,
-                accept_compression_encodings: Default::default(),
-                send_compression_encodings: Default::default(),
-                max_decoding_message_size: None,
-                max_encoding_message_size: None,
-            }
-        }
-        pub fn with_interceptor<F>(
-            inner: T,
-            interceptor: F,
-        ) -> InterceptedService<Self, F>
-        where
-            F: tonic::service::Interceptor,
-        {
-            InterceptedService::new(Self::new(inner), interceptor)
-        }
-        /// Enable decompressing requests with the given encoding.
-        #[must_use]
-        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.accept_compression_encodings.enable(encoding);
-            self
-        }
-        /// Compress responses with the given encoding, if the client supports it.
-        #[must_use]
-        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.send_compression_encodings.enable(encoding);
-            self
-        }
-        /// Limits the maximum size of a decoded message.
-        ///
-        /// Default: `4MB`
-        #[must_use]
-        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
-            self.max_decoding_message_size = Some(limit);
-            self
-        }
-        /// Limits the maximum size of an encoded message.
-        ///
-        /// Default: `usize::MAX`
-        #[must_use]
-        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
-            self.max_encoding_message_size = Some(limit);
-            self
-        }
-    }
-    impl<T, B> tonic::codegen::Service<http::Request<B>> for IntegrationServiceServer<T>
-    where
-        T: IntegrationService,
-        B: Body + std::marker::Send + 'static,
-        B::Error: Into<StdError> + std::marker::Send + 'static,
-    {
-        type Response = http::Response<tonic::body::Body>;
-        type Error = std::convert::Infallible;
-        type Future = BoxFuture<Self::Response, Self::Error>;
-        fn poll_ready(
-            &mut self,
-            _cx: &mut Context<'_>,
-        ) -> Poll<std::result::Result<(), Self::Error>> {
-            Poll::Ready(Ok(()))
-        }
-        fn call(&mut self, req: http::Request<B>) -> Self::Future {
-            match req.uri().path() {
-                _ => {
-                    Box::pin(async move {
-                        let mut response = http::Response::new(
-                            tonic::body::Body::default(),
-                        );
-                        let headers = response.headers_mut();
-                        headers
-                            .insert(
-                                tonic::Status::GRPC_STATUS,
-                                (tonic::Code::Unimplemented as i32).into(),
-                            );
-                        headers
-                            .insert(
-                                http::header::CONTENT_TYPE,
-                                tonic::metadata::GRPC_CONTENT_TYPE,
-                            );
-                        Ok(response)
-                    })
-                }
-            }
-        }
-    }
-    impl<T> Clone for IntegrationServiceServer<T> {
-        fn clone(&self) -> Self {
-            let inner = self.inner.clone();
-            Self {
-                inner,
-                accept_compression_encodings: self.accept_compression_encodings,
-                send_compression_encodings: self.send_compression_encodings,
-                max_decoding_message_size: self.max_decoding_message_size,
-                max_encoding_message_size: self.max_encoding_message_size,
-            }
-        }
-    }
-    /// Generated gRPC service name
-    pub const SERVICE_NAME: &str = "lobehub.v1.integration.IntegrationService";
-    impl<T> tonic::server::NamedService for IntegrationServiceServer<T> {
-        const NAME: &'static str = SERVICE_NAME;
-    }
-}
-/// Generated client implementations.
-pub mod agent_inbox_service_client {
-    #![allow(
-        unused_variables,
-        dead_code,
-        missing_docs,
-        clippy::wildcard_imports,
-        clippy::let_unit_value,
-    )]
-    use tonic::codegen::*;
-    use tonic::codegen::http::Uri;
-    #[derive(Debug, Clone)]
-    pub struct AgentInboxServiceClient<T> {
-        inner: tonic::client::Grpc<T>,
-    }
-    impl AgentInboxServiceClient<tonic::transport::Channel> {
-        /// Attempt to create a new client by connecting to a given endpoint.
-        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
-        where
-            D: TryInto<tonic::transport::Endpoint>,
-            D::Error: Into<StdError>,
-        {
-            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
-            Ok(Self::new(conn))
-        }
-    }
-    impl<T> AgentInboxServiceClient<T>
-    where
-        T: tonic::client::GrpcService<tonic::body::Body>,
-        T::Error: Into<StdError>,
-        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
-        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
-    {
-        pub fn new(inner: T) -> Self {
-            let inner = tonic::client::Grpc::new(inner);
-            Self { inner }
-        }
-        pub fn with_origin(inner: T, origin: Uri) -> Self {
-            let inner = tonic::client::Grpc::with_origin(inner, origin);
-            Self { inner }
-        }
-        pub fn with_interceptor<F>(
-            inner: T,
-            interceptor: F,
-        ) -> AgentInboxServiceClient<InterceptedService<T, F>>
-        where
-            F: tonic::service::Interceptor,
-            T::ResponseBody: Default,
-            T: tonic::codegen::Service<
-                http::Request<tonic::body::Body>,
-                Response = http::Response<
-                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
-                >,
-            >,
-            <T as tonic::codegen::Service<
-                http::Request<tonic::body::Body>,
-            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
-        {
-            AgentInboxServiceClient::new(InterceptedService::new(inner, interceptor))
-        }
-        /// Compress requests with the given encoding.
-        ///
-        /// This requires the server to support it otherwise it might respond with an
-        /// error.
-        #[must_use]
-        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.inner = self.inner.send_compressed(encoding);
-            self
-        }
-        /// Enable decompressing responses.
-        #[must_use]
-        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.inner = self.inner.accept_compressed(encoding);
-            self
-        }
-        /// Limits the maximum size of a decoded message.
-        ///
-        /// Default: `4MB`
-        #[must_use]
-        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
-            self.inner = self.inner.max_decoding_message_size(limit);
-            self
-        }
-        /// Limits the maximum size of an encoded message.
-        ///
-        /// Default: `usize::MAX`
-        #[must_use]
-        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
-            self.inner = self.inner.max_encoding_message_size(limit);
-            self
-        }
-        pub async fn deliver_inbox_message(
-            &mut self,
-            request: impl tonic::IntoRequest<super::DeliverInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::DeliverInboxMessageResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/DeliverInboxMessage",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "DeliverInboxMessage",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn get_inbox_message(
-            &mut self,
-            request: impl tonic::IntoRequest<super::GetInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::GetInboxMessageResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/GetInboxMessage",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "GetInboxMessage",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn list_inbox_messages(
-            &mut self,
-            request: impl tonic::IntoRequest<super::ListInboxMessagesRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::ListInboxMessagesResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/ListInboxMessages",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "ListInboxMessages",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn update_inbox_message(
-            &mut self,
-            request: impl tonic::IntoRequest<super::UpdateInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::UpdateInboxMessageResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/UpdateInboxMessage",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "UpdateInboxMessage",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn delete_inbox_message(
-            &mut self,
-            request: impl tonic::IntoRequest<super::DeleteInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::DeleteInboxMessageResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/DeleteInboxMessage",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "DeleteInboxMessage",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn mark_inbox_messages_read(
-            &mut self,
-            request: impl tonic::IntoRequest<super::MarkInboxMessagesReadRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::MarkInboxMessagesReadResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/MarkInboxMessagesRead",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "MarkInboxMessagesRead",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn mark_agent_inbox_read(
-            &mut self,
-            request: impl tonic::IntoRequest<super::MarkAgentInboxReadRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::MarkAgentInboxReadResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/MarkAgentInboxRead",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "MarkAgentInboxRead",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn count_unread_inbox_messages(
-            &mut self,
-            request: impl tonic::IntoRequest<super::CountUnreadInboxMessagesRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::CountUnreadInboxMessagesResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "lobehub.v1.integration.AgentInboxService",
-                        "CountUnreadInboxMessages",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
-    }
-}
-/// Generated server implementations.
-pub mod agent_inbox_service_server {
-    #![allow(
-        unused_variables,
-        dead_code,
-        missing_docs,
-        clippy::wildcard_imports,
-        clippy::let_unit_value,
-    )]
-    use tonic::codegen::*;
-    /// Generated trait containing gRPC methods that should be implemented for use with AgentInboxServiceServer.
-    #[async_trait]
-    pub trait AgentInboxService: std::marker::Send + std::marker::Sync + 'static {
-        async fn deliver_inbox_message(
-            &self,
-            request: tonic::Request<super::DeliverInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::DeliverInboxMessageResponse>,
-            tonic::Status,
-        >;
-        async fn get_inbox_message(
-            &self,
-            request: tonic::Request<super::GetInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::GetInboxMessageResponse>,
-            tonic::Status,
-        >;
-        async fn list_inbox_messages(
-            &self,
-            request: tonic::Request<super::ListInboxMessagesRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::ListInboxMessagesResponse>,
-            tonic::Status,
-        >;
-        async fn update_inbox_message(
-            &self,
-            request: tonic::Request<super::UpdateInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::UpdateInboxMessageResponse>,
-            tonic::Status,
-        >;
-        async fn delete_inbox_message(
-            &self,
-            request: tonic::Request<super::DeleteInboxMessageRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::DeleteInboxMessageResponse>,
-            tonic::Status,
-        >;
-        async fn mark_inbox_messages_read(
-            &self,
-            request: tonic::Request<super::MarkInboxMessagesReadRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::MarkInboxMessagesReadResponse>,
-            tonic::Status,
-        >;
-        async fn mark_agent_inbox_read(
-            &self,
-            request: tonic::Request<super::MarkAgentInboxReadRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::MarkAgentInboxReadResponse>,
-            tonic::Status,
-        >;
-        async fn count_unread_inbox_messages(
-            &self,
-            request: tonic::Request<super::CountUnreadInboxMessagesRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::CountUnreadInboxMessagesResponse>,
-            tonic::Status,
-        >;
-    }
-    #[derive(Debug)]
-    pub struct AgentInboxServiceServer<T> {
-        inner: Arc<T>,
-        accept_compression_encodings: EnabledCompressionEncodings,
-        send_compression_encodings: EnabledCompressionEncodings,
-        max_decoding_message_size: Option<usize>,
-        max_encoding_message_size: Option<usize>,
-    }
-    impl<T> AgentInboxServiceServer<T> {
-        pub fn new(inner: T) -> Self {
-            Self::from_arc(Arc::new(inner))
-        }
-        pub fn from_arc(inner: Arc<T>) -> Self {
-            Self {
-                inner,
-                accept_compression_encodings: Default::default(),
-                send_compression_encodings: Default::default(),
-                max_decoding_message_size: None,
-                max_encoding_message_size: None,
-            }
-        }
-        pub fn with_interceptor<F>(
-            inner: T,
-            interceptor: F,
-        ) -> InterceptedService<Self, F>
-        where
-            F: tonic::service::Interceptor,
-        {
-            InterceptedService::new(Self::new(inner), interceptor)
-        }
-        /// Enable decompressing requests with the given encoding.
-        #[must_use]
-        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.accept_compression_encodings.enable(encoding);
-            self
-        }
-        /// Compress responses with the given encoding, if the client supports it.
-        #[must_use]
-        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
-            self.send_compression_encodings.enable(encoding);
-            self
-        }
-        /// Limits the maximum size of a decoded message.
-        ///
-        /// Default: `4MB`
-        #[must_use]
-        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
-            self.max_decoding_message_size = Some(limit);
-            self
-        }
-        /// Limits the maximum size of an encoded message.
-        ///
-        /// Default: `usize::MAX`
-        #[must_use]
-        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
-            self.max_encoding_message_size = Some(limit);
-            self
-        }
-    }
-    impl<T, B> tonic::codegen::Service<http::Request<B>> for AgentInboxServiceServer<T>
-    where
-        T: AgentInboxService,
-        B: Body + std::marker::Send + 'static,
-        B::Error: Into<StdError> + std::marker::Send + 'static,
-    {
-        type Response = http::Response<tonic::body::Body>;
-        type Error = std::convert::Infallible;
-        type Future = BoxFuture<Self::Response, Self::Error>;
-        fn poll_ready(
-            &mut self,
-            _cx: &mut Context<'_>,
-        ) -> Poll<std::result::Result<(), Self::Error>> {
-            Poll::Ready(Ok(()))
-        }
-        fn call(&mut self, req: http::Request<B>) -> Self::Future {
-            match req.uri().path() {
-                "/lobehub.v1.integration.AgentInboxService/DeliverInboxMessage" => {
-                    #[allow(non_camel_case_types)]
-                    struct DeliverInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::DeliverInboxMessageRequest>
-                    for DeliverInboxMessageSvc<T> {
-                        type Response = super::DeliverInboxMessageResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::DeliverInboxMessageRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::deliver_inbox_message(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = DeliverInboxMessageSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/GetInboxMessage" => {
-                    #[allow(non_camel_case_types)]
-                    struct GetInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::GetInboxMessageRequest>
-                    for GetInboxMessageSvc<T> {
-                        type Response = super::GetInboxMessageResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::GetInboxMessageRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::get_inbox_message(&inner, request)
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = GetInboxMessageSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/ListInboxMessages" => {
-                    #[allow(non_camel_case_types)]
-                    struct ListInboxMessagesSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::ListInboxMessagesRequest>
-                    for ListInboxMessagesSvc<T> {
-                        type Response = super::ListInboxMessagesResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::ListInboxMessagesRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::list_inbox_messages(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = ListInboxMessagesSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/UpdateInboxMessage" => {
-                    #[allow(non_camel_case_types)]
-                    struct UpdateInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::UpdateInboxMessageRequest>
-                    for UpdateInboxMessageSvc<T> {
-                        type Response = super::UpdateInboxMessageResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::UpdateInboxMessageRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::update_inbox_message(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = UpdateInboxMessageSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/DeleteInboxMessage" => {
-                    #[allow(non_camel_case_types)]
-                    struct DeleteInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::DeleteInboxMessageRequest>
-                    for DeleteInboxMessageSvc<T> {
-                        type Response = super::DeleteInboxMessageResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::DeleteInboxMessageRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::delete_inbox_message(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = DeleteInboxMessageSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/MarkInboxMessagesRead" => {
-                    #[allow(non_camel_case_types)]
-                    struct MarkInboxMessagesReadSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::MarkInboxMessagesReadRequest>
-                    for MarkInboxMessagesReadSvc<T> {
-                        type Response = super::MarkInboxMessagesReadResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::MarkInboxMessagesReadRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::mark_inbox_messages_read(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = MarkInboxMessagesReadSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/MarkAgentInboxRead" => {
-                    #[allow(non_camel_case_types)]
-                    struct MarkAgentInboxReadSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::MarkAgentInboxReadRequest>
-                    for MarkAgentInboxReadSvc<T> {
-                        type Response = super::MarkAgentInboxReadResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::MarkAgentInboxReadRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::mark_agent_inbox_read(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = MarkAgentInboxReadSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages" => {
-                    #[allow(non_camel_case_types)]
-                    struct CountUnreadInboxMessagesSvc<T: AgentInboxService>(pub Arc<T>);
-                    impl<
-                        T: AgentInboxService,
-                    > tonic::server::UnaryService<super::CountUnreadInboxMessagesRequest>
-                    for CountUnreadInboxMessagesSvc<T> {
-                        type Response = super::CountUnreadInboxMessagesResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<
-                                super::CountUnreadInboxMessagesRequest,
-                            >,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as AgentInboxService>::count_unread_inbox_messages(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = CountUnreadInboxMessagesSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                _ => {
-                    Box::pin(async move {
-                        let mut response = http::Response::new(
-                            tonic::body::Body::default(),
-                        );
-                        let headers = response.headers_mut();
-                        headers
-                            .insert(
-                                tonic::Status::GRPC_STATUS,
-                                (tonic::Code::Unimplemented as i32).into(),
-                            );
-                        headers
-                            .insert(
-                                http::header::CONTENT_TYPE,
-                                tonic::metadata::GRPC_CONTENT_TYPE,
-                            );
-                        Ok(response)
-                    })
-                }
-            }
-        }
-    }
-    impl<T> Clone for AgentInboxServiceServer<T> {
-        fn clone(&self) -> Self {
-            let inner = self.inner.clone();
-            Self {
-                inner,
-                accept_compression_encodings: self.accept_compression_encodings,
-                send_compression_encodings: self.send_compression_encodings,
-                max_decoding_message_size: self.max_decoding_message_size,
-                max_encoding_message_size: self.max_encoding_message_size,
-            }
-        }
-    }
-    /// Generated gRPC service name
-    pub const SERVICE_NAME: &str = "lobehub.v1.integration.AgentInboxService";
-    impl<T> tonic::server::NamedService for AgentInboxServiceServer<T> {
-        const NAME: &'static str = SERVICE_NAME;
-    }
-}
-/// Generated client implementations.
 pub mod agent_mail_service_client {
     #![allow(
         unused_variables,
@@ -1926,6 +802,1801 @@ pub mod agent_mail_service_server {
     /// Generated gRPC service name
     pub const SERVICE_NAME: &str = "lobehub.v1.integration.AgentMailService";
     impl<T> tonic::server::NamedService for AgentMailServiceServer<T> {
+        const NAME: &'static str = SERVICE_NAME;
+    }
+}
+/// Generated client implementations.
+pub mod integration_service_client {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    use tonic::codegen::http::Uri;
+    #[derive(Debug, Clone)]
+    pub struct IntegrationServiceClient<T> {
+        inner: tonic::client::Grpc<T>,
+    }
+    impl IntegrationServiceClient<tonic::transport::Channel> {
+        /// Attempt to create a new client by connecting to a given endpoint.
+        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
+        where
+            D: TryInto<tonic::transport::Endpoint>,
+            D::Error: Into<StdError>,
+        {
+            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
+            Ok(Self::new(conn))
+        }
+    }
+    impl<T> IntegrationServiceClient<T>
+    where
+        T: tonic::client::GrpcService<tonic::body::Body>,
+        T::Error: Into<StdError>,
+        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
+        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
+    {
+        pub fn new(inner: T) -> Self {
+            let inner = tonic::client::Grpc::new(inner);
+            Self { inner }
+        }
+        pub fn with_origin(inner: T, origin: Uri) -> Self {
+            let inner = tonic::client::Grpc::with_origin(inner, origin);
+            Self { inner }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> IntegrationServiceClient<InterceptedService<T, F>>
+        where
+            F: tonic::service::Interceptor,
+            T::ResponseBody: Default,
+            T: tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+                Response = http::Response<
+                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
+                >,
+            >,
+            <T as tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
+        {
+            IntegrationServiceClient::new(InterceptedService::new(inner, interceptor))
+        }
+        /// Compress requests with the given encoding.
+        ///
+        /// This requires the server to support it otherwise it might respond with an
+        /// error.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.send_compressed(encoding);
+            self
+        }
+        /// Enable decompressing responses.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.accept_compressed(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_decoding_message_size(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_encoding_message_size(limit);
+            self
+        }
+    }
+}
+/// Generated server implementations.
+pub mod integration_service_server {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    /// Generated trait containing gRPC methods that should be implemented for use with IntegrationServiceServer.
+    #[async_trait]
+    pub trait IntegrationService: std::marker::Send + std::marker::Sync + 'static {}
+    #[derive(Debug)]
+    pub struct IntegrationServiceServer<T> {
+        inner: Arc<T>,
+        accept_compression_encodings: EnabledCompressionEncodings,
+        send_compression_encodings: EnabledCompressionEncodings,
+        max_decoding_message_size: Option<usize>,
+        max_encoding_message_size: Option<usize>,
+    }
+    impl<T> IntegrationServiceServer<T> {
+        pub fn new(inner: T) -> Self {
+            Self::from_arc(Arc::new(inner))
+        }
+        pub fn from_arc(inner: Arc<T>) -> Self {
+            Self {
+                inner,
+                accept_compression_encodings: Default::default(),
+                send_compression_encodings: Default::default(),
+                max_decoding_message_size: None,
+                max_encoding_message_size: None,
+            }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> InterceptedService<Self, F>
+        where
+            F: tonic::service::Interceptor,
+        {
+            InterceptedService::new(Self::new(inner), interceptor)
+        }
+        /// Enable decompressing requests with the given encoding.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.accept_compression_encodings.enable(encoding);
+            self
+        }
+        /// Compress responses with the given encoding, if the client supports it.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.send_compression_encodings.enable(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.max_decoding_message_size = Some(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.max_encoding_message_size = Some(limit);
+            self
+        }
+    }
+    impl<T, B> tonic::codegen::Service<http::Request<B>> for IntegrationServiceServer<T>
+    where
+        T: IntegrationService,
+        B: Body + std::marker::Send + 'static,
+        B::Error: Into<StdError> + std::marker::Send + 'static,
+    {
+        type Response = http::Response<tonic::body::Body>;
+        type Error = std::convert::Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+        fn poll_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<std::result::Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, req: http::Request<B>) -> Self::Future {
+            match req.uri().path() {
+                _ => {
+                    Box::pin(async move {
+                        let mut response = http::Response::new(
+                            tonic::body::Body::default(),
+                        );
+                        let headers = response.headers_mut();
+                        headers
+                            .insert(
+                                tonic::Status::GRPC_STATUS,
+                                (tonic::Code::Unimplemented as i32).into(),
+                            );
+                        headers
+                            .insert(
+                                http::header::CONTENT_TYPE,
+                                tonic::metadata::GRPC_CONTENT_TYPE,
+                            );
+                        Ok(response)
+                    })
+                }
+            }
+        }
+    }
+    impl<T> Clone for IntegrationServiceServer<T> {
+        fn clone(&self) -> Self {
+            let inner = self.inner.clone();
+            Self {
+                inner,
+                accept_compression_encodings: self.accept_compression_encodings,
+                send_compression_encodings: self.send_compression_encodings,
+                max_decoding_message_size: self.max_decoding_message_size,
+                max_encoding_message_size: self.max_encoding_message_size,
+            }
+        }
+    }
+    /// Generated gRPC service name
+    pub const SERVICE_NAME: &str = "lobehub.v1.integration.IntegrationService";
+    impl<T> tonic::server::NamedService for IntegrationServiceServer<T> {
+        const NAME: &'static str = SERVICE_NAME;
+    }
+}
+/// Generated client implementations.
+pub mod agent_inbox_service_client {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    use tonic::codegen::http::Uri;
+    #[derive(Debug, Clone)]
+    pub struct AgentInboxServiceClient<T> {
+        inner: tonic::client::Grpc<T>,
+    }
+    impl AgentInboxServiceClient<tonic::transport::Channel> {
+        /// Attempt to create a new client by connecting to a given endpoint.
+        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
+        where
+            D: TryInto<tonic::transport::Endpoint>,
+            D::Error: Into<StdError>,
+        {
+            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
+            Ok(Self::new(conn))
+        }
+    }
+    impl<T> AgentInboxServiceClient<T>
+    where
+        T: tonic::client::GrpcService<tonic::body::Body>,
+        T::Error: Into<StdError>,
+        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
+        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
+    {
+        pub fn new(inner: T) -> Self {
+            let inner = tonic::client::Grpc::new(inner);
+            Self { inner }
+        }
+        pub fn with_origin(inner: T, origin: Uri) -> Self {
+            let inner = tonic::client::Grpc::with_origin(inner, origin);
+            Self { inner }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> AgentInboxServiceClient<InterceptedService<T, F>>
+        where
+            F: tonic::service::Interceptor,
+            T::ResponseBody: Default,
+            T: tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+                Response = http::Response<
+                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
+                >,
+            >,
+            <T as tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
+        {
+            AgentInboxServiceClient::new(InterceptedService::new(inner, interceptor))
+        }
+        /// Compress requests with the given encoding.
+        ///
+        /// This requires the server to support it otherwise it might respond with an
+        /// error.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.send_compressed(encoding);
+            self
+        }
+        /// Enable decompressing responses.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.accept_compressed(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_decoding_message_size(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_encoding_message_size(limit);
+            self
+        }
+        pub async fn deliver_inbox_message(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeliverInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeliverInboxMessageResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/DeliverInboxMessage",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "DeliverInboxMessage",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_inbox_message(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetInboxMessageResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/GetInboxMessage",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "GetInboxMessage",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_inbox_messages(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListInboxMessagesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboxMessagesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/ListInboxMessages",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "ListInboxMessages",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_inbox_message(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateInboxMessageResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/UpdateInboxMessage",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "UpdateInboxMessage",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn delete_inbox_message(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeleteInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteInboxMessageResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/DeleteInboxMessage",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "DeleteInboxMessage",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn mark_inbox_messages_read(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MarkInboxMessagesReadRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxMessagesReadResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxMessagesRead",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "MarkInboxMessagesRead",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn mark_agent_inbox_read(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MarkAgentInboxReadRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkAgentInboxReadResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/MarkAgentInboxRead",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "MarkAgentInboxRead",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn count_unread_inbox_messages(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CountUnreadInboxMessagesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CountUnreadInboxMessagesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "CountUnreadInboxMessages",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_inbox_entry(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetInboxEntryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetInboxEntryResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/GetInboxEntry",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "GetInboxEntry",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_inbox_entries(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListInboxEntriesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboxEntriesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/ListInboxEntries",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "ListInboxEntries",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn claim_inbox_wake(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ClaimInboxWakeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ClaimInboxWakeResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/ClaimInboxWake",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "ClaimInboxWake",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn release_inbox_wake(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReleaseInboxWakeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReleaseInboxWakeResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/ReleaseInboxWake",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "ReleaseInboxWake",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn mark_inbox_woken(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MarkInboxWokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxWokenResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxWoken",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "MarkInboxWoken",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn claim_inbox_digest(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ClaimInboxDigestRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ClaimInboxDigestResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/ClaimInboxDigest",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "ClaimInboxDigest",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn check_inbox_wake_quota(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CheckInboxWakeQuotaRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CheckInboxWakeQuotaResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/CheckInboxWakeQuota",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "CheckInboxWakeQuota",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn mark_inbox_wait_consumed(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MarkInboxWaitConsumedRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxWaitConsumedResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxWaitConsumed",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.AgentInboxService",
+                        "MarkInboxWaitConsumed",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+    }
+}
+/// Generated server implementations.
+pub mod agent_inbox_service_server {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    /// Generated trait containing gRPC methods that should be implemented for use with AgentInboxServiceServer.
+    #[async_trait]
+    pub trait AgentInboxService: std::marker::Send + std::marker::Sync + 'static {
+        async fn deliver_inbox_message(
+            &self,
+            request: tonic::Request<super::DeliverInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeliverInboxMessageResponse>,
+            tonic::Status,
+        >;
+        async fn get_inbox_message(
+            &self,
+            request: tonic::Request<super::GetInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetInboxMessageResponse>,
+            tonic::Status,
+        >;
+        async fn list_inbox_messages(
+            &self,
+            request: tonic::Request<super::ListInboxMessagesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboxMessagesResponse>,
+            tonic::Status,
+        >;
+        async fn update_inbox_message(
+            &self,
+            request: tonic::Request<super::UpdateInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateInboxMessageResponse>,
+            tonic::Status,
+        >;
+        async fn delete_inbox_message(
+            &self,
+            request: tonic::Request<super::DeleteInboxMessageRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteInboxMessageResponse>,
+            tonic::Status,
+        >;
+        async fn mark_inbox_messages_read(
+            &self,
+            request: tonic::Request<super::MarkInboxMessagesReadRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxMessagesReadResponse>,
+            tonic::Status,
+        >;
+        async fn mark_agent_inbox_read(
+            &self,
+            request: tonic::Request<super::MarkAgentInboxReadRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkAgentInboxReadResponse>,
+            tonic::Status,
+        >;
+        async fn count_unread_inbox_messages(
+            &self,
+            request: tonic::Request<super::CountUnreadInboxMessagesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CountUnreadInboxMessagesResponse>,
+            tonic::Status,
+        >;
+        async fn get_inbox_entry(
+            &self,
+            request: tonic::Request<super::GetInboxEntryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetInboxEntryResponse>,
+            tonic::Status,
+        >;
+        async fn list_inbox_entries(
+            &self,
+            request: tonic::Request<super::ListInboxEntriesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboxEntriesResponse>,
+            tonic::Status,
+        >;
+        async fn claim_inbox_wake(
+            &self,
+            request: tonic::Request<super::ClaimInboxWakeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ClaimInboxWakeResponse>,
+            tonic::Status,
+        >;
+        async fn release_inbox_wake(
+            &self,
+            request: tonic::Request<super::ReleaseInboxWakeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReleaseInboxWakeResponse>,
+            tonic::Status,
+        >;
+        async fn mark_inbox_woken(
+            &self,
+            request: tonic::Request<super::MarkInboxWokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxWokenResponse>,
+            tonic::Status,
+        >;
+        async fn claim_inbox_digest(
+            &self,
+            request: tonic::Request<super::ClaimInboxDigestRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ClaimInboxDigestResponse>,
+            tonic::Status,
+        >;
+        async fn check_inbox_wake_quota(
+            &self,
+            request: tonic::Request<super::CheckInboxWakeQuotaRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CheckInboxWakeQuotaResponse>,
+            tonic::Status,
+        >;
+        async fn mark_inbox_wait_consumed(
+            &self,
+            request: tonic::Request<super::MarkInboxWaitConsumedRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MarkInboxWaitConsumedResponse>,
+            tonic::Status,
+        >;
+    }
+    #[derive(Debug)]
+    pub struct AgentInboxServiceServer<T> {
+        inner: Arc<T>,
+        accept_compression_encodings: EnabledCompressionEncodings,
+        send_compression_encodings: EnabledCompressionEncodings,
+        max_decoding_message_size: Option<usize>,
+        max_encoding_message_size: Option<usize>,
+    }
+    impl<T> AgentInboxServiceServer<T> {
+        pub fn new(inner: T) -> Self {
+            Self::from_arc(Arc::new(inner))
+        }
+        pub fn from_arc(inner: Arc<T>) -> Self {
+            Self {
+                inner,
+                accept_compression_encodings: Default::default(),
+                send_compression_encodings: Default::default(),
+                max_decoding_message_size: None,
+                max_encoding_message_size: None,
+            }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> InterceptedService<Self, F>
+        where
+            F: tonic::service::Interceptor,
+        {
+            InterceptedService::new(Self::new(inner), interceptor)
+        }
+        /// Enable decompressing requests with the given encoding.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.accept_compression_encodings.enable(encoding);
+            self
+        }
+        /// Compress responses with the given encoding, if the client supports it.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.send_compression_encodings.enable(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.max_decoding_message_size = Some(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.max_encoding_message_size = Some(limit);
+            self
+        }
+    }
+    impl<T, B> tonic::codegen::Service<http::Request<B>> for AgentInboxServiceServer<T>
+    where
+        T: AgentInboxService,
+        B: Body + std::marker::Send + 'static,
+        B::Error: Into<StdError> + std::marker::Send + 'static,
+    {
+        type Response = http::Response<tonic::body::Body>;
+        type Error = std::convert::Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+        fn poll_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<std::result::Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, req: http::Request<B>) -> Self::Future {
+            match req.uri().path() {
+                "/lobehub.v1.integration.AgentInboxService/DeliverInboxMessage" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeliverInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::DeliverInboxMessageRequest>
+                    for DeliverInboxMessageSvc<T> {
+                        type Response = super::DeliverInboxMessageResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeliverInboxMessageRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::deliver_inbox_message(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeliverInboxMessageSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/GetInboxMessage" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::GetInboxMessageRequest>
+                    for GetInboxMessageSvc<T> {
+                        type Response = super::GetInboxMessageResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetInboxMessageRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::get_inbox_message(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetInboxMessageSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/ListInboxMessages" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListInboxMessagesSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::ListInboxMessagesRequest>
+                    for ListInboxMessagesSvc<T> {
+                        type Response = super::ListInboxMessagesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListInboxMessagesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::list_inbox_messages(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListInboxMessagesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/UpdateInboxMessage" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::UpdateInboxMessageRequest>
+                    for UpdateInboxMessageSvc<T> {
+                        type Response = super::UpdateInboxMessageResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateInboxMessageRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::update_inbox_message(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateInboxMessageSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/DeleteInboxMessage" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeleteInboxMessageSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::DeleteInboxMessageRequest>
+                    for DeleteInboxMessageSvc<T> {
+                        type Response = super::DeleteInboxMessageResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeleteInboxMessageRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::delete_inbox_message(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeleteInboxMessageSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxMessagesRead" => {
+                    #[allow(non_camel_case_types)]
+                    struct MarkInboxMessagesReadSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::MarkInboxMessagesReadRequest>
+                    for MarkInboxMessagesReadSvc<T> {
+                        type Response = super::MarkInboxMessagesReadResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MarkInboxMessagesReadRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::mark_inbox_messages_read(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MarkInboxMessagesReadSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/MarkAgentInboxRead" => {
+                    #[allow(non_camel_case_types)]
+                    struct MarkAgentInboxReadSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::MarkAgentInboxReadRequest>
+                    for MarkAgentInboxReadSvc<T> {
+                        type Response = super::MarkAgentInboxReadResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MarkAgentInboxReadRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::mark_agent_inbox_read(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MarkAgentInboxReadSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/CountUnreadInboxMessages" => {
+                    #[allow(non_camel_case_types)]
+                    struct CountUnreadInboxMessagesSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::CountUnreadInboxMessagesRequest>
+                    for CountUnreadInboxMessagesSvc<T> {
+                        type Response = super::CountUnreadInboxMessagesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CountUnreadInboxMessagesRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::count_unread_inbox_messages(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CountUnreadInboxMessagesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/GetInboxEntry" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetInboxEntrySvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::GetInboxEntryRequest>
+                    for GetInboxEntrySvc<T> {
+                        type Response = super::GetInboxEntryResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetInboxEntryRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::get_inbox_entry(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetInboxEntrySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/ListInboxEntries" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListInboxEntriesSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::ListInboxEntriesRequest>
+                    for ListInboxEntriesSvc<T> {
+                        type Response = super::ListInboxEntriesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListInboxEntriesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::list_inbox_entries(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListInboxEntriesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/ClaimInboxWake" => {
+                    #[allow(non_camel_case_types)]
+                    struct ClaimInboxWakeSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::ClaimInboxWakeRequest>
+                    for ClaimInboxWakeSvc<T> {
+                        type Response = super::ClaimInboxWakeResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ClaimInboxWakeRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::claim_inbox_wake(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ClaimInboxWakeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/ReleaseInboxWake" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReleaseInboxWakeSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::ReleaseInboxWakeRequest>
+                    for ReleaseInboxWakeSvc<T> {
+                        type Response = super::ReleaseInboxWakeResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReleaseInboxWakeRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::release_inbox_wake(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReleaseInboxWakeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxWoken" => {
+                    #[allow(non_camel_case_types)]
+                    struct MarkInboxWokenSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::MarkInboxWokenRequest>
+                    for MarkInboxWokenSvc<T> {
+                        type Response = super::MarkInboxWokenResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MarkInboxWokenRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::mark_inbox_woken(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MarkInboxWokenSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/ClaimInboxDigest" => {
+                    #[allow(non_camel_case_types)]
+                    struct ClaimInboxDigestSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::ClaimInboxDigestRequest>
+                    for ClaimInboxDigestSvc<T> {
+                        type Response = super::ClaimInboxDigestResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ClaimInboxDigestRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::claim_inbox_digest(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ClaimInboxDigestSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/CheckInboxWakeQuota" => {
+                    #[allow(non_camel_case_types)]
+                    struct CheckInboxWakeQuotaSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::CheckInboxWakeQuotaRequest>
+                    for CheckInboxWakeQuotaSvc<T> {
+                        type Response = super::CheckInboxWakeQuotaResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CheckInboxWakeQuotaRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::check_inbox_wake_quota(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CheckInboxWakeQuotaSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.AgentInboxService/MarkInboxWaitConsumed" => {
+                    #[allow(non_camel_case_types)]
+                    struct MarkInboxWaitConsumedSvc<T: AgentInboxService>(pub Arc<T>);
+                    impl<
+                        T: AgentInboxService,
+                    > tonic::server::UnaryService<super::MarkInboxWaitConsumedRequest>
+                    for MarkInboxWaitConsumedSvc<T> {
+                        type Response = super::MarkInboxWaitConsumedResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MarkInboxWaitConsumedRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentInboxService>::mark_inbox_wait_consumed(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MarkInboxWaitConsumedSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                _ => {
+                    Box::pin(async move {
+                        let mut response = http::Response::new(
+                            tonic::body::Body::default(),
+                        );
+                        let headers = response.headers_mut();
+                        headers
+                            .insert(
+                                tonic::Status::GRPC_STATUS,
+                                (tonic::Code::Unimplemented as i32).into(),
+                            );
+                        headers
+                            .insert(
+                                http::header::CONTENT_TYPE,
+                                tonic::metadata::GRPC_CONTENT_TYPE,
+                            );
+                        Ok(response)
+                    })
+                }
+            }
+        }
+    }
+    impl<T> Clone for AgentInboxServiceServer<T> {
+        fn clone(&self) -> Self {
+            let inner = self.inner.clone();
+            Self {
+                inner,
+                accept_compression_encodings: self.accept_compression_encodings,
+                send_compression_encodings: self.send_compression_encodings,
+                max_decoding_message_size: self.max_decoding_message_size,
+                max_encoding_message_size: self.max_encoding_message_size,
+            }
+        }
+    }
+    /// Generated gRPC service name
+    pub const SERVICE_NAME: &str = "lobehub.v1.integration.AgentInboxService";
+    impl<T> tonic::server::NamedService for AgentInboxServiceServer<T> {
         const NAME: &'static str = SERVICE_NAME;
     }
 }
@@ -3689,6 +4360,209 @@ pub mod connector_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn bind_connector_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::BindConnectorAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BindConnectorAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/BindConnectorAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "BindConnectorAgent",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn unbind_connector_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UnbindConnectorAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UnbindConnectorAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/UnbindConnectorAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "UnbindConnectorAgent",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn copy_connector_to_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CopyConnectorToAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CopyConnectorToAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/CopyConnectorToAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "CopyConnectorToAgent",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn mount_connector_to_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MountConnectorToAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MountConnectorToAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/MountConnectorToAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "MountConnectorToAgent",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn unmount_connector_from_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UnmountConnectorFromAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UnmountConnectorFromAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/UnmountConnectorFromAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "UnmountConnectorFromAgent",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_connector_manage_policy(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetConnectorManagePolicyRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetConnectorManagePolicyResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/GetConnectorManagePolicy",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "GetConnectorManagePolicy",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_connector_manage_policy(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateConnectorManagePolicyRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateConnectorManagePolicyResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorService/UpdateConnectorManagePolicy",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorService",
+                        "UpdateConnectorManagePolicy",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -3744,6 +4618,55 @@ pub mod connector_service_server {
             request: tonic::Request<super::DeleteConnectorRequest>,
         ) -> std::result::Result<
             tonic::Response<super::DeleteConnectorResponse>,
+            tonic::Status,
+        >;
+        async fn bind_connector_agent(
+            &self,
+            request: tonic::Request<super::BindConnectorAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BindConnectorAgentResponse>,
+            tonic::Status,
+        >;
+        async fn unbind_connector_agent(
+            &self,
+            request: tonic::Request<super::UnbindConnectorAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UnbindConnectorAgentResponse>,
+            tonic::Status,
+        >;
+        async fn copy_connector_to_agent(
+            &self,
+            request: tonic::Request<super::CopyConnectorToAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CopyConnectorToAgentResponse>,
+            tonic::Status,
+        >;
+        async fn mount_connector_to_agent(
+            &self,
+            request: tonic::Request<super::MountConnectorToAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MountConnectorToAgentResponse>,
+            tonic::Status,
+        >;
+        async fn unmount_connector_from_agent(
+            &self,
+            request: tonic::Request<super::UnmountConnectorFromAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UnmountConnectorFromAgentResponse>,
+            tonic::Status,
+        >;
+        async fn get_connector_manage_policy(
+            &self,
+            request: tonic::Request<super::GetConnectorManagePolicyRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetConnectorManagePolicyResponse>,
+            tonic::Status,
+        >;
+        async fn update_connector_manage_policy(
+            &self,
+            request: tonic::Request<super::UpdateConnectorManagePolicyRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateConnectorManagePolicyResponse>,
             tonic::Status,
         >;
     }
@@ -4087,6 +5010,359 @@ pub mod connector_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = DeleteConnectorSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/BindConnectorAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct BindConnectorAgentSvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<super::BindConnectorAgentRequest>
+                    for BindConnectorAgentSvc<T> {
+                        type Response = super::BindConnectorAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::BindConnectorAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::bind_connector_agent(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = BindConnectorAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/UnbindConnectorAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct UnbindConnectorAgentSvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<super::UnbindConnectorAgentRequest>
+                    for UnbindConnectorAgentSvc<T> {
+                        type Response = super::UnbindConnectorAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UnbindConnectorAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::unbind_connector_agent(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UnbindConnectorAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/CopyConnectorToAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct CopyConnectorToAgentSvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<super::CopyConnectorToAgentRequest>
+                    for CopyConnectorToAgentSvc<T> {
+                        type Response = super::CopyConnectorToAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CopyConnectorToAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::copy_connector_to_agent(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CopyConnectorToAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/MountConnectorToAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct MountConnectorToAgentSvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<super::MountConnectorToAgentRequest>
+                    for MountConnectorToAgentSvc<T> {
+                        type Response = super::MountConnectorToAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MountConnectorToAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::mount_connector_to_agent(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MountConnectorToAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/UnmountConnectorFromAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct UnmountConnectorFromAgentSvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<
+                        super::UnmountConnectorFromAgentRequest,
+                    > for UnmountConnectorFromAgentSvc<T> {
+                        type Response = super::UnmountConnectorFromAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UnmountConnectorFromAgentRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::unmount_connector_from_agent(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UnmountConnectorFromAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/GetConnectorManagePolicy" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetConnectorManagePolicySvc<T: ConnectorService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<super::GetConnectorManagePolicyRequest>
+                    for GetConnectorManagePolicySvc<T> {
+                        type Response = super::GetConnectorManagePolicyResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::GetConnectorManagePolicyRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::get_connector_manage_policy(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetConnectorManagePolicySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorService/UpdateConnectorManagePolicy" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateConnectorManagePolicySvc<T: ConnectorService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConnectorService,
+                    > tonic::server::UnaryService<
+                        super::UpdateConnectorManagePolicyRequest,
+                    > for UpdateConnectorManagePolicySvc<T> {
+                        type Response = super::UpdateConnectorManagePolicyResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UpdateConnectorManagePolicyRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorService>::update_connector_manage_policy(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateConnectorManagePolicySvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -6445,6 +7721,122 @@ pub mod connector_tool_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn start_connector_tool_call(
+            &mut self,
+            request: impl tonic::IntoRequest<super::StartConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartConnectorToolCallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/StartConnectorToolCall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "StartConnectorToolCall",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_connector_tool_call(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetConnectorToolCallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/GetConnectorToolCall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "GetConnectorToolCall",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn resolve_connector_tool_call(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ResolveConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveConnectorToolCallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/ResolveConnectorToolCall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "ResolveConnectorToolCall",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn cancel_connector_tool_call(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CancelConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelConnectorToolCallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/CancelConnectorToolCall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "CancelConnectorToolCall",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -6521,6 +7913,34 @@ pub mod connector_tool_service_server {
             request: tonic::Request<super::CallConnectorToolRequest>,
         ) -> std::result::Result<
             tonic::Response<super::CallConnectorToolResponse>,
+            tonic::Status,
+        >;
+        async fn start_connector_tool_call(
+            &self,
+            request: tonic::Request<super::StartConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartConnectorToolCallResponse>,
+            tonic::Status,
+        >;
+        async fn get_connector_tool_call(
+            &self,
+            request: tonic::Request<super::GetConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetConnectorToolCallResponse>,
+            tonic::Status,
+        >;
+        async fn resolve_connector_tool_call(
+            &self,
+            request: tonic::Request<super::ResolveConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveConnectorToolCallResponse>,
+            tonic::Status,
+        >;
+        async fn cancel_connector_tool_call(
+            &self,
+            request: tonic::Request<super::CancelConnectorToolCallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelConnectorToolCallResponse>,
             tonic::Status,
         >;
     }
@@ -7046,6 +8466,212 @@ pub mod connector_tool_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = CallConnectorToolSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/StartConnectorToolCall" => {
+                    #[allow(non_camel_case_types)]
+                    struct StartConnectorToolCallSvc<T: ConnectorToolService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::StartConnectorToolCallRequest>
+                    for StartConnectorToolCallSvc<T> {
+                        type Response = super::StartConnectorToolCallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::StartConnectorToolCallRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::start_connector_tool_call(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = StartConnectorToolCallSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/GetConnectorToolCall" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetConnectorToolCallSvc<T: ConnectorToolService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::GetConnectorToolCallRequest>
+                    for GetConnectorToolCallSvc<T> {
+                        type Response = super::GetConnectorToolCallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetConnectorToolCallRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::get_connector_tool_call(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetConnectorToolCallSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/ResolveConnectorToolCall" => {
+                    #[allow(non_camel_case_types)]
+                    struct ResolveConnectorToolCallSvc<T: ConnectorToolService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::ResolveConnectorToolCallRequest>
+                    for ResolveConnectorToolCallSvc<T> {
+                        type Response = super::ResolveConnectorToolCallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ResolveConnectorToolCallRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::resolve_connector_tool_call(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ResolveConnectorToolCallSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/CancelConnectorToolCall" => {
+                    #[allow(non_camel_case_types)]
+                    struct CancelConnectorToolCallSvc<T: ConnectorToolService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::CancelConnectorToolCallRequest>
+                    for CancelConnectorToolCallSvc<T> {
+                        type Response = super::CancelConnectorToolCallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CancelConnectorToolCallRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::cancel_connector_tool_call(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CancelConnectorToolCallSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -8675,6 +10301,184 @@ pub mod inbound_webhook_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn list_inbound_webhook_delivery_targets(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::ListInboundWebhookDeliveryTargetsRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboundWebhookDeliveryTargetsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhookDeliveryTargets",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "ListInboundWebhookDeliveryTargets",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn upsert_inbound_webhook_route(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpsertInboundWebhookRouteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpsertInboundWebhookRouteResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/UpsertInboundWebhookRoute",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "UpsertInboundWebhookRoute",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn remove_inbound_webhook_route(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RemoveInboundWebhookRouteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RemoveInboundWebhookRouteResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/RemoveInboundWebhookRoute",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "RemoveInboundWebhookRoute",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn record_inbound_webhook_delivery(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RecordInboundWebhookDeliveryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RecordInboundWebhookDeliveryResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookDelivery",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "RecordInboundWebhookDelivery",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn record_inbound_webhook_run_started(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::RecordInboundWebhookRunStartedRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::RecordInboundWebhookRunStartedResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookRunStarted",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "RecordInboundWebhookRunStarted",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_inbound_webhook_if_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateInboundWebhookIfStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateInboundWebhookIfStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhookIfStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.InboundWebhookService",
+                        "UpdateInboundWebhookIfStatus",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -8751,6 +10555,48 @@ pub mod inbound_webhook_service_server {
             request: tonic::Request<super::ReleaseInboundWebhookWakeRequest>,
         ) -> std::result::Result<
             tonic::Response<super::ReleaseInboundWebhookWakeResponse>,
+            tonic::Status,
+        >;
+        async fn list_inbound_webhook_delivery_targets(
+            &self,
+            request: tonic::Request<super::ListInboundWebhookDeliveryTargetsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListInboundWebhookDeliveryTargetsResponse>,
+            tonic::Status,
+        >;
+        async fn upsert_inbound_webhook_route(
+            &self,
+            request: tonic::Request<super::UpsertInboundWebhookRouteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpsertInboundWebhookRouteResponse>,
+            tonic::Status,
+        >;
+        async fn remove_inbound_webhook_route(
+            &self,
+            request: tonic::Request<super::RemoveInboundWebhookRouteRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RemoveInboundWebhookRouteResponse>,
+            tonic::Status,
+        >;
+        async fn record_inbound_webhook_delivery(
+            &self,
+            request: tonic::Request<super::RecordInboundWebhookDeliveryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RecordInboundWebhookDeliveryResponse>,
+            tonic::Status,
+        >;
+        async fn record_inbound_webhook_run_started(
+            &self,
+            request: tonic::Request<super::RecordInboundWebhookRunStartedRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RecordInboundWebhookRunStartedResponse>,
+            tonic::Status,
+        >;
+        async fn update_inbound_webhook_if_status(
+            &self,
+            request: tonic::Request<super::UpdateInboundWebhookIfStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateInboundWebhookIfStatusResponse>,
             tonic::Status,
         >;
     }
@@ -9276,6 +11122,332 @@ pub mod inbound_webhook_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ReleaseInboundWebhookWakeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhookDeliveryTargets" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListInboundWebhookDeliveryTargetsSvc<
+                        T: InboundWebhookService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::ListInboundWebhookDeliveryTargetsRequest,
+                    > for ListInboundWebhookDeliveryTargetsSvc<T> {
+                        type Response = super::ListInboundWebhookDeliveryTargetsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListInboundWebhookDeliveryTargetsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::list_inbound_webhook_delivery_targets(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListInboundWebhookDeliveryTargetsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/UpsertInboundWebhookRoute" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpsertInboundWebhookRouteSvc<T: InboundWebhookService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::UpsertInboundWebhookRouteRequest,
+                    > for UpsertInboundWebhookRouteSvc<T> {
+                        type Response = super::UpsertInboundWebhookRouteResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UpsertInboundWebhookRouteRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::upsert_inbound_webhook_route(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpsertInboundWebhookRouteSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/RemoveInboundWebhookRoute" => {
+                    #[allow(non_camel_case_types)]
+                    struct RemoveInboundWebhookRouteSvc<T: InboundWebhookService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::RemoveInboundWebhookRouteRequest,
+                    > for RemoveInboundWebhookRouteSvc<T> {
+                        type Response = super::RemoveInboundWebhookRouteResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RemoveInboundWebhookRouteRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::remove_inbound_webhook_route(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RemoveInboundWebhookRouteSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookDelivery" => {
+                    #[allow(non_camel_case_types)]
+                    struct RecordInboundWebhookDeliverySvc<T: InboundWebhookService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::RecordInboundWebhookDeliveryRequest,
+                    > for RecordInboundWebhookDeliverySvc<T> {
+                        type Response = super::RecordInboundWebhookDeliveryResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RecordInboundWebhookDeliveryRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::record_inbound_webhook_delivery(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RecordInboundWebhookDeliverySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookRunStarted" => {
+                    #[allow(non_camel_case_types)]
+                    struct RecordInboundWebhookRunStartedSvc<T: InboundWebhookService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::RecordInboundWebhookRunStartedRequest,
+                    > for RecordInboundWebhookRunStartedSvc<T> {
+                        type Response = super::RecordInboundWebhookRunStartedResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RecordInboundWebhookRunStartedRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::record_inbound_webhook_run_started(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RecordInboundWebhookRunStartedSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhookIfStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateInboundWebhookIfStatusSvc<T: InboundWebhookService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: InboundWebhookService,
+                    > tonic::server::UnaryService<
+                        super::UpdateInboundWebhookIfStatusRequest,
+                    > for UpdateInboundWebhookIfStatusSvc<T> {
+                        type Response = super::UpdateInboundWebhookIfStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UpdateInboundWebhookIfStatusRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as InboundWebhookService>::update_inbound_webhook_if_status(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateInboundWebhookIfStatusSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -10235,6 +12407,124 @@ pub mod messenger_account_link_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn issue_messenger_link_token(
+            &mut self,
+            request: impl tonic::IntoRequest<super::IssueMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::IssueMessengerLinkTokenResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.MessengerAccountLinkService/IssueMessengerLinkToken",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.MessengerAccountLinkService",
+                        "IssueMessengerLinkToken",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn peek_messenger_link_token(
+            &mut self,
+            request: impl tonic::IntoRequest<super::PeekMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PeekMessengerLinkTokenResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.MessengerAccountLinkService/PeekMessengerLinkToken",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.MessengerAccountLinkService",
+                        "PeekMessengerLinkToken",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn consume_messenger_link_token(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ConsumeMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConsumeMessengerLinkTokenResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.MessengerAccountLinkService/ConsumeMessengerLinkToken",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.MessengerAccountLinkService",
+                        "ConsumeMessengerLinkToken",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn peek_consumed_messenger_link_token(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::PeekConsumedMessengerLinkTokenRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::PeekConsumedMessengerLinkTokenResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.MessengerAccountLinkService/PeekConsumedMessengerLinkToken",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.MessengerAccountLinkService",
+                        "PeekConsumedMessengerLinkToken",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -10283,6 +12573,34 @@ pub mod messenger_account_link_service_server {
             request: tonic::Request<super::UnlinkMessengerRequest>,
         ) -> std::result::Result<
             tonic::Response<super::UnlinkMessengerResponse>,
+            tonic::Status,
+        >;
+        async fn issue_messenger_link_token(
+            &self,
+            request: tonic::Request<super::IssueMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::IssueMessengerLinkTokenResponse>,
+            tonic::Status,
+        >;
+        async fn peek_messenger_link_token(
+            &self,
+            request: tonic::Request<super::PeekMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PeekMessengerLinkTokenResponse>,
+            tonic::Status,
+        >;
+        async fn consume_messenger_link_token(
+            &self,
+            request: tonic::Request<super::ConsumeMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConsumeMessengerLinkTokenResponse>,
+            tonic::Status,
+        >;
+        async fn peek_consumed_messenger_link_token(
+            &self,
+            request: tonic::Request<super::PeekConsumedMessengerLinkTokenRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PeekConsumedMessengerLinkTokenResponse>,
             tonic::Status,
         >;
     }
@@ -10608,6 +12926,220 @@ pub mod messenger_account_link_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = UnlinkMessengerSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.MessengerAccountLinkService/IssueMessengerLinkToken" => {
+                    #[allow(non_camel_case_types)]
+                    struct IssueMessengerLinkTokenSvc<T: MessengerAccountLinkService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: MessengerAccountLinkService,
+                    > tonic::server::UnaryService<super::IssueMessengerLinkTokenRequest>
+                    for IssueMessengerLinkTokenSvc<T> {
+                        type Response = super::IssueMessengerLinkTokenResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::IssueMessengerLinkTokenRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessengerAccountLinkService>::issue_messenger_link_token(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = IssueMessengerLinkTokenSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.MessengerAccountLinkService/PeekMessengerLinkToken" => {
+                    #[allow(non_camel_case_types)]
+                    struct PeekMessengerLinkTokenSvc<T: MessengerAccountLinkService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: MessengerAccountLinkService,
+                    > tonic::server::UnaryService<super::PeekMessengerLinkTokenRequest>
+                    for PeekMessengerLinkTokenSvc<T> {
+                        type Response = super::PeekMessengerLinkTokenResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::PeekMessengerLinkTokenRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessengerAccountLinkService>::peek_messenger_link_token(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PeekMessengerLinkTokenSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.MessengerAccountLinkService/ConsumeMessengerLinkToken" => {
+                    #[allow(non_camel_case_types)]
+                    struct ConsumeMessengerLinkTokenSvc<T: MessengerAccountLinkService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: MessengerAccountLinkService,
+                    > tonic::server::UnaryService<
+                        super::ConsumeMessengerLinkTokenRequest,
+                    > for ConsumeMessengerLinkTokenSvc<T> {
+                        type Response = super::ConsumeMessengerLinkTokenResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ConsumeMessengerLinkTokenRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessengerAccountLinkService>::consume_messenger_link_token(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ConsumeMessengerLinkTokenSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.MessengerAccountLinkService/PeekConsumedMessengerLinkToken" => {
+                    #[allow(non_camel_case_types)]
+                    struct PeekConsumedMessengerLinkTokenSvc<
+                        T: MessengerAccountLinkService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: MessengerAccountLinkService,
+                    > tonic::server::UnaryService<
+                        super::PeekConsumedMessengerLinkTokenRequest,
+                    > for PeekConsumedMessengerLinkTokenSvc<T> {
+                        type Response = super::PeekConsumedMessengerLinkTokenResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::PeekConsumedMessengerLinkTokenRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessengerAccountLinkService>::peek_consumed_messenger_link_token(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PeekConsumedMessengerLinkTokenSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

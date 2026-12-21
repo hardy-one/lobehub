@@ -443,17 +443,48 @@ func TestGroupManagementToolRealPG(t *testing.T) {
 	})
 	requireToolErrorCode(t, err, tools.ErrorCodeNotFound)
 
-	// vote is explicitly unimplemented in the tool contract.
-	_, err = registry.Execute(context.Background(), tools.Call{
+	// Vote persists a pending group-management signal with the validated
+	// roster and options; members may be implicit (all enabled members).
+	voteResult := executeToolOK(t, registry, tools.Call{
 		Identifier: tools.GroupManagementIdentifier,
 		Action:     "vote",
 		Arguments: mustJSONArgs(t, map[string]any{
 			"question": "Ship?",
-			"options":  []map[string]any{{"id": "yes", "label": "Yes"}},
+			"options": []map[string]any{
+				{"id": "yes", "label": "Yes"},
+				{"id": "no", "label": "No", "description": "Not yet"},
+			},
+			"requireReasoning": false,
 		}),
 		Scope: scope,
 	})
-	requireToolErrorCode(t, err, tools.ErrorCodeFailedPrecondition)
+	voteOutput := decodeOutput(t, voteResult.Output)
+	voteID, _ := voteOutput["voteId"].(string)
+	if voteID == "" || voteOutput["type"] != "vote" || voteOutput["status"] != "pending" {
+		t.Fatalf("vote output = %v", voteOutput)
+	}
+	if got := queryCount(t, `SELECT count(*) FROM signals
+		WHERE id = $1::uuid AND source = 'group-management' AND type = 'vote'
+			AND status = 'pending' AND scope_key = 'group-management:vote:cg_gm'
+			AND payload->>'question' = 'Ship?'
+			AND jsonb_array_length(payload->'options') = 2
+			AND payload->'voterAgentIds' ? 'agt_gm_one'
+			AND payload->'voterAgentIds' ? 'agt_gm_two'
+			AND payload->>'requireReasoning' = 'false'`, voteID); got != 1 {
+		t.Fatalf("vote signal rows = %d, want 1", got)
+	}
+	// Explicit voters must be enabled group members.
+	_, err = registry.Execute(context.Background(), tools.Call{
+		Identifier: tools.GroupManagementIdentifier,
+		Action:     "vote",
+		Arguments: mustJSONArgs(t, map[string]any{
+			"question":      "Ship?",
+			"options":       []map[string]any{{"id": "yes", "label": "Yes"}},
+			"voterAgentIds": []string{"agt_gm_other"},
+		}),
+		Scope: scope,
+	})
+	requireToolErrorCode(t, err, tools.ErrorCodeNotFound)
 }
 
 func TestAgentSignalToolsRealPG(t *testing.T) {

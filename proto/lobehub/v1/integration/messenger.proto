@@ -57,6 +57,18 @@ service MessengerAccountLinkService {
 
   // Deletes the caller's link(s) for a platform (and optional tenant).
   rpc UnlinkMessenger(UnlinkMessengerRequest) returns (UnlinkMessengerResponse);
+
+  // Issues or reuses a one-shot Redis-backed platform link token.
+  rpc IssueMessengerLinkToken(IssueMessengerLinkTokenRequest) returns (IssueMessengerLinkTokenResponse);
+
+  // Peeks a live link token payload without consuming it.
+  rpc PeekMessengerLinkToken(PeekMessengerLinkTokenRequest) returns (PeekMessengerLinkTokenResponse);
+
+  // Atomically consumes a live link token and writes its consumed marker.
+  rpc ConsumeMessengerLinkToken(ConsumeMessengerLinkTokenRequest) returns (ConsumeMessengerLinkTokenResponse);
+
+  // Returns the consumed marker for a token.
+  rpc PeekConsumedMessengerLinkToken(PeekConsumedMessengerLinkTokenRequest) returns (PeekConsumedMessengerLinkTokenResponse);
 }
 
 // MessengerInstallation is the safe projection of one
@@ -198,4 +210,60 @@ message UnlinkMessengerRequest {
 
 message UnlinkMessengerResponse {
   int32 deleted_count = 1;
+}
+
+
+// MessengerLinkTokenPayload mirrors the Redis LinkTokenPayload.
+message MessengerLinkTokenPayload {
+  int64 created_at = 1;
+  string platform = 2;
+  string platform_user_id = 3;
+  optional string platform_username = 4;
+  optional string tenant_id = 5;
+  optional string tenant_name = 6;
+}
+
+// MessengerLinkTokenConsumed mirrors the post-consume marker.
+message MessengerLinkTokenConsumed {
+  int64 consumed_at = 1;
+  string platform = 2;
+  optional string tenant_id = 3;
+}
+
+message IssueMessengerLinkTokenRequest {
+  string platform = 1;
+  string platform_user_id = 2;
+  optional string platform_username = 3;
+  optional string tenant_id = 4;
+  optional string tenant_name = 5;
+}
+
+message IssueMessengerLinkTokenResponse {
+  string token = 1;
+  MessengerLinkTokenPayload payload = 2;
+}
+
+message PeekMessengerLinkTokenRequest {
+  string token = 1;
+}
+
+message PeekMessengerLinkTokenResponse {
+  optional MessengerLinkTokenPayload payload = 1;
+}
+
+message ConsumeMessengerLinkTokenRequest {
+  string token = 1;
+}
+
+message ConsumeMessengerLinkTokenResponse {
+  optional MessengerLinkTokenPayload payload = 1;
+  optional MessengerLinkTokenConsumed consumed = 2;
+}
+
+message PeekConsumedMessengerLinkTokenRequest {
+  string token = 1;
+}
+
+message PeekConsumedMessengerLinkTokenResponse {
+  optional MessengerLinkTokenConsumed consumed = 1;
 }

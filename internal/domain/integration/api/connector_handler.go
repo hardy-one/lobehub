@@ -285,3 +285,180 @@ func (h *ConnectorHandler) DeleteConnector(
 	}
 	return connect.NewResponse(&integrationv1.DeleteConnectorResponse{Deleted: deleted}), nil
 }
+
+func connectorToProtoResponse(rec *store.ConnectorRecord) (*integrationv1.Connector, error) {
+	return toProtoConnector(rec)
+}
+
+// BindConnectorAgent binds one visible connector to an editable agent.
+func (h *ConnectorHandler) BindConnectorAgent(
+	ctx context.Context,
+	req *connect.Request[integrationv1.BindConnectorAgentRequest],
+) (*connect.Response[integrationv1.BindConnectorAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.BindConnectorAgent(
+		ctx, appActor(actor), req.Msg.GetConnectorId(), req.Msg.GetAgentId(),
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	connector, err := connectorToProtoResponse(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.BindConnectorAgentResponse{Connector: connector}), nil
+}
+
+// UnbindConnectorAgent returns an agent connector to base scope.
+func (h *ConnectorHandler) UnbindConnectorAgent(
+	ctx context.Context,
+	req *connect.Request[integrationv1.UnbindConnectorAgentRequest],
+) (*connect.Response[integrationv1.UnbindConnectorAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.UnbindConnectorAgent(ctx, appActor(actor), req.Msg.GetConnectorId())
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	connector, err := connectorToProtoResponse(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.UnbindConnectorAgentResponse{Connector: connector}), nil
+}
+
+// CopyConnectorToAgent clones one connector into an agent-owned row.
+func (h *ConnectorHandler) CopyConnectorToAgent(
+	ctx context.Context,
+	req *connect.Request[integrationv1.CopyConnectorToAgentRequest],
+) (*connect.Response[integrationv1.CopyConnectorToAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.CopyConnectorToAgent(
+		ctx, appActor(actor), req.Msg.GetConnectorId(), req.Msg.GetAgentId(),
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	connector, err := connectorToProtoResponse(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.CopyConnectorToAgentResponse{Connector: connector}), nil
+}
+
+// MountConnectorToAgent reference-locks a connector onto an agent.
+func (h *ConnectorHandler) MountConnectorToAgent(
+	ctx context.Context,
+	req *connect.Request[integrationv1.MountConnectorToAgentRequest],
+) (*connect.Response[integrationv1.MountConnectorToAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.MountConnectorToAgent(
+		ctx, appActor(actor), req.Msg.GetConnectorId(), req.Msg.GetAgentId(),
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	connector, err := connectorToProtoResponse(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.MountConnectorToAgentResponse{Connector: connector}), nil
+}
+
+// UnmountConnectorFromAgent clears an agent mount lock.
+func (h *ConnectorHandler) UnmountConnectorFromAgent(
+	ctx context.Context,
+	req *connect.Request[integrationv1.UnmountConnectorFromAgentRequest],
+) (*connect.Response[integrationv1.UnmountConnectorFromAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.UnmountConnectorFromAgent(ctx, appActor(actor), req.Msg.GetConnectorId())
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	connector, err := connectorToProtoResponse(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&integrationv1.UnmountConnectorFromAgentResponse{Connector: connector}), nil
+}
+
+func toProtoConnectorManagePolicy(policy *app.ConnectorManagePolicy) *integrationv1.ConnectorManagePolicy {
+	if policy == nil {
+		return nil
+	}
+	return &integrationv1.ConnectorManagePolicy{
+		MemberManage:  policy.MemberManage,
+		CanEditPolicy: policy.CanEditPolicy,
+		CanManage:     policy.CanManage,
+	}
+}
+
+// GetConnectorManagePolicy returns the caller's standing under the policy.
+func (h *ConnectorHandler) GetConnectorManagePolicy(
+	ctx context.Context,
+	req *connect.Request[integrationv1.GetConnectorManagePolicyRequest],
+) (*connect.Response[integrationv1.GetConnectorManagePolicyResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	policy, err := h.service.GetConnectorManagePolicy(ctx, appActor(actor))
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&integrationv1.GetConnectorManagePolicyResponse{
+		Policy: toProtoConnectorManagePolicy(policy),
+	}), nil
+}
+
+// UpdateConnectorManagePolicy updates the workspace policy and audits it.
+func (h *ConnectorHandler) UpdateConnectorManagePolicy(
+	ctx context.Context,
+	req *connect.Request[integrationv1.UpdateConnectorManagePolicyRequest],
+) (*connect.Response[integrationv1.UpdateConnectorManagePolicyResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	policy, err := h.service.UpdateConnectorManagePolicy(
+		ctx, appActor(actor), req.Msg.GetMemberManage(),
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&integrationv1.UpdateConnectorManagePolicyResponse{
+		Policy: toProtoConnectorManagePolicy(policy),
+	}), nil
+}

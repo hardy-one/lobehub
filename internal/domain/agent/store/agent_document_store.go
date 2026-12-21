@@ -83,17 +83,18 @@ func (u AgentDocumentUpdate) Empty() bool {
 
 // ListAgentDocumentsParams filters and paginates agent document bindings.
 type ListAgentDocumentsParams struct {
-	AgentID        *string
-	DocumentID     *string
-	TemplateID     *string
-	PolicyLoad     *string
-	SourceType     *string
-	Keyword        *string
-	ParentID       *string
-	IncludeDeleted bool
-	DeletedOnly    bool
-	Limit          int
-	Offset         int
+	AgentID         *string
+	DocumentID      *string
+	TemplateID      *string
+	PolicyLoad      *string
+	SourceType      *string
+	Keyword         *string
+	ParentID        *string
+	MetadataTopicID *string
+	IncludeDeleted  bool
+	DeletedOnly     bool
+	Limit           int
+	Offset          int
 }
 
 // AgentDocumentRecord mirrors one agent_documents binding joined with its
@@ -920,6 +921,10 @@ func (s *AgentDocumentStore) buildListConditions(
 		conditions = append(conditions,
 			fmt.Sprintf("(d.title ILIKE %s OR d.filename ILIKE %s OR COALESCE(d.description, '') ILIKE %s)",
 				pattern, pattern, pattern))
+	}
+	if params.MetadataTopicID != nil && strings.TrimSpace(*params.MetadataTopicID) != "" {
+		conditions = append(conditions,
+			"d.metadata ->> 'topicId' = "+b.add(strings.TrimSpace(*params.MetadataTopicID)))
 	}
 	return conditions
 }

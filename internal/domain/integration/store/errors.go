@@ -64,6 +64,9 @@ var (
 	// thread) that is missing, outside scope, archived/deleted, or not usable
 	// by the caller and the webhook's agent.
 	ErrWebhookChannelUnavailable = errors.New("integration/store: webhook channel delivery target is unavailable")
+	// ErrWebhookConfigConflict marks an inbound webhook config compare-and-set
+	// that lost to a concurrent edit.
+	ErrWebhookConfigConflict = errors.New("integration/store: inbound webhook config changed")
 	// ErrBotProviderApplicationConflict matches
 	// agent_bot_providers_platform_app_id_unique.
 	ErrBotProviderApplicationConflict = errors.New("integration/store: bot provider application id already bound")

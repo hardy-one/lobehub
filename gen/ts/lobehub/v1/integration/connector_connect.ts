@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateConnectorRequest, CreateConnectorResponse, DeleteConnectorRequest, DeleteConnectorResponse, GetConnectorRequest, GetConnectorResponse, ListConnectorsRequest, ListConnectorsResponse, UpdateConnectorRequest, UpdateConnectorResponse, UpdateConnectorStatusRequest, UpdateConnectorStatusResponse } from "./connector_pb.js";
+import { BindConnectorAgentRequest, BindConnectorAgentResponse, CopyConnectorToAgentRequest, CopyConnectorToAgentResponse, CreateConnectorRequest, CreateConnectorResponse, DeleteConnectorRequest, DeleteConnectorResponse, GetConnectorManagePolicyRequest, GetConnectorManagePolicyResponse, GetConnectorRequest, GetConnectorResponse, ListConnectorsRequest, ListConnectorsResponse, MountConnectorToAgentRequest, MountConnectorToAgentResponse, UnbindConnectorAgentRequest, UnbindConnectorAgentResponse, UnmountConnectorFromAgentRequest, UnmountConnectorFromAgentResponse, UpdateConnectorManagePolicyRequest, UpdateConnectorManagePolicyResponse, UpdateConnectorRequest, UpdateConnectorResponse, UpdateConnectorStatusRequest, UpdateConnectorStatusResponse } from "./connector_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -95,6 +95,83 @@ export const ConnectorService = {
       name: "DeleteConnector",
       I: DeleteConnectorRequest,
       O: DeleteConnectorResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Binds an existing connector to an agent (baseline bindAgent).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.BindConnectorAgent
+     */
+    bindConnectorAgent: {
+      name: "BindConnectorAgent",
+      I: BindConnectorAgentRequest,
+      O: BindConnectorAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Unbinds an agent-owned connector back to base scope (baseline unbindAgent).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.UnbindConnectorAgent
+     */
+    unbindConnectorAgent: {
+      name: "UnbindConnectorAgent",
+      I: UnbindConnectorAgentRequest,
+      O: UnbindConnectorAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Clones a visible connector and its tools into an agent-owned row (baseline copyToAgent).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.CopyConnectorToAgent
+     */
+    copyConnectorToAgent: {
+      name: "CopyConnectorToAgent",
+      I: CopyConnectorToAgentRequest,
+      O: CopyConnectorToAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Mounts (reference-locks) a user connector onto an agent (baseline mountToAgent).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.MountConnectorToAgent
+     */
+    mountConnectorToAgent: {
+      name: "MountConnectorToAgent",
+      I: MountConnectorToAgentRequest,
+      O: MountConnectorToAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Clears a connector's agent mount lock (baseline unmountFromAgent).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.UnmountConnectorFromAgent
+     */
+    unmountConnectorFromAgent: {
+      name: "UnmountConnectorFromAgent",
+      I: UnmountConnectorFromAgentRequest,
+      O: UnmountConnectorFromAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the caller's standing under the workspace connector member-manage policy.
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.GetConnectorManagePolicy
+     */
+    getConnectorManagePolicy: {
+      name: "GetConnectorManagePolicy",
+      I: GetConnectorManagePolicyRequest,
+      O: GetConnectorManagePolicyResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates the workspace connector member-manage policy (owners/admins only).
+     *
+     * @generated from rpc lobehub.v1.integration.ConnectorService.UpdateConnectorManagePolicy
+     */
+    updateConnectorManagePolicy: {
+      name: "UpdateConnectorManagePolicy",
+      I: UpdateConnectorManagePolicyRequest,
+      O: UpdateConnectorManagePolicyResponse,
       kind: MethodKind.Unary,
     },
   }

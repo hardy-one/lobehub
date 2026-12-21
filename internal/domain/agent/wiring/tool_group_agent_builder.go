@@ -79,6 +79,50 @@ func chatGroupMap(rec *store.ChatGroupRecord) map[string]any {
 	}
 }
 
+func (a *GroupAgentBuilderAdapter) hardDeleteAgent(
+	ctx context.Context,
+	scope tools.Scope,
+	agentID string,
+) {
+	if a == nil || a.db == nil || strings.TrimSpace(agentID) == "" {
+		return
+	}
+	agentID = strings.TrimSpace(agentID)
+	userID := strings.TrimSpace(scope.UserID)
+	workspaceID := strings.TrimSpace(scope.WorkspaceID)
+	if workspaceID == "" {
+		_, _ = a.db.ExecContext(context.WithoutCancel(ctx),
+			`DELETE FROM agents WHERE id = $1 AND user_id = $2 AND workspace_id IS NULL`,
+			agentID, userID)
+		return
+	}
+	_, _ = a.db.ExecContext(context.WithoutCancel(ctx),
+		`DELETE FROM agents WHERE id = $1 AND user_id = $2 AND workspace_id = $3`,
+		agentID, userID, workspaceID)
+}
+
+func (a *GroupAgentBuilderAdapter) hardDeleteGroup(
+	ctx context.Context,
+	scope tools.Scope,
+	groupID string,
+) {
+	if a == nil || a.db == nil || strings.TrimSpace(groupID) == "" {
+		return
+	}
+	groupID = strings.TrimSpace(groupID)
+	userID := strings.TrimSpace(scope.UserID)
+	workspaceID := strings.TrimSpace(scope.WorkspaceID)
+	if workspaceID == "" {
+		_, _ = a.db.ExecContext(context.WithoutCancel(ctx),
+			`DELETE FROM chat_groups WHERE id = $1 AND user_id = $2 AND workspace_id IS NULL`,
+			groupID, userID)
+		return
+	}
+	_, _ = a.db.ExecContext(context.WithoutCancel(ctx),
+		`DELETE FROM chat_groups WHERE id = $1 AND user_id = $2 AND workspace_id = $3`,
+		groupID, userID, workspaceID)
+}
+
 func (a *GroupAgentBuilderAdapter) GetAgentInfo(
 	ctx context.Context,
 	scope tools.Scope,
@@ -175,6 +219,10 @@ func (a *GroupAgentBuilderAdapter) createAgentInGroup(
 	if len(input.Tools) > 0 {
 		plugins = input.Tools
 	}
+	groupStore, err := a.groupStoreFor(scope)
+	if err != nil {
+		return nil, "", err
+	}
 	rec, err := service.CreateAgent(ctx, actor, store.CreateAgentInput{
 		Title:       &title,
 		Description: description,
@@ -187,10 +235,6 @@ func (a *GroupAgentBuilderAdapter) createAgentInGroup(
 	if err != nil {
 		return nil, "", mapAgentToolError(err)
 	}
-	groupStore, err := a.groupStoreFor(scope)
-	if err != nil {
-		return nil, "", err
-	}
 	member, err := groupStore.AddMember(ctx, group.ID, store.AddChatGroupMemberInput{
 		AgentID: rec.ID,
 		Role:    role,
@@ -198,6 +242,7 @@ func (a *GroupAgentBuilderAdapter) createAgentInGroup(
 	})
 	if err != nil {
 		_, _ = service.DeleteAgent(ctx, actor, rec.ID)
+		a.hardDeleteAgent(ctx, scope, rec.ID)
 		return nil, "", mapAgentToolError(err)
 	}
 	out := agentRecordMap(rec)
@@ -279,32 +324,42 @@ func (a *GroupAgentBuilderAdapter) CreateGroup(
 			SystemRole:  input.Supervisor.SystemRole,
 			Title:       supervisorTitle,
 		}
-		supervisor, _, supErr := a.createAgentInGroup(ctx, scope, group, supervisorInput, "supervisor", &order)
+		supervisor, supervisorID, supErr := a.createAgentInGroup(
+			ctx, scope, group, supervisorInput, "supervisor", &order,
+		)
 		if supErr != nil {
+			a.hardDeleteGroup(ctx, scope, group.ID)
 			return nil, supErr
 		}
 		if input.Supervisor.Model != "" || input.Supervisor.Provider != "" || input.Supervisor.Params != nil {
 			actor, actErr := actorFromScope(scope)
-			if actErr != nil {
+			if actErr == nil {
+				if service, svcErr := a.config.service(); svcErr == nil {
+					update := store.AgentUpdate{}
+					if input.Supervisor.Model != "" {
+						update.Model = store.SetOptional(stringPtr(input.Supervisor.Model))
+					}
+					if input.Supervisor.Provider != "" {
+						update.Provider = store.SetOptional(stringPtr(input.Supervisor.Provider))
+					}
+					if input.Supervisor.Params != nil {
+						update.Params = store.SetOptional[any](input.Supervisor.Params)
+					}
+					if _, updErr := service.UpdateAgent(ctx, actor, supervisorID, update); updErr != nil {
+						_, _ = service.DeleteAgent(ctx, actor, supervisorID)
+						a.hardDeleteAgent(ctx, scope, supervisorID)
+						a.hardDeleteGroup(ctx, scope, group.ID)
+						return nil, mapAgentToolError(updErr)
+					}
+				} else {
+					a.hardDeleteAgent(ctx, scope, supervisorID)
+					a.hardDeleteGroup(ctx, scope, group.ID)
+					return nil, svcErr
+				}
+			} else {
+				a.hardDeleteAgent(ctx, scope, supervisorID)
+				a.hardDeleteGroup(ctx, scope, group.ID)
 				return nil, actErr
-			}
-			service, svcErr := a.config.service()
-			if svcErr != nil {
-				return nil, svcErr
-			}
-			supervisorID, _ := supervisor["id"].(string)
-			update := store.AgentUpdate{}
-			if input.Supervisor.Model != "" {
-				update.Model = store.SetOptional(stringPtr(input.Supervisor.Model))
-			}
-			if input.Supervisor.Provider != "" {
-				update.Provider = store.SetOptional(stringPtr(input.Supervisor.Provider))
-			}
-			if input.Supervisor.Params != nil {
-				update.Params = store.SetOptional[any](input.Supervisor.Params)
-			}
-			if _, updErr := service.UpdateAgent(ctx, actor, supervisorID, update); updErr != nil {
-				return nil, mapAgentToolError(updErr)
 			}
 		}
 		result["supervisor"] = supervisor
@@ -328,12 +383,23 @@ func (a *GroupAgentBuilderAdapter) BatchCreateAgents(
 		return nil, mapAgentToolError(err)
 	}
 	created := make([]map[string]any, 0, len(inputs))
+	createdIDs := make([]string, 0, len(inputs))
 	for _, input := range inputs {
-		out, _, createErr := a.createAgentInGroup(ctx, scope, group, input, "assistant", nil)
+		out, agentID, createErr := a.createAgentInGroup(ctx, scope, group, input, "assistant", nil)
 		if createErr != nil {
+			actor, _ := actorFromScope(scope)
+			for _, id := range createdIDs {
+				if actor.UserID != "" {
+					if service, svcErr := a.config.service(); svcErr == nil {
+						_, _ = service.DeleteAgent(ctx, actor, id)
+					}
+				}
+				a.hardDeleteAgent(ctx, scope, id)
+			}
 			return nil, createErr
 		}
 		created = append(created, out)
+		createdIDs = append(createdIDs, agentID)
 	}
 	return map[string]any{"agents": created, "createdCount": len(created), "groupId": group.ID}, nil
 }

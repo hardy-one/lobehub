@@ -229,6 +229,7 @@ func (a *AgentDocumentsAdapter) ListDocuments(
 		if topicID == "" {
 			return nil, tools.ErrFailedPrecondition
 		}
+		params.MetadataTopicID = &topicID
 	}
 	if parentID := strings.TrimSpace(input.ParentID); parentID != "" {
 		params.ParentID = &parentID
@@ -243,12 +244,6 @@ func (a *AgentDocumentsAdapter) ListDocuments(
 	}
 	out := make([]tools.AgentDocumentRecord, 0, len(items))
 	for _, item := range items {
-		if input.Scope == "currentTopic" {
-			topicID, _ := item.Metadata["topicId"].(string)
-			if topicID != strings.TrimSpace(scope.TopicID) {
-				continue
-			}
-		}
 		out = append(out, agentDocumentView(item, counts, false))
 	}
 	return out, nil

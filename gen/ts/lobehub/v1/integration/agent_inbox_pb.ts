@@ -4,8 +4,9 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
 import { NullableString, NullableTimestamp } from "./integration_pb.js";
+import { AgentMailAddress, AgentMailAttachment } from "./agent_mail_pb.js";
 
 /**
  * AgentInboxMessage is the projection of one agent_inbox_messages row.
@@ -961,6 +962,891 @@ export class CountUnreadInboxMessagesResponse extends Message<CountUnreadInboxMe
 
   static equals(a: CountUnreadInboxMessagesResponse | PlainMessage<CountUnreadInboxMessagesResponse> | undefined, b: CountUnreadInboxMessagesResponse | PlainMessage<CountUnreadInboxMessagesResponse> | undefined): boolean {
     return proto3.util.equals(CountUnreadInboxMessagesResponse, a, b);
+  }
+}
+
+/**
+ * AgentInboxEntry is one inbox item joined with its source mail content.
+ *
+ * @generated from message lobehub.v1.integration.AgentInboxEntry
+ */
+export class AgentInboxEntry extends Message<AgentInboxEntry> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: optional string account_id = 3;
+   */
+  accountId?: string;
+
+  /**
+   * @generated from field: string source_type = 4;
+   */
+  sourceType = "";
+
+  /**
+   * @generated from field: string source_id = 5;
+   */
+  sourceId = "";
+
+  /**
+   * @generated from field: string from = 6;
+   */
+  from = "";
+
+  /**
+   * @generated from field: optional string subject = 7;
+   */
+  subject?: string;
+
+  /**
+   * @generated from field: optional string preview = 8;
+   */
+  preview?: string;
+
+  /**
+   * @generated from field: string text = 9;
+   */
+  text = "";
+
+  /**
+   * @generated from field: string to = 10;
+   */
+  to = "";
+
+  /**
+   * @generated from field: optional string message_id = 11;
+   */
+  messageId?: string;
+
+  /**
+   * @generated from field: optional string provider_message_id = 12;
+   */
+  providerMessageId?: string;
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.AgentMailAddress reply_to = 13;
+   */
+  replyTo: AgentMailAddress[] = [];
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.AgentMailAttachment attachments = 14;
+   */
+  attachments: AgentMailAttachment[] = [];
+
+  /**
+   * @generated from field: repeated string codes = 15;
+   */
+  codes: string[] = [];
+
+  /**
+   * @generated from field: optional string thread_key = 16;
+   */
+  threadKey?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp received_at = 17;
+   */
+  receivedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp read_at = 18;
+   */
+  readAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string topic_id = 19;
+   */
+  topicId?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 20;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 21;
+   */
+  updatedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<AgentInboxEntry>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.AgentInboxEntry";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "source_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "source_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "from", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "subject", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "preview", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "to", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 11, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 12, name: "provider_message_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 13, name: "reply_to", kind: "message", T: AgentMailAddress, repeated: true },
+    { no: 14, name: "attachments", kind: "message", T: AgentMailAttachment, repeated: true },
+    { no: 15, name: "codes", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 16, name: "thread_key", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 17, name: "received_at", kind: "message", T: Timestamp },
+    { no: 18, name: "read_at", kind: "message", T: Timestamp },
+    { no: 19, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 20, name: "created_at", kind: "message", T: Timestamp },
+    { no: 21, name: "updated_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInboxEntry {
+    return new AgentInboxEntry().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInboxEntry {
+    return new AgentInboxEntry().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInboxEntry {
+    return new AgentInboxEntry().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInboxEntry | PlainMessage<AgentInboxEntry> | undefined, b: AgentInboxEntry | PlainMessage<AgentInboxEntry> | undefined): boolean {
+    return proto3.util.equals(AgentInboxEntry, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetInboxEntryRequest
+ */
+export class GetInboxEntryRequest extends Message<GetInboxEntryRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<GetInboxEntryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetInboxEntryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetInboxEntryRequest {
+    return new GetInboxEntryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetInboxEntryRequest {
+    return new GetInboxEntryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetInboxEntryRequest {
+    return new GetInboxEntryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetInboxEntryRequest | PlainMessage<GetInboxEntryRequest> | undefined, b: GetInboxEntryRequest | PlainMessage<GetInboxEntryRequest> | undefined): boolean {
+    return proto3.util.equals(GetInboxEntryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.GetInboxEntryResponse
+ */
+export class GetInboxEntryResponse extends Message<GetInboxEntryResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.AgentInboxEntry entry = 1;
+   */
+  entry?: AgentInboxEntry;
+
+  constructor(data?: PartialMessage<GetInboxEntryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.GetInboxEntryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "entry", kind: "message", T: AgentInboxEntry },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetInboxEntryResponse {
+    return new GetInboxEntryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetInboxEntryResponse {
+    return new GetInboxEntryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetInboxEntryResponse {
+    return new GetInboxEntryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetInboxEntryResponse | PlainMessage<GetInboxEntryResponse> | undefined, b: GetInboxEntryResponse | PlainMessage<GetInboxEntryResponse> | undefined): boolean {
+    return proto3.util.equals(GetInboxEntryResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ListInboxEntriesRequest
+ */
+export class ListInboxEntriesRequest extends Message<ListInboxEntriesRequest> {
+  /**
+   * @generated from field: optional string agent_id = 1;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string account_id = 2;
+   */
+  accountId?: string;
+
+  /**
+   * @generated from field: optional string thread_key = 3;
+   */
+  threadKey?: string;
+
+  /**
+   * @generated from field: lobehub.v1.integration.InboxCursor before = 4;
+   */
+  before?: InboxCursor;
+
+  /**
+   * Defaults to 20; must be between 1 and 100.
+   *
+   * @generated from field: optional int32 limit = 5;
+   */
+  limit?: number;
+
+  /**
+   * @generated from field: bool unread_only = 6;
+   */
+  unreadOnly = false;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp received_after = 7;
+   */
+  receivedAfter?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp received_before = 8;
+   */
+  receivedBefore?: Timestamp;
+
+  /**
+   * @generated from field: optional string from_contains = 9;
+   */
+  fromContains?: string;
+
+  /**
+   * @generated from field: optional string subject_contains = 10;
+   */
+  subjectContains?: string;
+
+  /**
+   * @generated from field: optional string query_contains = 11;
+   */
+  queryContains?: string;
+
+  constructor(data?: PartialMessage<ListInboxEntriesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ListInboxEntriesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "thread_key", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "before", kind: "message", T: InboxCursor },
+    { no: 5, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 6, name: "unread_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 7, name: "received_after", kind: "message", T: Timestamp },
+    { no: 8, name: "received_before", kind: "message", T: Timestamp },
+    { no: 9, name: "from_contains", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 10, name: "subject_contains", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 11, name: "query_contains", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListInboxEntriesRequest {
+    return new ListInboxEntriesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListInboxEntriesRequest {
+    return new ListInboxEntriesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListInboxEntriesRequest {
+    return new ListInboxEntriesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListInboxEntriesRequest | PlainMessage<ListInboxEntriesRequest> | undefined, b: ListInboxEntriesRequest | PlainMessage<ListInboxEntriesRequest> | undefined): boolean {
+    return proto3.util.equals(ListInboxEntriesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ListInboxEntriesResponse
+ */
+export class ListInboxEntriesResponse extends Message<ListInboxEntriesResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.integration.AgentInboxEntry items = 1;
+   */
+  items: AgentInboxEntry[] = [];
+
+  /**
+   * @generated from field: lobehub.v1.integration.InboxCursor next_cursor = 2;
+   */
+  nextCursor?: InboxCursor;
+
+  constructor(data?: PartialMessage<ListInboxEntriesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ListInboxEntriesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: AgentInboxEntry, repeated: true },
+    { no: 2, name: "next_cursor", kind: "message", T: InboxCursor },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListInboxEntriesResponse {
+    return new ListInboxEntriesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListInboxEntriesResponse {
+    return new ListInboxEntriesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListInboxEntriesResponse {
+    return new ListInboxEntriesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListInboxEntriesResponse | PlainMessage<ListInboxEntriesResponse> | undefined, b: ListInboxEntriesResponse | PlainMessage<ListInboxEntriesResponse> | undefined): boolean {
+    return proto3.util.equals(ListInboxEntriesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ClaimInboxWakeRequest
+ */
+export class ClaimInboxWakeRequest extends Message<ClaimInboxWakeRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ClaimInboxWakeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ClaimInboxWakeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClaimInboxWakeRequest {
+    return new ClaimInboxWakeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClaimInboxWakeRequest {
+    return new ClaimInboxWakeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClaimInboxWakeRequest {
+    return new ClaimInboxWakeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClaimInboxWakeRequest | PlainMessage<ClaimInboxWakeRequest> | undefined, b: ClaimInboxWakeRequest | PlainMessage<ClaimInboxWakeRequest> | undefined): boolean {
+    return proto3.util.equals(ClaimInboxWakeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ClaimInboxWakeResponse
+ */
+export class ClaimInboxWakeResponse extends Message<ClaimInboxWakeResponse> {
+  /**
+   * @generated from field: bool claimed = 1;
+   */
+  claimed = false;
+
+  constructor(data?: PartialMessage<ClaimInboxWakeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ClaimInboxWakeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "claimed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClaimInboxWakeResponse {
+    return new ClaimInboxWakeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClaimInboxWakeResponse {
+    return new ClaimInboxWakeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClaimInboxWakeResponse {
+    return new ClaimInboxWakeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClaimInboxWakeResponse | PlainMessage<ClaimInboxWakeResponse> | undefined, b: ClaimInboxWakeResponse | PlainMessage<ClaimInboxWakeResponse> | undefined): boolean {
+    return proto3.util.equals(ClaimInboxWakeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReleaseInboxWakeRequest
+ */
+export class ReleaseInboxWakeRequest extends Message<ReleaseInboxWakeRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ReleaseInboxWakeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReleaseInboxWakeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseInboxWakeRequest {
+    return new ReleaseInboxWakeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseInboxWakeRequest {
+    return new ReleaseInboxWakeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseInboxWakeRequest {
+    return new ReleaseInboxWakeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseInboxWakeRequest | PlainMessage<ReleaseInboxWakeRequest> | undefined, b: ReleaseInboxWakeRequest | PlainMessage<ReleaseInboxWakeRequest> | undefined): boolean {
+    return proto3.util.equals(ReleaseInboxWakeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ReleaseInboxWakeResponse
+ */
+export class ReleaseInboxWakeResponse extends Message<ReleaseInboxWakeResponse> {
+  /**
+   * @generated from field: bool released = 1;
+   */
+  released = false;
+
+  constructor(data?: PartialMessage<ReleaseInboxWakeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ReleaseInboxWakeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "released", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseInboxWakeResponse {
+    return new ReleaseInboxWakeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseInboxWakeResponse {
+    return new ReleaseInboxWakeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseInboxWakeResponse {
+    return new ReleaseInboxWakeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReleaseInboxWakeResponse | PlainMessage<ReleaseInboxWakeResponse> | undefined, b: ReleaseInboxWakeResponse | PlainMessage<ReleaseInboxWakeResponse> | undefined): boolean {
+    return proto3.util.equals(ReleaseInboxWakeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MarkInboxWokenRequest
+ */
+export class MarkInboxWokenRequest extends Message<MarkInboxWokenRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string topic_id = 2;
+   */
+  topicId?: string;
+
+  constructor(data?: PartialMessage<MarkInboxWokenRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MarkInboxWokenRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MarkInboxWokenRequest {
+    return new MarkInboxWokenRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MarkInboxWokenRequest {
+    return new MarkInboxWokenRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MarkInboxWokenRequest {
+    return new MarkInboxWokenRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MarkInboxWokenRequest | PlainMessage<MarkInboxWokenRequest> | undefined, b: MarkInboxWokenRequest | PlainMessage<MarkInboxWokenRequest> | undefined): boolean {
+    return proto3.util.equals(MarkInboxWokenRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MarkInboxWokenResponse
+ */
+export class MarkInboxWokenResponse extends Message<MarkInboxWokenResponse> {
+  /**
+   * @generated from field: lobehub.v1.integration.AgentInboxMessage message = 1;
+   */
+  message?: AgentInboxMessage;
+
+  constructor(data?: PartialMessage<MarkInboxWokenResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MarkInboxWokenResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message", kind: "message", T: AgentInboxMessage },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MarkInboxWokenResponse {
+    return new MarkInboxWokenResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MarkInboxWokenResponse {
+    return new MarkInboxWokenResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MarkInboxWokenResponse {
+    return new MarkInboxWokenResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MarkInboxWokenResponse | PlainMessage<MarkInboxWokenResponse> | undefined, b: MarkInboxWokenResponse | PlainMessage<MarkInboxWokenResponse> | undefined): boolean {
+    return proto3.util.equals(MarkInboxWokenResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ClaimInboxDigestRequest
+ */
+export class ClaimInboxDigestRequest extends Message<ClaimInboxDigestRequest> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: optional int32 limit = 2;
+   */
+  limit?: number;
+
+  /**
+   * @generated from field: optional google.protobuf.Timestamp since = 3;
+   */
+  since?: Timestamp;
+
+  constructor(data?: PartialMessage<ClaimInboxDigestRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ClaimInboxDigestRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 3, name: "since", kind: "message", T: Timestamp, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClaimInboxDigestRequest {
+    return new ClaimInboxDigestRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClaimInboxDigestRequest {
+    return new ClaimInboxDigestRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClaimInboxDigestRequest {
+    return new ClaimInboxDigestRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClaimInboxDigestRequest | PlainMessage<ClaimInboxDigestRequest> | undefined, b: ClaimInboxDigestRequest | PlainMessage<ClaimInboxDigestRequest> | undefined): boolean {
+    return proto3.util.equals(ClaimInboxDigestRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.ClaimInboxDigestResponse
+ */
+export class ClaimInboxDigestResponse extends Message<ClaimInboxDigestResponse> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  /**
+   * @generated from field: repeated lobehub.v1.integration.AgentInboxEntry items = 2;
+   */
+  items: AgentInboxEntry[] = [];
+
+  constructor(data?: PartialMessage<ClaimInboxDigestResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.ClaimInboxDigestResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "items", kind: "message", T: AgentInboxEntry, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClaimInboxDigestResponse {
+    return new ClaimInboxDigestResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClaimInboxDigestResponse {
+    return new ClaimInboxDigestResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClaimInboxDigestResponse {
+    return new ClaimInboxDigestResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClaimInboxDigestResponse | PlainMessage<ClaimInboxDigestResponse> | undefined, b: ClaimInboxDigestResponse | PlainMessage<ClaimInboxDigestResponse> | undefined): boolean {
+    return proto3.util.equals(ClaimInboxDigestResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CheckInboxWakeQuotaRequest
+ */
+export class CheckInboxWakeQuotaRequest extends Message<CheckInboxWakeQuotaRequest> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: optional string from = 2;
+   */
+  from?: string;
+
+  constructor(data?: PartialMessage<CheckInboxWakeQuotaRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CheckInboxWakeQuotaRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "from", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CheckInboxWakeQuotaRequest {
+    return new CheckInboxWakeQuotaRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CheckInboxWakeQuotaRequest {
+    return new CheckInboxWakeQuotaRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CheckInboxWakeQuotaRequest {
+    return new CheckInboxWakeQuotaRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CheckInboxWakeQuotaRequest | PlainMessage<CheckInboxWakeQuotaRequest> | undefined, b: CheckInboxWakeQuotaRequest | PlainMessage<CheckInboxWakeQuotaRequest> | undefined): boolean {
+    return proto3.util.equals(CheckInboxWakeQuotaRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.CheckInboxWakeQuotaResponse
+ */
+export class CheckInboxWakeQuotaResponse extends Message<CheckInboxWakeQuotaResponse> {
+  /**
+   * @generated from field: bool over_budget = 1;
+   */
+  overBudget = false;
+
+  /**
+   * @generated from field: int64 account_count = 2;
+   */
+  accountCount = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 sender_count = 3;
+   */
+  senderCount = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 per_account_limit = 4;
+   */
+  perAccountLimit = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 per_sender_limit = 5;
+   */
+  perSenderLimit = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 window_ms = 6;
+   */
+  windowMs = protoInt64.zero;
+
+  constructor(data?: PartialMessage<CheckInboxWakeQuotaResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.CheckInboxWakeQuotaResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "over_budget", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "account_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "sender_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "per_account_limit", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 5, name: "per_sender_limit", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "window_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CheckInboxWakeQuotaResponse {
+    return new CheckInboxWakeQuotaResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CheckInboxWakeQuotaResponse {
+    return new CheckInboxWakeQuotaResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CheckInboxWakeQuotaResponse {
+    return new CheckInboxWakeQuotaResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CheckInboxWakeQuotaResponse | PlainMessage<CheckInboxWakeQuotaResponse> | undefined, b: CheckInboxWakeQuotaResponse | PlainMessage<CheckInboxWakeQuotaResponse> | undefined): boolean {
+    return proto3.util.equals(CheckInboxWakeQuotaResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MarkInboxWaitConsumedRequest
+ */
+export class MarkInboxWaitConsumedRequest extends Message<MarkInboxWaitConsumedRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string operation_id = 2;
+   */
+  operationId = "";
+
+  constructor(data?: PartialMessage<MarkInboxWaitConsumedRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MarkInboxWaitConsumedRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "operation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MarkInboxWaitConsumedRequest {
+    return new MarkInboxWaitConsumedRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MarkInboxWaitConsumedRequest {
+    return new MarkInboxWaitConsumedRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MarkInboxWaitConsumedRequest {
+    return new MarkInboxWaitConsumedRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MarkInboxWaitConsumedRequest | PlainMessage<MarkInboxWaitConsumedRequest> | undefined, b: MarkInboxWaitConsumedRequest | PlainMessage<MarkInboxWaitConsumedRequest> | undefined): boolean {
+    return proto3.util.equals(MarkInboxWaitConsumedRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.integration.MarkInboxWaitConsumedResponse
+ */
+export class MarkInboxWaitConsumedResponse extends Message<MarkInboxWaitConsumedResponse> {
+  /**
+   * @generated from field: bool updated = 1;
+   */
+  updated = false;
+
+  constructor(data?: PartialMessage<MarkInboxWaitConsumedResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.integration.MarkInboxWaitConsumedResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MarkInboxWaitConsumedResponse {
+    return new MarkInboxWaitConsumedResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MarkInboxWaitConsumedResponse {
+    return new MarkInboxWaitConsumedResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MarkInboxWaitConsumedResponse {
+    return new MarkInboxWaitConsumedResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MarkInboxWaitConsumedResponse | PlainMessage<MarkInboxWaitConsumedResponse> | undefined, b: MarkInboxWaitConsumedResponse | PlainMessage<MarkInboxWaitConsumedResponse> | undefined): boolean {
+    return proto3.util.equals(MarkInboxWaitConsumedResponse, a, b);
   }
 }
 

@@ -266,3 +266,51 @@ func toProtoInboxCursor(cursor *store.AgentInboxCursor) (*integrationv1.InboxCur
 	}
 	return &integrationv1.InboxCursor{Id: cursor.ID, ReceivedAt: receivedAt}, nil
 }
+
+// toProtoAgentInboxEntry maps one joined inbox entry to its proto projection.
+func toProtoAgentInboxEntry(
+	rec *store.AgentInboxEntryRecord,
+) (*integrationv1.AgentInboxEntry, error) {
+	if rec == nil {
+		return nil, fmt.Errorf("nil agent inbox entry")
+	}
+	receivedAt, err := toProtoTimestamp(rec.ReceivedAt)
+	if err != nil {
+		return nil, err
+	}
+	readAt, err := toProtoOptionalTimestamp(rec.ReadAt)
+	if err != nil {
+		return nil, err
+	}
+	createdAt, err := toProtoTimestamp(rec.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	updatedAt, err := toProtoTimestamp(rec.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &integrationv1.AgentInboxEntry{
+		Id:                rec.ID,
+		AgentId:           rec.AgentID,
+		AccountId:         rec.AccountID,
+		SourceType:        rec.SourceType,
+		SourceId:          rec.SourceID,
+		From:              rec.From,
+		Subject:           rec.Subject,
+		Preview:           rec.Preview,
+		Text:              rec.Text,
+		To:                rec.To,
+		MessageId:         rec.MessageID,
+		ProviderMessageId: rec.ProviderMessageID,
+		ReplyTo:           agentMailAddressesToProto(rec.ReplyTo),
+		Attachments:       agentMailAttachmentsToProto(rec.Attachments),
+		Codes:             append([]string(nil), rec.Codes...),
+		ThreadKey:         rec.ThreadKey,
+		ReceivedAt:        receivedAt,
+		ReadAt:            readAt,
+		TopicId:           rec.TopicID,
+		CreatedAt:         createdAt,
+		UpdatedAt:         updatedAt,
+	}, nil
+}

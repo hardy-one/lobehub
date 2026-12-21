@@ -60,6 +60,24 @@ const (
 	// InboundWebhookServiceReleaseInboundWebhookWakeProcedure is the fully-qualified name of the
 	// InboundWebhookService's ReleaseInboundWebhookWake RPC.
 	InboundWebhookServiceReleaseInboundWebhookWakeProcedure = "/lobehub.v1.integration.InboundWebhookService/ReleaseInboundWebhookWake"
+	// InboundWebhookServiceListInboundWebhookDeliveryTargetsProcedure is the fully-qualified name of
+	// the InboundWebhookService's ListInboundWebhookDeliveryTargets RPC.
+	InboundWebhookServiceListInboundWebhookDeliveryTargetsProcedure = "/lobehub.v1.integration.InboundWebhookService/ListInboundWebhookDeliveryTargets"
+	// InboundWebhookServiceUpsertInboundWebhookRouteProcedure is the fully-qualified name of the
+	// InboundWebhookService's UpsertInboundWebhookRoute RPC.
+	InboundWebhookServiceUpsertInboundWebhookRouteProcedure = "/lobehub.v1.integration.InboundWebhookService/UpsertInboundWebhookRoute"
+	// InboundWebhookServiceRemoveInboundWebhookRouteProcedure is the fully-qualified name of the
+	// InboundWebhookService's RemoveInboundWebhookRoute RPC.
+	InboundWebhookServiceRemoveInboundWebhookRouteProcedure = "/lobehub.v1.integration.InboundWebhookService/RemoveInboundWebhookRoute"
+	// InboundWebhookServiceRecordInboundWebhookDeliveryProcedure is the fully-qualified name of the
+	// InboundWebhookService's RecordInboundWebhookDelivery RPC.
+	InboundWebhookServiceRecordInboundWebhookDeliveryProcedure = "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookDelivery"
+	// InboundWebhookServiceRecordInboundWebhookRunStartedProcedure is the fully-qualified name of the
+	// InboundWebhookService's RecordInboundWebhookRunStarted RPC.
+	InboundWebhookServiceRecordInboundWebhookRunStartedProcedure = "/lobehub.v1.integration.InboundWebhookService/RecordInboundWebhookRunStarted"
+	// InboundWebhookServiceUpdateInboundWebhookIfStatusProcedure is the fully-qualified name of the
+	// InboundWebhookService's UpdateInboundWebhookIfStatus RPC.
+	InboundWebhookServiceUpdateInboundWebhookIfStatusProcedure = "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhookIfStatus"
 )
 
 // InboundWebhookServiceClient is a client for the lobehub.v1.integration.InboundWebhookService
@@ -99,6 +117,19 @@ type InboundWebhookServiceClient interface {
 	// Returns one reservation fenced by the exact window when execution never
 	// started.
 	ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error)
+	// Lists the caller's available Channel/Thread delivery targets for an agent.
+	ListInboundWebhookDeliveryTargets(context.Context, *connect.Request[integration.ListInboundWebhookDeliveryTargetsRequest]) (*connect.Response[integration.ListInboundWebhookDeliveryTargetsResponse], error)
+	// Adds or updates one Channel delivery route on a generic webhook using
+	// config compare-and-set; a concurrent config edit returns AlreadyExists.
+	UpsertInboundWebhookRoute(context.Context, *connect.Request[integration.UpsertInboundWebhookRouteRequest]) (*connect.Response[integration.UpsertInboundWebhookRouteResponse], error)
+	// Removes one Channel delivery route by route id or (channelId, threadId).
+	RemoveInboundWebhookRoute(context.Context, *connect.Request[integration.RemoveInboundWebhookRouteRequest]) (*connect.Response[integration.RemoveInboundWebhookRouteResponse], error)
+	// Records a real event delivery, clearing delivery-only error state.
+	RecordInboundWebhookDelivery(context.Context, *connect.Request[integration.RecordInboundWebhookDeliveryRequest]) (*connect.Response[integration.RecordInboundWebhookDeliveryResponse], error)
+	// Records that a wake started a run, clearing wake quota/credit errors.
+	RecordInboundWebhookRunStarted(context.Context, *connect.Request[integration.RecordInboundWebhookRunStartedRequest]) (*connect.Response[integration.RecordInboundWebhookRunStartedResponse], error)
+	// Applies a status-guarded runtime maintenance patch.
+	UpdateInboundWebhookIfStatus(context.Context, *connect.Request[integration.UpdateInboundWebhookIfStatusRequest]) (*connect.Response[integration.UpdateInboundWebhookIfStatusResponse], error)
 }
 
 // NewInboundWebhookServiceClient constructs a client for the
@@ -167,20 +198,62 @@ func NewInboundWebhookServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(inboundWebhookServiceMethods.ByName("ReleaseInboundWebhookWake")),
 			connect.WithClientOptions(opts...),
 		),
+		listInboundWebhookDeliveryTargets: connect.NewClient[integration.ListInboundWebhookDeliveryTargetsRequest, integration.ListInboundWebhookDeliveryTargetsResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceListInboundWebhookDeliveryTargetsProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("ListInboundWebhookDeliveryTargets")),
+			connect.WithClientOptions(opts...),
+		),
+		upsertInboundWebhookRoute: connect.NewClient[integration.UpsertInboundWebhookRouteRequest, integration.UpsertInboundWebhookRouteResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceUpsertInboundWebhookRouteProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("UpsertInboundWebhookRoute")),
+			connect.WithClientOptions(opts...),
+		),
+		removeInboundWebhookRoute: connect.NewClient[integration.RemoveInboundWebhookRouteRequest, integration.RemoveInboundWebhookRouteResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceRemoveInboundWebhookRouteProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("RemoveInboundWebhookRoute")),
+			connect.WithClientOptions(opts...),
+		),
+		recordInboundWebhookDelivery: connect.NewClient[integration.RecordInboundWebhookDeliveryRequest, integration.RecordInboundWebhookDeliveryResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceRecordInboundWebhookDeliveryProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("RecordInboundWebhookDelivery")),
+			connect.WithClientOptions(opts...),
+		),
+		recordInboundWebhookRunStarted: connect.NewClient[integration.RecordInboundWebhookRunStartedRequest, integration.RecordInboundWebhookRunStartedResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceRecordInboundWebhookRunStartedProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("RecordInboundWebhookRunStarted")),
+			connect.WithClientOptions(opts...),
+		),
+		updateInboundWebhookIfStatus: connect.NewClient[integration.UpdateInboundWebhookIfStatusRequest, integration.UpdateInboundWebhookIfStatusResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceUpdateInboundWebhookIfStatusProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("UpdateInboundWebhookIfStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // inboundWebhookServiceClient implements InboundWebhookServiceClient.
 type inboundWebhookServiceClient struct {
-	createInboundWebhook       *connect.Client[integration.CreateInboundWebhookRequest, integration.CreateInboundWebhookResponse]
-	getInboundWebhook          *connect.Client[integration.GetInboundWebhookRequest, integration.GetInboundWebhookResponse]
-	listInboundWebhooks        *connect.Client[integration.ListInboundWebhooksRequest, integration.ListInboundWebhooksResponse]
-	updateInboundWebhook       *connect.Client[integration.UpdateInboundWebhookRequest, integration.UpdateInboundWebhookResponse]
-	deleteInboundWebhook       *connect.Client[integration.DeleteInboundWebhookRequest, integration.DeleteInboundWebhookResponse]
-	rotateInboundWebhookSecret *connect.Client[integration.RotateInboundWebhookSecretRequest, integration.RotateInboundWebhookSecretResponse]
-	mergeInboundWebhookState   *connect.Client[integration.MergeInboundWebhookStateRequest, integration.MergeInboundWebhookStateResponse]
-	reserveInboundWebhookWake  *connect.Client[integration.ReserveInboundWebhookWakeRequest, integration.ReserveInboundWebhookWakeResponse]
-	releaseInboundWebhookWake  *connect.Client[integration.ReleaseInboundWebhookWakeRequest, integration.ReleaseInboundWebhookWakeResponse]
+	createInboundWebhook              *connect.Client[integration.CreateInboundWebhookRequest, integration.CreateInboundWebhookResponse]
+	getInboundWebhook                 *connect.Client[integration.GetInboundWebhookRequest, integration.GetInboundWebhookResponse]
+	listInboundWebhooks               *connect.Client[integration.ListInboundWebhooksRequest, integration.ListInboundWebhooksResponse]
+	updateInboundWebhook              *connect.Client[integration.UpdateInboundWebhookRequest, integration.UpdateInboundWebhookResponse]
+	deleteInboundWebhook              *connect.Client[integration.DeleteInboundWebhookRequest, integration.DeleteInboundWebhookResponse]
+	rotateInboundWebhookSecret        *connect.Client[integration.RotateInboundWebhookSecretRequest, integration.RotateInboundWebhookSecretResponse]
+	mergeInboundWebhookState          *connect.Client[integration.MergeInboundWebhookStateRequest, integration.MergeInboundWebhookStateResponse]
+	reserveInboundWebhookWake         *connect.Client[integration.ReserveInboundWebhookWakeRequest, integration.ReserveInboundWebhookWakeResponse]
+	releaseInboundWebhookWake         *connect.Client[integration.ReleaseInboundWebhookWakeRequest, integration.ReleaseInboundWebhookWakeResponse]
+	listInboundWebhookDeliveryTargets *connect.Client[integration.ListInboundWebhookDeliveryTargetsRequest, integration.ListInboundWebhookDeliveryTargetsResponse]
+	upsertInboundWebhookRoute         *connect.Client[integration.UpsertInboundWebhookRouteRequest, integration.UpsertInboundWebhookRouteResponse]
+	removeInboundWebhookRoute         *connect.Client[integration.RemoveInboundWebhookRouteRequest, integration.RemoveInboundWebhookRouteResponse]
+	recordInboundWebhookDelivery      *connect.Client[integration.RecordInboundWebhookDeliveryRequest, integration.RecordInboundWebhookDeliveryResponse]
+	recordInboundWebhookRunStarted    *connect.Client[integration.RecordInboundWebhookRunStartedRequest, integration.RecordInboundWebhookRunStartedResponse]
+	updateInboundWebhookIfStatus      *connect.Client[integration.UpdateInboundWebhookIfStatusRequest, integration.UpdateInboundWebhookIfStatusResponse]
 }
 
 // CreateInboundWebhook calls lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook.
@@ -232,6 +305,42 @@ func (c *inboundWebhookServiceClient) ReleaseInboundWebhookWake(ctx context.Cont
 	return c.releaseInboundWebhookWake.CallUnary(ctx, req)
 }
 
+// ListInboundWebhookDeliveryTargets calls
+// lobehub.v1.integration.InboundWebhookService.ListInboundWebhookDeliveryTargets.
+func (c *inboundWebhookServiceClient) ListInboundWebhookDeliveryTargets(ctx context.Context, req *connect.Request[integration.ListInboundWebhookDeliveryTargetsRequest]) (*connect.Response[integration.ListInboundWebhookDeliveryTargetsResponse], error) {
+	return c.listInboundWebhookDeliveryTargets.CallUnary(ctx, req)
+}
+
+// UpsertInboundWebhookRoute calls
+// lobehub.v1.integration.InboundWebhookService.UpsertInboundWebhookRoute.
+func (c *inboundWebhookServiceClient) UpsertInboundWebhookRoute(ctx context.Context, req *connect.Request[integration.UpsertInboundWebhookRouteRequest]) (*connect.Response[integration.UpsertInboundWebhookRouteResponse], error) {
+	return c.upsertInboundWebhookRoute.CallUnary(ctx, req)
+}
+
+// RemoveInboundWebhookRoute calls
+// lobehub.v1.integration.InboundWebhookService.RemoveInboundWebhookRoute.
+func (c *inboundWebhookServiceClient) RemoveInboundWebhookRoute(ctx context.Context, req *connect.Request[integration.RemoveInboundWebhookRouteRequest]) (*connect.Response[integration.RemoveInboundWebhookRouteResponse], error) {
+	return c.removeInboundWebhookRoute.CallUnary(ctx, req)
+}
+
+// RecordInboundWebhookDelivery calls
+// lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookDelivery.
+func (c *inboundWebhookServiceClient) RecordInboundWebhookDelivery(ctx context.Context, req *connect.Request[integration.RecordInboundWebhookDeliveryRequest]) (*connect.Response[integration.RecordInboundWebhookDeliveryResponse], error) {
+	return c.recordInboundWebhookDelivery.CallUnary(ctx, req)
+}
+
+// RecordInboundWebhookRunStarted calls
+// lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookRunStarted.
+func (c *inboundWebhookServiceClient) RecordInboundWebhookRunStarted(ctx context.Context, req *connect.Request[integration.RecordInboundWebhookRunStartedRequest]) (*connect.Response[integration.RecordInboundWebhookRunStartedResponse], error) {
+	return c.recordInboundWebhookRunStarted.CallUnary(ctx, req)
+}
+
+// UpdateInboundWebhookIfStatus calls
+// lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhookIfStatus.
+func (c *inboundWebhookServiceClient) UpdateInboundWebhookIfStatus(ctx context.Context, req *connect.Request[integration.UpdateInboundWebhookIfStatusRequest]) (*connect.Response[integration.UpdateInboundWebhookIfStatusResponse], error) {
+	return c.updateInboundWebhookIfStatus.CallUnary(ctx, req)
+}
+
 // InboundWebhookServiceHandler is an implementation of the
 // lobehub.v1.integration.InboundWebhookService service.
 type InboundWebhookServiceHandler interface {
@@ -269,6 +378,19 @@ type InboundWebhookServiceHandler interface {
 	// Returns one reservation fenced by the exact window when execution never
 	// started.
 	ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error)
+	// Lists the caller's available Channel/Thread delivery targets for an agent.
+	ListInboundWebhookDeliveryTargets(context.Context, *connect.Request[integration.ListInboundWebhookDeliveryTargetsRequest]) (*connect.Response[integration.ListInboundWebhookDeliveryTargetsResponse], error)
+	// Adds or updates one Channel delivery route on a generic webhook using
+	// config compare-and-set; a concurrent config edit returns AlreadyExists.
+	UpsertInboundWebhookRoute(context.Context, *connect.Request[integration.UpsertInboundWebhookRouteRequest]) (*connect.Response[integration.UpsertInboundWebhookRouteResponse], error)
+	// Removes one Channel delivery route by route id or (channelId, threadId).
+	RemoveInboundWebhookRoute(context.Context, *connect.Request[integration.RemoveInboundWebhookRouteRequest]) (*connect.Response[integration.RemoveInboundWebhookRouteResponse], error)
+	// Records a real event delivery, clearing delivery-only error state.
+	RecordInboundWebhookDelivery(context.Context, *connect.Request[integration.RecordInboundWebhookDeliveryRequest]) (*connect.Response[integration.RecordInboundWebhookDeliveryResponse], error)
+	// Records that a wake started a run, clearing wake quota/credit errors.
+	RecordInboundWebhookRunStarted(context.Context, *connect.Request[integration.RecordInboundWebhookRunStartedRequest]) (*connect.Response[integration.RecordInboundWebhookRunStartedResponse], error)
+	// Applies a status-guarded runtime maintenance patch.
+	UpdateInboundWebhookIfStatus(context.Context, *connect.Request[integration.UpdateInboundWebhookIfStatusRequest]) (*connect.Response[integration.UpdateInboundWebhookIfStatusResponse], error)
 }
 
 // NewInboundWebhookServiceHandler builds an HTTP handler from the service implementation. It
@@ -332,6 +454,42 @@ func NewInboundWebhookServiceHandler(svc InboundWebhookServiceHandler, opts ...c
 		connect.WithSchema(inboundWebhookServiceMethods.ByName("ReleaseInboundWebhookWake")),
 		connect.WithHandlerOptions(opts...),
 	)
+	inboundWebhookServiceListInboundWebhookDeliveryTargetsHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceListInboundWebhookDeliveryTargetsProcedure,
+		svc.ListInboundWebhookDeliveryTargets,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("ListInboundWebhookDeliveryTargets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceUpsertInboundWebhookRouteHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceUpsertInboundWebhookRouteProcedure,
+		svc.UpsertInboundWebhookRoute,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("UpsertInboundWebhookRoute")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceRemoveInboundWebhookRouteHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceRemoveInboundWebhookRouteProcedure,
+		svc.RemoveInboundWebhookRoute,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("RemoveInboundWebhookRoute")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceRecordInboundWebhookDeliveryHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceRecordInboundWebhookDeliveryProcedure,
+		svc.RecordInboundWebhookDelivery,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("RecordInboundWebhookDelivery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceRecordInboundWebhookRunStartedHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceRecordInboundWebhookRunStartedProcedure,
+		svc.RecordInboundWebhookRunStarted,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("RecordInboundWebhookRunStarted")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceUpdateInboundWebhookIfStatusHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceUpdateInboundWebhookIfStatusProcedure,
+		svc.UpdateInboundWebhookIfStatus,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("UpdateInboundWebhookIfStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.InboundWebhookService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InboundWebhookServiceCreateInboundWebhookProcedure:
@@ -352,6 +510,18 @@ func NewInboundWebhookServiceHandler(svc InboundWebhookServiceHandler, opts ...c
 			inboundWebhookServiceReserveInboundWebhookWakeHandler.ServeHTTP(w, r)
 		case InboundWebhookServiceReleaseInboundWebhookWakeProcedure:
 			inboundWebhookServiceReleaseInboundWebhookWakeHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceListInboundWebhookDeliveryTargetsProcedure:
+			inboundWebhookServiceListInboundWebhookDeliveryTargetsHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceUpsertInboundWebhookRouteProcedure:
+			inboundWebhookServiceUpsertInboundWebhookRouteHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceRemoveInboundWebhookRouteProcedure:
+			inboundWebhookServiceRemoveInboundWebhookRouteHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceRecordInboundWebhookDeliveryProcedure:
+			inboundWebhookServiceRecordInboundWebhookDeliveryHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceRecordInboundWebhookRunStartedProcedure:
+			inboundWebhookServiceRecordInboundWebhookRunStartedHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceUpdateInboundWebhookIfStatusProcedure:
+			inboundWebhookServiceUpdateInboundWebhookIfStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -395,4 +565,28 @@ func (UnimplementedInboundWebhookServiceHandler) ReserveInboundWebhookWake(conte
 
 func (UnimplementedInboundWebhookServiceHandler) ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) ListInboundWebhookDeliveryTargets(context.Context, *connect.Request[integration.ListInboundWebhookDeliveryTargetsRequest]) (*connect.Response[integration.ListInboundWebhookDeliveryTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.ListInboundWebhookDeliveryTargets is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) UpsertInboundWebhookRoute(context.Context, *connect.Request[integration.UpsertInboundWebhookRouteRequest]) (*connect.Response[integration.UpsertInboundWebhookRouteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.UpsertInboundWebhookRoute is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) RemoveInboundWebhookRoute(context.Context, *connect.Request[integration.RemoveInboundWebhookRouteRequest]) (*connect.Response[integration.RemoveInboundWebhookRouteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.RemoveInboundWebhookRoute is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) RecordInboundWebhookDelivery(context.Context, *connect.Request[integration.RecordInboundWebhookDeliveryRequest]) (*connect.Response[integration.RecordInboundWebhookDeliveryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookDelivery is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) RecordInboundWebhookRunStarted(context.Context, *connect.Request[integration.RecordInboundWebhookRunStartedRequest]) (*connect.Response[integration.RecordInboundWebhookRunStartedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.RecordInboundWebhookRunStarted is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) UpdateInboundWebhookIfStatus(context.Context, *connect.Request[integration.UpdateInboundWebhookIfStatusRequest]) (*connect.Response[integration.UpdateInboundWebhookIfStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhookIfStatus is not implemented"))
 }

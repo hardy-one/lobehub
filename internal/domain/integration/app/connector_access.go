@@ -29,12 +29,31 @@ func loadVisibleConnector(
 	return rec, nil
 }
 
+func connectorMemberPolicy(
+	ctx context.Context,
+	db *sql.DB,
+	actor Actor,
+	access scopeAccess,
+) (string, error) {
+	if !access.workspace {
+		return core.ConnectorMemberManageAllMembers, nil
+	}
+	policy, err := store.GetConnectorMemberManage(ctx, db, actor.WorkspaceID)
+	if err != nil {
+		return "", mapStoreError("get connector member manage policy", err)
+	}
+	return policy, nil
+}
+
 func assertConnectorMaintainable(
 	access scopeAccess,
 	actor Actor,
 	connector *store.ConnectorRecord,
+	policy string,
 ) error {
-	if !core.CanMaintainConnector(access.role, actor.UserID, connector.UserID, connector.Visibility) {
+	if !core.CanMaintainConnectorWithPolicy(
+		access.role, actor.UserID, connector.UserID, connector.Visibility, policy,
+	) {
 		return forbidden("only the creator or a workspace owner/admin can modify this connector")
 	}
 	return nil
@@ -51,7 +70,11 @@ func loadMaintainableConnector(
 	if err != nil {
 		return nil, err
 	}
-	if err := assertConnectorMaintainable(access, actor, connector); err != nil {
+	policy, err := connectorMemberPolicy(ctx, db, actor, access)
+	if err != nil {
+		return nil, err
+	}
+	if err := assertConnectorMaintainable(access, actor, connector, policy); err != nil {
 		return nil, err
 	}
 	return connector, nil

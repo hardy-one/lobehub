@@ -59,3 +59,17 @@
 验证：`go test -count=1 ./internal/domain/integration/app/...`（纯单测，含
 `messenger_test.go` 的 secret 加密与 store sentinel 映射）以及 `api` 包的真实
 PG 端到端测试覆盖编排路径。
+
+
+## 第十七批应用层收尾（LOBE-827）
+
+- `ConnectorService` 增加 Bind/Unbind/Copy/Mount/Unmount agent 写路径与
+  `Get/UpdateConnectorManagePolicy`；connector 维护/凭据/可见性/新建写路径接入
+  workspace `connector.memberManage`（`admins_only`/`all_members`）并写 workspace audit。
+- `InboundWebhookService` 增加 delivery target 查询、route upsert/remove、config
+  `expected_config` CAS、delivery/run-started/status-guarded 维护写路径与 workspace audit。
+- `ConnectorToolService` 增加远程 MCP `Start/Get/Resolve/CancelConnectorToolCall`
+  交互式 Elicitation 流程（默认内存或注入 Redis store、binding 校验、超时/取消/拒绝/幂等）。
+- `AgentInboxService` 增加 mail join 列表/详情、wake claim/release/markWoken、digest claim、
+  wait-consumed 与每小时 30/5 配额；`MessengerAccountLinkService` 增加 Redis link token
+  Issue/Peek/Consume/PeekConsumed。

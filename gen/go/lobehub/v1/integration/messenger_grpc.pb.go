@@ -300,11 +300,15 @@ var MessengerInstallationService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	MessengerAccountLinkService_UpsertMessengerLink_FullMethodName         = "/lobehub.v1.integration.MessengerAccountLinkService/UpsertMessengerLink"
-	MessengerAccountLinkService_GetMessengerLink_FullMethodName            = "/lobehub.v1.integration.MessengerAccountLinkService/GetMessengerLink"
-	MessengerAccountLinkService_ListMessengerLinks_FullMethodName          = "/lobehub.v1.integration.MessengerAccountLinkService/ListMessengerLinks"
-	MessengerAccountLinkService_SetMessengerLinkActiveAgent_FullMethodName = "/lobehub.v1.integration.MessengerAccountLinkService/SetMessengerLinkActiveAgent"
-	MessengerAccountLinkService_UnlinkMessenger_FullMethodName             = "/lobehub.v1.integration.MessengerAccountLinkService/UnlinkMessenger"
+	MessengerAccountLinkService_UpsertMessengerLink_FullMethodName            = "/lobehub.v1.integration.MessengerAccountLinkService/UpsertMessengerLink"
+	MessengerAccountLinkService_GetMessengerLink_FullMethodName               = "/lobehub.v1.integration.MessengerAccountLinkService/GetMessengerLink"
+	MessengerAccountLinkService_ListMessengerLinks_FullMethodName             = "/lobehub.v1.integration.MessengerAccountLinkService/ListMessengerLinks"
+	MessengerAccountLinkService_SetMessengerLinkActiveAgent_FullMethodName    = "/lobehub.v1.integration.MessengerAccountLinkService/SetMessengerLinkActiveAgent"
+	MessengerAccountLinkService_UnlinkMessenger_FullMethodName                = "/lobehub.v1.integration.MessengerAccountLinkService/UnlinkMessenger"
+	MessengerAccountLinkService_IssueMessengerLinkToken_FullMethodName        = "/lobehub.v1.integration.MessengerAccountLinkService/IssueMessengerLinkToken"
+	MessengerAccountLinkService_PeekMessengerLinkToken_FullMethodName         = "/lobehub.v1.integration.MessengerAccountLinkService/PeekMessengerLinkToken"
+	MessengerAccountLinkService_ConsumeMessengerLinkToken_FullMethodName      = "/lobehub.v1.integration.MessengerAccountLinkService/ConsumeMessengerLinkToken"
+	MessengerAccountLinkService_PeekConsumedMessengerLinkToken_FullMethodName = "/lobehub.v1.integration.MessengerAccountLinkService/PeekConsumedMessengerLinkToken"
 )
 
 // MessengerAccountLinkServiceClient is the client API for MessengerAccountLinkService service.
@@ -332,6 +336,14 @@ type MessengerAccountLinkServiceClient interface {
 	SetMessengerLinkActiveAgent(ctx context.Context, in *SetMessengerLinkActiveAgentRequest, opts ...grpc.CallOption) (*SetMessengerLinkActiveAgentResponse, error)
 	// Deletes the caller's link(s) for a platform (and optional tenant).
 	UnlinkMessenger(ctx context.Context, in *UnlinkMessengerRequest, opts ...grpc.CallOption) (*UnlinkMessengerResponse, error)
+	// Issues or reuses a one-shot Redis-backed platform link token.
+	IssueMessengerLinkToken(ctx context.Context, in *IssueMessengerLinkTokenRequest, opts ...grpc.CallOption) (*IssueMessengerLinkTokenResponse, error)
+	// Peeks a live link token payload without consuming it.
+	PeekMessengerLinkToken(ctx context.Context, in *PeekMessengerLinkTokenRequest, opts ...grpc.CallOption) (*PeekMessengerLinkTokenResponse, error)
+	// Atomically consumes a live link token and writes its consumed marker.
+	ConsumeMessengerLinkToken(ctx context.Context, in *ConsumeMessengerLinkTokenRequest, opts ...grpc.CallOption) (*ConsumeMessengerLinkTokenResponse, error)
+	// Returns the consumed marker for a token.
+	PeekConsumedMessengerLinkToken(ctx context.Context, in *PeekConsumedMessengerLinkTokenRequest, opts ...grpc.CallOption) (*PeekConsumedMessengerLinkTokenResponse, error)
 }
 
 type messengerAccountLinkServiceClient struct {
@@ -392,6 +404,46 @@ func (c *messengerAccountLinkServiceClient) UnlinkMessenger(ctx context.Context,
 	return out, nil
 }
 
+func (c *messengerAccountLinkServiceClient) IssueMessengerLinkToken(ctx context.Context, in *IssueMessengerLinkTokenRequest, opts ...grpc.CallOption) (*IssueMessengerLinkTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IssueMessengerLinkTokenResponse)
+	err := c.cc.Invoke(ctx, MessengerAccountLinkService_IssueMessengerLinkToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *messengerAccountLinkServiceClient) PeekMessengerLinkToken(ctx context.Context, in *PeekMessengerLinkTokenRequest, opts ...grpc.CallOption) (*PeekMessengerLinkTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PeekMessengerLinkTokenResponse)
+	err := c.cc.Invoke(ctx, MessengerAccountLinkService_PeekMessengerLinkToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *messengerAccountLinkServiceClient) ConsumeMessengerLinkToken(ctx context.Context, in *ConsumeMessengerLinkTokenRequest, opts ...grpc.CallOption) (*ConsumeMessengerLinkTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConsumeMessengerLinkTokenResponse)
+	err := c.cc.Invoke(ctx, MessengerAccountLinkService_ConsumeMessengerLinkToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *messengerAccountLinkServiceClient) PeekConsumedMessengerLinkToken(ctx context.Context, in *PeekConsumedMessengerLinkTokenRequest, opts ...grpc.CallOption) (*PeekConsumedMessengerLinkTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PeekConsumedMessengerLinkTokenResponse)
+	err := c.cc.Invoke(ctx, MessengerAccountLinkService_PeekConsumedMessengerLinkToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MessengerAccountLinkServiceServer is the server API for MessengerAccountLinkService service.
 // All implementations must embed UnimplementedMessengerAccountLinkServiceServer
 // for forward compatibility.
@@ -417,6 +469,14 @@ type MessengerAccountLinkServiceServer interface {
 	SetMessengerLinkActiveAgent(context.Context, *SetMessengerLinkActiveAgentRequest) (*SetMessengerLinkActiveAgentResponse, error)
 	// Deletes the caller's link(s) for a platform (and optional tenant).
 	UnlinkMessenger(context.Context, *UnlinkMessengerRequest) (*UnlinkMessengerResponse, error)
+	// Issues or reuses a one-shot Redis-backed platform link token.
+	IssueMessengerLinkToken(context.Context, *IssueMessengerLinkTokenRequest) (*IssueMessengerLinkTokenResponse, error)
+	// Peeks a live link token payload without consuming it.
+	PeekMessengerLinkToken(context.Context, *PeekMessengerLinkTokenRequest) (*PeekMessengerLinkTokenResponse, error)
+	// Atomically consumes a live link token and writes its consumed marker.
+	ConsumeMessengerLinkToken(context.Context, *ConsumeMessengerLinkTokenRequest) (*ConsumeMessengerLinkTokenResponse, error)
+	// Returns the consumed marker for a token.
+	PeekConsumedMessengerLinkToken(context.Context, *PeekConsumedMessengerLinkTokenRequest) (*PeekConsumedMessengerLinkTokenResponse, error)
 	mustEmbedUnimplementedMessengerAccountLinkServiceServer()
 }
 
@@ -441,6 +501,18 @@ func (UnimplementedMessengerAccountLinkServiceServer) SetMessengerLinkActiveAgen
 }
 func (UnimplementedMessengerAccountLinkServiceServer) UnlinkMessenger(context.Context, *UnlinkMessengerRequest) (*UnlinkMessengerResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnlinkMessenger not implemented")
+}
+func (UnimplementedMessengerAccountLinkServiceServer) IssueMessengerLinkToken(context.Context, *IssueMessengerLinkTokenRequest) (*IssueMessengerLinkTokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IssueMessengerLinkToken not implemented")
+}
+func (UnimplementedMessengerAccountLinkServiceServer) PeekMessengerLinkToken(context.Context, *PeekMessengerLinkTokenRequest) (*PeekMessengerLinkTokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PeekMessengerLinkToken not implemented")
+}
+func (UnimplementedMessengerAccountLinkServiceServer) ConsumeMessengerLinkToken(context.Context, *ConsumeMessengerLinkTokenRequest) (*ConsumeMessengerLinkTokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConsumeMessengerLinkToken not implemented")
+}
+func (UnimplementedMessengerAccountLinkServiceServer) PeekConsumedMessengerLinkToken(context.Context, *PeekConsumedMessengerLinkTokenRequest) (*PeekConsumedMessengerLinkTokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PeekConsumedMessengerLinkToken not implemented")
 }
 func (UnimplementedMessengerAccountLinkServiceServer) mustEmbedUnimplementedMessengerAccountLinkServiceServer() {
 }
@@ -554,6 +626,78 @@ func _MessengerAccountLinkService_UnlinkMessenger_Handler(srv interface{}, ctx c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MessengerAccountLinkService_IssueMessengerLinkToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IssueMessengerLinkTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessengerAccountLinkServiceServer).IssueMessengerLinkToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MessengerAccountLinkService_IssueMessengerLinkToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessengerAccountLinkServiceServer).IssueMessengerLinkToken(ctx, req.(*IssueMessengerLinkTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MessengerAccountLinkService_PeekMessengerLinkToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PeekMessengerLinkTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessengerAccountLinkServiceServer).PeekMessengerLinkToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MessengerAccountLinkService_PeekMessengerLinkToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessengerAccountLinkServiceServer).PeekMessengerLinkToken(ctx, req.(*PeekMessengerLinkTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MessengerAccountLinkService_ConsumeMessengerLinkToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConsumeMessengerLinkTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessengerAccountLinkServiceServer).ConsumeMessengerLinkToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MessengerAccountLinkService_ConsumeMessengerLinkToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessengerAccountLinkServiceServer).ConsumeMessengerLinkToken(ctx, req.(*ConsumeMessengerLinkTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MessengerAccountLinkService_PeekConsumedMessengerLinkToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PeekConsumedMessengerLinkTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessengerAccountLinkServiceServer).PeekConsumedMessengerLinkToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MessengerAccountLinkService_PeekConsumedMessengerLinkToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessengerAccountLinkServiceServer).PeekConsumedMessengerLinkToken(ctx, req.(*PeekConsumedMessengerLinkTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MessengerAccountLinkService_ServiceDesc is the grpc.ServiceDesc for MessengerAccountLinkService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -580,6 +724,22 @@ var MessengerAccountLinkService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnlinkMessenger",
 			Handler:    _MessengerAccountLinkService_UnlinkMessenger_Handler,
+		},
+		{
+			MethodName: "IssueMessengerLinkToken",
+			Handler:    _MessengerAccountLinkService_IssueMessengerLinkToken_Handler,
+		},
+		{
+			MethodName: "PeekMessengerLinkToken",
+			Handler:    _MessengerAccountLinkService_PeekMessengerLinkToken_Handler,
+		},
+		{
+			MethodName: "ConsumeMessengerLinkToken",
+			Handler:    _MessengerAccountLinkService_ConsumeMessengerLinkToken_Handler,
+		},
+		{
+			MethodName: "PeekConsumedMessengerLinkToken",
+			Handler:    _MessengerAccountLinkService_PeekConsumedMessengerLinkToken_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

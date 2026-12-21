@@ -145,6 +145,14 @@ func NewConnectorService(db *sql.DB, opts ...ConnectorServiceOption) *ConnectorS
 	return s
 }
 
+func (s *ConnectorService) connectorPolicy(
+	ctx context.Context,
+	actor Actor,
+	access scopeAccess,
+) (string, error) {
+	return connectorMemberPolicy(ctx, s.db, actor, access)
+}
+
 func (s *ConnectorService) connectorStore(actor Actor) *store.ConnectorStore {
 	return store.NewConnectorStore(s.db, store.ConnectorStoreOptions{
 		UserID:      actor.UserID,
@@ -216,6 +224,10 @@ func (s *ConnectorService) CreateConnector(
 	if err != nil {
 		return nil, err
 	}
+	policy, err := s.connectorPolicy(ctx, normalized, access)
+	if err != nil {
+		return nil, err
+	}
 	requestedVisibility, err := validateConnectorCreate(input)
 	if err != nil {
 		return nil, err
@@ -240,13 +252,13 @@ func (s *ConnectorService) CreateConnector(
 	existing, findErr := connStore.FindBaseByIdentifier(ctx, input.Identifier, visibilityFilter, "")
 	switch {
 	case findErr == nil:
-		if !core.CanMaintainConnector(access.role, normalized.UserID, existing.UserID, existing.Visibility) {
+		if !core.CanMaintainConnectorWithPolicy(access.role, normalized.UserID, existing.UserID, existing.Visibility, policy) {
 			return nil, forbidden("only the creator or a workspace owner/admin can modify this connector")
 		}
 		sensitive := input.Credentials != nil || input.MCPServerURL != nil ||
 			input.MCPConnectionType != nil || input.MCPStdioConfig != nil || input.OIDCConfig != nil
 		if access.workspace && sensitive &&
-			!core.CanManageConnectorCredentials(access.role, normalized.UserID, existing.UserID) {
+			!core.CanManageConnectorCredentialsWithPolicy(access.role, normalized.UserID, existing.UserID, existing.Visibility, policy) {
 			return nil, forbidden("only the creator or a workspace owner can change connector credentials or endpoints")
 		}
 		update := store.ConnectorUpdate{
@@ -269,6 +281,10 @@ func (s *ConnectorService) CreateConnector(
 		}
 		return &CreateConnectorResult{Connector: rec, Created: false}, nil
 	case errors.Is(findErr, store.ErrNotFound):
+		if access.workspace && visibility != core.ConnectorVisibilityPrivate &&
+			!core.CanManageWorkspaceConnectors(access.role, policy) {
+			return nil, forbidden("Only workspace owners and admins can change connectors in this workspace")
+		}
 		rec, err := connStore.Create(ctx, store.CreateConnectorInput{
 			Identifier:            input.Identifier,
 			Name:                  input.Name,
@@ -339,6 +355,10 @@ func (s *ConnectorService) UpdateConnector(
 	if err != nil {
 		return nil, err
 	}
+	policy, err := s.connectorPolicy(ctx, normalized, access)
+	if err != nil {
+		return nil, err
+	}
 	connStore := s.connectorStore(normalized)
 	target, err := connStore.GetByID(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -347,13 +367,13 @@ func (s *ConnectorService) UpdateConnector(
 	if err != nil {
 		return nil, mapStoreError("get connector", err)
 	}
-	if !core.CanMaintainConnector(access.role, normalized.UserID, target.UserID, target.Visibility) {
+	if !core.CanMaintainConnectorWithPolicy(access.role, normalized.UserID, target.UserID, target.Visibility, policy) {
 		return nil, forbidden("only the creator or a workspace owner/admin can modify this connector")
 	}
 	sensitive := input.Credentials != nil || input.ClearCredentials || input.MCPServerURL.Set ||
 		input.MCPConnectionType.Set || input.MCPStdioConfig.Set || input.OIDCConfig.Set
 	if access.workspace && sensitive &&
-		!core.CanManageConnectorCredentials(access.role, normalized.UserID, target.UserID) {
+		!core.CanManageConnectorCredentialsWithPolicy(access.role, normalized.UserID, target.UserID, target.Visibility, policy) {
 		return nil, forbidden("only the creator or a workspace owner can change connector credentials or endpoints")
 	}
 
@@ -397,7 +417,7 @@ func (s *ConnectorService) UpdateConnector(
 			return nil, validationError(err)
 		}
 		if access.workspace && input.Visibility.Value != target.Visibility {
-			if !core.CanChangeConnectorVisibility(access.role, normalized.UserID, target.UserID, input.Visibility.Value) {
+			if !core.CanChangeConnectorVisibilityWithPolicy(access.role, normalized.UserID, target.UserID, input.Visibility.Value, policy) {
 				return nil, forbidden("only the member who added this connector can change who it is shared with")
 			}
 			requested := input.Visibility.Value
@@ -457,6 +477,10 @@ func (s *ConnectorService) UpdateConnectorStatus(
 	if err := core.ValidateConnectorStatus(status); err != nil {
 		return nil, validationError(err)
 	}
+	policy, err := s.connectorPolicy(ctx, normalized, access)
+	if err != nil {
+		return nil, err
+	}
 	connStore := s.connectorStore(normalized)
 	target, err := connStore.GetByID(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -465,7 +489,7 @@ func (s *ConnectorService) UpdateConnectorStatus(
 	if err != nil {
 		return nil, mapStoreError("get connector", err)
 	}
-	if !core.CanMaintainConnector(access.role, normalized.UserID, target.UserID, target.Visibility) {
+	if !core.CanMaintainConnectorWithPolicy(access.role, normalized.UserID, target.UserID, target.Visibility, policy) {
 		return nil, forbidden("only the creator or a workspace owner/admin can modify this connector")
 	}
 	rec, err := connStore.UpdateStatus(ctx, id, status)
@@ -490,6 +514,10 @@ func (s *ConnectorService) DeleteConnector(
 	if err != nil {
 		return false, err
 	}
+	policy, err := s.connectorPolicy(ctx, normalized, access)
+	if err != nil {
+		return false, err
+	}
 	connStore := s.connectorStore(normalized)
 	target, err := connStore.GetByID(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -498,7 +526,7 @@ func (s *ConnectorService) DeleteConnector(
 	if err != nil {
 		return false, mapStoreError("get connector", err)
 	}
-	if !core.CanMaintainConnector(access.role, normalized.UserID, target.UserID, target.Visibility) {
+	if !core.CanMaintainConnectorWithPolicy(access.role, normalized.UserID, target.UserID, target.Visibility, policy) {
 		return false, forbidden("only the creator or a workspace owner/admin can delete this connector")
 	}
 	if err := connStore.Delete(ctx, id); err != nil {

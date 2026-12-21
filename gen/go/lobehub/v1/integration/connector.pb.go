@@ -1452,6 +1452,700 @@ func (x *DeleteConnectorResponse) GetDeleted() bool {
 	return false
 }
 
+type BindConnectorAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId   string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BindConnectorAgentRequest) Reset() {
+	*x = BindConnectorAgentRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BindConnectorAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BindConnectorAgentRequest) ProtoMessage() {}
+
+func (x *BindConnectorAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BindConnectorAgentRequest.ProtoReflect.Descriptor instead.
+func (*BindConnectorAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *BindConnectorAgentRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+func (x *BindConnectorAgentRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type BindConnectorAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connector     *Connector             `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BindConnectorAgentResponse) Reset() {
+	*x = BindConnectorAgentResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BindConnectorAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BindConnectorAgentResponse) ProtoMessage() {}
+
+func (x *BindConnectorAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BindConnectorAgentResponse.ProtoReflect.Descriptor instead.
+func (*BindConnectorAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *BindConnectorAgentResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type UnbindConnectorAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId   string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnbindConnectorAgentRequest) Reset() {
+	*x = UnbindConnectorAgentRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnbindConnectorAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnbindConnectorAgentRequest) ProtoMessage() {}
+
+func (x *UnbindConnectorAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnbindConnectorAgentRequest.ProtoReflect.Descriptor instead.
+func (*UnbindConnectorAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UnbindConnectorAgentRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+type UnbindConnectorAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connector     *Connector             `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnbindConnectorAgentResponse) Reset() {
+	*x = UnbindConnectorAgentResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnbindConnectorAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnbindConnectorAgentResponse) ProtoMessage() {}
+
+func (x *UnbindConnectorAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnbindConnectorAgentResponse.ProtoReflect.Descriptor instead.
+func (*UnbindConnectorAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UnbindConnectorAgentResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type CopyConnectorToAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId   string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CopyConnectorToAgentRequest) Reset() {
+	*x = CopyConnectorToAgentRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CopyConnectorToAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CopyConnectorToAgentRequest) ProtoMessage() {}
+
+func (x *CopyConnectorToAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CopyConnectorToAgentRequest.ProtoReflect.Descriptor instead.
+func (*CopyConnectorToAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CopyConnectorToAgentRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+func (x *CopyConnectorToAgentRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type CopyConnectorToAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connector     *Connector             `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CopyConnectorToAgentResponse) Reset() {
+	*x = CopyConnectorToAgentResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CopyConnectorToAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CopyConnectorToAgentResponse) ProtoMessage() {}
+
+func (x *CopyConnectorToAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CopyConnectorToAgentResponse.ProtoReflect.Descriptor instead.
+func (*CopyConnectorToAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *CopyConnectorToAgentResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type MountConnectorToAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId   string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MountConnectorToAgentRequest) Reset() {
+	*x = MountConnectorToAgentRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MountConnectorToAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MountConnectorToAgentRequest) ProtoMessage() {}
+
+func (x *MountConnectorToAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MountConnectorToAgentRequest.ProtoReflect.Descriptor instead.
+func (*MountConnectorToAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *MountConnectorToAgentRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+func (x *MountConnectorToAgentRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type MountConnectorToAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connector     *Connector             `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MountConnectorToAgentResponse) Reset() {
+	*x = MountConnectorToAgentResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MountConnectorToAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MountConnectorToAgentResponse) ProtoMessage() {}
+
+func (x *MountConnectorToAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MountConnectorToAgentResponse.ProtoReflect.Descriptor instead.
+func (*MountConnectorToAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *MountConnectorToAgentResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type UnmountConnectorFromAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectorId   string                 `protobuf:"bytes,1,opt,name=connector_id,json=connectorId,proto3" json:"connector_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnmountConnectorFromAgentRequest) Reset() {
+	*x = UnmountConnectorFromAgentRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnmountConnectorFromAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnmountConnectorFromAgentRequest) ProtoMessage() {}
+
+func (x *UnmountConnectorFromAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnmountConnectorFromAgentRequest.ProtoReflect.Descriptor instead.
+func (*UnmountConnectorFromAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *UnmountConnectorFromAgentRequest) GetConnectorId() string {
+	if x != nil {
+		return x.ConnectorId
+	}
+	return ""
+}
+
+type UnmountConnectorFromAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connector     *Connector             `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnmountConnectorFromAgentResponse) Reset() {
+	*x = UnmountConnectorFromAgentResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnmountConnectorFromAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnmountConnectorFromAgentResponse) ProtoMessage() {}
+
+func (x *UnmountConnectorFromAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnmountConnectorFromAgentResponse.ProtoReflect.Descriptor instead.
+func (*UnmountConnectorFromAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UnmountConnectorFromAgentResponse) GetConnector() *Connector {
+	if x != nil {
+		return x.Connector
+	}
+	return nil
+}
+
+type ConnectorManagePolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// all_members or admins_only.
+	MemberManage  string `protobuf:"bytes,1,opt,name=member_manage,json=memberManage,proto3" json:"member_manage,omitempty"`
+	CanEditPolicy bool   `protobuf:"varint,2,opt,name=can_edit_policy,json=canEditPolicy,proto3" json:"can_edit_policy,omitempty"`
+	CanManage     bool   `protobuf:"varint,3,opt,name=can_manage,json=canManage,proto3" json:"can_manage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorManagePolicy) Reset() {
+	*x = ConnectorManagePolicy{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorManagePolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorManagePolicy) ProtoMessage() {}
+
+func (x *ConnectorManagePolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorManagePolicy.ProtoReflect.Descriptor instead.
+func (*ConnectorManagePolicy) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ConnectorManagePolicy) GetMemberManage() string {
+	if x != nil {
+		return x.MemberManage
+	}
+	return ""
+}
+
+func (x *ConnectorManagePolicy) GetCanEditPolicy() bool {
+	if x != nil {
+		return x.CanEditPolicy
+	}
+	return false
+}
+
+func (x *ConnectorManagePolicy) GetCanManage() bool {
+	if x != nil {
+		return x.CanManage
+	}
+	return false
+}
+
+type GetConnectorManagePolicyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConnectorManagePolicyRequest) Reset() {
+	*x = GetConnectorManagePolicyRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConnectorManagePolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConnectorManagePolicyRequest) ProtoMessage() {}
+
+func (x *GetConnectorManagePolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConnectorManagePolicyRequest.ProtoReflect.Descriptor instead.
+func (*GetConnectorManagePolicyRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{30}
+}
+
+type GetConnectorManagePolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Policy        *ConnectorManagePolicy `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConnectorManagePolicyResponse) Reset() {
+	*x = GetConnectorManagePolicyResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConnectorManagePolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConnectorManagePolicyResponse) ProtoMessage() {}
+
+func (x *GetConnectorManagePolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConnectorManagePolicyResponse.ProtoReflect.Descriptor instead.
+func (*GetConnectorManagePolicyResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetConnectorManagePolicyResponse) GetPolicy() *ConnectorManagePolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+type UpdateConnectorManagePolicyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// all_members or admins_only.
+	MemberManage  string `protobuf:"bytes,1,opt,name=member_manage,json=memberManage,proto3" json:"member_manage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateConnectorManagePolicyRequest) Reset() {
+	*x = UpdateConnectorManagePolicyRequest{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateConnectorManagePolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateConnectorManagePolicyRequest) ProtoMessage() {}
+
+func (x *UpdateConnectorManagePolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateConnectorManagePolicyRequest.ProtoReflect.Descriptor instead.
+func (*UpdateConnectorManagePolicyRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *UpdateConnectorManagePolicyRequest) GetMemberManage() string {
+	if x != nil {
+		return x.MemberManage
+	}
+	return ""
+}
+
+type UpdateConnectorManagePolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Policy        *ConnectorManagePolicy `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateConnectorManagePolicyResponse) Reset() {
+	*x = UpdateConnectorManagePolicyResponse{}
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateConnectorManagePolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateConnectorManagePolicyResponse) ProtoMessage() {}
+
+func (x *UpdateConnectorManagePolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_connector_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateConnectorManagePolicyResponse.ProtoReflect.Descriptor instead.
+func (*UpdateConnectorManagePolicyResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_connector_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *UpdateConnectorManagePolicyResponse) GetPolicy() *ConnectorManagePolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
 var File_lobehub_v1_integration_connector_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_connector_proto_rawDesc = "" +
@@ -1573,7 +2267,42 @@ const file_lobehub_v1_integration_connector_proto_rawDesc = "" +
 	"\x16DeleteConnectorRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"3\n" +
 	"\x17DeleteConnectorResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\bR\adeleted*\xa8\x01\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\"Y\n" +
+	"\x19BindConnectorAgentRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"]\n" +
+	"\x1aBindConnectorAgentResponse\x12?\n" +
+	"\tconnector\x18\x01 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"@\n" +
+	"\x1bUnbindConnectorAgentRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\"_\n" +
+	"\x1cUnbindConnectorAgentResponse\x12?\n" +
+	"\tconnector\x18\x01 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"[\n" +
+	"\x1bCopyConnectorToAgentRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"_\n" +
+	"\x1cCopyConnectorToAgentResponse\x12?\n" +
+	"\tconnector\x18\x01 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"\\\n" +
+	"\x1cMountConnectorToAgentRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"`\n" +
+	"\x1dMountConnectorToAgentResponse\x12?\n" +
+	"\tconnector\x18\x01 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"E\n" +
+	" UnmountConnectorFromAgentRequest\x12!\n" +
+	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\"d\n" +
+	"!UnmountConnectorFromAgentResponse\x12?\n" +
+	"\tconnector\x18\x01 \x01(\v2!.lobehub.v1.integration.ConnectorR\tconnector\"\x83\x01\n" +
+	"\x15ConnectorManagePolicy\x12#\n" +
+	"\rmember_manage\x18\x01 \x01(\tR\fmemberManage\x12&\n" +
+	"\x0fcan_edit_policy\x18\x02 \x01(\bR\rcanEditPolicy\x12\x1d\n" +
+	"\n" +
+	"can_manage\x18\x03 \x01(\bR\tcanManage\"!\n" +
+	"\x1fGetConnectorManagePolicyRequest\"i\n" +
+	" GetConnectorManagePolicyResponse\x12E\n" +
+	"\x06policy\x18\x01 \x01(\v2-.lobehub.v1.integration.ConnectorManagePolicyR\x06policy\"I\n" +
+	"\"UpdateConnectorManagePolicyRequest\x12#\n" +
+	"\rmember_manage\x18\x01 \x01(\tR\fmemberManage\"l\n" +
+	"#UpdateConnectorManagePolicyResponse\x12E\n" +
+	"\x06policy\x18\x01 \x01(\v2-.lobehub.v1.integration.ConnectorManagePolicyR\x06policy*\xa8\x01\n" +
 	"\x13ConnectorSourceType\x12%\n" +
 	"!CONNECTOR_SOURCE_TYPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dCONNECTOR_SOURCE_TYPE_BUILTIN\x10\x01\x12 \n" +
@@ -1592,14 +2321,21 @@ const file_lobehub_v1_integration_connector_proto_rawDesc = "" +
 	"\x13ConnectorVisibility\x12$\n" +
 	" CONNECTOR_VISIBILITY_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCONNECTOR_VISIBILITY_PRIVATE\x10\x01\x12\x1f\n" +
-	"\x1bCONNECTOR_VISIBILITY_PUBLIC\x10\x022\xd1\x05\n" +
+	"\x1bCONNECTOR_VISIBILITY_PUBLIC\x10\x022\x99\r\n" +
 	"\x10ConnectorService\x12r\n" +
 	"\x0fCreateConnector\x12..lobehub.v1.integration.CreateConnectorRequest\x1a/.lobehub.v1.integration.CreateConnectorResponse\x12i\n" +
 	"\fGetConnector\x12+.lobehub.v1.integration.GetConnectorRequest\x1a,.lobehub.v1.integration.GetConnectorResponse\x12o\n" +
 	"\x0eListConnectors\x12-.lobehub.v1.integration.ListConnectorsRequest\x1a..lobehub.v1.integration.ListConnectorsResponse\x12r\n" +
 	"\x0fUpdateConnector\x12..lobehub.v1.integration.UpdateConnectorRequest\x1a/.lobehub.v1.integration.UpdateConnectorResponse\x12\x84\x01\n" +
 	"\x15UpdateConnectorStatus\x124.lobehub.v1.integration.UpdateConnectorStatusRequest\x1a5.lobehub.v1.integration.UpdateConnectorStatusResponse\x12r\n" +
-	"\x0fDeleteConnector\x12..lobehub.v1.integration.DeleteConnectorRequest\x1a/.lobehub.v1.integration.DeleteConnectorResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
+	"\x0fDeleteConnector\x12..lobehub.v1.integration.DeleteConnectorRequest\x1a/.lobehub.v1.integration.DeleteConnectorResponse\x12{\n" +
+	"\x12BindConnectorAgent\x121.lobehub.v1.integration.BindConnectorAgentRequest\x1a2.lobehub.v1.integration.BindConnectorAgentResponse\x12\x81\x01\n" +
+	"\x14UnbindConnectorAgent\x123.lobehub.v1.integration.UnbindConnectorAgentRequest\x1a4.lobehub.v1.integration.UnbindConnectorAgentResponse\x12\x81\x01\n" +
+	"\x14CopyConnectorToAgent\x123.lobehub.v1.integration.CopyConnectorToAgentRequest\x1a4.lobehub.v1.integration.CopyConnectorToAgentResponse\x12\x84\x01\n" +
+	"\x15MountConnectorToAgent\x124.lobehub.v1.integration.MountConnectorToAgentRequest\x1a5.lobehub.v1.integration.MountConnectorToAgentResponse\x12\x90\x01\n" +
+	"\x19UnmountConnectorFromAgent\x128.lobehub.v1.integration.UnmountConnectorFromAgentRequest\x1a9.lobehub.v1.integration.UnmountConnectorFromAgentResponse\x12\x8d\x01\n" +
+	"\x18GetConnectorManagePolicy\x127.lobehub.v1.integration.GetConnectorManagePolicyRequest\x1a8.lobehub.v1.integration.GetConnectorManagePolicyResponse\x12\x96\x01\n" +
+	"\x1bUpdateConnectorManagePolicy\x12:.lobehub.v1.integration.UpdateConnectorManagePolicyRequest\x1a;.lobehub.v1.integration.UpdateConnectorManagePolicyResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_integration_connector_proto_rawDescOnce sync.Once
@@ -1614,96 +2350,132 @@ func file_lobehub_v1_integration_connector_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_integration_connector_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_lobehub_v1_integration_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_lobehub_v1_integration_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_lobehub_v1_integration_connector_proto_goTypes = []any{
-	(ConnectorSourceType)(0),                   // 0: lobehub.v1.integration.ConnectorSourceType
-	(ConnectorStatus)(0),                       // 1: lobehub.v1.integration.ConnectorStatus
-	(ConnectorMcpConnectionType)(0),            // 2: lobehub.v1.integration.ConnectorMcpConnectionType
-	(ConnectorVisibility)(0),                   // 3: lobehub.v1.integration.ConnectorVisibility
-	(*NullableConnectorVisibility)(nil),        // 4: lobehub.v1.integration.NullableConnectorVisibility
-	(*NullableConnectorMcpConnectionType)(nil), // 5: lobehub.v1.integration.NullableConnectorMcpConnectionType
-	(*NullableConnectorStatus)(nil),            // 6: lobehub.v1.integration.NullableConnectorStatus
-	(*ConnectorHeaders)(nil),                   // 7: lobehub.v1.integration.ConnectorHeaders
-	(*ConnectorCredentials)(nil),               // 8: lobehub.v1.integration.ConnectorCredentials
-	(*NullableConnectorCredentials)(nil),       // 9: lobehub.v1.integration.NullableConnectorCredentials
-	(*Connector)(nil),                          // 10: lobehub.v1.integration.Connector
-	(*CreateConnectorRequest)(nil),             // 11: lobehub.v1.integration.CreateConnectorRequest
-	(*CreateConnectorResponse)(nil),            // 12: lobehub.v1.integration.CreateConnectorResponse
-	(*GetConnectorRequest)(nil),                // 13: lobehub.v1.integration.GetConnectorRequest
-	(*GetConnectorResponse)(nil),               // 14: lobehub.v1.integration.GetConnectorResponse
-	(*ListConnectorsRequest)(nil),              // 15: lobehub.v1.integration.ListConnectorsRequest
-	(*ListConnectorsResponse)(nil),             // 16: lobehub.v1.integration.ListConnectorsResponse
-	(*UpdateConnectorRequest)(nil),             // 17: lobehub.v1.integration.UpdateConnectorRequest
-	(*UpdateConnectorResponse)(nil),            // 18: lobehub.v1.integration.UpdateConnectorResponse
-	(*UpdateConnectorStatusRequest)(nil),       // 19: lobehub.v1.integration.UpdateConnectorStatusRequest
-	(*UpdateConnectorStatusResponse)(nil),      // 20: lobehub.v1.integration.UpdateConnectorStatusResponse
-	(*DeleteConnectorRequest)(nil),             // 21: lobehub.v1.integration.DeleteConnectorRequest
-	(*DeleteConnectorResponse)(nil),            // 22: lobehub.v1.integration.DeleteConnectorResponse
-	nil,                                        // 23: lobehub.v1.integration.ConnectorHeaders.HeadersEntry
-	(*structpb.Struct)(nil),                    // 24: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),              // 25: google.protobuf.Timestamp
-	(*NullableString)(nil),                     // 26: lobehub.v1.integration.NullableString
-	(*NullableStruct)(nil),                     // 27: lobehub.v1.integration.NullableStruct
-	(*NullableBool)(nil),                       // 28: lobehub.v1.integration.NullableBool
+	(ConnectorSourceType)(0),                    // 0: lobehub.v1.integration.ConnectorSourceType
+	(ConnectorStatus)(0),                        // 1: lobehub.v1.integration.ConnectorStatus
+	(ConnectorMcpConnectionType)(0),             // 2: lobehub.v1.integration.ConnectorMcpConnectionType
+	(ConnectorVisibility)(0),                    // 3: lobehub.v1.integration.ConnectorVisibility
+	(*NullableConnectorVisibility)(nil),         // 4: lobehub.v1.integration.NullableConnectorVisibility
+	(*NullableConnectorMcpConnectionType)(nil),  // 5: lobehub.v1.integration.NullableConnectorMcpConnectionType
+	(*NullableConnectorStatus)(nil),             // 6: lobehub.v1.integration.NullableConnectorStatus
+	(*ConnectorHeaders)(nil),                    // 7: lobehub.v1.integration.ConnectorHeaders
+	(*ConnectorCredentials)(nil),                // 8: lobehub.v1.integration.ConnectorCredentials
+	(*NullableConnectorCredentials)(nil),        // 9: lobehub.v1.integration.NullableConnectorCredentials
+	(*Connector)(nil),                           // 10: lobehub.v1.integration.Connector
+	(*CreateConnectorRequest)(nil),              // 11: lobehub.v1.integration.CreateConnectorRequest
+	(*CreateConnectorResponse)(nil),             // 12: lobehub.v1.integration.CreateConnectorResponse
+	(*GetConnectorRequest)(nil),                 // 13: lobehub.v1.integration.GetConnectorRequest
+	(*GetConnectorResponse)(nil),                // 14: lobehub.v1.integration.GetConnectorResponse
+	(*ListConnectorsRequest)(nil),               // 15: lobehub.v1.integration.ListConnectorsRequest
+	(*ListConnectorsResponse)(nil),              // 16: lobehub.v1.integration.ListConnectorsResponse
+	(*UpdateConnectorRequest)(nil),              // 17: lobehub.v1.integration.UpdateConnectorRequest
+	(*UpdateConnectorResponse)(nil),             // 18: lobehub.v1.integration.UpdateConnectorResponse
+	(*UpdateConnectorStatusRequest)(nil),        // 19: lobehub.v1.integration.UpdateConnectorStatusRequest
+	(*UpdateConnectorStatusResponse)(nil),       // 20: lobehub.v1.integration.UpdateConnectorStatusResponse
+	(*DeleteConnectorRequest)(nil),              // 21: lobehub.v1.integration.DeleteConnectorRequest
+	(*DeleteConnectorResponse)(nil),             // 22: lobehub.v1.integration.DeleteConnectorResponse
+	(*BindConnectorAgentRequest)(nil),           // 23: lobehub.v1.integration.BindConnectorAgentRequest
+	(*BindConnectorAgentResponse)(nil),          // 24: lobehub.v1.integration.BindConnectorAgentResponse
+	(*UnbindConnectorAgentRequest)(nil),         // 25: lobehub.v1.integration.UnbindConnectorAgentRequest
+	(*UnbindConnectorAgentResponse)(nil),        // 26: lobehub.v1.integration.UnbindConnectorAgentResponse
+	(*CopyConnectorToAgentRequest)(nil),         // 27: lobehub.v1.integration.CopyConnectorToAgentRequest
+	(*CopyConnectorToAgentResponse)(nil),        // 28: lobehub.v1.integration.CopyConnectorToAgentResponse
+	(*MountConnectorToAgentRequest)(nil),        // 29: lobehub.v1.integration.MountConnectorToAgentRequest
+	(*MountConnectorToAgentResponse)(nil),       // 30: lobehub.v1.integration.MountConnectorToAgentResponse
+	(*UnmountConnectorFromAgentRequest)(nil),    // 31: lobehub.v1.integration.UnmountConnectorFromAgentRequest
+	(*UnmountConnectorFromAgentResponse)(nil),   // 32: lobehub.v1.integration.UnmountConnectorFromAgentResponse
+	(*ConnectorManagePolicy)(nil),               // 33: lobehub.v1.integration.ConnectorManagePolicy
+	(*GetConnectorManagePolicyRequest)(nil),     // 34: lobehub.v1.integration.GetConnectorManagePolicyRequest
+	(*GetConnectorManagePolicyResponse)(nil),    // 35: lobehub.v1.integration.GetConnectorManagePolicyResponse
+	(*UpdateConnectorManagePolicyRequest)(nil),  // 36: lobehub.v1.integration.UpdateConnectorManagePolicyRequest
+	(*UpdateConnectorManagePolicyResponse)(nil), // 37: lobehub.v1.integration.UpdateConnectorManagePolicyResponse
+	nil,                           // 38: lobehub.v1.integration.ConnectorHeaders.HeadersEntry
+	(*structpb.Struct)(nil),       // 39: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 40: google.protobuf.Timestamp
+	(*NullableString)(nil),        // 41: lobehub.v1.integration.NullableString
+	(*NullableStruct)(nil),        // 42: lobehub.v1.integration.NullableStruct
+	(*NullableBool)(nil),          // 43: lobehub.v1.integration.NullableBool
 }
 var file_lobehub_v1_integration_connector_proto_depIdxs = []int32{
 	3,  // 0: lobehub.v1.integration.NullableConnectorVisibility.value:type_name -> lobehub.v1.integration.ConnectorVisibility
 	2,  // 1: lobehub.v1.integration.NullableConnectorMcpConnectionType.value:type_name -> lobehub.v1.integration.ConnectorMcpConnectionType
 	1,  // 2: lobehub.v1.integration.NullableConnectorStatus.value:type_name -> lobehub.v1.integration.ConnectorStatus
-	23, // 3: lobehub.v1.integration.ConnectorHeaders.headers:type_name -> lobehub.v1.integration.ConnectorHeaders.HeadersEntry
+	38, // 3: lobehub.v1.integration.ConnectorHeaders.headers:type_name -> lobehub.v1.integration.ConnectorHeaders.HeadersEntry
 	7,  // 4: lobehub.v1.integration.ConnectorCredentials.header:type_name -> lobehub.v1.integration.ConnectorHeaders
 	8,  // 5: lobehub.v1.integration.NullableConnectorCredentials.value:type_name -> lobehub.v1.integration.ConnectorCredentials
 	0,  // 6: lobehub.v1.integration.Connector.source_type:type_name -> lobehub.v1.integration.ConnectorSourceType
 	2,  // 7: lobehub.v1.integration.Connector.mcp_connection_type:type_name -> lobehub.v1.integration.ConnectorMcpConnectionType
-	24, // 8: lobehub.v1.integration.Connector.mcp_stdio_config:type_name -> google.protobuf.Struct
+	39, // 8: lobehub.v1.integration.Connector.mcp_stdio_config:type_name -> google.protobuf.Struct
 	1,  // 9: lobehub.v1.integration.Connector.status:type_name -> lobehub.v1.integration.ConnectorStatus
-	24, // 10: lobehub.v1.integration.Connector.oidc_config:type_name -> google.protobuf.Struct
-	25, // 11: lobehub.v1.integration.Connector.token_expires_at:type_name -> google.protobuf.Timestamp
-	24, // 12: lobehub.v1.integration.Connector.metadata:type_name -> google.protobuf.Struct
+	39, // 10: lobehub.v1.integration.Connector.oidc_config:type_name -> google.protobuf.Struct
+	40, // 11: lobehub.v1.integration.Connector.token_expires_at:type_name -> google.protobuf.Timestamp
+	39, // 12: lobehub.v1.integration.Connector.metadata:type_name -> google.protobuf.Struct
 	3,  // 13: lobehub.v1.integration.Connector.visibility:type_name -> lobehub.v1.integration.ConnectorVisibility
-	25, // 14: lobehub.v1.integration.Connector.accessed_at:type_name -> google.protobuf.Timestamp
-	25, // 15: lobehub.v1.integration.Connector.created_at:type_name -> google.protobuf.Timestamp
-	25, // 16: lobehub.v1.integration.Connector.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 14: lobehub.v1.integration.Connector.accessed_at:type_name -> google.protobuf.Timestamp
+	40, // 15: lobehub.v1.integration.Connector.created_at:type_name -> google.protobuf.Timestamp
+	40, // 16: lobehub.v1.integration.Connector.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 17: lobehub.v1.integration.CreateConnectorRequest.source_type:type_name -> lobehub.v1.integration.ConnectorSourceType
 	2,  // 18: lobehub.v1.integration.CreateConnectorRequest.mcp_connection_type:type_name -> lobehub.v1.integration.ConnectorMcpConnectionType
-	24, // 19: lobehub.v1.integration.CreateConnectorRequest.mcp_stdio_config:type_name -> google.protobuf.Struct
-	24, // 20: lobehub.v1.integration.CreateConnectorRequest.oidc_config:type_name -> google.protobuf.Struct
+	39, // 19: lobehub.v1.integration.CreateConnectorRequest.mcp_stdio_config:type_name -> google.protobuf.Struct
+	39, // 20: lobehub.v1.integration.CreateConnectorRequest.oidc_config:type_name -> google.protobuf.Struct
 	8,  // 21: lobehub.v1.integration.CreateConnectorRequest.credentials:type_name -> lobehub.v1.integration.ConnectorCredentials
-	24, // 22: lobehub.v1.integration.CreateConnectorRequest.metadata:type_name -> google.protobuf.Struct
+	39, // 22: lobehub.v1.integration.CreateConnectorRequest.metadata:type_name -> google.protobuf.Struct
 	3,  // 23: lobehub.v1.integration.CreateConnectorRequest.visibility:type_name -> lobehub.v1.integration.ConnectorVisibility
 	10, // 24: lobehub.v1.integration.CreateConnectorResponse.connector:type_name -> lobehub.v1.integration.Connector
 	10, // 25: lobehub.v1.integration.GetConnectorResponse.connector:type_name -> lobehub.v1.integration.Connector
 	10, // 26: lobehub.v1.integration.ListConnectorsResponse.items:type_name -> lobehub.v1.integration.Connector
-	26, // 27: lobehub.v1.integration.UpdateConnectorRequest.name:type_name -> lobehub.v1.integration.NullableString
-	26, // 28: lobehub.v1.integration.UpdateConnectorRequest.mcp_server_url:type_name -> lobehub.v1.integration.NullableString
+	41, // 27: lobehub.v1.integration.UpdateConnectorRequest.name:type_name -> lobehub.v1.integration.NullableString
+	41, // 28: lobehub.v1.integration.UpdateConnectorRequest.mcp_server_url:type_name -> lobehub.v1.integration.NullableString
 	5,  // 29: lobehub.v1.integration.UpdateConnectorRequest.mcp_connection_type:type_name -> lobehub.v1.integration.NullableConnectorMcpConnectionType
-	27, // 30: lobehub.v1.integration.UpdateConnectorRequest.mcp_stdio_config:type_name -> lobehub.v1.integration.NullableStruct
-	27, // 31: lobehub.v1.integration.UpdateConnectorRequest.oidc_config:type_name -> lobehub.v1.integration.NullableStruct
+	42, // 30: lobehub.v1.integration.UpdateConnectorRequest.mcp_stdio_config:type_name -> lobehub.v1.integration.NullableStruct
+	42, // 31: lobehub.v1.integration.UpdateConnectorRequest.oidc_config:type_name -> lobehub.v1.integration.NullableStruct
 	9,  // 32: lobehub.v1.integration.UpdateConnectorRequest.credentials:type_name -> lobehub.v1.integration.NullableConnectorCredentials
-	28, // 33: lobehub.v1.integration.UpdateConnectorRequest.is_enabled:type_name -> lobehub.v1.integration.NullableBool
-	27, // 34: lobehub.v1.integration.UpdateConnectorRequest.metadata:type_name -> lobehub.v1.integration.NullableStruct
+	43, // 33: lobehub.v1.integration.UpdateConnectorRequest.is_enabled:type_name -> lobehub.v1.integration.NullableBool
+	42, // 34: lobehub.v1.integration.UpdateConnectorRequest.metadata:type_name -> lobehub.v1.integration.NullableStruct
 	4,  // 35: lobehub.v1.integration.UpdateConnectorRequest.visibility:type_name -> lobehub.v1.integration.NullableConnectorVisibility
 	6,  // 36: lobehub.v1.integration.UpdateConnectorRequest.status:type_name -> lobehub.v1.integration.NullableConnectorStatus
 	10, // 37: lobehub.v1.integration.UpdateConnectorResponse.connector:type_name -> lobehub.v1.integration.Connector
 	1,  // 38: lobehub.v1.integration.UpdateConnectorStatusRequest.status:type_name -> lobehub.v1.integration.ConnectorStatus
 	10, // 39: lobehub.v1.integration.UpdateConnectorStatusResponse.connector:type_name -> lobehub.v1.integration.Connector
-	11, // 40: lobehub.v1.integration.ConnectorService.CreateConnector:input_type -> lobehub.v1.integration.CreateConnectorRequest
-	13, // 41: lobehub.v1.integration.ConnectorService.GetConnector:input_type -> lobehub.v1.integration.GetConnectorRequest
-	15, // 42: lobehub.v1.integration.ConnectorService.ListConnectors:input_type -> lobehub.v1.integration.ListConnectorsRequest
-	17, // 43: lobehub.v1.integration.ConnectorService.UpdateConnector:input_type -> lobehub.v1.integration.UpdateConnectorRequest
-	19, // 44: lobehub.v1.integration.ConnectorService.UpdateConnectorStatus:input_type -> lobehub.v1.integration.UpdateConnectorStatusRequest
-	21, // 45: lobehub.v1.integration.ConnectorService.DeleteConnector:input_type -> lobehub.v1.integration.DeleteConnectorRequest
-	12, // 46: lobehub.v1.integration.ConnectorService.CreateConnector:output_type -> lobehub.v1.integration.CreateConnectorResponse
-	14, // 47: lobehub.v1.integration.ConnectorService.GetConnector:output_type -> lobehub.v1.integration.GetConnectorResponse
-	16, // 48: lobehub.v1.integration.ConnectorService.ListConnectors:output_type -> lobehub.v1.integration.ListConnectorsResponse
-	18, // 49: lobehub.v1.integration.ConnectorService.UpdateConnector:output_type -> lobehub.v1.integration.UpdateConnectorResponse
-	20, // 50: lobehub.v1.integration.ConnectorService.UpdateConnectorStatus:output_type -> lobehub.v1.integration.UpdateConnectorStatusResponse
-	22, // 51: lobehub.v1.integration.ConnectorService.DeleteConnector:output_type -> lobehub.v1.integration.DeleteConnectorResponse
-	46, // [46:52] is the sub-list for method output_type
-	40, // [40:46] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	10, // 40: lobehub.v1.integration.BindConnectorAgentResponse.connector:type_name -> lobehub.v1.integration.Connector
+	10, // 41: lobehub.v1.integration.UnbindConnectorAgentResponse.connector:type_name -> lobehub.v1.integration.Connector
+	10, // 42: lobehub.v1.integration.CopyConnectorToAgentResponse.connector:type_name -> lobehub.v1.integration.Connector
+	10, // 43: lobehub.v1.integration.MountConnectorToAgentResponse.connector:type_name -> lobehub.v1.integration.Connector
+	10, // 44: lobehub.v1.integration.UnmountConnectorFromAgentResponse.connector:type_name -> lobehub.v1.integration.Connector
+	33, // 45: lobehub.v1.integration.GetConnectorManagePolicyResponse.policy:type_name -> lobehub.v1.integration.ConnectorManagePolicy
+	33, // 46: lobehub.v1.integration.UpdateConnectorManagePolicyResponse.policy:type_name -> lobehub.v1.integration.ConnectorManagePolicy
+	11, // 47: lobehub.v1.integration.ConnectorService.CreateConnector:input_type -> lobehub.v1.integration.CreateConnectorRequest
+	13, // 48: lobehub.v1.integration.ConnectorService.GetConnector:input_type -> lobehub.v1.integration.GetConnectorRequest
+	15, // 49: lobehub.v1.integration.ConnectorService.ListConnectors:input_type -> lobehub.v1.integration.ListConnectorsRequest
+	17, // 50: lobehub.v1.integration.ConnectorService.UpdateConnector:input_type -> lobehub.v1.integration.UpdateConnectorRequest
+	19, // 51: lobehub.v1.integration.ConnectorService.UpdateConnectorStatus:input_type -> lobehub.v1.integration.UpdateConnectorStatusRequest
+	21, // 52: lobehub.v1.integration.ConnectorService.DeleteConnector:input_type -> lobehub.v1.integration.DeleteConnectorRequest
+	23, // 53: lobehub.v1.integration.ConnectorService.BindConnectorAgent:input_type -> lobehub.v1.integration.BindConnectorAgentRequest
+	25, // 54: lobehub.v1.integration.ConnectorService.UnbindConnectorAgent:input_type -> lobehub.v1.integration.UnbindConnectorAgentRequest
+	27, // 55: lobehub.v1.integration.ConnectorService.CopyConnectorToAgent:input_type -> lobehub.v1.integration.CopyConnectorToAgentRequest
+	29, // 56: lobehub.v1.integration.ConnectorService.MountConnectorToAgent:input_type -> lobehub.v1.integration.MountConnectorToAgentRequest
+	31, // 57: lobehub.v1.integration.ConnectorService.UnmountConnectorFromAgent:input_type -> lobehub.v1.integration.UnmountConnectorFromAgentRequest
+	34, // 58: lobehub.v1.integration.ConnectorService.GetConnectorManagePolicy:input_type -> lobehub.v1.integration.GetConnectorManagePolicyRequest
+	36, // 59: lobehub.v1.integration.ConnectorService.UpdateConnectorManagePolicy:input_type -> lobehub.v1.integration.UpdateConnectorManagePolicyRequest
+	12, // 60: lobehub.v1.integration.ConnectorService.CreateConnector:output_type -> lobehub.v1.integration.CreateConnectorResponse
+	14, // 61: lobehub.v1.integration.ConnectorService.GetConnector:output_type -> lobehub.v1.integration.GetConnectorResponse
+	16, // 62: lobehub.v1.integration.ConnectorService.ListConnectors:output_type -> lobehub.v1.integration.ListConnectorsResponse
+	18, // 63: lobehub.v1.integration.ConnectorService.UpdateConnector:output_type -> lobehub.v1.integration.UpdateConnectorResponse
+	20, // 64: lobehub.v1.integration.ConnectorService.UpdateConnectorStatus:output_type -> lobehub.v1.integration.UpdateConnectorStatusResponse
+	22, // 65: lobehub.v1.integration.ConnectorService.DeleteConnector:output_type -> lobehub.v1.integration.DeleteConnectorResponse
+	24, // 66: lobehub.v1.integration.ConnectorService.BindConnectorAgent:output_type -> lobehub.v1.integration.BindConnectorAgentResponse
+	26, // 67: lobehub.v1.integration.ConnectorService.UnbindConnectorAgent:output_type -> lobehub.v1.integration.UnbindConnectorAgentResponse
+	28, // 68: lobehub.v1.integration.ConnectorService.CopyConnectorToAgent:output_type -> lobehub.v1.integration.CopyConnectorToAgentResponse
+	30, // 69: lobehub.v1.integration.ConnectorService.MountConnectorToAgent:output_type -> lobehub.v1.integration.MountConnectorToAgentResponse
+	32, // 70: lobehub.v1.integration.ConnectorService.UnmountConnectorFromAgent:output_type -> lobehub.v1.integration.UnmountConnectorFromAgentResponse
+	35, // 71: lobehub.v1.integration.ConnectorService.GetConnectorManagePolicy:output_type -> lobehub.v1.integration.GetConnectorManagePolicyResponse
+	37, // 72: lobehub.v1.integration.ConnectorService.UpdateConnectorManagePolicy:output_type -> lobehub.v1.integration.UpdateConnectorManagePolicyResponse
+	60, // [60:73] is the sub-list for method output_type
+	47, // [47:60] is the sub-list for method input_type
+	47, // [47:47] is the sub-list for extension type_name
+	47, // [47:47] is the sub-list for extension extendee
+	0,  // [0:47] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_connector_proto_init() }
@@ -1728,7 +2500,7 @@ func file_lobehub_v1_integration_connector_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_connector_proto_rawDesc), len(file_lobehub_v1_integration_connector_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   20,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

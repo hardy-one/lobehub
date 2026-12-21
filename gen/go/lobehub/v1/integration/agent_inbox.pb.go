@@ -1195,11 +1195,1097 @@ func (x *CountUnreadInboxMessagesResponse) GetUnreadCount() int32 {
 	return 0
 }
 
+// AgentInboxEntry is one inbox item joined with its source mail content.
+type AgentInboxEntry struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	AgentId           string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AccountId         *string                `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3,oneof" json:"account_id,omitempty"`
+	SourceType        string                 `protobuf:"bytes,4,opt,name=source_type,json=sourceType,proto3" json:"source_type,omitempty"`
+	SourceId          string                 `protobuf:"bytes,5,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	From              string                 `protobuf:"bytes,6,opt,name=from,proto3" json:"from,omitempty"`
+	Subject           *string                `protobuf:"bytes,7,opt,name=subject,proto3,oneof" json:"subject,omitempty"`
+	Preview           *string                `protobuf:"bytes,8,opt,name=preview,proto3,oneof" json:"preview,omitempty"`
+	Text              string                 `protobuf:"bytes,9,opt,name=text,proto3" json:"text,omitempty"`
+	To                string                 `protobuf:"bytes,10,opt,name=to,proto3" json:"to,omitempty"`
+	MessageId         *string                `protobuf:"bytes,11,opt,name=message_id,json=messageId,proto3,oneof" json:"message_id,omitempty"`
+	ProviderMessageId *string                `protobuf:"bytes,12,opt,name=provider_message_id,json=providerMessageId,proto3,oneof" json:"provider_message_id,omitempty"`
+	ReplyTo           []*AgentMailAddress    `protobuf:"bytes,13,rep,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	Attachments       []*AgentMailAttachment `protobuf:"bytes,14,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	Codes             []string               `protobuf:"bytes,15,rep,name=codes,proto3" json:"codes,omitempty"`
+	ThreadKey         *string                `protobuf:"bytes,16,opt,name=thread_key,json=threadKey,proto3,oneof" json:"thread_key,omitempty"`
+	ReceivedAt        *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	ReadAt            *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	TopicId           *string                `protobuf:"bytes,19,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *AgentInboxEntry) Reset() {
+	*x = AgentInboxEntry{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentInboxEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentInboxEntry) ProtoMessage() {}
+
+func (x *AgentInboxEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentInboxEntry.ProtoReflect.Descriptor instead.
+func (*AgentInboxEntry) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AgentInboxEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetAccountId() string {
+	if x != nil && x.AccountId != nil {
+		return *x.AccountId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetSourceType() string {
+	if x != nil {
+		return x.SourceType
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetSubject() string {
+	if x != nil && x.Subject != nil {
+		return *x.Subject
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetPreview() string {
+	if x != nil && x.Preview != nil {
+		return *x.Preview
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetMessageId() string {
+	if x != nil && x.MessageId != nil {
+		return *x.MessageId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetProviderMessageId() string {
+	if x != nil && x.ProviderMessageId != nil {
+		return *x.ProviderMessageId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetReplyTo() []*AgentMailAddress {
+	if x != nil {
+		return x.ReplyTo
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetAttachments() []*AgentMailAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetCodes() []string {
+	if x != nil {
+		return x.Codes
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetThreadKey() string {
+	if x != nil && x.ThreadKey != nil {
+		return *x.ThreadKey
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetReceivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedAt
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
+	}
+	return ""
+}
+
+func (x *AgentInboxEntry) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *AgentInboxEntry) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type GetInboxEntryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInboxEntryRequest) Reset() {
+	*x = GetInboxEntryRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInboxEntryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInboxEntryRequest) ProtoMessage() {}
+
+func (x *GetInboxEntryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInboxEntryRequest.ProtoReflect.Descriptor instead.
+func (*GetInboxEntryRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetInboxEntryRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetInboxEntryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entry         *AgentInboxEntry       `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInboxEntryResponse) Reset() {
+	*x = GetInboxEntryResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInboxEntryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInboxEntryResponse) ProtoMessage() {}
+
+func (x *GetInboxEntryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInboxEntryResponse.ProtoReflect.Descriptor instead.
+func (*GetInboxEntryResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetInboxEntryResponse) GetEntry() *AgentInboxEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+type ListInboxEntriesRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AgentId   *string                `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	AccountId *string                `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3,oneof" json:"account_id,omitempty"`
+	ThreadKey *string                `protobuf:"bytes,3,opt,name=thread_key,json=threadKey,proto3,oneof" json:"thread_key,omitempty"`
+	Before    *InboxCursor           `protobuf:"bytes,4,opt,name=before,proto3" json:"before,omitempty"`
+	// Defaults to 20; must be between 1 and 100.
+	Limit           *int32                 `protobuf:"varint,5,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	UnreadOnly      bool                   `protobuf:"varint,6,opt,name=unread_only,json=unreadOnly,proto3" json:"unread_only,omitempty"`
+	ReceivedAfter   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=received_after,json=receivedAfter,proto3" json:"received_after,omitempty"`
+	ReceivedBefore  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=received_before,json=receivedBefore,proto3" json:"received_before,omitempty"`
+	FromContains    *string                `protobuf:"bytes,9,opt,name=from_contains,json=fromContains,proto3,oneof" json:"from_contains,omitempty"`
+	SubjectContains *string                `protobuf:"bytes,10,opt,name=subject_contains,json=subjectContains,proto3,oneof" json:"subject_contains,omitempty"`
+	QueryContains   *string                `protobuf:"bytes,11,opt,name=query_contains,json=queryContains,proto3,oneof" json:"query_contains,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListInboxEntriesRequest) Reset() {
+	*x = ListInboxEntriesRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInboxEntriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInboxEntriesRequest) ProtoMessage() {}
+
+func (x *ListInboxEntriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInboxEntriesRequest.ProtoReflect.Descriptor instead.
+func (*ListInboxEntriesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListInboxEntriesRequest) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *ListInboxEntriesRequest) GetAccountId() string {
+	if x != nil && x.AccountId != nil {
+		return *x.AccountId
+	}
+	return ""
+}
+
+func (x *ListInboxEntriesRequest) GetThreadKey() string {
+	if x != nil && x.ThreadKey != nil {
+		return *x.ThreadKey
+	}
+	return ""
+}
+
+func (x *ListInboxEntriesRequest) GetBefore() *InboxCursor {
+	if x != nil {
+		return x.Before
+	}
+	return nil
+}
+
+func (x *ListInboxEntriesRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ListInboxEntriesRequest) GetUnreadOnly() bool {
+	if x != nil {
+		return x.UnreadOnly
+	}
+	return false
+}
+
+func (x *ListInboxEntriesRequest) GetReceivedAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedAfter
+	}
+	return nil
+}
+
+func (x *ListInboxEntriesRequest) GetReceivedBefore() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedBefore
+	}
+	return nil
+}
+
+func (x *ListInboxEntriesRequest) GetFromContains() string {
+	if x != nil && x.FromContains != nil {
+		return *x.FromContains
+	}
+	return ""
+}
+
+func (x *ListInboxEntriesRequest) GetSubjectContains() string {
+	if x != nil && x.SubjectContains != nil {
+		return *x.SubjectContains
+	}
+	return ""
+}
+
+func (x *ListInboxEntriesRequest) GetQueryContains() string {
+	if x != nil && x.QueryContains != nil {
+		return *x.QueryContains
+	}
+	return ""
+}
+
+type ListInboxEntriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*AgentInboxEntry     `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *InboxCursor           `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInboxEntriesResponse) Reset() {
+	*x = ListInboxEntriesResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInboxEntriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInboxEntriesResponse) ProtoMessage() {}
+
+func (x *ListInboxEntriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInboxEntriesResponse.ProtoReflect.Descriptor instead.
+func (*ListInboxEntriesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListInboxEntriesResponse) GetItems() []*AgentInboxEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListInboxEntriesResponse) GetNextCursor() *InboxCursor {
+	if x != nil {
+		return x.NextCursor
+	}
+	return nil
+}
+
+type ClaimInboxWakeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimInboxWakeRequest) Reset() {
+	*x = ClaimInboxWakeRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimInboxWakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimInboxWakeRequest) ProtoMessage() {}
+
+func (x *ClaimInboxWakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimInboxWakeRequest.ProtoReflect.Descriptor instead.
+func (*ClaimInboxWakeRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ClaimInboxWakeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ClaimInboxWakeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Claimed       bool                   `protobuf:"varint,1,opt,name=claimed,proto3" json:"claimed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimInboxWakeResponse) Reset() {
+	*x = ClaimInboxWakeResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimInboxWakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimInboxWakeResponse) ProtoMessage() {}
+
+func (x *ClaimInboxWakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimInboxWakeResponse.ProtoReflect.Descriptor instead.
+func (*ClaimInboxWakeResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ClaimInboxWakeResponse) GetClaimed() bool {
+	if x != nil {
+		return x.Claimed
+	}
+	return false
+}
+
+type ReleaseInboxWakeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseInboxWakeRequest) Reset() {
+	*x = ReleaseInboxWakeRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseInboxWakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseInboxWakeRequest) ProtoMessage() {}
+
+func (x *ReleaseInboxWakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseInboxWakeRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseInboxWakeRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ReleaseInboxWakeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ReleaseInboxWakeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Released      bool                   `protobuf:"varint,1,opt,name=released,proto3" json:"released,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseInboxWakeResponse) Reset() {
+	*x = ReleaseInboxWakeResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseInboxWakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseInboxWakeResponse) ProtoMessage() {}
+
+func (x *ReleaseInboxWakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseInboxWakeResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseInboxWakeResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ReleaseInboxWakeResponse) GetReleased() bool {
+	if x != nil {
+		return x.Released
+	}
+	return false
+}
+
+type MarkInboxWokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TopicId       *string                `protobuf:"bytes,2,opt,name=topic_id,json=topicId,proto3,oneof" json:"topic_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkInboxWokenRequest) Reset() {
+	*x = MarkInboxWokenRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkInboxWokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkInboxWokenRequest) ProtoMessage() {}
+
+func (x *MarkInboxWokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkInboxWokenRequest.ProtoReflect.Descriptor instead.
+func (*MarkInboxWokenRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *MarkInboxWokenRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MarkInboxWokenRequest) GetTopicId() string {
+	if x != nil && x.TopicId != nil {
+		return *x.TopicId
+	}
+	return ""
+}
+
+type MarkInboxWokenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *AgentInboxMessage     `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkInboxWokenResponse) Reset() {
+	*x = MarkInboxWokenResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkInboxWokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkInboxWokenResponse) ProtoMessage() {}
+
+func (x *MarkInboxWokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkInboxWokenResponse.ProtoReflect.Descriptor instead.
+func (*MarkInboxWokenResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *MarkInboxWokenResponse) GetMessage() *AgentInboxMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+type ClaimInboxDigestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Limit         *int32                 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3,oneof" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimInboxDigestRequest) Reset() {
+	*x = ClaimInboxDigestRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimInboxDigestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimInboxDigestRequest) ProtoMessage() {}
+
+func (x *ClaimInboxDigestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimInboxDigestRequest.ProtoReflect.Descriptor instead.
+func (*ClaimInboxDigestRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ClaimInboxDigestRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ClaimInboxDigestRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ClaimInboxDigestRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+type ClaimInboxDigestResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Items         []*AgentInboxEntry     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimInboxDigestResponse) Reset() {
+	*x = ClaimInboxDigestResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimInboxDigestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimInboxDigestResponse) ProtoMessage() {}
+
+func (x *ClaimInboxDigestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimInboxDigestResponse.ProtoReflect.Descriptor instead.
+func (*ClaimInboxDigestResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ClaimInboxDigestResponse) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *ClaimInboxDigestResponse) GetItems() []*AgentInboxEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CheckInboxWakeQuotaRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	From          *string                `protobuf:"bytes,2,opt,name=from,proto3,oneof" json:"from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckInboxWakeQuotaRequest) Reset() {
+	*x = CheckInboxWakeQuotaRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckInboxWakeQuotaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckInboxWakeQuotaRequest) ProtoMessage() {}
+
+func (x *CheckInboxWakeQuotaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckInboxWakeQuotaRequest.ProtoReflect.Descriptor instead.
+func (*CheckInboxWakeQuotaRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CheckInboxWakeQuotaRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *CheckInboxWakeQuotaRequest) GetFrom() string {
+	if x != nil && x.From != nil {
+		return *x.From
+	}
+	return ""
+}
+
+type CheckInboxWakeQuotaResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	OverBudget      bool                   `protobuf:"varint,1,opt,name=over_budget,json=overBudget,proto3" json:"over_budget,omitempty"`
+	AccountCount    int64                  `protobuf:"varint,2,opt,name=account_count,json=accountCount,proto3" json:"account_count,omitempty"`
+	SenderCount     int64                  `protobuf:"varint,3,opt,name=sender_count,json=senderCount,proto3" json:"sender_count,omitempty"`
+	PerAccountLimit int64                  `protobuf:"varint,4,opt,name=per_account_limit,json=perAccountLimit,proto3" json:"per_account_limit,omitempty"`
+	PerSenderLimit  int64                  `protobuf:"varint,5,opt,name=per_sender_limit,json=perSenderLimit,proto3" json:"per_sender_limit,omitempty"`
+	WindowMs        int64                  `protobuf:"varint,6,opt,name=window_ms,json=windowMs,proto3" json:"window_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CheckInboxWakeQuotaResponse) Reset() {
+	*x = CheckInboxWakeQuotaResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckInboxWakeQuotaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckInboxWakeQuotaResponse) ProtoMessage() {}
+
+func (x *CheckInboxWakeQuotaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckInboxWakeQuotaResponse.ProtoReflect.Descriptor instead.
+func (*CheckInboxWakeQuotaResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetOverBudget() bool {
+	if x != nil {
+		return x.OverBudget
+	}
+	return false
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetAccountCount() int64 {
+	if x != nil {
+		return x.AccountCount
+	}
+	return 0
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetSenderCount() int64 {
+	if x != nil {
+		return x.SenderCount
+	}
+	return 0
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetPerAccountLimit() int64 {
+	if x != nil {
+		return x.PerAccountLimit
+	}
+	return 0
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetPerSenderLimit() int64 {
+	if x != nil {
+		return x.PerSenderLimit
+	}
+	return 0
+}
+
+func (x *CheckInboxWakeQuotaResponse) GetWindowMs() int64 {
+	if x != nil {
+		return x.WindowMs
+	}
+	return 0
+}
+
+type MarkInboxWaitConsumedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OperationId   string                 `protobuf:"bytes,2,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkInboxWaitConsumedRequest) Reset() {
+	*x = MarkInboxWaitConsumedRequest{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkInboxWaitConsumedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkInboxWaitConsumedRequest) ProtoMessage() {}
+
+func (x *MarkInboxWaitConsumedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkInboxWaitConsumedRequest.ProtoReflect.Descriptor instead.
+func (*MarkInboxWaitConsumedRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *MarkInboxWaitConsumedRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MarkInboxWaitConsumedRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+type MarkInboxWaitConsumedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Updated       bool                   `protobuf:"varint,1,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkInboxWaitConsumedResponse) Reset() {
+	*x = MarkInboxWaitConsumedResponse{}
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkInboxWaitConsumedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkInboxWaitConsumedResponse) ProtoMessage() {}
+
+func (x *MarkInboxWaitConsumedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_agent_inbox_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkInboxWaitConsumedResponse.ProtoReflect.Descriptor instead.
+func (*MarkInboxWaitConsumedResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *MarkInboxWaitConsumedResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
 var File_lobehub_v1_integration_agent_inbox_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_agent_inbox_proto_rawDesc = "" +
 	"\n" +
-	"(lobehub/v1/integration/agent_inbox.proto\x12\x16lobehub.v1.integration\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(lobehub/v1/integration/integration.proto\"\xdc\x06\n" +
+	"(lobehub/v1/integration/agent_inbox.proto\x12\x16lobehub.v1.integration\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'lobehub/v1/integration/agent_mail.proto\x1a(lobehub/v1/integration/integration.proto\"\xdc\x06\n" +
 	"\x11AgentInboxMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x17\n" +
@@ -1326,7 +2412,119 @@ const file_lobehub_v1_integration_agent_inbox_proto_rawDesc = "" +
 	"account_id\x18\x02 \x01(\tH\x00R\taccountId\x88\x01\x01B\r\n" +
 	"\v_account_id\"E\n" +
 	" CountUnreadInboxMessagesResponse\x12!\n" +
-	"\funread_count\x18\x01 \x01(\x05R\vunreadCount2\x8f\b\n" +
+	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\"\xad\a\n" +
+	"\x0fAgentInboxEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\"\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\tH\x00R\taccountId\x88\x01\x01\x12\x1f\n" +
+	"\vsource_type\x18\x04 \x01(\tR\n" +
+	"sourceType\x12\x1b\n" +
+	"\tsource_id\x18\x05 \x01(\tR\bsourceId\x12\x12\n" +
+	"\x04from\x18\x06 \x01(\tR\x04from\x12\x1d\n" +
+	"\asubject\x18\a \x01(\tH\x01R\asubject\x88\x01\x01\x12\x1d\n" +
+	"\apreview\x18\b \x01(\tH\x02R\apreview\x88\x01\x01\x12\x12\n" +
+	"\x04text\x18\t \x01(\tR\x04text\x12\x0e\n" +
+	"\x02to\x18\n" +
+	" \x01(\tR\x02to\x12\"\n" +
+	"\n" +
+	"message_id\x18\v \x01(\tH\x03R\tmessageId\x88\x01\x01\x123\n" +
+	"\x13provider_message_id\x18\f \x01(\tH\x04R\x11providerMessageId\x88\x01\x01\x12C\n" +
+	"\breply_to\x18\r \x03(\v2(.lobehub.v1.integration.AgentMailAddressR\areplyTo\x12M\n" +
+	"\vattachments\x18\x0e \x03(\v2+.lobehub.v1.integration.AgentMailAttachmentR\vattachments\x12\x14\n" +
+	"\x05codes\x18\x0f \x03(\tR\x05codes\x12\"\n" +
+	"\n" +
+	"thread_key\x18\x10 \x01(\tH\x05R\tthreadKey\x88\x01\x01\x12;\n" +
+	"\vreceived_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"receivedAt\x123\n" +
+	"\aread_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x12\x1e\n" +
+	"\btopic_id\x18\x13 \x01(\tH\x06R\atopicId\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\r\n" +
+	"\v_account_idB\n" +
+	"\n" +
+	"\b_subjectB\n" +
+	"\n" +
+	"\b_previewB\r\n" +
+	"\v_message_idB\x16\n" +
+	"\x14_provider_message_idB\r\n" +
+	"\v_thread_keyB\v\n" +
+	"\t_topic_id\"&\n" +
+	"\x14GetInboxEntryRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"V\n" +
+	"\x15GetInboxEntryResponse\x12=\n" +
+	"\x05entry\x18\x01 \x01(\v2'.lobehub.v1.integration.AgentInboxEntryR\x05entry\"\xf7\x04\n" +
+	"\x17ListInboxEntriesRequest\x12\x1e\n" +
+	"\bagent_id\x18\x01 \x01(\tH\x00R\aagentId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tH\x01R\taccountId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"thread_key\x18\x03 \x01(\tH\x02R\tthreadKey\x88\x01\x01\x12;\n" +
+	"\x06before\x18\x04 \x01(\v2#.lobehub.v1.integration.InboxCursorR\x06before\x12\x19\n" +
+	"\x05limit\x18\x05 \x01(\x05H\x03R\x05limit\x88\x01\x01\x12\x1f\n" +
+	"\vunread_only\x18\x06 \x01(\bR\n" +
+	"unreadOnly\x12A\n" +
+	"\x0ereceived_after\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\rreceivedAfter\x12C\n" +
+	"\x0freceived_before\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x0ereceivedBefore\x12(\n" +
+	"\rfrom_contains\x18\t \x01(\tH\x04R\ffromContains\x88\x01\x01\x12.\n" +
+	"\x10subject_contains\x18\n" +
+	" \x01(\tH\x05R\x0fsubjectContains\x88\x01\x01\x12*\n" +
+	"\x0equery_contains\x18\v \x01(\tH\x06R\rqueryContains\x88\x01\x01B\v\n" +
+	"\t_agent_idB\r\n" +
+	"\v_account_idB\r\n" +
+	"\v_thread_keyB\b\n" +
+	"\x06_limitB\x10\n" +
+	"\x0e_from_containsB\x13\n" +
+	"\x11_subject_containsB\x11\n" +
+	"\x0f_query_contains\"\x9f\x01\n" +
+	"\x18ListInboxEntriesResponse\x12=\n" +
+	"\x05items\x18\x01 \x03(\v2'.lobehub.v1.integration.AgentInboxEntryR\x05items\x12D\n" +
+	"\vnext_cursor\x18\x02 \x01(\v2#.lobehub.v1.integration.InboxCursorR\n" +
+	"nextCursor\"'\n" +
+	"\x15ClaimInboxWakeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"2\n" +
+	"\x16ClaimInboxWakeResponse\x12\x18\n" +
+	"\aclaimed\x18\x01 \x01(\bR\aclaimed\")\n" +
+	"\x17ReleaseInboxWakeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"6\n" +
+	"\x18ReleaseInboxWakeResponse\x12\x1a\n" +
+	"\breleased\x18\x01 \x01(\bR\breleased\"T\n" +
+	"\x15MarkInboxWokenRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
+	"\btopic_id\x18\x02 \x01(\tH\x00R\atopicId\x88\x01\x01B\v\n" +
+	"\t_topic_id\"]\n" +
+	"\x16MarkInboxWokenResponse\x12C\n" +
+	"\amessage\x18\x01 \x01(\v2).lobehub.v1.integration.AgentInboxMessageR\amessage\"\x9e\x01\n" +
+	"\x17ClaimInboxDigestRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
+	"\x05limit\x18\x02 \x01(\x05H\x00R\x05limit\x88\x01\x01\x125\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x01R\x05since\x88\x01\x01B\b\n" +
+	"\x06_limitB\b\n" +
+	"\x06_since\"k\n" +
+	"\x18ClaimInboxDigestResponse\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12=\n" +
+	"\x05items\x18\x02 \x03(\v2'.lobehub.v1.integration.AgentInboxEntryR\x05items\"]\n" +
+	"\x1aCheckInboxWakeQuotaRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
+	"\x04from\x18\x02 \x01(\tH\x00R\x04from\x88\x01\x01B\a\n" +
+	"\x05_from\"\xf9\x01\n" +
+	"\x1bCheckInboxWakeQuotaResponse\x12\x1f\n" +
+	"\vover_budget\x18\x01 \x01(\bR\n" +
+	"overBudget\x12#\n" +
+	"\raccount_count\x18\x02 \x01(\x03R\faccountCount\x12!\n" +
+	"\fsender_count\x18\x03 \x01(\x03R\vsenderCount\x12*\n" +
+	"\x11per_account_limit\x18\x04 \x01(\x03R\x0fperAccountLimit\x12(\n" +
+	"\x10per_sender_limit\x18\x05 \x01(\x03R\x0eperSenderLimit\x12\x1b\n" +
+	"\twindow_ms\x18\x06 \x01(\x03R\bwindowMs\"Q\n" +
+	"\x1cMarkInboxWaitConsumedRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\foperation_id\x18\x02 \x01(\tR\voperationId\"9\n" +
+	"\x1dMarkInboxWaitConsumedResponse\x12\x18\n" +
+	"\aupdated\x18\x01 \x01(\bR\aupdated2\xcb\x0f\n" +
 	"\x11AgentInboxService\x12~\n" +
 	"\x13DeliverInboxMessage\x122.lobehub.v1.integration.DeliverInboxMessageRequest\x1a3.lobehub.v1.integration.DeliverInboxMessageResponse\x12r\n" +
 	"\x0fGetInboxMessage\x12..lobehub.v1.integration.GetInboxMessageRequest\x1a/.lobehub.v1.integration.GetInboxMessageResponse\x12x\n" +
@@ -1335,7 +2533,15 @@ const file_lobehub_v1_integration_agent_inbox_proto_rawDesc = "" +
 	"\x12DeleteInboxMessage\x121.lobehub.v1.integration.DeleteInboxMessageRequest\x1a2.lobehub.v1.integration.DeleteInboxMessageResponse\x12\x84\x01\n" +
 	"\x15MarkInboxMessagesRead\x124.lobehub.v1.integration.MarkInboxMessagesReadRequest\x1a5.lobehub.v1.integration.MarkInboxMessagesReadResponse\x12{\n" +
 	"\x12MarkAgentInboxRead\x121.lobehub.v1.integration.MarkAgentInboxReadRequest\x1a2.lobehub.v1.integration.MarkAgentInboxReadResponse\x12\x8d\x01\n" +
-	"\x18CountUnreadInboxMessages\x127.lobehub.v1.integration.CountUnreadInboxMessagesRequest\x1a8.lobehub.v1.integration.CountUnreadInboxMessagesResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
+	"\x18CountUnreadInboxMessages\x127.lobehub.v1.integration.CountUnreadInboxMessagesRequest\x1a8.lobehub.v1.integration.CountUnreadInboxMessagesResponse\x12l\n" +
+	"\rGetInboxEntry\x12,.lobehub.v1.integration.GetInboxEntryRequest\x1a-.lobehub.v1.integration.GetInboxEntryResponse\x12u\n" +
+	"\x10ListInboxEntries\x12/.lobehub.v1.integration.ListInboxEntriesRequest\x1a0.lobehub.v1.integration.ListInboxEntriesResponse\x12o\n" +
+	"\x0eClaimInboxWake\x12-.lobehub.v1.integration.ClaimInboxWakeRequest\x1a..lobehub.v1.integration.ClaimInboxWakeResponse\x12u\n" +
+	"\x10ReleaseInboxWake\x12/.lobehub.v1.integration.ReleaseInboxWakeRequest\x1a0.lobehub.v1.integration.ReleaseInboxWakeResponse\x12o\n" +
+	"\x0eMarkInboxWoken\x12-.lobehub.v1.integration.MarkInboxWokenRequest\x1a..lobehub.v1.integration.MarkInboxWokenResponse\x12u\n" +
+	"\x10ClaimInboxDigest\x12/.lobehub.v1.integration.ClaimInboxDigestRequest\x1a0.lobehub.v1.integration.ClaimInboxDigestResponse\x12~\n" +
+	"\x13CheckInboxWakeQuota\x122.lobehub.v1.integration.CheckInboxWakeQuotaRequest\x1a3.lobehub.v1.integration.CheckInboxWakeQuotaResponse\x12\x84\x01\n" +
+	"\x15MarkInboxWaitConsumed\x124.lobehub.v1.integration.MarkInboxWaitConsumedRequest\x1a5.lobehub.v1.integration.MarkInboxWaitConsumedResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_integration_agent_inbox_proto_rawDescOnce sync.Once
@@ -1349,7 +2555,7 @@ func file_lobehub_v1_integration_agent_inbox_proto_rawDescGZIP() []byte {
 	return file_lobehub_v1_integration_agent_inbox_proto_rawDescData
 }
 
-var file_lobehub_v1_integration_agent_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_lobehub_v1_integration_agent_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_lobehub_v1_integration_agent_inbox_proto_goTypes = []any{
 	(*AgentInboxMessage)(nil),                // 0: lobehub.v1.integration.AgentInboxMessage
 	(*InboxCursor)(nil),                      // 1: lobehub.v1.integration.InboxCursor
@@ -1369,53 +2575,103 @@ var file_lobehub_v1_integration_agent_inbox_proto_goTypes = []any{
 	(*MarkAgentInboxReadResponse)(nil),       // 15: lobehub.v1.integration.MarkAgentInboxReadResponse
 	(*CountUnreadInboxMessagesRequest)(nil),  // 16: lobehub.v1.integration.CountUnreadInboxMessagesRequest
 	(*CountUnreadInboxMessagesResponse)(nil), // 17: lobehub.v1.integration.CountUnreadInboxMessagesResponse
-	(*timestamppb.Timestamp)(nil),            // 18: google.protobuf.Timestamp
-	(*NullableString)(nil),                   // 19: lobehub.v1.integration.NullableString
-	(*NullableTimestamp)(nil),                // 20: lobehub.v1.integration.NullableTimestamp
+	(*AgentInboxEntry)(nil),                  // 18: lobehub.v1.integration.AgentInboxEntry
+	(*GetInboxEntryRequest)(nil),             // 19: lobehub.v1.integration.GetInboxEntryRequest
+	(*GetInboxEntryResponse)(nil),            // 20: lobehub.v1.integration.GetInboxEntryResponse
+	(*ListInboxEntriesRequest)(nil),          // 21: lobehub.v1.integration.ListInboxEntriesRequest
+	(*ListInboxEntriesResponse)(nil),         // 22: lobehub.v1.integration.ListInboxEntriesResponse
+	(*ClaimInboxWakeRequest)(nil),            // 23: lobehub.v1.integration.ClaimInboxWakeRequest
+	(*ClaimInboxWakeResponse)(nil),           // 24: lobehub.v1.integration.ClaimInboxWakeResponse
+	(*ReleaseInboxWakeRequest)(nil),          // 25: lobehub.v1.integration.ReleaseInboxWakeRequest
+	(*ReleaseInboxWakeResponse)(nil),         // 26: lobehub.v1.integration.ReleaseInboxWakeResponse
+	(*MarkInboxWokenRequest)(nil),            // 27: lobehub.v1.integration.MarkInboxWokenRequest
+	(*MarkInboxWokenResponse)(nil),           // 28: lobehub.v1.integration.MarkInboxWokenResponse
+	(*ClaimInboxDigestRequest)(nil),          // 29: lobehub.v1.integration.ClaimInboxDigestRequest
+	(*ClaimInboxDigestResponse)(nil),         // 30: lobehub.v1.integration.ClaimInboxDigestResponse
+	(*CheckInboxWakeQuotaRequest)(nil),       // 31: lobehub.v1.integration.CheckInboxWakeQuotaRequest
+	(*CheckInboxWakeQuotaResponse)(nil),      // 32: lobehub.v1.integration.CheckInboxWakeQuotaResponse
+	(*MarkInboxWaitConsumedRequest)(nil),     // 33: lobehub.v1.integration.MarkInboxWaitConsumedRequest
+	(*MarkInboxWaitConsumedResponse)(nil),    // 34: lobehub.v1.integration.MarkInboxWaitConsumedResponse
+	(*timestamppb.Timestamp)(nil),            // 35: google.protobuf.Timestamp
+	(*NullableString)(nil),                   // 36: lobehub.v1.integration.NullableString
+	(*NullableTimestamp)(nil),                // 37: lobehub.v1.integration.NullableTimestamp
+	(*AgentMailAddress)(nil),                 // 38: lobehub.v1.integration.AgentMailAddress
+	(*AgentMailAttachment)(nil),              // 39: lobehub.v1.integration.AgentMailAttachment
 }
 var file_lobehub_v1_integration_agent_inbox_proto_depIdxs = []int32{
-	18, // 0: lobehub.v1.integration.AgentInboxMessage.received_at:type_name -> google.protobuf.Timestamp
-	18, // 1: lobehub.v1.integration.AgentInboxMessage.read_at:type_name -> google.protobuf.Timestamp
-	18, // 2: lobehub.v1.integration.AgentInboxMessage.wake_claimed_at:type_name -> google.protobuf.Timestamp
-	18, // 3: lobehub.v1.integration.AgentInboxMessage.accessed_at:type_name -> google.protobuf.Timestamp
-	18, // 4: lobehub.v1.integration.AgentInboxMessage.created_at:type_name -> google.protobuf.Timestamp
-	18, // 5: lobehub.v1.integration.AgentInboxMessage.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 6: lobehub.v1.integration.InboxCursor.received_at:type_name -> google.protobuf.Timestamp
-	18, // 7: lobehub.v1.integration.DeliverInboxMessageRequest.received_at:type_name -> google.protobuf.Timestamp
+	35, // 0: lobehub.v1.integration.AgentInboxMessage.received_at:type_name -> google.protobuf.Timestamp
+	35, // 1: lobehub.v1.integration.AgentInboxMessage.read_at:type_name -> google.protobuf.Timestamp
+	35, // 2: lobehub.v1.integration.AgentInboxMessage.wake_claimed_at:type_name -> google.protobuf.Timestamp
+	35, // 3: lobehub.v1.integration.AgentInboxMessage.accessed_at:type_name -> google.protobuf.Timestamp
+	35, // 4: lobehub.v1.integration.AgentInboxMessage.created_at:type_name -> google.protobuf.Timestamp
+	35, // 5: lobehub.v1.integration.AgentInboxMessage.updated_at:type_name -> google.protobuf.Timestamp
+	35, // 6: lobehub.v1.integration.InboxCursor.received_at:type_name -> google.protobuf.Timestamp
+	35, // 7: lobehub.v1.integration.DeliverInboxMessageRequest.received_at:type_name -> google.protobuf.Timestamp
 	0,  // 8: lobehub.v1.integration.DeliverInboxMessageResponse.message:type_name -> lobehub.v1.integration.AgentInboxMessage
 	0,  // 9: lobehub.v1.integration.GetInboxMessageResponse.message:type_name -> lobehub.v1.integration.AgentInboxMessage
 	1,  // 10: lobehub.v1.integration.ListInboxMessagesRequest.before:type_name -> lobehub.v1.integration.InboxCursor
-	18, // 11: lobehub.v1.integration.ListInboxMessagesRequest.received_after:type_name -> google.protobuf.Timestamp
-	18, // 12: lobehub.v1.integration.ListInboxMessagesRequest.received_before:type_name -> google.protobuf.Timestamp
+	35, // 11: lobehub.v1.integration.ListInboxMessagesRequest.received_after:type_name -> google.protobuf.Timestamp
+	35, // 12: lobehub.v1.integration.ListInboxMessagesRequest.received_before:type_name -> google.protobuf.Timestamp
 	0,  // 13: lobehub.v1.integration.ListInboxMessagesResponse.items:type_name -> lobehub.v1.integration.AgentInboxMessage
 	1,  // 14: lobehub.v1.integration.ListInboxMessagesResponse.next_cursor:type_name -> lobehub.v1.integration.InboxCursor
-	19, // 15: lobehub.v1.integration.UpdateInboxMessageRequest.title:type_name -> lobehub.v1.integration.NullableString
-	19, // 16: lobehub.v1.integration.UpdateInboxMessageRequest.preview:type_name -> lobehub.v1.integration.NullableString
-	19, // 17: lobehub.v1.integration.UpdateInboxMessageRequest.thread_key:type_name -> lobehub.v1.integration.NullableString
-	19, // 18: lobehub.v1.integration.UpdateInboxMessageRequest.topic_id:type_name -> lobehub.v1.integration.NullableString
-	20, // 19: lobehub.v1.integration.UpdateInboxMessageRequest.read_at:type_name -> lobehub.v1.integration.NullableTimestamp
+	36, // 15: lobehub.v1.integration.UpdateInboxMessageRequest.title:type_name -> lobehub.v1.integration.NullableString
+	36, // 16: lobehub.v1.integration.UpdateInboxMessageRequest.preview:type_name -> lobehub.v1.integration.NullableString
+	36, // 17: lobehub.v1.integration.UpdateInboxMessageRequest.thread_key:type_name -> lobehub.v1.integration.NullableString
+	36, // 18: lobehub.v1.integration.UpdateInboxMessageRequest.topic_id:type_name -> lobehub.v1.integration.NullableString
+	37, // 19: lobehub.v1.integration.UpdateInboxMessageRequest.read_at:type_name -> lobehub.v1.integration.NullableTimestamp
 	0,  // 20: lobehub.v1.integration.UpdateInboxMessageResponse.message:type_name -> lobehub.v1.integration.AgentInboxMessage
-	2,  // 21: lobehub.v1.integration.AgentInboxService.DeliverInboxMessage:input_type -> lobehub.v1.integration.DeliverInboxMessageRequest
-	4,  // 22: lobehub.v1.integration.AgentInboxService.GetInboxMessage:input_type -> lobehub.v1.integration.GetInboxMessageRequest
-	6,  // 23: lobehub.v1.integration.AgentInboxService.ListInboxMessages:input_type -> lobehub.v1.integration.ListInboxMessagesRequest
-	8,  // 24: lobehub.v1.integration.AgentInboxService.UpdateInboxMessage:input_type -> lobehub.v1.integration.UpdateInboxMessageRequest
-	10, // 25: lobehub.v1.integration.AgentInboxService.DeleteInboxMessage:input_type -> lobehub.v1.integration.DeleteInboxMessageRequest
-	12, // 26: lobehub.v1.integration.AgentInboxService.MarkInboxMessagesRead:input_type -> lobehub.v1.integration.MarkInboxMessagesReadRequest
-	14, // 27: lobehub.v1.integration.AgentInboxService.MarkAgentInboxRead:input_type -> lobehub.v1.integration.MarkAgentInboxReadRequest
-	16, // 28: lobehub.v1.integration.AgentInboxService.CountUnreadInboxMessages:input_type -> lobehub.v1.integration.CountUnreadInboxMessagesRequest
-	3,  // 29: lobehub.v1.integration.AgentInboxService.DeliverInboxMessage:output_type -> lobehub.v1.integration.DeliverInboxMessageResponse
-	5,  // 30: lobehub.v1.integration.AgentInboxService.GetInboxMessage:output_type -> lobehub.v1.integration.GetInboxMessageResponse
-	7,  // 31: lobehub.v1.integration.AgentInboxService.ListInboxMessages:output_type -> lobehub.v1.integration.ListInboxMessagesResponse
-	9,  // 32: lobehub.v1.integration.AgentInboxService.UpdateInboxMessage:output_type -> lobehub.v1.integration.UpdateInboxMessageResponse
-	11, // 33: lobehub.v1.integration.AgentInboxService.DeleteInboxMessage:output_type -> lobehub.v1.integration.DeleteInboxMessageResponse
-	13, // 34: lobehub.v1.integration.AgentInboxService.MarkInboxMessagesRead:output_type -> lobehub.v1.integration.MarkInboxMessagesReadResponse
-	15, // 35: lobehub.v1.integration.AgentInboxService.MarkAgentInboxRead:output_type -> lobehub.v1.integration.MarkAgentInboxReadResponse
-	17, // 36: lobehub.v1.integration.AgentInboxService.CountUnreadInboxMessages:output_type -> lobehub.v1.integration.CountUnreadInboxMessagesResponse
-	29, // [29:37] is the sub-list for method output_type
-	21, // [21:29] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	38, // 21: lobehub.v1.integration.AgentInboxEntry.reply_to:type_name -> lobehub.v1.integration.AgentMailAddress
+	39, // 22: lobehub.v1.integration.AgentInboxEntry.attachments:type_name -> lobehub.v1.integration.AgentMailAttachment
+	35, // 23: lobehub.v1.integration.AgentInboxEntry.received_at:type_name -> google.protobuf.Timestamp
+	35, // 24: lobehub.v1.integration.AgentInboxEntry.read_at:type_name -> google.protobuf.Timestamp
+	35, // 25: lobehub.v1.integration.AgentInboxEntry.created_at:type_name -> google.protobuf.Timestamp
+	35, // 26: lobehub.v1.integration.AgentInboxEntry.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 27: lobehub.v1.integration.GetInboxEntryResponse.entry:type_name -> lobehub.v1.integration.AgentInboxEntry
+	1,  // 28: lobehub.v1.integration.ListInboxEntriesRequest.before:type_name -> lobehub.v1.integration.InboxCursor
+	35, // 29: lobehub.v1.integration.ListInboxEntriesRequest.received_after:type_name -> google.protobuf.Timestamp
+	35, // 30: lobehub.v1.integration.ListInboxEntriesRequest.received_before:type_name -> google.protobuf.Timestamp
+	18, // 31: lobehub.v1.integration.ListInboxEntriesResponse.items:type_name -> lobehub.v1.integration.AgentInboxEntry
+	1,  // 32: lobehub.v1.integration.ListInboxEntriesResponse.next_cursor:type_name -> lobehub.v1.integration.InboxCursor
+	0,  // 33: lobehub.v1.integration.MarkInboxWokenResponse.message:type_name -> lobehub.v1.integration.AgentInboxMessage
+	35, // 34: lobehub.v1.integration.ClaimInboxDigestRequest.since:type_name -> google.protobuf.Timestamp
+	18, // 35: lobehub.v1.integration.ClaimInboxDigestResponse.items:type_name -> lobehub.v1.integration.AgentInboxEntry
+	2,  // 36: lobehub.v1.integration.AgentInboxService.DeliverInboxMessage:input_type -> lobehub.v1.integration.DeliverInboxMessageRequest
+	4,  // 37: lobehub.v1.integration.AgentInboxService.GetInboxMessage:input_type -> lobehub.v1.integration.GetInboxMessageRequest
+	6,  // 38: lobehub.v1.integration.AgentInboxService.ListInboxMessages:input_type -> lobehub.v1.integration.ListInboxMessagesRequest
+	8,  // 39: lobehub.v1.integration.AgentInboxService.UpdateInboxMessage:input_type -> lobehub.v1.integration.UpdateInboxMessageRequest
+	10, // 40: lobehub.v1.integration.AgentInboxService.DeleteInboxMessage:input_type -> lobehub.v1.integration.DeleteInboxMessageRequest
+	12, // 41: lobehub.v1.integration.AgentInboxService.MarkInboxMessagesRead:input_type -> lobehub.v1.integration.MarkInboxMessagesReadRequest
+	14, // 42: lobehub.v1.integration.AgentInboxService.MarkAgentInboxRead:input_type -> lobehub.v1.integration.MarkAgentInboxReadRequest
+	16, // 43: lobehub.v1.integration.AgentInboxService.CountUnreadInboxMessages:input_type -> lobehub.v1.integration.CountUnreadInboxMessagesRequest
+	19, // 44: lobehub.v1.integration.AgentInboxService.GetInboxEntry:input_type -> lobehub.v1.integration.GetInboxEntryRequest
+	21, // 45: lobehub.v1.integration.AgentInboxService.ListInboxEntries:input_type -> lobehub.v1.integration.ListInboxEntriesRequest
+	23, // 46: lobehub.v1.integration.AgentInboxService.ClaimInboxWake:input_type -> lobehub.v1.integration.ClaimInboxWakeRequest
+	25, // 47: lobehub.v1.integration.AgentInboxService.ReleaseInboxWake:input_type -> lobehub.v1.integration.ReleaseInboxWakeRequest
+	27, // 48: lobehub.v1.integration.AgentInboxService.MarkInboxWoken:input_type -> lobehub.v1.integration.MarkInboxWokenRequest
+	29, // 49: lobehub.v1.integration.AgentInboxService.ClaimInboxDigest:input_type -> lobehub.v1.integration.ClaimInboxDigestRequest
+	31, // 50: lobehub.v1.integration.AgentInboxService.CheckInboxWakeQuota:input_type -> lobehub.v1.integration.CheckInboxWakeQuotaRequest
+	33, // 51: lobehub.v1.integration.AgentInboxService.MarkInboxWaitConsumed:input_type -> lobehub.v1.integration.MarkInboxWaitConsumedRequest
+	3,  // 52: lobehub.v1.integration.AgentInboxService.DeliverInboxMessage:output_type -> lobehub.v1.integration.DeliverInboxMessageResponse
+	5,  // 53: lobehub.v1.integration.AgentInboxService.GetInboxMessage:output_type -> lobehub.v1.integration.GetInboxMessageResponse
+	7,  // 54: lobehub.v1.integration.AgentInboxService.ListInboxMessages:output_type -> lobehub.v1.integration.ListInboxMessagesResponse
+	9,  // 55: lobehub.v1.integration.AgentInboxService.UpdateInboxMessage:output_type -> lobehub.v1.integration.UpdateInboxMessageResponse
+	11, // 56: lobehub.v1.integration.AgentInboxService.DeleteInboxMessage:output_type -> lobehub.v1.integration.DeleteInboxMessageResponse
+	13, // 57: lobehub.v1.integration.AgentInboxService.MarkInboxMessagesRead:output_type -> lobehub.v1.integration.MarkInboxMessagesReadResponse
+	15, // 58: lobehub.v1.integration.AgentInboxService.MarkAgentInboxRead:output_type -> lobehub.v1.integration.MarkAgentInboxReadResponse
+	17, // 59: lobehub.v1.integration.AgentInboxService.CountUnreadInboxMessages:output_type -> lobehub.v1.integration.CountUnreadInboxMessagesResponse
+	20, // 60: lobehub.v1.integration.AgentInboxService.GetInboxEntry:output_type -> lobehub.v1.integration.GetInboxEntryResponse
+	22, // 61: lobehub.v1.integration.AgentInboxService.ListInboxEntries:output_type -> lobehub.v1.integration.ListInboxEntriesResponse
+	24, // 62: lobehub.v1.integration.AgentInboxService.ClaimInboxWake:output_type -> lobehub.v1.integration.ClaimInboxWakeResponse
+	26, // 63: lobehub.v1.integration.AgentInboxService.ReleaseInboxWake:output_type -> lobehub.v1.integration.ReleaseInboxWakeResponse
+	28, // 64: lobehub.v1.integration.AgentInboxService.MarkInboxWoken:output_type -> lobehub.v1.integration.MarkInboxWokenResponse
+	30, // 65: lobehub.v1.integration.AgentInboxService.ClaimInboxDigest:output_type -> lobehub.v1.integration.ClaimInboxDigestResponse
+	32, // 66: lobehub.v1.integration.AgentInboxService.CheckInboxWakeQuota:output_type -> lobehub.v1.integration.CheckInboxWakeQuotaResponse
+	34, // 67: lobehub.v1.integration.AgentInboxService.MarkInboxWaitConsumed:output_type -> lobehub.v1.integration.MarkInboxWaitConsumedResponse
+	52, // [52:68] is the sub-list for method output_type
+	36, // [36:52] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_agent_inbox_proto_init() }
@@ -1423,19 +2679,25 @@ func file_lobehub_v1_integration_agent_inbox_proto_init() {
 	if File_lobehub_v1_integration_agent_inbox_proto != nil {
 		return
 	}
+	file_lobehub_v1_integration_agent_mail_proto_init()
 	file_lobehub_v1_integration_integration_proto_init()
 	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[0].OneofWrappers = []any{}
 	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[2].OneofWrappers = []any{}
 	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[6].OneofWrappers = []any{}
 	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[14].OneofWrappers = []any{}
 	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[16].OneofWrappers = []any{}
+	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[18].OneofWrappers = []any{}
+	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[21].OneofWrappers = []any{}
+	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[27].OneofWrappers = []any{}
+	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[29].OneofWrappers = []any{}
+	file_lobehub_v1_integration_agent_inbox_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_agent_inbox_proto_rawDesc), len(file_lobehub_v1_integration_agent_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -28,6 +28,10 @@ const (
 	ConnectorToolService_ResetConnectorToolPermissions_FullMethodName = "/lobehub.v1.integration.ConnectorToolService/ResetConnectorToolPermissions"
 	ConnectorToolService_SyncRemoteConnectorTools_FullMethodName      = "/lobehub.v1.integration.ConnectorToolService/SyncRemoteConnectorTools"
 	ConnectorToolService_CallConnectorTool_FullMethodName             = "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool"
+	ConnectorToolService_StartConnectorToolCall_FullMethodName        = "/lobehub.v1.integration.ConnectorToolService/StartConnectorToolCall"
+	ConnectorToolService_GetConnectorToolCall_FullMethodName          = "/lobehub.v1.integration.ConnectorToolService/GetConnectorToolCall"
+	ConnectorToolService_ResolveConnectorToolCall_FullMethodName      = "/lobehub.v1.integration.ConnectorToolService/ResolveConnectorToolCall"
+	ConnectorToolService_CancelConnectorToolCall_FullMethodName       = "/lobehub.v1.integration.ConnectorToolService/CancelConnectorToolCall"
 )
 
 // ConnectorToolServiceClient is the client API for ConnectorToolService service.
@@ -70,6 +74,18 @@ type ConnectorToolServiceClient interface {
 	// Calls tools/call on the connector's configured remote MCP server for an
 	// already synchronized, callable tool and maps the MCP result or error.
 	CallConnectorTool(ctx context.Context, in *CallConnectorToolRequest, opts ...grpc.CallOption) (*CallConnectorToolResponse, error)
+	// Starts a remote tools/call that may suspend with input_required. Returns
+	// either the complete result or a public pending elicitation projection; the
+	// private requestState stays in the configured ElicitationStore.
+	StartConnectorToolCall(ctx context.Context, in *StartConnectorToolCallRequest, opts ...grpc.CallOption) (*StartConnectorToolCallResponse, error)
+	// Returns the public projection for one remote MCP elicitation, expiring a
+	// pending item past its deadline to timed_out.
+	GetConnectorToolCall(ctx context.Context, in *GetConnectorToolCallRequest, opts ...grpc.CallOption) (*GetConnectorToolCallResponse, error)
+	// Resolves a pending remote MCP elicitation (first-winner, idempotent by
+	// resolution_request_id) and resumes the original tools/call on the server.
+	ResolveConnectorToolCall(ctx context.Context, in *ResolveConnectorToolCallRequest, opts ...grpc.CallOption) (*ResolveConnectorToolCallResponse, error)
+	// Cancels a pending remote MCP elicitation; the call is not resumed.
+	CancelConnectorToolCall(ctx context.Context, in *CancelConnectorToolCallRequest, opts ...grpc.CallOption) (*CancelConnectorToolCallResponse, error)
 }
 
 type connectorToolServiceClient struct {
@@ -170,6 +186,46 @@ func (c *connectorToolServiceClient) CallConnectorTool(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *connectorToolServiceClient) StartConnectorToolCall(ctx context.Context, in *StartConnectorToolCallRequest, opts ...grpc.CallOption) (*StartConnectorToolCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartConnectorToolCallResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_StartConnectorToolCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorToolServiceClient) GetConnectorToolCall(ctx context.Context, in *GetConnectorToolCallRequest, opts ...grpc.CallOption) (*GetConnectorToolCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetConnectorToolCallResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_GetConnectorToolCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorToolServiceClient) ResolveConnectorToolCall(ctx context.Context, in *ResolveConnectorToolCallRequest, opts ...grpc.CallOption) (*ResolveConnectorToolCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveConnectorToolCallResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_ResolveConnectorToolCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorToolServiceClient) CancelConnectorToolCall(ctx context.Context, in *CancelConnectorToolCallRequest, opts ...grpc.CallOption) (*CancelConnectorToolCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelConnectorToolCallResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_CancelConnectorToolCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConnectorToolServiceServer is the server API for ConnectorToolService service.
 // All implementations must embed UnimplementedConnectorToolServiceServer
 // for forward compatibility.
@@ -210,6 +266,18 @@ type ConnectorToolServiceServer interface {
 	// Calls tools/call on the connector's configured remote MCP server for an
 	// already synchronized, callable tool and maps the MCP result or error.
 	CallConnectorTool(context.Context, *CallConnectorToolRequest) (*CallConnectorToolResponse, error)
+	// Starts a remote tools/call that may suspend with input_required. Returns
+	// either the complete result or a public pending elicitation projection; the
+	// private requestState stays in the configured ElicitationStore.
+	StartConnectorToolCall(context.Context, *StartConnectorToolCallRequest) (*StartConnectorToolCallResponse, error)
+	// Returns the public projection for one remote MCP elicitation, expiring a
+	// pending item past its deadline to timed_out.
+	GetConnectorToolCall(context.Context, *GetConnectorToolCallRequest) (*GetConnectorToolCallResponse, error)
+	// Resolves a pending remote MCP elicitation (first-winner, idempotent by
+	// resolution_request_id) and resumes the original tools/call on the server.
+	ResolveConnectorToolCall(context.Context, *ResolveConnectorToolCallRequest) (*ResolveConnectorToolCallResponse, error)
+	// Cancels a pending remote MCP elicitation; the call is not resumed.
+	CancelConnectorToolCall(context.Context, *CancelConnectorToolCallRequest) (*CancelConnectorToolCallResponse, error)
 	mustEmbedUnimplementedConnectorToolServiceServer()
 }
 
@@ -246,6 +314,18 @@ func (UnimplementedConnectorToolServiceServer) SyncRemoteConnectorTools(context.
 }
 func (UnimplementedConnectorToolServiceServer) CallConnectorTool(context.Context, *CallConnectorToolRequest) (*CallConnectorToolResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CallConnectorTool not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) StartConnectorToolCall(context.Context, *StartConnectorToolCallRequest) (*StartConnectorToolCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartConnectorToolCall not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) GetConnectorToolCall(context.Context, *GetConnectorToolCallRequest) (*GetConnectorToolCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConnectorToolCall not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) ResolveConnectorToolCall(context.Context, *ResolveConnectorToolCallRequest) (*ResolveConnectorToolCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveConnectorToolCall not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) CancelConnectorToolCall(context.Context, *CancelConnectorToolCallRequest) (*CancelConnectorToolCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelConnectorToolCall not implemented")
 }
 func (UnimplementedConnectorToolServiceServer) mustEmbedUnimplementedConnectorToolServiceServer() {}
 func (UnimplementedConnectorToolServiceServer) testEmbeddedByValue()                              {}
@@ -430,6 +510,78 @@ func _ConnectorToolService_CallConnectorTool_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConnectorToolService_StartConnectorToolCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartConnectorToolCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).StartConnectorToolCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_StartConnectorToolCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).StartConnectorToolCall(ctx, req.(*StartConnectorToolCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorToolService_GetConnectorToolCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConnectorToolCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).GetConnectorToolCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_GetConnectorToolCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).GetConnectorToolCall(ctx, req.(*GetConnectorToolCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorToolService_ResolveConnectorToolCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveConnectorToolCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).ResolveConnectorToolCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_ResolveConnectorToolCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).ResolveConnectorToolCall(ctx, req.(*ResolveConnectorToolCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorToolService_CancelConnectorToolCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelConnectorToolCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).CancelConnectorToolCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_CancelConnectorToolCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).CancelConnectorToolCall(ctx, req.(*CancelConnectorToolCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConnectorToolService_ServiceDesc is the grpc.ServiceDesc for ConnectorToolService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -472,6 +624,22 @@ var ConnectorToolService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CallConnectorTool",
 			Handler:    _ConnectorToolService_CallConnectorTool_Handler,
+		},
+		{
+			MethodName: "StartConnectorToolCall",
+			Handler:    _ConnectorToolService_StartConnectorToolCall_Handler,
+		},
+		{
+			MethodName: "GetConnectorToolCall",
+			Handler:    _ConnectorToolService_GetConnectorToolCall_Handler,
+		},
+		{
+			MethodName: "ResolveConnectorToolCall",
+			Handler:    _ConnectorToolService_ResolveConnectorToolCall_Handler,
+		},
+		{
+			MethodName: "CancelConnectorToolCall",
+			Handler:    _ConnectorToolService_CancelConnectorToolCall_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

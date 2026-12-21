@@ -156,6 +156,10 @@ func (s *ConnectorScopeService) ChangeConnectorVisibility(
 	if err := core.ValidateConnectorVisibility(visibility); err != nil {
 		return nil, validationError(err)
 	}
+	policy, err := connectorMemberPolicy(ctx, s.db, normalized, access)
+	if err != nil {
+		return nil, err
+	}
 	connector, err := loadMaintainableConnector(ctx, s.db, normalized, access, id)
 	if err != nil {
 		return nil, err
@@ -166,8 +170,8 @@ func (s *ConnectorScopeService) ChangeConnectorVisibility(
 	if connector.Visibility == visibility {
 		return connector, nil
 	}
-	if !core.CanChangeConnectorVisibility(
-		access.role, normalized.UserID, connector.UserID, visibility,
+	if !core.CanChangeConnectorVisibilityWithPolicy(
+		access.role, normalized.UserID, connector.UserID, visibility, policy,
 	) {
 		return nil, forbidden("only the member who added this connector can change who it is shared with")
 	}

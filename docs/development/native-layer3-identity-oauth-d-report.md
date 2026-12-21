@@ -6,7 +6,7 @@
 - 启动前确认基线 SHA：`0b1bc558697ff14dd6e3df2fa148ee77d905a29c`（`0b1bc558697`）
 - 任务 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-identity-oauth-d`
 - 任务分支：`refactor/native-layer3-identity-oauth-d`
-- 实现提交 SHA：见 LOBE-778 任务文档/交付评论（Git 提交内容无法内嵌自身 SHA；提交后工作区干净且未 push）
+- 实现提交 SHA：`0a4479145a6421af68847bd5394a4035db6a7f29`（`✨ feat(identity): add OAuth/OIDC authorization server stores and APIs (LOBE-778)`）；报告文档提交 SHA 见 LOBE-778 任务文档/交付评论（未 push，worktree 干净）
 
 范围：新增独立 `proto/lobehub/v1/identity/oauth_server.proto`（不改既有 `oidc.proto`/`oauth_handoff` RPC 语义与既有 identity 服务行为），实现冻结 schema 八张 OAuth/OIDC 授权服务表的 `core`/`store`/`app`/`api` 四层持久化与 ConnectRPC 管理 API：
 

@@ -39,6 +39,21 @@ var (
 	// ErrAgentSlugConflict matches agents_slug_user_id_unique or
 	// agents_slug_workspace_id_unique.
 	ErrAgentSlugConflict = errors.New("agent/store: agent slug already exists in scope")
+	// ErrAgentTransferInProgress matches a pending agent_history_jobs transfer
+	// covering one of the requested agents.
+	ErrAgentTransferInProgress = errors.New("agent/store: agent history transfer is in progress")
+	// ErrAgentCopyInProgress matches a pending agent_history_jobs copy whose
+	// source still reads the requested agents.
+	ErrAgentCopyInProgress = errors.New("agent/store: agent history copy is in progress")
+	// ErrAgentSharedTransfer matches an existing agent_shares row blocking a
+	// transfer.
+	ErrAgentSharedTransfer = errors.New("agent/store: agent has a share and cannot be transferred")
+	// ErrAgentOwnedGroup matches a chat group membership that owns the agent's
+	// lifecycle.
+	ErrAgentOwnedGroup = errors.New("agent/store: agent belongs to a chat group")
+	// ErrAgentForeignContent matches a transfer of cascaded rows authored by
+	// someone other than the caller when the caller is not the primary owner.
+	ErrAgentForeignContent = errors.New("agent/store: transfer carries other members' conversations")
 	// ErrAccountRoutingConflict matches agent_accounts_provider_identifier_unique:
 	// a live account already holds this routing key.
 	ErrAccountRoutingConflict = errors.New("agent/store: agent account routing key already exists")

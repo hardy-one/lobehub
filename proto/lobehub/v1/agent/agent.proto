@@ -68,6 +68,39 @@ service AgentService {
   // AgentModel.restore).
   rpc RestoreAgent(RestoreAgentRequest) returns (RestoreAgentResponse);
 
+  // Moves one visible live agent and its cascaded conversation data between
+  // scopes (baseline AgentTransferRepository.transferAgents). Workspace
+  // transfers require the creator or the workspace primary owner for a
+  // shared row; the target workspace requires active non-viewer membership;
+  // the same scope is rejected. Pending history jobs, agent shares and
+  // group-owned agents block the move.
+  rpc TransferAgent(TransferAgentRequest) returns (TransferAgentResponse);
+
+  // Batch form of TransferAgent: all agents move atomically in one
+  // transaction.
+  rpc TransferAgents(TransferAgentsRequest) returns (TransferAgentsResponse);
+
+  // Copies one visible live agent into a caller-owned row (baseline
+  // AgentModel.duplicate). The copy receives a fresh id and random slug; in
+  // workspace scope a copied team pin is cleared.
+  rpc DuplicateAgent(DuplicateAgentRequest) returns (DuplicateAgentResponse);
+
+  // Moves several live agents to the recycle bin in one transaction,
+  // registering each agent root plus cascaded topics and topicless messages
+  // in trash_items (baseline TrashService.trashAgent).
+  rpc DeleteAgents(DeleteAgentsRequest) returns (DeleteAgentsResponse);
+
+  // Permanently deletes one trashed agent and its cascade, removing its
+  // registry rows and source permission rows (baseline TrashService purge).
+  rpc PurgeAgent(PurgeAgentRequest) returns (PurgeAgentResponse);
+
+  // Batch form of PurgeAgent: all agents purge atomically in one transaction.
+  rpc PurgeAgents(PurgeAgentsRequest) returns (PurgeAgentsResponse);
+
+  // Permanently purges every trashed agent visible in the caller's recycle
+  // bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+  rpc EmptyAgentTrash(EmptyAgentTrashRequest) returns (EmptyAgentTrashResponse);
+
   // Mounts an existing agent account handle (mail / wallet / service) in the
   // caller's scope (baseline AgentAccountService.create). The account starts
   // active; credentials enter only through SetAgentAccountCredential.
@@ -411,6 +444,96 @@ message RestoreAgentRequest {
 // RestoreAgentResponse returns the restored live agent row.
 message RestoreAgentResponse {
   Agent agent = 1;
+}
+
+// TransferAgentRequest moves one live agent to the caller's personal scope
+// (empty target_workspace_id) or into a workspace the caller belongs to.
+message TransferAgentRequest {
+  string agent_id = 1;
+  string target_workspace_id = 2;
+  AgentVisibility target_visibility = 3;
+}
+
+// TransferredAgent carries one moved agent row and its resolved target slug.
+message TransferredAgent {
+  string agent_id = 1;
+  optional string slug = 2;
+  Agent agent = 3;
+}
+
+// TransferAgentResponse returns the moved agent.
+message TransferAgentResponse {
+  TransferredAgent agent = 1;
+}
+
+// TransferAgentsRequest moves several live agents in one atomic transaction.
+message TransferAgentsRequest {
+  repeated string agent_ids = 1;
+  string target_workspace_id = 2;
+  AgentVisibility target_visibility = 3;
+}
+
+// TransferAgentsResponse carries one entry per moved agent in request order.
+message TransferAgentsResponse {
+  repeated TransferredAgent items = 1;
+}
+
+// DuplicateAgentRequest forks one visible live agent into a new caller-owned
+// row. new_title overrides the baseline "<title> (Copy)" default title.
+message DuplicateAgentRequest {
+  string agent_id = 1;
+  optional string new_title = 2;
+}
+
+// DuplicateAgentResponse returns the freshly created copy.
+message DuplicateAgentResponse {
+  string agent_id = 1;
+  Agent agent = 2;
+}
+
+// DeleteAgentsRequest moves several live agents to the recycle bin.
+message DeleteAgentsRequest {
+  repeated string agent_ids = 1;
+}
+
+// DeletedAgent reports one agent moved to the recycle bin.
+message DeletedAgent {
+  string agent_id = 1;
+  google.protobuf.Timestamp deleted_at = 2;
+}
+
+// DeleteAgentsResponse carries one entry per soft-deleted agent.
+message DeleteAgentsResponse {
+  repeated DeletedAgent items = 1;
+}
+
+// PurgeAgentRequest permanently deletes one trashed agent.
+message PurgeAgentRequest {
+  string agent_id = 1;
+}
+
+// PurgeAgentResponse reports the permanently deleted agent id.
+message PurgeAgentResponse {
+  string agent_id = 1;
+}
+
+// PurgeAgentsRequest permanently deletes several trashed agents.
+message PurgeAgentsRequest {
+  repeated string agent_ids = 1;
+}
+
+// PurgeAgentsResponse reports the permanently deleted agent ids.
+message PurgeAgentsResponse {
+  repeated string agent_ids = 1;
+}
+
+// EmptyAgentTrashRequest purges every trashed agent in the caller's bin.
+message EmptyAgentTrashRequest {}
+
+// EmptyAgentTrashResponse reports the purged agent ids and their count.
+message EmptyAgentTrashResponse {
+  repeated string agent_ids = 1;
+  int32 purged = 2;
 }
 
 // CreateAgentAccountRequest mounts an existing account handle for an agent.

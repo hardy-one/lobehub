@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CountAgentsRequest, CountAgentsResponse, CreateAgentAccountRequest, CreateAgentAccountResponse, CreateAgentRequest, CreateAgentResponse, DeleteAgentRequest, DeleteAgentResponse, GetAgentAccountRequest, GetAgentAccountResponse, GetAgentRequest, GetAgentResponse, ListAgentAccountsRequest, ListAgentAccountsResponse, ListAgentsRequest, ListAgentsResponse, ResolveAgentIdBySlugRequest, ResolveAgentIdBySlugResponse, RestoreAgentRequest, RestoreAgentResponse, RevokeAgentAccountRequest, RevokeAgentAccountResponse, SetAgentAccountCredentialRequest, SetAgentAccountCredentialResponse, SetAgentVisibilityRequest, SetAgentVisibilityResponse, UpdateAgentAccountRequest, UpdateAgentAccountResponse, UpdateAgentRequest, UpdateAgentResponse, UpdateAgentSlugRequest, UpdateAgentSlugResponse } from "./agent_pb.js";
+import { CountAgentsRequest, CountAgentsResponse, CreateAgentAccountRequest, CreateAgentAccountResponse, CreateAgentRequest, CreateAgentResponse, DeleteAgentRequest, DeleteAgentResponse, DeleteAgentsRequest, DeleteAgentsResponse, DuplicateAgentRequest, DuplicateAgentResponse, EmptyAgentTrashRequest, EmptyAgentTrashResponse, GetAgentAccountRequest, GetAgentAccountResponse, GetAgentRequest, GetAgentResponse, ListAgentAccountsRequest, ListAgentAccountsResponse, ListAgentsRequest, ListAgentsResponse, PurgeAgentRequest, PurgeAgentResponse, PurgeAgentsRequest, PurgeAgentsResponse, ResolveAgentIdBySlugRequest, ResolveAgentIdBySlugResponse, RestoreAgentRequest, RestoreAgentResponse, RevokeAgentAccountRequest, RevokeAgentAccountResponse, SetAgentAccountCredentialRequest, SetAgentAccountCredentialResponse, SetAgentVisibilityRequest, SetAgentVisibilityResponse, TransferAgentRequest, TransferAgentResponse, TransferAgentsRequest, TransferAgentsResponse, UpdateAgentAccountRequest, UpdateAgentAccountResponse, UpdateAgentRequest, UpdateAgentResponse, UpdateAgentSlugRequest, UpdateAgentSlugResponse } from "./agent_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -151,6 +151,95 @@ export const AgentService = {
       name: "RestoreAgent",
       I: RestoreAgentRequest,
       O: RestoreAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves one visible live agent and its cascaded conversation data between
+     * scopes (baseline AgentTransferRepository.transferAgents). Workspace
+     * transfers require the creator or the workspace primary owner for a
+     * shared row; the target workspace requires active non-viewer membership;
+     * the same scope is rejected. Pending history jobs, agent shares and
+     * group-owned agents block the move.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.TransferAgent
+     */
+    transferAgent: {
+      name: "TransferAgent",
+      I: TransferAgentRequest,
+      O: TransferAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Batch form of TransferAgent: all agents move atomically in one
+     * transaction.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.TransferAgents
+     */
+    transferAgents: {
+      name: "TransferAgents",
+      I: TransferAgentsRequest,
+      O: TransferAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Copies one visible live agent into a caller-owned row (baseline
+     * AgentModel.duplicate). The copy receives a fresh id and random slug; in
+     * workspace scope a copied team pin is cleared.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.DuplicateAgent
+     */
+    duplicateAgent: {
+      name: "DuplicateAgent",
+      I: DuplicateAgentRequest,
+      O: DuplicateAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves several live agents to the recycle bin in one transaction,
+     * registering each agent root plus cascaded topics and topicless messages
+     * in trash_items (baseline TrashService.trashAgent).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.DeleteAgents
+     */
+    deleteAgents: {
+      name: "DeleteAgents",
+      I: DeleteAgentsRequest,
+      O: DeleteAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently deletes one trashed agent and its cascade, removing its
+     * registry rows and source permission rows (baseline TrashService purge).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.PurgeAgent
+     */
+    purgeAgent: {
+      name: "PurgeAgent",
+      I: PurgeAgentRequest,
+      O: PurgeAgentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Batch form of PurgeAgent: all agents purge atomically in one transaction.
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.PurgeAgents
+     */
+    purgeAgents: {
+      name: "PurgeAgents",
+      I: PurgeAgentsRequest,
+      O: PurgeAgentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently purges every trashed agent visible in the caller's recycle
+     * bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+     *
+     * @generated from rpc lobehub.v1.agent.AgentService.EmptyAgentTrash
+     */
+    emptyAgentTrash: {
+      name: "EmptyAgentTrash",
+      I: EmptyAgentTrashRequest,
+      O: EmptyAgentTrashResponse,
       kind: MethodKind.Unary,
     },
     /**

@@ -343,7 +343,6 @@ func (s *AgentStore) Create(ctx context.Context, input CreateAgentInput) (*Agent
 	addVal("profile", encodedJSON["profile"], "::jsonb")
 	addVal("society_id", nullableStringArg(input.SocietyID), "")
 
-
 	query := fmt.Sprintf(`
 		INSERT INTO agents (%s) VALUES (%s)
 		RETURNING %s`,
@@ -665,62 +664,24 @@ func (s *AgentStore) SetVisibility(ctx context.Context, agentID, visibility stri
 	return rec, nil
 }
 
-// SoftDelete stamps one visible live agent into the recycle bin
-// (deleted_at now, is_deleted true, updated_at now).
+// SoftDelete moves one visible live agent (and its topics/topicless messages)
+// into the recycle bin, registering the trash_items cascade.
 func (s *AgentStore) SoftDelete(ctx context.Context, agentID string) (*AgentRecord, error) {
-	if err := s.requireReady("soft delete agent", ctx); err != nil {
+	records, err := s.TrashAgents(ctx, []string{agentID})
+	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(agentID) == "" {
-		return nil, invalidInputError("soft delete agent", "agent id is required")
-	}
-	b := &queryBuilder{}
-	nowArg := b.add(s.now())
-	conditions := append([]string{"id = " + b.add(agentID)}, s.scopeConditions(b, false)...)
-	query := fmt.Sprintf(`
-		UPDATE agents SET deleted_at = %s, is_deleted = true, updated_at = %s
-		WHERE %s
-		RETURNING %s`,
-		nowArg, nowArg, strings.Join(conditions, " AND "), agentColumns)
-	rec, err := scanAgent(s.db.QueryRowContext(ctx, query, b.args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, mapDBError("soft delete agent", ctx, err)
-	}
-	return rec, nil
+	return records[0], nil
 }
 
-// Restore clears a trashed visible agent's recycle-bin stamps.
+// Restore restores a trashed visible agent and its registered trash children.
 func (s *AgentStore) Restore(ctx context.Context, agentID string) (*AgentRecord, error) {
-	if err := s.requireReady("restore agent", ctx); err != nil {
+	records, err := s.RestoreAgents(ctx, []string{agentID})
+	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(agentID) == "" {
-		return nil, invalidInputError("restore agent", "agent id is required")
-	}
-	b := &queryBuilder{}
-	nowArg := b.add(s.now())
-	conditions := append([]string{
-		"id = " + b.add(agentID),
-		"is_deleted = true",
-	}, s.scopeConditions(b, true)...)
-	query := fmt.Sprintf(`
-		UPDATE agents SET deleted_at = NULL, is_deleted = NULL, updated_at = %s
-		WHERE %s
-		RETURNING %s`,
-		nowArg, strings.Join(conditions, " AND "), agentColumns)
-	rec, err := scanAgent(s.db.QueryRowContext(ctx, query, b.args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, mapDBError("restore agent", ctx, err)
-	}
-	return rec, nil
+	return records[0], nil
 }
-
 
 // GetTrashedByID returns one trashed agent visible to the caller's trash scope
 // (used by RestoreAgent for the permission check before mutating). Live rows

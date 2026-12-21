@@ -1,9 +1,11 @@
 # agent/api — AgentService ConnectRPC
 
-- `AgentHandler` 实现 `agentv1connect.AgentServiceHandler`（16 unary RPC）：
+- `AgentHandler` 实现 `agentv1connect.AgentServiceHandler`（23 unary RPC）：
   - Agent（`agent_handler.go`）：`CreateAgent`、`GetAgent`、`ResolveAgentIdBySlug`、
     `ListAgents`、`CountAgents`、`UpdateAgent`、`UpdateAgentSlug`、
-    `SetAgentVisibility`、`DeleteAgent`、`RestoreAgent`。
+    `SetAgentVisibility`、`DeleteAgent`、`RestoreAgent`、`TransferAgent`、
+    `TransferAgents`、`DuplicateAgent`、`DeleteAgents`、`PurgeAgent`、
+    `PurgeAgents`、`EmptyAgentTrash`。
   - AgentAccount（`account_handler.go`）：`CreateAgentAccount`、`GetAgentAccount`、
     `ListAgentAccounts`、`UpdateAgentAccount`、`SetAgentAccountCredential`、
     `RevokeAgentAccount`。
@@ -26,13 +28,18 @@
 - `enums.go`：AgentVisibility（legacy `owner` 读作 PRIVATE）、AgentAccountKind
   （UNSPECIFIED→空表示 list 不过滤，PHONE 可读不可建）、AgentAccountStatus、
   slug 更新原因 enum 映射。
+- 新生命周期映射：`TransferAgent`/`TransferAgents` 返回 `TransferredAgent`
+  （agent_id/slug/agent）；`DuplicateAgent` 返回新 agent_id + 行；
+  `DeleteAgents` 返回每个 `deleted_at`；`PurgeAgent(s)` 返回删除 id；
+  `EmptyAgentTrash` 返回 id 列表与 purged 计数；空白 `target_workspace_id` 归一化为
+  personal scope，`target_visibility` UNSPECIFIED 保留源可见性。
 - 缺口：未挂载到 `edge/server` / `edge/app`；未暴露 AgentAccount 的 provider
   provisioning、email/inbox RPC、凭证解密 RPC、runtime routing 查询。
 
 ## 测试矩阵（真实 PG + httptest/h2c）
 
 - `agent_handler_test.go`：
-  - 16 个 RPC 的 missing actor / anonymous / nil DB 通用错误；
+  - 23 个 RPC 的 missing actor / anonymous / nil DB 通用错误；
   - personal 创建（全字段、默认 public、保留/平台 slug 剥离、slug 冲突、长度/JSON/
     visibility 校验）、读取、跨用户 NotFound、slug 解析、列表 keyword/tag/inbox/
     virtual/分页/总数、计数、更新（清空 nullable、替换 JSON、空 patch/长度校验）、
@@ -42,6 +49,17 @@
     默认策略、成员/管理员编辑权限、creator-only 可见性、builtin 保护、owner/admin
     删除、恢复权限与跨 workspace 隔离、同 slug 跨 workspace 独立、成员不能为他人
     public agent 建账号。
+- `agent_lifecycle_handler_test.go`（真实 PG + httptest/h2c）：
+  - personal 完整复制（复制字段/默认清空/自定义标题/长度校验/跨用户 NotFound）、
+    personal→workspace transfer（slug 冲突、team pin/session group 清理、public
+    permission 写入、跨 workspace 拒绝、同 scope InvalidArgument、无效 visibility）、
+    personal 回迁与 source permission 清理、批量 transfer 顺序/原子失败、批量
+    delete / 逐项 purge / batch purge / 空回收站；
+  - workspace duplicate（member 可 fork 他人 public agent、viewer 拒绝、跨 workspace
+    NotFound、agency device 按目标 owner 清洗并 downgrade fixed、team pin 清空）、
+    transfer 越权与 primary owner 例外、foreign-content 拒绝、share
+    FailedPrecondition、pending copy conflict、batch delete 权限与原子性、
+    member vs owner EmptyAgentTrash 作用域、purge 越权拒绝。
 - `account_handler_test.go`：
   - personal 创建/校验（capabilities/kind/PROVIDER/identifier/displayName/scope）、
     列表过滤与分页、跨用户隔离、更新/清空/非法更新、credential 加密写入（响应不

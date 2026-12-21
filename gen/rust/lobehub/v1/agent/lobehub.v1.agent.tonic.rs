@@ -344,6 +344,184 @@ pub mod agent_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn transfer_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TransferAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/TransferAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.agent.AgentService", "TransferAgent"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn transfer_agents(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TransferAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferAgentsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/TransferAgents",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.agent.AgentService", "TransferAgents"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn duplicate_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DuplicateAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DuplicateAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/DuplicateAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.agent.AgentService", "DuplicateAgent"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn delete_agents(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeleteAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteAgentsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/DeleteAgents",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.agent.AgentService", "DeleteAgents"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn purge_agent(
+            &mut self,
+            request: impl tonic::IntoRequest<super::PurgeAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PurgeAgentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/PurgeAgent",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(GrpcMethod::new("lobehub.v1.agent.AgentService", "PurgeAgent"));
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn purge_agents(
+            &mut self,
+            request: impl tonic::IntoRequest<super::PurgeAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PurgeAgentsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/PurgeAgents",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(GrpcMethod::new("lobehub.v1.agent.AgentService", "PurgeAgents"));
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn empty_agent_trash(
+            &mut self,
+            request: impl tonic::IntoRequest<super::EmptyAgentTrashRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::EmptyAgentTrashResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.agent.AgentService/EmptyAgentTrash",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.agent.AgentService", "EmptyAgentTrash"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn create_agent_account(
             &mut self,
             request: impl tonic::IntoRequest<super::CreateAgentAccountRequest>,
@@ -595,6 +773,55 @@ pub mod agent_service_server {
             request: tonic::Request<super::RestoreAgentRequest>,
         ) -> std::result::Result<
             tonic::Response<super::RestoreAgentResponse>,
+            tonic::Status,
+        >;
+        async fn transfer_agent(
+            &self,
+            request: tonic::Request<super::TransferAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferAgentResponse>,
+            tonic::Status,
+        >;
+        async fn transfer_agents(
+            &self,
+            request: tonic::Request<super::TransferAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferAgentsResponse>,
+            tonic::Status,
+        >;
+        async fn duplicate_agent(
+            &self,
+            request: tonic::Request<super::DuplicateAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DuplicateAgentResponse>,
+            tonic::Status,
+        >;
+        async fn delete_agents(
+            &self,
+            request: tonic::Request<super::DeleteAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteAgentsResponse>,
+            tonic::Status,
+        >;
+        async fn purge_agent(
+            &self,
+            request: tonic::Request<super::PurgeAgentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PurgeAgentResponse>,
+            tonic::Status,
+        >;
+        async fn purge_agents(
+            &self,
+            request: tonic::Request<super::PurgeAgentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PurgeAgentsResponse>,
+            tonic::Status,
+        >;
+        async fn empty_agent_trash(
+            &self,
+            request: tonic::Request<super::EmptyAgentTrashRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::EmptyAgentTrashResponse>,
             tonic::Status,
         >;
         async fn create_agent_account(
@@ -1157,6 +1384,322 @@ pub mod agent_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = RestoreAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/TransferAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct TransferAgentSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::TransferAgentRequest>
+                    for TransferAgentSvc<T> {
+                        type Response = super::TransferAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TransferAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::transfer_agent(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TransferAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/TransferAgents" => {
+                    #[allow(non_camel_case_types)]
+                    struct TransferAgentsSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::TransferAgentsRequest>
+                    for TransferAgentsSvc<T> {
+                        type Response = super::TransferAgentsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TransferAgentsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::transfer_agents(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TransferAgentsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/DuplicateAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct DuplicateAgentSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::DuplicateAgentRequest>
+                    for DuplicateAgentSvc<T> {
+                        type Response = super::DuplicateAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DuplicateAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::duplicate_agent(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DuplicateAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/DeleteAgents" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeleteAgentsSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::DeleteAgentsRequest>
+                    for DeleteAgentsSvc<T> {
+                        type Response = super::DeleteAgentsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeleteAgentsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::delete_agents(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeleteAgentsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/PurgeAgent" => {
+                    #[allow(non_camel_case_types)]
+                    struct PurgeAgentSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::PurgeAgentRequest>
+                    for PurgeAgentSvc<T> {
+                        type Response = super::PurgeAgentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::PurgeAgentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::purge_agent(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PurgeAgentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/PurgeAgents" => {
+                    #[allow(non_camel_case_types)]
+                    struct PurgeAgentsSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::PurgeAgentsRequest>
+                    for PurgeAgentsSvc<T> {
+                        type Response = super::PurgeAgentsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::PurgeAgentsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::purge_agents(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PurgeAgentsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.agent.AgentService/EmptyAgentTrash" => {
+                    #[allow(non_camel_case_types)]
+                    struct EmptyAgentTrashSvc<T: AgentService>(pub Arc<T>);
+                    impl<
+                        T: AgentService,
+                    > tonic::server::UnaryService<super::EmptyAgentTrashRequest>
+                    for EmptyAgentTrashSvc<T> {
+                        type Response = super::EmptyAgentTrashResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::EmptyAgentTrashRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as AgentService>::empty_agent_trash(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = EmptyAgentTrashSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

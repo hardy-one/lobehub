@@ -153,6 +153,16 @@ func mapStoreError(operation string, err error) error {
 		return conflict("agent slug already exists in this scope")
 	case errors.Is(err, store.ErrAgentIDConflict):
 		return conflict("agent already exists")
+	case errors.Is(err, store.ErrAgentTransferInProgress):
+		return conflict("a previous transfer of this agent is still migrating its history")
+	case errors.Is(err, store.ErrAgentCopyInProgress):
+		return conflict("a previous copy of this agent is still duplicating its history")
+	case errors.Is(err, store.ErrAgentSharedTransfer):
+		return failedPrecondition("agent cannot be transferred while a share exists")
+	case errors.Is(err, store.ErrAgentOwnedGroup):
+		return conflict("agent belongs to a chat group and cannot be moved on its own")
+	case errors.Is(err, store.ErrAgentForeignContent):
+		return forbidden("only the workspace owner can transfer an agent carrying others' conversations")
 	case errors.Is(err, store.ErrAccountRoutingConflict):
 		return conflict("agent account routing key already exists")
 	case errors.Is(err, store.ErrAccountAgentConflict):

@@ -1,14 +1,18 @@
-# agent — Agent / AgentAccount（L3 agent 域 A，粗粒度）
+# agent — Agent / AgentAccount（L3 agent 域 A+B，粗粒度）
 
-本目录交付 native agent 限界上下文的第一批基础能力：`public.agents` 与
-`public.agent_accounts` 的 PostgreSQL store、纯规则 core、应用编排 app、AgentService
-ConnectRPC handler 与真实 PG 测试。
+本目录交付 native agent 限界上下文两批基础能力：
+
+- **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、
+  纯规则 core、应用编排 app、AgentService ConnectRPC handler 与真实 PG 测试。
+- **B（LOBE-747）**：Agent transfer（单/批）、copy/duplicate、批量软删、restore、
+  purge（单/批）、empty trash 与作用域守卫，`trash_items` 注册及真实 PG store/API 测试。
 
 ## 基线与范围
 
-- 主线 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`
-  （分支 `refactor/native-backend`），基线 SHA
-  `6fca2da28edb95bc89bcf98ca4ced27b75566607`。
+- A 基线：主线 `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`
+  （`refactor/native-backend`）`6fca2da28edb95bc89bcf98ca4ced27b75566607`。
+- B 基线：`2d31a0f26ad5fedc5074e122c8bdb5b3cf0d1ebc`（当前主干
+  `refactor/native-backend`）。
 - 行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基准 `5270b46b30a`）。
 - 表：`public.agents`（`db/schema.sql:1278-1321`）、`public.agent_accounts`
   （`db/schema.sql:354-373`）。
@@ -19,12 +23,15 @@ ConnectRPC handler 与真实 PG 测试。
     `WHERE status <> 'revoked'`）；
   - `agent_accounts_provider_identifier_unique`（`:8813`，`WHERE status <> 'revoked'`）。
 - 对照模型/路由：
-  - `packages/database/src/models/agent/{create,update,list,find,trash,context,index}.ts`、
+  - `packages/database/src/models/agent/{create,update,list,find,trash,transfer,transferOwnership,groupMembership,context,index}.ts`、
     `packages/database/src/models/agentAccount.ts`；
-  - `packages/database/src/utils/{workspace,agent-access}.ts`；
+  - `packages/database/src/repositories/agentTransfer/index.ts`；
+  - `packages/database/src/utils/{workspace,agent-access,agencyConfigDevices}.ts`；
   - `packages/database/src/schemas/{agent,agentAccount}.ts`；
   - `apps/server/src/routers/lambda/agent/{lifecycle,config,visibility,routing}.ts`、
-    `apps/server/src/routers/lambda/agentAccount.ts`；
+    `apps/server/src/routers/lambda/agent/transfer.ts`、`apps/server/src/routers/lambda/agentAccount.ts`、
+    `apps/server/src/routers/lambda/trash.ts`；
+  - `apps/server/src/services/trash/{index.ts,handlers/agent.ts}`；
   - `apps/server/src/services/agentIdentity/index.ts`。
 ## 基线 file:line 映射摘要
 
@@ -37,33 +44,38 @@ ConnectRPC handler 与真实 PG 测试。
 | `packages/database/src/models/agent/list.ts:159-300` | `queryAgents` / `countAgents` | `store.AgentStore.List/Count` + `app.ListAgents/CountAgents` |
 | `packages/database/src/models/agent/index.ts:166-186`、`find.ts:318-330` | `getAgentConfig*` / `resolveIdBySlug` | `app.GetAgent` / `ResolveAgentIdBySlug` |
 | `packages/database/src/models/agent/trash.ts:19-61` | `softDelete` / `restore` | `app.DeleteAgent/RestoreAgent` + `store.SoftDelete/GetTrashedByID/Restore` |
+| `packages/database/src/repositories/agentTransfer/index.ts`、`models/agent/transfer.ts` | 跨 scope transfer cascade/guards | `app.TransferAgent(s)` + `store.AgentStore.TransferAgents` |
+| `apps/server/src/services/trash/{index.ts,handlers/agent.ts}`、`models/agent/trash.ts` | agent 软删/恢复/purge/empty trash | `app.DeleteAgents/PurgeAgent(s)/EmptyAgentTrash` + `store.TrashAgents/RestoreAgents/PurgeAgents/EmptyTrash` |
+| `packages/database/src/models/agent/create.ts:115-180`、`utils/agencyConfigDevices.ts` | duplicate 与 workspace device 清洗 | `app.DuplicateAgent` + `store.SanitizeAgencyConfig` |
 | `packages/database/src/utils/workspace.ts:88-206`、`agent-access.ts:15-70` | workspace 作用域与 agent usable 谓词 | `store` scopeConditions / accountScopeConditions |
 | `packages/database/src/models/agentAccount.ts:128-340` | `create` / `update` / `setCredential` / `revoke` / `query` / `findById` / `getCredential` | `store.AgentAccountStore` + `app/account_service.go` + `api/account_handler.go`（解密仅密文读取） |
 | `packages/database/src/schemas/agent.ts:37-136`、`agentAccount.ts:37-114`、`db/schema.sql:354-373,1278-1321,8806,8813,10328,10335` | 表列与 partial unique indexes | `store/agent_store.go`、`store/agent_account_store.go`、`store/errors.go` |
 
-完整对照与验证输出见 `docs/development/native-layer3-agent-core-report.md`。
+完整对照与验证输出见 `docs/development/native-layer3-agent-core-report.md`
+（A）与 `docs/development/native-layer3-agent-lifecycle-b-report.md`（B）。
 
 
 ## 目录结构
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug 规则、内置/平台 slug、workspace 选择策略默认值、粗粒度编辑/删除/可见性权限、账号 kind/status/状态机、credential 记录与 hint 校验。 |
-| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`；作用域谓词、分页/过滤、软删与恢复、账号投影与密文读写、错误分类。 |
-| `app/` | 应用服务：`AgentService`；actor/scope、默认值、slug 生成、密码学端口接线（`KeyVaultCipher`）、校验与错误映射。 |
+| `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug 规则、内置/平台 slug、workspace 选择策略默认值、粗粒度编辑/删除/可见性/转移权限、群归属/回收站/复制标题规则、账号 kind/status/状态机、credential 记录与 hint 校验。 |
+| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`；作用域谓词、分页/过滤、soft delete/restore、transfer cascade、duplicate 支援清洗、trash_items 注册/purge/empty、账号投影与密文读写、错误分类。 |
+| `app/` | 应用服务：`AgentService`；actor/scope、默认值、slug 生成、生命周期编排（transfer/copy/trash/purge）、密码学端口接线（`KeyVaultCipher`）、校验与错误映射。 |
 | `api/` | ConnectRPC handler：`AgentHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_agent_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
 
-`proto/lobehub/v1/agent/agent.proto` 定义 `AgentService` 共 16 个 unary RPC：
+`proto/lobehub/v1/agent/agent.proto` 定义 `AgentService` 共 23 个 unary RPC：
 
-### Agent 核心生命周期（10）
+### Agent 核心与生命周期（17）
 
 `CreateAgent`、`GetAgent`、`ResolveAgentIdBySlug`、`ListAgents`、`CountAgents`、
 `UpdateAgent`、`UpdateAgentSlug`、`SetAgentVisibility`、`DeleteAgent`（软删进入
-回收站）、`RestoreAgent`。
+回收站）、`RestoreAgent`、`TransferAgent`、`TransferAgents`、`DuplicateAgent`、
+`DeleteAgents`、`PurgeAgent`、`PurgeAgents`、`EmptyAgentTrash`。
 
 ### AgentAccount 关联/生命周期（6）
 
@@ -92,9 +104,26 @@ ConnectRPC handler 与真实 PG 测试。
 - **可见性**：`SetAgentVisibility` 仅 workspace 模式；仅创建者可调用
   （`CanChangeAgentVisibility`）；内置 slug（`inbox` 等 14 个）禁止改可见性、删除、
   改 slug；个人模式返回 `InvalidArgument`。
-- **软删/恢复**：`DeleteAgent` 只 stamp `deleted_at` 与 `is_deleted=true`，不级联
-  sessions/topics/messages/tasks/agent spaces；`RestoreAgent` 清空两列并更新
-  `updated_at`。恢复前先查 trashed 行并做编辑权限校验。
+- **软删/恢复**：`DeleteAgent` / `DeleteAgents` 在同一事务内 stamp agent、
+  agent 名下 live topics 与 topicless messages，并在 `trash_items` 注册根
+  （`meta` 含 avatar/backgroundColor/childCount，workspace 额外记 `private`；
+  30 天 `expires_at`）与 topic/message children。`RestoreAgent` /
+  `RestoreAgents` 恢复 agent 与登记的 children 并删 registry 行。pending
+  transfer/copy job 阻断软删。
+- **Transfer**：单/批（1–100）在一个事务内迁移 agent 与核心 conversation/
+  association 行（sessions、topics、messages 及 child tables、threads、
+  agents_files/knowledge_bases、cron/bot providers、tasks/children/briefs），
+  目标 scope slug 冲突自动 `-1..-99`；跨 workspace 清洗设备绑定并清 pinned/
+  session_group。源 workspace 仅创建者或 primary owner（非 private）可转移；
+  目标 workspace 需 active 非 viewer 成员；pending job、share、owned group 与
+  非 owner 携带他人会话均拒绝；目标 public 写入 `resource_permissions` edit。
+- **Duplicate**：复制可见 live agent 的配置子集到调用者名下，新 `agt_` id 与随机
+  slug；标题规则显式 `new_title` → `<title> (Copy)` → `Copy`；workspace 清 team
+  pin 并清洗设备绑定，个人 scope 保留 pin/设备配置。
+- **Purge / Empty trash**：`PurgeAgent` / `PurgeAgents` 仅永久删除 trashed 可见
+  agent，解绑存活 topic 下的 messages/threads，删除 agent、registry、源
+  `resource_permissions` 与空 session shell；`EmptyAgentTrash` 清空当前回收站，
+  workspace member 只清自己删除的根，owner/admin 清全部可见根。
 - **slug**：创建时省略/空/内置/`platform:` 前缀会被替换为随机 slug；重命名按
   `^[a-z0-9]+(?:-[a-z0-9]+)*$` 校验并小写化，返回
   `invalid` / `builtin` / `reserved` / `taken` / 成功结果；唯一冲突映射
@@ -138,24 +167,33 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
 
 - 不实现 AgentRuntime / 会话执行 / 消息编排 / Cron / Transfer Job / workflow；
   不接 LLM、工具、MCP；不接 edge 路由与 `cmd` 装配。
-- 不实现 `TransferAgent`/`TransferAgents`/`transferAgentOwnership`（跨聚合
-  cascade + transfer job 超出本任务范围）、`DuplicateAgent`、`CreateAgentOnly`、
-  `AddPlatformAgent`/`ListPlatformAgents`、`GetBuiltinAgent` 自动建行、知识库/files
-  挂载、排序 `RankAgents`、设备绑定查询 `queryBoundToDevice`、`GetDeleteImpact`、
-  `GetGroupMembershipImpact`、编辑锁。
+- 不实现 `transferAgentOwnership`（同 workspace 成员 handover / pending transfer
+  request）、`CreateAgentOnly`、`AddPlatformAgent`/`ListPlatformAgents`、
+  `GetBuiltinAgent` 自动建行、知识库/files 挂载、排序 `RankAgents`、设备绑定查询
+  `queryBoundToDevice`、`GetDeleteImpact`、`GetGroupMembershipImpact`、编辑锁。
 - `UpdateAgent` 为粗粒度替换：JSON 字段直接替换而非基线 `updateConfig` 的深度
   merge；不实现 params 的 undefined 删除语义、legacy chatConfig graph 迁移、
   AgentBuilder 受保护字段拒绝、inbox 异构模型清理、设备绑定/固定执行目标校验、
   `updateAgentPinned`、rename 通知/渠道 direct channel。
-- 权限为粗粒度规则而非资源 ACL：未接 `resource_permissions` / `agent:update` 等
-  workspace 权限码；未实现 admin 覆盖删除的双重确认、删除他人会话影响拦截、
+- 权限为粗粒度规则而非资源 ACL：除 transfer 的 public 目标行外，未接
+  `resource_permissions` / `agent:update` / `agent:fork` 等 workspace 权限码；
+  未实现 admin 覆盖删除的双重确认、删除他人会话影响拦截、
   `acknowledgeForeignContent`、team pin 释放与 `pinned` 更新、可见性切换时
   session group visibility 重挂。
 - `ListAgents` 返回完整 Agent 行（基线 `queryAgents` 返回精简投影并做 inbox
   normalization/heteroType/isInbox）；不支持 createdAt range 过滤与 `rankAgents`；
   `include_virtual=true` 时当前实现不再按 inbox 单独过滤。
-- 软删只更新 `agents` 行，不级联 sessions/topics/messages/tasks/agent spaces；
-  不提供 purge/hard delete API；回收站列表 RPC 未实现。
+- Transfer 同步重写迁移行（无异步 history backfill job，也不返回 transferJobId；
+  pending job 仅作守卫）。未迁移 expertise/documents/VFS/spaces/connectors/
+  knowledge mounts/quota bindings；topic/task document links 直接清理，task
+  checkpoint config 不 remap；不投递 transfer 通知/失效 resource transfer request。
+- Trash/purge 仅覆盖 agent + topics/topicless messages + registry；不清理
+  agent documents/uploads/storage objects、connectors/webhooks、agent spaces、
+  worktree cleanup、share visitor 等外部副作用；不提供回收站 list/count/restore-by-id
+  RPC、project/visibility side filter 或按 `deleted_by_user_id` 的逐项
+  restore/purge 守卫（`EmptyAgentTrash` 对 member 做了 deleted-by 过滤）。
+- Duplicate 只复制 agent 配置，不复制会话历史（无 async copy job）；不执行
+  `agent:fork` RBAC 能力检查，仅要求当前 scope 写权限。
 - AgentAccount 不实现 provider 注册表 `provision`（不会拒绝 managed provider /
   自动推断 capabilities）；不实现 managed provider 的 metadata 写保护、wake
   settings zod schema 校验；不实现 email/inbox RPC、provider send/release 调用、

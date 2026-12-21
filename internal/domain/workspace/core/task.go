@@ -22,6 +22,9 @@ const (
 	// TaskPriorityMin and TaskPriorityMax mirror the baseline 0..4 scale.
 	TaskPriorityMin = 0
 	TaskPriorityMax = 4
+	// TaskBatchMaxIDs mirrors TASK_BATCH_MAX_IDS in
+	// apps/server/src/services/task/batchLimits.ts.
+	TaskBatchMaxIDs = 500
 )
 
 var taskLabelColorPattern = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
@@ -57,6 +60,17 @@ func IsTaskVisibility(visibility string) bool {
 // IsTaskPriority reports whether priority is within the 0..4 scale.
 func IsTaskPriority(priority int32) bool {
 	return priority >= TaskPriorityMin && priority <= TaskPriorityMax
+}
+
+// IsTaskBatchStatus reports whether status is one a person may set on a batch
+// of tasks (baseline TASK_BATCH_STATUSES).
+func IsTaskBatchStatus(status string) bool {
+	switch status {
+	case "backlog", "paused", "completed", "canceled":
+		return true
+	default:
+		return false
+	}
 }
 
 // IsTaskAutomationMode reports whether mode is a valid tasks.automation_mode.

@@ -416,3 +416,192 @@ func (h *TaskHandler) RestoreTask(
 	}
 	return connect.NewResponse(&workspacev1.RestoreTaskResponse{Task: task}), nil
 }
+
+// MoveTaskTreeToProject files a root task and its subtree under a project.
+func (h *TaskHandler) MoveTaskTreeToProject(
+	ctx context.Context,
+	req *connect.Request[workspacev1.MoveTaskTreeToProjectRequest],
+) (*connect.Response[workspacev1.MoveTaskTreeToProjectResponse], error) {
+	actor, err := resolveTaskActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	id := strings.TrimSpace(req.Msg.Id)
+	if id == "" {
+		return nil, invalidArgument("id is required")
+	}
+	projectID := strings.TrimSpace(req.Msg.ProjectId)
+	if projectID == "" {
+		return nil, invalidArgument("project_id is required")
+	}
+	result, err := h.taskService().MoveTaskTreeToProject(ctx, taskActor(actor), id, projectID)
+	if err != nil {
+		return nil, mapTaskStoreError(err)
+	}
+	task, err := taskRecordToProto(result.Root)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.MoveTaskTreeToProjectResponse{
+		Task:       task,
+		MovedCount: result.MovedCount,
+	}), nil
+}
+
+// UpdateTaskSubtreeVisibility cascades a visibility change through a subtree.
+func (h *TaskHandler) UpdateTaskSubtreeVisibility(
+	ctx context.Context,
+	req *connect.Request[workspacev1.UpdateTaskSubtreeVisibilityRequest],
+) (*connect.Response[workspacev1.UpdateTaskSubtreeVisibilityResponse], error) {
+	actor, err := resolveTaskActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	id := strings.TrimSpace(req.Msg.Id)
+	if id == "" {
+		return nil, invalidArgument("id is required")
+	}
+	visibility, err := taskVisibilityFromProto(req.Msg.Visibility)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.taskService().UpdateTaskSubtreeVisibility(
+		ctx, taskActor(actor), id, visibility, req.Msg.TakeOwnership,
+	)
+	if err != nil {
+		return nil, mapTaskStoreError(err)
+	}
+	task, err := taskRecordToProto(result.Root)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.UpdateTaskSubtreeVisibilityResponse{
+		Task:         task,
+		UpdatedCount: result.UpdatedCount,
+	}), nil
+}
+
+func batchOutcomesToProto(outcomes []store.TaskBatchOutcome) ([]*workspacev1.BatchTaskOutcome, int64, error) {
+	items := make([]*workspacev1.BatchTaskOutcome, 0, len(outcomes))
+	var updated int64
+	for _, outcome := range outcomes {
+		item := &workspacev1.BatchTaskOutcome{
+			Id:      outcome.ID,
+			Outcome: outcome.Outcome,
+		}
+		if outcome.Reason != "" {
+			reason := outcome.Reason
+			item.Reason = &reason
+		}
+		if outcome.Outcome == "updated" {
+			updated++
+			if outcome.Task != nil {
+				task, err := taskRecordToProto(outcome.Task)
+				if err != nil {
+					return nil, 0, err
+				}
+				item.Task = task
+			}
+		}
+		items = append(items, item)
+	}
+	return items, updated, nil
+}
+
+// BatchUpdateTasks patches up to 500 tasks with per-task outcomes.
+func (h *TaskHandler) BatchUpdateTasks(
+	ctx context.Context,
+	req *connect.Request[workspacev1.BatchUpdateTasksRequest],
+) (*connect.Response[workspacev1.BatchUpdateTasksResponse], error) {
+	actor, err := resolveTaskActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	patch := store.TaskBatchPatch{
+		Priority:        taskNullableInt32Patch(req.Msg.Priority),
+		AssigneeUserID:  taskNullableStringPatch(req.Msg.AssigneeUserId),
+		AssigneeAgentID: taskNullableStringPatch(req.Msg.AssigneeAgentId),
+	}
+	if req.Msg.Status != nil {
+		status, statusErr := taskStatusFromProto(*req.Msg.Status)
+		if statusErr != nil {
+			return nil, statusErr
+		}
+		patch.Status = store.SetOptional(status)
+	}
+	outcomes, err := h.taskService().BatchUpdateTasks(ctx, taskActor(actor), req.Msg.Ids, patch)
+	if err != nil {
+		return nil, mapTaskStoreError(err)
+	}
+	items, updated, convErr := batchOutcomesToProto(outcomes)
+	if convErr != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.BatchUpdateTasksResponse{
+		Items:        items,
+		UpdatedCount: updated,
+	}), nil
+}
+
+// BatchArchiveTasks archives or restores up to 500 tasks.
+func (h *TaskHandler) BatchArchiveTasks(
+	ctx context.Context,
+	req *connect.Request[workspacev1.BatchArchiveTasksRequest],
+) (*connect.Response[workspacev1.BatchArchiveTasksResponse], error) {
+	actor, err := resolveTaskActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	outcomes, err := h.taskService().BatchArchiveTasks(
+		ctx, taskActor(actor), req.Msg.Ids, req.Msg.Archived,
+	)
+	if err != nil {
+		return nil, mapTaskStoreError(err)
+	}
+	items, updated, convErr := batchOutcomesToProto(outcomes)
+	if convErr != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.BatchArchiveTasksResponse{
+		Items:        items,
+		UpdatedCount: updated,
+	}), nil
+}
+
+// BatchDeleteTasks hard-deletes up to 500 tasks.
+func (h *TaskHandler) BatchDeleteTasks(
+	ctx context.Context,
+	req *connect.Request[workspacev1.BatchDeleteTasksRequest],
+) (*connect.Response[workspacev1.BatchDeleteTasksResponse], error) {
+	actor, err := resolveTaskActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	outcomes, err := h.taskService().BatchDeleteTasks(ctx, taskActor(actor), req.Msg.Ids)
+	if err != nil {
+		return nil, mapTaskStoreError(err)
+	}
+	items, deleted, convErr := batchOutcomesToProto(outcomes)
+	if convErr != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.BatchDeleteTasksResponse{
+		Items:        items,
+		DeletedCount: deleted,
+	}), nil
+}

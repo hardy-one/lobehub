@@ -69,7 +69,14 @@ func (s *ProjectOpsService) RequestProjectCompletion(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.reviewStore(actor).RequestCompletion(ctx, projectID)
+	rec, err := s.reviewStore(actor).RequestCompletion(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.completion_requested", "project", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // AcceptProjectCompletion records an accepted review and completes the
@@ -83,7 +90,20 @@ func (s *ProjectOpsService) AcceptProjectCompletion(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.reviewStore(actor).Accept(ctx, projectID, comment)
+	result, err := s.reviewStore(actor).Accept(ctx, projectID, comment)
+	if err != nil {
+		return nil, err
+	}
+	reviewID := ""
+	if result.Review != nil {
+		reviewID = result.Review.ID
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.completion_accepted", "project_completion_review", reviewID, map[string]any{
+		"projectId": projectID,
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // RejectProjectCompletion records a rejected review and returns the project to
@@ -97,7 +117,20 @@ func (s *ProjectOpsService) RejectProjectCompletion(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.reviewStore(actor).Reject(ctx, projectID, comment)
+	result, err := s.reviewStore(actor).Reject(ctx, projectID, comment)
+	if err != nil {
+		return nil, err
+	}
+	reviewID := ""
+	if result.Review != nil {
+		reviewID = result.Review.ID
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.completion_rejected", "project_completion_review", reviewID, map[string]any{
+		"projectId": projectID,
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // ReopenProject reopens a completed or archived completed project.
@@ -109,7 +142,14 @@ func (s *ProjectOpsService) ReopenProject(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.reviewStore(actor).Reopen(ctx, projectID)
+	rec, err := s.reviewStore(actor).Reopen(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.reopened", "project", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetProjectCompletionReview resolves one review by id or round.
@@ -174,7 +214,16 @@ func (s *ProjectOpsService) CreateProjectSite(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.siteStore(actor).Create(ctx, input)
+	rec, err := s.siteStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.site_created", "project_site", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectSite patches one site in a writable project.
@@ -188,7 +237,16 @@ func (s *ProjectOpsService) UpdateProjectSite(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.siteStore(actor).Update(ctx, projectID, siteID, patch)
+	rec, err := s.siteStore(actor).Update(ctx, projectID, siteID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.site_updated", "project_site", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // TouchProjectSite stamps last_seen_at at most once per hour.
@@ -201,7 +259,18 @@ func (s *ProjectOpsService) TouchProjectSite(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, false, err
 	}
-	return s.siteStore(actor).Touch(ctx, projectID, siteID)
+	rec, touched, err := s.siteStore(actor).Touch(ctx, projectID, siteID)
+	if err != nil {
+		return nil, false, err
+	}
+	if touched {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.site_touched", "project_site", rec.ID, map[string]any{
+			"projectId": rec.ProjectID,
+		}); err != nil {
+			return nil, false, err
+		}
+	}
+	return rec, touched, nil
 }
 
 // DeleteProjectSite removes one site from a writable project.
@@ -214,7 +283,18 @@ func (s *ProjectOpsService) DeleteProjectSite(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return false, err
 	}
-	return s.siteStore(actor).Delete(ctx, projectID, siteID)
+	deleted, err := s.siteStore(actor).Delete(ctx, projectID, siteID)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.site_deleted", "project_site", siteID, map[string]any{
+			"projectId": projectID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // ListProjectAgents lists visible bindings of a visible project.
@@ -252,7 +332,17 @@ func (s *ProjectOpsService) AddProjectAgent(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.agentStore(actor).Add(ctx, input)
+	rec, err := s.agentStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.agent_added", "project_agent", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+		"agentId":   rec.AgentID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectAgent patches one existing binding.
@@ -266,7 +356,17 @@ func (s *ProjectOpsService) UpdateProjectAgent(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.agentStore(actor).Update(ctx, projectID, agentID, patch)
+	rec, err := s.agentStore(actor).Update(ctx, projectID, agentID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.agent_updated", "project_agent", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+		"agentId":   rec.AgentID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectAgent removes one project agent binding.
@@ -279,7 +379,18 @@ func (s *ProjectOpsService) RemoveProjectAgent(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return false, err
 	}
-	return s.agentStore(actor).Remove(ctx, projectID, agentID)
+	removed, err := s.agentStore(actor).Remove(ctx, projectID, agentID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.agent_removed", "project", projectID, map[string]any{
+			"agentId": agentID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // ListProjectChatGroups lists visible bindings of a visible project.
@@ -318,7 +429,17 @@ func (s *ProjectOpsService) AddProjectChatGroup(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.chatGroupStore(actor).Add(ctx, input)
+	rec, err := s.chatGroupStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.chat_group_added", "project_chat_group", rec.ID, map[string]any{
+		"projectId":   rec.ProjectID,
+		"chatGroupId": rec.ChatGroupID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectChatGroup patches one existing binding.
@@ -332,7 +453,17 @@ func (s *ProjectOpsService) UpdateProjectChatGroup(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return nil, err
 	}
-	return s.chatGroupStore(actor).Update(ctx, projectID, chatGroupID, patch)
+	rec, err := s.chatGroupStore(actor).Update(ctx, projectID, chatGroupID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.chat_group_updated", "project_chat_group", rec.ID, map[string]any{
+		"projectId":   rec.ProjectID,
+		"chatGroupId": rec.ChatGroupID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectChatGroup removes one project chat group binding.
@@ -345,5 +476,16 @@ func (s *ProjectOpsService) RemoveProjectChatGroup(
 	if err := validateProjectOpsActor(actor); err != nil {
 		return false, err
 	}
-	return s.chatGroupStore(actor).Remove(ctx, projectID, chatGroupID)
+	removed, err := s.chatGroupStore(actor).Remove(ctx, projectID, chatGroupID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.chat_group_removed", "project", projectID, map[string]any{
+			"chatGroupId": chatGroupID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }

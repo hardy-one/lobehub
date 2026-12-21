@@ -33,6 +33,14 @@ func mapTaskStoreError(err error) error {
 	case errors.Is(err, store.ErrTaskDependencyCycle):
 		return newConnectError(connect.CodeFailedPrecondition,
 			"task dependency would create a cycle")
+	case errors.Is(err, store.ErrTaskTakeoverHiddenSubtasks):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"subtree contains private subtasks the caller cannot see")
+	case errors.Is(err, store.ErrTaskTakeoverRunning):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"cannot take over a running task subtree")
+	case errors.Is(err, store.ErrTaskTreeMoveInvalid):
+		return invalidArgument("task tree cannot be moved to the project")
 	case errors.Is(err, store.ErrTaskDependencyCrossProject):
 		return invalidArgument("task dependencies cannot cross project boundaries")
 	case errors.Is(err, store.ErrTaskDependencyInvalid):
@@ -55,6 +63,8 @@ func mapTaskStoreError(err error) error {
 		return newConnectError(connect.CodeAlreadyExists, "resource already exists")
 	case errors.Is(err, store.ErrTaskNotFound):
 		return taskNotFoundError()
+	case errors.Is(err, store.ErrTaskAssigneeNotFound):
+		return notFoundError("task assignee not found")
 	case errors.Is(err, store.ErrTaskProjectNotFound):
 		return notFoundError("task project not found")
 	case errors.Is(err, store.ErrTaskLabelNotFound):

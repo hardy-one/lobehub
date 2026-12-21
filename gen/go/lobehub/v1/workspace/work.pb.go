@@ -1152,9 +1152,13 @@ type ListWorksRequest struct {
 	// Defaults to 30 when zero; values above 100 are rejected.
 	Limit int32 `protobuf:"varint,8,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque keyset cursor returned as next_cursor by the previous page.
-	Cursor        string `protobuf:"bytes,9,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Cursor string `protobuf:"bytes,9,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// Opt-in gates for newer Work types (baseline resolveAllowedWorkTypes).
+	IncludeFileWorks       bool `protobuf:"varint,10,opt,name=include_file_works,json=includeFileWorks,proto3" json:"include_file_works,omitempty"`
+	IncludeArtboardWorks   bool `protobuf:"varint,11,opt,name=include_artboard_works,json=includeArtboardWorks,proto3" json:"include_artboard_works,omitempty"`
+	IncludeLiveReportWorks bool `protobuf:"varint,12,opt,name=include_live_report_works,json=includeLiveReportWorks,proto3" json:"include_live_report_works,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *ListWorksRequest) Reset() {
@@ -1248,6 +1252,27 @@ func (x *ListWorksRequest) GetCursor() string {
 		return x.Cursor
 	}
 	return ""
+}
+
+func (x *ListWorksRequest) GetIncludeFileWorks() bool {
+	if x != nil {
+		return x.IncludeFileWorks
+	}
+	return false
+}
+
+func (x *ListWorksRequest) GetIncludeArtboardWorks() bool {
+	if x != nil {
+		return x.IncludeArtboardWorks
+	}
+	return false
+}
+
+func (x *ListWorksRequest) GetIncludeLiveReportWorks() bool {
+	if x != nil {
+		return x.IncludeLiveReportWorks
+	}
+	return false
 }
 
 type ListWorksResponse struct {
@@ -3587,7 +3612,7 @@ const file_lobehub_v1_workspace_work_proto_rawDesc = "" +
 	"\x0eGetWorkRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"A\n" +
 	"\x0fGetWorkResponse\x12.\n" +
-	"\x04work\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.WorkR\x04work\"\xba\x03\n" +
+	"\x04work\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.WorkR\x04work\"\xd9\x04\n" +
 	"\x10ListWorksRequest\x12\x17\n" +
 	"\x04type\x18\x01 \x01(\tH\x00R\x04type\x88\x01\x01\x12(\n" +
 	"\rresource_type\x18\x02 \x01(\tH\x01R\fresourceType\x88\x01\x01\x12I\n" +
@@ -3599,7 +3624,11 @@ const file_lobehub_v1_workspace_work_proto_rawDesc = "" +
 	"\x0forigin_agent_id\x18\x06 \x01(\tH\x05R\roriginAgentId\x88\x01\x01\x12\x16\n" +
 	"\x06search\x18\a \x01(\tR\x06search\x12\x14\n" +
 	"\x05limit\x18\b \x01(\x05R\x05limit\x12\x16\n" +
-	"\x06cursor\x18\t \x01(\tR\x06cursorB\a\n" +
+	"\x06cursor\x18\t \x01(\tR\x06cursor\x12,\n" +
+	"\x12include_file_works\x18\n" +
+	" \x01(\bR\x10includeFileWorks\x124\n" +
+	"\x16include_artboard_works\x18\v \x01(\bR\x14includeArtboardWorks\x129\n" +
+	"\x19include_live_report_works\x18\f \x01(\bR\x16includeLiveReportWorksB\a\n" +
 	"\x05_typeB\x10\n" +
 	"\x0e_resource_typeB\r\n" +
 	"\v_visibilityB\t\n" +

@@ -98,6 +98,18 @@ service ProjectService {
   // Removes a project environment link. The environment row itself is left
   // intact.
   rpc RemoveProjectEnvironment(RemoveProjectEnvironmentRequest) returns (RemoveProjectEnvironmentResponse);
+
+  // Moves one visible project in the scope's shared manual order, next to an
+  // anchor project (baseline ProjectModel.move).
+  rpc MoveProject(MoveProjectRequest) returns (MoveProjectResponse);
+
+  // Folder-card overview of every visible project in one batch (baseline
+  // ProjectOverviewRepository.list).
+  rpc ListProjectOverviews(ListProjectOverviewsRequest) returns (ListProjectOverviewsResponse);
+
+  // Preserves the baseline disabled-contract response: moving a task between
+  // projects is temporarily disabled and returns FailedPrecondition.
+  rpc MoveProjectTask(MoveProjectTaskRequest) returns (MoveProjectTaskResponse);
 }
 
 // ProjectWorkingDirectoryService manages the device-backed directories bound
@@ -123,6 +135,23 @@ service ProjectWorkingDirectoryService {
 
   // Removes a working directory binding from the project.
   rpc DeleteProjectWorkingDirectory(DeleteProjectWorkingDirectoryRequest) returns (DeleteProjectWorkingDirectoryResponse);
+
+  // Resolves one visible working directory in caller scope, checking that it
+  // belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+  rpc ResolveProjectWorkingDirectory(ResolveProjectWorkingDirectoryRequest) returns (ResolveProjectWorkingDirectoryResponse);
+
+  // Lists the conversations bound to one visible working directory.
+  rpc ListProjectWorkingDirectoryTopics(ListProjectWorkingDirectoryTopicsRequest) returns (ListProjectWorkingDirectoryTopicsResponse);
+
+  // Associates one visible topic with a project and optional working
+  // directory (baseline ProjectDirectoryRepository.associateTopic; the
+  // device-gateway path check is not part of this local write).
+  rpc AssociateProjectTopic(AssociateProjectTopicRequest) returns (AssociateProjectTopicResponse);
+
+  // Returns the project's execution-environment order (device folder ids and
+  // the "sandbox" slot) and rewrites it atomically.
+  rpc GetProjectExecutionOrder(GetProjectExecutionOrderRequest) returns (GetProjectExecutionOrderResponse);
+  rpc ReorderProjectExecutionEnvironments(ReorderProjectExecutionEnvironmentsRequest) returns (ReorderProjectExecutionEnvironmentsResponse);
 }
 
 // ProjectStatus mirrors public.projects.status values from the frozen schema.
@@ -487,4 +516,114 @@ message DeleteProjectWorkingDirectoryResponse {
   bool deleted = 1;
   string project_id = 2;
   string id = 3;
+}
+
+message MoveProjectRequest {
+  string id = 1;
+  // Exactly one anchor must be set.
+  optional string before_id = 2;
+  optional string after_id = 3;
+}
+
+message MoveProjectResponse {
+  bool moved = 1;
+}
+
+message ProjectOverviewTask {
+  string id = 1;
+  optional string identifier = 2;
+  optional string name = 3;
+  string status = 4;
+  optional string summary = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ProjectOverviewAgent {
+  string id = 1;
+  optional string name = 2;
+  optional string title = 3;
+  optional string avatar = 4;
+  optional string background_color = 5;
+}
+
+message ProjectOverview {
+  string project_id = 1;
+  int64 task_count = 2;
+  int64 task_done_count = 3;
+  repeated ProjectOverviewTask recent_tasks = 4;
+  int64 agent_count = 5;
+  repeated ProjectOverviewAgent agents = 6;
+}
+
+message ListProjectOverviewsRequest {}
+
+message ListProjectOverviewsResponse {
+  repeated ProjectOverview items = 1;
+}
+
+message MoveProjectTaskRequest {
+  string project_id = 1;
+  string task_id = 2;
+}
+
+message MoveProjectTaskResponse {
+  bool moved = 1;
+}
+
+message ResolveProjectWorkingDirectoryRequest {
+  string id = 1;
+}
+
+message ResolveProjectWorkingDirectoryResponse {
+  ProjectWorkingDirectory directory = 1;
+}
+
+message ProjectWorkingDirectoryTopic {
+  string id = 1;
+  optional string title = 2;
+  optional string agent_id = 3;
+  optional string agent_title = 4;
+  optional string agent_name = 5;
+  optional string agent_avatar = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  optional string status = 8;
+}
+
+message ListProjectWorkingDirectoryTopicsRequest {
+  string id = 1;
+}
+
+message ListProjectWorkingDirectoryTopicsResponse {
+  repeated ProjectWorkingDirectoryTopic items = 1;
+}
+
+message AssociateProjectTopicRequest {
+  string project_id = 1;
+  string topic_id = 2;
+  optional string directory_id = 3;
+}
+
+message AssociateProjectTopicResponse {
+  string project_id = 1;
+  string topic_id = 2;
+  optional string directory_id = 3;
+  bool updated = 4;
+}
+
+message GetProjectExecutionOrderRequest {
+  string project_id = 1;
+}
+
+message GetProjectExecutionOrderResponse {
+  // Ordered runner ids: project working-directory ids and "sandbox".
+  repeated string order = 1;
+}
+
+message ReorderProjectExecutionEnvironmentsRequest {
+  string project_id = 1;
+  repeated string order = 2;
+}
+
+message ReorderProjectExecutionEnvironmentsResponse {
+  repeated string order = 1;
 }

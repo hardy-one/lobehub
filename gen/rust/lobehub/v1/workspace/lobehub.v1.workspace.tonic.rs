@@ -3201,6 +3201,66 @@ pub mod workspace_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn list_workspace_removed_members(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListWorkspaceRemovedMembersRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListWorkspaceRemovedMembersResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceRemovedMembers",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.WorkspaceService",
+                        "ListWorkspaceRemovedMembers",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn search_workspace_assignable_members(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::SearchWorkspaceAssignableMembersRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::SearchWorkspaceAssignableMembersResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.WorkspaceService/SearchWorkspaceAssignableMembers",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.WorkspaceService",
+                        "SearchWorkspaceAssignableMembers",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn list_workspace_teams(
             &mut self,
             request: impl tonic::IntoRequest<super::ListWorkspaceTeamsRequest>,
@@ -4066,6 +4126,20 @@ pub mod workspace_service_server {
             request: tonic::Request<super::PurgeWorkspaceMemberRequest>,
         ) -> std::result::Result<
             tonic::Response<super::PurgeWorkspaceMemberResponse>,
+            tonic::Status,
+        >;
+        async fn list_workspace_removed_members(
+            &self,
+            request: tonic::Request<super::ListWorkspaceRemovedMembersRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListWorkspaceRemovedMembersResponse>,
+            tonic::Status,
+        >;
+        async fn search_workspace_assignable_members(
+            &self,
+            request: tonic::Request<super::SearchWorkspaceAssignableMembersRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SearchWorkspaceAssignableMembersResponse>,
             tonic::Status,
         >;
         async fn list_workspace_teams(
@@ -5138,6 +5212,114 @@ pub mod workspace_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = PurgeWorkspaceMemberSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceRemovedMembers" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListWorkspaceRemovedMembersSvc<T: WorkspaceService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: WorkspaceService,
+                    > tonic::server::UnaryService<
+                        super::ListWorkspaceRemovedMembersRequest,
+                    > for ListWorkspaceRemovedMembersSvc<T> {
+                        type Response = super::ListWorkspaceRemovedMembersResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListWorkspaceRemovedMembersRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as WorkspaceService>::list_workspace_removed_members(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListWorkspaceRemovedMembersSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.WorkspaceService/SearchWorkspaceAssignableMembers" => {
+                    #[allow(non_camel_case_types)]
+                    struct SearchWorkspaceAssignableMembersSvc<T: WorkspaceService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: WorkspaceService,
+                    > tonic::server::UnaryService<
+                        super::SearchWorkspaceAssignableMembersRequest,
+                    > for SearchWorkspaceAssignableMembersSvc<T> {
+                        type Response = super::SearchWorkspaceAssignableMembersResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::SearchWorkspaceAssignableMembersRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as WorkspaceService>::search_workspace_assignable_members(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SearchWorkspaceAssignableMembersSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -7079,6 +7261,90 @@ pub mod project_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn move_project(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MoveProjectRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveProjectResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectService/MoveProject",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("lobehub.v1.workspace.ProjectService", "MoveProject"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_project_overviews(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListProjectOverviewsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListProjectOverviewsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectService/ListProjectOverviews",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectService",
+                        "ListProjectOverviews",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn move_project_task(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MoveProjectTaskRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveProjectTaskResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectService/MoveProjectTask",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectService",
+                        "MoveProjectTask",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -7211,6 +7477,27 @@ pub mod project_service_server {
             request: tonic::Request<super::RemoveProjectEnvironmentRequest>,
         ) -> std::result::Result<
             tonic::Response<super::RemoveProjectEnvironmentResponse>,
+            tonic::Status,
+        >;
+        async fn move_project(
+            &self,
+            request: tonic::Request<super::MoveProjectRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveProjectResponse>,
+            tonic::Status,
+        >;
+        async fn list_project_overviews(
+            &self,
+            request: tonic::Request<super::ListProjectOverviewsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListProjectOverviewsResponse>,
+            tonic::Status,
+        >;
+        async fn move_project_task(
+            &self,
+            request: tonic::Request<super::MoveProjectTaskRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveProjectTaskResponse>,
             tonic::Status,
         >;
     }
@@ -8107,6 +8394,146 @@ pub mod project_service_server {
                     };
                     Box::pin(fut)
                 }
+                "/lobehub.v1.workspace.ProjectService/MoveProject" => {
+                    #[allow(non_camel_case_types)]
+                    struct MoveProjectSvc<T: ProjectService>(pub Arc<T>);
+                    impl<
+                        T: ProjectService,
+                    > tonic::server::UnaryService<super::MoveProjectRequest>
+                    for MoveProjectSvc<T> {
+                        type Response = super::MoveProjectResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MoveProjectRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectService>::move_project(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MoveProjectSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectService/ListProjectOverviews" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListProjectOverviewsSvc<T: ProjectService>(pub Arc<T>);
+                    impl<
+                        T: ProjectService,
+                    > tonic::server::UnaryService<super::ListProjectOverviewsRequest>
+                    for ListProjectOverviewsSvc<T> {
+                        type Response = super::ListProjectOverviewsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListProjectOverviewsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectService>::list_project_overviews(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListProjectOverviewsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectService/MoveProjectTask" => {
+                    #[allow(non_camel_case_types)]
+                    struct MoveProjectTaskSvc<T: ProjectService>(pub Arc<T>);
+                    impl<
+                        T: ProjectService,
+                    > tonic::server::UnaryService<super::MoveProjectTaskRequest>
+                    for MoveProjectTaskSvc<T> {
+                        type Response = super::MoveProjectTaskResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MoveProjectTaskRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectService>::move_project_task(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MoveProjectTaskSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
                 _ => {
                     Box::pin(async move {
                         let mut response = http::Response::new(
@@ -8385,6 +8812,157 @@ pub mod project_working_directory_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn resolve_project_working_directory(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::ResolveProjectWorkingDirectoryRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveProjectWorkingDirectoryResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ResolveProjectWorkingDirectory",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectWorkingDirectoryService",
+                        "ResolveProjectWorkingDirectory",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_project_working_directory_topics(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::ListProjectWorkingDirectoryTopicsRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::ListProjectWorkingDirectoryTopicsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectoryTopics",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectWorkingDirectoryService",
+                        "ListProjectWorkingDirectoryTopics",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn associate_project_topic(
+            &mut self,
+            request: impl tonic::IntoRequest<super::AssociateProjectTopicRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AssociateProjectTopicResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/AssociateProjectTopic",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectWorkingDirectoryService",
+                        "AssociateProjectTopic",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_project_execution_order(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetProjectExecutionOrderRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetProjectExecutionOrderResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectExecutionOrder",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectWorkingDirectoryService",
+                        "GetProjectExecutionOrder",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn reorder_project_execution_environments(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::ReorderProjectExecutionEnvironmentsRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderProjectExecutionEnvironmentsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ReorderProjectExecutionEnvironments",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.ProjectWorkingDirectoryService",
+                        "ReorderProjectExecutionEnvironments",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -8433,6 +9011,41 @@ pub mod project_working_directory_service_server {
             request: tonic::Request<super::DeleteProjectWorkingDirectoryRequest>,
         ) -> std::result::Result<
             tonic::Response<super::DeleteProjectWorkingDirectoryResponse>,
+            tonic::Status,
+        >;
+        async fn resolve_project_working_directory(
+            &self,
+            request: tonic::Request<super::ResolveProjectWorkingDirectoryRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveProjectWorkingDirectoryResponse>,
+            tonic::Status,
+        >;
+        async fn list_project_working_directory_topics(
+            &self,
+            request: tonic::Request<super::ListProjectWorkingDirectoryTopicsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListProjectWorkingDirectoryTopicsResponse>,
+            tonic::Status,
+        >;
+        async fn associate_project_topic(
+            &self,
+            request: tonic::Request<super::AssociateProjectTopicRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AssociateProjectTopicResponse>,
+            tonic::Status,
+        >;
+        async fn get_project_execution_order(
+            &self,
+            request: tonic::Request<super::GetProjectExecutionOrderRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetProjectExecutionOrderResponse>,
+            tonic::Status,
+        >;
+        async fn reorder_project_execution_environments(
+            &self,
+            request: tonic::Request<super::ReorderProjectExecutionEnvironmentsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderProjectExecutionEnvironmentsResponse>,
             tonic::Status,
         >;
     }
@@ -8778,6 +9391,280 @@ pub mod project_working_directory_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = DeleteProjectWorkingDirectorySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ResolveProjectWorkingDirectory" => {
+                    #[allow(non_camel_case_types)]
+                    struct ResolveProjectWorkingDirectorySvc<
+                        T: ProjectWorkingDirectoryService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ProjectWorkingDirectoryService,
+                    > tonic::server::UnaryService<
+                        super::ResolveProjectWorkingDirectoryRequest,
+                    > for ResolveProjectWorkingDirectorySvc<T> {
+                        type Response = super::ResolveProjectWorkingDirectoryResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ResolveProjectWorkingDirectoryRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectWorkingDirectoryService>::resolve_project_working_directory(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ResolveProjectWorkingDirectorySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectoryTopics" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListProjectWorkingDirectoryTopicsSvc<
+                        T: ProjectWorkingDirectoryService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ProjectWorkingDirectoryService,
+                    > tonic::server::UnaryService<
+                        super::ListProjectWorkingDirectoryTopicsRequest,
+                    > for ListProjectWorkingDirectoryTopicsSvc<T> {
+                        type Response = super::ListProjectWorkingDirectoryTopicsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListProjectWorkingDirectoryTopicsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectWorkingDirectoryService>::list_project_working_directory_topics(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListProjectWorkingDirectoryTopicsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/AssociateProjectTopic" => {
+                    #[allow(non_camel_case_types)]
+                    struct AssociateProjectTopicSvc<T: ProjectWorkingDirectoryService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ProjectWorkingDirectoryService,
+                    > tonic::server::UnaryService<super::AssociateProjectTopicRequest>
+                    for AssociateProjectTopicSvc<T> {
+                        type Response = super::AssociateProjectTopicResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::AssociateProjectTopicRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectWorkingDirectoryService>::associate_project_topic(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = AssociateProjectTopicSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectExecutionOrder" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetProjectExecutionOrderSvc<
+                        T: ProjectWorkingDirectoryService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ProjectWorkingDirectoryService,
+                    > tonic::server::UnaryService<super::GetProjectExecutionOrderRequest>
+                    for GetProjectExecutionOrderSvc<T> {
+                        type Response = super::GetProjectExecutionOrderResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::GetProjectExecutionOrderRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectWorkingDirectoryService>::get_project_execution_order(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetProjectExecutionOrderSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ReorderProjectExecutionEnvironments" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReorderProjectExecutionEnvironmentsSvc<
+                        T: ProjectWorkingDirectoryService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ProjectWorkingDirectoryService,
+                    > tonic::server::UnaryService<
+                        super::ReorderProjectExecutionEnvironmentsRequest,
+                    > for ReorderProjectExecutionEnvironmentsSvc<T> {
+                        type Response = super::ReorderProjectExecutionEnvironmentsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ReorderProjectExecutionEnvironmentsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ProjectWorkingDirectoryService>::reorder_project_execution_environments(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReorderProjectExecutionEnvironmentsSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(
@@ -11842,6 +12729,151 @@ pub mod task_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn move_task_tree_to_project(
+            &mut self,
+            request: impl tonic::IntoRequest<super::MoveTaskTreeToProjectRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveTaskTreeToProjectResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.TaskService/MoveTaskTreeToProject",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.TaskService",
+                        "MoveTaskTreeToProject",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_task_subtree_visibility(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateTaskSubtreeVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateTaskSubtreeVisibilityResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.TaskService/UpdateTaskSubtreeVisibility",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.TaskService",
+                        "UpdateTaskSubtreeVisibility",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn batch_update_tasks(
+            &mut self,
+            request: impl tonic::IntoRequest<super::BatchUpdateTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchUpdateTasksResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.TaskService/BatchUpdateTasks",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.TaskService",
+                        "BatchUpdateTasks",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn batch_archive_tasks(
+            &mut self,
+            request: impl tonic::IntoRequest<super::BatchArchiveTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchArchiveTasksResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.TaskService/BatchArchiveTasks",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.TaskService",
+                        "BatchArchiveTasks",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn batch_delete_tasks(
+            &mut self,
+            request: impl tonic::IntoRequest<super::BatchDeleteTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchDeleteTasksResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.workspace.TaskService/BatchDeleteTasks",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.workspace.TaskService",
+                        "BatchDeleteTasks",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn delete_task(
             &mut self,
             request: impl tonic::IntoRequest<super::DeleteTaskRequest>,
@@ -12561,6 +13593,41 @@ pub mod task_service_server {
             tonic::Response<super::UpdateTaskResponse>,
             tonic::Status,
         >;
+        async fn move_task_tree_to_project(
+            &self,
+            request: tonic::Request<super::MoveTaskTreeToProjectRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::MoveTaskTreeToProjectResponse>,
+            tonic::Status,
+        >;
+        async fn update_task_subtree_visibility(
+            &self,
+            request: tonic::Request<super::UpdateTaskSubtreeVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateTaskSubtreeVisibilityResponse>,
+            tonic::Status,
+        >;
+        async fn batch_update_tasks(
+            &self,
+            request: tonic::Request<super::BatchUpdateTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchUpdateTasksResponse>,
+            tonic::Status,
+        >;
+        async fn batch_archive_tasks(
+            &self,
+            request: tonic::Request<super::BatchArchiveTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchArchiveTasksResponse>,
+            tonic::Status,
+        >;
+        async fn batch_delete_tasks(
+            &self,
+            request: tonic::Request<super::BatchDeleteTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BatchDeleteTasksResponse>,
+            tonic::Status,
+        >;
         async fn delete_task(
             &self,
             request: tonic::Request<super::DeleteTaskRequest>,
@@ -13016,6 +14083,245 @@ pub mod task_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = UpdateTaskSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.TaskService/MoveTaskTreeToProject" => {
+                    #[allow(non_camel_case_types)]
+                    struct MoveTaskTreeToProjectSvc<T: TaskService>(pub Arc<T>);
+                    impl<
+                        T: TaskService,
+                    > tonic::server::UnaryService<super::MoveTaskTreeToProjectRequest>
+                    for MoveTaskTreeToProjectSvc<T> {
+                        type Response = super::MoveTaskTreeToProjectResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::MoveTaskTreeToProjectRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as TaskService>::move_task_tree_to_project(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = MoveTaskTreeToProjectSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.TaskService/UpdateTaskSubtreeVisibility" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateTaskSubtreeVisibilitySvc<T: TaskService>(pub Arc<T>);
+                    impl<
+                        T: TaskService,
+                    > tonic::server::UnaryService<
+                        super::UpdateTaskSubtreeVisibilityRequest,
+                    > for UpdateTaskSubtreeVisibilitySvc<T> {
+                        type Response = super::UpdateTaskSubtreeVisibilityResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UpdateTaskSubtreeVisibilityRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as TaskService>::update_task_subtree_visibility(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateTaskSubtreeVisibilitySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.TaskService/BatchUpdateTasks" => {
+                    #[allow(non_camel_case_types)]
+                    struct BatchUpdateTasksSvc<T: TaskService>(pub Arc<T>);
+                    impl<
+                        T: TaskService,
+                    > tonic::server::UnaryService<super::BatchUpdateTasksRequest>
+                    for BatchUpdateTasksSvc<T> {
+                        type Response = super::BatchUpdateTasksResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::BatchUpdateTasksRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as TaskService>::batch_update_tasks(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = BatchUpdateTasksSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.TaskService/BatchArchiveTasks" => {
+                    #[allow(non_camel_case_types)]
+                    struct BatchArchiveTasksSvc<T: TaskService>(pub Arc<T>);
+                    impl<
+                        T: TaskService,
+                    > tonic::server::UnaryService<super::BatchArchiveTasksRequest>
+                    for BatchArchiveTasksSvc<T> {
+                        type Response = super::BatchArchiveTasksResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::BatchArchiveTasksRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as TaskService>::batch_archive_tasks(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = BatchArchiveTasksSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.workspace.TaskService/BatchDeleteTasks" => {
+                    #[allow(non_camel_case_types)]
+                    struct BatchDeleteTasksSvc<T: TaskService>(pub Arc<T>);
+                    impl<
+                        T: TaskService,
+                    > tonic::server::UnaryService<super::BatchDeleteTasksRequest>
+                    for BatchDeleteTasksSvc<T> {
+                        type Response = super::BatchDeleteTasksResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::BatchDeleteTasksRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as TaskService>::batch_delete_tasks(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = BatchDeleteTasksSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

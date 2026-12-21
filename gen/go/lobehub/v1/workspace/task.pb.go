@@ -1829,6 +1829,625 @@ func (x *UpdateTaskResponse) GetTask() *Task {
 	return nil
 }
 
+type MoveTaskTreeToProjectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveTaskTreeToProjectRequest) Reset() {
+	*x = MoveTaskTreeToProjectRequest{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveTaskTreeToProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveTaskTreeToProjectRequest) ProtoMessage() {}
+
+func (x *MoveTaskTreeToProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveTaskTreeToProjectRequest.ProtoReflect.Descriptor instead.
+func (*MoveTaskTreeToProjectRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *MoveTaskTreeToProjectRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MoveTaskTreeToProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type MoveTaskTreeToProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Task          *Task                  `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	MovedCount    int32                  `protobuf:"varint,2,opt,name=moved_count,json=movedCount,proto3" json:"moved_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveTaskTreeToProjectResponse) Reset() {
+	*x = MoveTaskTreeToProjectResponse{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveTaskTreeToProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveTaskTreeToProjectResponse) ProtoMessage() {}
+
+func (x *MoveTaskTreeToProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveTaskTreeToProjectResponse.ProtoReflect.Descriptor instead.
+func (*MoveTaskTreeToProjectResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *MoveTaskTreeToProjectResponse) GetTask() *Task {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
+func (x *MoveTaskTreeToProjectResponse) GetMovedCount() int32 {
+	if x != nil {
+		return x.MovedCount
+	}
+	return 0
+}
+
+type UpdateTaskSubtreeVisibilityRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Visibility TaskVisibility         `protobuf:"varint,2,opt,name=visibility,proto3,enum=lobehub.v1.workspace.TaskVisibility" json:"visibility,omitempty"`
+	// Take ownership of another member's public subtree while demoting it to
+	// private (baseline takeOverSubtree); refused when the subtree has hidden
+	// private descendants or running tasks.
+	TakeOwnership bool `protobuf:"varint,3,opt,name=take_ownership,json=takeOwnership,proto3" json:"take_ownership,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) Reset() {
+	*x = UpdateTaskSubtreeVisibilityRequest{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTaskSubtreeVisibilityRequest) ProtoMessage() {}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTaskSubtreeVisibilityRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTaskSubtreeVisibilityRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) GetVisibility() TaskVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return TaskVisibility_TASK_VISIBILITY_UNSPECIFIED
+}
+
+func (x *UpdateTaskSubtreeVisibilityRequest) GetTakeOwnership() bool {
+	if x != nil {
+		return x.TakeOwnership
+	}
+	return false
+}
+
+type UpdateTaskSubtreeVisibilityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Task          *Task                  `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	UpdatedCount  int64                  `protobuf:"varint,2,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTaskSubtreeVisibilityResponse) Reset() {
+	*x = UpdateTaskSubtreeVisibilityResponse{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTaskSubtreeVisibilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTaskSubtreeVisibilityResponse) ProtoMessage() {}
+
+func (x *UpdateTaskSubtreeVisibilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTaskSubtreeVisibilityResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTaskSubtreeVisibilityResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UpdateTaskSubtreeVisibilityResponse) GetTask() *Task {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
+func (x *UpdateTaskSubtreeVisibilityResponse) GetUpdatedCount() int64 {
+	if x != nil {
+		return x.UpdatedCount
+	}
+	return 0
+}
+
+type BatchUpdateTasksRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1..500 task ids. Duplicate ids are collapsed.
+	Ids             []string            `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Status          *TaskStatus         `protobuf:"varint,2,opt,name=status,proto3,enum=lobehub.v1.workspace.TaskStatus,oneof" json:"status,omitempty"`
+	Priority        *TaskNullableInt32  `protobuf:"bytes,3,opt,name=priority,proto3" json:"priority,omitempty"`
+	AssigneeUserId  *TaskNullableString `protobuf:"bytes,4,opt,name=assignee_user_id,json=assigneeUserId,proto3" json:"assignee_user_id,omitempty"`
+	AssigneeAgentId *TaskNullableString `protobuf:"bytes,5,opt,name=assignee_agent_id,json=assigneeAgentId,proto3" json:"assignee_agent_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *BatchUpdateTasksRequest) Reset() {
+	*x = BatchUpdateTasksRequest{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchUpdateTasksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchUpdateTasksRequest) ProtoMessage() {}
+
+func (x *BatchUpdateTasksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchUpdateTasksRequest.ProtoReflect.Descriptor instead.
+func (*BatchUpdateTasksRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *BatchUpdateTasksRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *BatchUpdateTasksRequest) GetStatus() TaskStatus {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return TaskStatus_TASK_STATUS_UNSPECIFIED
+}
+
+func (x *BatchUpdateTasksRequest) GetPriority() *TaskNullableInt32 {
+	if x != nil {
+		return x.Priority
+	}
+	return nil
+}
+
+func (x *BatchUpdateTasksRequest) GetAssigneeUserId() *TaskNullableString {
+	if x != nil {
+		return x.AssigneeUserId
+	}
+	return nil
+}
+
+func (x *BatchUpdateTasksRequest) GetAssigneeAgentId() *TaskNullableString {
+	if x != nil {
+		return x.AssigneeAgentId
+	}
+	return nil
+}
+
+type BatchTaskOutcome struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "updated" or "skipped".
+	Outcome string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// Baseline skip reason: notFound, running, invalid, unchanged,
+	// archiveBlocked, permissionDenied.
+	Reason        *string `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	Task          *Task   `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchTaskOutcome) Reset() {
+	*x = BatchTaskOutcome{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchTaskOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchTaskOutcome) ProtoMessage() {}
+
+func (x *BatchTaskOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchTaskOutcome.ProtoReflect.Descriptor instead.
+func (*BatchTaskOutcome) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BatchTaskOutcome) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *BatchTaskOutcome) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *BatchTaskOutcome) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+func (x *BatchTaskOutcome) GetTask() *Task {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
+type BatchUpdateTasksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*BatchTaskOutcome    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	UpdatedCount  int64                  `protobuf:"varint,2,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchUpdateTasksResponse) Reset() {
+	*x = BatchUpdateTasksResponse{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchUpdateTasksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchUpdateTasksResponse) ProtoMessage() {}
+
+func (x *BatchUpdateTasksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchUpdateTasksResponse.ProtoReflect.Descriptor instead.
+func (*BatchUpdateTasksResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *BatchUpdateTasksResponse) GetItems() []*BatchTaskOutcome {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *BatchUpdateTasksResponse) GetUpdatedCount() int64 {
+	if x != nil {
+		return x.UpdatedCount
+	}
+	return 0
+}
+
+type BatchArchiveTasksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Archived      bool                   `protobuf:"varint,2,opt,name=archived,proto3" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchArchiveTasksRequest) Reset() {
+	*x = BatchArchiveTasksRequest{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchArchiveTasksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchArchiveTasksRequest) ProtoMessage() {}
+
+func (x *BatchArchiveTasksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchArchiveTasksRequest.ProtoReflect.Descriptor instead.
+func (*BatchArchiveTasksRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *BatchArchiveTasksRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *BatchArchiveTasksRequest) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
+}
+
+type BatchArchiveTasksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*BatchTaskOutcome    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	UpdatedCount  int64                  `protobuf:"varint,2,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchArchiveTasksResponse) Reset() {
+	*x = BatchArchiveTasksResponse{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchArchiveTasksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchArchiveTasksResponse) ProtoMessage() {}
+
+func (x *BatchArchiveTasksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchArchiveTasksResponse.ProtoReflect.Descriptor instead.
+func (*BatchArchiveTasksResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *BatchArchiveTasksResponse) GetItems() []*BatchTaskOutcome {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *BatchArchiveTasksResponse) GetUpdatedCount() int64 {
+	if x != nil {
+		return x.UpdatedCount
+	}
+	return 0
+}
+
+type BatchDeleteTasksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTasksRequest) Reset() {
+	*x = BatchDeleteTasksRequest{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTasksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTasksRequest) ProtoMessage() {}
+
+func (x *BatchDeleteTasksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTasksRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTasksRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *BatchDeleteTasksRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type BatchDeleteTasksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*BatchTaskOutcome    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	DeletedCount  int64                  `protobuf:"varint,2,opt,name=deleted_count,json=deletedCount,proto3" json:"deleted_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteTasksResponse) Reset() {
+	*x = BatchDeleteTasksResponse{}
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteTasksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteTasksResponse) ProtoMessage() {}
+
+func (x *BatchDeleteTasksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteTasksResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteTasksResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *BatchDeleteTasksResponse) GetItems() []*BatchTaskOutcome {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *BatchDeleteTasksResponse) GetDeletedCount() int64 {
+	if x != nil {
+		return x.DeletedCount
+	}
+	return 0
+}
+
 type DeleteTaskRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1838,7 +2457,7 @@ type DeleteTaskRequest struct {
 
 func (x *DeleteTaskRequest) Reset() {
 	*x = DeleteTaskRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[17]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1850,7 +2469,7 @@ func (x *DeleteTaskRequest) String() string {
 func (*DeleteTaskRequest) ProtoMessage() {}
 
 func (x *DeleteTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[17]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1863,7 +2482,7 @@ func (x *DeleteTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTaskRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{17}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DeleteTaskRequest) GetId() string {
@@ -1882,7 +2501,7 @@ type DeleteTaskResponse struct {
 
 func (x *DeleteTaskResponse) Reset() {
 	*x = DeleteTaskResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[18]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1894,7 +2513,7 @@ func (x *DeleteTaskResponse) String() string {
 func (*DeleteTaskResponse) ProtoMessage() {}
 
 func (x *DeleteTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[18]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1907,7 +2526,7 @@ func (x *DeleteTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTaskResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{18}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeleteTaskResponse) GetDeleted() bool {
@@ -1926,7 +2545,7 @@ type ArchiveTaskRequest struct {
 
 func (x *ArchiveTaskRequest) Reset() {
 	*x = ArchiveTaskRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[19]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1938,7 +2557,7 @@ func (x *ArchiveTaskRequest) String() string {
 func (*ArchiveTaskRequest) ProtoMessage() {}
 
 func (x *ArchiveTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[19]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1951,7 +2570,7 @@ func (x *ArchiveTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveTaskRequest.ProtoReflect.Descriptor instead.
 func (*ArchiveTaskRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{19}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ArchiveTaskRequest) GetId() string {
@@ -1970,7 +2589,7 @@ type ArchiveTaskResponse struct {
 
 func (x *ArchiveTaskResponse) Reset() {
 	*x = ArchiveTaskResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[20]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2601,7 @@ func (x *ArchiveTaskResponse) String() string {
 func (*ArchiveTaskResponse) ProtoMessage() {}
 
 func (x *ArchiveTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[20]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2614,7 @@ func (x *ArchiveTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveTaskResponse.ProtoReflect.Descriptor instead.
 func (*ArchiveTaskResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{20}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ArchiveTaskResponse) GetTask() *Task {
@@ -2014,7 +2633,7 @@ type RestoreTaskRequest struct {
 
 func (x *RestoreTaskRequest) Reset() {
 	*x = RestoreTaskRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[21]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +2645,7 @@ func (x *RestoreTaskRequest) String() string {
 func (*RestoreTaskRequest) ProtoMessage() {}
 
 func (x *RestoreTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[21]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2039,7 +2658,7 @@ func (x *RestoreTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTaskRequest.ProtoReflect.Descriptor instead.
 func (*RestoreTaskRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{21}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RestoreTaskRequest) GetId() string {
@@ -2058,7 +2677,7 @@ type RestoreTaskResponse struct {
 
 func (x *RestoreTaskResponse) Reset() {
 	*x = RestoreTaskResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[22]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2070,7 +2689,7 @@ func (x *RestoreTaskResponse) String() string {
 func (*RestoreTaskResponse) ProtoMessage() {}
 
 func (x *RestoreTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[22]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2083,7 +2702,7 @@ func (x *RestoreTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTaskResponse.ProtoReflect.Descriptor instead.
 func (*RestoreTaskResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{22}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RestoreTaskResponse) GetTask() *Task {
@@ -2116,7 +2735,7 @@ type TaskLabel struct {
 
 func (x *TaskLabel) Reset() {
 	*x = TaskLabel{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[23]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +2747,7 @@ func (x *TaskLabel) String() string {
 func (*TaskLabel) ProtoMessage() {}
 
 func (x *TaskLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[23]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +2760,7 @@ func (x *TaskLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskLabel.ProtoReflect.Descriptor instead.
 func (*TaskLabel) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{23}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *TaskLabel) GetId() string {
@@ -2243,7 +2862,7 @@ type ListTaskLabelsRequest struct {
 
 func (x *ListTaskLabelsRequest) Reset() {
 	*x = ListTaskLabelsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[24]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2874,7 @@ func (x *ListTaskLabelsRequest) String() string {
 func (*ListTaskLabelsRequest) ProtoMessage() {}
 
 func (x *ListTaskLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[24]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +2887,7 @@ func (x *ListTaskLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskLabelsRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{24}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{35}
 }
 
 type ListTaskLabelsResponse struct {
@@ -2280,7 +2899,7 @@ type ListTaskLabelsResponse struct {
 
 func (x *ListTaskLabelsResponse) Reset() {
 	*x = ListTaskLabelsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[25]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2911,7 @@ func (x *ListTaskLabelsResponse) String() string {
 func (*ListTaskLabelsResponse) ProtoMessage() {}
 
 func (x *ListTaskLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[25]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2924,7 @@ func (x *ListTaskLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskLabelsResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{25}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListTaskLabelsResponse) GetItems() []*TaskLabel {
@@ -2329,7 +2948,7 @@ type CreateTaskLabelRequest struct {
 
 func (x *CreateTaskLabelRequest) Reset() {
 	*x = CreateTaskLabelRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[26]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2341,7 +2960,7 @@ func (x *CreateTaskLabelRequest) String() string {
 func (*CreateTaskLabelRequest) ProtoMessage() {}
 
 func (x *CreateTaskLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[26]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2354,7 +2973,7 @@ func (x *CreateTaskLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTaskLabelRequest.ProtoReflect.Descriptor instead.
 func (*CreateTaskLabelRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{26}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CreateTaskLabelRequest) GetName() string {
@@ -2408,7 +3027,7 @@ type CreateTaskLabelResponse struct {
 
 func (x *CreateTaskLabelResponse) Reset() {
 	*x = CreateTaskLabelResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[27]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2420,7 +3039,7 @@ func (x *CreateTaskLabelResponse) String() string {
 func (*CreateTaskLabelResponse) ProtoMessage() {}
 
 func (x *CreateTaskLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[27]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2433,7 +3052,7 @@ func (x *CreateTaskLabelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTaskLabelResponse.ProtoReflect.Descriptor instead.
 func (*CreateTaskLabelResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{27}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CreateTaskLabelResponse) GetLabel() *TaskLabel {
@@ -2457,7 +3076,7 @@ type UpdateTaskLabelRequest struct {
 
 func (x *UpdateTaskLabelRequest) Reset() {
 	*x = UpdateTaskLabelRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[28]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2469,7 +3088,7 @@ func (x *UpdateTaskLabelRequest) String() string {
 func (*UpdateTaskLabelRequest) ProtoMessage() {}
 
 func (x *UpdateTaskLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[28]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2482,7 +3101,7 @@ func (x *UpdateTaskLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskLabelRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTaskLabelRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{28}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UpdateTaskLabelRequest) GetId() string {
@@ -2536,7 +3155,7 @@ type UpdateTaskLabelResponse struct {
 
 func (x *UpdateTaskLabelResponse) Reset() {
 	*x = UpdateTaskLabelResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[29]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2548,7 +3167,7 @@ func (x *UpdateTaskLabelResponse) String() string {
 func (*UpdateTaskLabelResponse) ProtoMessage() {}
 
 func (x *UpdateTaskLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[29]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2561,7 +3180,7 @@ func (x *UpdateTaskLabelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskLabelResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTaskLabelResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{29}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateTaskLabelResponse) GetLabel() *TaskLabel {
@@ -2580,7 +3199,7 @@ type DeleteTaskLabelRequest struct {
 
 func (x *DeleteTaskLabelRequest) Reset() {
 	*x = DeleteTaskLabelRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[30]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2592,7 +3211,7 @@ func (x *DeleteTaskLabelRequest) String() string {
 func (*DeleteTaskLabelRequest) ProtoMessage() {}
 
 func (x *DeleteTaskLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[30]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2605,7 +3224,7 @@ func (x *DeleteTaskLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskLabelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTaskLabelRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{30}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DeleteTaskLabelRequest) GetId() string {
@@ -2624,7 +3243,7 @@ type DeleteTaskLabelResponse struct {
 
 func (x *DeleteTaskLabelResponse) Reset() {
 	*x = DeleteTaskLabelResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[31]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2636,7 +3255,7 @@ func (x *DeleteTaskLabelResponse) String() string {
 func (*DeleteTaskLabelResponse) ProtoMessage() {}
 
 func (x *DeleteTaskLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[31]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2649,7 +3268,7 @@ func (x *DeleteTaskLabelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskLabelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTaskLabelResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{31}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DeleteTaskLabelResponse) GetDeleted() bool {
@@ -2669,7 +3288,7 @@ type AttachTaskLabelsRequest struct {
 
 func (x *AttachTaskLabelsRequest) Reset() {
 	*x = AttachTaskLabelsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[32]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +3300,7 @@ func (x *AttachTaskLabelsRequest) String() string {
 func (*AttachTaskLabelsRequest) ProtoMessage() {}
 
 func (x *AttachTaskLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[32]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +3313,7 @@ func (x *AttachTaskLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTaskLabelsRequest.ProtoReflect.Descriptor instead.
 func (*AttachTaskLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{32}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AttachTaskLabelsRequest) GetTaskId() string {
@@ -2720,7 +3339,7 @@ type AttachTaskLabelsResponse struct {
 
 func (x *AttachTaskLabelsResponse) Reset() {
 	*x = AttachTaskLabelsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[33]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2732,7 +3351,7 @@ func (x *AttachTaskLabelsResponse) String() string {
 func (*AttachTaskLabelsResponse) ProtoMessage() {}
 
 func (x *AttachTaskLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[33]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2745,7 +3364,7 @@ func (x *AttachTaskLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTaskLabelsResponse.ProtoReflect.Descriptor instead.
 func (*AttachTaskLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{33}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AttachTaskLabelsResponse) GetLabels() []*TaskLabel {
@@ -2765,7 +3384,7 @@ type DetachTaskLabelsRequest struct {
 
 func (x *DetachTaskLabelsRequest) Reset() {
 	*x = DetachTaskLabelsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[34]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2777,7 +3396,7 @@ func (x *DetachTaskLabelsRequest) String() string {
 func (*DetachTaskLabelsRequest) ProtoMessage() {}
 
 func (x *DetachTaskLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[34]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2790,7 +3409,7 @@ func (x *DetachTaskLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachTaskLabelsRequest.ProtoReflect.Descriptor instead.
 func (*DetachTaskLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{34}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DetachTaskLabelsRequest) GetTaskId() string {
@@ -2816,7 +3435,7 @@ type DetachTaskLabelsResponse struct {
 
 func (x *DetachTaskLabelsResponse) Reset() {
 	*x = DetachTaskLabelsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[35]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2828,7 +3447,7 @@ func (x *DetachTaskLabelsResponse) String() string {
 func (*DetachTaskLabelsResponse) ProtoMessage() {}
 
 func (x *DetachTaskLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[35]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2841,7 +3460,7 @@ func (x *DetachTaskLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachTaskLabelsResponse.ProtoReflect.Descriptor instead.
 func (*DetachTaskLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{35}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DetachTaskLabelsResponse) GetLabels() []*TaskLabel {
@@ -2861,7 +3480,7 @@ type SetTaskLabelsRequest struct {
 
 func (x *SetTaskLabelsRequest) Reset() {
 	*x = SetTaskLabelsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[36]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2873,7 +3492,7 @@ func (x *SetTaskLabelsRequest) String() string {
 func (*SetTaskLabelsRequest) ProtoMessage() {}
 
 func (x *SetTaskLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[36]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2886,7 +3505,7 @@ func (x *SetTaskLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTaskLabelsRequest.ProtoReflect.Descriptor instead.
 func (*SetTaskLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{36}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SetTaskLabelsRequest) GetTaskId() string {
@@ -2912,7 +3531,7 @@ type SetTaskLabelsResponse struct {
 
 func (x *SetTaskLabelsResponse) Reset() {
 	*x = SetTaskLabelsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[37]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2924,7 +3543,7 @@ func (x *SetTaskLabelsResponse) String() string {
 func (*SetTaskLabelsResponse) ProtoMessage() {}
 
 func (x *SetTaskLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[37]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2937,7 +3556,7 @@ func (x *SetTaskLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTaskLabelsResponse.ProtoReflect.Descriptor instead.
 func (*SetTaskLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{37}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SetTaskLabelsResponse) GetLabels() []*TaskLabel {
@@ -2956,7 +3575,7 @@ type GetTaskLabelsRequest struct {
 
 func (x *GetTaskLabelsRequest) Reset() {
 	*x = GetTaskLabelsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[38]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2968,7 +3587,7 @@ func (x *GetTaskLabelsRequest) String() string {
 func (*GetTaskLabelsRequest) ProtoMessage() {}
 
 func (x *GetTaskLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[38]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2981,7 +3600,7 @@ func (x *GetTaskLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskLabelsRequest.ProtoReflect.Descriptor instead.
 func (*GetTaskLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{38}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetTaskLabelsRequest) GetTaskId() string {
@@ -3000,7 +3619,7 @@ type GetTaskLabelsResponse struct {
 
 func (x *GetTaskLabelsResponse) Reset() {
 	*x = GetTaskLabelsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[39]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3012,7 +3631,7 @@ func (x *GetTaskLabelsResponse) String() string {
 func (*GetTaskLabelsResponse) ProtoMessage() {}
 
 func (x *GetTaskLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[39]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3025,7 +3644,7 @@ func (x *GetTaskLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskLabelsResponse.ProtoReflect.Descriptor instead.
 func (*GetTaskLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{39}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetTaskLabelsResponse) GetLabels() []*TaskLabel {
@@ -3053,7 +3672,7 @@ type TaskDependency struct {
 
 func (x *TaskDependency) Reset() {
 	*x = TaskDependency{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[40]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3065,7 +3684,7 @@ func (x *TaskDependency) String() string {
 func (*TaskDependency) ProtoMessage() {}
 
 func (x *TaskDependency) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[40]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3078,7 +3697,7 @@ func (x *TaskDependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskDependency.ProtoReflect.Descriptor instead.
 func (*TaskDependency) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{40}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *TaskDependency) GetId() string {
@@ -3153,7 +3772,7 @@ type ListTaskDependenciesRequest struct {
 
 func (x *ListTaskDependenciesRequest) Reset() {
 	*x = ListTaskDependenciesRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[41]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3784,7 @@ func (x *ListTaskDependenciesRequest) String() string {
 func (*ListTaskDependenciesRequest) ProtoMessage() {}
 
 func (x *ListTaskDependenciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[41]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3797,7 @@ func (x *ListTaskDependenciesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskDependenciesRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskDependenciesRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{41}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListTaskDependenciesRequest) GetTaskId() string {
@@ -3197,7 +3816,7 @@ type ListTaskDependenciesResponse struct {
 
 func (x *ListTaskDependenciesResponse) Reset() {
 	*x = ListTaskDependenciesResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[42]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3209,7 +3828,7 @@ func (x *ListTaskDependenciesResponse) String() string {
 func (*ListTaskDependenciesResponse) ProtoMessage() {}
 
 func (x *ListTaskDependenciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[42]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3222,7 +3841,7 @@ func (x *ListTaskDependenciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskDependenciesResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskDependenciesResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{42}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListTaskDependenciesResponse) GetItems() []*TaskDependency {
@@ -3244,7 +3863,7 @@ type AddTaskDependencyRequest struct {
 
 func (x *AddTaskDependencyRequest) Reset() {
 	*x = AddTaskDependencyRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[43]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3256,7 +3875,7 @@ func (x *AddTaskDependencyRequest) String() string {
 func (*AddTaskDependencyRequest) ProtoMessage() {}
 
 func (x *AddTaskDependencyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[43]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3269,7 +3888,7 @@ func (x *AddTaskDependencyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTaskDependencyRequest.ProtoReflect.Descriptor instead.
 func (*AddTaskDependencyRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{43}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AddTaskDependencyRequest) GetTaskId() string {
@@ -3309,7 +3928,7 @@ type AddTaskDependencyResponse struct {
 
 func (x *AddTaskDependencyResponse) Reset() {
 	*x = AddTaskDependencyResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[44]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +3940,7 @@ func (x *AddTaskDependencyResponse) String() string {
 func (*AddTaskDependencyResponse) ProtoMessage() {}
 
 func (x *AddTaskDependencyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[44]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +3953,7 @@ func (x *AddTaskDependencyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTaskDependencyResponse.ProtoReflect.Descriptor instead.
 func (*AddTaskDependencyResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{44}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AddTaskDependencyResponse) GetDependency() *TaskDependency {
@@ -3354,7 +3973,7 @@ type RemoveTaskDependencyRequest struct {
 
 func (x *RemoveTaskDependencyRequest) Reset() {
 	*x = RemoveTaskDependencyRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[45]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3366,7 +3985,7 @@ func (x *RemoveTaskDependencyRequest) String() string {
 func (*RemoveTaskDependencyRequest) ProtoMessage() {}
 
 func (x *RemoveTaskDependencyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[45]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3379,7 +3998,7 @@ func (x *RemoveTaskDependencyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTaskDependencyRequest.ProtoReflect.Descriptor instead.
 func (*RemoveTaskDependencyRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{45}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RemoveTaskDependencyRequest) GetTaskId() string {
@@ -3405,7 +4024,7 @@ type RemoveTaskDependencyResponse struct {
 
 func (x *RemoveTaskDependencyResponse) Reset() {
 	*x = RemoveTaskDependencyResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[46]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +4036,7 @@ func (x *RemoveTaskDependencyResponse) String() string {
 func (*RemoveTaskDependencyResponse) ProtoMessage() {}
 
 func (x *RemoveTaskDependencyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[46]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +4049,7 @@ func (x *RemoveTaskDependencyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTaskDependencyResponse.ProtoReflect.Descriptor instead.
 func (*RemoveTaskDependencyResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{46}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *RemoveTaskDependencyResponse) GetRemoved() bool {
@@ -3465,7 +4084,7 @@ type TaskExternalLink struct {
 
 func (x *TaskExternalLink) Reset() {
 	*x = TaskExternalLink{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[47]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3477,7 +4096,7 @@ func (x *TaskExternalLink) String() string {
 func (*TaskExternalLink) ProtoMessage() {}
 
 func (x *TaskExternalLink) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[47]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3490,7 +4109,7 @@ func (x *TaskExternalLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskExternalLink.ProtoReflect.Descriptor instead.
 func (*TaskExternalLink) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{47}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TaskExternalLink) GetId() string {
@@ -3614,7 +4233,7 @@ type GetTaskExternalLinkRequest struct {
 
 func (x *GetTaskExternalLinkRequest) Reset() {
 	*x = GetTaskExternalLinkRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[48]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3626,7 +4245,7 @@ func (x *GetTaskExternalLinkRequest) String() string {
 func (*GetTaskExternalLinkRequest) ProtoMessage() {}
 
 func (x *GetTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[48]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3639,7 +4258,7 @@ func (x *GetTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskExternalLinkRequest.ProtoReflect.Descriptor instead.
 func (*GetTaskExternalLinkRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{48}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *GetTaskExternalLinkRequest) GetTaskId() string {
@@ -3658,7 +4277,7 @@ type GetTaskExternalLinkResponse struct {
 
 func (x *GetTaskExternalLinkResponse) Reset() {
 	*x = GetTaskExternalLinkResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[49]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3670,7 +4289,7 @@ func (x *GetTaskExternalLinkResponse) String() string {
 func (*GetTaskExternalLinkResponse) ProtoMessage() {}
 
 func (x *GetTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[49]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3683,7 +4302,7 @@ func (x *GetTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskExternalLinkResponse.ProtoReflect.Descriptor instead.
 func (*GetTaskExternalLinkResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{49}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetTaskExternalLinkResponse) GetLink() *TaskExternalLink {
@@ -3710,7 +4329,7 @@ type CreateTaskExternalLinkRequest struct {
 
 func (x *CreateTaskExternalLinkRequest) Reset() {
 	*x = CreateTaskExternalLinkRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[50]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3722,7 +4341,7 @@ func (x *CreateTaskExternalLinkRequest) String() string {
 func (*CreateTaskExternalLinkRequest) ProtoMessage() {}
 
 func (x *CreateTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[50]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3735,7 +4354,7 @@ func (x *CreateTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTaskExternalLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateTaskExternalLinkRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{50}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CreateTaskExternalLinkRequest) GetTaskId() string {
@@ -3810,7 +4429,7 @@ type CreateTaskExternalLinkResponse struct {
 
 func (x *CreateTaskExternalLinkResponse) Reset() {
 	*x = CreateTaskExternalLinkResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[51]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3822,7 +4441,7 @@ func (x *CreateTaskExternalLinkResponse) String() string {
 func (*CreateTaskExternalLinkResponse) ProtoMessage() {}
 
 func (x *CreateTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[51]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3835,7 +4454,7 @@ func (x *CreateTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTaskExternalLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateTaskExternalLinkResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{51}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CreateTaskExternalLinkResponse) GetLink() *TaskExternalLink {
@@ -3860,7 +4479,7 @@ type UpdateTaskExternalLinkRequest struct {
 
 func (x *UpdateTaskExternalLinkRequest) Reset() {
 	*x = UpdateTaskExternalLinkRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[52]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3872,7 +4491,7 @@ func (x *UpdateTaskExternalLinkRequest) String() string {
 func (*UpdateTaskExternalLinkRequest) ProtoMessage() {}
 
 func (x *UpdateTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[52]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3885,7 +4504,7 @@ func (x *UpdateTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskExternalLinkRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTaskExternalLinkRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{52}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *UpdateTaskExternalLinkRequest) GetTaskId() string {
@@ -3946,7 +4565,7 @@ type UpdateTaskExternalLinkResponse struct {
 
 func (x *UpdateTaskExternalLinkResponse) Reset() {
 	*x = UpdateTaskExternalLinkResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[53]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3958,7 +4577,7 @@ func (x *UpdateTaskExternalLinkResponse) String() string {
 func (*UpdateTaskExternalLinkResponse) ProtoMessage() {}
 
 func (x *UpdateTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[53]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3971,7 +4590,7 @@ func (x *UpdateTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskExternalLinkResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTaskExternalLinkResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{53}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *UpdateTaskExternalLinkResponse) GetLink() *TaskExternalLink {
@@ -3990,7 +4609,7 @@ type DeleteTaskExternalLinkRequest struct {
 
 func (x *DeleteTaskExternalLinkRequest) Reset() {
 	*x = DeleteTaskExternalLinkRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[54]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4002,7 +4621,7 @@ func (x *DeleteTaskExternalLinkRequest) String() string {
 func (*DeleteTaskExternalLinkRequest) ProtoMessage() {}
 
 func (x *DeleteTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[54]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4015,7 +4634,7 @@ func (x *DeleteTaskExternalLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskExternalLinkRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTaskExternalLinkRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{54}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DeleteTaskExternalLinkRequest) GetTaskId() string {
@@ -4034,7 +4653,7 @@ type DeleteTaskExternalLinkResponse struct {
 
 func (x *DeleteTaskExternalLinkResponse) Reset() {
 	*x = DeleteTaskExternalLinkResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[55]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4046,7 +4665,7 @@ func (x *DeleteTaskExternalLinkResponse) String() string {
 func (*DeleteTaskExternalLinkResponse) ProtoMessage() {}
 
 func (x *DeleteTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[55]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4059,7 +4678,7 @@ func (x *DeleteTaskExternalLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTaskExternalLinkResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTaskExternalLinkResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{55}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *DeleteTaskExternalLinkResponse) GetDeleted() bool {
@@ -4086,7 +4705,7 @@ type TaskDocument struct {
 
 func (x *TaskDocument) Reset() {
 	*x = TaskDocument{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[56]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4098,7 +4717,7 @@ func (x *TaskDocument) String() string {
 func (*TaskDocument) ProtoMessage() {}
 
 func (x *TaskDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[56]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4111,7 +4730,7 @@ func (x *TaskDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskDocument.ProtoReflect.Descriptor instead.
 func (*TaskDocument) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{56}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *TaskDocument) GetId() string {
@@ -4179,7 +4798,7 @@ type ListTaskDocumentsRequest struct {
 
 func (x *ListTaskDocumentsRequest) Reset() {
 	*x = ListTaskDocumentsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[57]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4191,7 +4810,7 @@ func (x *ListTaskDocumentsRequest) String() string {
 func (*ListTaskDocumentsRequest) ProtoMessage() {}
 
 func (x *ListTaskDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[57]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4204,7 +4823,7 @@ func (x *ListTaskDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{57}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ListTaskDocumentsRequest) GetTaskId() string {
@@ -4223,7 +4842,7 @@ type ListTaskDocumentsResponse struct {
 
 func (x *ListTaskDocumentsResponse) Reset() {
 	*x = ListTaskDocumentsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[58]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4235,7 +4854,7 @@ func (x *ListTaskDocumentsResponse) String() string {
 func (*ListTaskDocumentsResponse) ProtoMessage() {}
 
 func (x *ListTaskDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[58]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4248,7 +4867,7 @@ func (x *ListTaskDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{58}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListTaskDocumentsResponse) GetItems() []*TaskDocument {
@@ -4269,7 +4888,7 @@ type PinTaskDocumentRequest struct {
 
 func (x *PinTaskDocumentRequest) Reset() {
 	*x = PinTaskDocumentRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[59]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4281,7 +4900,7 @@ func (x *PinTaskDocumentRequest) String() string {
 func (*PinTaskDocumentRequest) ProtoMessage() {}
 
 func (x *PinTaskDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[59]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4294,7 +4913,7 @@ func (x *PinTaskDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinTaskDocumentRequest.ProtoReflect.Descriptor instead.
 func (*PinTaskDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{59}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *PinTaskDocumentRequest) GetTaskId() string {
@@ -4327,7 +4946,7 @@ type PinTaskDocumentResponse struct {
 
 func (x *PinTaskDocumentResponse) Reset() {
 	*x = PinTaskDocumentResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[60]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4339,7 +4958,7 @@ func (x *PinTaskDocumentResponse) String() string {
 func (*PinTaskDocumentResponse) ProtoMessage() {}
 
 func (x *PinTaskDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[60]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4352,7 +4971,7 @@ func (x *PinTaskDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinTaskDocumentResponse.ProtoReflect.Descriptor instead.
 func (*PinTaskDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{60}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *PinTaskDocumentResponse) GetDocument() *TaskDocument {
@@ -4372,7 +4991,7 @@ type UnpinTaskDocumentRequest struct {
 
 func (x *UnpinTaskDocumentRequest) Reset() {
 	*x = UnpinTaskDocumentRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[61]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4384,7 +5003,7 @@ func (x *UnpinTaskDocumentRequest) String() string {
 func (*UnpinTaskDocumentRequest) ProtoMessage() {}
 
 func (x *UnpinTaskDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[61]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4397,7 +5016,7 @@ func (x *UnpinTaskDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinTaskDocumentRequest.ProtoReflect.Descriptor instead.
 func (*UnpinTaskDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{61}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *UnpinTaskDocumentRequest) GetTaskId() string {
@@ -4423,7 +5042,7 @@ type UnpinTaskDocumentResponse struct {
 
 func (x *UnpinTaskDocumentResponse) Reset() {
 	*x = UnpinTaskDocumentResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[62]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4435,7 +5054,7 @@ func (x *UnpinTaskDocumentResponse) String() string {
 func (*UnpinTaskDocumentResponse) ProtoMessage() {}
 
 func (x *UnpinTaskDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[62]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4448,7 +5067,7 @@ func (x *UnpinTaskDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinTaskDocumentResponse.ProtoReflect.Descriptor instead.
 func (*UnpinTaskDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{62}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *UnpinTaskDocumentResponse) GetRemoved() bool {
@@ -4486,7 +5105,7 @@ type TaskTopic struct {
 
 func (x *TaskTopic) Reset() {
 	*x = TaskTopic{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[63]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4498,7 +5117,7 @@ func (x *TaskTopic) String() string {
 func (*TaskTopic) ProtoMessage() {}
 
 func (x *TaskTopic) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[63]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4511,7 +5130,7 @@ func (x *TaskTopic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskTopic.ProtoReflect.Descriptor instead.
 func (*TaskTopic) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{63}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *TaskTopic) GetId() string {
@@ -4656,7 +5275,7 @@ type ListTaskTopicsRequest struct {
 
 func (x *ListTaskTopicsRequest) Reset() {
 	*x = ListTaskTopicsRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[64]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4668,7 +5287,7 @@ func (x *ListTaskTopicsRequest) String() string {
 func (*ListTaskTopicsRequest) ProtoMessage() {}
 
 func (x *ListTaskTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[64]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4681,7 +5300,7 @@ func (x *ListTaskTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskTopicsRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{64}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ListTaskTopicsRequest) GetTaskId() string {
@@ -4700,7 +5319,7 @@ type ListTaskTopicsResponse struct {
 
 func (x *ListTaskTopicsResponse) Reset() {
 	*x = ListTaskTopicsResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[65]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4712,7 +5331,7 @@ func (x *ListTaskTopicsResponse) String() string {
 func (*ListTaskTopicsResponse) ProtoMessage() {}
 
 func (x *ListTaskTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[65]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4725,7 +5344,7 @@ func (x *ListTaskTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{65}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ListTaskTopicsResponse) GetItems() []*TaskTopic {
@@ -4750,7 +5369,7 @@ type AddTaskTopicRequest struct {
 
 func (x *AddTaskTopicRequest) Reset() {
 	*x = AddTaskTopicRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[66]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4762,7 +5381,7 @@ func (x *AddTaskTopicRequest) String() string {
 func (*AddTaskTopicRequest) ProtoMessage() {}
 
 func (x *AddTaskTopicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[66]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4775,7 +5394,7 @@ func (x *AddTaskTopicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTaskTopicRequest.ProtoReflect.Descriptor instead.
 func (*AddTaskTopicRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{66}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *AddTaskTopicRequest) GetTaskId() string {
@@ -4836,7 +5455,7 @@ type AddTaskTopicResponse struct {
 
 func (x *AddTaskTopicResponse) Reset() {
 	*x = AddTaskTopicResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[67]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4848,7 +5467,7 @@ func (x *AddTaskTopicResponse) String() string {
 func (*AddTaskTopicResponse) ProtoMessage() {}
 
 func (x *AddTaskTopicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[67]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4861,7 +5480,7 @@ func (x *AddTaskTopicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTaskTopicResponse.ProtoReflect.Descriptor instead.
 func (*AddTaskTopicResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{67}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AddTaskTopicResponse) GetTopic() *TaskTopic {
@@ -4881,7 +5500,7 @@ type RemoveTaskTopicRequest struct {
 
 func (x *RemoveTaskTopicRequest) Reset() {
 	*x = RemoveTaskTopicRequest{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[68]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4893,7 +5512,7 @@ func (x *RemoveTaskTopicRequest) String() string {
 func (*RemoveTaskTopicRequest) ProtoMessage() {}
 
 func (x *RemoveTaskTopicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[68]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4906,7 +5525,7 @@ func (x *RemoveTaskTopicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTaskTopicRequest.ProtoReflect.Descriptor instead.
 func (*RemoveTaskTopicRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{68}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RemoveTaskTopicRequest) GetTaskId() string {
@@ -4932,7 +5551,7 @@ type RemoveTaskTopicResponse struct {
 
 func (x *RemoveTaskTopicResponse) Reset() {
 	*x = RemoveTaskTopicResponse{}
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[69]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4944,7 +5563,7 @@ func (x *RemoveTaskTopicResponse) String() string {
 func (*RemoveTaskTopicResponse) ProtoMessage() {}
 
 func (x *RemoveTaskTopicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[69]
+	mi := &file_lobehub_v1_workspace_task_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4957,7 +5576,7 @@ func (x *RemoveTaskTopicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTaskTopicResponse.ProtoReflect.Descriptor instead.
 func (*RemoveTaskTopicResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{69}
+	return file_lobehub_v1_workspace_task_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *RemoveTaskTopicResponse) GetRemoved() bool {
@@ -5196,7 +5815,51 @@ const file_lobehub_v1_workspace_task_proto_rawDesc = "" +
 	"\a_statusB\r\n" +
 	"\v_visibility\"D\n" +
 	"\x12UpdateTaskResponse\x12.\n" +
-	"\x04task\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.TaskR\x04task\"#\n" +
+	"\x04task\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.TaskR\x04task\"M\n" +
+	"\x1cMoveTaskTreeToProjectRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\"p\n" +
+	"\x1dMoveTaskTreeToProjectResponse\x12.\n" +
+	"\x04task\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.TaskR\x04task\x12\x1f\n" +
+	"\vmoved_count\x18\x02 \x01(\x05R\n" +
+	"movedCount\"\xa1\x01\n" +
+	"\"UpdateTaskSubtreeVisibilityRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12D\n" +
+	"\n" +
+	"visibility\x18\x02 \x01(\x0e2$.lobehub.v1.workspace.TaskVisibilityR\n" +
+	"visibility\x12%\n" +
+	"\x0etake_ownership\x18\x03 \x01(\bR\rtakeOwnership\"z\n" +
+	"#UpdateTaskSubtreeVisibilityResponse\x12.\n" +
+	"\x04task\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.TaskR\x04task\x12#\n" +
+	"\rupdated_count\x18\x02 \x01(\x03R\fupdatedCount\"\xe4\x02\n" +
+	"\x17BatchUpdateTasksRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12=\n" +
+	"\x06status\x18\x02 \x01(\x0e2 .lobehub.v1.workspace.TaskStatusH\x00R\x06status\x88\x01\x01\x12C\n" +
+	"\bpriority\x18\x03 \x01(\v2'.lobehub.v1.workspace.TaskNullableInt32R\bpriority\x12R\n" +
+	"\x10assignee_user_id\x18\x04 \x01(\v2(.lobehub.v1.workspace.TaskNullableStringR\x0eassigneeUserId\x12T\n" +
+	"\x11assignee_agent_id\x18\x05 \x01(\v2(.lobehub.v1.workspace.TaskNullableStringR\x0fassigneeAgentIdB\t\n" +
+	"\a_status\"\x94\x01\n" +
+	"\x10BatchTaskOutcome\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12\x1b\n" +
+	"\x06reason\x18\x03 \x01(\tH\x00R\x06reason\x88\x01\x01\x12.\n" +
+	"\x04task\x18\x04 \x01(\v2\x1a.lobehub.v1.workspace.TaskR\x04taskB\t\n" +
+	"\a_reason\"}\n" +
+	"\x18BatchUpdateTasksResponse\x12<\n" +
+	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.workspace.BatchTaskOutcomeR\x05items\x12#\n" +
+	"\rupdated_count\x18\x02 \x01(\x03R\fupdatedCount\"H\n" +
+	"\x18BatchArchiveTasksRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x1a\n" +
+	"\barchived\x18\x02 \x01(\bR\barchived\"~\n" +
+	"\x19BatchArchiveTasksResponse\x12<\n" +
+	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.workspace.BatchTaskOutcomeR\x05items\x12#\n" +
+	"\rupdated_count\x18\x02 \x01(\x03R\fupdatedCount\"+\n" +
+	"\x17BatchDeleteTasksRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"}\n" +
+	"\x18BatchDeleteTasksResponse\x12<\n" +
+	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.workspace.BatchTaskOutcomeR\x05items\x12#\n" +
+	"\rdeleted_count\x18\x02 \x01(\x03R\fdeletedCount\"#\n" +
 	"\x11DeleteTaskRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\".\n" +
 	"\x12DeleteTaskResponse\x12\x18\n" +
@@ -5494,7 +6157,7 @@ const file_lobehub_v1_workspace_task_proto_rawDesc = "" +
 	"\x0fTaskListOrderBy\x12\"\n" +
 	"\x1eTASK_LIST_ORDER_BY_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dTASK_LIST_ORDER_BY_CREATED_AT\x10\x01\x12!\n" +
-	"\x1dTASK_LIST_ORDER_BY_UPDATED_AT\x10\x022\xa2\x19\n" +
+	"\x1dTASK_LIST_ORDER_BY_UPDATED_AT\x10\x022\x96\x1e\n" +
 	"\vTaskService\x12_\n" +
 	"\n" +
 	"CreateTask\x12'.lobehub.v1.workspace.CreateTaskRequest\x1a(.lobehub.v1.workspace.CreateTaskResponse\x12V\n" +
@@ -5502,7 +6165,12 @@ const file_lobehub_v1_workspace_task_proto_rawDesc = "" +
 	"\bFindTask\x12%.lobehub.v1.workspace.FindTaskRequest\x1a&.lobehub.v1.workspace.FindTaskResponse\x12\\\n" +
 	"\tListTasks\x12&.lobehub.v1.workspace.ListTasksRequest\x1a'.lobehub.v1.workspace.ListTasksResponse\x12_\n" +
 	"\n" +
-	"UpdateTask\x12'.lobehub.v1.workspace.UpdateTaskRequest\x1a(.lobehub.v1.workspace.UpdateTaskResponse\x12_\n" +
+	"UpdateTask\x12'.lobehub.v1.workspace.UpdateTaskRequest\x1a(.lobehub.v1.workspace.UpdateTaskResponse\x12\x80\x01\n" +
+	"\x15MoveTaskTreeToProject\x122.lobehub.v1.workspace.MoveTaskTreeToProjectRequest\x1a3.lobehub.v1.workspace.MoveTaskTreeToProjectResponse\x12\x92\x01\n" +
+	"\x1bUpdateTaskSubtreeVisibility\x128.lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest\x1a9.lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse\x12q\n" +
+	"\x10BatchUpdateTasks\x12-.lobehub.v1.workspace.BatchUpdateTasksRequest\x1a..lobehub.v1.workspace.BatchUpdateTasksResponse\x12t\n" +
+	"\x11BatchArchiveTasks\x12..lobehub.v1.workspace.BatchArchiveTasksRequest\x1a/.lobehub.v1.workspace.BatchArchiveTasksResponse\x12q\n" +
+	"\x10BatchDeleteTasks\x12-.lobehub.v1.workspace.BatchDeleteTasksRequest\x1a..lobehub.v1.workspace.BatchDeleteTasksResponse\x12_\n" +
 	"\n" +
 	"DeleteTask\x12'.lobehub.v1.workspace.DeleteTaskRequest\x1a(.lobehub.v1.workspace.DeleteTaskResponse\x12b\n" +
 	"\vArchiveTask\x12(.lobehub.v1.workspace.ArchiveTaskRequest\x1a).lobehub.v1.workspace.ArchiveTaskResponse\x12b\n" +
@@ -5542,122 +6210,133 @@ func file_lobehub_v1_workspace_task_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_workspace_task_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_lobehub_v1_workspace_task_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
+var file_lobehub_v1_workspace_task_proto_msgTypes = make([]protoimpl.MessageInfo, 81)
 var file_lobehub_v1_workspace_task_proto_goTypes = []any{
-	(TaskStatus)(0),                        // 0: lobehub.v1.workspace.TaskStatus
-	(TaskVisibility)(0),                    // 1: lobehub.v1.workspace.TaskVisibility
-	(TaskAutomationMode)(0),                // 2: lobehub.v1.workspace.TaskAutomationMode
-	(TaskDependencyType)(0),                // 3: lobehub.v1.workspace.TaskDependencyType
-	(TaskListOrderBy)(0),                   // 4: lobehub.v1.workspace.TaskListOrderBy
-	(*TaskNullableString)(nil),             // 5: lobehub.v1.workspace.TaskNullableString
-	(*TaskNullableInt32)(nil),              // 6: lobehub.v1.workspace.TaskNullableInt32
-	(*TaskNullableStruct)(nil),             // 7: lobehub.v1.workspace.TaskNullableStruct
-	(*TaskNullableValue)(nil),              // 8: lobehub.v1.workspace.TaskNullableValue
-	(*TaskNullableTimestamp)(nil),          // 9: lobehub.v1.workspace.TaskNullableTimestamp
-	(*TaskNullableAutomationMode)(nil),     // 10: lobehub.v1.workspace.TaskNullableAutomationMode
-	(*Task)(nil),                           // 11: lobehub.v1.workspace.Task
-	(*CreateTaskRequest)(nil),              // 12: lobehub.v1.workspace.CreateTaskRequest
-	(*CreateTaskResponse)(nil),             // 13: lobehub.v1.workspace.CreateTaskResponse
-	(*GetTaskRequest)(nil),                 // 14: lobehub.v1.workspace.GetTaskRequest
-	(*GetTaskResponse)(nil),                // 15: lobehub.v1.workspace.GetTaskResponse
-	(*FindTaskRequest)(nil),                // 16: lobehub.v1.workspace.FindTaskRequest
-	(*FindTaskResponse)(nil),               // 17: lobehub.v1.workspace.FindTaskResponse
-	(*ListTasksRequest)(nil),               // 18: lobehub.v1.workspace.ListTasksRequest
-	(*ListTasksResponse)(nil),              // 19: lobehub.v1.workspace.ListTasksResponse
-	(*UpdateTaskRequest)(nil),              // 20: lobehub.v1.workspace.UpdateTaskRequest
-	(*UpdateTaskResponse)(nil),             // 21: lobehub.v1.workspace.UpdateTaskResponse
-	(*DeleteTaskRequest)(nil),              // 22: lobehub.v1.workspace.DeleteTaskRequest
-	(*DeleteTaskResponse)(nil),             // 23: lobehub.v1.workspace.DeleteTaskResponse
-	(*ArchiveTaskRequest)(nil),             // 24: lobehub.v1.workspace.ArchiveTaskRequest
-	(*ArchiveTaskResponse)(nil),            // 25: lobehub.v1.workspace.ArchiveTaskResponse
-	(*RestoreTaskRequest)(nil),             // 26: lobehub.v1.workspace.RestoreTaskRequest
-	(*RestoreTaskResponse)(nil),            // 27: lobehub.v1.workspace.RestoreTaskResponse
-	(*TaskLabel)(nil),                      // 28: lobehub.v1.workspace.TaskLabel
-	(*ListTaskLabelsRequest)(nil),          // 29: lobehub.v1.workspace.ListTaskLabelsRequest
-	(*ListTaskLabelsResponse)(nil),         // 30: lobehub.v1.workspace.ListTaskLabelsResponse
-	(*CreateTaskLabelRequest)(nil),         // 31: lobehub.v1.workspace.CreateTaskLabelRequest
-	(*CreateTaskLabelResponse)(nil),        // 32: lobehub.v1.workspace.CreateTaskLabelResponse
-	(*UpdateTaskLabelRequest)(nil),         // 33: lobehub.v1.workspace.UpdateTaskLabelRequest
-	(*UpdateTaskLabelResponse)(nil),        // 34: lobehub.v1.workspace.UpdateTaskLabelResponse
-	(*DeleteTaskLabelRequest)(nil),         // 35: lobehub.v1.workspace.DeleteTaskLabelRequest
-	(*DeleteTaskLabelResponse)(nil),        // 36: lobehub.v1.workspace.DeleteTaskLabelResponse
-	(*AttachTaskLabelsRequest)(nil),        // 37: lobehub.v1.workspace.AttachTaskLabelsRequest
-	(*AttachTaskLabelsResponse)(nil),       // 38: lobehub.v1.workspace.AttachTaskLabelsResponse
-	(*DetachTaskLabelsRequest)(nil),        // 39: lobehub.v1.workspace.DetachTaskLabelsRequest
-	(*DetachTaskLabelsResponse)(nil),       // 40: lobehub.v1.workspace.DetachTaskLabelsResponse
-	(*SetTaskLabelsRequest)(nil),           // 41: lobehub.v1.workspace.SetTaskLabelsRequest
-	(*SetTaskLabelsResponse)(nil),          // 42: lobehub.v1.workspace.SetTaskLabelsResponse
-	(*GetTaskLabelsRequest)(nil),           // 43: lobehub.v1.workspace.GetTaskLabelsRequest
-	(*GetTaskLabelsResponse)(nil),          // 44: lobehub.v1.workspace.GetTaskLabelsResponse
-	(*TaskDependency)(nil),                 // 45: lobehub.v1.workspace.TaskDependency
-	(*ListTaskDependenciesRequest)(nil),    // 46: lobehub.v1.workspace.ListTaskDependenciesRequest
-	(*ListTaskDependenciesResponse)(nil),   // 47: lobehub.v1.workspace.ListTaskDependenciesResponse
-	(*AddTaskDependencyRequest)(nil),       // 48: lobehub.v1.workspace.AddTaskDependencyRequest
-	(*AddTaskDependencyResponse)(nil),      // 49: lobehub.v1.workspace.AddTaskDependencyResponse
-	(*RemoveTaskDependencyRequest)(nil),    // 50: lobehub.v1.workspace.RemoveTaskDependencyRequest
-	(*RemoveTaskDependencyResponse)(nil),   // 51: lobehub.v1.workspace.RemoveTaskDependencyResponse
-	(*TaskExternalLink)(nil),               // 52: lobehub.v1.workspace.TaskExternalLink
-	(*GetTaskExternalLinkRequest)(nil),     // 53: lobehub.v1.workspace.GetTaskExternalLinkRequest
-	(*GetTaskExternalLinkResponse)(nil),    // 54: lobehub.v1.workspace.GetTaskExternalLinkResponse
-	(*CreateTaskExternalLinkRequest)(nil),  // 55: lobehub.v1.workspace.CreateTaskExternalLinkRequest
-	(*CreateTaskExternalLinkResponse)(nil), // 56: lobehub.v1.workspace.CreateTaskExternalLinkResponse
-	(*UpdateTaskExternalLinkRequest)(nil),  // 57: lobehub.v1.workspace.UpdateTaskExternalLinkRequest
-	(*UpdateTaskExternalLinkResponse)(nil), // 58: lobehub.v1.workspace.UpdateTaskExternalLinkResponse
-	(*DeleteTaskExternalLinkRequest)(nil),  // 59: lobehub.v1.workspace.DeleteTaskExternalLinkRequest
-	(*DeleteTaskExternalLinkResponse)(nil), // 60: lobehub.v1.workspace.DeleteTaskExternalLinkResponse
-	(*TaskDocument)(nil),                   // 61: lobehub.v1.workspace.TaskDocument
-	(*ListTaskDocumentsRequest)(nil),       // 62: lobehub.v1.workspace.ListTaskDocumentsRequest
-	(*ListTaskDocumentsResponse)(nil),      // 63: lobehub.v1.workspace.ListTaskDocumentsResponse
-	(*PinTaskDocumentRequest)(nil),         // 64: lobehub.v1.workspace.PinTaskDocumentRequest
-	(*PinTaskDocumentResponse)(nil),        // 65: lobehub.v1.workspace.PinTaskDocumentResponse
-	(*UnpinTaskDocumentRequest)(nil),       // 66: lobehub.v1.workspace.UnpinTaskDocumentRequest
-	(*UnpinTaskDocumentResponse)(nil),      // 67: lobehub.v1.workspace.UnpinTaskDocumentResponse
-	(*TaskTopic)(nil),                      // 68: lobehub.v1.workspace.TaskTopic
-	(*ListTaskTopicsRequest)(nil),          // 69: lobehub.v1.workspace.ListTaskTopicsRequest
-	(*ListTaskTopicsResponse)(nil),         // 70: lobehub.v1.workspace.ListTaskTopicsResponse
-	(*AddTaskTopicRequest)(nil),            // 71: lobehub.v1.workspace.AddTaskTopicRequest
-	(*AddTaskTopicResponse)(nil),           // 72: lobehub.v1.workspace.AddTaskTopicResponse
-	(*RemoveTaskTopicRequest)(nil),         // 73: lobehub.v1.workspace.RemoveTaskTopicRequest
-	(*RemoveTaskTopicResponse)(nil),        // 74: lobehub.v1.workspace.RemoveTaskTopicResponse
-	(*structpb.Struct)(nil),                // 75: google.protobuf.Struct
-	(*structpb.Value)(nil),                 // 76: google.protobuf.Value
-	(*timestamppb.Timestamp)(nil),          // 77: google.protobuf.Timestamp
+	(TaskStatus)(0),                             // 0: lobehub.v1.workspace.TaskStatus
+	(TaskVisibility)(0),                         // 1: lobehub.v1.workspace.TaskVisibility
+	(TaskAutomationMode)(0),                     // 2: lobehub.v1.workspace.TaskAutomationMode
+	(TaskDependencyType)(0),                     // 3: lobehub.v1.workspace.TaskDependencyType
+	(TaskListOrderBy)(0),                        // 4: lobehub.v1.workspace.TaskListOrderBy
+	(*TaskNullableString)(nil),                  // 5: lobehub.v1.workspace.TaskNullableString
+	(*TaskNullableInt32)(nil),                   // 6: lobehub.v1.workspace.TaskNullableInt32
+	(*TaskNullableStruct)(nil),                  // 7: lobehub.v1.workspace.TaskNullableStruct
+	(*TaskNullableValue)(nil),                   // 8: lobehub.v1.workspace.TaskNullableValue
+	(*TaskNullableTimestamp)(nil),               // 9: lobehub.v1.workspace.TaskNullableTimestamp
+	(*TaskNullableAutomationMode)(nil),          // 10: lobehub.v1.workspace.TaskNullableAutomationMode
+	(*Task)(nil),                                // 11: lobehub.v1.workspace.Task
+	(*CreateTaskRequest)(nil),                   // 12: lobehub.v1.workspace.CreateTaskRequest
+	(*CreateTaskResponse)(nil),                  // 13: lobehub.v1.workspace.CreateTaskResponse
+	(*GetTaskRequest)(nil),                      // 14: lobehub.v1.workspace.GetTaskRequest
+	(*GetTaskResponse)(nil),                     // 15: lobehub.v1.workspace.GetTaskResponse
+	(*FindTaskRequest)(nil),                     // 16: lobehub.v1.workspace.FindTaskRequest
+	(*FindTaskResponse)(nil),                    // 17: lobehub.v1.workspace.FindTaskResponse
+	(*ListTasksRequest)(nil),                    // 18: lobehub.v1.workspace.ListTasksRequest
+	(*ListTasksResponse)(nil),                   // 19: lobehub.v1.workspace.ListTasksResponse
+	(*UpdateTaskRequest)(nil),                   // 20: lobehub.v1.workspace.UpdateTaskRequest
+	(*UpdateTaskResponse)(nil),                  // 21: lobehub.v1.workspace.UpdateTaskResponse
+	(*MoveTaskTreeToProjectRequest)(nil),        // 22: lobehub.v1.workspace.MoveTaskTreeToProjectRequest
+	(*MoveTaskTreeToProjectResponse)(nil),       // 23: lobehub.v1.workspace.MoveTaskTreeToProjectResponse
+	(*UpdateTaskSubtreeVisibilityRequest)(nil),  // 24: lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest
+	(*UpdateTaskSubtreeVisibilityResponse)(nil), // 25: lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse
+	(*BatchUpdateTasksRequest)(nil),             // 26: lobehub.v1.workspace.BatchUpdateTasksRequest
+	(*BatchTaskOutcome)(nil),                    // 27: lobehub.v1.workspace.BatchTaskOutcome
+	(*BatchUpdateTasksResponse)(nil),            // 28: lobehub.v1.workspace.BatchUpdateTasksResponse
+	(*BatchArchiveTasksRequest)(nil),            // 29: lobehub.v1.workspace.BatchArchiveTasksRequest
+	(*BatchArchiveTasksResponse)(nil),           // 30: lobehub.v1.workspace.BatchArchiveTasksResponse
+	(*BatchDeleteTasksRequest)(nil),             // 31: lobehub.v1.workspace.BatchDeleteTasksRequest
+	(*BatchDeleteTasksResponse)(nil),            // 32: lobehub.v1.workspace.BatchDeleteTasksResponse
+	(*DeleteTaskRequest)(nil),                   // 33: lobehub.v1.workspace.DeleteTaskRequest
+	(*DeleteTaskResponse)(nil),                  // 34: lobehub.v1.workspace.DeleteTaskResponse
+	(*ArchiveTaskRequest)(nil),                  // 35: lobehub.v1.workspace.ArchiveTaskRequest
+	(*ArchiveTaskResponse)(nil),                 // 36: lobehub.v1.workspace.ArchiveTaskResponse
+	(*RestoreTaskRequest)(nil),                  // 37: lobehub.v1.workspace.RestoreTaskRequest
+	(*RestoreTaskResponse)(nil),                 // 38: lobehub.v1.workspace.RestoreTaskResponse
+	(*TaskLabel)(nil),                           // 39: lobehub.v1.workspace.TaskLabel
+	(*ListTaskLabelsRequest)(nil),               // 40: lobehub.v1.workspace.ListTaskLabelsRequest
+	(*ListTaskLabelsResponse)(nil),              // 41: lobehub.v1.workspace.ListTaskLabelsResponse
+	(*CreateTaskLabelRequest)(nil),              // 42: lobehub.v1.workspace.CreateTaskLabelRequest
+	(*CreateTaskLabelResponse)(nil),             // 43: lobehub.v1.workspace.CreateTaskLabelResponse
+	(*UpdateTaskLabelRequest)(nil),              // 44: lobehub.v1.workspace.UpdateTaskLabelRequest
+	(*UpdateTaskLabelResponse)(nil),             // 45: lobehub.v1.workspace.UpdateTaskLabelResponse
+	(*DeleteTaskLabelRequest)(nil),              // 46: lobehub.v1.workspace.DeleteTaskLabelRequest
+	(*DeleteTaskLabelResponse)(nil),             // 47: lobehub.v1.workspace.DeleteTaskLabelResponse
+	(*AttachTaskLabelsRequest)(nil),             // 48: lobehub.v1.workspace.AttachTaskLabelsRequest
+	(*AttachTaskLabelsResponse)(nil),            // 49: lobehub.v1.workspace.AttachTaskLabelsResponse
+	(*DetachTaskLabelsRequest)(nil),             // 50: lobehub.v1.workspace.DetachTaskLabelsRequest
+	(*DetachTaskLabelsResponse)(nil),            // 51: lobehub.v1.workspace.DetachTaskLabelsResponse
+	(*SetTaskLabelsRequest)(nil),                // 52: lobehub.v1.workspace.SetTaskLabelsRequest
+	(*SetTaskLabelsResponse)(nil),               // 53: lobehub.v1.workspace.SetTaskLabelsResponse
+	(*GetTaskLabelsRequest)(nil),                // 54: lobehub.v1.workspace.GetTaskLabelsRequest
+	(*GetTaskLabelsResponse)(nil),               // 55: lobehub.v1.workspace.GetTaskLabelsResponse
+	(*TaskDependency)(nil),                      // 56: lobehub.v1.workspace.TaskDependency
+	(*ListTaskDependenciesRequest)(nil),         // 57: lobehub.v1.workspace.ListTaskDependenciesRequest
+	(*ListTaskDependenciesResponse)(nil),        // 58: lobehub.v1.workspace.ListTaskDependenciesResponse
+	(*AddTaskDependencyRequest)(nil),            // 59: lobehub.v1.workspace.AddTaskDependencyRequest
+	(*AddTaskDependencyResponse)(nil),           // 60: lobehub.v1.workspace.AddTaskDependencyResponse
+	(*RemoveTaskDependencyRequest)(nil),         // 61: lobehub.v1.workspace.RemoveTaskDependencyRequest
+	(*RemoveTaskDependencyResponse)(nil),        // 62: lobehub.v1.workspace.RemoveTaskDependencyResponse
+	(*TaskExternalLink)(nil),                    // 63: lobehub.v1.workspace.TaskExternalLink
+	(*GetTaskExternalLinkRequest)(nil),          // 64: lobehub.v1.workspace.GetTaskExternalLinkRequest
+	(*GetTaskExternalLinkResponse)(nil),         // 65: lobehub.v1.workspace.GetTaskExternalLinkResponse
+	(*CreateTaskExternalLinkRequest)(nil),       // 66: lobehub.v1.workspace.CreateTaskExternalLinkRequest
+	(*CreateTaskExternalLinkResponse)(nil),      // 67: lobehub.v1.workspace.CreateTaskExternalLinkResponse
+	(*UpdateTaskExternalLinkRequest)(nil),       // 68: lobehub.v1.workspace.UpdateTaskExternalLinkRequest
+	(*UpdateTaskExternalLinkResponse)(nil),      // 69: lobehub.v1.workspace.UpdateTaskExternalLinkResponse
+	(*DeleteTaskExternalLinkRequest)(nil),       // 70: lobehub.v1.workspace.DeleteTaskExternalLinkRequest
+	(*DeleteTaskExternalLinkResponse)(nil),      // 71: lobehub.v1.workspace.DeleteTaskExternalLinkResponse
+	(*TaskDocument)(nil),                        // 72: lobehub.v1.workspace.TaskDocument
+	(*ListTaskDocumentsRequest)(nil),            // 73: lobehub.v1.workspace.ListTaskDocumentsRequest
+	(*ListTaskDocumentsResponse)(nil),           // 74: lobehub.v1.workspace.ListTaskDocumentsResponse
+	(*PinTaskDocumentRequest)(nil),              // 75: lobehub.v1.workspace.PinTaskDocumentRequest
+	(*PinTaskDocumentResponse)(nil),             // 76: lobehub.v1.workspace.PinTaskDocumentResponse
+	(*UnpinTaskDocumentRequest)(nil),            // 77: lobehub.v1.workspace.UnpinTaskDocumentRequest
+	(*UnpinTaskDocumentResponse)(nil),           // 78: lobehub.v1.workspace.UnpinTaskDocumentResponse
+	(*TaskTopic)(nil),                           // 79: lobehub.v1.workspace.TaskTopic
+	(*ListTaskTopicsRequest)(nil),               // 80: lobehub.v1.workspace.ListTaskTopicsRequest
+	(*ListTaskTopicsResponse)(nil),              // 81: lobehub.v1.workspace.ListTaskTopicsResponse
+	(*AddTaskTopicRequest)(nil),                 // 82: lobehub.v1.workspace.AddTaskTopicRequest
+	(*AddTaskTopicResponse)(nil),                // 83: lobehub.v1.workspace.AddTaskTopicResponse
+	(*RemoveTaskTopicRequest)(nil),              // 84: lobehub.v1.workspace.RemoveTaskTopicRequest
+	(*RemoveTaskTopicResponse)(nil),             // 85: lobehub.v1.workspace.RemoveTaskTopicResponse
+	(*structpb.Struct)(nil),                     // 86: google.protobuf.Struct
+	(*structpb.Value)(nil),                      // 87: google.protobuf.Value
+	(*timestamppb.Timestamp)(nil),               // 88: google.protobuf.Timestamp
 }
 var file_lobehub_v1_workspace_task_proto_depIdxs = []int32{
-	75,  // 0: lobehub.v1.workspace.TaskNullableStruct.value:type_name -> google.protobuf.Struct
-	76,  // 1: lobehub.v1.workspace.TaskNullableValue.value:type_name -> google.protobuf.Value
-	77,  // 2: lobehub.v1.workspace.TaskNullableTimestamp.value:type_name -> google.protobuf.Timestamp
+	86,  // 0: lobehub.v1.workspace.TaskNullableStruct.value:type_name -> google.protobuf.Struct
+	87,  // 1: lobehub.v1.workspace.TaskNullableValue.value:type_name -> google.protobuf.Value
+	88,  // 2: lobehub.v1.workspace.TaskNullableTimestamp.value:type_name -> google.protobuf.Timestamp
 	2,   // 3: lobehub.v1.workspace.TaskNullableAutomationMode.value:type_name -> lobehub.v1.workspace.TaskAutomationMode
 	0,   // 4: lobehub.v1.workspace.Task.status:type_name -> lobehub.v1.workspace.TaskStatus
-	77,  // 5: lobehub.v1.workspace.Task.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	75,  // 6: lobehub.v1.workspace.Task.context:type_name -> google.protobuf.Struct
-	75,  // 7: lobehub.v1.workspace.Task.config:type_name -> google.protobuf.Struct
-	77,  // 8: lobehub.v1.workspace.Task.started_at:type_name -> google.protobuf.Timestamp
-	77,  // 9: lobehub.v1.workspace.Task.completed_at:type_name -> google.protobuf.Timestamp
-	77,  // 10: lobehub.v1.workspace.Task.accessed_at:type_name -> google.protobuf.Timestamp
-	77,  // 11: lobehub.v1.workspace.Task.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 12: lobehub.v1.workspace.Task.updated_at:type_name -> google.protobuf.Timestamp
+	88,  // 5: lobehub.v1.workspace.Task.last_heartbeat_at:type_name -> google.protobuf.Timestamp
+	86,  // 6: lobehub.v1.workspace.Task.context:type_name -> google.protobuf.Struct
+	86,  // 7: lobehub.v1.workspace.Task.config:type_name -> google.protobuf.Struct
+	88,  // 8: lobehub.v1.workspace.Task.started_at:type_name -> google.protobuf.Timestamp
+	88,  // 9: lobehub.v1.workspace.Task.completed_at:type_name -> google.protobuf.Timestamp
+	88,  // 10: lobehub.v1.workspace.Task.accessed_at:type_name -> google.protobuf.Timestamp
+	88,  // 11: lobehub.v1.workspace.Task.created_at:type_name -> google.protobuf.Timestamp
+	88,  // 12: lobehub.v1.workspace.Task.updated_at:type_name -> google.protobuf.Timestamp
 	2,   // 13: lobehub.v1.workspace.Task.automation_mode:type_name -> lobehub.v1.workspace.TaskAutomationMode
-	76,  // 14: lobehub.v1.workspace.Task.editor_data:type_name -> google.protobuf.Value
+	87,  // 14: lobehub.v1.workspace.Task.editor_data:type_name -> google.protobuf.Value
 	1,   // 15: lobehub.v1.workspace.Task.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
-	77,  // 16: lobehub.v1.workspace.Task.deleted_at:type_name -> google.protobuf.Timestamp
-	77,  // 17: lobehub.v1.workspace.Task.archived_at:type_name -> google.protobuf.Timestamp
+	88,  // 16: lobehub.v1.workspace.Task.deleted_at:type_name -> google.protobuf.Timestamp
+	88,  // 17: lobehub.v1.workspace.Task.archived_at:type_name -> google.protobuf.Timestamp
 	0,   // 18: lobehub.v1.workspace.CreateTaskRequest.status:type_name -> lobehub.v1.workspace.TaskStatus
 	1,   // 19: lobehub.v1.workspace.CreateTaskRequest.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
 	2,   // 20: lobehub.v1.workspace.CreateTaskRequest.automation_mode:type_name -> lobehub.v1.workspace.TaskAutomationMode
-	75,  // 21: lobehub.v1.workspace.CreateTaskRequest.context:type_name -> google.protobuf.Struct
-	75,  // 22: lobehub.v1.workspace.CreateTaskRequest.config:type_name -> google.protobuf.Struct
-	76,  // 23: lobehub.v1.workspace.CreateTaskRequest.editor_data:type_name -> google.protobuf.Value
+	86,  // 21: lobehub.v1.workspace.CreateTaskRequest.context:type_name -> google.protobuf.Struct
+	86,  // 22: lobehub.v1.workspace.CreateTaskRequest.config:type_name -> google.protobuf.Struct
+	87,  // 23: lobehub.v1.workspace.CreateTaskRequest.editor_data:type_name -> google.protobuf.Value
 	11,  // 24: lobehub.v1.workspace.CreateTaskResponse.task:type_name -> lobehub.v1.workspace.Task
 	11,  // 25: lobehub.v1.workspace.GetTaskResponse.task:type_name -> lobehub.v1.workspace.Task
 	11,  // 26: lobehub.v1.workspace.FindTaskResponse.task:type_name -> lobehub.v1.workspace.Task
 	0,   // 27: lobehub.v1.workspace.ListTasksRequest.statuses:type_name -> lobehub.v1.workspace.TaskStatus
 	5,   // 28: lobehub.v1.workspace.ListTasksRequest.parent_task_id:type_name -> lobehub.v1.workspace.TaskNullableString
 	1,   // 29: lobehub.v1.workspace.ListTasksRequest.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
-	77,  // 30: lobehub.v1.workspace.ListTasksRequest.created_after:type_name -> google.protobuf.Timestamp
-	77,  // 31: lobehub.v1.workspace.ListTasksRequest.created_before:type_name -> google.protobuf.Timestamp
-	77,  // 32: lobehub.v1.workspace.ListTasksRequest.updated_after:type_name -> google.protobuf.Timestamp
-	77,  // 33: lobehub.v1.workspace.ListTasksRequest.updated_before:type_name -> google.protobuf.Timestamp
+	88,  // 30: lobehub.v1.workspace.ListTasksRequest.created_after:type_name -> google.protobuf.Timestamp
+	88,  // 31: lobehub.v1.workspace.ListTasksRequest.created_before:type_name -> google.protobuf.Timestamp
+	88,  // 32: lobehub.v1.workspace.ListTasksRequest.updated_after:type_name -> google.protobuf.Timestamp
+	88,  // 33: lobehub.v1.workspace.ListTasksRequest.updated_before:type_name -> google.protobuf.Timestamp
 	4,   // 34: lobehub.v1.workspace.ListTasksRequest.order_by:type_name -> lobehub.v1.workspace.TaskListOrderBy
 	11,  // 35: lobehub.v1.workspace.ListTasksResponse.items:type_name -> lobehub.v1.workspace.Task
 	5,   // 36: lobehub.v1.workspace.UpdateTaskRequest.name:type_name -> lobehub.v1.workspace.TaskNullableString
@@ -5684,125 +6363,146 @@ var file_lobehub_v1_workspace_task_proto_depIdxs = []int32{
 	8,   // 57: lobehub.v1.workspace.UpdateTaskRequest.editor_data:type_name -> lobehub.v1.workspace.TaskNullableValue
 	5,   // 58: lobehub.v1.workspace.UpdateTaskRequest.current_topic_id:type_name -> lobehub.v1.workspace.TaskNullableString
 	11,  // 59: lobehub.v1.workspace.UpdateTaskResponse.task:type_name -> lobehub.v1.workspace.Task
-	11,  // 60: lobehub.v1.workspace.ArchiveTaskResponse.task:type_name -> lobehub.v1.workspace.Task
-	11,  // 61: lobehub.v1.workspace.RestoreTaskResponse.task:type_name -> lobehub.v1.workspace.Task
-	77,  // 62: lobehub.v1.workspace.TaskLabel.accessed_at:type_name -> google.protobuf.Timestamp
-	77,  // 63: lobehub.v1.workspace.TaskLabel.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 64: lobehub.v1.workspace.TaskLabel.updated_at:type_name -> google.protobuf.Timestamp
-	28,  // 65: lobehub.v1.workspace.ListTaskLabelsResponse.items:type_name -> lobehub.v1.workspace.TaskLabel
-	28,  // 66: lobehub.v1.workspace.CreateTaskLabelResponse.label:type_name -> lobehub.v1.workspace.TaskLabel
-	5,   // 67: lobehub.v1.workspace.UpdateTaskLabelRequest.name:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 68: lobehub.v1.workspace.UpdateTaskLabelRequest.description:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 69: lobehub.v1.workspace.UpdateTaskLabelRequest.color:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 70: lobehub.v1.workspace.UpdateTaskLabelRequest.parent_id:type_name -> lobehub.v1.workspace.TaskNullableString
-	6,   // 71: lobehub.v1.workspace.UpdateTaskLabelRequest.sort_order:type_name -> lobehub.v1.workspace.TaskNullableInt32
-	28,  // 72: lobehub.v1.workspace.UpdateTaskLabelResponse.label:type_name -> lobehub.v1.workspace.TaskLabel
-	28,  // 73: lobehub.v1.workspace.AttachTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
-	28,  // 74: lobehub.v1.workspace.DetachTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
-	28,  // 75: lobehub.v1.workspace.SetTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
-	28,  // 76: lobehub.v1.workspace.GetTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
-	3,   // 77: lobehub.v1.workspace.TaskDependency.type:type_name -> lobehub.v1.workspace.TaskDependencyType
-	76,  // 78: lobehub.v1.workspace.TaskDependency.condition:type_name -> google.protobuf.Value
-	1,   // 79: lobehub.v1.workspace.TaskDependency.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
-	77,  // 80: lobehub.v1.workspace.TaskDependency.created_at:type_name -> google.protobuf.Timestamp
-	45,  // 81: lobehub.v1.workspace.ListTaskDependenciesResponse.items:type_name -> lobehub.v1.workspace.TaskDependency
-	3,   // 82: lobehub.v1.workspace.AddTaskDependencyRequest.type:type_name -> lobehub.v1.workspace.TaskDependencyType
-	76,  // 83: lobehub.v1.workspace.AddTaskDependencyRequest.condition:type_name -> google.protobuf.Value
-	45,  // 84: lobehub.v1.workspace.AddTaskDependencyResponse.dependency:type_name -> lobehub.v1.workspace.TaskDependency
-	77,  // 85: lobehub.v1.workspace.TaskExternalLink.external_updated_at:type_name -> google.protobuf.Timestamp
-	77,  // 86: lobehub.v1.workspace.TaskExternalLink.last_synced_at:type_name -> google.protobuf.Timestamp
-	75,  // 87: lobehub.v1.workspace.TaskExternalLink.metadata:type_name -> google.protobuf.Struct
-	77,  // 88: lobehub.v1.workspace.TaskExternalLink.accessed_at:type_name -> google.protobuf.Timestamp
-	77,  // 89: lobehub.v1.workspace.TaskExternalLink.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 90: lobehub.v1.workspace.TaskExternalLink.updated_at:type_name -> google.protobuf.Timestamp
-	52,  // 91: lobehub.v1.workspace.GetTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
-	77,  // 92: lobehub.v1.workspace.CreateTaskExternalLinkRequest.external_updated_at:type_name -> google.protobuf.Timestamp
-	75,  // 93: lobehub.v1.workspace.CreateTaskExternalLinkRequest.metadata:type_name -> google.protobuf.Struct
-	52,  // 94: lobehub.v1.workspace.CreateTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
-	5,   // 95: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_identifier:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 96: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_url:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 97: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_container_id:type_name -> lobehub.v1.workspace.TaskNullableString
-	5,   // 98: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.synced_hash:type_name -> lobehub.v1.workspace.TaskNullableString
-	9,   // 99: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_updated_at:type_name -> lobehub.v1.workspace.TaskNullableTimestamp
-	75,  // 100: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.metadata:type_name -> google.protobuf.Struct
-	52,  // 101: lobehub.v1.workspace.UpdateTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
-	1,   // 102: lobehub.v1.workspace.TaskDocument.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
-	77,  // 103: lobehub.v1.workspace.TaskDocument.created_at:type_name -> google.protobuf.Timestamp
-	61,  // 104: lobehub.v1.workspace.ListTaskDocumentsResponse.items:type_name -> lobehub.v1.workspace.TaskDocument
-	61,  // 105: lobehub.v1.workspace.PinTaskDocumentResponse.document:type_name -> lobehub.v1.workspace.TaskDocument
-	76,  // 106: lobehub.v1.workspace.TaskTopic.handoff:type_name -> google.protobuf.Value
-	76,  // 107: lobehub.v1.workspace.TaskTopic.review_scores:type_name -> google.protobuf.Value
-	77,  // 108: lobehub.v1.workspace.TaskTopic.reviewed_at:type_name -> google.protobuf.Timestamp
-	1,   // 109: lobehub.v1.workspace.TaskTopic.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
-	77,  // 110: lobehub.v1.workspace.TaskTopic.accessed_at:type_name -> google.protobuf.Timestamp
-	77,  // 111: lobehub.v1.workspace.TaskTopic.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 112: lobehub.v1.workspace.TaskTopic.updated_at:type_name -> google.protobuf.Timestamp
-	68,  // 113: lobehub.v1.workspace.ListTaskTopicsResponse.items:type_name -> lobehub.v1.workspace.TaskTopic
-	76,  // 114: lobehub.v1.workspace.AddTaskTopicRequest.handoff:type_name -> google.protobuf.Value
-	68,  // 115: lobehub.v1.workspace.AddTaskTopicResponse.topic:type_name -> lobehub.v1.workspace.TaskTopic
-	12,  // 116: lobehub.v1.workspace.TaskService.CreateTask:input_type -> lobehub.v1.workspace.CreateTaskRequest
-	14,  // 117: lobehub.v1.workspace.TaskService.GetTask:input_type -> lobehub.v1.workspace.GetTaskRequest
-	16,  // 118: lobehub.v1.workspace.TaskService.FindTask:input_type -> lobehub.v1.workspace.FindTaskRequest
-	18,  // 119: lobehub.v1.workspace.TaskService.ListTasks:input_type -> lobehub.v1.workspace.ListTasksRequest
-	20,  // 120: lobehub.v1.workspace.TaskService.UpdateTask:input_type -> lobehub.v1.workspace.UpdateTaskRequest
-	22,  // 121: lobehub.v1.workspace.TaskService.DeleteTask:input_type -> lobehub.v1.workspace.DeleteTaskRequest
-	24,  // 122: lobehub.v1.workspace.TaskService.ArchiveTask:input_type -> lobehub.v1.workspace.ArchiveTaskRequest
-	26,  // 123: lobehub.v1.workspace.TaskService.RestoreTask:input_type -> lobehub.v1.workspace.RestoreTaskRequest
-	29,  // 124: lobehub.v1.workspace.TaskService.ListTaskLabels:input_type -> lobehub.v1.workspace.ListTaskLabelsRequest
-	31,  // 125: lobehub.v1.workspace.TaskService.CreateTaskLabel:input_type -> lobehub.v1.workspace.CreateTaskLabelRequest
-	33,  // 126: lobehub.v1.workspace.TaskService.UpdateTaskLabel:input_type -> lobehub.v1.workspace.UpdateTaskLabelRequest
-	35,  // 127: lobehub.v1.workspace.TaskService.DeleteTaskLabel:input_type -> lobehub.v1.workspace.DeleteTaskLabelRequest
-	37,  // 128: lobehub.v1.workspace.TaskService.AttachTaskLabels:input_type -> lobehub.v1.workspace.AttachTaskLabelsRequest
-	39,  // 129: lobehub.v1.workspace.TaskService.DetachTaskLabels:input_type -> lobehub.v1.workspace.DetachTaskLabelsRequest
-	41,  // 130: lobehub.v1.workspace.TaskService.SetTaskLabels:input_type -> lobehub.v1.workspace.SetTaskLabelsRequest
-	43,  // 131: lobehub.v1.workspace.TaskService.GetTaskLabels:input_type -> lobehub.v1.workspace.GetTaskLabelsRequest
-	46,  // 132: lobehub.v1.workspace.TaskService.ListTaskDependencies:input_type -> lobehub.v1.workspace.ListTaskDependenciesRequest
-	48,  // 133: lobehub.v1.workspace.TaskService.AddTaskDependency:input_type -> lobehub.v1.workspace.AddTaskDependencyRequest
-	50,  // 134: lobehub.v1.workspace.TaskService.RemoveTaskDependency:input_type -> lobehub.v1.workspace.RemoveTaskDependencyRequest
-	53,  // 135: lobehub.v1.workspace.TaskService.GetTaskExternalLink:input_type -> lobehub.v1.workspace.GetTaskExternalLinkRequest
-	55,  // 136: lobehub.v1.workspace.TaskService.CreateTaskExternalLink:input_type -> lobehub.v1.workspace.CreateTaskExternalLinkRequest
-	57,  // 137: lobehub.v1.workspace.TaskService.UpdateTaskExternalLink:input_type -> lobehub.v1.workspace.UpdateTaskExternalLinkRequest
-	59,  // 138: lobehub.v1.workspace.TaskService.DeleteTaskExternalLink:input_type -> lobehub.v1.workspace.DeleteTaskExternalLinkRequest
-	62,  // 139: lobehub.v1.workspace.TaskService.ListTaskDocuments:input_type -> lobehub.v1.workspace.ListTaskDocumentsRequest
-	64,  // 140: lobehub.v1.workspace.TaskService.PinTaskDocument:input_type -> lobehub.v1.workspace.PinTaskDocumentRequest
-	66,  // 141: lobehub.v1.workspace.TaskService.UnpinTaskDocument:input_type -> lobehub.v1.workspace.UnpinTaskDocumentRequest
-	69,  // 142: lobehub.v1.workspace.TaskService.ListTaskTopics:input_type -> lobehub.v1.workspace.ListTaskTopicsRequest
-	71,  // 143: lobehub.v1.workspace.TaskService.AddTaskTopic:input_type -> lobehub.v1.workspace.AddTaskTopicRequest
-	73,  // 144: lobehub.v1.workspace.TaskService.RemoveTaskTopic:input_type -> lobehub.v1.workspace.RemoveTaskTopicRequest
-	13,  // 145: lobehub.v1.workspace.TaskService.CreateTask:output_type -> lobehub.v1.workspace.CreateTaskResponse
-	15,  // 146: lobehub.v1.workspace.TaskService.GetTask:output_type -> lobehub.v1.workspace.GetTaskResponse
-	17,  // 147: lobehub.v1.workspace.TaskService.FindTask:output_type -> lobehub.v1.workspace.FindTaskResponse
-	19,  // 148: lobehub.v1.workspace.TaskService.ListTasks:output_type -> lobehub.v1.workspace.ListTasksResponse
-	21,  // 149: lobehub.v1.workspace.TaskService.UpdateTask:output_type -> lobehub.v1.workspace.UpdateTaskResponse
-	23,  // 150: lobehub.v1.workspace.TaskService.DeleteTask:output_type -> lobehub.v1.workspace.DeleteTaskResponse
-	25,  // 151: lobehub.v1.workspace.TaskService.ArchiveTask:output_type -> lobehub.v1.workspace.ArchiveTaskResponse
-	27,  // 152: lobehub.v1.workspace.TaskService.RestoreTask:output_type -> lobehub.v1.workspace.RestoreTaskResponse
-	30,  // 153: lobehub.v1.workspace.TaskService.ListTaskLabels:output_type -> lobehub.v1.workspace.ListTaskLabelsResponse
-	32,  // 154: lobehub.v1.workspace.TaskService.CreateTaskLabel:output_type -> lobehub.v1.workspace.CreateTaskLabelResponse
-	34,  // 155: lobehub.v1.workspace.TaskService.UpdateTaskLabel:output_type -> lobehub.v1.workspace.UpdateTaskLabelResponse
-	36,  // 156: lobehub.v1.workspace.TaskService.DeleteTaskLabel:output_type -> lobehub.v1.workspace.DeleteTaskLabelResponse
-	38,  // 157: lobehub.v1.workspace.TaskService.AttachTaskLabels:output_type -> lobehub.v1.workspace.AttachTaskLabelsResponse
-	40,  // 158: lobehub.v1.workspace.TaskService.DetachTaskLabels:output_type -> lobehub.v1.workspace.DetachTaskLabelsResponse
-	42,  // 159: lobehub.v1.workspace.TaskService.SetTaskLabels:output_type -> lobehub.v1.workspace.SetTaskLabelsResponse
-	44,  // 160: lobehub.v1.workspace.TaskService.GetTaskLabels:output_type -> lobehub.v1.workspace.GetTaskLabelsResponse
-	47,  // 161: lobehub.v1.workspace.TaskService.ListTaskDependencies:output_type -> lobehub.v1.workspace.ListTaskDependenciesResponse
-	49,  // 162: lobehub.v1.workspace.TaskService.AddTaskDependency:output_type -> lobehub.v1.workspace.AddTaskDependencyResponse
-	51,  // 163: lobehub.v1.workspace.TaskService.RemoveTaskDependency:output_type -> lobehub.v1.workspace.RemoveTaskDependencyResponse
-	54,  // 164: lobehub.v1.workspace.TaskService.GetTaskExternalLink:output_type -> lobehub.v1.workspace.GetTaskExternalLinkResponse
-	56,  // 165: lobehub.v1.workspace.TaskService.CreateTaskExternalLink:output_type -> lobehub.v1.workspace.CreateTaskExternalLinkResponse
-	58,  // 166: lobehub.v1.workspace.TaskService.UpdateTaskExternalLink:output_type -> lobehub.v1.workspace.UpdateTaskExternalLinkResponse
-	60,  // 167: lobehub.v1.workspace.TaskService.DeleteTaskExternalLink:output_type -> lobehub.v1.workspace.DeleteTaskExternalLinkResponse
-	63,  // 168: lobehub.v1.workspace.TaskService.ListTaskDocuments:output_type -> lobehub.v1.workspace.ListTaskDocumentsResponse
-	65,  // 169: lobehub.v1.workspace.TaskService.PinTaskDocument:output_type -> lobehub.v1.workspace.PinTaskDocumentResponse
-	67,  // 170: lobehub.v1.workspace.TaskService.UnpinTaskDocument:output_type -> lobehub.v1.workspace.UnpinTaskDocumentResponse
-	70,  // 171: lobehub.v1.workspace.TaskService.ListTaskTopics:output_type -> lobehub.v1.workspace.ListTaskTopicsResponse
-	72,  // 172: lobehub.v1.workspace.TaskService.AddTaskTopic:output_type -> lobehub.v1.workspace.AddTaskTopicResponse
-	74,  // 173: lobehub.v1.workspace.TaskService.RemoveTaskTopic:output_type -> lobehub.v1.workspace.RemoveTaskTopicResponse
-	145, // [145:174] is the sub-list for method output_type
-	116, // [116:145] is the sub-list for method input_type
-	116, // [116:116] is the sub-list for extension type_name
-	116, // [116:116] is the sub-list for extension extendee
-	0,   // [0:116] is the sub-list for field type_name
+	11,  // 60: lobehub.v1.workspace.MoveTaskTreeToProjectResponse.task:type_name -> lobehub.v1.workspace.Task
+	1,   // 61: lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
+	11,  // 62: lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse.task:type_name -> lobehub.v1.workspace.Task
+	0,   // 63: lobehub.v1.workspace.BatchUpdateTasksRequest.status:type_name -> lobehub.v1.workspace.TaskStatus
+	6,   // 64: lobehub.v1.workspace.BatchUpdateTasksRequest.priority:type_name -> lobehub.v1.workspace.TaskNullableInt32
+	5,   // 65: lobehub.v1.workspace.BatchUpdateTasksRequest.assignee_user_id:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 66: lobehub.v1.workspace.BatchUpdateTasksRequest.assignee_agent_id:type_name -> lobehub.v1.workspace.TaskNullableString
+	11,  // 67: lobehub.v1.workspace.BatchTaskOutcome.task:type_name -> lobehub.v1.workspace.Task
+	27,  // 68: lobehub.v1.workspace.BatchUpdateTasksResponse.items:type_name -> lobehub.v1.workspace.BatchTaskOutcome
+	27,  // 69: lobehub.v1.workspace.BatchArchiveTasksResponse.items:type_name -> lobehub.v1.workspace.BatchTaskOutcome
+	27,  // 70: lobehub.v1.workspace.BatchDeleteTasksResponse.items:type_name -> lobehub.v1.workspace.BatchTaskOutcome
+	11,  // 71: lobehub.v1.workspace.ArchiveTaskResponse.task:type_name -> lobehub.v1.workspace.Task
+	11,  // 72: lobehub.v1.workspace.RestoreTaskResponse.task:type_name -> lobehub.v1.workspace.Task
+	88,  // 73: lobehub.v1.workspace.TaskLabel.accessed_at:type_name -> google.protobuf.Timestamp
+	88,  // 74: lobehub.v1.workspace.TaskLabel.created_at:type_name -> google.protobuf.Timestamp
+	88,  // 75: lobehub.v1.workspace.TaskLabel.updated_at:type_name -> google.protobuf.Timestamp
+	39,  // 76: lobehub.v1.workspace.ListTaskLabelsResponse.items:type_name -> lobehub.v1.workspace.TaskLabel
+	39,  // 77: lobehub.v1.workspace.CreateTaskLabelResponse.label:type_name -> lobehub.v1.workspace.TaskLabel
+	5,   // 78: lobehub.v1.workspace.UpdateTaskLabelRequest.name:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 79: lobehub.v1.workspace.UpdateTaskLabelRequest.description:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 80: lobehub.v1.workspace.UpdateTaskLabelRequest.color:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 81: lobehub.v1.workspace.UpdateTaskLabelRequest.parent_id:type_name -> lobehub.v1.workspace.TaskNullableString
+	6,   // 82: lobehub.v1.workspace.UpdateTaskLabelRequest.sort_order:type_name -> lobehub.v1.workspace.TaskNullableInt32
+	39,  // 83: lobehub.v1.workspace.UpdateTaskLabelResponse.label:type_name -> lobehub.v1.workspace.TaskLabel
+	39,  // 84: lobehub.v1.workspace.AttachTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
+	39,  // 85: lobehub.v1.workspace.DetachTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
+	39,  // 86: lobehub.v1.workspace.SetTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
+	39,  // 87: lobehub.v1.workspace.GetTaskLabelsResponse.labels:type_name -> lobehub.v1.workspace.TaskLabel
+	3,   // 88: lobehub.v1.workspace.TaskDependency.type:type_name -> lobehub.v1.workspace.TaskDependencyType
+	87,  // 89: lobehub.v1.workspace.TaskDependency.condition:type_name -> google.protobuf.Value
+	1,   // 90: lobehub.v1.workspace.TaskDependency.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
+	88,  // 91: lobehub.v1.workspace.TaskDependency.created_at:type_name -> google.protobuf.Timestamp
+	56,  // 92: lobehub.v1.workspace.ListTaskDependenciesResponse.items:type_name -> lobehub.v1.workspace.TaskDependency
+	3,   // 93: lobehub.v1.workspace.AddTaskDependencyRequest.type:type_name -> lobehub.v1.workspace.TaskDependencyType
+	87,  // 94: lobehub.v1.workspace.AddTaskDependencyRequest.condition:type_name -> google.protobuf.Value
+	56,  // 95: lobehub.v1.workspace.AddTaskDependencyResponse.dependency:type_name -> lobehub.v1.workspace.TaskDependency
+	88,  // 96: lobehub.v1.workspace.TaskExternalLink.external_updated_at:type_name -> google.protobuf.Timestamp
+	88,  // 97: lobehub.v1.workspace.TaskExternalLink.last_synced_at:type_name -> google.protobuf.Timestamp
+	86,  // 98: lobehub.v1.workspace.TaskExternalLink.metadata:type_name -> google.protobuf.Struct
+	88,  // 99: lobehub.v1.workspace.TaskExternalLink.accessed_at:type_name -> google.protobuf.Timestamp
+	88,  // 100: lobehub.v1.workspace.TaskExternalLink.created_at:type_name -> google.protobuf.Timestamp
+	88,  // 101: lobehub.v1.workspace.TaskExternalLink.updated_at:type_name -> google.protobuf.Timestamp
+	63,  // 102: lobehub.v1.workspace.GetTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
+	88,  // 103: lobehub.v1.workspace.CreateTaskExternalLinkRequest.external_updated_at:type_name -> google.protobuf.Timestamp
+	86,  // 104: lobehub.v1.workspace.CreateTaskExternalLinkRequest.metadata:type_name -> google.protobuf.Struct
+	63,  // 105: lobehub.v1.workspace.CreateTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
+	5,   // 106: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_identifier:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 107: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_url:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 108: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_container_id:type_name -> lobehub.v1.workspace.TaskNullableString
+	5,   // 109: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.synced_hash:type_name -> lobehub.v1.workspace.TaskNullableString
+	9,   // 110: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.external_updated_at:type_name -> lobehub.v1.workspace.TaskNullableTimestamp
+	86,  // 111: lobehub.v1.workspace.UpdateTaskExternalLinkRequest.metadata:type_name -> google.protobuf.Struct
+	63,  // 112: lobehub.v1.workspace.UpdateTaskExternalLinkResponse.link:type_name -> lobehub.v1.workspace.TaskExternalLink
+	1,   // 113: lobehub.v1.workspace.TaskDocument.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
+	88,  // 114: lobehub.v1.workspace.TaskDocument.created_at:type_name -> google.protobuf.Timestamp
+	72,  // 115: lobehub.v1.workspace.ListTaskDocumentsResponse.items:type_name -> lobehub.v1.workspace.TaskDocument
+	72,  // 116: lobehub.v1.workspace.PinTaskDocumentResponse.document:type_name -> lobehub.v1.workspace.TaskDocument
+	87,  // 117: lobehub.v1.workspace.TaskTopic.handoff:type_name -> google.protobuf.Value
+	87,  // 118: lobehub.v1.workspace.TaskTopic.review_scores:type_name -> google.protobuf.Value
+	88,  // 119: lobehub.v1.workspace.TaskTopic.reviewed_at:type_name -> google.protobuf.Timestamp
+	1,   // 120: lobehub.v1.workspace.TaskTopic.visibility:type_name -> lobehub.v1.workspace.TaskVisibility
+	88,  // 121: lobehub.v1.workspace.TaskTopic.accessed_at:type_name -> google.protobuf.Timestamp
+	88,  // 122: lobehub.v1.workspace.TaskTopic.created_at:type_name -> google.protobuf.Timestamp
+	88,  // 123: lobehub.v1.workspace.TaskTopic.updated_at:type_name -> google.protobuf.Timestamp
+	79,  // 124: lobehub.v1.workspace.ListTaskTopicsResponse.items:type_name -> lobehub.v1.workspace.TaskTopic
+	87,  // 125: lobehub.v1.workspace.AddTaskTopicRequest.handoff:type_name -> google.protobuf.Value
+	79,  // 126: lobehub.v1.workspace.AddTaskTopicResponse.topic:type_name -> lobehub.v1.workspace.TaskTopic
+	12,  // 127: lobehub.v1.workspace.TaskService.CreateTask:input_type -> lobehub.v1.workspace.CreateTaskRequest
+	14,  // 128: lobehub.v1.workspace.TaskService.GetTask:input_type -> lobehub.v1.workspace.GetTaskRequest
+	16,  // 129: lobehub.v1.workspace.TaskService.FindTask:input_type -> lobehub.v1.workspace.FindTaskRequest
+	18,  // 130: lobehub.v1.workspace.TaskService.ListTasks:input_type -> lobehub.v1.workspace.ListTasksRequest
+	20,  // 131: lobehub.v1.workspace.TaskService.UpdateTask:input_type -> lobehub.v1.workspace.UpdateTaskRequest
+	22,  // 132: lobehub.v1.workspace.TaskService.MoveTaskTreeToProject:input_type -> lobehub.v1.workspace.MoveTaskTreeToProjectRequest
+	24,  // 133: lobehub.v1.workspace.TaskService.UpdateTaskSubtreeVisibility:input_type -> lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest
+	26,  // 134: lobehub.v1.workspace.TaskService.BatchUpdateTasks:input_type -> lobehub.v1.workspace.BatchUpdateTasksRequest
+	29,  // 135: lobehub.v1.workspace.TaskService.BatchArchiveTasks:input_type -> lobehub.v1.workspace.BatchArchiveTasksRequest
+	31,  // 136: lobehub.v1.workspace.TaskService.BatchDeleteTasks:input_type -> lobehub.v1.workspace.BatchDeleteTasksRequest
+	33,  // 137: lobehub.v1.workspace.TaskService.DeleteTask:input_type -> lobehub.v1.workspace.DeleteTaskRequest
+	35,  // 138: lobehub.v1.workspace.TaskService.ArchiveTask:input_type -> lobehub.v1.workspace.ArchiveTaskRequest
+	37,  // 139: lobehub.v1.workspace.TaskService.RestoreTask:input_type -> lobehub.v1.workspace.RestoreTaskRequest
+	40,  // 140: lobehub.v1.workspace.TaskService.ListTaskLabels:input_type -> lobehub.v1.workspace.ListTaskLabelsRequest
+	42,  // 141: lobehub.v1.workspace.TaskService.CreateTaskLabel:input_type -> lobehub.v1.workspace.CreateTaskLabelRequest
+	44,  // 142: lobehub.v1.workspace.TaskService.UpdateTaskLabel:input_type -> lobehub.v1.workspace.UpdateTaskLabelRequest
+	46,  // 143: lobehub.v1.workspace.TaskService.DeleteTaskLabel:input_type -> lobehub.v1.workspace.DeleteTaskLabelRequest
+	48,  // 144: lobehub.v1.workspace.TaskService.AttachTaskLabels:input_type -> lobehub.v1.workspace.AttachTaskLabelsRequest
+	50,  // 145: lobehub.v1.workspace.TaskService.DetachTaskLabels:input_type -> lobehub.v1.workspace.DetachTaskLabelsRequest
+	52,  // 146: lobehub.v1.workspace.TaskService.SetTaskLabels:input_type -> lobehub.v1.workspace.SetTaskLabelsRequest
+	54,  // 147: lobehub.v1.workspace.TaskService.GetTaskLabels:input_type -> lobehub.v1.workspace.GetTaskLabelsRequest
+	57,  // 148: lobehub.v1.workspace.TaskService.ListTaskDependencies:input_type -> lobehub.v1.workspace.ListTaskDependenciesRequest
+	59,  // 149: lobehub.v1.workspace.TaskService.AddTaskDependency:input_type -> lobehub.v1.workspace.AddTaskDependencyRequest
+	61,  // 150: lobehub.v1.workspace.TaskService.RemoveTaskDependency:input_type -> lobehub.v1.workspace.RemoveTaskDependencyRequest
+	64,  // 151: lobehub.v1.workspace.TaskService.GetTaskExternalLink:input_type -> lobehub.v1.workspace.GetTaskExternalLinkRequest
+	66,  // 152: lobehub.v1.workspace.TaskService.CreateTaskExternalLink:input_type -> lobehub.v1.workspace.CreateTaskExternalLinkRequest
+	68,  // 153: lobehub.v1.workspace.TaskService.UpdateTaskExternalLink:input_type -> lobehub.v1.workspace.UpdateTaskExternalLinkRequest
+	70,  // 154: lobehub.v1.workspace.TaskService.DeleteTaskExternalLink:input_type -> lobehub.v1.workspace.DeleteTaskExternalLinkRequest
+	73,  // 155: lobehub.v1.workspace.TaskService.ListTaskDocuments:input_type -> lobehub.v1.workspace.ListTaskDocumentsRequest
+	75,  // 156: lobehub.v1.workspace.TaskService.PinTaskDocument:input_type -> lobehub.v1.workspace.PinTaskDocumentRequest
+	77,  // 157: lobehub.v1.workspace.TaskService.UnpinTaskDocument:input_type -> lobehub.v1.workspace.UnpinTaskDocumentRequest
+	80,  // 158: lobehub.v1.workspace.TaskService.ListTaskTopics:input_type -> lobehub.v1.workspace.ListTaskTopicsRequest
+	82,  // 159: lobehub.v1.workspace.TaskService.AddTaskTopic:input_type -> lobehub.v1.workspace.AddTaskTopicRequest
+	84,  // 160: lobehub.v1.workspace.TaskService.RemoveTaskTopic:input_type -> lobehub.v1.workspace.RemoveTaskTopicRequest
+	13,  // 161: lobehub.v1.workspace.TaskService.CreateTask:output_type -> lobehub.v1.workspace.CreateTaskResponse
+	15,  // 162: lobehub.v1.workspace.TaskService.GetTask:output_type -> lobehub.v1.workspace.GetTaskResponse
+	17,  // 163: lobehub.v1.workspace.TaskService.FindTask:output_type -> lobehub.v1.workspace.FindTaskResponse
+	19,  // 164: lobehub.v1.workspace.TaskService.ListTasks:output_type -> lobehub.v1.workspace.ListTasksResponse
+	21,  // 165: lobehub.v1.workspace.TaskService.UpdateTask:output_type -> lobehub.v1.workspace.UpdateTaskResponse
+	23,  // 166: lobehub.v1.workspace.TaskService.MoveTaskTreeToProject:output_type -> lobehub.v1.workspace.MoveTaskTreeToProjectResponse
+	25,  // 167: lobehub.v1.workspace.TaskService.UpdateTaskSubtreeVisibility:output_type -> lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse
+	28,  // 168: lobehub.v1.workspace.TaskService.BatchUpdateTasks:output_type -> lobehub.v1.workspace.BatchUpdateTasksResponse
+	30,  // 169: lobehub.v1.workspace.TaskService.BatchArchiveTasks:output_type -> lobehub.v1.workspace.BatchArchiveTasksResponse
+	32,  // 170: lobehub.v1.workspace.TaskService.BatchDeleteTasks:output_type -> lobehub.v1.workspace.BatchDeleteTasksResponse
+	34,  // 171: lobehub.v1.workspace.TaskService.DeleteTask:output_type -> lobehub.v1.workspace.DeleteTaskResponse
+	36,  // 172: lobehub.v1.workspace.TaskService.ArchiveTask:output_type -> lobehub.v1.workspace.ArchiveTaskResponse
+	38,  // 173: lobehub.v1.workspace.TaskService.RestoreTask:output_type -> lobehub.v1.workspace.RestoreTaskResponse
+	41,  // 174: lobehub.v1.workspace.TaskService.ListTaskLabels:output_type -> lobehub.v1.workspace.ListTaskLabelsResponse
+	43,  // 175: lobehub.v1.workspace.TaskService.CreateTaskLabel:output_type -> lobehub.v1.workspace.CreateTaskLabelResponse
+	45,  // 176: lobehub.v1.workspace.TaskService.UpdateTaskLabel:output_type -> lobehub.v1.workspace.UpdateTaskLabelResponse
+	47,  // 177: lobehub.v1.workspace.TaskService.DeleteTaskLabel:output_type -> lobehub.v1.workspace.DeleteTaskLabelResponse
+	49,  // 178: lobehub.v1.workspace.TaskService.AttachTaskLabels:output_type -> lobehub.v1.workspace.AttachTaskLabelsResponse
+	51,  // 179: lobehub.v1.workspace.TaskService.DetachTaskLabels:output_type -> lobehub.v1.workspace.DetachTaskLabelsResponse
+	53,  // 180: lobehub.v1.workspace.TaskService.SetTaskLabels:output_type -> lobehub.v1.workspace.SetTaskLabelsResponse
+	55,  // 181: lobehub.v1.workspace.TaskService.GetTaskLabels:output_type -> lobehub.v1.workspace.GetTaskLabelsResponse
+	58,  // 182: lobehub.v1.workspace.TaskService.ListTaskDependencies:output_type -> lobehub.v1.workspace.ListTaskDependenciesResponse
+	60,  // 183: lobehub.v1.workspace.TaskService.AddTaskDependency:output_type -> lobehub.v1.workspace.AddTaskDependencyResponse
+	62,  // 184: lobehub.v1.workspace.TaskService.RemoveTaskDependency:output_type -> lobehub.v1.workspace.RemoveTaskDependencyResponse
+	65,  // 185: lobehub.v1.workspace.TaskService.GetTaskExternalLink:output_type -> lobehub.v1.workspace.GetTaskExternalLinkResponse
+	67,  // 186: lobehub.v1.workspace.TaskService.CreateTaskExternalLink:output_type -> lobehub.v1.workspace.CreateTaskExternalLinkResponse
+	69,  // 187: lobehub.v1.workspace.TaskService.UpdateTaskExternalLink:output_type -> lobehub.v1.workspace.UpdateTaskExternalLinkResponse
+	71,  // 188: lobehub.v1.workspace.TaskService.DeleteTaskExternalLink:output_type -> lobehub.v1.workspace.DeleteTaskExternalLinkResponse
+	74,  // 189: lobehub.v1.workspace.TaskService.ListTaskDocuments:output_type -> lobehub.v1.workspace.ListTaskDocumentsResponse
+	76,  // 190: lobehub.v1.workspace.TaskService.PinTaskDocument:output_type -> lobehub.v1.workspace.PinTaskDocumentResponse
+	78,  // 191: lobehub.v1.workspace.TaskService.UnpinTaskDocument:output_type -> lobehub.v1.workspace.UnpinTaskDocumentResponse
+	81,  // 192: lobehub.v1.workspace.TaskService.ListTaskTopics:output_type -> lobehub.v1.workspace.ListTaskTopicsResponse
+	83,  // 193: lobehub.v1.workspace.TaskService.AddTaskTopic:output_type -> lobehub.v1.workspace.AddTaskTopicResponse
+	85,  // 194: lobehub.v1.workspace.TaskService.RemoveTaskTopic:output_type -> lobehub.v1.workspace.RemoveTaskTopicResponse
+	161, // [161:195] is the sub-list for method output_type
+	127, // [127:161] is the sub-list for method input_type
+	127, // [127:127] is the sub-list for extension type_name
+	127, // [127:127] is the sub-list for extension extendee
+	0,   // [0:127] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_workspace_task_proto_init() }
@@ -5820,22 +6520,24 @@ func file_lobehub_v1_workspace_task_proto_init() {
 	file_lobehub_v1_workspace_task_proto_msgTypes[7].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_task_proto_msgTypes[13].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_task_proto_msgTypes[15].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[23].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[26].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[40].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[47].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[50].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[56].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[59].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[63].OneofWrappers = []any{}
-	file_lobehub_v1_workspace_task_proto_msgTypes[66].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[21].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[22].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[34].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[37].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[51].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[58].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[61].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[67].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[70].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[74].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_task_proto_msgTypes[77].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_workspace_task_proto_rawDesc), len(file_lobehub_v1_workspace_task_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   70,
+			NumMessages:   81,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

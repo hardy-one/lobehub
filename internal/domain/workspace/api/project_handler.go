@@ -1070,3 +1070,247 @@ func (h *ProjectHandler) DeleteProjectWorkingDirectory(
 		Id:        directoryID,
 	}), nil
 }
+
+// MoveProject reorders one visible project next to an anchor project.
+func (h *ProjectHandler) MoveProject(
+	ctx context.Context,
+	req *connect.Request[workspacev1.MoveProjectRequest],
+) (*connect.Response[workspacev1.MoveProjectResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	id, err := requiredProjectID(req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	anchor := store.ProjectMoveAnchor{BeforeID: req.Msg.BeforeId, AfterID: req.Msg.AfterId}
+	if err := h.service.MoveProject(ctx, appActor(actor), id, anchor); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	return connect.NewResponse(&workspacev1.MoveProjectResponse{Moved: true}), nil
+}
+
+// ListProjectOverviews returns folder-card content for visible projects.
+func (h *ProjectHandler) ListProjectOverviews(
+	ctx context.Context,
+	req *connect.Request[workspacev1.ListProjectOverviewsRequest],
+) (*connect.Response[workspacev1.ListProjectOverviewsResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	overviews, err := h.service.ListProjectOverviews(ctx, appActor(actor))
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	items := make([]*workspacev1.ProjectOverview, 0, len(overviews))
+	for _, overview := range overviews {
+		item := &workspacev1.ProjectOverview{
+			ProjectId:     overview.ProjectID,
+			TaskCount:     overview.TaskCount,
+			TaskDoneCount: overview.TaskDone,
+			AgentCount:    overview.AgentCount,
+		}
+		for _, task := range overview.RecentTasks {
+			updatedAt, tsErr := toProtoTimestamp(task.UpdatedAt)
+			if tsErr != nil {
+				return nil, internalError()
+			}
+			item.RecentTasks = append(item.RecentTasks, &workspacev1.ProjectOverviewTask{
+				Id:         task.ID,
+				Identifier: optionalString(task.Identifier),
+				Name:       optionalString(task.Name),
+				Status:     task.Status,
+				Summary:    optionalString(task.Summary),
+				UpdatedAt:  updatedAt,
+			})
+		}
+		for _, agent := range overview.Agents {
+			item.Agents = append(item.Agents, &workspacev1.ProjectOverviewAgent{
+				Id:              agent.ID,
+				Name:            optionalString(agent.Name),
+				Title:           optionalString(agent.Title),
+				Avatar:          optionalString(agent.Avatar),
+				BackgroundColor: optionalString(agent.BackgroundColor),
+			})
+		}
+		items = append(items, item)
+	}
+	return connect.NewResponse(&workspacev1.ListProjectOverviewsResponse{Items: items}), nil
+}
+
+// MoveProjectTask preserves the baseline disabled moveTask contract.
+func (h *ProjectHandler) MoveProjectTask(
+	ctx context.Context,
+	req *connect.Request[workspacev1.MoveProjectTaskRequest],
+) (*connect.Response[workspacev1.MoveProjectTaskResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	if err := h.service.MoveProjectTask(
+		ctx, appActor(actor), req.Msg.GetProjectId(), req.Msg.GetTaskId(),
+	); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	return connect.NewResponse(&workspacev1.MoveProjectTaskResponse{Moved: true}), nil
+}
+
+// ResolveProjectWorkingDirectory resolves one visible working directory.
+func (h *ProjectHandler) ResolveProjectWorkingDirectory(
+	ctx context.Context,
+	req *connect.Request[workspacev1.ResolveProjectWorkingDirectoryRequest],
+) (*connect.Response[workspacev1.ResolveProjectWorkingDirectoryResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	record, err := h.service.ResolveProjectWorkingDirectory(
+		ctx, appActor(actor), strings.TrimSpace(req.Msg.GetId()),
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	if record == nil {
+		return nil, notFoundError("project working directory not found")
+	}
+	directory, err := toProtoProjectWorkingDirectory(record)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&workspacev1.ResolveProjectWorkingDirectoryResponse{
+		Directory: directory,
+	}), nil
+}
+
+// ListProjectWorkingDirectoryTopics lists a directory's bound conversations.
+func (h *ProjectHandler) ListProjectWorkingDirectoryTopics(
+	ctx context.Context,
+	req *connect.Request[workspacev1.ListProjectWorkingDirectoryTopicsRequest],
+) (*connect.Response[workspacev1.ListProjectWorkingDirectoryTopicsResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	topics, err := h.service.ListProjectWorkingDirectoryTopics(
+		ctx, appActor(actor), strings.TrimSpace(req.Msg.GetId()),
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	items := make([]*workspacev1.ProjectWorkingDirectoryTopic, 0, len(topics))
+	for _, topic := range topics {
+		updatedAt, tsErr := toProtoTimestamp(topic.UpdatedAt)
+		if tsErr != nil {
+			return nil, internalError()
+		}
+		items = append(items, &workspacev1.ProjectWorkingDirectoryTopic{
+			Id:          topic.ID,
+			Title:       optionalString(topic.Title),
+			AgentId:     optionalString(topic.AgentID),
+			AgentTitle:  optionalString(topic.AgentTitle),
+			AgentName:   optionalString(topic.AgentName),
+			AgentAvatar: optionalString(topic.AgentAvatar),
+			Status:      optionalString(topic.Status),
+			UpdatedAt:   updatedAt,
+		})
+	}
+	return connect.NewResponse(&workspacev1.ListProjectWorkingDirectoryTopicsResponse{
+		Items: items,
+	}), nil
+}
+
+// AssociateProjectTopic files one topic into a project/directory.
+func (h *ProjectHandler) AssociateProjectTopic(
+	ctx context.Context,
+	req *connect.Request[workspacev1.AssociateProjectTopicRequest],
+) (*connect.Response[workspacev1.AssociateProjectTopicResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	projectID, err := requiredProjectID(req.Msg.GetProjectId())
+	if err != nil {
+		return nil, err
+	}
+	topicID := strings.TrimSpace(req.Msg.GetTopicId())
+	if topicID == "" {
+		return nil, invalidArgument("topic_id is required")
+	}
+	directory, updated, err := h.service.AssociateProjectTopic(
+		ctx, appActor(actor), projectID, topicID, req.Msg.DirectoryId,
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	resp := &workspacev1.AssociateProjectTopicResponse{
+		ProjectId: projectID,
+		TopicId:   topicID,
+		Updated:   updated,
+	}
+	if directory != nil {
+		dirID := directory.ID
+		resp.DirectoryId = &dirID
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// GetProjectExecutionOrder returns the project's ordered runner ids.
+func (h *ProjectHandler) GetProjectExecutionOrder(
+	ctx context.Context,
+	req *connect.Request[workspacev1.GetProjectExecutionOrderRequest],
+) (*connect.Response[workspacev1.GetProjectExecutionOrderResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	order, err := h.service.GetProjectExecutionOrder(
+		ctx, appActor(actor), strings.TrimSpace(req.Msg.GetProjectId()),
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	return connect.NewResponse(&workspacev1.GetProjectExecutionOrderResponse{Order: order}), nil
+}
+
+// ReorderProjectExecutionEnvironments rewrites the project runner order.
+func (h *ProjectHandler) ReorderProjectExecutionEnvironments(
+	ctx context.Context,
+	req *connect.Request[workspacev1.ReorderProjectExecutionEnvironmentsRequest],
+) (*connect.Response[workspacev1.ReorderProjectExecutionEnvironmentsResponse], error) {
+	actor, err := h.actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	order, err := h.service.ReorderProjectExecutionEnvironments(
+		ctx, appActor(actor), strings.TrimSpace(req.Msg.GetProjectId()), req.Msg.GetOrder(),
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	return connect.NewResponse(&workspacev1.ReorderProjectExecutionEnvironmentsResponse{
+		Order: order,
+	}), nil
+}

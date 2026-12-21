@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
 import { NullableString } from "./workspace_pb.js";
 
 /**
@@ -2630,6 +2630,924 @@ export class DeleteProjectWorkingDirectoryResponse extends Message<DeleteProject
 
   static equals(a: DeleteProjectWorkingDirectoryResponse | PlainMessage<DeleteProjectWorkingDirectoryResponse> | undefined, b: DeleteProjectWorkingDirectoryResponse | PlainMessage<DeleteProjectWorkingDirectoryResponse> | undefined): boolean {
     return proto3.util.equals(DeleteProjectWorkingDirectoryResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.MoveProjectRequest
+ */
+export class MoveProjectRequest extends Message<MoveProjectRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Exactly one anchor must be set.
+   *
+   * @generated from field: optional string before_id = 2;
+   */
+  beforeId?: string;
+
+  /**
+   * @generated from field: optional string after_id = 3;
+   */
+  afterId?: string;
+
+  constructor(data?: PartialMessage<MoveProjectRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveProjectRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "before_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "after_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveProjectRequest {
+    return new MoveProjectRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveProjectRequest {
+    return new MoveProjectRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveProjectRequest {
+    return new MoveProjectRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveProjectRequest | PlainMessage<MoveProjectRequest> | undefined, b: MoveProjectRequest | PlainMessage<MoveProjectRequest> | undefined): boolean {
+    return proto3.util.equals(MoveProjectRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.MoveProjectResponse
+ */
+export class MoveProjectResponse extends Message<MoveProjectResponse> {
+  /**
+   * @generated from field: bool moved = 1;
+   */
+  moved = false;
+
+  constructor(data?: PartialMessage<MoveProjectResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveProjectResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "moved", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveProjectResponse {
+    return new MoveProjectResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveProjectResponse {
+    return new MoveProjectResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveProjectResponse {
+    return new MoveProjectResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveProjectResponse | PlainMessage<MoveProjectResponse> | undefined, b: MoveProjectResponse | PlainMessage<MoveProjectResponse> | undefined): boolean {
+    return proto3.util.equals(MoveProjectResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ProjectOverviewTask
+ */
+export class ProjectOverviewTask extends Message<ProjectOverviewTask> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string identifier = 2;
+   */
+  identifier?: string;
+
+  /**
+   * @generated from field: optional string name = 3;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: string status = 4;
+   */
+  status = "";
+
+  /**
+   * @generated from field: optional string summary = 5;
+   */
+  summary?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 6;
+   */
+  updatedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<ProjectOverviewTask>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ProjectOverviewTask";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "identifier", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "summary", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "updated_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectOverviewTask {
+    return new ProjectOverviewTask().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectOverviewTask {
+    return new ProjectOverviewTask().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectOverviewTask {
+    return new ProjectOverviewTask().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectOverviewTask | PlainMessage<ProjectOverviewTask> | undefined, b: ProjectOverviewTask | PlainMessage<ProjectOverviewTask> | undefined): boolean {
+    return proto3.util.equals(ProjectOverviewTask, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ProjectOverviewAgent
+ */
+export class ProjectOverviewAgent extends Message<ProjectOverviewAgent> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: optional string title = 3;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string avatar = 4;
+   */
+  avatar?: string;
+
+  /**
+   * @generated from field: optional string background_color = 5;
+   */
+  backgroundColor?: string;
+
+  constructor(data?: PartialMessage<ProjectOverviewAgent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ProjectOverviewAgent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectOverviewAgent {
+    return new ProjectOverviewAgent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectOverviewAgent {
+    return new ProjectOverviewAgent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectOverviewAgent {
+    return new ProjectOverviewAgent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectOverviewAgent | PlainMessage<ProjectOverviewAgent> | undefined, b: ProjectOverviewAgent | PlainMessage<ProjectOverviewAgent> | undefined): boolean {
+    return proto3.util.equals(ProjectOverviewAgent, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ProjectOverview
+ */
+export class ProjectOverview extends Message<ProjectOverview> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: int64 task_count = 2;
+   */
+  taskCount = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 task_done_count = 3;
+   */
+  taskDoneCount = protoInt64.zero;
+
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.ProjectOverviewTask recent_tasks = 4;
+   */
+  recentTasks: ProjectOverviewTask[] = [];
+
+  /**
+   * @generated from field: int64 agent_count = 5;
+   */
+  agentCount = protoInt64.zero;
+
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.ProjectOverviewAgent agents = 6;
+   */
+  agents: ProjectOverviewAgent[] = [];
+
+  constructor(data?: PartialMessage<ProjectOverview>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ProjectOverview";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "task_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "task_done_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "recent_tasks", kind: "message", T: ProjectOverviewTask, repeated: true },
+    { no: 5, name: "agent_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "agents", kind: "message", T: ProjectOverviewAgent, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectOverview {
+    return new ProjectOverview().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectOverview {
+    return new ProjectOverview().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectOverview {
+    return new ProjectOverview().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectOverview | PlainMessage<ProjectOverview> | undefined, b: ProjectOverview | PlainMessage<ProjectOverview> | undefined): boolean {
+    return proto3.util.equals(ProjectOverview, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ListProjectOverviewsRequest
+ */
+export class ListProjectOverviewsRequest extends Message<ListProjectOverviewsRequest> {
+  constructor(data?: PartialMessage<ListProjectOverviewsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ListProjectOverviewsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListProjectOverviewsRequest {
+    return new ListProjectOverviewsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListProjectOverviewsRequest {
+    return new ListProjectOverviewsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListProjectOverviewsRequest {
+    return new ListProjectOverviewsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListProjectOverviewsRequest | PlainMessage<ListProjectOverviewsRequest> | undefined, b: ListProjectOverviewsRequest | PlainMessage<ListProjectOverviewsRequest> | undefined): boolean {
+    return proto3.util.equals(ListProjectOverviewsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ListProjectOverviewsResponse
+ */
+export class ListProjectOverviewsResponse extends Message<ListProjectOverviewsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.ProjectOverview items = 1;
+   */
+  items: ProjectOverview[] = [];
+
+  constructor(data?: PartialMessage<ListProjectOverviewsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ListProjectOverviewsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: ProjectOverview, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListProjectOverviewsResponse {
+    return new ListProjectOverviewsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListProjectOverviewsResponse {
+    return new ListProjectOverviewsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListProjectOverviewsResponse {
+    return new ListProjectOverviewsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListProjectOverviewsResponse | PlainMessage<ListProjectOverviewsResponse> | undefined, b: ListProjectOverviewsResponse | PlainMessage<ListProjectOverviewsResponse> | undefined): boolean {
+    return proto3.util.equals(ListProjectOverviewsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.MoveProjectTaskRequest
+ */
+export class MoveProjectTaskRequest extends Message<MoveProjectTaskRequest> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string task_id = 2;
+   */
+  taskId = "";
+
+  constructor(data?: PartialMessage<MoveProjectTaskRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveProjectTaskRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "task_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveProjectTaskRequest {
+    return new MoveProjectTaskRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveProjectTaskRequest {
+    return new MoveProjectTaskRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveProjectTaskRequest {
+    return new MoveProjectTaskRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveProjectTaskRequest | PlainMessage<MoveProjectTaskRequest> | undefined, b: MoveProjectTaskRequest | PlainMessage<MoveProjectTaskRequest> | undefined): boolean {
+    return proto3.util.equals(MoveProjectTaskRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.MoveProjectTaskResponse
+ */
+export class MoveProjectTaskResponse extends Message<MoveProjectTaskResponse> {
+  /**
+   * @generated from field: bool moved = 1;
+   */
+  moved = false;
+
+  constructor(data?: PartialMessage<MoveProjectTaskResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveProjectTaskResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "moved", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveProjectTaskResponse {
+    return new MoveProjectTaskResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveProjectTaskResponse {
+    return new MoveProjectTaskResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveProjectTaskResponse {
+    return new MoveProjectTaskResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveProjectTaskResponse | PlainMessage<MoveProjectTaskResponse> | undefined, b: MoveProjectTaskResponse | PlainMessage<MoveProjectTaskResponse> | undefined): boolean {
+    return proto3.util.equals(MoveProjectTaskResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ResolveProjectWorkingDirectoryRequest
+ */
+export class ResolveProjectWorkingDirectoryRequest extends Message<ResolveProjectWorkingDirectoryRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ResolveProjectWorkingDirectoryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ResolveProjectWorkingDirectoryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveProjectWorkingDirectoryRequest {
+    return new ResolveProjectWorkingDirectoryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveProjectWorkingDirectoryRequest {
+    return new ResolveProjectWorkingDirectoryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveProjectWorkingDirectoryRequest {
+    return new ResolveProjectWorkingDirectoryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveProjectWorkingDirectoryRequest | PlainMessage<ResolveProjectWorkingDirectoryRequest> | undefined, b: ResolveProjectWorkingDirectoryRequest | PlainMessage<ResolveProjectWorkingDirectoryRequest> | undefined): boolean {
+    return proto3.util.equals(ResolveProjectWorkingDirectoryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse
+ */
+export class ResolveProjectWorkingDirectoryResponse extends Message<ResolveProjectWorkingDirectoryResponse> {
+  /**
+   * @generated from field: lobehub.v1.workspace.ProjectWorkingDirectory directory = 1;
+   */
+  directory?: ProjectWorkingDirectory;
+
+  constructor(data?: PartialMessage<ResolveProjectWorkingDirectoryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "directory", kind: "message", T: ProjectWorkingDirectory },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveProjectWorkingDirectoryResponse {
+    return new ResolveProjectWorkingDirectoryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveProjectWorkingDirectoryResponse {
+    return new ResolveProjectWorkingDirectoryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveProjectWorkingDirectoryResponse {
+    return new ResolveProjectWorkingDirectoryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveProjectWorkingDirectoryResponse | PlainMessage<ResolveProjectWorkingDirectoryResponse> | undefined, b: ResolveProjectWorkingDirectoryResponse | PlainMessage<ResolveProjectWorkingDirectoryResponse> | undefined): boolean {
+    return proto3.util.equals(ResolveProjectWorkingDirectoryResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ProjectWorkingDirectoryTopic
+ */
+export class ProjectWorkingDirectoryTopic extends Message<ProjectWorkingDirectoryTopic> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string title = 2;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string agent_id = 3;
+   */
+  agentId?: string;
+
+  /**
+   * @generated from field: optional string agent_title = 4;
+   */
+  agentTitle?: string;
+
+  /**
+   * @generated from field: optional string agent_name = 5;
+   */
+  agentName?: string;
+
+  /**
+   * @generated from field: optional string agent_avatar = 6;
+   */
+  agentAvatar?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 7;
+   */
+  updatedAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string status = 8;
+   */
+  status?: string;
+
+  constructor(data?: PartialMessage<ProjectWorkingDirectoryTopic>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ProjectWorkingDirectoryTopic";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "agent_title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "agent_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "agent_avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 8, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectWorkingDirectoryTopic {
+    return new ProjectWorkingDirectoryTopic().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ProjectWorkingDirectoryTopic {
+    return new ProjectWorkingDirectoryTopic().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ProjectWorkingDirectoryTopic {
+    return new ProjectWorkingDirectoryTopic().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ProjectWorkingDirectoryTopic | PlainMessage<ProjectWorkingDirectoryTopic> | undefined, b: ProjectWorkingDirectoryTopic | PlainMessage<ProjectWorkingDirectoryTopic> | undefined): boolean {
+    return proto3.util.equals(ProjectWorkingDirectoryTopic, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsRequest
+ */
+export class ListProjectWorkingDirectoryTopicsRequest extends Message<ListProjectWorkingDirectoryTopicsRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<ListProjectWorkingDirectoryTopicsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListProjectWorkingDirectoryTopicsRequest {
+    return new ListProjectWorkingDirectoryTopicsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListProjectWorkingDirectoryTopicsRequest {
+    return new ListProjectWorkingDirectoryTopicsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListProjectWorkingDirectoryTopicsRequest {
+    return new ListProjectWorkingDirectoryTopicsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListProjectWorkingDirectoryTopicsRequest | PlainMessage<ListProjectWorkingDirectoryTopicsRequest> | undefined, b: ListProjectWorkingDirectoryTopicsRequest | PlainMessage<ListProjectWorkingDirectoryTopicsRequest> | undefined): boolean {
+    return proto3.util.equals(ListProjectWorkingDirectoryTopicsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse
+ */
+export class ListProjectWorkingDirectoryTopicsResponse extends Message<ListProjectWorkingDirectoryTopicsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.ProjectWorkingDirectoryTopic items = 1;
+   */
+  items: ProjectWorkingDirectoryTopic[] = [];
+
+  constructor(data?: PartialMessage<ListProjectWorkingDirectoryTopicsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: ProjectWorkingDirectoryTopic, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListProjectWorkingDirectoryTopicsResponse {
+    return new ListProjectWorkingDirectoryTopicsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListProjectWorkingDirectoryTopicsResponse {
+    return new ListProjectWorkingDirectoryTopicsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListProjectWorkingDirectoryTopicsResponse {
+    return new ListProjectWorkingDirectoryTopicsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListProjectWorkingDirectoryTopicsResponse | PlainMessage<ListProjectWorkingDirectoryTopicsResponse> | undefined, b: ListProjectWorkingDirectoryTopicsResponse | PlainMessage<ListProjectWorkingDirectoryTopicsResponse> | undefined): boolean {
+    return proto3.util.equals(ListProjectWorkingDirectoryTopicsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.AssociateProjectTopicRequest
+ */
+export class AssociateProjectTopicRequest extends Message<AssociateProjectTopicRequest> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string topic_id = 2;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: optional string directory_id = 3;
+   */
+  directoryId?: string;
+
+  constructor(data?: PartialMessage<AssociateProjectTopicRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.AssociateProjectTopicRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "directory_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AssociateProjectTopicRequest {
+    return new AssociateProjectTopicRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AssociateProjectTopicRequest {
+    return new AssociateProjectTopicRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AssociateProjectTopicRequest {
+    return new AssociateProjectTopicRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AssociateProjectTopicRequest | PlainMessage<AssociateProjectTopicRequest> | undefined, b: AssociateProjectTopicRequest | PlainMessage<AssociateProjectTopicRequest> | undefined): boolean {
+    return proto3.util.equals(AssociateProjectTopicRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.AssociateProjectTopicResponse
+ */
+export class AssociateProjectTopicResponse extends Message<AssociateProjectTopicResponse> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string topic_id = 2;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: optional string directory_id = 3;
+   */
+  directoryId?: string;
+
+  /**
+   * @generated from field: bool updated = 4;
+   */
+  updated = false;
+
+  constructor(data?: PartialMessage<AssociateProjectTopicResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.AssociateProjectTopicResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "directory_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AssociateProjectTopicResponse {
+    return new AssociateProjectTopicResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AssociateProjectTopicResponse {
+    return new AssociateProjectTopicResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AssociateProjectTopicResponse {
+    return new AssociateProjectTopicResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AssociateProjectTopicResponse | PlainMessage<AssociateProjectTopicResponse> | undefined, b: AssociateProjectTopicResponse | PlainMessage<AssociateProjectTopicResponse> | undefined): boolean {
+    return proto3.util.equals(AssociateProjectTopicResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.GetProjectExecutionOrderRequest
+ */
+export class GetProjectExecutionOrderRequest extends Message<GetProjectExecutionOrderRequest> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  constructor(data?: PartialMessage<GetProjectExecutionOrderRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.GetProjectExecutionOrderRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetProjectExecutionOrderRequest {
+    return new GetProjectExecutionOrderRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetProjectExecutionOrderRequest {
+    return new GetProjectExecutionOrderRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetProjectExecutionOrderRequest {
+    return new GetProjectExecutionOrderRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetProjectExecutionOrderRequest | PlainMessage<GetProjectExecutionOrderRequest> | undefined, b: GetProjectExecutionOrderRequest | PlainMessage<GetProjectExecutionOrderRequest> | undefined): boolean {
+    return proto3.util.equals(GetProjectExecutionOrderRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.GetProjectExecutionOrderResponse
+ */
+export class GetProjectExecutionOrderResponse extends Message<GetProjectExecutionOrderResponse> {
+  /**
+   * Ordered runner ids: project working-directory ids and "sandbox".
+   *
+   * @generated from field: repeated string order = 1;
+   */
+  order: string[] = [];
+
+  constructor(data?: PartialMessage<GetProjectExecutionOrderResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.GetProjectExecutionOrderResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "order", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetProjectExecutionOrderResponse {
+    return new GetProjectExecutionOrderResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetProjectExecutionOrderResponse {
+    return new GetProjectExecutionOrderResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetProjectExecutionOrderResponse {
+    return new GetProjectExecutionOrderResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetProjectExecutionOrderResponse | PlainMessage<GetProjectExecutionOrderResponse> | undefined, b: GetProjectExecutionOrderResponse | PlainMessage<GetProjectExecutionOrderResponse> | undefined): boolean {
+    return proto3.util.equals(GetProjectExecutionOrderResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsRequest
+ */
+export class ReorderProjectExecutionEnvironmentsRequest extends Message<ReorderProjectExecutionEnvironmentsRequest> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: repeated string order = 2;
+   */
+  order: string[] = [];
+
+  constructor(data?: PartialMessage<ReorderProjectExecutionEnvironmentsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "order", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReorderProjectExecutionEnvironmentsRequest {
+    return new ReorderProjectExecutionEnvironmentsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReorderProjectExecutionEnvironmentsRequest {
+    return new ReorderProjectExecutionEnvironmentsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReorderProjectExecutionEnvironmentsRequest {
+    return new ReorderProjectExecutionEnvironmentsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReorderProjectExecutionEnvironmentsRequest | PlainMessage<ReorderProjectExecutionEnvironmentsRequest> | undefined, b: ReorderProjectExecutionEnvironmentsRequest | PlainMessage<ReorderProjectExecutionEnvironmentsRequest> | undefined): boolean {
+    return proto3.util.equals(ReorderProjectExecutionEnvironmentsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsResponse
+ */
+export class ReorderProjectExecutionEnvironmentsResponse extends Message<ReorderProjectExecutionEnvironmentsResponse> {
+  /**
+   * @generated from field: repeated string order = 1;
+   */
+  order: string[] = [];
+
+  constructor(data?: PartialMessage<ReorderProjectExecutionEnvironmentsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "order", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReorderProjectExecutionEnvironmentsResponse {
+    return new ReorderProjectExecutionEnvironmentsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReorderProjectExecutionEnvironmentsResponse {
+    return new ReorderProjectExecutionEnvironmentsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReorderProjectExecutionEnvironmentsResponse {
+    return new ReorderProjectExecutionEnvironmentsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReorderProjectExecutionEnvironmentsResponse | PlainMessage<ReorderProjectExecutionEnvironmentsResponse> | undefined, b: ReorderProjectExecutionEnvironmentsResponse | PlainMessage<ReorderProjectExecutionEnvironmentsResponse> | undefined): boolean {
+    return proto3.util.equals(ReorderProjectExecutionEnvironmentsResponse, a, b);
   }
 }
 

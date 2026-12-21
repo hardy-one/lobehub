@@ -271,6 +271,17 @@ func (s *WorkStore) List(ctx context.Context, params WorkListParams) (*WorkListP
 
 	b := &workSQLBuilder{}
 	clauses := []string{s.scope.ownershipSQL(b, "", true)}
+	allowedTypes := core.ResolveAllowedWorkTypes(
+		params.IncludeFileWorks,
+		params.IncludeArtboardWorks,
+		params.IncludeLiveReportWorks,
+	)
+	allowedArgs := make([]any, 0, len(allowedTypes))
+	for _, workType := range allowedTypes {
+		allowedArgs = append(allowedArgs, workType)
+	}
+	clauses = append(clauses, "type = ANY("+b.bind(allowedArgs)+")")
+	clauses = append(clauses, workResourceLiveFilterSQL())
 	if params.Type != nil {
 		clauses = append(clauses, "type = "+b.bind(*params.Type))
 	}
@@ -340,6 +351,40 @@ func (s *WorkStore) List(ctx context.Context, params WorkListParams) (*WorkListP
 		nextCursor = encodeWorkCursor(&items[len(items)-1])
 	}
 	return &WorkListPage{Items: items, NextCursor: nextCursor}, nil
+}
+
+// workResourceLiveFilterSQL mirrors WorkModel's resourceLiveFilter: orphaned
+// Works whose backing task/document/file/artboard/live report is gone are
+// hidden from the workspace gallery instead of rendering as dead cards.
+func workResourceLiveFilterSQL() string {
+	return `CASE resource_type
+		WHEN 'task' THEN EXISTS (
+			SELECT 1 FROM tasks t
+			WHERE t.id = works.resource_id AND t.is_deleted IS NOT TRUE
+		)
+		WHEN 'artboard' THEN EXISTS (
+			SELECT 1 FROM artboards a WHERE a.id = works.resource_id
+		)
+		WHEN 'live_report' THEN EXISTS (
+			SELECT 1 FROM live_surfaces ls WHERE ls.id = works.resource_id
+		)
+		WHEN 'document' THEN EXISTS (
+			SELECT 1 FROM documents d
+			WHERE d.id = works.resource_id
+				AND d.is_deleted IS NOT TRUE AND d.deleted_at IS NULL
+		)
+		WHEN 'file' THEN COALESCE(
+			(SELECT metadata ->> 'fileId' FROM work_versions wv WHERE wv.id = works.current_version_id),
+			''
+		) = '' OR EXISTS (
+			SELECT 1 FROM files f
+			WHERE f.id = (
+				SELECT metadata ->> 'fileId' FROM work_versions wv WHERE wv.id = works.current_version_id
+			)
+			AND f.is_deleted IS NOT TRUE AND f.deleted_at IS NULL
+		)
+		ELSE TRUE
+	END`
 }
 
 // Update patches one visible live Work.
@@ -584,6 +629,21 @@ func (s *WorkStore) Purge(ctx context.Context, id string) (bool, error) {
 
 	if err := mapWorkError("authorize purge work", ctx, s.scope.authorize(ctx, tx, true)); err != nil {
 		return false, err
+	}
+	var referenced bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_delivery_works WHERE work_id = $1
+		) OR EXISTS (
+			SELECT 1
+			FROM goal_node_work_versions l
+			INNER JOIN work_versions v ON v.id = l.work_version_id
+			WHERE v.work_id = $1
+		)`, id).Scan(&referenced); err != nil {
+		return false, mapWorkError("check work references", ctx, err)
+	}
+	if referenced {
+		return false, ErrWorkReferenced
 	}
 	b := &workSQLBuilder{}
 	where := s.scope.ownershipSQL(b, "", false)

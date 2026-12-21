@@ -204,8 +204,11 @@ func (s *GoalStore) listRecentGoalEvents(ctx context.Context, q queryer, goalID 
 
 func (s *GoalStore) listGoalWorkVersions(ctx context.Context, q queryer, goalID string) ([]*GoalWorkVersionLinkRecord, error) {
 	rows, err := q.QueryContext(ctx, fmt.Sprintf(`
-		SELECT %s FROM goal_node_work_versions l
+		SELECT %s, v.work_id, w.type, v.version, v.title, v.identifier, v.status, v.url
+		FROM goal_node_work_versions l
 		INNER JOIN goal_nodes n ON l.node_id = n.id
+		LEFT JOIN work_versions v ON v.id = l.work_version_id
+		LEFT JOIN works w ON w.id = v.work_id
 		WHERE n.goal_id = $1
 		ORDER BY l.created_at ASC, l.id ASC`,
 		prefixColumns(goalWorkVersionColumns, "l")), goalID)
@@ -215,11 +218,30 @@ func (s *GoalStore) listGoalWorkVersions(ctx context.Context, q queryer, goalID 
 	defer func() { _ = rows.Close() }()
 	items := make([]*GoalWorkVersionLinkRecord, 0)
 	for rows.Next() {
-		rec, err := scanGoalWorkVersion(rows)
-		if err != nil {
+		var (
+			rec        GoalWorkVersionLinkRecord
+			workID     sql.NullString
+			workType   sql.NullString
+			version    sql.NullInt32
+			title      sql.NullString
+			identifier sql.NullString
+			status     sql.NullString
+			url        sql.NullString
+		)
+		if err := rows.Scan(
+			&rec.ID, &rec.NodeID, &rec.WorkVersionID, &rec.Relation, &rec.CreatedAt,
+			&workID, &workType, &version, &title, &identifier, &status, &url,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, rec)
+		rec.WorkID = nullableString(workID)
+		rec.WorkType = nullableString(workType)
+		rec.Version = nullableInt32(version)
+		rec.Title = nullableString(title)
+		rec.Identifier = nullableString(identifier)
+		rec.Status = nullableString(status)
+		rec.URL = nullableString(url)
+		items = append(items, &rec)
 	}
 	return items, rows.Err()
 }

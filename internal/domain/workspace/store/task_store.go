@@ -66,6 +66,13 @@ func sameOptionalString(a, b *string) bool {
 	return *a == *b
 }
 
+func sameOptionalInt32(a, b *int32) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
 func normalizeTaskRef(value *string) *string {
 	return trimOptionalString(value)
 }
@@ -134,11 +141,13 @@ func (s *TaskStore) createOnce(ctx context.Context, input CreateTaskInput) (*Tas
 	}
 
 	projectID := normalizeTaskRef(input.ProjectID)
+	var parentTask *TaskRecord
 	if parentID := normalizeTaskRef(input.ParentTaskID); parentID != nil {
 		parent, parentErr := s.requireTaskReadable(ctx, tx, *parentID)
 		if parentErr != nil {
 			return nil, mapKnownError("load parent task for create", ctx, parentErr)
 		}
+		parentTask = parent
 		if projectID != nil && !sameOptionalString(projectID, parent.ProjectID) {
 			return nil, fmt.Errorf("%w: subtask must belong to the same project as its parent", ErrInvalidInput)
 		}
@@ -183,6 +192,14 @@ func (s *TaskStore) createOnce(ctx context.Context, input CreateTaskInput) (*Tas
 
 	status := input.Status
 	visibility := input.Visibility
+	if parentTask != nil && parentTask.Visibility == "private" && visibility == "public" {
+		return nil, fmt.Errorf("%w: a subtask cannot be more public than its parent", ErrInvalidInput)
+	}
+	input.AssigneeUserID = normalizeTaskRef(input.AssigneeUserID)
+	input.AssigneeAgentID = normalizeTaskRef(input.AssigneeAgentID)
+	if err := s.validateAssigneePair(ctx, tx, visibility, s.userID, input.AssigneeUserID, input.AssigneeAgentID); err != nil {
+		return nil, mapKnownError("validate create task assignee", ctx, err)
+	}
 	priority := int32(0)
 	if input.Priority != nil {
 		priority = *input.Priority
@@ -491,6 +508,54 @@ func (s *TaskStore) Update(
 	if !projectChecked && current.ProjectID != nil {
 		if _, err := s.projectAccess(ctx, tx, *current.ProjectID, true); err != nil {
 			return nil, mapKnownError("authorize task project", ctx, err)
+		}
+	}
+
+	effVisibility := current.Visibility
+	if patch.Visibility.Set {
+		effVisibility = patch.Visibility.Value
+	}
+	effAssigneeUser := current.AssigneeUserID
+	if patch.AssigneeUserID.Set {
+		effAssigneeUser = patch.AssigneeUserID.Value
+	}
+	effAssigneeAgent := current.AssigneeAgentID
+	if patch.AssigneeAgentID.Set {
+		effAssigneeAgent = patch.AssigneeAgentID.Value
+	}
+	if effVisibility == "private" && effAssigneeUser != nil && *effAssigneeUser != current.CreatedByUserID {
+		return nil, fmt.Errorf("%w: a private task can only be assigned to its creator", ErrInvalidInput)
+	}
+	if patch.AssigneeUserID.Set || patch.AssigneeAgentID.Set {
+		if err := s.validateAssigneePair(
+			ctx, tx, effVisibility, current.CreatedByUserID, effAssigneeUser, effAssigneeAgent,
+		); err != nil {
+			return nil, mapKnownError("validate updated task assignee", ctx, err)
+		}
+	}
+	if patch.ParentTaskID.Set && patch.ParentTaskID.Value != nil {
+		if err := s.validateParentChange(ctx, tx, current, *patch.ParentTaskID.Value, effVisibility); err != nil {
+			return nil, mapKnownError("validate updated task parent", ctx, err)
+		}
+	}
+
+	incomingConfigHasExecution := patch.Config.Set && patch.Config.Value != nil &&
+		patch.Config.Value["execution"] != nil
+	if patch.Context.Set && patch.Context.Value != nil {
+		patch.Context = SetOptional(core.DeepMergeJSON(current.Context, patch.Context.Value))
+	}
+	if patch.Config.Set && patch.Config.Value != nil {
+		patch.Config = SetOptional(core.DeepMergeJSON(current.Config, patch.Config.Value))
+	}
+	agentChanged := patch.AssigneeAgentID.Set &&
+		!sameOptionalString(patch.AssigneeAgentID.Value, current.AssigneeAgentID)
+	if agentChanged && current.AssigneeAgentID != nil && !incomingConfigHasExecution {
+		if execPatch, ok := core.ClearTaskReposSelection(current.Config); ok {
+			base := patch.Config.Value
+			if !patch.Config.Set || base == nil {
+				base = map[string]any{}
+			}
+			patch.Config = SetOptional(core.DeepMergeJSON(base, execPatch))
 		}
 	}
 

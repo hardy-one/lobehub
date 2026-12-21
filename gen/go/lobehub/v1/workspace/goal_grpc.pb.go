@@ -79,8 +79,9 @@ type GoalServiceClient interface {
 	// Returns one visible live goal by id (baseline GoalModel.findById).
 	GetGoal(ctx context.Context, in *GetGoalRequest, opts ...grpc.CallOption) (*GetGoalResponse, error)
 	// Lists visible live goals that have a graph node, with the baseline graph
-	// roll-up (finding/task counts, pending decisions, sign-off), status/agent/
-	// project/topic filters, archived tab and offset pagination.
+	// roll-up (finding/task counts, pending decisions, sign-off, total run cost
+	// and duration), status/agent/project/topic filters, archived tab and offset
+	// pagination.
 	ListGoals(ctx context.Context, in *ListGoalsRequest, opts ...grpc.CallOption) (*ListGoalsResponse, error)
 	// Patches one visible goal the caller may manage (creator or workspace
 	// owner) and records an updated event when something changed.
@@ -99,8 +100,8 @@ type GoalServiceClient interface {
 	// Clears archived_at on one visible goal (baseline GoalArchiveModel.unarchive).
 	RestoreGoal(ctx context.Context, in *RestoreGoalRequest, opts ...grpc.CallOption) (*RestoreGoalResponse, error)
 	// Returns the full graph snapshot of one visible goal: goal, nodes, edges,
-	// decisions, the newest 200 events and linked work versions (baseline
-	// GoalGraphModel.getGraph).
+	// decisions, the newest 200 events and linked work versions hydrated with
+	// the current Work/version display snapshot (baseline GoalGraphModel.getGraph).
 	GetGoalGraph(ctx context.Context, in *GetGoalGraphRequest, opts ...grpc.CallOption) (*GetGoalGraphResponse, error)
 	// Creates a graph node and its created event. Supports problem, experiment,
 	// task, finding, decision, batch, mark kinds and template; optional scope_id
@@ -147,7 +148,8 @@ type GoalServiceClient interface {
 	DeleteGoalShare(ctx context.Context, in *DeleteGoalShareRequest, opts ...grpc.CallOption) (*DeleteGoalShareResponse, error)
 	// Reads a shared goal by its share id. A link share is readable by anyone;
 	// a private share only by its owner. A non-owner read increments
-	// page_view_count and a trashed goal reads as NotFound.
+	// page_view_count, returns a redacted graph (baseline allow-list view) and a
+	// trashed goal reads as NotFound.
 	GetSharedGoal(ctx context.Context, in *GetSharedGoalRequest, opts ...grpc.CallOption) (*GetSharedGoalResponse, error)
 	// Lists the subscriptions of one visible goal ordered oldest first.
 	ListGoalSubscriptions(ctx context.Context, in *ListGoalSubscriptionsRequest, opts ...grpc.CallOption) (*ListGoalSubscriptionsResponse, error)
@@ -502,8 +504,9 @@ type GoalServiceServer interface {
 	// Returns one visible live goal by id (baseline GoalModel.findById).
 	GetGoal(context.Context, *GetGoalRequest) (*GetGoalResponse, error)
 	// Lists visible live goals that have a graph node, with the baseline graph
-	// roll-up (finding/task counts, pending decisions, sign-off), status/agent/
-	// project/topic filters, archived tab and offset pagination.
+	// roll-up (finding/task counts, pending decisions, sign-off, total run cost
+	// and duration), status/agent/project/topic filters, archived tab and offset
+	// pagination.
 	ListGoals(context.Context, *ListGoalsRequest) (*ListGoalsResponse, error)
 	// Patches one visible goal the caller may manage (creator or workspace
 	// owner) and records an updated event when something changed.
@@ -522,8 +525,8 @@ type GoalServiceServer interface {
 	// Clears archived_at on one visible goal (baseline GoalArchiveModel.unarchive).
 	RestoreGoal(context.Context, *RestoreGoalRequest) (*RestoreGoalResponse, error)
 	// Returns the full graph snapshot of one visible goal: goal, nodes, edges,
-	// decisions, the newest 200 events and linked work versions (baseline
-	// GoalGraphModel.getGraph).
+	// decisions, the newest 200 events and linked work versions hydrated with
+	// the current Work/version display snapshot (baseline GoalGraphModel.getGraph).
 	GetGoalGraph(context.Context, *GetGoalGraphRequest) (*GetGoalGraphResponse, error)
 	// Creates a graph node and its created event. Supports problem, experiment,
 	// task, finding, decision, batch, mark kinds and template; optional scope_id
@@ -570,7 +573,8 @@ type GoalServiceServer interface {
 	DeleteGoalShare(context.Context, *DeleteGoalShareRequest) (*DeleteGoalShareResponse, error)
 	// Reads a shared goal by its share id. A link share is readable by anyone;
 	// a private share only by its owner. A non-owner read increments
-	// page_view_count and a trashed goal reads as NotFound.
+	// page_view_count, returns a redacted graph (baseline allow-list view) and a
+	// trashed goal reads as NotFound.
 	GetSharedGoal(context.Context, *GetSharedGoalRequest) (*GetSharedGoalResponse, error)
 	// Lists the subscriptions of one visible goal ordered oldest first.
 	ListGoalSubscriptions(context.Context, *ListGoalSubscriptionsRequest) (*ListGoalSubscriptionsResponse, error)

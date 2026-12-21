@@ -3239,6 +3239,1120 @@ func (x *DeleteProjectWorkingDirectoryResponse) GetId() string {
 	return ""
 }
 
+type MoveProjectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Exactly one anchor must be set.
+	BeforeId      *string `protobuf:"bytes,2,opt,name=before_id,json=beforeId,proto3,oneof" json:"before_id,omitempty"`
+	AfterId       *string `protobuf:"bytes,3,opt,name=after_id,json=afterId,proto3,oneof" json:"after_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveProjectRequest) Reset() {
+	*x = MoveProjectRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveProjectRequest) ProtoMessage() {}
+
+func (x *MoveProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveProjectRequest.ProtoReflect.Descriptor instead.
+func (*MoveProjectRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *MoveProjectRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MoveProjectRequest) GetBeforeId() string {
+	if x != nil && x.BeforeId != nil {
+		return *x.BeforeId
+	}
+	return ""
+}
+
+func (x *MoveProjectRequest) GetAfterId() string {
+	if x != nil && x.AfterId != nil {
+		return *x.AfterId
+	}
+	return ""
+}
+
+type MoveProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Moved         bool                   `protobuf:"varint,1,opt,name=moved,proto3" json:"moved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveProjectResponse) Reset() {
+	*x = MoveProjectResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveProjectResponse) ProtoMessage() {}
+
+func (x *MoveProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveProjectResponse.ProtoReflect.Descriptor instead.
+func (*MoveProjectResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *MoveProjectResponse) GetMoved() bool {
+	if x != nil {
+		return x.Moved
+	}
+	return false
+}
+
+type ProjectOverviewTask struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Identifier    *string                `protobuf:"bytes,2,opt,name=identifier,proto3,oneof" json:"identifier,omitempty"`
+	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Summary       *string                `protobuf:"bytes,5,opt,name=summary,proto3,oneof" json:"summary,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectOverviewTask) Reset() {
+	*x = ProjectOverviewTask{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectOverviewTask) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectOverviewTask) ProtoMessage() {}
+
+func (x *ProjectOverviewTask) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectOverviewTask.ProtoReflect.Descriptor instead.
+func (*ProjectOverviewTask) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ProjectOverviewTask) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProjectOverviewTask) GetIdentifier() string {
+	if x != nil && x.Identifier != nil {
+		return *x.Identifier
+	}
+	return ""
+}
+
+func (x *ProjectOverviewTask) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *ProjectOverviewTask) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ProjectOverviewTask) GetSummary() string {
+	if x != nil && x.Summary != nil {
+		return *x.Summary
+	}
+	return ""
+}
+
+func (x *ProjectOverviewTask) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type ProjectOverviewAgent struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name            *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Title           *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Avatar          *string                `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,5,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ProjectOverviewAgent) Reset() {
+	*x = ProjectOverviewAgent{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectOverviewAgent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectOverviewAgent) ProtoMessage() {}
+
+func (x *ProjectOverviewAgent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectOverviewAgent.ProtoReflect.Descriptor instead.
+func (*ProjectOverviewAgent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ProjectOverviewAgent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProjectOverviewAgent) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *ProjectOverviewAgent) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *ProjectOverviewAgent) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *ProjectOverviewAgent) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+type ProjectOverview struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	ProjectId     string                  `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TaskCount     int64                   `protobuf:"varint,2,opt,name=task_count,json=taskCount,proto3" json:"task_count,omitempty"`
+	TaskDoneCount int64                   `protobuf:"varint,3,opt,name=task_done_count,json=taskDoneCount,proto3" json:"task_done_count,omitempty"`
+	RecentTasks   []*ProjectOverviewTask  `protobuf:"bytes,4,rep,name=recent_tasks,json=recentTasks,proto3" json:"recent_tasks,omitempty"`
+	AgentCount    int64                   `protobuf:"varint,5,opt,name=agent_count,json=agentCount,proto3" json:"agent_count,omitempty"`
+	Agents        []*ProjectOverviewAgent `protobuf:"bytes,6,rep,name=agents,proto3" json:"agents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectOverview) Reset() {
+	*x = ProjectOverview{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectOverview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectOverview) ProtoMessage() {}
+
+func (x *ProjectOverview) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectOverview.ProtoReflect.Descriptor instead.
+func (*ProjectOverview) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ProjectOverview) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ProjectOverview) GetTaskCount() int64 {
+	if x != nil {
+		return x.TaskCount
+	}
+	return 0
+}
+
+func (x *ProjectOverview) GetTaskDoneCount() int64 {
+	if x != nil {
+		return x.TaskDoneCount
+	}
+	return 0
+}
+
+func (x *ProjectOverview) GetRecentTasks() []*ProjectOverviewTask {
+	if x != nil {
+		return x.RecentTasks
+	}
+	return nil
+}
+
+func (x *ProjectOverview) GetAgentCount() int64 {
+	if x != nil {
+		return x.AgentCount
+	}
+	return 0
+}
+
+func (x *ProjectOverview) GetAgents() []*ProjectOverviewAgent {
+	if x != nil {
+		return x.Agents
+	}
+	return nil
+}
+
+type ListProjectOverviewsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectOverviewsRequest) Reset() {
+	*x = ListProjectOverviewsRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectOverviewsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectOverviewsRequest) ProtoMessage() {}
+
+func (x *ListProjectOverviewsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectOverviewsRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectOverviewsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{53}
+}
+
+type ListProjectOverviewsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ProjectOverview     `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectOverviewsResponse) Reset() {
+	*x = ListProjectOverviewsResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectOverviewsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectOverviewsResponse) ProtoMessage() {}
+
+func (x *ListProjectOverviewsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectOverviewsResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectOverviewsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ListProjectOverviewsResponse) GetItems() []*ProjectOverview {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type MoveProjectTaskRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TaskId        string                 `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveProjectTaskRequest) Reset() {
+	*x = MoveProjectTaskRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveProjectTaskRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveProjectTaskRequest) ProtoMessage() {}
+
+func (x *MoveProjectTaskRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveProjectTaskRequest.ProtoReflect.Descriptor instead.
+func (*MoveProjectTaskRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *MoveProjectTaskRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *MoveProjectTaskRequest) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+type MoveProjectTaskResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Moved         bool                   `protobuf:"varint,1,opt,name=moved,proto3" json:"moved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveProjectTaskResponse) Reset() {
+	*x = MoveProjectTaskResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveProjectTaskResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveProjectTaskResponse) ProtoMessage() {}
+
+func (x *MoveProjectTaskResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveProjectTaskResponse.ProtoReflect.Descriptor instead.
+func (*MoveProjectTaskResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *MoveProjectTaskResponse) GetMoved() bool {
+	if x != nil {
+		return x.Moved
+	}
+	return false
+}
+
+type ResolveProjectWorkingDirectoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveProjectWorkingDirectoryRequest) Reset() {
+	*x = ResolveProjectWorkingDirectoryRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveProjectWorkingDirectoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveProjectWorkingDirectoryRequest) ProtoMessage() {}
+
+func (x *ResolveProjectWorkingDirectoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveProjectWorkingDirectoryRequest.ProtoReflect.Descriptor instead.
+func (*ResolveProjectWorkingDirectoryRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *ResolveProjectWorkingDirectoryRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ResolveProjectWorkingDirectoryResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Directory     *ProjectWorkingDirectory `protobuf:"bytes,1,opt,name=directory,proto3" json:"directory,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveProjectWorkingDirectoryResponse) Reset() {
+	*x = ResolveProjectWorkingDirectoryResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveProjectWorkingDirectoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveProjectWorkingDirectoryResponse) ProtoMessage() {}
+
+func (x *ResolveProjectWorkingDirectoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveProjectWorkingDirectoryResponse.ProtoReflect.Descriptor instead.
+func (*ResolveProjectWorkingDirectoryResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *ResolveProjectWorkingDirectoryResponse) GetDirectory() *ProjectWorkingDirectory {
+	if x != nil {
+		return x.Directory
+	}
+	return nil
+}
+
+type ProjectWorkingDirectoryTopic struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         *string                `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	AgentId       *string                `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	AgentTitle    *string                `protobuf:"bytes,4,opt,name=agent_title,json=agentTitle,proto3,oneof" json:"agent_title,omitempty"`
+	AgentName     *string                `protobuf:"bytes,5,opt,name=agent_name,json=agentName,proto3,oneof" json:"agent_name,omitempty"`
+	AgentAvatar   *string                `protobuf:"bytes,6,opt,name=agent_avatar,json=agentAvatar,proto3,oneof" json:"agent_avatar,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Status        *string                `protobuf:"bytes,8,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectWorkingDirectoryTopic) Reset() {
+	*x = ProjectWorkingDirectoryTopic{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectWorkingDirectoryTopic) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectWorkingDirectoryTopic) ProtoMessage() {}
+
+func (x *ProjectWorkingDirectoryTopic) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectWorkingDirectoryTopic.ProtoReflect.Descriptor instead.
+func (*ProjectWorkingDirectoryTopic) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetAgentTitle() string {
+	if x != nil && x.AgentTitle != nil {
+		return *x.AgentTitle
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetAgentName() string {
+	if x != nil && x.AgentName != nil {
+		return *x.AgentName
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetAgentAvatar() string {
+	if x != nil && x.AgentAvatar != nil {
+		return *x.AgentAvatar
+	}
+	return ""
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *ProjectWorkingDirectoryTopic) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+type ListProjectWorkingDirectoryTopicsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectWorkingDirectoryTopicsRequest) Reset() {
+	*x = ListProjectWorkingDirectoryTopicsRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectWorkingDirectoryTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectWorkingDirectoryTopicsRequest) ProtoMessage() {}
+
+func (x *ListProjectWorkingDirectoryTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectWorkingDirectoryTopicsRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectWorkingDirectoryTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ListProjectWorkingDirectoryTopicsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListProjectWorkingDirectoryTopicsResponse struct {
+	state         protoimpl.MessageState          `protogen:"open.v1"`
+	Items         []*ProjectWorkingDirectoryTopic `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectWorkingDirectoryTopicsResponse) Reset() {
+	*x = ListProjectWorkingDirectoryTopicsResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectWorkingDirectoryTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectWorkingDirectoryTopicsResponse) ProtoMessage() {}
+
+func (x *ListProjectWorkingDirectoryTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectWorkingDirectoryTopicsResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectWorkingDirectoryTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ListProjectWorkingDirectoryTopicsResponse) GetItems() []*ProjectWorkingDirectoryTopic {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type AssociateProjectTopicRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TopicId       string                 `protobuf:"bytes,2,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
+	DirectoryId   *string                `protobuf:"bytes,3,opt,name=directory_id,json=directoryId,proto3,oneof" json:"directory_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssociateProjectTopicRequest) Reset() {
+	*x = AssociateProjectTopicRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssociateProjectTopicRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssociateProjectTopicRequest) ProtoMessage() {}
+
+func (x *AssociateProjectTopicRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssociateProjectTopicRequest.ProtoReflect.Descriptor instead.
+func (*AssociateProjectTopicRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *AssociateProjectTopicRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *AssociateProjectTopicRequest) GetTopicId() string {
+	if x != nil {
+		return x.TopicId
+	}
+	return ""
+}
+
+func (x *AssociateProjectTopicRequest) GetDirectoryId() string {
+	if x != nil && x.DirectoryId != nil {
+		return *x.DirectoryId
+	}
+	return ""
+}
+
+type AssociateProjectTopicResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	TopicId       string                 `protobuf:"bytes,2,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
+	DirectoryId   *string                `protobuf:"bytes,3,opt,name=directory_id,json=directoryId,proto3,oneof" json:"directory_id,omitempty"`
+	Updated       bool                   `protobuf:"varint,4,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssociateProjectTopicResponse) Reset() {
+	*x = AssociateProjectTopicResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssociateProjectTopicResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssociateProjectTopicResponse) ProtoMessage() {}
+
+func (x *AssociateProjectTopicResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssociateProjectTopicResponse.ProtoReflect.Descriptor instead.
+func (*AssociateProjectTopicResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *AssociateProjectTopicResponse) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *AssociateProjectTopicResponse) GetTopicId() string {
+	if x != nil {
+		return x.TopicId
+	}
+	return ""
+}
+
+func (x *AssociateProjectTopicResponse) GetDirectoryId() string {
+	if x != nil && x.DirectoryId != nil {
+		return *x.DirectoryId
+	}
+	return ""
+}
+
+func (x *AssociateProjectTopicResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+type GetProjectExecutionOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectExecutionOrderRequest) Reset() {
+	*x = GetProjectExecutionOrderRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectExecutionOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectExecutionOrderRequest) ProtoMessage() {}
+
+func (x *GetProjectExecutionOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectExecutionOrderRequest.ProtoReflect.Descriptor instead.
+func (*GetProjectExecutionOrderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *GetProjectExecutionOrderRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type GetProjectExecutionOrderResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ordered runner ids: project working-directory ids and "sandbox".
+	Order         []string `protobuf:"bytes,1,rep,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectExecutionOrderResponse) Reset() {
+	*x = GetProjectExecutionOrderResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectExecutionOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectExecutionOrderResponse) ProtoMessage() {}
+
+func (x *GetProjectExecutionOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectExecutionOrderResponse.ProtoReflect.Descriptor instead.
+func (*GetProjectExecutionOrderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *GetProjectExecutionOrderResponse) GetOrder() []string {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+type ReorderProjectExecutionEnvironmentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Order         []string               `protobuf:"bytes,2,rep,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderProjectExecutionEnvironmentsRequest) Reset() {
+	*x = ReorderProjectExecutionEnvironmentsRequest{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderProjectExecutionEnvironmentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderProjectExecutionEnvironmentsRequest) ProtoMessage() {}
+
+func (x *ReorderProjectExecutionEnvironmentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderProjectExecutionEnvironmentsRequest.ProtoReflect.Descriptor instead.
+func (*ReorderProjectExecutionEnvironmentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ReorderProjectExecutionEnvironmentsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ReorderProjectExecutionEnvironmentsRequest) GetOrder() []string {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+type ReorderProjectExecutionEnvironmentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Order         []string               `protobuf:"bytes,1,rep,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderProjectExecutionEnvironmentsResponse) Reset() {
+	*x = ReorderProjectExecutionEnvironmentsResponse{}
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderProjectExecutionEnvironmentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderProjectExecutionEnvironmentsResponse) ProtoMessage() {}
+
+func (x *ReorderProjectExecutionEnvironmentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_workspace_project_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderProjectExecutionEnvironmentsResponse.ProtoReflect.Descriptor instead.
+func (*ReorderProjectExecutionEnvironmentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_workspace_project_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ReorderProjectExecutionEnvironmentsResponse) GetOrder() []string {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
 var File_lobehub_v1_workspace_project_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_workspace_project_proto_rawDesc = "" +
@@ -3561,7 +4675,109 @@ const file_lobehub_v1_workspace_project_proto_rawDesc = "" +
 	"\adeleted\x18\x01 \x01(\bR\adeleted\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x0e\n" +
-	"\x02id\x18\x03 \x01(\tR\x02id*\xf7\x01\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\"\x81\x01\n" +
+	"\x12MoveProjectRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
+	"\tbefore_id\x18\x02 \x01(\tH\x00R\bbeforeId\x88\x01\x01\x12\x1e\n" +
+	"\bafter_id\x18\x03 \x01(\tH\x01R\aafterId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_before_idB\v\n" +
+	"\t_after_id\"+\n" +
+	"\x13MoveProjectResponse\x12\x14\n" +
+	"\x05moved\x18\x01 \x01(\bR\x05moved\"\xf9\x01\n" +
+	"\x13ProjectOverviewTask\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
+	"\n" +
+	"identifier\x18\x02 \x01(\tH\x00R\n" +
+	"identifier\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x03 \x01(\tH\x01R\x04name\x88\x01\x01\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1d\n" +
+	"\asummary\x18\x05 \x01(\tH\x02R\asummary\x88\x01\x01\x129\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\r\n" +
+	"\v_identifierB\a\n" +
+	"\x05_nameB\n" +
+	"\n" +
+	"\b_summary\"\xda\x01\n" +
+	"\x14ProjectOverviewAgent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x01R\x05title\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x04 \x01(\tH\x02R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x05 \x01(\tH\x03R\x0fbackgroundColor\x88\x01\x01B\a\n" +
+	"\x05_nameB\b\n" +
+	"\x06_titleB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_color\"\xaa\x02\n" +
+	"\x0fProjectOverview\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
+	"\n" +
+	"task_count\x18\x02 \x01(\x03R\ttaskCount\x12&\n" +
+	"\x0ftask_done_count\x18\x03 \x01(\x03R\rtaskDoneCount\x12L\n" +
+	"\frecent_tasks\x18\x04 \x03(\v2).lobehub.v1.workspace.ProjectOverviewTaskR\vrecentTasks\x12\x1f\n" +
+	"\vagent_count\x18\x05 \x01(\x03R\n" +
+	"agentCount\x12B\n" +
+	"\x06agents\x18\x06 \x03(\v2*.lobehub.v1.workspace.ProjectOverviewAgentR\x06agents\"\x1d\n" +
+	"\x1bListProjectOverviewsRequest\"[\n" +
+	"\x1cListProjectOverviewsResponse\x12;\n" +
+	"\x05items\x18\x01 \x03(\v2%.lobehub.v1.workspace.ProjectOverviewR\x05items\"P\n" +
+	"\x16MoveProjectTaskRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x17\n" +
+	"\atask_id\x18\x02 \x01(\tR\x06taskId\"/\n" +
+	"\x17MoveProjectTaskResponse\x12\x14\n" +
+	"\x05moved\x18\x01 \x01(\bR\x05moved\"7\n" +
+	"%ResolveProjectWorkingDirectoryRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"u\n" +
+	"&ResolveProjectWorkingDirectoryResponse\x12K\n" +
+	"\tdirectory\x18\x01 \x01(\v2-.lobehub.v1.workspace.ProjectWorkingDirectoryR\tdirectory\"\x85\x03\n" +
+	"\x1cProjectWorkingDirectoryTopic\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1e\n" +
+	"\bagent_id\x18\x03 \x01(\tH\x01R\aagentId\x88\x01\x01\x12$\n" +
+	"\vagent_title\x18\x04 \x01(\tH\x02R\n" +
+	"agentTitle\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"agent_name\x18\x05 \x01(\tH\x03R\tagentName\x88\x01\x01\x12&\n" +
+	"\fagent_avatar\x18\x06 \x01(\tH\x04R\vagentAvatar\x88\x01\x01\x129\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1b\n" +
+	"\x06status\x18\b \x01(\tH\x05R\x06status\x88\x01\x01B\b\n" +
+	"\x06_titleB\v\n" +
+	"\t_agent_idB\x0e\n" +
+	"\f_agent_titleB\r\n" +
+	"\v_agent_nameB\x0f\n" +
+	"\r_agent_avatarB\t\n" +
+	"\a_status\":\n" +
+	"(ListProjectWorkingDirectoryTopicsRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"u\n" +
+	")ListProjectWorkingDirectoryTopicsResponse\x12H\n" +
+	"\x05items\x18\x01 \x03(\v22.lobehub.v1.workspace.ProjectWorkingDirectoryTopicR\x05items\"\x91\x01\n" +
+	"\x1cAssociateProjectTopicRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x19\n" +
+	"\btopic_id\x18\x02 \x01(\tR\atopicId\x12&\n" +
+	"\fdirectory_id\x18\x03 \x01(\tH\x00R\vdirectoryId\x88\x01\x01B\x0f\n" +
+	"\r_directory_id\"\xac\x01\n" +
+	"\x1dAssociateProjectTopicResponse\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x19\n" +
+	"\btopic_id\x18\x02 \x01(\tR\atopicId\x12&\n" +
+	"\fdirectory_id\x18\x03 \x01(\tH\x00R\vdirectoryId\x88\x01\x01\x12\x18\n" +
+	"\aupdated\x18\x04 \x01(\bR\aupdatedB\x0f\n" +
+	"\r_directory_id\"@\n" +
+	"\x1fGetProjectExecutionOrderRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\"8\n" +
+	" GetProjectExecutionOrderResponse\x12\x14\n" +
+	"\x05order\x18\x01 \x03(\tR\x05order\"a\n" +
+	"*ReorderProjectExecutionEnvironmentsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +
+	"\x05order\x18\x02 \x03(\tR\x05order\"C\n" +
+	"+ReorderProjectExecutionEnvironmentsResponse\x12\x14\n" +
+	"\x05order\x18\x01 \x03(\tR\x05order*\xf7\x01\n" +
 	"\rProjectStatus\x12\x1e\n" +
 	"\x1aPROJECT_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PROJECT_STATUS_BACKLOG\x10\x01\x12\x19\n" +
@@ -3583,7 +4799,7 @@ const file_lobehub_v1_workspace_project_proto_rawDesc = "" +
 	"!ProjectWorkingDirectoryPermission\x124\n" +
 	"0PROJECT_WORKING_DIRECTORY_PERMISSION_UNSPECIFIED\x10\x00\x122\n" +
 	".PROJECT_WORKING_DIRECTORY_PERMISSION_READ_ONLY\x10\x01\x123\n" +
-	"/PROJECT_WORKING_DIRECTORY_PERMISSION_READ_WRITE\x10\x022\xbe\x10\n" +
+	"/PROJECT_WORKING_DIRECTORY_PERMISSION_READ_WRITE\x10\x022\x91\x13\n" +
 	"\x0eProjectService\x12\x9e\x01\n" +
 	"\x1fCheckProjectIdentifierAvailable\x12<.lobehub.v1.workspace.CheckProjectIdentifierAvailableRequest\x1a=.lobehub.v1.workspace.CheckProjectIdentifierAvailableResponse\x12h\n" +
 	"\rCreateProject\x12*.lobehub.v1.workspace.CreateProjectRequest\x1a+.lobehub.v1.workspace.CreateProjectResponse\x12_\n" +
@@ -3602,13 +4818,21 @@ const file_lobehub_v1_workspace_project_proto_rawDesc = "" +
 	"\x17ListProjectEnvironments\x124.lobehub.v1.workspace.ListProjectEnvironmentsRequest\x1a5.lobehub.v1.workspace.ListProjectEnvironmentsResponse\x12\x80\x01\n" +
 	"\x15AddProjectEnvironment\x122.lobehub.v1.workspace.AddProjectEnvironmentRequest\x1a3.lobehub.v1.workspace.AddProjectEnvironmentResponse\x12\x89\x01\n" +
 	"\x18UpdateProjectEnvironment\x125.lobehub.v1.workspace.UpdateProjectEnvironmentRequest\x1a6.lobehub.v1.workspace.UpdateProjectEnvironmentResponse\x12\x89\x01\n" +
-	"\x18RemoveProjectEnvironment\x125.lobehub.v1.workspace.RemoveProjectEnvironmentRequest\x1a6.lobehub.v1.workspace.RemoveProjectEnvironmentResponse2\x9e\x06\n" +
+	"\x18RemoveProjectEnvironment\x125.lobehub.v1.workspace.RemoveProjectEnvironmentRequest\x1a6.lobehub.v1.workspace.RemoveProjectEnvironmentResponse\x12b\n" +
+	"\vMoveProject\x12(.lobehub.v1.workspace.MoveProjectRequest\x1a).lobehub.v1.workspace.MoveProjectResponse\x12}\n" +
+	"\x14ListProjectOverviews\x121.lobehub.v1.workspace.ListProjectOverviewsRequest\x1a2.lobehub.v1.workspace.ListProjectOverviewsResponse\x12n\n" +
+	"\x0fMoveProjectTask\x12,.lobehub.v1.workspace.MoveProjectTaskRequest\x1a-.lobehub.v1.workspace.MoveProjectTaskResponse2\x9f\f\n" +
 	"\x1eProjectWorkingDirectoryService\x12\x98\x01\n" +
 	"\x1dListProjectWorkingDirectories\x12:.lobehub.v1.workspace.ListProjectWorkingDirectoriesRequest\x1a;.lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse\x12\x8f\x01\n" +
 	"\x1aGetProjectWorkingDirectory\x127.lobehub.v1.workspace.GetProjectWorkingDirectoryRequest\x1a8.lobehub.v1.workspace.GetProjectWorkingDirectoryResponse\x12\x98\x01\n" +
 	"\x1dCreateProjectWorkingDirectory\x12:.lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest\x1a;.lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse\x12\x98\x01\n" +
 	"\x1dUpdateProjectWorkingDirectory\x12:.lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest\x1a;.lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse\x12\x98\x01\n" +
-	"\x1dDeleteProjectWorkingDirectory\x12:.lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest\x1a;.lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1b\x06proto3"
+	"\x1dDeleteProjectWorkingDirectory\x12:.lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest\x1a;.lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponse\x12\x9b\x01\n" +
+	"\x1eResolveProjectWorkingDirectory\x12;.lobehub.v1.workspace.ResolveProjectWorkingDirectoryRequest\x1a<.lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse\x12\xa4\x01\n" +
+	"!ListProjectWorkingDirectoryTopics\x12>.lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsRequest\x1a?.lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse\x12\x80\x01\n" +
+	"\x15AssociateProjectTopic\x122.lobehub.v1.workspace.AssociateProjectTopicRequest\x1a3.lobehub.v1.workspace.AssociateProjectTopicResponse\x12\x89\x01\n" +
+	"\x18GetProjectExecutionOrder\x125.lobehub.v1.workspace.GetProjectExecutionOrderRequest\x1a6.lobehub.v1.workspace.GetProjectExecutionOrderResponse\x12\xaa\x01\n" +
+	"#ReorderProjectExecutionEnvironments\x12@.lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsRequest\x1aA.lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsResponseBMZKgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace;workspacev1b\x06proto3"
 
 var (
 	file_lobehub_v1_workspace_project_proto_rawDescOnce sync.Once
@@ -3623,92 +4847,112 @@ func file_lobehub_v1_workspace_project_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_workspace_project_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_lobehub_v1_workspace_project_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_lobehub_v1_workspace_project_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_lobehub_v1_workspace_project_proto_goTypes = []any{
-	(ProjectStatus)(0),                              // 0: lobehub.v1.workspace.ProjectStatus
-	(ProjectVisibility)(0),                          // 1: lobehub.v1.workspace.ProjectVisibility
-	(ProjectMemberRole)(0),                          // 2: lobehub.v1.workspace.ProjectMemberRole
-	(ProjectWorkingDirectoryPermission)(0),          // 3: lobehub.v1.workspace.ProjectWorkingDirectoryPermission
-	(*Project)(nil),                                 // 4: lobehub.v1.workspace.Project
-	(*ProjectWorkingDirectory)(nil),                 // 5: lobehub.v1.workspace.ProjectWorkingDirectory
-	(*ProjectMember)(nil),                           // 6: lobehub.v1.workspace.ProjectMember
-	(*ProjectEnvironment)(nil),                      // 7: lobehub.v1.workspace.ProjectEnvironment
-	(*CheckProjectIdentifierAvailableRequest)(nil),  // 8: lobehub.v1.workspace.CheckProjectIdentifierAvailableRequest
-	(*CheckProjectIdentifierAvailableResponse)(nil), // 9: lobehub.v1.workspace.CheckProjectIdentifierAvailableResponse
-	(*CreateProjectRequest)(nil),                    // 10: lobehub.v1.workspace.CreateProjectRequest
-	(*CreateProjectResponse)(nil),                   // 11: lobehub.v1.workspace.CreateProjectResponse
-	(*GetProjectRequest)(nil),                       // 12: lobehub.v1.workspace.GetProjectRequest
-	(*GetProjectResponse)(nil),                      // 13: lobehub.v1.workspace.GetProjectResponse
-	(*ListProjectsRequest)(nil),                     // 14: lobehub.v1.workspace.ListProjectsRequest
-	(*ListProjectsResponse)(nil),                    // 15: lobehub.v1.workspace.ListProjectsResponse
-	(*UpdateProjectRequest)(nil),                    // 16: lobehub.v1.workspace.UpdateProjectRequest
-	(*UpdateProjectResponse)(nil),                   // 17: lobehub.v1.workspace.UpdateProjectResponse
-	(*UpdateProjectStatusRequest)(nil),              // 18: lobehub.v1.workspace.UpdateProjectStatusRequest
-	(*UpdateProjectStatusResponse)(nil),             // 19: lobehub.v1.workspace.UpdateProjectStatusResponse
-	(*DeleteProjectRequest)(nil),                    // 20: lobehub.v1.workspace.DeleteProjectRequest
-	(*DeleteProjectResponse)(nil),                   // 21: lobehub.v1.workspace.DeleteProjectResponse
-	(*GetProjectMemberRequest)(nil),                 // 22: lobehub.v1.workspace.GetProjectMemberRequest
-	(*GetProjectMemberResponse)(nil),                // 23: lobehub.v1.workspace.GetProjectMemberResponse
-	(*ListProjectMembersRequest)(nil),               // 24: lobehub.v1.workspace.ListProjectMembersRequest
-	(*ListProjectMembersResponse)(nil),              // 25: lobehub.v1.workspace.ListProjectMembersResponse
-	(*AddProjectMemberRequest)(nil),                 // 26: lobehub.v1.workspace.AddProjectMemberRequest
-	(*AddProjectMemberResponse)(nil),                // 27: lobehub.v1.workspace.AddProjectMemberResponse
-	(*UpdateProjectMemberRoleRequest)(nil),          // 28: lobehub.v1.workspace.UpdateProjectMemberRoleRequest
-	(*UpdateProjectMemberRoleResponse)(nil),         // 29: lobehub.v1.workspace.UpdateProjectMemberRoleResponse
-	(*RemoveProjectMemberRequest)(nil),              // 30: lobehub.v1.workspace.RemoveProjectMemberRequest
-	(*RemoveProjectMemberResponse)(nil),             // 31: lobehub.v1.workspace.RemoveProjectMemberResponse
-	(*GetProjectEnvironmentRequest)(nil),            // 32: lobehub.v1.workspace.GetProjectEnvironmentRequest
-	(*GetProjectEnvironmentResponse)(nil),           // 33: lobehub.v1.workspace.GetProjectEnvironmentResponse
-	(*ListProjectEnvironmentsRequest)(nil),          // 34: lobehub.v1.workspace.ListProjectEnvironmentsRequest
-	(*ListProjectEnvironmentsResponse)(nil),         // 35: lobehub.v1.workspace.ListProjectEnvironmentsResponse
-	(*AddProjectEnvironmentRequest)(nil),            // 36: lobehub.v1.workspace.AddProjectEnvironmentRequest
-	(*AddProjectEnvironmentResponse)(nil),           // 37: lobehub.v1.workspace.AddProjectEnvironmentResponse
-	(*UpdateProjectEnvironmentRequest)(nil),         // 38: lobehub.v1.workspace.UpdateProjectEnvironmentRequest
-	(*UpdateProjectEnvironmentResponse)(nil),        // 39: lobehub.v1.workspace.UpdateProjectEnvironmentResponse
-	(*RemoveProjectEnvironmentRequest)(nil),         // 40: lobehub.v1.workspace.RemoveProjectEnvironmentRequest
-	(*RemoveProjectEnvironmentResponse)(nil),        // 41: lobehub.v1.workspace.RemoveProjectEnvironmentResponse
-	(*ListProjectWorkingDirectoriesRequest)(nil),    // 42: lobehub.v1.workspace.ListProjectWorkingDirectoriesRequest
-	(*ListProjectWorkingDirectoriesResponse)(nil),   // 43: lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse
-	(*GetProjectWorkingDirectoryRequest)(nil),       // 44: lobehub.v1.workspace.GetProjectWorkingDirectoryRequest
-	(*GetProjectWorkingDirectoryResponse)(nil),      // 45: lobehub.v1.workspace.GetProjectWorkingDirectoryResponse
-	(*CreateProjectWorkingDirectoryRequest)(nil),    // 46: lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest
-	(*CreateProjectWorkingDirectoryResponse)(nil),   // 47: lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse
-	(*UpdateProjectWorkingDirectoryRequest)(nil),    // 48: lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest
-	(*UpdateProjectWorkingDirectoryResponse)(nil),   // 49: lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse
-	(*DeleteProjectWorkingDirectoryRequest)(nil),    // 50: lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest
-	(*DeleteProjectWorkingDirectoryResponse)(nil),   // 51: lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponse
-	(*timestamppb.Timestamp)(nil),                   // 52: google.protobuf.Timestamp
-	(*NullableString)(nil),                          // 53: lobehub.v1.workspace.NullableString
+	(ProjectStatus)(0),                                  // 0: lobehub.v1.workspace.ProjectStatus
+	(ProjectVisibility)(0),                              // 1: lobehub.v1.workspace.ProjectVisibility
+	(ProjectMemberRole)(0),                              // 2: lobehub.v1.workspace.ProjectMemberRole
+	(ProjectWorkingDirectoryPermission)(0),              // 3: lobehub.v1.workspace.ProjectWorkingDirectoryPermission
+	(*Project)(nil),                                     // 4: lobehub.v1.workspace.Project
+	(*ProjectWorkingDirectory)(nil),                     // 5: lobehub.v1.workspace.ProjectWorkingDirectory
+	(*ProjectMember)(nil),                               // 6: lobehub.v1.workspace.ProjectMember
+	(*ProjectEnvironment)(nil),                          // 7: lobehub.v1.workspace.ProjectEnvironment
+	(*CheckProjectIdentifierAvailableRequest)(nil),      // 8: lobehub.v1.workspace.CheckProjectIdentifierAvailableRequest
+	(*CheckProjectIdentifierAvailableResponse)(nil),     // 9: lobehub.v1.workspace.CheckProjectIdentifierAvailableResponse
+	(*CreateProjectRequest)(nil),                        // 10: lobehub.v1.workspace.CreateProjectRequest
+	(*CreateProjectResponse)(nil),                       // 11: lobehub.v1.workspace.CreateProjectResponse
+	(*GetProjectRequest)(nil),                           // 12: lobehub.v1.workspace.GetProjectRequest
+	(*GetProjectResponse)(nil),                          // 13: lobehub.v1.workspace.GetProjectResponse
+	(*ListProjectsRequest)(nil),                         // 14: lobehub.v1.workspace.ListProjectsRequest
+	(*ListProjectsResponse)(nil),                        // 15: lobehub.v1.workspace.ListProjectsResponse
+	(*UpdateProjectRequest)(nil),                        // 16: lobehub.v1.workspace.UpdateProjectRequest
+	(*UpdateProjectResponse)(nil),                       // 17: lobehub.v1.workspace.UpdateProjectResponse
+	(*UpdateProjectStatusRequest)(nil),                  // 18: lobehub.v1.workspace.UpdateProjectStatusRequest
+	(*UpdateProjectStatusResponse)(nil),                 // 19: lobehub.v1.workspace.UpdateProjectStatusResponse
+	(*DeleteProjectRequest)(nil),                        // 20: lobehub.v1.workspace.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil),                       // 21: lobehub.v1.workspace.DeleteProjectResponse
+	(*GetProjectMemberRequest)(nil),                     // 22: lobehub.v1.workspace.GetProjectMemberRequest
+	(*GetProjectMemberResponse)(nil),                    // 23: lobehub.v1.workspace.GetProjectMemberResponse
+	(*ListProjectMembersRequest)(nil),                   // 24: lobehub.v1.workspace.ListProjectMembersRequest
+	(*ListProjectMembersResponse)(nil),                  // 25: lobehub.v1.workspace.ListProjectMembersResponse
+	(*AddProjectMemberRequest)(nil),                     // 26: lobehub.v1.workspace.AddProjectMemberRequest
+	(*AddProjectMemberResponse)(nil),                    // 27: lobehub.v1.workspace.AddProjectMemberResponse
+	(*UpdateProjectMemberRoleRequest)(nil),              // 28: lobehub.v1.workspace.UpdateProjectMemberRoleRequest
+	(*UpdateProjectMemberRoleResponse)(nil),             // 29: lobehub.v1.workspace.UpdateProjectMemberRoleResponse
+	(*RemoveProjectMemberRequest)(nil),                  // 30: lobehub.v1.workspace.RemoveProjectMemberRequest
+	(*RemoveProjectMemberResponse)(nil),                 // 31: lobehub.v1.workspace.RemoveProjectMemberResponse
+	(*GetProjectEnvironmentRequest)(nil),                // 32: lobehub.v1.workspace.GetProjectEnvironmentRequest
+	(*GetProjectEnvironmentResponse)(nil),               // 33: lobehub.v1.workspace.GetProjectEnvironmentResponse
+	(*ListProjectEnvironmentsRequest)(nil),              // 34: lobehub.v1.workspace.ListProjectEnvironmentsRequest
+	(*ListProjectEnvironmentsResponse)(nil),             // 35: lobehub.v1.workspace.ListProjectEnvironmentsResponse
+	(*AddProjectEnvironmentRequest)(nil),                // 36: lobehub.v1.workspace.AddProjectEnvironmentRequest
+	(*AddProjectEnvironmentResponse)(nil),               // 37: lobehub.v1.workspace.AddProjectEnvironmentResponse
+	(*UpdateProjectEnvironmentRequest)(nil),             // 38: lobehub.v1.workspace.UpdateProjectEnvironmentRequest
+	(*UpdateProjectEnvironmentResponse)(nil),            // 39: lobehub.v1.workspace.UpdateProjectEnvironmentResponse
+	(*RemoveProjectEnvironmentRequest)(nil),             // 40: lobehub.v1.workspace.RemoveProjectEnvironmentRequest
+	(*RemoveProjectEnvironmentResponse)(nil),            // 41: lobehub.v1.workspace.RemoveProjectEnvironmentResponse
+	(*ListProjectWorkingDirectoriesRequest)(nil),        // 42: lobehub.v1.workspace.ListProjectWorkingDirectoriesRequest
+	(*ListProjectWorkingDirectoriesResponse)(nil),       // 43: lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse
+	(*GetProjectWorkingDirectoryRequest)(nil),           // 44: lobehub.v1.workspace.GetProjectWorkingDirectoryRequest
+	(*GetProjectWorkingDirectoryResponse)(nil),          // 45: lobehub.v1.workspace.GetProjectWorkingDirectoryResponse
+	(*CreateProjectWorkingDirectoryRequest)(nil),        // 46: lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest
+	(*CreateProjectWorkingDirectoryResponse)(nil),       // 47: lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse
+	(*UpdateProjectWorkingDirectoryRequest)(nil),        // 48: lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest
+	(*UpdateProjectWorkingDirectoryResponse)(nil),       // 49: lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse
+	(*DeleteProjectWorkingDirectoryRequest)(nil),        // 50: lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest
+	(*DeleteProjectWorkingDirectoryResponse)(nil),       // 51: lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponse
+	(*MoveProjectRequest)(nil),                          // 52: lobehub.v1.workspace.MoveProjectRequest
+	(*MoveProjectResponse)(nil),                         // 53: lobehub.v1.workspace.MoveProjectResponse
+	(*ProjectOverviewTask)(nil),                         // 54: lobehub.v1.workspace.ProjectOverviewTask
+	(*ProjectOverviewAgent)(nil),                        // 55: lobehub.v1.workspace.ProjectOverviewAgent
+	(*ProjectOverview)(nil),                             // 56: lobehub.v1.workspace.ProjectOverview
+	(*ListProjectOverviewsRequest)(nil),                 // 57: lobehub.v1.workspace.ListProjectOverviewsRequest
+	(*ListProjectOverviewsResponse)(nil),                // 58: lobehub.v1.workspace.ListProjectOverviewsResponse
+	(*MoveProjectTaskRequest)(nil),                      // 59: lobehub.v1.workspace.MoveProjectTaskRequest
+	(*MoveProjectTaskResponse)(nil),                     // 60: lobehub.v1.workspace.MoveProjectTaskResponse
+	(*ResolveProjectWorkingDirectoryRequest)(nil),       // 61: lobehub.v1.workspace.ResolveProjectWorkingDirectoryRequest
+	(*ResolveProjectWorkingDirectoryResponse)(nil),      // 62: lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse
+	(*ProjectWorkingDirectoryTopic)(nil),                // 63: lobehub.v1.workspace.ProjectWorkingDirectoryTopic
+	(*ListProjectWorkingDirectoryTopicsRequest)(nil),    // 64: lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsRequest
+	(*ListProjectWorkingDirectoryTopicsResponse)(nil),   // 65: lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse
+	(*AssociateProjectTopicRequest)(nil),                // 66: lobehub.v1.workspace.AssociateProjectTopicRequest
+	(*AssociateProjectTopicResponse)(nil),               // 67: lobehub.v1.workspace.AssociateProjectTopicResponse
+	(*GetProjectExecutionOrderRequest)(nil),             // 68: lobehub.v1.workspace.GetProjectExecutionOrderRequest
+	(*GetProjectExecutionOrderResponse)(nil),            // 69: lobehub.v1.workspace.GetProjectExecutionOrderResponse
+	(*ReorderProjectExecutionEnvironmentsRequest)(nil),  // 70: lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsRequest
+	(*ReorderProjectExecutionEnvironmentsResponse)(nil), // 71: lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsResponse
+	(*timestamppb.Timestamp)(nil),                       // 72: google.protobuf.Timestamp
+	(*NullableString)(nil),                              // 73: lobehub.v1.workspace.NullableString
 }
 var file_lobehub_v1_workspace_project_proto_depIdxs = []int32{
 	0,  // 0: lobehub.v1.workspace.Project.status:type_name -> lobehub.v1.workspace.ProjectStatus
 	1,  // 1: lobehub.v1.workspace.Project.visibility:type_name -> lobehub.v1.workspace.ProjectVisibility
-	52, // 2: lobehub.v1.workspace.Project.started_at:type_name -> google.protobuf.Timestamp
-	52, // 3: lobehub.v1.workspace.Project.completed_at:type_name -> google.protobuf.Timestamp
-	52, // 4: lobehub.v1.workspace.Project.archived_at:type_name -> google.protobuf.Timestamp
-	52, // 5: lobehub.v1.workspace.Project.accessed_at:type_name -> google.protobuf.Timestamp
-	52, // 6: lobehub.v1.workspace.Project.created_at:type_name -> google.protobuf.Timestamp
-	52, // 7: lobehub.v1.workspace.Project.updated_at:type_name -> google.protobuf.Timestamp
-	52, // 8: lobehub.v1.workspace.Project.deleted_at:type_name -> google.protobuf.Timestamp
+	72, // 2: lobehub.v1.workspace.Project.started_at:type_name -> google.protobuf.Timestamp
+	72, // 3: lobehub.v1.workspace.Project.completed_at:type_name -> google.protobuf.Timestamp
+	72, // 4: lobehub.v1.workspace.Project.archived_at:type_name -> google.protobuf.Timestamp
+	72, // 5: lobehub.v1.workspace.Project.accessed_at:type_name -> google.protobuf.Timestamp
+	72, // 6: lobehub.v1.workspace.Project.created_at:type_name -> google.protobuf.Timestamp
+	72, // 7: lobehub.v1.workspace.Project.updated_at:type_name -> google.protobuf.Timestamp
+	72, // 8: lobehub.v1.workspace.Project.deleted_at:type_name -> google.protobuf.Timestamp
 	3,  // 9: lobehub.v1.workspace.ProjectWorkingDirectory.permission:type_name -> lobehub.v1.workspace.ProjectWorkingDirectoryPermission
-	52, // 10: lobehub.v1.workspace.ProjectWorkingDirectory.accessed_at:type_name -> google.protobuf.Timestamp
-	52, // 11: lobehub.v1.workspace.ProjectWorkingDirectory.created_at:type_name -> google.protobuf.Timestamp
-	52, // 12: lobehub.v1.workspace.ProjectWorkingDirectory.updated_at:type_name -> google.protobuf.Timestamp
+	72, // 10: lobehub.v1.workspace.ProjectWorkingDirectory.accessed_at:type_name -> google.protobuf.Timestamp
+	72, // 11: lobehub.v1.workspace.ProjectWorkingDirectory.created_at:type_name -> google.protobuf.Timestamp
+	72, // 12: lobehub.v1.workspace.ProjectWorkingDirectory.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 13: lobehub.v1.workspace.ProjectMember.role:type_name -> lobehub.v1.workspace.ProjectMemberRole
-	52, // 14: lobehub.v1.workspace.ProjectMember.accessed_at:type_name -> google.protobuf.Timestamp
-	52, // 15: lobehub.v1.workspace.ProjectMember.created_at:type_name -> google.protobuf.Timestamp
-	52, // 16: lobehub.v1.workspace.ProjectMember.updated_at:type_name -> google.protobuf.Timestamp
-	52, // 17: lobehub.v1.workspace.ProjectEnvironment.accessed_at:type_name -> google.protobuf.Timestamp
-	52, // 18: lobehub.v1.workspace.ProjectEnvironment.created_at:type_name -> google.protobuf.Timestamp
-	52, // 19: lobehub.v1.workspace.ProjectEnvironment.updated_at:type_name -> google.protobuf.Timestamp
+	72, // 14: lobehub.v1.workspace.ProjectMember.accessed_at:type_name -> google.protobuf.Timestamp
+	72, // 15: lobehub.v1.workspace.ProjectMember.created_at:type_name -> google.protobuf.Timestamp
+	72, // 16: lobehub.v1.workspace.ProjectMember.updated_at:type_name -> google.protobuf.Timestamp
+	72, // 17: lobehub.v1.workspace.ProjectEnvironment.accessed_at:type_name -> google.protobuf.Timestamp
+	72, // 18: lobehub.v1.workspace.ProjectEnvironment.created_at:type_name -> google.protobuf.Timestamp
+	72, // 19: lobehub.v1.workspace.ProjectEnvironment.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 20: lobehub.v1.workspace.CreateProjectRequest.visibility:type_name -> lobehub.v1.workspace.ProjectVisibility
 	4,  // 21: lobehub.v1.workspace.CreateProjectResponse.project:type_name -> lobehub.v1.workspace.Project
 	4,  // 22: lobehub.v1.workspace.GetProjectResponse.project:type_name -> lobehub.v1.workspace.Project
 	0,  // 23: lobehub.v1.workspace.ListProjectsRequest.statuses:type_name -> lobehub.v1.workspace.ProjectStatus
 	4,  // 24: lobehub.v1.workspace.ListProjectsResponse.items:type_name -> lobehub.v1.workspace.Project
-	53, // 25: lobehub.v1.workspace.UpdateProjectRequest.slug:type_name -> lobehub.v1.workspace.NullableString
-	53, // 26: lobehub.v1.workspace.UpdateProjectRequest.description:type_name -> lobehub.v1.workspace.NullableString
-	53, // 27: lobehub.v1.workspace.UpdateProjectRequest.avatar:type_name -> lobehub.v1.workspace.NullableString
+	73, // 25: lobehub.v1.workspace.UpdateProjectRequest.slug:type_name -> lobehub.v1.workspace.NullableString
+	73, // 26: lobehub.v1.workspace.UpdateProjectRequest.description:type_name -> lobehub.v1.workspace.NullableString
+	73, // 27: lobehub.v1.workspace.UpdateProjectRequest.avatar:type_name -> lobehub.v1.workspace.NullableString
 	1,  // 28: lobehub.v1.workspace.UpdateProjectRequest.visibility:type_name -> lobehub.v1.workspace.ProjectVisibility
 	4,  // 29: lobehub.v1.workspace.UpdateProjectResponse.project:type_name -> lobehub.v1.workspace.Project
 	0,  // 30: lobehub.v1.workspace.UpdateProjectStatusRequest.status:type_name -> lobehub.v1.workspace.ProjectStatus
@@ -3722,64 +4966,87 @@ var file_lobehub_v1_workspace_project_proto_depIdxs = []int32{
 	7,  // 38: lobehub.v1.workspace.GetProjectEnvironmentResponse.environment:type_name -> lobehub.v1.workspace.ProjectEnvironment
 	7,  // 39: lobehub.v1.workspace.ListProjectEnvironmentsResponse.items:type_name -> lobehub.v1.workspace.ProjectEnvironment
 	7,  // 40: lobehub.v1.workspace.AddProjectEnvironmentResponse.environment:type_name -> lobehub.v1.workspace.ProjectEnvironment
-	53, // 41: lobehub.v1.workspace.UpdateProjectEnvironmentRequest.default_instance_id:type_name -> lobehub.v1.workspace.NullableString
+	73, // 41: lobehub.v1.workspace.UpdateProjectEnvironmentRequest.default_instance_id:type_name -> lobehub.v1.workspace.NullableString
 	7,  // 42: lobehub.v1.workspace.UpdateProjectEnvironmentResponse.environment:type_name -> lobehub.v1.workspace.ProjectEnvironment
 	5,  // 43: lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse.items:type_name -> lobehub.v1.workspace.ProjectWorkingDirectory
 	5,  // 44: lobehub.v1.workspace.GetProjectWorkingDirectoryResponse.directory:type_name -> lobehub.v1.workspace.ProjectWorkingDirectory
 	3,  // 45: lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest.permission:type_name -> lobehub.v1.workspace.ProjectWorkingDirectoryPermission
 	5,  // 46: lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse.directory:type_name -> lobehub.v1.workspace.ProjectWorkingDirectory
-	53, // 47: lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest.device_id:type_name -> lobehub.v1.workspace.NullableString
+	73, // 47: lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest.device_id:type_name -> lobehub.v1.workspace.NullableString
 	3,  // 48: lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest.permission:type_name -> lobehub.v1.workspace.ProjectWorkingDirectoryPermission
 	5,  // 49: lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse.directory:type_name -> lobehub.v1.workspace.ProjectWorkingDirectory
-	8,  // 50: lobehub.v1.workspace.ProjectService.CheckProjectIdentifierAvailable:input_type -> lobehub.v1.workspace.CheckProjectIdentifierAvailableRequest
-	10, // 51: lobehub.v1.workspace.ProjectService.CreateProject:input_type -> lobehub.v1.workspace.CreateProjectRequest
-	12, // 52: lobehub.v1.workspace.ProjectService.GetProject:input_type -> lobehub.v1.workspace.GetProjectRequest
-	14, // 53: lobehub.v1.workspace.ProjectService.ListProjects:input_type -> lobehub.v1.workspace.ListProjectsRequest
-	16, // 54: lobehub.v1.workspace.ProjectService.UpdateProject:input_type -> lobehub.v1.workspace.UpdateProjectRequest
-	18, // 55: lobehub.v1.workspace.ProjectService.UpdateProjectStatus:input_type -> lobehub.v1.workspace.UpdateProjectStatusRequest
-	20, // 56: lobehub.v1.workspace.ProjectService.DeleteProject:input_type -> lobehub.v1.workspace.DeleteProjectRequest
-	22, // 57: lobehub.v1.workspace.ProjectService.GetProjectMember:input_type -> lobehub.v1.workspace.GetProjectMemberRequest
-	24, // 58: lobehub.v1.workspace.ProjectService.ListProjectMembers:input_type -> lobehub.v1.workspace.ListProjectMembersRequest
-	26, // 59: lobehub.v1.workspace.ProjectService.AddProjectMember:input_type -> lobehub.v1.workspace.AddProjectMemberRequest
-	28, // 60: lobehub.v1.workspace.ProjectService.UpdateProjectMemberRole:input_type -> lobehub.v1.workspace.UpdateProjectMemberRoleRequest
-	30, // 61: lobehub.v1.workspace.ProjectService.RemoveProjectMember:input_type -> lobehub.v1.workspace.RemoveProjectMemberRequest
-	32, // 62: lobehub.v1.workspace.ProjectService.GetProjectEnvironment:input_type -> lobehub.v1.workspace.GetProjectEnvironmentRequest
-	34, // 63: lobehub.v1.workspace.ProjectService.ListProjectEnvironments:input_type -> lobehub.v1.workspace.ListProjectEnvironmentsRequest
-	36, // 64: lobehub.v1.workspace.ProjectService.AddProjectEnvironment:input_type -> lobehub.v1.workspace.AddProjectEnvironmentRequest
-	38, // 65: lobehub.v1.workspace.ProjectService.UpdateProjectEnvironment:input_type -> lobehub.v1.workspace.UpdateProjectEnvironmentRequest
-	40, // 66: lobehub.v1.workspace.ProjectService.RemoveProjectEnvironment:input_type -> lobehub.v1.workspace.RemoveProjectEnvironmentRequest
-	42, // 67: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectories:input_type -> lobehub.v1.workspace.ListProjectWorkingDirectoriesRequest
-	44, // 68: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectWorkingDirectory:input_type -> lobehub.v1.workspace.GetProjectWorkingDirectoryRequest
-	46, // 69: lobehub.v1.workspace.ProjectWorkingDirectoryService.CreateProjectWorkingDirectory:input_type -> lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest
-	48, // 70: lobehub.v1.workspace.ProjectWorkingDirectoryService.UpdateProjectWorkingDirectory:input_type -> lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest
-	50, // 71: lobehub.v1.workspace.ProjectWorkingDirectoryService.DeleteProjectWorkingDirectory:input_type -> lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest
-	9,  // 72: lobehub.v1.workspace.ProjectService.CheckProjectIdentifierAvailable:output_type -> lobehub.v1.workspace.CheckProjectIdentifierAvailableResponse
-	11, // 73: lobehub.v1.workspace.ProjectService.CreateProject:output_type -> lobehub.v1.workspace.CreateProjectResponse
-	13, // 74: lobehub.v1.workspace.ProjectService.GetProject:output_type -> lobehub.v1.workspace.GetProjectResponse
-	15, // 75: lobehub.v1.workspace.ProjectService.ListProjects:output_type -> lobehub.v1.workspace.ListProjectsResponse
-	17, // 76: lobehub.v1.workspace.ProjectService.UpdateProject:output_type -> lobehub.v1.workspace.UpdateProjectResponse
-	19, // 77: lobehub.v1.workspace.ProjectService.UpdateProjectStatus:output_type -> lobehub.v1.workspace.UpdateProjectStatusResponse
-	21, // 78: lobehub.v1.workspace.ProjectService.DeleteProject:output_type -> lobehub.v1.workspace.DeleteProjectResponse
-	23, // 79: lobehub.v1.workspace.ProjectService.GetProjectMember:output_type -> lobehub.v1.workspace.GetProjectMemberResponse
-	25, // 80: lobehub.v1.workspace.ProjectService.ListProjectMembers:output_type -> lobehub.v1.workspace.ListProjectMembersResponse
-	27, // 81: lobehub.v1.workspace.ProjectService.AddProjectMember:output_type -> lobehub.v1.workspace.AddProjectMemberResponse
-	29, // 82: lobehub.v1.workspace.ProjectService.UpdateProjectMemberRole:output_type -> lobehub.v1.workspace.UpdateProjectMemberRoleResponse
-	31, // 83: lobehub.v1.workspace.ProjectService.RemoveProjectMember:output_type -> lobehub.v1.workspace.RemoveProjectMemberResponse
-	33, // 84: lobehub.v1.workspace.ProjectService.GetProjectEnvironment:output_type -> lobehub.v1.workspace.GetProjectEnvironmentResponse
-	35, // 85: lobehub.v1.workspace.ProjectService.ListProjectEnvironments:output_type -> lobehub.v1.workspace.ListProjectEnvironmentsResponse
-	37, // 86: lobehub.v1.workspace.ProjectService.AddProjectEnvironment:output_type -> lobehub.v1.workspace.AddProjectEnvironmentResponse
-	39, // 87: lobehub.v1.workspace.ProjectService.UpdateProjectEnvironment:output_type -> lobehub.v1.workspace.UpdateProjectEnvironmentResponse
-	41, // 88: lobehub.v1.workspace.ProjectService.RemoveProjectEnvironment:output_type -> lobehub.v1.workspace.RemoveProjectEnvironmentResponse
-	43, // 89: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectories:output_type -> lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse
-	45, // 90: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectWorkingDirectory:output_type -> lobehub.v1.workspace.GetProjectWorkingDirectoryResponse
-	47, // 91: lobehub.v1.workspace.ProjectWorkingDirectoryService.CreateProjectWorkingDirectory:output_type -> lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse
-	49, // 92: lobehub.v1.workspace.ProjectWorkingDirectoryService.UpdateProjectWorkingDirectory:output_type -> lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse
-	51, // 93: lobehub.v1.workspace.ProjectWorkingDirectoryService.DeleteProjectWorkingDirectory:output_type -> lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponse
-	72, // [72:94] is the sub-list for method output_type
-	50, // [50:72] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	72, // 50: lobehub.v1.workspace.ProjectOverviewTask.updated_at:type_name -> google.protobuf.Timestamp
+	54, // 51: lobehub.v1.workspace.ProjectOverview.recent_tasks:type_name -> lobehub.v1.workspace.ProjectOverviewTask
+	55, // 52: lobehub.v1.workspace.ProjectOverview.agents:type_name -> lobehub.v1.workspace.ProjectOverviewAgent
+	56, // 53: lobehub.v1.workspace.ListProjectOverviewsResponse.items:type_name -> lobehub.v1.workspace.ProjectOverview
+	5,  // 54: lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse.directory:type_name -> lobehub.v1.workspace.ProjectWorkingDirectory
+	72, // 55: lobehub.v1.workspace.ProjectWorkingDirectoryTopic.updated_at:type_name -> google.protobuf.Timestamp
+	63, // 56: lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse.items:type_name -> lobehub.v1.workspace.ProjectWorkingDirectoryTopic
+	8,  // 57: lobehub.v1.workspace.ProjectService.CheckProjectIdentifierAvailable:input_type -> lobehub.v1.workspace.CheckProjectIdentifierAvailableRequest
+	10, // 58: lobehub.v1.workspace.ProjectService.CreateProject:input_type -> lobehub.v1.workspace.CreateProjectRequest
+	12, // 59: lobehub.v1.workspace.ProjectService.GetProject:input_type -> lobehub.v1.workspace.GetProjectRequest
+	14, // 60: lobehub.v1.workspace.ProjectService.ListProjects:input_type -> lobehub.v1.workspace.ListProjectsRequest
+	16, // 61: lobehub.v1.workspace.ProjectService.UpdateProject:input_type -> lobehub.v1.workspace.UpdateProjectRequest
+	18, // 62: lobehub.v1.workspace.ProjectService.UpdateProjectStatus:input_type -> lobehub.v1.workspace.UpdateProjectStatusRequest
+	20, // 63: lobehub.v1.workspace.ProjectService.DeleteProject:input_type -> lobehub.v1.workspace.DeleteProjectRequest
+	22, // 64: lobehub.v1.workspace.ProjectService.GetProjectMember:input_type -> lobehub.v1.workspace.GetProjectMemberRequest
+	24, // 65: lobehub.v1.workspace.ProjectService.ListProjectMembers:input_type -> lobehub.v1.workspace.ListProjectMembersRequest
+	26, // 66: lobehub.v1.workspace.ProjectService.AddProjectMember:input_type -> lobehub.v1.workspace.AddProjectMemberRequest
+	28, // 67: lobehub.v1.workspace.ProjectService.UpdateProjectMemberRole:input_type -> lobehub.v1.workspace.UpdateProjectMemberRoleRequest
+	30, // 68: lobehub.v1.workspace.ProjectService.RemoveProjectMember:input_type -> lobehub.v1.workspace.RemoveProjectMemberRequest
+	32, // 69: lobehub.v1.workspace.ProjectService.GetProjectEnvironment:input_type -> lobehub.v1.workspace.GetProjectEnvironmentRequest
+	34, // 70: lobehub.v1.workspace.ProjectService.ListProjectEnvironments:input_type -> lobehub.v1.workspace.ListProjectEnvironmentsRequest
+	36, // 71: lobehub.v1.workspace.ProjectService.AddProjectEnvironment:input_type -> lobehub.v1.workspace.AddProjectEnvironmentRequest
+	38, // 72: lobehub.v1.workspace.ProjectService.UpdateProjectEnvironment:input_type -> lobehub.v1.workspace.UpdateProjectEnvironmentRequest
+	40, // 73: lobehub.v1.workspace.ProjectService.RemoveProjectEnvironment:input_type -> lobehub.v1.workspace.RemoveProjectEnvironmentRequest
+	52, // 74: lobehub.v1.workspace.ProjectService.MoveProject:input_type -> lobehub.v1.workspace.MoveProjectRequest
+	57, // 75: lobehub.v1.workspace.ProjectService.ListProjectOverviews:input_type -> lobehub.v1.workspace.ListProjectOverviewsRequest
+	59, // 76: lobehub.v1.workspace.ProjectService.MoveProjectTask:input_type -> lobehub.v1.workspace.MoveProjectTaskRequest
+	42, // 77: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectories:input_type -> lobehub.v1.workspace.ListProjectWorkingDirectoriesRequest
+	44, // 78: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectWorkingDirectory:input_type -> lobehub.v1.workspace.GetProjectWorkingDirectoryRequest
+	46, // 79: lobehub.v1.workspace.ProjectWorkingDirectoryService.CreateProjectWorkingDirectory:input_type -> lobehub.v1.workspace.CreateProjectWorkingDirectoryRequest
+	48, // 80: lobehub.v1.workspace.ProjectWorkingDirectoryService.UpdateProjectWorkingDirectory:input_type -> lobehub.v1.workspace.UpdateProjectWorkingDirectoryRequest
+	50, // 81: lobehub.v1.workspace.ProjectWorkingDirectoryService.DeleteProjectWorkingDirectory:input_type -> lobehub.v1.workspace.DeleteProjectWorkingDirectoryRequest
+	61, // 82: lobehub.v1.workspace.ProjectWorkingDirectoryService.ResolveProjectWorkingDirectory:input_type -> lobehub.v1.workspace.ResolveProjectWorkingDirectoryRequest
+	64, // 83: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectoryTopics:input_type -> lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsRequest
+	66, // 84: lobehub.v1.workspace.ProjectWorkingDirectoryService.AssociateProjectTopic:input_type -> lobehub.v1.workspace.AssociateProjectTopicRequest
+	68, // 85: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectExecutionOrder:input_type -> lobehub.v1.workspace.GetProjectExecutionOrderRequest
+	70, // 86: lobehub.v1.workspace.ProjectWorkingDirectoryService.ReorderProjectExecutionEnvironments:input_type -> lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsRequest
+	9,  // 87: lobehub.v1.workspace.ProjectService.CheckProjectIdentifierAvailable:output_type -> lobehub.v1.workspace.CheckProjectIdentifierAvailableResponse
+	11, // 88: lobehub.v1.workspace.ProjectService.CreateProject:output_type -> lobehub.v1.workspace.CreateProjectResponse
+	13, // 89: lobehub.v1.workspace.ProjectService.GetProject:output_type -> lobehub.v1.workspace.GetProjectResponse
+	15, // 90: lobehub.v1.workspace.ProjectService.ListProjects:output_type -> lobehub.v1.workspace.ListProjectsResponse
+	17, // 91: lobehub.v1.workspace.ProjectService.UpdateProject:output_type -> lobehub.v1.workspace.UpdateProjectResponse
+	19, // 92: lobehub.v1.workspace.ProjectService.UpdateProjectStatus:output_type -> lobehub.v1.workspace.UpdateProjectStatusResponse
+	21, // 93: lobehub.v1.workspace.ProjectService.DeleteProject:output_type -> lobehub.v1.workspace.DeleteProjectResponse
+	23, // 94: lobehub.v1.workspace.ProjectService.GetProjectMember:output_type -> lobehub.v1.workspace.GetProjectMemberResponse
+	25, // 95: lobehub.v1.workspace.ProjectService.ListProjectMembers:output_type -> lobehub.v1.workspace.ListProjectMembersResponse
+	27, // 96: lobehub.v1.workspace.ProjectService.AddProjectMember:output_type -> lobehub.v1.workspace.AddProjectMemberResponse
+	29, // 97: lobehub.v1.workspace.ProjectService.UpdateProjectMemberRole:output_type -> lobehub.v1.workspace.UpdateProjectMemberRoleResponse
+	31, // 98: lobehub.v1.workspace.ProjectService.RemoveProjectMember:output_type -> lobehub.v1.workspace.RemoveProjectMemberResponse
+	33, // 99: lobehub.v1.workspace.ProjectService.GetProjectEnvironment:output_type -> lobehub.v1.workspace.GetProjectEnvironmentResponse
+	35, // 100: lobehub.v1.workspace.ProjectService.ListProjectEnvironments:output_type -> lobehub.v1.workspace.ListProjectEnvironmentsResponse
+	37, // 101: lobehub.v1.workspace.ProjectService.AddProjectEnvironment:output_type -> lobehub.v1.workspace.AddProjectEnvironmentResponse
+	39, // 102: lobehub.v1.workspace.ProjectService.UpdateProjectEnvironment:output_type -> lobehub.v1.workspace.UpdateProjectEnvironmentResponse
+	41, // 103: lobehub.v1.workspace.ProjectService.RemoveProjectEnvironment:output_type -> lobehub.v1.workspace.RemoveProjectEnvironmentResponse
+	53, // 104: lobehub.v1.workspace.ProjectService.MoveProject:output_type -> lobehub.v1.workspace.MoveProjectResponse
+	58, // 105: lobehub.v1.workspace.ProjectService.ListProjectOverviews:output_type -> lobehub.v1.workspace.ListProjectOverviewsResponse
+	60, // 106: lobehub.v1.workspace.ProjectService.MoveProjectTask:output_type -> lobehub.v1.workspace.MoveProjectTaskResponse
+	43, // 107: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectories:output_type -> lobehub.v1.workspace.ListProjectWorkingDirectoriesResponse
+	45, // 108: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectWorkingDirectory:output_type -> lobehub.v1.workspace.GetProjectWorkingDirectoryResponse
+	47, // 109: lobehub.v1.workspace.ProjectWorkingDirectoryService.CreateProjectWorkingDirectory:output_type -> lobehub.v1.workspace.CreateProjectWorkingDirectoryResponse
+	49, // 110: lobehub.v1.workspace.ProjectWorkingDirectoryService.UpdateProjectWorkingDirectory:output_type -> lobehub.v1.workspace.UpdateProjectWorkingDirectoryResponse
+	51, // 111: lobehub.v1.workspace.ProjectWorkingDirectoryService.DeleteProjectWorkingDirectory:output_type -> lobehub.v1.workspace.DeleteProjectWorkingDirectoryResponse
+	62, // 112: lobehub.v1.workspace.ProjectWorkingDirectoryService.ResolveProjectWorkingDirectory:output_type -> lobehub.v1.workspace.ResolveProjectWorkingDirectoryResponse
+	65, // 113: lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectoryTopics:output_type -> lobehub.v1.workspace.ListProjectWorkingDirectoryTopicsResponse
+	67, // 114: lobehub.v1.workspace.ProjectWorkingDirectoryService.AssociateProjectTopic:output_type -> lobehub.v1.workspace.AssociateProjectTopicResponse
+	69, // 115: lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectExecutionOrder:output_type -> lobehub.v1.workspace.GetProjectExecutionOrderResponse
+	71, // 116: lobehub.v1.workspace.ProjectWorkingDirectoryService.ReorderProjectExecutionEnvironments:output_type -> lobehub.v1.workspace.ReorderProjectExecutionEnvironmentsResponse
+	87, // [87:117] is the sub-list for method output_type
+	57, // [57:87] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_workspace_project_proto_init() }
@@ -3798,13 +5065,19 @@ func file_lobehub_v1_workspace_project_proto_init() {
 	file_lobehub_v1_workspace_project_proto_msgTypes[34].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_project_proto_msgTypes[42].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_project_proto_msgTypes[44].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[48].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[50].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[51].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[59].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[62].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_project_proto_msgTypes[63].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_workspace_project_proto_rawDesc), len(file_lobehub_v1_workspace_project_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   48,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

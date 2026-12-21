@@ -143,6 +143,14 @@ type GoalWorkVersionLinkRecord struct {
 	WorkVersionID string
 	Relation      string
 	CreatedAt     time.Time
+	// Hydrated display snapshot from the linked Work and version row.
+	WorkID     *string
+	WorkType   *string
+	Version    *int32
+	Title      *string
+	Identifier *string
+	Status     *string
+	URL        *string
 }
 
 // GoalShareRecord mirrors one row of public.goal_shares.
@@ -214,6 +222,8 @@ type GoalListSummary struct {
 	SignedOff        bool
 	TaskDone         int64
 	TaskTotal        int64
+	TotalRunCost     float64
+	TotalRunDuration float64
 }
 
 // GoalGraphSnapshot mirrors GoalGraphModel.getGraph.

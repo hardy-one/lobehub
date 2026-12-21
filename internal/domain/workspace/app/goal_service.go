@@ -68,7 +68,16 @@ func (s *GoalService) CreateGoal(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).Create(ctx, input)
+	rec, err := s.goalStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.created", "goal", rec.ID, map[string]any{
+		"title": rec.Title,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetGoal returns one visible goal by id.
@@ -116,7 +125,14 @@ func (s *GoalService) UpdateGoal(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).Update(ctx, id, patch)
+	rec, err := s.goalStore(actor).Update(ctx, id, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.updated", "goal", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateGoalStatus applies a lifecycle status transition.
@@ -130,7 +146,16 @@ func (s *GoalService) UpdateGoalStatus(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).UpdateStatus(ctx, id, status, reason)
+	rec, err := s.goalStore(actor).UpdateStatus(ctx, id, status, reason)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.status_updated", "goal", rec.ID, map[string]any{
+		"status": rec.Status,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteGoal hard-deletes one manageable goal.
@@ -138,7 +163,16 @@ func (s *GoalService) DeleteGoal(ctx context.Context, actor Actor, id string) (b
 	if err := validateGoalActor(actor); err != nil {
 		return false, err
 	}
-	return s.goalStore(actor).Delete(ctx, id)
+	deleted, err := s.goalStore(actor).Delete(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.deleted", "goal", id, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // ArchiveGoal archives a completed or canceled goal.
@@ -150,7 +184,14 @@ func (s *GoalService) ArchiveGoal(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).Archive(ctx, id)
+	rec, err := s.goalStore(actor).Archive(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.archived", "goal", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RestoreGoal clears archived_at on one visible manageable goal.
@@ -162,7 +203,14 @@ func (s *GoalService) RestoreGoal(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).Restore(ctx, id)
+	rec, err := s.goalStore(actor).Restore(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.restored", "goal", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetGraph returns one visible goal's graph snapshot.
@@ -187,7 +235,17 @@ func (s *GoalService) CreateNode(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).CreateNode(ctx, goalID, input)
+	rec, err := s.goalStore(actor).CreateNode(ctx, goalID, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.node_created", "goal_node", rec.ID, map[string]any{
+		"goalId": goalID,
+		"kind":   rec.Kind,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateNode patches one graph node.
@@ -201,7 +259,16 @@ func (s *GoalService) UpdateNode(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).UpdateNode(ctx, goalID, nodeID, patch)
+	rec, err := s.goalStore(actor).UpdateNode(ctx, goalID, nodeID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.node_updated", "goal_node", rec.ID, map[string]any{
+		"goalId": goalID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteNodes removes unbound nodes from a draft goal.
@@ -215,7 +282,16 @@ func (s *GoalService) DeleteNodes(
 	if err := validateGoalActor(actor); err != nil {
 		return 0, err
 	}
-	return s.goalStore(actor).DeleteNodes(ctx, goalID, nodeIDs, reason)
+	deleted, err := s.goalStore(actor).DeleteNodes(ctx, goalID, nodeIDs, reason)
+	if err != nil {
+		return 0, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.nodes_deleted", "goal", goalID, map[string]any{
+		"deleted": deleted,
+	}); err != nil {
+		return 0, err
+	}
+	return deleted, nil
 }
 
 // CreateEdge creates one directed edge between two graph nodes.
@@ -230,7 +306,17 @@ func (s *GoalService) CreateEdge(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).CreateEdge(ctx, goalID, sourceNodeID, targetNodeID, kind)
+	rec, err := s.goalStore(actor).CreateEdge(ctx, goalID, sourceNodeID, targetNodeID, kind)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.edge_created", "goal_edge", rec.ID, map[string]any{
+		"goalId": goalID,
+		"kind":   rec.Kind,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteEdges removes draft-only edges.
@@ -246,7 +332,16 @@ func (s *GoalService) DeleteEdges(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).DeleteEdges(ctx, goalID, sourceNodeID, targetNodeID, kind, reason)
+	deleted, err := s.goalStore(actor).DeleteEdges(ctx, goalID, sourceNodeID, targetNodeID, kind, reason)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.edges_deleted", "goal", goalID, map[string]any{
+		"deleted": len(deleted),
+	}); err != nil {
+		return nil, err
+	}
+	return deleted, nil
 }
 
 // AttachWorkVersion pins an immutable Work version to a node.
@@ -261,7 +356,18 @@ func (s *GoalService) AttachWorkVersion(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).AttachWorkVersion(ctx, goalID, nodeID, workVersionID, relation)
+	rec, err := s.goalStore(actor).AttachWorkVersion(ctx, goalID, nodeID, workVersionID, relation)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.work_attached", "goal_node", nodeID, map[string]any{
+		"goalId":        goalID,
+		"workVersionId": workVersionID,
+		"relation":      relation,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // CreateDecision creates the decision row of a decision node.
@@ -275,7 +381,16 @@ func (s *GoalService) CreateDecision(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).CreateDecision(ctx, goalID, nodeID, input)
+	rec, err := s.goalStore(actor).CreateDecision(ctx, goalID, nodeID, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.decision_created", "goal_decision", rec.ID, map[string]any{
+		"goalId": goalID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // ResolveDecision resolves a pending decision.
@@ -290,7 +405,17 @@ func (s *GoalService) ResolveDecision(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).ResolveDecision(ctx, goalID, decisionID, optionID, resolution)
+	rec, err := s.goalStore(actor).ResolveDecision(ctx, goalID, decisionID, optionID, resolution)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.decision_resolved", "goal_decision", rec.ID, map[string]any{
+		"goalId":   goalID,
+		"optionId": optionID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // CancelDecision cancels a pending decision and retires its node.
@@ -304,7 +429,16 @@ func (s *GoalService) CancelDecision(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).CancelDecision(ctx, goalID, decisionID, reason)
+	rec, err := s.goalStore(actor).CancelDecision(ctx, goalID, decisionID, reason)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.decision_canceled", "goal_decision", rec.ID, map[string]any{
+		"goalId": goalID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // ListEvents lists one visible goal's audit trail page.
@@ -330,7 +464,17 @@ func (s *GoalService) CreateShare(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).CreateShare(ctx, goalID, visibility)
+	rec, err := s.goalStore(actor).CreateShare(ctx, goalID, visibility)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.share_created", "goal_share", rec.ID, map[string]any{
+		"goalId":     goalID,
+		"visibility": rec.Visibility,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetShare returns the share row of one manageable goal.
@@ -355,7 +499,17 @@ func (s *GoalService) UpdateShareVisibility(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).UpdateShareVisibility(ctx, goalID, visibility)
+	rec, err := s.goalStore(actor).UpdateShareVisibility(ctx, goalID, visibility)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.share_visibility_updated", "goal_share", rec.ID, map[string]any{
+		"goalId":     goalID,
+		"visibility": rec.Visibility,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteShare deletes a manageable goal's share row.
@@ -367,7 +521,16 @@ func (s *GoalService) DeleteShare(
 	if err := validateGoalActor(actor); err != nil {
 		return false, err
 	}
-	return s.goalStore(actor).DeleteShareByGoal(ctx, goalID)
+	deleted, err := s.goalStore(actor).DeleteShareByGoal(ctx, goalID)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.share_deleted", "goal", goalID, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // GetSharedGoal resolves a share link for an optional authenticated caller.
@@ -402,7 +565,17 @@ func (s *GoalService) BindSubscription(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).BindSubscription(ctx, input)
+	rec, err := s.goalStore(actor).BindSubscription(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.subscription_bound", "goal_subscription", rec.ID, map[string]any{
+		"goalId":   rec.GoalID,
+		"widgetId": rec.WidgetID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateSubscription updates one subscription under its revision fence.
@@ -414,7 +587,17 @@ func (s *GoalService) UpdateSubscription(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).UpdateSubscription(ctx, input)
+	rec, err := s.goalStore(actor).UpdateSubscription(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.subscription_updated", "goal_subscription", rec.ID, map[string]any{
+		"goalId":  rec.GoalID,
+		"enabled": rec.Enabled,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetTrace returns one visible goal's trace row.
@@ -450,5 +633,12 @@ func (s *GoalService) UpsertTrace(
 	if err := validateGoalActor(actor); err != nil {
 		return nil, err
 	}
-	return s.goalStore(actor).UpsertTrace(ctx, input)
+	rec, err := s.goalStore(actor).UpsertTrace(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "goal.trace_upserted", "goal", rec.GoalID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }

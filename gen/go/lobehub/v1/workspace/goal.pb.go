@@ -1230,6 +1230,8 @@ type GoalListSummary struct {
 	SignedOff        bool                   `protobuf:"varint,4,opt,name=signed_off,json=signedOff,proto3" json:"signed_off,omitempty"`
 	TaskDone         int64                  `protobuf:"varint,5,opt,name=task_done,json=taskDone,proto3" json:"task_done,omitempty"`
 	TaskTotal        int64                  `protobuf:"varint,6,opt,name=task_total,json=taskTotal,proto3" json:"task_total,omitempty"`
+	TotalRunCost     float64                `protobuf:"fixed64,7,opt,name=total_run_cost,json=totalRunCost,proto3" json:"total_run_cost,omitempty"`
+	TotalRunDuration float64                `protobuf:"fixed64,8,opt,name=total_run_duration,json=totalRunDuration,proto3" json:"total_run_duration,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1302,6 +1304,20 @@ func (x *GoalListSummary) GetTaskDone() int64 {
 func (x *GoalListSummary) GetTaskTotal() int64 {
 	if x != nil {
 		return x.TaskTotal
+	}
+	return 0
+}
+
+func (x *GoalListSummary) GetTotalRunCost() float64 {
+	if x != nil {
+		return x.TotalRunCost
+	}
+	return 0
+}
+
+func (x *GoalListSummary) GetTotalRunDuration() float64 {
+	if x != nil {
+		return x.TotalRunDuration
 	}
 	return 0
 }
@@ -2801,6 +2817,14 @@ type GoalWorkVersionLink struct {
 	WorkVersionId string                      `protobuf:"bytes,3,opt,name=work_version_id,json=workVersionId,proto3" json:"work_version_id,omitempty"`
 	Relation      GoalNodeWorkVersionRelation `protobuf:"varint,4,opt,name=relation,proto3,enum=lobehub.v1.workspace.GoalNodeWorkVersionRelation" json:"relation,omitempty"`
 	CreatedAt     *timestamppb.Timestamp      `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Hydrated display snapshot from the linked Work and version row.
+	WorkId        *string `protobuf:"bytes,6,opt,name=work_id,json=workId,proto3,oneof" json:"work_id,omitempty"`
+	WorkType      *string `protobuf:"bytes,7,opt,name=work_type,json=workType,proto3,oneof" json:"work_type,omitempty"`
+	Version       *int32  `protobuf:"varint,8,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	Title         *string `protobuf:"bytes,9,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Identifier    *string `protobuf:"bytes,10,opt,name=identifier,proto3,oneof" json:"identifier,omitempty"`
+	Status        *string `protobuf:"bytes,11,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	Url           *string `protobuf:"bytes,12,opt,name=url,proto3,oneof" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2868,6 +2892,55 @@ func (x *GoalWorkVersionLink) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *GoalWorkVersionLink) GetWorkId() string {
+	if x != nil && x.WorkId != nil {
+		return *x.WorkId
+	}
+	return ""
+}
+
+func (x *GoalWorkVersionLink) GetWorkType() string {
+	if x != nil && x.WorkType != nil {
+		return *x.WorkType
+	}
+	return ""
+}
+
+func (x *GoalWorkVersionLink) GetVersion() int32 {
+	if x != nil && x.Version != nil {
+		return *x.Version
+	}
+	return 0
+}
+
+func (x *GoalWorkVersionLink) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *GoalWorkVersionLink) GetIdentifier() string {
+	if x != nil && x.Identifier != nil {
+		return *x.Identifier
+	}
+	return ""
+}
+
+func (x *GoalWorkVersionLink) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *GoalWorkVersionLink) GetUrl() string {
+	if x != nil && x.Url != nil {
+		return *x.Url
+	}
+	return ""
 }
 
 type GoalGraph struct {
@@ -4835,10 +4908,14 @@ func (x *GetSharedGoalRequest) GetShareId() string {
 }
 
 type SharedGoal struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Graph         *GoalGraph             `protobuf:"bytes,1,opt,name=graph,proto3" json:"graph,omitempty"`
-	IsOwner       bool                   `protobuf:"varint,2,opt,name=is_owner,json=isOwner,proto3" json:"is_owner,omitempty"`
-	Visibility    GoalShareVisibility    `protobuf:"varint,3,opt,name=visibility,proto3,enum=lobehub.v1.workspace.GoalShareVisibility" json:"visibility,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Graph      *GoalGraph             `protobuf:"bytes,1,opt,name=graph,proto3" json:"graph,omitempty"`
+	IsOwner    bool                   `protobuf:"varint,2,opt,name=is_owner,json=isOwner,proto3" json:"is_owner,omitempty"`
+	Visibility GoalShareVisibility    `protobuf:"varint,3,opt,name=visibility,proto3,enum=lobehub.v1.workspace.GoalShareVisibility" json:"visibility,omitempty"`
+	// True when the caller is not the share owner and the graph was redacted to
+	// the baseline guest allow-list (owner/run/money fields and internal child
+	// ids removed).
+	Redacted      bool `protobuf:"varint,4,opt,name=redacted,proto3" json:"redacted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4892,6 +4969,13 @@ func (x *SharedGoal) GetVisibility() GoalShareVisibility {
 		return x.Visibility
 	}
 	return GoalShareVisibility_GOAL_SHARE_VISIBILITY_UNSPECIFIED
+}
+
+func (x *SharedGoal) GetRedacted() bool {
+	if x != nil {
+		return x.Redacted
+	}
+	return false
 }
 
 type GetSharedGoalResponse struct {
@@ -5982,7 +6066,7 @@ const file_lobehub_v1_workspace_goal_proto_rawDesc = "" +
 	"\f_requirementB\r\n" +
 	"\v_max_roundsB\r\n" +
 	"\v_subject_idB\r\n" +
-	"\v_is_deleted\"\xee\x01\n" +
+	"\v_is_deleted\"\xc2\x02\n" +
 	"\x0fGoalListSummary\x12.\n" +
 	"\x04goal\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.GoalR\x04goal\x12#\n" +
 	"\rfinding_count\x18\x02 \x01(\x03R\ffindingCount\x12+\n" +
@@ -5991,7 +6075,9 @@ const file_lobehub_v1_workspace_goal_proto_rawDesc = "" +
 	"signed_off\x18\x04 \x01(\bR\tsignedOff\x12\x1b\n" +
 	"\ttask_done\x18\x05 \x01(\x03R\btaskDone\x12\x1d\n" +
 	"\n" +
-	"task_total\x18\x06 \x01(\x03R\ttaskTotal\"\xcf\x05\n" +
+	"task_total\x18\x06 \x01(\x03R\ttaskTotal\x12$\n" +
+	"\x0etotal_run_cost\x18\a \x01(\x01R\ftotalRunCost\x12,\n" +
+	"\x12total_run_duration\x18\b \x01(\x01R\x10totalRunDuration\"\xcf\x05\n" +
 	"\x11CreateGoalRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12%\n" +
 	"\vrequirement\x18\x02 \x01(\tH\x00R\vrequirement\x88\x01\x01\x124\n" +
@@ -6176,14 +6262,34 @@ const file_lobehub_v1_workspace_goal_proto_rawDesc = "" +
 	"\n" +
 	"\b_task_idB\x0f\n" +
 	"\r_operation_idB\t\n" +
-	"\a_reason\"\xf0\x01\n" +
+	"\a_reason\"\x95\x04\n" +
 	"\x13GoalWorkVersionLink\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12&\n" +
 	"\x0fwork_version_id\x18\x03 \x01(\tR\rworkVersionId\x12M\n" +
 	"\brelation\x18\x04 \x01(\x0e21.lobehub.v1.workspace.GoalNodeWorkVersionRelationR\brelation\x129\n" +
 	"\n" +
-	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xf2\x02\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1c\n" +
+	"\awork_id\x18\x06 \x01(\tH\x00R\x06workId\x88\x01\x01\x12 \n" +
+	"\twork_type\x18\a \x01(\tH\x01R\bworkType\x88\x01\x01\x12\x1d\n" +
+	"\aversion\x18\b \x01(\x05H\x02R\aversion\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\t \x01(\tH\x03R\x05title\x88\x01\x01\x12#\n" +
+	"\n" +
+	"identifier\x18\n" +
+	" \x01(\tH\x04R\n" +
+	"identifier\x88\x01\x01\x12\x1b\n" +
+	"\x06status\x18\v \x01(\tH\x05R\x06status\x88\x01\x01\x12\x15\n" +
+	"\x03url\x18\f \x01(\tH\x06R\x03url\x88\x01\x01B\n" +
+	"\n" +
+	"\b_work_idB\f\n" +
+	"\n" +
+	"_work_typeB\n" +
+	"\n" +
+	"\b_versionB\b\n" +
+	"\x06_titleB\r\n" +
+	"\v_identifierB\t\n" +
+	"\a_statusB\x06\n" +
+	"\x04_url\"\xf2\x02\n" +
 	"\tGoalGraph\x12.\n" +
 	"\x04goal\x18\x01 \x01(\v2\x1a.lobehub.v1.workspace.GoalR\x04goal\x124\n" +
 	"\x05nodes\x18\x02 \x03(\v2\x1e.lobehub.v1.workspace.GoalNodeR\x05nodes\x124\n" +
@@ -6362,14 +6468,15 @@ const file_lobehub_v1_workspace_goal_proto_rawDesc = "" +
 	"\x17DeleteGoalShareResponse\x12\x18\n" +
 	"\adeleted\x18\x01 \x01(\bR\adeleted\"1\n" +
 	"\x14GetSharedGoalRequest\x12\x19\n" +
-	"\bshare_id\x18\x01 \x01(\tR\ashareId\"\xa9\x01\n" +
+	"\bshare_id\x18\x01 \x01(\tR\ashareId\"\xc5\x01\n" +
 	"\n" +
 	"SharedGoal\x125\n" +
 	"\x05graph\x18\x01 \x01(\v2\x1f.lobehub.v1.workspace.GoalGraphR\x05graph\x12\x19\n" +
 	"\bis_owner\x18\x02 \x01(\bR\aisOwner\x12I\n" +
 	"\n" +
 	"visibility\x18\x03 \x01(\x0e2).lobehub.v1.workspace.GoalShareVisibilityR\n" +
-	"visibility\"Q\n" +
+	"visibility\x12\x1a\n" +
+	"\bredacted\x18\x04 \x01(\bR\bredacted\"Q\n" +
 	"\x15GetSharedGoalResponse\x128\n" +
 	"\x06shared\x18\x01 \x01(\v2 .lobehub.v1.workspace.SharedGoalR\x06shared\"\xec\x05\n" +
 	"\x10GoalSubscription\x12\x0e\n" +
@@ -6939,6 +7046,7 @@ func file_lobehub_v1_workspace_goal_proto_init() {
 	file_lobehub_v1_workspace_goal_proto_msgTypes[23].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_goal_proto_msgTypes[25].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_goal_proto_msgTypes[26].OneofWrappers = []any{}
+	file_lobehub_v1_workspace_goal_proto_msgTypes[27].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_goal_proto_msgTypes[31].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_goal_proto_msgTypes[33].OneofWrappers = []any{}
 	file_lobehub_v1_workspace_goal_proto_msgTypes[35].OneofWrappers = []any{}

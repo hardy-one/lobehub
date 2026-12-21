@@ -246,6 +246,30 @@ workspace 审计日志（`workspace_audit_logs`）与 LOBE-789 新增的 Task �
   完整映射、差异、缺口与门禁原始输出见
   [`docs/development/native-layer3-workspace-task-collab-k-report.md`](../../../docs/development/native-layer3-workspace-task-collab-k-report.md)。
 
+## 深度语义与审计埋点（LOBE-826）
+
+- **Task**：`UpdateTask` 的 `context`/`config` 深合并（嵌套对象合并、数组替换、`null`
+  删键）；assignee agent/user 可见性与角色校验、assignee 切换清除 stale repos；
+  `MoveTaskTreeToProject`、`UpdateTaskSubtreeVisibility`（task/dependency/document 镜像、
+  降级清 assignee + 子表 visibility 级联、takeover 守卫）、`BatchUpdateTasks` /
+  `BatchArchiveTasks` / `BatchDeleteTasks` 逐项结果。
+- **Goal**：`UpdateGoal` config 保留 runtime 键与 `rollout.spec`；`ListGoals` 增加
+  `totalRunCost`/`totalRunDuration`（递归 task 子树）；`GetGoalGraph` hydrate Work/version
+  展示快照；`GetSharedGoal` 对非 owner 脱敏并返回 `redacted=true`。
+- **Work**：`ListWorks` opt-in 类型门禁（有/无 `includeFileWorks`、
+  `includeArtboardWorks`、`includeLiveReportWorks`）+ `resourceLiveFilter`；`PurgeWork`
+  在 goal/delivery 引用存在时拒绝（`FailedPrecondition`）。
+- **Project / WorkingDirectory / Member**：`MoveProject`、`ListProjectOverviews`、
+  `MoveProjectTask`（维持基线禁用 → `FailedPrecondition`）；目录 resolve/topics/
+  associate/execution order/reorder；`ListWorkspaceRemovedMembers`（profile + audit 归因）
+  与 `SearchWorkspaceAssignableMembers`。
+- **审计埋点**：`AuditLogWriter` 端口接入 Task/TaskCollab/Project/ProjectOps/Goal/Work/
+  Lifecycle 与 workspace handler 写路径；personal scope no-op；workspace 硬删仍按 FK
+  级联清理审计行。
+- **测试**：真实 PG/API 回归见 `store/{task,goal,work_gate,project}_deep_store_test.go`、
+  `api/deep_semantics_pg_test.go`；完整基线/HEAD 映射、门禁原始输出与明确延后项见
+  [`docs/development/native-layer3-workspace-deep-aj-report.md`](../../../docs/development/native-layer3-workspace-deep-aj-report.md)。
+
 ## 测试与门禁
 
 真实 PostgreSQL 测试使用临时库 `lobe_native_workspace_store_*` / `lobe_native_workspace_api_*`，

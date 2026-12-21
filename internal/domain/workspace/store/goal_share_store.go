@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/workspace/core"
 )
@@ -17,6 +18,7 @@ type SharedGoalView struct {
 	Graph      *GoalGraphSnapshot
 	IsOwner    bool
 	Visibility string
+	Redacted   bool
 }
 
 func generateGoalShareToken() (string, error) {
@@ -372,6 +374,68 @@ func (s *GoalStore) GetSharedGoal(ctx context.Context, shareID string, callerUse
 	if !isOwner {
 		_, _ = s.db.ExecContext(ctx,
 			`UPDATE goal_shares SET page_view_count = page_view_count + 1 WHERE id = $1`, rec.ID)
+		graph = redactSharedGoalGraph(graph)
 	}
-	return &SharedGoalView{Graph: graph, IsOwner: isOwner, Visibility: rec.Visibility}, nil
+	return &SharedGoalView{
+		Graph:      graph,
+		IsOwner:    isOwner,
+		Visibility: rec.Visibility,
+		Redacted:   !isOwner,
+	}, nil
+}
+
+// redactSharedGoalGraph applies the baseline shared-goal allow-list for
+// non-owner visitors: owner/run/money fields (user ids, workspace, project,
+// agent, config, budgets, task/topic/operation ids, events, decisions and work
+// links) never leave the server. Node, edge and goal ids are kept in place for
+// the existing SharedGoal.graph comfort contract.
+func redactSharedGoalGraph(graph *GoalGraphSnapshot) *GoalGraphSnapshot {
+	if graph == nil {
+		return nil
+	}
+	redacted := &GoalGraphSnapshot{}
+	if graph.Goal != nil {
+		goal := *graph.Goal
+		goal.UserID = ""
+		goal.WorkspaceID = nil
+		goal.AgentID = nil
+		goal.ProjectID = nil
+		goal.Config = nil
+		goal.MaxRounds = nil
+		goal.MaxTotalCost = nil
+		goal.SubjectID = nil
+		goal.DeletedAt = nil
+		goal.IsDeleted = nil
+		goal.ArchivedAt = nil
+		redacted.Goal = &goal
+	}
+	redacted.Nodes = make([]*GoalNodeRecord, 0, len(graph.Nodes))
+	for _, node := range graph.Nodes {
+		if node == nil {
+			continue
+		}
+		clean := *node
+		clean.Description = nil
+		clean.TaskID = nil
+		clean.Confidence = nil
+		clean.CreatedByUserID = nil
+		clean.CreatedByAgentID = nil
+		clean.ResolvedAt = nil
+		clean.AccessedAt = time.Time{}
+		redacted.Nodes = append(redacted.Nodes, &clean)
+	}
+	redacted.Edges = make([]*GoalEdgeRecord, 0, len(graph.Edges))
+	for _, edge := range graph.Edges {
+		if edge == nil {
+			continue
+		}
+		clean := *edge
+		redacted.Edges = append(redacted.Edges, &clean)
+	}
+	// Decisions, events and work-version links carry owner/run identity and
+	// are never part of the visitor view.
+	redacted.Decisions = []*GoalDecisionRecord{}
+	redacted.Events = []*GoalEventRecord{}
+	redacted.WorkVersions = []*GoalWorkVersionLinkRecord{}
+	return redacted
 }

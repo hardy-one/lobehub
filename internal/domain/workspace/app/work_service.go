@@ -88,7 +88,18 @@ func (s *WorkService) CreateWork(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).Create(ctx, input)
+	rec, err := s.workStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "work.created", "work", rec.ID, map[string]any{
+		"type":         rec.Type,
+		"resourceType": rec.ResourceType,
+		"visibility":   rec.Visibility,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetWork returns one visible live Work by id.
@@ -132,7 +143,16 @@ func (s *WorkService) UpdateWork(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).Update(ctx, id, patch)
+	rec, err := s.workStore(actor).Update(ctx, id, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "work.updated", "work", rec.ID, map[string]any{
+		"visibility": rec.Visibility,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateWorkStatus sets or clears works.status on one visible live Work.
@@ -145,7 +165,16 @@ func (s *WorkService) UpdateWorkStatus(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).UpdateStatus(ctx, id, status)
+	rec, err := s.workStore(actor).UpdateStatus(ctx, id, status)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "work.status_updated", "work", rec.ID, map[string]any{
+		"status": optionalStringValue(rec.Status),
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteWork soft-deletes one visible live Work.
@@ -157,7 +186,16 @@ func (s *WorkService) DeleteWork(
 	if err := validateWorkActor(actor); err != nil {
 		return false, err
 	}
-	return s.workStore(actor).SoftDelete(ctx, id)
+	deleted, err := s.workStore(actor).SoftDelete(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "work.deleted", "work", id, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // RestoreWork clears the recycle-bin stamps on one trashed Work.
@@ -169,7 +207,14 @@ func (s *WorkService) RestoreWork(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).Restore(ctx, id)
+	rec, err := s.workStore(actor).Restore(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "work.restored", "work", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // PurgeWork hard-deletes one Work and cascades its versions and bindings.
@@ -181,7 +226,16 @@ func (s *WorkService) PurgeWork(
 	if err := validateWorkActor(actor); err != nil {
 		return false, err
 	}
-	return s.workStore(actor).Purge(ctx, id)
+	purged, err := s.workStore(actor).Purge(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if purged {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "work.purged", "work", id, nil); err != nil {
+			return false, err
+		}
+	}
+	return purged, nil
 }
 
 // CreateWorkVersion appends one immutable version to a visible live Work.
@@ -193,7 +247,18 @@ func (s *WorkService) CreateWorkVersion(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).CreateVersion(ctx, input)
+	result, err := s.workStore(actor).CreateVersion(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if result.Created {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "work.version_created", "work", input.WorkID, map[string]any{
+			"version": result.Version.Version,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
 }
 
 // GetWorkVersion resolves one visible Work version by row id or number.
@@ -243,7 +308,16 @@ func (s *WorkService) PublishWorkVersion(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.workStore(actor).PublishVersion(ctx, workID, version, status)
+	result, err := s.workStore(actor).PublishVersion(ctx, workID, version, status)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "work.version_published", "work", workID, map[string]any{
+		"version": version,
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // DeleteWorkVersion removes one non-current version of a visible Work.
@@ -256,7 +330,18 @@ func (s *WorkService) DeleteWorkVersion(
 	if err := validateWorkActor(actor); err != nil {
 		return false, err
 	}
-	return s.workStore(actor).DeleteVersion(ctx, workID, version)
+	deleted, err := s.workStore(actor).DeleteVersion(ctx, workID, version)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "work.version_deleted", "work", workID, map[string]any{
+			"version": version,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // ListProjectWorks lists the Works curated by one visible project.
@@ -289,7 +374,17 @@ func (s *WorkService) AddProjectWork(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.projectWorkStore(actor).Add(ctx, input)
+	rec, err := s.projectWorkStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.work_added", "project_work", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+		"workId":    rec.WorkID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectWork patches one project Work binding's sort_order.
@@ -303,7 +398,17 @@ func (s *WorkService) UpdateProjectWork(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.projectWorkStore(actor).Update(ctx, projectID, workID, patch)
+	rec, err := s.projectWorkStore(actor).Update(ctx, projectID, workID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.work_updated", "project_work", rec.ID, map[string]any{
+		"projectId": projectID,
+		"workId":    workID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectWork unbinds one Work from a project.
@@ -316,7 +421,18 @@ func (s *WorkService) RemoveProjectWork(
 	if err := validateWorkActor(actor); err != nil {
 		return false, err
 	}
-	return s.projectWorkStore(actor).Remove(ctx, projectID, workID)
+	removed, err := s.projectWorkStore(actor).Remove(ctx, projectID, workID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.work_removed", "project", projectID, map[string]any{
+			"workId": workID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // ListProjectKnowledgeBases lists the knowledge bases bound to one visible
@@ -351,7 +467,16 @@ func (s *WorkService) AddProjectKnowledgeBase(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.projectKnowledgeBaseStore(actor).Add(ctx, input)
+	rec, err := s.projectKnowledgeBaseStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.knowledge_base_added", "project_knowledge_base", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectKnowledgeBase patches one project knowledge base binding.
@@ -365,9 +490,18 @@ func (s *WorkService) UpdateProjectKnowledgeBase(
 	if err := validateWorkActor(actor); err != nil {
 		return nil, err
 	}
-	return s.projectKnowledgeBaseStore(actor).Update(
+	rec, err := s.projectKnowledgeBaseStore(actor).Update(
 		ctx, projectID, knowledgeBaseID, patch,
 	)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.knowledge_base_updated", "project_knowledge_base", rec.ID, map[string]any{
+		"projectId": projectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectKnowledgeBase unbinds one knowledge base from a project.
@@ -380,7 +514,18 @@ func (s *WorkService) RemoveProjectKnowledgeBase(
 	if err := validateWorkActor(actor); err != nil {
 		return false, err
 	}
-	return s.projectKnowledgeBaseStore(actor).Remove(
+	removed, err := s.projectKnowledgeBaseStore(actor).Remove(
 		ctx, projectID, knowledgeBaseID,
 	)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.knowledge_base_removed", "project", projectID, map[string]any{
+			"knowledgeBaseId": knowledgeBaseID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }

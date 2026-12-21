@@ -167,14 +167,17 @@ func (h *WorkHandler) ListWorks(
 	}
 	msg := req.Msg
 	params := store.WorkListParams{
-		Type:          copyString(msg.Type),
-		ResourceType:  copyString(msg.ResourceType),
-		Status:        copyString(msg.Status),
-		OriginTopicID: copyString(msg.OriginTopicId),
-		OriginAgentID: copyString(msg.OriginAgentId),
-		Search:        msg.GetSearch(),
-		Limit:         msg.GetLimit(),
-		Cursor:        msg.GetCursor(),
+		Type:                   copyString(msg.Type),
+		ResourceType:           copyString(msg.ResourceType),
+		Status:                 copyString(msg.Status),
+		OriginTopicID:          copyString(msg.OriginTopicId),
+		OriginAgentID:          copyString(msg.OriginAgentId),
+		Search:                 msg.GetSearch(),
+		Limit:                  msg.GetLimit(),
+		Cursor:                 msg.GetCursor(),
+		IncludeFileWorks:       msg.GetIncludeFileWorks(),
+		IncludeArtboardWorks:   msg.GetIncludeArtboardWorks(),
+		IncludeLiveReportWorks: msg.GetIncludeLiveReportWorks(),
 	}
 	if msg.Visibility != nil {
 		visibility, visibilityErr := workVisibilityFromProto(*msg.Visibility, true)

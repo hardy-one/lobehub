@@ -94,6 +94,14 @@ service WorkspaceService {
   // touched. Requires Admin/Owner.
   rpc PurgeWorkspaceMember(PurgeWorkspaceMemberRequest) returns (PurgeWorkspaceMemberResponse);
 
+  // Lists removed memberships with their user profile and audit attribution
+  // (who removed them, or that they left). Owner/admin only.
+  rpc ListWorkspaceRemovedMembers(ListWorkspaceRemovedMembersRequest) returns (ListWorkspaceRemovedMembersResponse);
+
+  // Searches active members whose role may own a task, ranked by workspace
+  // nickname/name (baseline WorkspaceMemberModel.searchAssignableMembers).
+  rpc SearchWorkspaceAssignableMembers(SearchWorkspaceAssignableMembersRequest) returns (SearchWorkspaceAssignableMembersResponse);
+
   // Lists the workspace's teams with member counts (baseline
   // WorkspaceTeamModel.list). Requires an active workspace member.
   rpc ListWorkspaceTeams(ListWorkspaceTeamsRequest) returns (ListWorkspaceTeamsResponse);
@@ -451,6 +459,49 @@ message PurgeWorkspaceMemberRequest {
 
 message PurgeWorkspaceMemberResponse {
   bool purged = 1;
+}
+
+message WorkspaceRemovedMember {
+  string workspace_id = 1;
+  string user_id = 2;
+  WorkspaceMemberRole role = 3;
+  optional string avatar = 4;
+  optional string email = 5;
+  optional string full_name = 6;
+  optional string username = 7;
+  optional string title = 8;
+  google.protobuf.Timestamp removed_at = 9;
+  // "" when no matching audit survives, otherwise "removed" or "left".
+  string reason = 10;
+  optional string removed_by = 11;
+}
+
+message ListWorkspaceRemovedMembersRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message ListWorkspaceRemovedMembersResponse {
+  repeated WorkspaceRemovedMember items = 1;
+}
+
+message WorkspaceAssignableMember {
+  string user_id = 1;
+  WorkspaceMemberRole role = 2;
+  optional string nickname = 3;
+}
+
+message SearchWorkspaceAssignableMembersRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+  string query = 2;
+  // Defaults to 50 when zero; values above 100 are rejected.
+  int32 limit = 3;
+}
+
+message SearchWorkspaceAssignableMembersResponse {
+  repeated WorkspaceAssignableMember items = 1;
+  int64 total = 2;
 }
 
 // WorkspaceTeam mirrors one public.workspace_teams row returned by

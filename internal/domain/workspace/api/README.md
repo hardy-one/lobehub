@@ -528,3 +528,53 @@ nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
   缺失 actor/匿名 → `Unauthenticated`。
 - 缺口：尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配任务完成）；
   评论通知/@mention/实时协作/附件不在范围；评论删除为硬删（冻结表无软删列）。
+
+## 14. Task/Project/Goal/Work 深度 RPC 与审计（LOBE-826）
+
+新增/扩展 RPC（`make gen` 重新生成 Go/TS/Rust；既有 RPC 保持向后兼容）：
+
+- **TaskService**（29 → 34 RPC）：`UpdateTask` 的 `context`/`config` 改为深合并；
+  新增 `MoveTaskTreeToProject`、`UpdateTaskSubtreeVisibility`、`BatchUpdateTasks`、
+  `BatchArchiveTasks`、`BatchDeleteTasks`。批量结果以 `BatchTaskOutcome`
+  （`updated`/`skipped` + reason）逐项返回。错误映射补充
+  `ErrTaskAssigneeNotFound` → `NotFound`，`ErrTaskTreeMoveInvalid` →
+  `InvalidArgument`，`ErrTaskTakeoverHiddenSubtasks`/`ErrTaskTakeoverRunning` →
+  `FailedPrecondition`。
+- **GoalService**（30 RPC）：`GoalListSummary` 增加 `total_run_cost` /
+  `total_run_duration`；`GoalWorkVersionLink` 增加 Work/version 展示快照字段；
+  `GetSharedGoal` 对非 owner 返回脱敏 `graph` 并置 `redacted=true`。
+- **WorkService**（21 RPC）：`ListWorksRequest` 增加 `include_file_works` /
+  `include_artboard_works` / `include_live_report_works`；`PurgeWork` 引用守卫返回
+  `FailedPrecondition`。
+- **ProjectService**（17 → 20 RPC）：`MoveProject`、`ListProjectOverviews`、
+  `MoveProjectTask`（保留基线 `FailedPrecondition` 禁用契约）。
+- **ProjectWorkingDirectoryService**（5 → 10 RPC）：`ResolveProjectWorkingDirectory`、
+  `ListProjectWorkingDirectoryTopics`、`AssociateProjectTopic`、
+  `GetProjectExecutionOrder`、`ReorderProjectExecutionEnvironments`。
+- **WorkspaceService**（42 → 44 RPC）：`ListWorkspaceRemovedMembers`（owner/admin，
+  带 profile 与 audit 归因）、`SearchWorkspaceAssignableMembers`（活跃非 viewer 成员）。
+
+**审计埋点**：`app/audit_emit.go` 通过顶层 `workspace.AuditLogWriter` 端口写入
+`workspace_audit_logs`；personal scope（空 workspace）自动 no-op。接入的 app 写路径覆盖：
+Task（create/update/delete/archive/restore/label/dependency/external link/document/topic/
+tree move/visibility/batch）、TaskCollab（comment/activity）、Project（create/update/
+status/delete/move/member/environment/directory/topic associate/execution order）、
+ProjectOps（completion review/site/agent/chat group）、Goal（CRUD/status/archive/restore/
+node/edge/work attach/decision/share/subscription/trace）、Work（CRUD/status/restore/purge/
+version create/publish/delete/project work & KB binding）、Lifecycle（invitation accept/
+member remove/leave）以及 workspace handler（workspace create/update/ownership transfer/
+member add/role/profile/restore/purge、invitation create/link/revoke/status）。
+`workspace` 硬删仍按冻结 FK 级联清理审计行，因此删除本身不写可存留事件（与
+LOBE-781 口径一致）。
+
+真实 PG/API 测试：`api/deep_semantics_pg_test.go` 覆盖 Task 深合并/子树/整树/批量、
+Goal config merge/共享脱敏/graph hydration、Work opt-in 读门禁/Purge 引用守卫、
+Project move/overview/directory-topic/execution order、成员 removed/assignable 查询、
+以及 workspace/project/task/goal/work 审计事件落库断言。
+
+明确延后（属 gateway/AgentRuntime/外部服务）：WorkingDirectory 的 device
+`statPath` 绑定/重定位/startTopic、environment auto-ensure/instance 与仓库配置、
+Project 主 agent/default channel/coordinator replace、项目 review 自动部署与通知、
+Task Share/Acceptance/ChatGroup/自动调度、Goal tab 运行/LLM 评审、Work provider
+registration/发布副作用/对象存储、成员在线 socket 反注册/邮件通知/限流、审计导出/
+保留清理/SIEM，以及 `searchAssignableMembers` 的 messenger 身份匹配。

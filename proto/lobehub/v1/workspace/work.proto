@@ -41,6 +41,9 @@ service WorkService {
   // Lists visible live Works with type/resource/visibility/status/origin/
   // search filters and an opaque updated_at|id keyset cursor ordered by
   // updated_at DESC, id DESC (baseline WorkModel.listByWorkspace shape).
+  // Newer Work types are opt-in: without the matching include_* flag the list
+  // only returns the legacy document/external/task types. Orphaned Works whose
+  // backing task/document/file/artboard/live report is gone are hidden.
   rpc ListWorks(ListWorksRequest) returns (ListWorksResponse);
 
   // Patches one visible live Work. Omitted fields stay unchanged; nullable
@@ -61,7 +64,8 @@ service WorkService {
   rpc RestoreWork(RestoreWorkRequest) returns (RestoreWorkResponse);
 
   // Hard-deletes one Work in caller scope; FK cascades remove work_versions,
-  // project_works and other Work-owned links.
+  // project_works and other Work-owned links. A Work referenced by a goal
+  // node work version or an agent delivery is refused with FailedPrecondition.
   rpc PurgeWork(PurgeWorkRequest) returns (PurgeWorkResponse);
 
   // Appends one immutable Work version in caller scope, allocating the next
@@ -276,6 +280,10 @@ message ListWorksRequest {
   int32 limit = 8;
   // Opaque keyset cursor returned as next_cursor by the previous page.
   string cursor = 9;
+  // Opt-in gates for newer Work types (baseline resolveAllowedWorkTypes).
+  bool include_file_works = 10;
+  bool include_artboard_works = 11;
+  bool include_live_report_works = 12;
 }
 
 message ListWorksResponse {

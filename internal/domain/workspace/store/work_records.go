@@ -120,15 +120,18 @@ type WorkUpdate struct {
 // WorkListParams carries the filters and keyset page controls accepted by
 // WorkStore.List.
 type WorkListParams struct {
-	Type          *string
-	ResourceType  *string
-	Visibility    *string
-	Status        *string
-	OriginTopicID *string
-	OriginAgentID *string
-	Search        string
-	Limit         int32
-	Cursor        string
+	Type                   *string
+	ResourceType           *string
+	Visibility             *string
+	Status                 *string
+	OriginTopicID          *string
+	OriginAgentID          *string
+	Search                 string
+	Limit                  int32
+	Cursor                 string
+	IncludeFileWorks       bool
+	IncludeArtboardWorks   bool
+	IncludeLiveReportWorks bool
 }
 
 // WorkListPage is one keyset page of visible live Works.

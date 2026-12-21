@@ -46,6 +46,9 @@ func mapWorkStoreError(err error) error {
 		return notFoundError("knowledge base not found")
 	case errors.Is(err, store.ErrWorkSharedResource):
 		return invalidArgument("shared workspace project requires a public resource")
+	case errors.Is(err, store.ErrWorkReferenced):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"work is referenced by a goal or agent delivery")
 	case errors.Is(err, store.ErrProjectWorkNotFound):
 		return notFoundError("project work binding not found")
 	case errors.Is(err, store.ErrProjectWorkConflict):

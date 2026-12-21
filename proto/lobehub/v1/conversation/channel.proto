@@ -1,0 +1,801 @@
+syntax = "proto3";
+
+package lobehub.v1.conversation;
+
+import "google/protobuf/struct.proto";
+import "lobehub/v1/conversation/conversation.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1";
+
+// ChannelService is the ConnectRPC contract for the conversation bounded
+// context's Channel surface. It persists public.channels, channel_members,
+// channel_messages, channel_threads, channel_message_reactions,
+// channel_message_pins and channel_message_favorites.
+//
+// Actor and workspace scope are derived exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer; request messages never
+// carry a caller user id or workspace id. Channel access is by active
+// membership, not by creator.
+service ChannelService {
+  // Creates a channel in caller scope and adds the caller as its active owner
+  // member (public.channels + channel_members).
+  rpc CreateChannel(CreateChannelRequest) returns (CreateChannelResponse);
+
+  // Returns one live channel visible to the caller's active membership.
+  rpc GetChannel(GetChannelRequest) returns (GetChannelResponse);
+
+  // Lists live channels where the caller is an active member, newest-updated
+  // first with pagination and optional visibility/status/project/agent/role
+  // filters.
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+
+  // Applies a partial update to one visible live channel. Requires the
+  // caller's active member role to be owner or admin.
+  rpc UpdateChannel(UpdateChannelRequest) returns (UpdateChannelResponse);
+
+  // Soft-deletes a live channel (deleted_at + is_deleted = true). Requires
+  // the caller to be an active owner member.
+  rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
+
+  // Restores a soft-deleted channel to live state. Requires the caller to be
+  // an active owner member of the channel.
+  rpc RestoreChannel(RestoreChannelRequest) returns (RestoreChannelResponse);
+
+  // Permanently deletes a channel; members, messages, threads, reactions and
+  // pins cascade and favorites keep their snapshot with NULL references.
+  // Requires the caller to be an active owner member.
+  rpc PurgeChannel(PurgeChannelRequest) returns (PurgeChannelResponse);
+
+  // Adds a user or Agent member to a channel. Requires owner/admin; only an
+  // owner may grant the owner role. A former (left/removed) user membership is
+  // reactivated in place.
+  rpc AddChannelMember(AddChannelMemberRequest) returns (AddChannelMemberResponse);
+
+  // Returns one member row of a channel visible to the caller's active
+  // membership.
+  rpc GetChannelMember(GetChannelMemberRequest) returns (GetChannelMemberResponse);
+
+  // Lists members of a visible channel with optional actor/role/status
+  // filters, oldest first with pagination.
+  rpc ListChannelMembers(ListChannelMembersRequest) returns (ListChannelMembersResponse);
+
+  // Applies a partial update to one member row. Members may update their own
+  // personal fields (remark/nickname/pin/hidden/section/read position);
+  // owner/admin may update role/status/agent fields. Only an owner may grant
+  // or change the owner role.
+  rpc UpdateChannelMember(UpdateChannelMemberRequest) returns (UpdateChannelMemberResponse);
+
+  // Leaves (self) or removes (owner/admin) a member by setting status to left
+  // or removed. The last active owner cannot be removed.
+  rpc RemoveChannelMember(RemoveChannelMemberRequest) returns (RemoveChannelMemberResponse);
+
+  // Sends one user message into a channel (or one of its active threads). The
+  // message acquires the next channel sequence under the channel row lock.
+  rpc CreateChannelMessage(CreateChannelMessageRequest) returns (CreateChannelMessageResponse);
+
+  // Returns one message of a visible channel.
+  rpc GetChannelMessage(GetChannelMessageRequest) returns (GetChannelMessageResponse);
+
+  // Lists messages of a visible channel newest-sequence first with optional
+  // thread/kind/sender/routing filters, before-sequence cursor and limit.
+  rpc ListChannelMessages(ListChannelMessagesRequest) returns (ListChannelMessagesResponse);
+
+  // Edits one channel message. Only its human author or a channel owner/admin
+  // may edit content/kind/mentions/metadata.
+  rpc UpdateChannelMessage(UpdateChannelMessageRequest) returns (UpdateChannelMessageResponse);
+
+  // Hard-deletes one channel message; reactions and pins cascade, favorites
+  // keep snapshots with NULL message references, and live threads rooted at
+  // the message are removed with their thread messages. Only the human author
+  // or a channel owner/admin may delete.
+  rpc DeleteChannelMessage(DeleteChannelMessageRequest) returns (DeleteChannelMessageResponse);
+
+  // Creates one live thread rooted at an existing channel message.
+  rpc CreateChannelThread(CreateChannelThreadRequest) returns (CreateChannelThreadResponse);
+
+  // Returns one live thread of a visible channel.
+  rpc GetChannelThread(GetChannelThreadRequest) returns (GetChannelThreadResponse);
+
+  // Lists live threads of a visible channel newest-created first with optional
+  // status/creator filters and pagination.
+  rpc ListChannelThreads(ListChannelThreadsRequest) returns (ListChannelThreadsResponse);
+
+  // Applies a partial update to one live thread (status/followers/metadata).
+  // Requires channel owner/admin or the thread creator.
+  rpc UpdateChannelThread(UpdateChannelThreadRequest) returns (UpdateChannelThreadResponse);
+
+  // Soft-deletes one live thread (deleted_at + is_deleted = true). Requires
+  // channel owner/admin or the thread creator.
+  rpc DeleteChannelThread(DeleteChannelThreadRequest) returns (DeleteChannelThreadResponse);
+
+  // Adds the caller's emoji reaction to a message in a visible channel.
+  rpc AddChannelMessageReaction(AddChannelMessageReactionRequest) returns (AddChannelMessageReactionResponse);
+
+  // Removes the caller's emoji reaction from a message.
+  rpc RemoveChannelMessageReaction(RemoveChannelMessageReactionRequest) returns (RemoveChannelMessageReactionResponse);
+
+  // Lists reactions on one message of a visible channel, oldest first.
+  rpc ListChannelMessageReactions(ListChannelMessageReactionsRequest) returns (ListChannelMessageReactionsResponse);
+
+  // Pins one main-timeline message of a visible channel. A channel holds at
+  // most 5 pins (baseline CHANNEL_PIN_LIMIT) and one pin per message.
+  rpc PinChannelMessage(PinChannelMessageRequest) returns (PinChannelMessageResponse);
+
+  // Removes a pin from a message.
+  rpc UnpinChannelMessage(UnpinChannelMessageRequest) returns (UnpinChannelMessageResponse);
+
+  // Lists pins on a visible channel, oldest pinned first.
+  rpc ListChannelMessagePins(ListChannelMessagePinsRequest) returns (ListChannelMessagePinsResponse);
+
+  // Saves a message snapshot to the caller's personal channel favorites.
+  rpc FavoriteChannelMessage(FavoriteChannelMessageRequest) returns (FavoriteChannelMessageResponse);
+
+  // Permanently removes one of the caller's favorites by id.
+  rpc DeleteChannelMessageFavorite(DeleteChannelMessageFavoriteRequest) returns (DeleteChannelMessageFavoriteResponse);
+
+  // Lists the caller's favorites newest-first, optionally filtered by channel
+  // id, with pagination. Favorites survive leaving or purging the channel.
+  rpc ListChannelMessageFavorites(ListChannelMessageFavoritesRequest) returns (ListChannelMessageFavoritesResponse);
+}
+
+// ChannelStatus mirrors ChannelStatus in packages/types/src/channel.ts.
+enum ChannelStatus {
+  CHANNEL_STATUS_UNSPECIFIED = 0;
+  CHANNEL_STATUS_ACTIVE = 1;
+  CHANNEL_STATUS_ARCHIVED = 2;
+}
+
+// ChannelVisibility mirrors ChannelVisibility in packages/types/src/channel.ts.
+enum ChannelVisibility {
+  CHANNEL_VISIBILITY_UNSPECIFIED = 0;
+  CHANNEL_VISIBILITY_PRIVATE = 1;
+  CHANNEL_VISIBILITY_PUBLIC = 2;
+}
+
+// ChannelMemberActorType mirrors ChannelMemberActorType.
+enum ChannelMemberActorType {
+  CHANNEL_MEMBER_ACTOR_TYPE_UNSPECIFIED = 0;
+  CHANNEL_MEMBER_ACTOR_TYPE_USER = 1;
+  CHANNEL_MEMBER_ACTOR_TYPE_AGENT = 2;
+}
+
+// ChannelMemberRole mirrors ChannelMemberRole.
+enum ChannelMemberRole {
+  CHANNEL_MEMBER_ROLE_UNSPECIFIED = 0;
+  CHANNEL_MEMBER_ROLE_OWNER = 1;
+  CHANNEL_MEMBER_ROLE_ADMIN = 2;
+  CHANNEL_MEMBER_ROLE_MEMBER = 3;
+}
+
+// ChannelMemberStatus mirrors ChannelMemberStatus.
+enum ChannelMemberStatus {
+  CHANNEL_MEMBER_STATUS_UNSPECIFIED = 0;
+  CHANNEL_MEMBER_STATUS_ACTIVE = 1;
+  CHANNEL_MEMBER_STATUS_LEFT = 2;
+  CHANNEL_MEMBER_STATUS_REMOVED = 3;
+}
+
+// ChannelMessageKind mirrors CHANNEL_MESSAGE_KINDS in
+// packages/types/src/channelAsk.ts.
+enum ChannelMessageKind {
+  CHANNEL_MESSAGE_KIND_UNSPECIFIED = 0;
+  CHANNEL_MESSAGE_KIND_TEXT = 1;
+  CHANNEL_MESSAGE_KIND_CONTACT = 2;
+  CHANNEL_MESSAGE_KIND_ASK = 3;
+  CHANNEL_MESSAGE_KIND_ERROR = 4;
+  CHANNEL_MESSAGE_KIND_DEVICE_GRANT = 5;
+  CHANNEL_MESSAGE_KIND_AGENT_ACCESS = 6;
+  CHANNEL_MESSAGE_KIND_VOICE = 7;
+  CHANNEL_MESSAGE_KIND_DIGEST = 8;
+  CHANNEL_MESSAGE_KIND_DECISION = 9;
+}
+
+// ChannelMessageRoutingStatus mirrors ChannelMessageRoutingStatus.
+enum ChannelMessageRoutingStatus {
+  CHANNEL_MESSAGE_ROUTING_STATUS_UNSPECIFIED = 0;
+  CHANNEL_MESSAGE_ROUTING_STATUS_ASSIGNED = 1;
+  CHANNEL_MESSAGE_ROUTING_STATUS_DIRECTED = 2;
+  CHANNEL_MESSAGE_ROUTING_STATUS_PENDING = 3;
+  CHANNEL_MESSAGE_ROUTING_STATUS_REPLY = 4;
+  CHANNEL_MESSAGE_ROUTING_STATUS_SKIPPED = 5;
+  CHANNEL_MESSAGE_ROUTING_STATUS_UNASSIGNED = 6;
+}
+
+// ChannelMessageRoutingSource mirrors ChannelMessageRoutingSource.
+enum ChannelMessageRoutingSource {
+  CHANNEL_MESSAGE_ROUTING_SOURCE_UNSPECIFIED = 0;
+  CHANNEL_MESSAGE_ROUTING_SOURCE_DECISION = 1;
+  CHANNEL_MESSAGE_ROUTING_SOURCE_EXPLICIT = 2;
+  CHANNEL_MESSAGE_ROUTING_SOURCE_FALLBACK = 3;
+}
+
+// ChannelThreadStatus mirrors ChannelThreadStatus.
+enum ChannelThreadStatus {
+  CHANNEL_THREAD_STATUS_UNSPECIFIED = 0;
+  CHANNEL_THREAD_STATUS_ACTIVE = 1;
+  CHANNEL_THREAD_STATUS_ARCHIVED = 2;
+}
+
+// NullableChannelStatus is the tri-state ChannelStatus patch wrapper. Status
+// is NOT NULL, so a present wrapper without a value is rejected.
+message NullableChannelStatus {
+  optional ChannelStatus value = 1;
+}
+
+// NullableChannelVisibility is the tri-state ChannelVisibility patch wrapper.
+message NullableChannelVisibility {
+  optional ChannelVisibility value = 1;
+}
+
+// NullableChannelMemberRole is the tri-state ChannelMemberRole patch wrapper.
+// role is nullable for Agent members, so present without value clears it.
+message NullableChannelMemberRole {
+  optional ChannelMemberRole value = 1;
+}
+
+// NullableChannelMemberStatus is the tri-state ChannelMemberStatus wrapper.
+message NullableChannelMemberStatus {
+  optional ChannelMemberStatus value = 1;
+}
+
+// NullableChannelMessageKind is the tri-state ChannelMessageKind wrapper.
+message NullableChannelMessageKind {
+  optional ChannelMessageKind value = 1;
+}
+
+// NullableChannelMessageRoutingStatus is the tri-state routing status wrapper.
+message NullableChannelMessageRoutingStatus {
+  optional ChannelMessageRoutingStatus value = 1;
+}
+
+// NullableChannelMessageRoutingSource is the tri-state routing source wrapper.
+message NullableChannelMessageRoutingSource {
+  optional ChannelMessageRoutingSource value = 1;
+}
+
+// NullableChannelThreadStatus is the tri-state ChannelThreadStatus wrapper.
+message NullableChannelThreadStatus {
+  optional ChannelThreadStatus value = 1;
+}
+
+// NullableInt32 is the tri-state 32-bit integer counterpart of NullableString.
+message NullableInt32 {
+  optional int32 value = 1;
+}
+
+// ChannelStringList preserves the distinction between an absent list and a
+// present list (including an empty list) for patch fields.
+message ChannelStringList {
+  repeated string values = 1;
+}
+
+// Channel mirrors one public.channels row. Nullable columns use proto3
+// optional so SQL NULL stays distinct from zero values; metadata/config decode
+// into Struct only when stored jsonb is an object.
+message Channel {
+  string id = 1;
+  optional string user_id = 2;
+  optional string workspace_id = 3;
+  optional string project_id = 4;
+  optional string agent_id = 5;
+  string title = 6;
+  int32 sequence = 7;
+  ChannelVisibility visibility = 8;
+  google.protobuf.Struct metadata = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp deleted_at = 12;
+  optional bool is_deleted = 13;
+  ChannelStatus status = 14;
+  google.protobuf.Struct config = 15;
+  optional string peer_user_id = 16;
+  optional string agent_pair_key = 17;
+  optional string agent_pair_origin_id = 18;
+  optional string avatar = 19;
+  int64 version = 20;
+}
+
+// ChannelCreateInput is the writable payload for CreateChannel. Ownership
+// columns (user_id/workspace_id), id generation (chn_<12>), sequence, version
+// and timestamps are owned by the store.
+message ChannelCreateInput {
+  optional string id = 1;
+  optional string project_id = 2;
+  optional string agent_id = 3;
+  string title = 4;
+  optional ChannelVisibility visibility = 5;
+  google.protobuf.Struct metadata = 6;
+  google.protobuf.Struct config = 7;
+  optional string peer_user_id = 8;
+  optional string agent_pair_key = 9;
+  optional string agent_pair_origin_id = 10;
+  optional string avatar = 11;
+  optional ChannelStatus status = 12;
+}
+
+// ChannelUpdateValue is the partial update payload for UpdateChannel.
+message ChannelUpdateValue {
+  optional string title = 1;
+  NullableChannelVisibility visibility = 2;
+  NullableChannelStatus status = 3;
+  NullableString project_id = 4;
+  NullableString agent_id = 5;
+  NullableString peer_user_id = 6;
+  NullableString agent_pair_key = 7;
+  NullableString agent_pair_origin_id = 8;
+  NullableString avatar = 9;
+  NullableStruct metadata = 10;
+  NullableStruct config = 11;
+}
+
+message CreateChannelRequest {
+  ChannelCreateInput input = 1;
+}
+
+message CreateChannelResponse {
+  Channel channel = 1;
+}
+
+message GetChannelRequest {
+  string id = 1;
+}
+
+message GetChannelResponse {
+  Channel channel = 1;
+}
+
+message ListChannelsRequest {
+  optional ChannelVisibility visibility = 1;
+  optional ChannelStatus status = 2;
+  optional string project_id = 3;
+  optional string agent_id = 4;
+  optional ChannelMemberRole member_role = 5;
+  // Zero-based page index (default 0).
+  optional int32 current = 6;
+  // Page size (default 50; present must be 1..100).
+  optional int32 page_size = 7;
+}
+
+message ListChannelsResponse {
+  repeated Channel items = 1;
+  int64 total = 2;
+}
+
+message UpdateChannelRequest {
+  string id = 1;
+  ChannelUpdateValue value = 2;
+}
+
+message UpdateChannelResponse {
+  Channel channel = 1;
+}
+
+message DeleteChannelRequest {
+  string id = 1;
+}
+
+message DeleteChannelResponse {
+  int64 deleted = 1;
+}
+
+message RestoreChannelRequest {
+  string id = 1;
+}
+
+message RestoreChannelResponse {
+  Channel channel = 1;
+}
+
+message PurgeChannelRequest {
+  string id = 1;
+}
+
+message PurgeChannelResponse {
+  int64 deleted = 1;
+}
+
+// ChannelMember mirrors one public.channel_members row.
+message ChannelMember {
+  string id = 1;
+  string channel_id = 2;
+  ChannelMemberActorType actor_type = 3;
+  optional string user_id = 4;
+  optional ChannelMemberRole role = 5;
+  optional int32 last_read_sequence = 6;
+  optional string agent_id = 7;
+  optional string name = 8;
+  string description = 9;
+  google.protobuf.Struct config = 10;
+  google.protobuf.Struct metadata = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  ChannelMemberStatus status = 14;
+  google.protobuf.Timestamp pinned_at = 15;
+  optional string section_id = 16;
+  bool pinned = 17;
+  bool hidden = 18;
+  optional int32 section_sort = 19;
+  int64 version = 20;
+  optional string remark = 21;
+  optional string nickname = 22;
+}
+
+message AddChannelMemberRequest {
+  string channel_id = 1;
+  ChannelMemberActorType actor_type = 2;
+  optional string user_id = 3;
+  optional ChannelMemberRole role = 4;
+  optional string agent_id = 5;
+  optional string name = 6;
+  optional string description = 7;
+  google.protobuf.Struct config = 8;
+  google.protobuf.Struct metadata = 9;
+}
+
+message AddChannelMemberResponse {
+  ChannelMember member = 1;
+}
+
+message GetChannelMemberRequest {
+  string channel_id = 1;
+  string member_id = 2;
+}
+
+message GetChannelMemberResponse {
+  ChannelMember member = 1;
+}
+
+message ListChannelMembersRequest {
+  string channel_id = 1;
+  optional ChannelMemberActorType actor_type = 2;
+  optional ChannelMemberRole role = 3;
+  optional ChannelMemberStatus status = 4;
+  optional int32 current = 5;
+  optional int32 page_size = 6;
+}
+
+message ListChannelMembersResponse {
+  repeated ChannelMember items = 1;
+  int64 total = 2;
+}
+
+// ChannelMemberUpdateValue is the partial update payload for
+// UpdateChannelMember. actor_type, user_id, agent_id and channel_id are
+// immutable identity columns and cannot be patched.
+message ChannelMemberUpdateValue {
+  NullableChannelMemberRole role = 1;
+  NullableChannelMemberStatus status = 2;
+  NullableString name = 3;
+  NullableString description = 4;
+  NullableStruct config = 5;
+  NullableStruct metadata = 6;
+  NullableInt32 last_read_sequence = 7;
+  NullableTimestamp pinned_at = 8;
+  NullableString section_id = 9;
+  NullableBool pinned = 10;
+  NullableBool hidden = 11;
+  NullableInt32 section_sort = 12;
+  NullableString remark = 13;
+  NullableString nickname = 14;
+}
+
+message UpdateChannelMemberRequest {
+  string channel_id = 1;
+  string member_id = 2;
+  ChannelMemberUpdateValue value = 3;
+}
+
+message UpdateChannelMemberResponse {
+  ChannelMember member = 1;
+}
+
+message RemoveChannelMemberRequest {
+  string channel_id = 1;
+  string member_id = 2;
+}
+
+message RemoveChannelMemberResponse {
+  int64 removed = 1;
+}
+
+// ChannelMessage mirrors one public.channel_messages row.
+message ChannelMessage {
+  string id = 1;
+  string channel_id = 2;
+  optional string thread_id = 3;
+  int32 sequence = 4;
+  ChannelMessageKind kind = 5;
+  string content = 6;
+  optional string user_id = 7;
+  optional string agent_id = 8;
+  repeated string mentions = 9;
+  string request_key = 10;
+  optional string reply_to_id = 11;
+  ChannelMessageRoutingStatus routing_status = 12;
+  optional ChannelMessageRoutingSource routing_source = 13;
+  optional string routing_reason = 14;
+  int32 routing_attempt = 15;
+  repeated string recipient_member_ids = 16;
+  google.protobuf.Struct metadata = 17;
+  google.protobuf.Timestamp created_at = 18;
+  int64 version = 19;
+}
+
+// ChannelMessageCreateInput is the writable payload for CreateChannelMessage.
+// id is optional (SQL generates a UUID when empty); the caller becomes
+// user_id, and sequence/version/created_at are store-owned.
+message ChannelMessageCreateInput {
+  optional string id = 1;
+  optional string thread_id = 2;
+  string content = 3;
+  optional ChannelMessageKind kind = 4;
+  repeated string mentions = 5;
+  optional string request_key = 6;
+  optional string reply_to_id = 7;
+  optional ChannelMessageRoutingStatus routing_status = 8;
+  optional ChannelMessageRoutingSource routing_source = 9;
+  optional string routing_reason = 10;
+  optional int32 routing_attempt = 11;
+  repeated string recipient_member_ids = 12;
+  google.protobuf.Struct metadata = 13;
+}
+
+message CreateChannelMessageRequest {
+  string channel_id = 1;
+  ChannelMessageCreateInput input = 2;
+}
+
+message CreateChannelMessageResponse {
+  ChannelMessage message = 1;
+}
+
+message GetChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message GetChannelMessageResponse {
+  ChannelMessage message = 1;
+}
+
+message ListChannelMessagesRequest {
+  string channel_id = 1;
+  // Absent lists all timeline and thread messages; present empty lists the
+  // main timeline (thread_id IS NULL); non-empty selects one thread.
+  optional string thread_id = 2;
+  optional ChannelMessageKind kind = 3;
+  optional string user_id = 4;
+  optional string agent_id = 5;
+  optional ChannelMessageRoutingStatus routing_status = 6;
+  // Exclusive upper bound on sequence.
+  optional int32 before_sequence = 7;
+  // Default 50; present must be 1..200.
+  optional int32 limit = 8;
+}
+
+message ListChannelMessagesResponse {
+  repeated ChannelMessage items = 1;
+  int64 total = 2;
+}
+
+// ChannelMessageUpdateValue is the partial update payload for
+// UpdateChannelMessage.
+message ChannelMessageUpdateValue {
+  NullableString content = 1;
+  NullableChannelMessageKind kind = 2;
+  ChannelStringList mentions = 3;
+  ChannelStringList recipient_member_ids = 4;
+  NullableStruct metadata = 5;
+}
+
+message UpdateChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  ChannelMessageUpdateValue value = 3;
+}
+
+message UpdateChannelMessageResponse {
+  ChannelMessage message = 1;
+}
+
+message DeleteChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message DeleteChannelMessageResponse {
+  int64 deleted = 1;
+}
+
+// ChannelThread mirrors one public.channel_threads row.
+message ChannelThread {
+  string id = 1;
+  string channel_id = 2;
+  string root_message_id = 3;
+  int32 root_sequence = 4;
+  repeated string follower_member_ids = 5;
+  google.protobuf.Struct metadata = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp deleted_at = 8;
+  optional bool is_deleted = 9;
+  ChannelThreadStatus status = 10;
+  int64 version = 11;
+  optional string created_by_user_id = 12;
+}
+
+message ChannelThreadCreateInput {
+  optional string id = 1;
+  string root_message_id = 2;
+  repeated string follower_member_ids = 3;
+  google.protobuf.Struct metadata = 4;
+  optional ChannelThreadStatus status = 5;
+}
+
+message CreateChannelThreadRequest {
+  string channel_id = 1;
+  ChannelThreadCreateInput input = 2;
+}
+
+message CreateChannelThreadResponse {
+  ChannelThread thread = 1;
+}
+
+message GetChannelThreadRequest {
+  string channel_id = 1;
+  string thread_id = 2;
+}
+
+message GetChannelThreadResponse {
+  ChannelThread thread = 1;
+}
+
+message ListChannelThreadsRequest {
+  string channel_id = 1;
+  optional ChannelThreadStatus status = 2;
+  optional string created_by_user_id = 3;
+  optional int32 current = 4;
+  optional int32 page_size = 5;
+}
+
+message ListChannelThreadsResponse {
+  repeated ChannelThread items = 1;
+  int64 total = 2;
+}
+
+message ChannelThreadUpdateValue {
+  NullableChannelThreadStatus status = 1;
+  ChannelStringList follower_member_ids = 2;
+  NullableStruct metadata = 3;
+}
+
+message UpdateChannelThreadRequest {
+  string channel_id = 1;
+  string thread_id = 2;
+  ChannelThreadUpdateValue value = 3;
+}
+
+message UpdateChannelThreadResponse {
+  ChannelThread thread = 1;
+}
+
+message DeleteChannelThreadRequest {
+  string channel_id = 1;
+  string thread_id = 2;
+}
+
+message DeleteChannelThreadResponse {
+  int64 deleted = 1;
+}
+
+// ChannelMessageReaction mirrors one public.channel_message_reactions row.
+message ChannelMessageReaction {
+  string id = 1;
+  string channel_id = 2;
+  string message_id = 3;
+  string member_id = 4;
+  string emoji = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message AddChannelMessageReactionRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  string emoji = 3;
+}
+
+message AddChannelMessageReactionResponse {
+  ChannelMessageReaction reaction = 1;
+}
+
+message RemoveChannelMessageReactionRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  string emoji = 3;
+}
+
+message RemoveChannelMessageReactionResponse {
+  int64 deleted = 1;
+}
+
+message ListChannelMessageReactionsRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message ListChannelMessageReactionsResponse {
+  repeated ChannelMessageReaction items = 1;
+}
+
+// ChannelMessagePin mirrors one public.channel_message_pins row.
+message ChannelMessagePin {
+  string id = 1;
+  string channel_id = 2;
+  string message_id = 3;
+  optional string pinned_by_member_id = 4;
+  google.protobuf.Timestamp pinned_at = 5;
+}
+
+message PinChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message PinChannelMessageResponse {
+  ChannelMessagePin pin = 1;
+}
+
+message UnpinChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message UnpinChannelMessageResponse {
+  int64 deleted = 1;
+}
+
+message ListChannelMessagePinsRequest {
+  string channel_id = 1;
+}
+
+message ListChannelMessagePinsResponse {
+  repeated ChannelMessagePin items = 1;
+}
+
+// ChannelMessageFavorite mirrors one public.channel_message_favorites row.
+message ChannelMessageFavorite {
+  string id = 1;
+  string user_id = 2;
+  optional string message_id = 3;
+  optional string channel_id = 4;
+  google.protobuf.Struct snapshot = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message FavoriteChannelMessageRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message FavoriteChannelMessageResponse {
+  ChannelMessageFavorite favorite = 1;
+}
+
+message DeleteChannelMessageFavoriteRequest {
+  string id = 1;
+}
+
+message DeleteChannelMessageFavoriteResponse {
+  int64 deleted = 1;
+}
+
+message ListChannelMessageFavoritesRequest {
+  optional string channel_id = 1;
+  optional int32 current = 2;
+  optional int32 page_size = 3;
+}
+
+message ListChannelMessageFavoritesResponse {
+  repeated ChannelMessageFavorite items = 1;
+  int64 total = 2;
+}

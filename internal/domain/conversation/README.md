@@ -156,3 +156,39 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## ChannelService 交付（L3 conversation 域 F，LOBE-776）
+
+- 本轮新增独立 `proto/lobehub/v1/conversation/channel.proto`，定义
+  `ChannelService` 31 个 unary RPC 与 `Channel`/`ChannelMember`/`ChannelMessage`/
+  `ChannelThread`/`ChannelMessageReaction`/`ChannelMessagePin`/`ChannelMessageFavorite`
+  等消息与枚举；Go/Rust/TS 生成物（`gen/go`、`gen/rust`、`gen/ts`）随提交，
+  `make gen-check` 零差异。既有 `ConversationService`（65 RPC）与 `TrashService`（6 RPC）
+  行为不变。
+- 新增 `core/channel.go`（状态/可见性/成员 actor/role/status、消息 kind/routing、
+  thread 状态校验、pin 上限 5）；`store/channel_{records,scope,errors,store,message_store,
+  thread_store,favorite_store}.go` 覆盖 7 张冻结 schema 表；`app/channel_{ports,service}.go`
+  提供 `ChannelRepository` 端口与 `ChannelService` 编排入口；`api/channel_{handler,mapping,
+  errors}.go` 实现全部 ConnectRPC 适配、参数校验、actor→scoped store 构造与错误码映射。
+- 作用域：actor 仅来自已验证 `kernel.ActorContext`；personal 为 `workspace_id IS NULL`，
+  workspace 为 `workspace_id = actor.workspace_id`；每个操作再要求 caller 为该频道
+  `channel_members` 中 `actor_type='user'` 且 `status='active'` 的成员（非成员/跨域统一
+  NotFound，不泄露存在性），角色不足返回 PermissionDenied。
+- 权限规则：频道更新/删除/恢复/彻底删除、成员管理需 owner/admin（仅 owner 可授予/
+  修改 owner 角色；owner 行仅允许本人退出，最后 active owner 不可退出/降级/被移除）；成员个人字段
+  （nickname/remark/pinned/hidden/section/read position/metadata）可自助更新；消息
+  编辑/删除与 thread 更新/软删需作者/创建者或 owner/admin；reaction/pin/favorite 需
+  活跃成员；favorites 永远按 `user_id=caller` 隔离且快照留存。
+- 唯一/状态/级联/软删：channel 支持 `is_deleted/deleted_at` 软删与恢复、owner 硬删
+  purge；channel_messages 无软删列，硬删根消息时同事务清理 rooted threads 与其消息
+  （reactions/pins 由 FK CASCADE，favorites `message_id` SET NULL）；channel_threads
+  软删后可重建同 root 的 live thread；pin 每频道最多 5 条且每消息唯一；消息 sequence
+  在 channel 行锁下递增；request_key/成员 user 唯一冲突映射 AlreadyExists。
+- 真实 PG 测试（`lobe_native_conversation_store_*` / `..._api_*`，结束 DROP 查残留，
+  不触碰 `lobechat_test_hl`，`-p 1`）位于 `store/channel_store_test.go`、
+  `store/channel_message_store_test.go`、`api/channel_handler_auth_test.go`、
+  `api/channel_handler_pg_test.go`。映射、差异与缺口详见 `store/README.md` §10 与
+  `api/README.md` §11。
+- 未在范围：实时 WebSocket/SSE 推送、gateway 连接、`channel_jobs`/`channel_sections`/
+  `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
+  AgentRuntime、edge/cmd 装配、统一跨域 TrashService 注册。

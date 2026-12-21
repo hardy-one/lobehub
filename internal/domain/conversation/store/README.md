@@ -862,3 +862,90 @@ func (s *TopicDocumentStore) trashAssociationTx / restoreAssociationTx // 内部
 | `TestTrashStoreExpiryEmptyAndAtomicBatchRollback` | 过期筛选/批量 limit+has_more；缺失 id 批量 purge/restore 全批回滚；message 在 trashed topic 下 parentTrashed 回滚与同批依赖恢复 |
 | `TestTrashStoreRegistrationFailureRollsBackSourceMutation` | `trash_items` 触发器强制失败：topic/message/thread 软删与 topicDocument 暂存全部回滚（源行无 stamp、junction 保留、registry 0 行） |
 | `TestTrashStoreWorkspaceIsolationAndOwnership` | workspace 本人删除归属；队友/其它 workspace/personal 不可 list/count/restore/purge；跨 scope TrashResources 拒绝且不修改源行 |
+
+## 10. Channel 持久化（L3 conversation 域 F，LOBE-776）
+
+### 10.1 文件与表映射
+
+| 文件 | 职责 |
+| --- | --- |
+| `channel_records.go` | 7 张表的记录结构（Channel/Member/Message/Thread/Reaction/Pin/Favorite）、创建与 patch 输入、查询参数、列投影与扫描、JSONB/JSON string array 编解码 |
+| `channel_scope.go` | `ChannelStore` 构造与 options、personal/workspace 边界 SQL、活跃 user 成员访问解析、引用校验（users/agents/projects/channels/成员 id）、行锁递增 channel `sequence`/`version` |
+| `channel_errors.go` | Channel 专属 sentinel、not-found/forbidden/state 错误构造、唯一约束名 → 冲突 sentinel 映射 |
+| `channel_store.go` | `channels` CRUD/列表/软删/恢复/purge + `channel_members` 增删改查、owner 守卫、角色提升/成员再激活 |
+| `channel_message_store.go` | `channel_messages` 发送/读取/列表/编辑/删除、sequence 分配、sessionless 成员引用校验 |
+| `channel_thread_store.go` | `channel_threads` CRUD/软删、thread 归档拦截、`channel_message_reactions`、`channel_message_pins`（5 条上限） |
+| `channel_favorite_store.go` | `channel_message_favorites` 快照写入、按用户隔离的删除与分页列表 |
+
+表：`public.channels`、`public.channel_members`、`public.channel_messages`、
+`public.channel_threads`、`public.channel_message_reactions`、
+`public.channel_message_pins`、`public.channel_message_favorites`（字段/约束/索引严格按
+`db/schema.sql`，无新迁移）。ID 生成：channel `chn_<12>`、thread `cht_<12>`；member/
+message/reaction/pin/favorite 使用 PG `gen_random_uuid()`（message 支持显式合法 uuid）。
+
+### 10.2 作用域与权限
+
+- Store options 为 `UserID` + `WorkspaceID`；personal 边界 `workspace_id IS NULL`，
+  workspace 边界 `workspace_id = ws`。在边界内还要求 caller 在目标频道存在
+  `actor_type='user' AND user_id=caller AND status='active'` 的 `channel_members` 行；
+  非成员/跨域/已软删频道统一 `ErrChannelNotFound` 或 `(nil,nil)`（不泄露存在性），
+  成员存在但角色/所有权不足返回 `ErrChannelForbidden`。
+- 创建频道同事务写入 caller owner 成员；之后成员仅通过 owner/admin 角色管理，仅 owner
+  可授予/修改 owner；`ensureOtherActiveOwner` 阻止最后一个 active owner 被移除/降级/
+  设为非 active。成员个人字段（nickname/remark/pinned/hidden/section_id/section_sort/
+  pinned_at/last_read_sequence/metadata）允许本人更新；role/status/name/description/
+  config 需 owner/admin。
+- 消息/线程：消息作者或 owner/admin 可编辑/删除；线程创建者或 owner/admin 可更新/软删；
+  频道 archived 状态拒绝发送新消息（`ErrChannelArchived`），归档 thread 拒绝新回复
+  （`ErrChannelThreadArchived`）；所有引用的 thread/reply/member 必须属于同一频道。
+- 唯一/冲突 sentinel：`ErrChannelIDConflict`、`ErrChannelDirectConflict`、
+  `ErrChannelAgentPairConflict`、`ErrChannelMemberIDConflict`、
+  `ErrChannelMemberUserConflict`、`ErrChannelMessageIDConflict`、
+  `ErrChannelMessageRequestKeyConflict`、`ErrChannelMessageSequenceConflict`、
+  `ErrChannelThreadIDConflict`、`ErrChannelThreadRootConflict`、
+  `ErrChannelReactionConflict`、`ErrChannelPinConflict`、`ErrChannelFavoriteConflict`，
+  均同时 `errors.Is(err, ErrConflict)`；`ErrChannelPinLimitReached`、`ErrChannelArchived`、
+  `ErrChannelThreadArchived`、`ErrChannelForbidden` 为状态/权限 sentinel。
+- 级联策略：`Purge` 依次删除 thread 消息、threads、剩余消息、channel（FK 级联
+  members/grants/jobs；favorites 的 `channel_id`/`message_id` SET NULL 保留快照）；
+  `DeleteMessage` 清理 rooted threads/thread 消息并依赖 FK 清理 reactions/pins、置空
+  favorites.message_id；`SoftDelete` 只标记 channel 软删，`Restore` 清两列；`SoftDeleteThread`
+  仅标记 thread 软删，允许同 root 新建 live thread（partial unique index）。
+
+### 10.3 差异与缺口
+
+- `channel_members` 的 `section_id` 只做 FK 约束，没有 `channel_sections` 表的管理 store/
+  RPC；member 更新可通过 id 绑定已有 section。
+- `channel_messages` 无 attachments/files/mentions 通知/jobs 路由投递实现；
+  `channel_message_files`、`channel_jobs`、`channel_*_grants`、`channel_audit` 不在本轮。
+- 消息发送方固定为当前认证用户（`user_id=caller`），未实现 Agent 身份发消息/回复
+  （`routing_status='reply'` 被拒绝）；`routing_status/source/reason/attempt` 作为可写元
+  数据保存但不执行决策路由。
+- 未校验 workspace 成员角色/RBAC；加入成员仅校验目标 user 存在（agent 目标校验
+  caller 作用域内 agent），未强制 workspace 成员表或 external member 标记。
+- 频道软删不逐个 stamp 子表；purge 依赖事务内按 FK 顺序清理，未接入统一 TrashService
+  注册（channel 不在 `trash_items` 枚举）。
+- 读取到未知枚举/非法时间戳会返回映射错误（API 侧 Internal）；写侧在 store/app/API
+  三层拒绝未知枚举。
+
+### 10.4 真实 PG 测试
+
+复用 `lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 并查残留，
+不触碰 `lobechat_test_hl`，`-p 1`）：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestChannelStoreChannelCRUDScopeAndConflicts` | 频道全字段/默认值/生成 id、project/agent/peer 引用校验、direct 必须 private、direct/agent pair/id 唯一冲突、非成员与跨用户隔离、成员加入/自助更新/管理员提升/owner 授予守卫、成员过滤/再激活、频道过滤/分页、更新清 NULL、软删/恢复/owner 守卫、workspace 边界隔离 |
+| `TestChannelStoreMemberGuardsAndAgentMembers` | 最后 owner 不可退出/降级/清 role、admin 不能触碰 owner、owner 转移与退出、admin 自退、agent 成员 shape/config 校验、再激活与冲突、agent role/config 清空拒绝、成员 misc 字段、缺失 user 引用 |
+| `TestChannelStoreMessagesThreadsReactionsPinsCascade` | 消息 sequence/version/requestKey/显式 id 冲突、成员 mention/reply 校验、routing reply 拒绝、分页/游标/过滤、作者 vs owner 编辑/删除权限、thread root 唯一/引用/follower/归档回复拒绝、软删 thread 后重建、reaction 唯一/列举/删除、pin 上限 5/重复/thread 消息拒绝/取消 pin、favorite 唯一/用户隔离/快照、删除根消息级联 thread+消息+reaction+pin+favorite SET NULL、purge 级联与 favorite 保留、跨 workspace 隔离/archived 发送拒绝/读取仍可用 |
+
+### 10.5 门禁
+
+```bash
+go test -p 1 -count=1 ./internal/domain/conversation/...
+go vet ./internal/domain/conversation/...
+golangci-lint run ./internal/domain/conversation/...
+go build ./...
+CGO_ENABLED=0 go build ./...
+make gen-check
+```

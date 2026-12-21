@@ -198,7 +198,20 @@ func (s *AgentStore) TransferAgents(
 	if err := moveTransferMessages(ctx, tx, op, ids, topicIDs, targetUser, workspaceArg, heldSessionIDs); err != nil {
 		return nil, err
 	}
-	if err := moveTransferAssociations(ctx, tx, op, ids, topicIDs, targetUser, workspaceArg, targetWorkspace, input.TargetVisibility); err != nil {
+	movedTaskIDs, err := moveTransferAssociations(
+		ctx, tx, op, ids, targetUser, workspaceArg, targetWorkspace, input.TargetVisibility,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.rehomeAgentTransferCrossDomainTx(
+		ctx, tx, op, ordered, topicIDs, movedTaskIDs,
+		transferTarget{
+			userID:      targetUser,
+			workspaceID: targetWorkspace,
+			visibility:  input.TargetVisibility,
+		},
+	); err != nil {
 		return nil, err
 	}
 	if err := applyTransferPermissions(ctx, tx, op, ids, s.workspaceID, targetWorkspace, input.TargetVisibility, s.userID); err != nil {
@@ -795,12 +808,11 @@ func moveTransferAssociations(
 	tx dbTX,
 	op string,
 	agentIDs []string,
-	topicIDs []string,
 	targetUser string,
 	workspaceArg any,
 	targetWorkspace string,
 	targetVisibility string,
-) error {
+) ([]string, error) {
 	updateOwned := func(table string) error {
 		b := &queryBuilder{}
 		return execMapped(ctx, tx, op, `
@@ -823,47 +835,41 @@ func moveTransferAssociations(
 							AND (t.agent_id IS NULL OR `+notInCondition(b, "t.agent_id", agentIDs)+`)
 					)`, b.args...)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			continue
 		}
 		if err := updateOwned(table); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	bb := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `
 		UPDATE briefs SET user_id = `+bb.add(targetUser)+`, workspace_id = `+bb.add(workspaceArg)+`
 		WHERE `+addInClause(bb, "agent_id", agentIDs), bb.args...); err != nil {
-		return err
+		return nil, err
 	}
 
 	label := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `
 		DELETE FROM agent_label_assignments WHERE `+addInClause(label, "agent_id", agentIDs),
 		label.args...); err != nil {
-		return err
+		return nil, err
 	}
 	group := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `
 		DELETE FROM chat_groups_agents WHERE `+addInClause(group, "agent_id", agentIDs),
 		group.args...); err != nil {
-		return err
+		return nil, err
 	}
 
-	if err := moveTransferTasks(ctx, tx, op, agentIDs, targetUser, workspaceArg, targetWorkspace, targetVisibility); err != nil {
-		return err
+	movedTaskIDs, err := moveTransferTasks(
+		ctx, tx, op, agentIDs, targetUser, workspaceArg, targetWorkspace, targetVisibility,
+	)
+	if err != nil {
+		return nil, err
 	}
-
-	if len(topicIDs) > 0 {
-		td := &queryBuilder{}
-		if err := execMapped(ctx, tx, op, `
-			DELETE FROM topic_documents WHERE `+addInClause(td, "topic_id", topicIDs),
-			td.args...); err != nil {
-			return err
-		}
-	}
-	return nil
+	return movedTaskIDs, nil
 }
 
 func moveTransferTasks(
@@ -875,7 +881,7 @@ func moveTransferTasks(
 	workspaceArg any,
 	targetWorkspace string,
 	targetVisibility string,
-) error {
+) ([]string, error) {
 	tb := &queryBuilder{}
 	taskIDs, err := queryStringColumn(ctx, tx, op, `
 		SELECT id FROM tasks
@@ -883,10 +889,10 @@ func moveTransferTasks(
 		ORDER BY seq, created_at, id
 		FOR UPDATE`, tb.args...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(taskIDs) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	sb := &queryBuilder{}
@@ -901,7 +907,7 @@ func moveTransferTasks(
 	args = sb.args
 	var maxSeq int
 	if err := tx.QueryRowContext(ctx, query, args...).Scan(&maxSeq); err != nil {
-		return mapDBError(op, ctx, err)
+		return nil, mapDBError(op, ctx, err)
 	}
 	baseSeq := maxSeq + 1
 	applyVisibility := targetWorkspace != "" && targetVisibility != ""
@@ -921,7 +927,7 @@ func moveTransferTasks(
 		if err := execMapped(ctx, tx, op, `
 			UPDATE tasks SET `+strings.Join(sets, ", ")+` WHERE `+addInClause(ub, "id", []string{taskID}),
 			ub.args...); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -940,24 +946,19 @@ func moveTransferTasks(
 	}
 	for _, table := range []string{"task_dependencies", "task_topics", "task_comments", "task_activities"} {
 		if err := updateChildren(table, true); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := updateChildren("task_label_links", false); err != nil {
-		return err
-	}
-	bd := &queryBuilder{}
-	if err := execMapped(ctx, tx, op, `
-		DELETE FROM task_documents WHERE `+addInClause(bd, "task_id", taskIDs), bd.args...); err != nil {
-		return err
+		return nil, err
 	}
 	br := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `
 		UPDATE briefs SET user_id = `+br.add(targetUser)+`, workspace_id = `+br.add(workspaceArg)+`
 		WHERE `+addInClause(br, "task_id", taskIDs), br.args...); err != nil {
-		return err
+		return nil, err
 	}
-	return nil
+	return taskIDs, nil
 }
 
 func applyTransferPermissions(

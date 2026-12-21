@@ -28,21 +28,49 @@
   - 迁移 sessions/agents_to_sessions（保留仍承载其他行的 shell 并解绑）、topics
     （message/comment/mention、held session 解绑）、messages 及 message child
     tables、threads（跳过留在存活 topic 的线程）、agents_files/knowledge_bases、
-    cron/bot providers、tasks + children + briefs、label/group links 清理、topic/task
-    document links 清理；保留 `updated_at` 语义；按目标身份清理/写入
-    `resource_permissions`。
+    cron/bot providers、tasks + children + briefs、label/group links 清理；保留
+    `updated_at` 语义；按目标身份清理/写入 `resource_permissions`；同事务调用
+    `agent_rehome.go` 完成 quota/connector/expertise/document/space/topic-task
+    document junction 跨域 rehome。
+- `agent_rehome.go`：跨域 rehome 事务辅助。
+  - `TransferAgents`：expertise bindings 迁移 + 独占域/insights/runs 迁移；
+    connector 凭据剥离与 agent-owned row/tool 迁移、mounted base row 解挂；
+    `agent_documents` dedicated provenance（agent-document/skill-management 模板，
+    无外部 agent/topic/task 消费者）连同 documents/history/文档树迁移，associated
+    解绑，duplicate binding 合并，slug 冲突置空，topic/task document junction 按
+    文档是否迁移分裂；agent space 迁移并解绑未迁移文档；quota binding 与目标用户
+    独占 provider account 迁移。
+  - `AcceptOwnershipTransfer`：quota binding/独占 account、label assignment/独占
+    label、agent space、knowledge/file mount（detach 不可见 + 保留项重归属/合并）、
+    connector（凭据剥离/解挂）、expertise（独占域重归属/共享域解绑）、documents
+    （dedicated + history 重归属，associated 可见性判定/合并）全部在同事务内完成。
+- `agent_trash_cleanup.go`：trash/purge 外部副作用。
+  - `TrashAgents` 写入 `ownedWorktrees.cleanup={state:'pending',trigger:'trashed'}`
+    （running/waitingForHuman/`runningOperation` hold 除外），删除
+    `inbound_webhooks`；`RestoreAgents` 取消本次 trash 写入的 pending cleanup。
+  - `PurgeAgents` 在 worktree cleanup 仍等待设备（<30 天）时返回
+    `ErrAgentWorktreeCleanupPending`；清理 agent_documents + 无其他 binding 的
+    documents、share visitor 上传、unreferenced tool-result 图片与
+    agent-document 文件（chunks/embeddings/mirror documents/async tasks/
+    global_files），删除 agent spaces、解挂其他成员 mounted connector，并经
+    `FileObjectDeleter` 删除释放对象；对象删除失败回滚为
+    `*FileObjectCleanupError`（`ErrAgentFileObjectCleanup`）供重试。
 - `agent_trash_store.go`：`TrashAgents`/`RestoreAgents`/`PurgeAgents`/`EmptyTrash`/
-  `GetTrashedByIDs`/`ListTrashRoots`
+  `GetTrashedByIDs`/`ListTrashRoots`/`TrashRootDeletedBy`
   - `TrashAgents` 单事务先做 pending job 守卫，stamp agents、live topics（排除
     share visitor）与 topicless messages，写 `trash_items` 根（meta
     avatar/backgroundColor/childCount[/private]、title name→title、30 天
-    expires_at）及 topic/message children。
-  - `RestoreAgents` 清 agents 与登记 children 的软删列并删除根（FK 级联 children）。
-  - `PurgeAgents` 锁定 trashed rows 后删除 agent、registry、源 permissions 与空
-    session shell；先解绑存活 topic 下他人 messages/threads 的 `agent_id`，避免 FK
-    级联误删。
+    expires_at）及 topic/message children；同时记录 worktree cleanup 并删除
+    inbound webhooks。
+  - `RestoreAgents` 清 agents 与登记 children 的软删列、删除根（FK 级联 children）
+    并取消本次 trash 写入的 pending worktree cleanup。
+  - `PurgeAgents` 锁定 trashed rows 后执行 `agent_trash_cleanup.go` 的全部外部副
+    作用清理，再删除 agent、registry、源 permissions 与空 session shell；先解绑
+    存活 topic 下他人 messages/threads 的 `agent_id`，避免 FK 级联误删。
   - `EmptyTrash` 按 scope；`deletedByUserID` 非空时只清该成员删除的根（workspace
     member），空值清全部可见根（owner/admin）。
+  - `TrashRootDeletedBy` 读取 `trash_items` 根（`COALESCE(deleted_by_user_id,
+    user_id)`）供 app 层 `deleted_by_user_id` 守卫使用。
 - `agent_agency_config.go`：workspace device-binding 清洗（镜像
   `utils/agencyConfigDevices.ts`），供 transfer/duplicate 复用。
 - `agent_lifecycle_helpers.go`：事务、批量 id、scope 谓词、`rowExists`、
@@ -78,8 +106,8 @@
 | `AgentStore.SetVisibility` | `agent/update.ts:244-292`（`setVisibility` 的 SQL 写侧） |
 | `AgentStore.RenameSlug` | `agent/update.ts:582-616`（`updateSlug` 的 SQL 写侧） |
 | `AgentStore.SoftDelete` / `Restore` | `agent/trash.ts:19-61`（`softDelete`/`restore`） |
-| `AgentStore.TransferAgents` | `repositories/agentTransfer/index.ts`、`models/agent/transfer.ts`、`transferOwnership.ts`（跨 scope cascade 子集） |
-| `AgentStore.TrashAgents` / `RestoreAgents` / `PurgeAgents` / `EmptyTrash` | `apps/server/src/services/trash/{index.ts,handlers/agent.ts}`、`models/agent/trash.ts`、`models/trash.ts` |
+| `AgentStore.TransferAgents` / `agent_rehome.go` | `repositories/agentTransfer/index.ts`、`models/agent/transfer.ts`、`transferOwnership.ts`、`utils/agent{Connectors,DocumentsOwnership,Expertise,KnowledgeMounts,LabelsOwnership,QuotaBindings,SpaceOwnership}.ts` |
+| `AgentStore.TrashAgents` / `RestoreAgents` / `PurgeAgents` / `EmptyTrash` / `agent_trash_cleanup.go` | `apps/server/src/services/trash/{index.ts,handlers/agent.ts}`、`models/agent/trash.ts`、`models/trash.ts`、`repositories/agentStorageRelease/index.ts`、`repositories/agentDocument/index.ts`、`repositories/fileDeletion/**`、`services/worktreeCleanup/index.ts`、`utils/agentSpaceOwnership.ts` |
 | `AgentStore.SanitizeAgencyConfig` | `utils/agencyConfigDevices.ts:46-130`、`models/agent/create.ts:134-145` |
 | `AgentAccountStore.CreateAccount` | `models/agentAccount.ts:183-209` + `services/agentIdentity/index.ts:167-215` |
 | `AgentAccountStore.UpdateAccount` | `models/agentAccount.ts:211-223`（`update`） |
@@ -98,7 +126,8 @@
   - `agent_accounts_agent_kind_provider_identifier_unique` → `ErrAccountAgentConflict`。
   - 生命周期 sentinel（非 SQL 冲突）：`ErrAgentTransferInProgress` /
     `ErrAgentCopyInProgress` / `ErrAgentOwnedGroup`、`ErrAgentSharedTransfer`、
-    `ErrAgentForeignContent`。
+    `ErrAgentForeignContent`、`ErrAgentWorktreeCleanupPending`、
+    `ErrAgentFileObjectCleanup`（`*FileObjectCleanupError`）。
 - `23503` → `ErrReferenceViolation`；`23502/23514/22001/22003/22P02/...` → `ErrInvalidInput`。
 - 作用域查询无行 → `ErrNotFound`；无活跃成员 → `ErrNotMember`；缺 workspace →
   `ErrScopeMismatch`；未提供可选 JSON 字段集合/空 patch → `ErrInvalidInput`。
@@ -120,6 +149,15 @@
   permission/topic comments、pending transfer/copy/remap、share、owned group、
   foreign content 与批量回滚、trash 注册 meta/children/30 天过期、restore 清理、
   purge 级联并解绑存活 topic、member vs owner empty-trash、private 可见性隔离。
+- `agent_rehome_store_test.go`：跨 scope transfer 的 quota/label/space/knowledge
+  mount/connector/expertise/document/junction 迁移与 slug 冲突、备用 scope 不变、
+  trigger 故障回滚与重试；同 workspace handover 的 quota/label/space/mount
+  detach+merge/connector/expertise/document rehome 与回滚重试。
+- `agent_trash_cleanup_store_test.go`：trash 注入 worktree pending cleanup、删
+  inbound webhooks、restore 取消 cleanup；purge 对 agent document/shared
+  document/tool-result/share visitor/agent space/connector 的清理、30 天 worktree
+  阻断、对象 deleter 失败回滚与健康重试、共享资源保留、NotFound 幂等；以及
+  `TrashRootDeletedBy`/`ListTrashRoots` scope 隔离与 EmptyTrash 分侧。
 
 
 ## 域 C 资源 Store（LOBE-761）

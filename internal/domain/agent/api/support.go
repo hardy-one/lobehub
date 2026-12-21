@@ -33,6 +33,7 @@ func appActor(actor *kernel.ActorContext) app.Actor {
 type handlerConfig struct {
 	clock           func() time.Time
 	cipher          agent.SecretCipher
+	objectDeleter   store.FileObjectDeleter
 	platformCatalog app.PlatformAgentCatalog
 }
 
@@ -54,6 +55,13 @@ func WithClock(now func() time.Time) HandlerOption {
 func WithSecretCipher(cipher agent.SecretCipher) HandlerOption {
 	return func(c *handlerConfig) {
 		c.cipher = cipher
+	}
+}
+
+// WithObjectDeleter wires the stored-object cleanup port used by purge RPCs.
+func WithObjectDeleter(deleter store.FileObjectDeleter) HandlerOption {
+	return func(c *handlerConfig) {
+		c.objectDeleter = deleter
 	}
 }
 

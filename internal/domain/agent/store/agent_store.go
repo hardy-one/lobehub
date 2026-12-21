@@ -22,10 +22,11 @@ const agentColumns = `id, slug, title, description, tags, avatar, background_col
 // construction and safe for concurrent use; construct one per request so
 // UserID and WorkspaceID never leak across requests.
 type AgentStore struct {
-	db          *sql.DB
-	userID      string
-	workspaceID string
-	now         func() time.Time
+	db            *sql.DB
+	userID        string
+	workspaceID   string
+	now           func() time.Time
+	objectDeleter FileObjectDeleter
 }
 
 // NewAgentStore creates a per-request agent store. A nil db is accepted; every
@@ -36,10 +37,11 @@ func NewAgentStore(db *sql.DB, opts AgentStoreOptions) *AgentStore {
 		now = time.Now
 	}
 	return &AgentStore{
-		db:          db,
-		userID:      opts.UserID,
-		workspaceID: normalizeWorkspaceID(opts.WorkspaceID),
-		now:         now,
+		db:            db,
+		userID:        opts.UserID,
+		workspaceID:   normalizeWorkspaceID(opts.WorkspaceID),
+		now:           now,
+		objectDeleter: opts.ObjectDeleter,
 	}
 }
 

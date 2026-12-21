@@ -356,6 +356,9 @@ func (s *AgentStore) AcceptOwnershipTransfer(
 		WHERE agent_id = `+bb.add(agent.ID)+` AND user_id = `+bb.add(agent.UserID), bb.args...); err != nil {
 		return nil, err
 	}
+	if err := s.rehomeAgentHandoverTx(ctx, tx, op, agent.ID, agent.UserID, recipientID); err != nil {
+		return nil, err
+	}
 
 	accepted, err := scanOwnershipTransferRequest(tx.QueryRowContext(ctx, `
 		UPDATE resource_transfer_requests

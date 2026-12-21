@@ -211,6 +211,10 @@ func mapStoreError(operation string, err error) error {
 		return failedPrecondition("agent intervention state transition is not allowed")
 	case errors.Is(err, store.ErrInterventionResolutionConflict):
 		return conflict("agent intervention resolution request conflicts with an earlier request")
+	case errors.Is(err, store.ErrAgentWorktreeCleanupPending):
+		return failedPrecondition("an owned worktree cleanup is still waiting for its device")
+	case errors.Is(err, store.ErrAgentFileObjectCleanup):
+		return failedPrecondition("releasing stored file objects failed; retry the purge")
 	case errors.Is(err, store.ErrConflict):
 		return conflict("resource already exists")
 	case errors.Is(err, store.ErrNotMember):

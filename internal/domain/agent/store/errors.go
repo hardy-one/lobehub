@@ -54,6 +54,12 @@ var (
 	// ErrAgentForeignContent matches a transfer of cascaded rows authored by
 	// someone other than the caller when the caller is not the primary owner.
 	ErrAgentForeignContent = errors.New("agent/store: transfer carries other members' conversations")
+	// ErrAgentWorktreeCleanupPending matches a purge blocked because a topic
+	// owned worktree cleanup is still waiting on its device.
+	ErrAgentWorktreeCleanupPending = errors.New("agent/store: owned worktree cleanup is waiting for its device")
+	// ErrAgentFileObjectCleanup matches a purge whose stored-object deletion
+	// failed; the transaction rolled back and can be retried.
+	ErrAgentFileObjectCleanup = errors.New("agent/store: delete released file object")
 	// ErrTransferRequestPending matches resource_transfer_requests_pending_resource_unique:
 	// the agent already carries a live same-workspace handover request.
 	ErrTransferRequestPending = errors.New("agent/store: agent already has a pending ownership transfer request")

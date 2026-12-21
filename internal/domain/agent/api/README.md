@@ -14,6 +14,7 @@
     `RevokeAgentAccount`。
 - 构造 `NewAgentHandler(db, opts...)`，暴露 `Handler(opts...)` 与 `Mount(mux, opts...)`。
 - Handler option：`WithClock(now func() time.Time)`、`WithSecretCipher(agent.SecretCipher)`、
+  `WithObjectDeleter(store.FileObjectDeleter)`（purge 释放存储对象；缺省 DB-only）、
   `WithPlatformAgentCatalog(app.PlatformAgentCatalog)`（默认空目录）。
 - `support.go`：`resolveActor` 仅接受 `kernel.ActorContext`；缺失/无 user id/非法主体类型/
   anonymous → `Unauthenticated("authentication required")`；请求消息从不携带 caller
@@ -37,11 +38,16 @@
   `DeleteAgents` 返回每个 `deleted_at`；`PurgeAgent(s)` 返回删除 id；
   `EmptyAgentTrash` 返回 id 列表与 purged 计数；空白 `target_workspace_id` 归一化为
   personal scope，`target_visibility` UNSPECIFIED 保留源可见性。
-- 缺口：未挂载到 `edge/server` / `edge/app`；未暴露 AgentAccount 的 provider
-  provisioning、email/inbox RPC、凭证解密 RPC、runtime routing 查询；agent 管理
-  收尾 RPC（见下）已补齐，但编辑锁、知识库/文件挂载、plugin mode、async transfer
-  job、marketplace/fork 查询、session resolve/default config 合成与设备目标
-  override 合成仍未暴露。
+- 挂载：全部 agent 服务已由 `internal/edge/assembly/runtime.go` 装配到
+  `edge/server` / `cmd/lobe-core`；统一回收站 list/count/restore-by-id/purge 由
+  `conversation.TrashService` 暴露并经 `agent/wiring/trash_port.go` 接入 agent
+  类型。`RestoreAgent` / `PurgeAgent` / `PurgeAgents` 应用
+  `deleted_by_user_id` 守卫（workspace 非 manager 成员仅管理自己删除的根，
+  owner/admin 管理可见 public 根）。
+- 缺口：未暴露 AgentAccount 的 provider provisioning、email/inbox RPC、凭证解密
+  RPC、runtime routing 查询；agent 管理收尾 RPC（见下）已补齐，但编辑锁、知识库/
+  文件挂载、plugin mode、async transfer job、marketplace/fork 查询、session
+  resolve/default config 合成与设备目标 override 合成仍未暴露。
 
 ### 域 G Agent 管理收尾（LOBE-817）
 
@@ -88,6 +94,10 @@
     transfer 越权与 primary owner 例外、foreign-content 拒绝、share
     FailedPrecondition、pending copy conflict、batch delete 权限与原子性、
     member vs owner EmptyAgentTrash 作用域、purge 越权拒绝。
+- `agent_rehome_api_test.go`（真实 PG + httptest/h2c）：`deleted_by_user_id` 守卫
+  （admin 删除 vs 自删、请求 NotFound、EmptyAgentTrash 分侧）；RPC 路径的跨 scope
+  transfer / same-workspace handover 跨域行迁移；`WithObjectDeleter` 成功/失败回滚
+  （FailedPrecondition）与重试。
 - `account_handler_test.go`：
   - personal 创建/校验（capabilities/kind/PROVIDER/identifier/displayName/scope）、
     列表过滤与分页、跨用户隔离、更新/清空/非法更新、credential 加密写入（响应不

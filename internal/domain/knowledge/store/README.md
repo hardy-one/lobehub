@@ -2200,9 +2200,10 @@ outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行�
 - `wiring.DocumentWriter` / `RoomWriter` / `DocumentDeleter` 直接复用本存储方法，
   因此无需在 wiring 中重复入队。`RoomWriter` 的空 patch 分支
   （`buildDocumentUpdatePatch` 返回 `hasPatch=false`）不调用 `Update`，故不入队。
-- 基线 `documents` 触发器还覆盖由 `knowledge_base_files` / `knowledge_bases` 写入
-  间接引起的 `documents.knowledge_base_id` / `visibility` 更新；这些 KB 写入路径
-  当前未接入本 outbox，属于本任务明确记录的缺口（见 §11.3）。
+- LOBE-757 补齐了 KB / 文件关联写入路径：`KnowledgeBaseStore` 的 `Create` /
+  `Update` / `Delete` / `DeleteAll` / `AddFilesToKnowledgeBase` /
+  `RemoveFilesFromKnowledgeBase` 与 `FileWriteStore` 的 `CreateFile` / `UpdateFile`
+  均在业务事务内入队 `knowledgeBases` / `files` / `documents`，详见 §11.4。
 
 ### 11.3 测试与缺口
 
@@ -2210,6 +2211,28 @@ outbox 写入失败会整体回滚，不存在业务行已提交而 outbox 行�
   coalesce、优先级 10→0、revision 递增、subtree 全部删除 id（且不含越权/他人行）、
   无变更与越权路径不入队、`SyncFromFile` 入队，以及用故障触发器模拟 outbox 写入
   失败时 create/update/delete/subtree/deleteAll 全部回滚（outbox 无残留）。
-- 缺口：KB/file/topic/message 等其它实体触发器、`knowledge_base_files` fan-out
-  以及 `documents.visibility` 批量同步的 outbox 入队不在本任务范围；Rust
-  `lobe-fts-sync` 消费/Elasticsearch 投影也不在本层。
+- LOBE-757 新增 `knowledge_base_fts_outbox_test.go`：真实 PG 覆盖 KB create/update
+  (`is_public` 变化 → 优先级 0)/delete/deleteAll、Add/Remove 文件关联 fan-out
+  （`files` + 按 `file_id` 匹配的 `documents` 优先级 0，`knowledge_base_id` 更新
+  优先级 10，workspace visibility 变化 0 / 未变化 10）、KB 删除级联 fan-out 与
+  `documents.knowledge_base_id` 置空、FileWriteStore create/update/link，以及故障
+  触发器下各写入路径（含 Add/Remove 的业务行、可见性同步与关联行）全部回滚。
+- 缺口：`topics` / `messages` / `userMemories` 等其它实体触发器、`FileWriteStore`
+  软删除（基线硬删除触发器路径不同）以及 Rust `lobe-fts-sync` 消费/Elasticsearch
+  索引投影不在本层。
+
+### 11.4 KB / 文件关联 outbox 覆盖（LOBE-757）
+
+| 写入路径 | 基线触发器 | 本层入队 |
+| --- | --- | --- |
+| `KnowledgeBaseStore.Create` | `fts_search_sync_knowledge_bases` INSERT | `knowledgeBases:<id>` 优先级 10 |
+| `KnowledgeBaseStore.Update` | 同上 UPDATE（`is_public`/`user_id`/`visibility`/`workspace_id` 变化 → 0） | 命中行入队 `knowledgeBases:<id>`；`is_public` 实际变化 0，否则 10；未命中/越权不入队 |
+| `KnowledgeBaseStore.Delete` / `DeleteAll` | KB DELETE + `knowledge_base_files` 级联 DELETE + `documents.knowledge_base_id` FK SET NULL | `knowledgeBases:<id>` 0；链接 file id 的 `files:<id>` 与按 `file_id` 匹配的 `documents:<id>` 0；被置空的 `documents:<id>` 10（同 id 取最低优先级） |
+| `KnowledgeBaseStore.AddFilesToKnowledgeBase` | `documents` UPDATE + workspace `files`/`documents` visibility UPDATE + `knowledge_base_files` INSERT | `documents` knowledge_base_id 更新 10；workspace 文件/文档 visibility 变化 0、未变化 10；链接插入的 file id 及其 mirror documents 0 |
+| `KnowledgeBaseStore.RemoveFilesFromKnowledgeBase` | `documents` UPDATE + `knowledge_base_files` DELETE | 被清除 `knowledge_base_id` 的 documents 10；被删链接的 file id 及 mirror documents 0；无删除不入队 |
+| `FileWriteStore.CreateFile` | `files` INSERT + 可选 `knowledge_base_files` INSERT | `files:<id>` 10；带 `KnowledgeBaseID` 时链接 fan-out 将同 row 取最低优先级 0 |
+| `FileWriteStore.UpdateFile` | `files` UPDATE OF ... | `files:<id>`：visibility 实际变化 0，否则 10；未命中/越权不入队 |
+
+所有路径均使用 `BeginTx` + `defer Rollback`，业务写与 outbox 写入在同一事务提交；
+故障触发器下 Add/Remove/Create/Update/Delete 均整体回滚。去重、revision 递增、
+priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert 语义。

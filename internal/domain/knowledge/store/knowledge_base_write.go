@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // CreateKnowledgeBaseInput is the write payload for KnowledgeBaseStore.Create.
@@ -139,7 +140,13 @@ func (s *KnowledgeBaseStore) Create(
 		COALESCE($16::timestamptz, now())
 	) RETURNING %s`, knowledgeBaseColumns)
 
-	rec, err := scanKnowledgeBase(s.db.QueryRowContext(ctx, query,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("create knowledge base", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rec, err := scanKnowledgeBase(tx.QueryRowContext(ctx, query,
 		id,
 		input.Name,
 		nullableString(input.Description),
@@ -162,6 +169,14 @@ func (s *KnowledgeBaseStore) Create(
 	}
 	if rec == nil {
 		return nil, &WriteError{Op: "create knowledge base", Kind: WriteErrorDatabase}
+	}
+	if err := enqueueFtsOutboxIDsTx(
+		ctx, tx, KnowledgeBaseFtsOutboxEntity, []string{rec.ID}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("create knowledge base", ctx, err)
 	}
 	return rec, nil
 }
@@ -238,7 +253,32 @@ func (s *KnowledgeBaseStore) Update(
 		strings.Join(sets, ", "), scopeSQL,
 	)
 
-	result, err := s.db.ExecContext(ctx, query, args...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapWriteError("update knowledge base", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	lockScopeSQL, lockScopeArgs := s.writeScope().predicate(2)
+	lockArgs := make([]any, 0, len(lockScopeArgs)+1)
+	lockArgs = append(lockArgs, id)
+	lockArgs = append(lockArgs, lockScopeArgs...)
+	var oldIsPublic sql.NullBool
+	err = tx.QueryRowContext(ctx, fmt.Sprintf(
+		`SELECT is_public FROM knowledge_bases
+		 WHERE id = $1
+			AND (%s)
+			AND is_deleted IS NOT TRUE
+		 FOR UPDATE`, lockScopeSQL,
+	), lockArgs...).Scan(&oldIsPublic)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, mapWriteError("update knowledge base", ctx, err)
+	}
+
+	result, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return 0, mapWriteError("update knowledge base", ctx, err)
 	}
@@ -246,7 +286,28 @@ func (s *KnowledgeBaseStore) Update(
 	if err != nil {
 		return 0, mapWriteError("update knowledge base", ctx, err)
 	}
+	if affected > 0 {
+		priority := queue.OutboxPriorityDefault
+		if patch.IsPublic.Set && nullableBoolChanged(oldIsPublic, patch.IsPublic.Value) {
+			priority = queue.OutboxPriorityDestructive
+		}
+		if err := enqueueFtsOutboxIDsTx(
+			ctx, tx, KnowledgeBaseFtsOutboxEntity, []string{id}, priority,
+		); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapWriteError("update knowledge base", ctx, err)
+	}
 	return affected, nil
+}
+
+func nullableBoolChanged(previous sql.NullBool, next *bool) bool {
+	if next == nil {
+		return previous.Valid
+	}
+	return !previous.Valid || previous.Bool != *next
 }
 
 // Delete hard-deletes the knowledge base when it is inside the caller's
@@ -257,28 +318,7 @@ func (s *KnowledgeBaseStore) Delete(ctx context.Context, id string) (int64, erro
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
-
-	scopeSQL, scopeArgs := s.writeScope().predicate(2)
-	args := make([]any, 0, len(scopeArgs)+1)
-	args = append(args, id)
-	args = append(args, scopeArgs...)
-	query := fmt.Sprintf(
-		`DELETE FROM knowledge_bases
-		 WHERE id = $1
-			AND (%s)
-			AND is_deleted IS NOT TRUE`,
-		scopeSQL,
-	)
-
-	result, err := s.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, mapWriteError("delete knowledge base", ctx, err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, mapWriteError("delete knowledge base", ctx, err)
-	}
-	return affected, nil
+	return s.deleteKnowledgeBases(ctx, &id)
 }
 
 // DeleteAll hard-deletes every live knowledge base in the caller's ownership
@@ -288,24 +328,151 @@ func (s *KnowledgeBaseStore) DeleteAll(ctx context.Context) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	return s.deleteKnowledgeBases(ctx, nil)
+}
 
-	scopeSQL, scopeArgs := s.writeScope().predicate(1)
-	query := fmt.Sprintf(
-		`DELETE FROM knowledge_bases
-		 WHERE (%s)
-			AND is_deleted IS NOT TRUE`,
-		scopeSQL,
-	)
-
-	result, err := s.db.ExecContext(ctx, query, scopeArgs...)
+func (s *KnowledgeBaseStore) deleteKnowledgeBases(ctx context.Context, onlyID *string) (int64, error) {
+	scope := s.writeScope()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, mapWriteError("delete all knowledge bases", ctx, err)
+		return 0, mapWriteError("delete knowledge base", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var (
+		selectQuery string
+		selectArgs  []any
+	)
+	if onlyID != nil {
+		scopeSQL, scopeArgs := scope.predicate(2)
+		selectQuery = fmt.Sprintf(
+			`SELECT id FROM knowledge_bases
+			 WHERE id = $1
+				AND (%s)
+				AND is_deleted IS NOT TRUE
+			 FOR UPDATE`, scopeSQL,
+		)
+		selectArgs = make([]any, 0, len(scopeArgs)+1)
+		selectArgs = append(selectArgs, *onlyID)
+		selectArgs = append(selectArgs, scopeArgs...)
+	} else {
+		scopeSQL, scopeArgs := scope.predicate(1)
+		selectQuery = fmt.Sprintf(
+			`SELECT id FROM knowledge_bases
+			 WHERE (%s)
+				AND is_deleted IS NOT TRUE
+			 FOR UPDATE`, scopeSQL,
+		)
+		selectArgs = scopeArgs
+	}
+	kbIDs, err := queryStringColumnTx(ctx, tx, "lock knowledge bases for delete", selectQuery, selectArgs...)
+	if err != nil {
+		return 0, err
+	}
+	if len(kbIDs) == 0 {
+		return 0, nil
+	}
+
+	linkFileIDs, err := queryStringColumnTx(
+		ctx, tx, "collect knowledge base links for delete",
+		`SELECT file_id FROM knowledge_base_files
+		 WHERE knowledge_base_id = ANY($1)
+		 ORDER BY file_id`,
+		kbIDs,
+	)
+	if err != nil {
+		return 0, err
+	}
+	detachedDocumentIDs, err := queryStringColumnTx(
+		ctx, tx, "collect detached documents for delete",
+		`SELECT id FROM documents
+		 WHERE knowledge_base_id = ANY($1)
+		 ORDER BY id`,
+		kbIDs,
+	)
+	if err != nil {
+		return 0, err
+	}
+
+	var result sql.Result
+	if onlyID != nil {
+		scopeSQL, scopeArgs := scope.predicate(2)
+		deleteArgs := make([]any, 0, len(scopeArgs)+1)
+		deleteArgs = append(deleteArgs, *onlyID)
+		deleteArgs = append(deleteArgs, scopeArgs...)
+		result, err = tx.ExecContext(ctx, fmt.Sprintf(
+			`DELETE FROM knowledge_bases
+			 WHERE id = $1
+				AND (%s)
+				AND is_deleted IS NOT TRUE`,
+			scopeSQL,
+		), deleteArgs...)
+	} else {
+		scopeSQL, scopeArgs := scope.predicate(1)
+		result, err = tx.ExecContext(ctx, fmt.Sprintf(
+			`DELETE FROM knowledge_bases
+			 WHERE (%s)
+				AND is_deleted IS NOT TRUE`,
+			scopeSQL,
+		), scopeArgs...)
+	}
+	if err != nil {
+		return 0, mapWriteError("delete knowledge base", ctx, err)
 	}
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return 0, mapWriteError("delete all knowledge bases", ctx, err)
+		return 0, mapWriteError("delete knowledge base", ctx, err)
+	}
+	if affected == 0 {
+		return 0, nil
+	}
+
+	// Baseline triggers: knowledgeBases DELETE → priority 0; cascaded
+	// knowledge_base_files DELETE → files + matching documents priority 0;
+	// FK ON DELETE SET NULL on documents.knowledge_base_id → priority 10.
+	if err := enqueueFtsOutboxIDsTx(
+		ctx, tx, KnowledgeBaseFtsOutboxEntity, kbIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
+	}
+	if err := enqueueKnowledgeBaseFilesFanoutTx(ctx, tx, linkFileIDs); err != nil {
+		return 0, err
+	}
+	if err := enqueueFtsOutboxIDsTx(
+		ctx, tx, DocumentFtsOutboxEntity, detachedDocumentIDs, queue.OutboxPriorityDefault,
+	); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapWriteError("delete knowledge base", ctx, err)
 	}
 	return affected, nil
+}
+
+func queryStringColumnTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	operation string,
+	query string,
+	args ...any,
+) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, mapWriteError(operation, ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var values []string
+	for rows.Next() {
+		var value string
+		if scanErr := rows.Scan(&value); scanErr != nil {
+			return nil, mapWriteError(operation, ctx, scanErr)
+		}
+		values = append(values, value)
+	}
+	if iterErr := rows.Err(); iterErr != nil {
+		return nil, mapWriteError(operation, ctx, iterErr)
+	}
+	return values, nil
 }
 
 // AddFilesToKnowledgeBase links files and documents to a knowledge base in the
@@ -334,7 +501,13 @@ func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(
 	}
 
 	scope := s.writeScope()
-	visibility, found, err := s.knowledgeBaseVisibility(ctx, scope, knowledgeBaseID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("add files to knowledge base", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	visibility, found, err := s.knowledgeBaseVisibility(ctx, tx, scope, knowledgeBaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +528,7 @@ func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(
 
 	if len(documentIDs) > 0 {
 		mirrorFileIDs, resolveErr := s.resolveKnowledgeBaseDocumentFileIDs(
-			ctx, scope, documentIDs,
+			ctx, tx, scope, documentIDs,
 		)
 		if resolveErr != nil {
 			return nil, resolveErr
@@ -374,21 +547,33 @@ func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(
 			`UPDATE documents SET knowledge_base_id = $1
 			 WHERE id IN (%s)
 				AND (%s)
-				AND is_deleted IS NOT TRUE`,
+				AND is_deleted IS NOT TRUE
+			 RETURNING id`,
 			list, scopeSQL,
 		)
-		if _, updateErr := s.db.ExecContext(ctx, updateQuery, updateArgs...); updateErr != nil {
-			return nil, mapWriteError("attach documents to knowledge base", ctx, updateErr)
+		updatedDocumentIDs, updateErr := queryStringColumnTx(
+			ctx, tx, "attach documents to knowledge base", updateQuery, updateArgs...,
+		)
+		if updateErr != nil {
+			return nil, updateErr
+		}
+		if err := enqueueFtsOutboxIDsTx(
+			ctx, tx, DocumentFtsOutboxEntity, updatedDocumentIDs, queue.OutboxPriorityDefault,
+		); err != nil {
+			return nil, err
 		}
 	}
 
 	if len(resolvedFileIDs) == 0 {
+		if err := tx.Commit(); err != nil {
+			return nil, mapWriteError("attach documents to knowledge base", ctx, err)
+		}
 		return []KnowledgeBaseFileRecord{}, nil
 	}
 
 	if scope.kind != scopePersonal {
 		if syncErr := s.syncKnowledgeBaseContentVisibility(
-			ctx, scope, visibility, documentIDs, resolvedFileIDs,
+			ctx, tx, scope, visibility, documentIDs, resolvedFileIDs,
 		); syncErr != nil {
 			return nil, syncErr
 		}
@@ -413,13 +598,13 @@ func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(
 		strings.Join(values, ", "),
 	)
 
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, mapWriteError("add files to knowledge base", ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	result := make([]KnowledgeBaseFileRecord, 0, len(resolvedFileIDs))
+	insertedFileIDs := make([]string, 0, len(resolvedFileIDs))
 	for rows.Next() {
 		var (
 			rec         KnowledgeBaseFileRecord
@@ -432,13 +617,26 @@ func (s *KnowledgeBaseStore) AddFilesToKnowledgeBase(
 			&workspaceID,
 			&rec.CreatedAt,
 		); scanErr != nil {
+			_ = rows.Close()
 			return nil, mapWriteError("scan added knowledge base file", ctx, scanErr)
 		}
 		rec.WorkspaceID = workspaceID.String
 		result = append(result, rec)
+		insertedFileIDs = append(insertedFileIDs, rec.FileID)
 	}
 	if iterErr := rows.Err(); iterErr != nil {
+		_ = rows.Close()
 		return nil, mapWriteError("add files to knowledge base", ctx, iterErr)
+	}
+	if closeErr := rows.Close(); closeErr != nil {
+		return nil, mapWriteError("add files to knowledge base", ctx, closeErr)
+	}
+
+	if err := enqueueKnowledgeBaseFilesFanoutTx(ctx, tx, insertedFileIDs); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("add files to knowledge base", ctx, err)
 	}
 	return result, nil
 }
@@ -460,8 +658,17 @@ func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
 
 	scope := s.writeScope()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapWriteError("remove files from knowledge base", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	documentIDs := make([]string, 0, len(ids))
 	directFileIDs := make([]string, 0, len(ids))
 	for _, id := range ids {
@@ -475,7 +682,7 @@ func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(
 
 	if len(documentIDs) > 0 {
 		mirrorFileIDs, resolveErr := s.resolveKnowledgeBaseDocumentFileIDs(
-			ctx, scope, documentIDs,
+			ctx, tx, scope, documentIDs,
 		)
 		if resolveErr != nil {
 			return 0, resolveErr
@@ -498,15 +705,27 @@ func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(
 			 WHERE id IN (%s)
 				AND (%s)
 				AND is_deleted IS NOT TRUE
-				AND knowledge_base_id = $%d`,
+				AND knowledge_base_id = $%d
+			 RETURNING id`,
 			list, scopeSQL, kbPlaceholder,
 		)
-		if _, updateErr := s.db.ExecContext(ctx, updateQuery, updateArgs...); updateErr != nil {
-			return 0, mapWriteError("detach documents from knowledge base", ctx, updateErr)
+		detachedDocumentIDs, updateErr := queryStringColumnTx(
+			ctx, tx, "detach documents from knowledge base", updateQuery, updateArgs...,
+		)
+		if updateErr != nil {
+			return 0, updateErr
+		}
+		if err := enqueueFtsOutboxIDsTx(
+			ctx, tx, DocumentFtsOutboxEntity, detachedDocumentIDs, queue.OutboxPriorityDefault,
+		); err != nil {
+			return 0, err
 		}
 	}
 
 	if len(resolvedFileIDs) == 0 {
+		if err := tx.Commit(); err != nil {
+			return 0, mapWriteError("detach documents from knowledge base", ctx, err)
+		}
 		return 0, nil
 	}
 
@@ -527,23 +746,31 @@ func (s *KnowledgeBaseStore) RemoveFilesFromKnowledgeBase(
 		`DELETE FROM knowledge_base_files
 		 WHERE knowledge_base_id = $1
 			AND file_id IN (%s)
-			AND (%s)`,
+			AND (%s)
+		 RETURNING file_id`,
 		fileList, scopeSQL,
 	)
 
-	result, err := s.db.ExecContext(ctx, query, args...)
+	deletedFileIDs, err := queryStringColumnTx(
+		ctx, tx, "remove files from knowledge base", query, args...,
+	)
 	if err != nil {
+		return 0, err
+	}
+	if len(deletedFileIDs) > 0 {
+		if err := enqueueKnowledgeBaseFilesFanoutTx(ctx, tx, deletedFileIDs); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return 0, mapWriteError("remove files from knowledge base", ctx, err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, mapWriteError("remove files from knowledge base", ctx, err)
-	}
-	return affected, nil
+	return int64(len(deletedFileIDs)), nil
 }
 
 func (s *KnowledgeBaseStore) knowledgeBaseVisibility(
 	ctx context.Context,
+	tx *sql.Tx,
 	scope readScope,
 	id string,
 ) (sql.NullString, bool, error) {
@@ -562,7 +789,7 @@ func (s *KnowledgeBaseStore) knowledgeBaseVisibility(
 	)
 
 	var visibility sql.NullString
-	err := s.db.QueryRowContext(ctx, query, args...).Scan(&visibility)
+	err := tx.QueryRowContext(ctx, query, args...).Scan(&visibility)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sql.NullString{}, false, nil
 	}
@@ -576,6 +803,7 @@ func (s *KnowledgeBaseStore) knowledgeBaseVisibility(
 
 func (s *KnowledgeBaseStore) resolveKnowledgeBaseDocumentFileIDs(
 	ctx context.Context,
+	tx *sql.Tx,
 	scope readScope,
 	documentIDs []string,
 ) ([]string, error) {
@@ -595,7 +823,7 @@ func (s *KnowledgeBaseStore) resolveKnowledgeBaseDocumentFileIDs(
 		list, scopeSQL,
 	)
 
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, mapWriteError("resolve knowledge base documents", ctx, err)
 	}
@@ -619,6 +847,7 @@ func (s *KnowledgeBaseStore) resolveKnowledgeBaseDocumentFileIDs(
 
 func (s *KnowledgeBaseStore) syncKnowledgeBaseContentVisibility(
 	ctx context.Context,
+	tx *sql.Tx,
 	scope readScope,
 	visibility sql.NullString,
 	documentIDs []string,
@@ -642,15 +871,54 @@ func (s *KnowledgeBaseStore) syncKnowledgeBaseContentVisibility(
 	fileArgs = append(fileArgs, fileScopeArgs...)
 	fileArgs = append(fileArgs, scope.userID)
 	fileQuery := fmt.Sprintf(
-		`UPDATE files SET updated_at = $1, visibility = $2
-		 WHERE id IN (%s)
-			AND user_id = $%d
-			AND (%s)
-			AND is_deleted IS NOT TRUE`,
+		`WITH target AS (
+			SELECT id, visibility AS old_visibility
+			FROM files
+			WHERE id IN (%s)
+				AND user_id = $%d
+				AND (%s)
+				AND is_deleted IS NOT TRUE
+			FOR UPDATE
+		)
+		UPDATE files
+		SET updated_at = $1, visibility = $2
+		FROM target
+		WHERE files.id = target.id
+		RETURNING files.id,
+			(target.old_visibility IS DISTINCT FROM files.visibility) AS visibility_changed`,
 		fileList, callerPlaceholder, fileScopeSQL,
 	)
-	if _, err := s.db.ExecContext(ctx, fileQuery, fileArgs...); err != nil {
+	fileRows, err := tx.QueryContext(ctx, fileQuery, fileArgs...)
+	if err != nil {
 		return mapWriteError("sync knowledge base file visibility", ctx, err)
+	}
+	var fileItems []ftsOutboxItem
+	for fileRows.Next() {
+		var (
+			fileID  string
+			changed bool
+		)
+		if scanErr := fileRows.Scan(&fileID, &changed); scanErr != nil {
+			_ = fileRows.Close()
+			return mapWriteError("sync knowledge base file visibility", ctx, scanErr)
+		}
+		priority := queue.OutboxPriorityDefault
+		if changed {
+			priority = queue.OutboxPriorityDestructive
+		}
+		fileItems = append(fileItems, ftsOutboxItem{
+			entity: FileFtsOutboxEntity, id: fileID, priority: priority,
+		})
+	}
+	if iterErr := fileRows.Err(); iterErr != nil {
+		_ = fileRows.Close()
+		return mapWriteError("sync knowledge base file visibility", ctx, iterErr)
+	}
+	if closeErr := fileRows.Close(); closeErr != nil {
+		return mapWriteError("sync knowledge base file visibility", ctx, closeErr)
+	}
+	if err := enqueueFtsOutboxItemsTx(ctx, tx, fileItems); err != nil {
+		return err
 	}
 
 	documentArgs := make([]any, 0, 1+len(documentIDs)+len(resolvedFileIDs)+4)
@@ -674,17 +942,53 @@ func (s *KnowledgeBaseStore) syncKnowledgeBaseContentVisibility(
 	docCallerPlaceholder := len(documentArgs) + 1
 	documentArgs = append(documentArgs, scope.userID)
 	documentQuery := fmt.Sprintf(
-		`UPDATE documents SET visibility = $1
-		 WHERE (%s)
-			AND user_id = $%d
-			AND (%s)
-			AND is_deleted IS NOT TRUE`,
+		`WITH target AS (
+			SELECT id, visibility AS old_visibility
+			FROM documents
+			WHERE (%s)
+				AND user_id = $%d
+				AND (%s)
+				AND is_deleted IS NOT TRUE
+			FOR UPDATE
+		)
+		UPDATE documents
+		SET visibility = $1
+		FROM target
+		WHERE documents.id = target.id
+		RETURNING documents.id,
+			(target.old_visibility IS DISTINCT FROM documents.visibility) AS visibility_changed`,
 		strings.Join(linkClauses, " OR "), docCallerPlaceholder, docScopeSQL,
 	)
-	if _, err := s.db.ExecContext(ctx, documentQuery, documentArgs...); err != nil {
+	documentRows, err := tx.QueryContext(ctx, documentQuery, documentArgs...)
+	if err != nil {
 		return mapWriteError("sync knowledge base document visibility", ctx, err)
 	}
-	return nil
+	var documentItems []ftsOutboxItem
+	for documentRows.Next() {
+		var (
+			documentID string
+			changed    bool
+		)
+		if scanErr := documentRows.Scan(&documentID, &changed); scanErr != nil {
+			_ = documentRows.Close()
+			return mapWriteError("sync knowledge base document visibility", ctx, scanErr)
+		}
+		priority := queue.OutboxPriorityDefault
+		if changed {
+			priority = queue.OutboxPriorityDestructive
+		}
+		documentItems = append(documentItems, ftsOutboxItem{
+			entity: DocumentFtsOutboxEntity, id: documentID, priority: priority,
+		})
+	}
+	if iterErr := documentRows.Err(); iterErr != nil {
+		_ = documentRows.Close()
+		return mapWriteError("sync knowledge base document visibility", ctx, iterErr)
+	}
+	if closeErr := documentRows.Close(); closeErr != nil {
+		return mapWriteError("sync knowledge base document visibility", ctx, closeErr)
+	}
+	return enqueueFtsOutboxItemsTx(ctx, tx, documentItems)
 }
 
 func placeholderList(start, count int) string {

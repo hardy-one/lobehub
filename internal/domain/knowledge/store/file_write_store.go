@@ -3,12 +3,14 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // FileWriteStoreOptions configures a per-request FileWriteStore.
@@ -353,23 +355,31 @@ func (s *FileWriteStore) CreateFile(
 		nullableBool(input.IsDeleted),
 	}
 
-	// FileModel.create always wraps the insert in a transaction; this store
-	// only needs one when a knowledge_base_files link is written with it.
+	// The baseline files AFTER INSERT trigger enqueues the file row at
+	// priority 10; a knowledge_base_files link written in the same transaction
+	// additionally fans out the file and its mirror documents at priority 0
+	// (the outbox upsert keeps the lower priority). Both writes share tx so a
+	// failing link or outbox enqueue rolls the file row back.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("create file", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rec, err := scanFile(tx.QueryRowContext(ctx, query, args...))
+	if err != nil {
+		return nil, mapWriteError("create file", ctx, err)
+	}
+	if rec == nil {
+		return nil, &WriteError{Op: "create file", Kind: WriteErrorDatabase}
+	}
+	if err := enqueueFtsOutboxIDsTx(
+		ctx, tx, FileFtsOutboxEntity, []string{id}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+
 	if input.KnowledgeBaseID != nil && *input.KnowledgeBaseID != "" {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return nil, mapWriteError("create file", ctx, err)
-		}
-		defer func() { _ = tx.Rollback() }()
-
-		rec, err := scanFile(tx.QueryRowContext(ctx, query, args...))
-		if err != nil {
-			return nil, mapWriteError("create file", ctx, err)
-		}
-		if rec == nil {
-			return nil, &WriteError{Op: "create file", Kind: WriteErrorDatabase}
-		}
-
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO knowledge_base_files
 				(knowledge_base_id, file_id, user_id, workspace_id)
@@ -381,19 +391,13 @@ func (s *FileWriteStore) CreateFile(
 		); err != nil {
 			return nil, mapWriteError("create file knowledge base link", ctx, err)
 		}
-
-		if err := tx.Commit(); err != nil {
-			return nil, mapWriteError("create file", ctx, err)
+		if err := enqueueKnowledgeBaseFilesFanoutTx(ctx, tx, []string{id}); err != nil {
+			return nil, err
 		}
-		return rec, nil
 	}
 
-	rec, err := scanFile(s.db.QueryRowContext(ctx, query, args...))
-	if err != nil {
+	if err := tx.Commit(); err != nil {
 		return nil, mapWriteError("create file", ctx, err)
-	}
-	if rec == nil {
-		return nil, &WriteError{Op: "create file", Kind: WriteErrorDatabase}
 	}
 	return rec, nil
 }
@@ -484,9 +488,52 @@ func (s *FileWriteStore) UpdateFile(
 		 RETURNING %s`,
 		strings.Join(sets, ", "), scopeSQL, accessSQL, fileColumns,
 	)
-
-	rec, err := scanFile(s.db.QueryRowContext(ctx, query, args...))
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		return nil, mapWriteError("update file", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	lockScopeSQL, lockScopeArgs := s.scope.predicate(2)
+	lockAccessSQL, lockAccessArgs := fileAccessPredicate(2+len(lockScopeArgs), s.accessScope)
+	lockArgs := make([]any, 0, len(lockScopeArgs)+len(lockAccessArgs)+1)
+	lockArgs = append(lockArgs, id)
+	lockArgs = append(lockArgs, lockScopeArgs...)
+	lockArgs = append(lockArgs, lockAccessArgs...)
+	var oldVisibility sql.NullString
+	err = tx.QueryRowContext(ctx, fmt.Sprintf(
+		`SELECT visibility FROM files
+		 WHERE id = $1
+			AND (%s)
+			AND is_deleted IS NOT TRUE
+			AND (%s)
+		 FOR UPDATE`,
+		lockScopeSQL, lockAccessSQL,
+	), lockArgs...).Scan(&oldVisibility)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, mapWriteError("update file", ctx, err)
+	}
+
+	rec, err := scanFile(tx.QueryRowContext(ctx, query, args...))
+	if err != nil {
+		return nil, mapWriteError("update file", ctx, err)
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	priority := queue.OutboxPriorityDefault
+	if patch.Visibility.Set && (!oldVisibility.Valid || oldVisibility.String != patch.Visibility.Value) {
+		priority = queue.OutboxPriorityDestructive
+	}
+	if err := enqueueFtsOutboxIDsTx(
+		ctx, tx, FileFtsOutboxEntity, []string{id}, priority,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, mapWriteError("update file", ctx, err)
 	}
 	return rec, nil

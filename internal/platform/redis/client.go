@@ -32,13 +32,13 @@ type Manager struct {
 	cfg    Config
 	claims *ClaimStore
 
-	mu             sync.Mutex
-	cooldownUntil  map[Scope]time.Time
-	servicePool    *goredis.Client
-	patientPool    *goredis.Client
-	runtimePool    *goredis.Client
-	internalPool   *goredis.Client
-	closed         bool
+	mu            sync.Mutex
+	cooldownUntil map[Scope]time.Time
+	servicePool   *goredis.Client
+	patientPool   *goredis.Client
+	runtimePool   *goredis.Client
+	internalPool  *goredis.Client
+	closed        bool
 }
 
 // NewManager creates a Redis Manager. Connections are established lazily on first use.
@@ -532,6 +532,119 @@ func (c *ScopedClient) PTTL(ctx context.Context, key string) (time.Duration, err
 		return 0, c.observe(err)
 	}
 	return d, nil
+}
+
+// Ping verifies the underlying connection without touching a business key.
+func (c *ScopedClient) Ping(ctx context.Context) error {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	if err := c.raw.Ping(ctx).Err(); err != nil {
+		return c.observe(err)
+	}
+	return nil
+}
+
+// StreamEntry is one decoded Redis Stream entry.
+type StreamEntry struct {
+	ID     string
+	Values map[string]string
+}
+
+func decodeStreamEntry(entry goredis.XMessage) StreamEntry {
+	values := make(map[string]string, len(entry.Values))
+	for key, raw := range entry.Values {
+		if str, ok := raw.(string); ok {
+			values[key] = str
+			continue
+		}
+		values[key] = fmt.Sprint(raw)
+	}
+	return StreamEntry{ID: entry.ID, Values: values}
+}
+
+func decodeStreamEntries(entries []goredis.XMessage) []StreamEntry {
+	out := make([]StreamEntry, len(entries))
+	for i, entry := range entries {
+		out[i] = decodeStreamEntry(entry)
+	}
+	return out
+}
+
+// XAdd appends one entry. An empty entryID asks Redis to allocate one; a
+// non-zero maxLen applies approximate trimming so a stream cannot grow without
+// bound.
+func (c *ScopedClient) XAdd(
+	ctx context.Context,
+	key, entryID string,
+	values map[string]any,
+	maxLen int64,
+) (string, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	id, err := c.raw.XAdd(ctx, &goredis.XAddArgs{
+		Stream: c.FullKey(key),
+		ID:     entryID,
+		MaxLen: maxLen,
+		Approx: maxLen > 0,
+		Values: values,
+	}).Result()
+	if err != nil {
+		return "", c.observe(err)
+	}
+	return id, nil
+}
+
+// XRange reads a bounded, inclusive range from a stream.
+func (c *ScopedClient) XRange(ctx context.Context, key, start, stop string, count int64) ([]StreamEntry, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	entries, err := c.raw.XRangeN(ctx, c.FullKey(key), start, stop, count).Result()
+	if err != nil {
+		return nil, c.observe(err)
+	}
+	return decodeStreamEntries(entries), nil
+}
+
+// XRevRange reads a bounded range newest-first from a stream.
+func (c *ScopedClient) XRevRange(ctx context.Context, key, start, stop string, count int64) ([]StreamEntry, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	entries, err := c.raw.XRevRangeN(ctx, c.FullKey(key), start, stop, count).Result()
+	if err != nil {
+		return nil, c.observe(err)
+	}
+	return decodeStreamEntries(entries), nil
+}
+
+// XReadBlock waits until entries after afterID are available or block elapses.
+// A timeout is a normal empty result.
+func (c *ScopedClient) XReadBlock(
+	ctx context.Context,
+	key, afterID string,
+	block time.Duration,
+	count int64,
+) ([]StreamEntry, error) {
+	readCtx := ctx
+	cancel := func() {}
+	if c.cmdTimeout > 0 {
+		readCtx, cancel = context.WithTimeout(ctx, c.cmdTimeout)
+	}
+	defer cancel()
+	streams, err := c.raw.XRead(readCtx, &goredis.XReadArgs{
+		Streams: []string{c.FullKey(key), afterID},
+		Count:   count,
+		Block:   block,
+	}).Result()
+	if errors.Is(err, goredis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, c.observe(err)
+	}
+	if len(streams) == 0 {
+		return nil, nil
+	}
+	return decodeStreamEntries(streams[0].Messages), nil
 }
 
 // Incr atomically increments key by 1.

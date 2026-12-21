@@ -3,8 +3,9 @@
 本目录是 `internal/edge/authn` 的真实 PostgreSQL 存储实现：从 `public.api_keys`
 读取 scoped API Key 校验所需的记录（`authn.APIKeyStore`），向 `last_used_at` 写入
 最近使用时间（`authn.LastUsedUpdater`），并实现 workspace 成员活跃状态与 API Key 权益端口
-（`authn.WorkspaceAccessPort`）。`SessionStore`、`TicketStore`、OIDC verifier 以及
-edge server / `main` 装配仍留给后续任务（见 §8）。
+（`authn.WorkspaceAccessPort`）。L4B-1 在 `internal/gateway/auth` 中增加了
+`authn.SessionStore` / `authn.ActiveUserChecker` 的适配器，直接复用身份域已交付的
+`AuthSessionStore` 与 `UserProfileStore`，因此本包仍不复制 session/OIDC SQL。
 
 基线事实来自只读基线 `/home/hardy/Workspace/LobeHub/lobehub`（branch `next`，LOBE-608 冻结
 commit `5270b46b30a`），下文行号即该 commit。核心校验/作用域逻辑仍在 `internal/edge/authn`，
@@ -392,6 +393,8 @@ header 不匹配/无 header）、scopes 传递、disabled/expired 拦截、`CanU
 ### 10.6 未实现（本包后续）
 
 - `SessionStore`、`TicketStore`、OIDC verifier 持久化/JWKS 用户状态
+  （L4B-1 已由 `internal/gateway/auth` 提供 SQL 适配与接线；本包保持 API Key/workspace
+  职责边界，不重复实现）
 - edge server / `cmd/lobe-core` / `main` 装配与注入（目前由后续装配层显式构造
   `NewAPIKeyStore` 与 `NewWorkspaceAccess` 并注入 `authn.APIKeyVerifier`）
 - 按 workspace 的真实 API Key 权益/套餐开关（当前严格保持基线常量 true）

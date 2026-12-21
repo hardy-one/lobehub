@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteTopicRequest, DeleteTopicResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicsRequest, GetTopicsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse } from "./conversation_pb.js";
+import { BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -512,6 +512,154 @@ export const ConversationService = {
       name: "PurgeMessages",
       I: PurgeMessagesRequest,
       O: PurgeMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one visible live thread by id (baseline ThreadModel.findById).
+     * Missing, soft-deleted or out-of-scope ids return NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetThread
+     */
+    getThread: {
+      name: "GetThread",
+      I: GetThreadRequest,
+      O: GetThreadResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists visible live threads in caller scope with optional topic/parent/
+     * agent/group/type/status filters, updated_at DESC ordering and pagination.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListThreads
+     */
+    listThreads: {
+      name: "ListThreads",
+      I: ListThreadsRequest,
+      O: ListThreadsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one thread in caller scope (baseline ThreadModel.create). The
+     * topic, source message, parent thread, agent and group references must
+     * exist in caller scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CreateThread
+     */
+    createThread: {
+      name: "CreateThread",
+      I: CreateThreadRequest,
+      O: CreateThreadResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update to one visible live thread (baseline
+     * ThreadModel.update) and advances updated_at.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateThread
+     */
+    updateThread: {
+      name: "UpdateThread",
+      I: UpdateThreadRequest,
+      O: UpdateThreadResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes one visible live thread (baseline ThreadModel.delete).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteThread
+     */
+    deleteThread: {
+      name: "DeleteThread",
+      I: DeleteThreadRequest,
+      O: DeleteThreadResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes every live thread created by the caller in caller scope
+     * (baseline ThreadModel.deleteAll).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteAllThreads
+     */
+    deleteAllThreads: {
+      name: "DeleteAllThreads",
+      I: DeleteAllThreadsRequest,
+      O: DeleteAllThreadsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates or returns the existing share for a visible live topic in caller
+     * scope (baseline TopicShareModel.create). The share owner stays the topic
+     * creator; visibility defaults to private.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.EnableTopicShare
+     */
+    enableTopicShare: {
+      name: "EnableTopicShare",
+      I: EnableTopicShareRequest,
+      O: EnableTopicShareResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Disables sharing for a topic by deleting its share row (baseline
+     * TopicShareModel.deleteByTopicId). A missing or invisible topic returns
+     * NotFound; a visible topic with no share returns deleted=0.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DisableTopicShare
+     */
+    disableTopicShare: {
+      name: "DisableTopicShare",
+      I: DisableTopicShareRequest,
+      O: DisableTopicShareResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the share row for a topic visible in caller scope (baseline
+     * TopicShareModel.getByTopicId). Missing shares return NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicShare
+     */
+    getTopicShare: {
+      name: "GetTopicShare",
+      I: GetTopicShareRequest,
+      O: GetTopicShareResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates the share visibility for a topic visible in caller scope
+     * (baseline TopicShareModel.updateVisibility).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateTopicShareVisibility
+     */
+    updateTopicShareVisibility: {
+      name: "UpdateTopicShareVisibility",
+      I: UpdateTopicShareVisibilityRequest,
+      O: UpdateTopicShareVisibilityResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves public-link access metadata for a live, non-trashed topic share
+     * (baseline TopicShareModel.findByShareId plus visibility access check).
+     * Private shares are visible to the share owner only; link shares are
+     * visible to any authenticated caller.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicShareAccess
+     */
+    getTopicShareAccess: {
+      name: "GetTopicShareAccess",
+      I: GetTopicShareAccessRequest,
+      O: GetTopicShareAccessResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Records one page view on an accessible live share and returns the updated
+     * row (baseline TopicShareModel.incrementPageViewCount).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RecordTopicShareView
+     */
+    recordTopicShareView: {
+      name: "RecordTopicShareView",
+      I: RecordTopicShareViewRequest,
+      O: RecordTopicShareViewResponse,
       kind: MethodKind.Unary,
     },
   }

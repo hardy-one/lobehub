@@ -1,8 +1,10 @@
 # conversation — conversation 限界上下文
 
-当前交付：L3-32 `ConversationService` Topic ConnectRPC API（粗粒度）与 L3
-conversation Message（真实 PG `MessageStore` + `MessageService` + ConnectRPC API，粗粒度），
-基于主线 `a3f7da6488d`（已含 Topic store/API 与 Workspace/Identity/Knowledge 批次集成）。
+当前交付：L3-32 `ConversationService` Topic ConnectRPC API（粗粒度）、L3 conversation
+Message（`MessageStore` + `MessageService` + ConnectRPC API，粗粒度）以及 L3 conversation
+域 B Thread + TopicShare（`ThreadStore`/`TopicShareStore` + app service + ConnectRPC API，
+粗粒度）。本轮基于主线 `2d31a0f26ad`（已含 Topic/Message store/API 与 Workspace/Identity/
+Knowledge 批次集成）。
 详细 API/RPC 映射、错误码、测试矩阵与缺口见 [`api/README.md`](./api/README.md)；store 的
 schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 [`store/README.md`](./store/README.md)。
@@ -12,18 +14,21 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - `core/`：无 I/O 纯规则（`TopicStatus` / `TopicVisibility` 校验、`TopicQuerySortBy`
   归一化、`MergeTopicMetadata`；Message 角色校验、`SanitizeNullBytes`、
   `PrepareCreateMessageUsage`、`MergeMessageMetadata`、`MergeMessageMetadataWithUsage`、
-  `ExtractMessageToolCallIDs`）。
-- `store/`：`public.topics` 的 `TopicStore` 与 `public.messages` 的 `MessageStore`。
-  Message 覆盖创建/批量创建、按 id/ids/clientId 读取、Query（topic/session/group/agent/
-  thread 分支、parent/role/分组过滤、分页/Before/total）、session 查询、topic 消息树、
-  children、递归 descendant、更新/UpdateMetadata、硬删/批量删/deleteAll（含工具伴随与树
-  重挂）、软删/restore/findTrashed/purge，以及真实 PG 集成测试。
-- `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）与
-  19 个 Message RPC（`MessageHandler`），由 `ConversationHandler` 组合挂载；从
+  `ExtractMessageToolCallIDs`；Thread 类型/状态校验与默认 active；TopicShare 可见性
+  校验、默认 private 与 `CanAccessTopicShare` 访问规则）。
+- `store/`：`public.topics` 的 `TopicStore`、`public.messages` 的 `MessageStore`、
+  `public.threads` 的 `ThreadStore`（创建/按 id 读取/Query 过滤分页排序/更新/硬删/
+  DeleteAll，topic/source message/parent thread/agent/group 引用校验与 personal/workspace/
+  visibility/visitor 作用域）与 `public.topic_shares` 的 `TopicShareStore`（enable 幂等
+  创建、get/update visibility/disable、按 share id 解析公开访问元数据、记录 page view），
+  以及真实 PG 集成测试。
+- `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）、
+  19 个 Message RPC（`MessageHandler`）、6 个 Thread RPC（`ThreadHandler`）与 6 个
+  TopicShare RPC（`TopicShareHandler`），由 `ConversationHandler` 组合挂载；从
   `kernel.ActorContext` 取 actor 并构造 per-request scoped store，含 proto 映射、
   Connect 错误码翻译与真实 PG 测试。
-- `app/`：`MessageService` + `MessageRepository` 端口编排 Message 写入纯规则归一化与
-  存储调用；`ports.go` 保持顶层跨域占位。
+- `app/`：`MessageService`、`ThreadService`、`TopicShareService` 及各自 Repository
+  端口编排校验/默认值、访问权限与存储调用；`ports.go` 保持顶层跨域占位。
 
 ## 基线与范围摘要
 
@@ -48,8 +53,8 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - Proto：`proto/lobehub/v1/conversation/conversation.proto` 的 `ConversationService`
   已扩展为 21 个 Topic RPC（列表/获取/创建/批量创建/更新/metadata 合并/MarkRead/硬删/
   批量删/全部删/按父级删/软删/恢复/回收站读取/purge），Go/Rust/TS 生成物随提交。
-- 主要缺口：message / thread / topicShare / topicDocument / topicGoal 等表与 API 未实现；
-  基线 TopicService 其余 RPC（share/worktree/running operation/search/recent/clone/fork、
+- 主要缺口：topicDocument / topicGoal / topicComment / topicAnalysis 等表与 API 未实现；
+  基线 TopicService 其余 RPC（worktree/running operation/search/recent/clone/fork、
   batchMove、count/has/import 等）未实现；TrashService 的 `trash_items` 注册与
   cascade/文件/清理编排未实现；workspace 角色/RBAC/路由 guard 不在 store/API 内；列表排序
   使用 `topics.updated_at` 而非 message 最新时间，无 `agent_operations` live marker rank
@@ -73,6 +78,22 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   写入与关系装配、message_groups 压缩/并行编排、topic usage 重算、TrashService 编排等。
 - 真实 PG 修复/新增测试位于 `store/message_*_test.go`、`api/message_*_test.go`，复用既有
   `lobe_native_conversation_*` 临时库 harness（结束 DROP 并检查残留）。
+
+## Thread + TopicShare 交付（L3 conversation 域 B）
+
+- 基线 `2d31a0f26ad`；新增 `core/thread.go`、`core/topic_share.go`、
+  `store/thread_{records,scope,query,store}.go`、`store/topic_share_{records,store}.go`、
+  `app/thread_{ports,service}.go`、`app/topic_share_{ports,service}.go`、
+  `api/thread_{handler,mapping,errors}.go` 与 `api/topic_share_{handler,mapping,errors}.go`。
+- `ConversationService` 追加 6 个 Thread RPC（GetThread/ListThreads/CreateThread/
+  UpdateThread/DeleteThread/DeleteAllThreads）与 6 个 TopicShare RPC（EnableTopicShare/
+  DisableTopicShare/GetTopicShare/UpdateTopicShareVisibility/GetTopicShareAccess/
+  RecordTopicShareView），Go/Rust/TS 生成物随提交；Topic/Message RPC 行为不变。
+- 真实 PG 覆盖位于 `store/thread_*_test.go`、`store/topic_share_*_test.go`、
+  `api/thread_*_test.go`、`api/topic_share_*_test.go`；基线映射、schema/作用域/错误、
+  差异与缺口见 `store/README.md` §7 与 `api/README.md` §8。
+- 未在范围：TopicShare 公开访问 HTTP 路由、TopicComment/TopicDocument/TopicGoal/
+  TopicAnalysis、trash 编排、worktree 投影、实时编辑锁、edge 路由/中间件、cmd 装配。
 
 ## 门禁
 

@@ -985,6 +985,319 @@ pub struct PurgeMessagesResponse {
     #[prost(string, repeated, tag="1")]
     pub removed_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// NullableThreadType is the tri-state ThreadType counterpart. Present without
+/// value is rejected because threads.type is NOT NULL.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableThreadType {
+    #[prost(enumeration="ThreadType", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableThreadStatus is the tri-state ThreadStatus counterpart; present
+/// without value clears the nullable status column to SQL NULL.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableThreadStatus {
+    #[prost(enumeration="ThreadStatus", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// Thread mirrors one public.threads row returned by ThreadStore. Nullable
+/// columns use proto3 optional so SQL NULL stays distinct from zero values;
+/// metadata decodes into Struct and editor_data into Value.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Thread {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(enumeration="ThreadType", tag="4")]
+    pub r#type: i32,
+    #[prost(enumeration="ThreadStatus", optional, tag="5")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, tag="6")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub source_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub parent_thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="9")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub last_active_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="14")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="16")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="18")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="19")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="20")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="21")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+/// ThreadCreateInput is the writable payload for CreateThread. Ownership
+/// columns, id generation (thd_<16>) and timestamps are owned by the store;
+/// a missing status defaults to active.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ThreadCreateInput {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(enumeration="ThreadType", tag="5")]
+    pub r#type: i32,
+    #[prost(enumeration="ThreadStatus", optional, tag="6")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, tag="7")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub source_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub parent_thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+/// ThreadUpdateValue is the partial update payload for UpdateThread. Every
+/// field is tri-state (absent = unchanged, present without value = clear to
+/// NULL) except type, which cannot be cleared because threads.type is NOT NULL.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ThreadUpdateValue {
+    #[prost(message, optional, tag="1")]
+    pub title: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="2")]
+    pub content: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub editor_data: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="4")]
+    pub r#type: ::core::option::Option<NullableThreadType>,
+    #[prost(message, optional, tag="5")]
+    pub status: ::core::option::Option<NullableThreadStatus>,
+    #[prost(message, optional, tag="6")]
+    pub source_message_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="7")]
+    pub parent_thread_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="8")]
+    pub client_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="9")]
+    pub agent_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="10")]
+    pub group_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="11")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetThreadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<Thread>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListThreadsRequest {
+    #[prost(string, optional, tag="1")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present empty matches parent_thread_id IS NULL; absent means no filter.
+    #[prost(string, optional, tag="2")]
+    pub parent_thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present empty matches agent_id IS NULL; absent means no filter.
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present empty matches group_id IS NULL; absent means no filter.
+    #[prost(string, optional, tag="4")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ThreadType", repeated, tag="5")]
+    pub types: ::prost::alloc::vec::Vec<i32>,
+    #[prost(enumeration="ThreadStatus", repeated, tag="6")]
+    pub statuses: ::prost::alloc::vec::Vec<i32>,
+    /// Zero-based page index (default 0).
+    #[prost(int32, optional, tag="7")]
+    pub current: ::core::option::Option<i32>,
+    /// Page size (default 100; the handler rejects present values above 100).
+    #[prost(int32, optional, tag="8")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListThreadsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Thread>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateThreadRequest {
+    #[prost(message, optional, tag="1")]
+    pub input: ::core::option::Option<ThreadCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<Thread>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateThreadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<ThreadUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<Thread>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteThreadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteThreadResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllThreadsRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAllThreadsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// TopicShare mirrors one public.topic_shares row returned by TopicShareStore.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicShare {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(enumeration="TopicShareVisibility", tag="4")]
+    pub visibility: i32,
+    #[prost(int32, tag="5")]
+    pub page_view_count: i32,
+    #[prost(message, optional, tag="6")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// TopicShareAccessMetadata is the public access projection for a live share
+/// joined with its non-trashed topic.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicShareAccessMetadata {
+    #[prost(string, tag="1")]
+    pub share_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub owner_id: ::prost::alloc::string::String,
+    #[prost(enumeration="TopicShareVisibility", tag="4")]
+    pub visibility: i32,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="9")]
+    pub page_view_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EnableTopicShareRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    /// Visibility defaults to private when absent.
+    #[prost(enumeration="TopicShareVisibility", optional, tag="2")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EnableTopicShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<TopicShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisableTopicShareRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisableTopicShareResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicShareRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<TopicShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTopicShareVisibilityRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(enumeration="TopicShareVisibility", tag="2")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTopicShareVisibilityResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<TopicShare>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicShareAccessRequest {
+    #[prost(string, tag="1")]
+    pub share_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicShareAccessResponse {
+    #[prost(message, optional, tag="1")]
+    pub metadata: ::core::option::Option<TopicShareAccessMetadata>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RecordTopicShareViewRequest {
+    #[prost(string, tag="1")]
+    pub share_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RecordTopicShareViewResponse {
+    #[prost(message, optional, tag="1")]
+    pub share: ::core::option::Option<TopicShare>,
+}
 /// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -1129,6 +1442,121 @@ impl TopicBulkScope {
             "TOPIC_BULK_SCOPE_UNSPECIFIED" => Some(Self::Unspecified),
             "TOPIC_BULK_SCOPE_OWN" => Some(Self::Own),
             "TOPIC_BULK_SCOPE_WORKSPACE" => Some(Self::Workspace),
+            _ => None,
+        }
+    }
+}
+/// ThreadType mirrors THREAD_TYPE in packages/database/src/schemas/topic.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ThreadType {
+    Unspecified = 0,
+    Continuation = 1,
+    Standalone = 2,
+    Isolation = 3,
+    Eval = 4,
+}
+impl ThreadType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "THREAD_TYPE_UNSPECIFIED",
+            Self::Continuation => "THREAD_TYPE_CONTINUATION",
+            Self::Standalone => "THREAD_TYPE_STANDALONE",
+            Self::Isolation => "THREAD_TYPE_ISOLATION",
+            Self::Eval => "THREAD_TYPE_EVAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "THREAD_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "THREAD_TYPE_CONTINUATION" => Some(Self::Continuation),
+            "THREAD_TYPE_STANDALONE" => Some(Self::Standalone),
+            "THREAD_TYPE_ISOLATION" => Some(Self::Isolation),
+            "THREAD_TYPE_EVAL" => Some(Self::Eval),
+            _ => None,
+        }
+    }
+}
+/// ThreadStatus mirrors THREAD_STATUS in packages/database/src/schemas/topic.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ThreadStatus {
+    Unspecified = 0,
+    Active = 1,
+    Processing = 2,
+    Pending = 3,
+    InReview = 4,
+    Todo = 5,
+    Cancel = 6,
+    Completed = 7,
+    Failed = 8,
+}
+impl ThreadStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "THREAD_STATUS_UNSPECIFIED",
+            Self::Active => "THREAD_STATUS_ACTIVE",
+            Self::Processing => "THREAD_STATUS_PROCESSING",
+            Self::Pending => "THREAD_STATUS_PENDING",
+            Self::InReview => "THREAD_STATUS_IN_REVIEW",
+            Self::Todo => "THREAD_STATUS_TODO",
+            Self::Cancel => "THREAD_STATUS_CANCEL",
+            Self::Completed => "THREAD_STATUS_COMPLETED",
+            Self::Failed => "THREAD_STATUS_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "THREAD_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "THREAD_STATUS_ACTIVE" => Some(Self::Active),
+            "THREAD_STATUS_PROCESSING" => Some(Self::Processing),
+            "THREAD_STATUS_PENDING" => Some(Self::Pending),
+            "THREAD_STATUS_IN_REVIEW" => Some(Self::InReview),
+            "THREAD_STATUS_TODO" => Some(Self::Todo),
+            "THREAD_STATUS_CANCEL" => Some(Self::Cancel),
+            "THREAD_STATUS_COMPLETED" => Some(Self::Completed),
+            "THREAD_STATUS_FAILED" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+/// TopicShareVisibility mirrors ShareVisibility in packages/types/src/topic:
+/// 'private' (owner only) | 'link' (anyone with the link).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TopicShareVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Link = 2,
+}
+impl TopicShareVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TOPIC_SHARE_VISIBILITY_UNSPECIFIED",
+            Self::Private => "TOPIC_SHARE_VISIBILITY_PRIVATE",
+            Self::Link => "TOPIC_SHARE_VISIBILITY_LINK",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TOPIC_SHARE_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "TOPIC_SHARE_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "TOPIC_SHARE_VISIBILITY_LINK" => Some(Self::Link),
             _ => None,
         }
     }

@@ -41,6 +41,17 @@ var (
 	ErrMessageClientIDConflict = errors.New("conversation/store: message client id already exists for user")
 	// ErrMessageIDConflict matches messages_pkey.
 	ErrMessageIDConflict = errors.New("conversation/store: message id already exists")
+	// ErrThreadClientIDConflict matches threads_client_id_user_id_unique.
+	ErrThreadClientIDConflict = errors.New("conversation/store: thread client id already exists for user")
+	// ErrThreadIDConflict matches threads_pkey.
+	ErrThreadIDConflict = errors.New("conversation/store: thread id already exists")
+	// ErrTopicShareIDConflict matches topic_shares_pkey.
+	ErrTopicShareIDConflict = errors.New("conversation/store: topic share id already exists")
+	// ErrTopicShareTopicConflict matches topic_shares_topic_id_unique.
+	ErrTopicShareTopicConflict = errors.New("conversation/store: topic share already exists for topic")
+	// ErrTopicNotFound marks a missing, soft-deleted or out-of-scope topic
+	// referenced by a topic-scoped write such as enabling a share.
+	ErrTopicNotFound = errors.New("conversation/store: topic not found")
 	// ErrReferenceViolation matches foreign-key violations and referenced
 	// rows missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("conversation/store: missing reference")
@@ -165,6 +176,14 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrMessageClientIDConflict)
 	case "messages_pkey":
 		sentinels = append(sentinels, ErrMessageIDConflict)
+	case "threads_client_id_user_id_unique":
+		sentinels = append(sentinels, ErrThreadClientIDConflict)
+	case "threads_pkey":
+		sentinels = append(sentinels, ErrThreadIDConflict)
+	case "topic_shares_pkey":
+		sentinels = append(sentinels, ErrTopicShareIDConflict)
+	case "topic_shares_topic_id_unique":
+		sentinels = append(sentinels, ErrTopicShareTopicConflict)
 	}
 	return sentinels
 }
@@ -184,5 +203,14 @@ func referenceError(op, detail string) error {
 		Kind:      ErrorKindReference,
 		Sentinels: []error{ErrReferenceViolation},
 		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func topicNotFoundStoreError(op string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation, ErrTopicNotFound},
+		cause:     fmt.Errorf("topic is missing, soft-deleted or outside scope"),
 	}
 }

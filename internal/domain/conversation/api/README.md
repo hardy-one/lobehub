@@ -138,15 +138,13 @@ make gen-check
 
 ## 6. 差异与缺口（不在 L3-32 范围）
 
-- **其它 conversation 资源**：`conversation.proto` 当前只承载 Topic；Message / Thread /
-  TopicShare / TopicDocument / TopicGoal / TopicComment / TopicAnalysis 等 base 表与
-  RPC 未实现，后续任务接入。
+- **其它 conversation 资源**：Message（§7）、Thread 与 TopicShare（§8）已交付；仍缺
+  TopicDocument / TopicGoal / TopicComment / TopicAnalysis 等 base 表与 RPC，后续任务接入。
 - **基线 TopicService 未暴露的 RPC**：契约盘点中的 `BatchMoveTopics`、`CloneTopic`、
   `ForkTopic`、`BranchTopicAtMessage`、`CountTopics`、`HasTopicFiles`、`HasTopics`、
   `ImportTopic`、`ImportHeteroSessions`、`GetHeteroSessionImportStatus`、`GetMaxTaskDuration`、
   `SearchTopics`、`QueryTopics`、`RecentTopics`、`RankTopics`、`SettleRunningOperation`、
-  `UpdateTopicModel`、`CancelRateLimitContinuation`、share 相关（`EnableSharing`/
-  `DisableSharing`/`GetShareInfo`/`UpdateShareVisibility`）、worktree 相关 RPC 与
+  `UpdateTopicModel`、`CancelRateLimitContinuation`、worktree 相关 RPC 与
   `GetTopicContext`/`GetTopicTranscript`：对应 store 能力尚未实现（见
   `store/README.md` §4），本层不发明字段/RPC。
 - **回收站编排缺口**：软删只写 `topics` 行，不写 `trash_items` 注册表、不执行
@@ -250,3 +248,79 @@ export/import/share、IM 渠道消息等；`GetMessages` 返回整行而非关�
 UIChatMessage（无 files/plugins/translates/works/group nodes）；未做 workspace 成员/角色
 RBAC 与 topic/agent target guard、未挂载 edge authn/限流；未实现 `allowShareVisitor`
 请求级 opt-in 或 visitor 投影；未实现 topic usage 重算/TrashService 回收站注册编排。
+
+
+## 8. Thread + TopicShare ConnectRPC（L3 conversation 域 B 粗粒度）
+
+### 8.1 文件与挂载
+
+- `thread_handler.go`：`ThreadHandler` 实现 6 个 Thread RPC，`resolveActor` 从
+  `kernel.ActorContext` 取已验证 actor，每请求构造 `ThreadStore`（只看 actor 的
+  UserID/WorkspaceID，`IncludeShareVisitor` 固定 false）。
+- `thread_mapping.go` / `thread_errors.go`：Thread proto ↔ store 映射（全列、
+  `ThreadCreateInput`、tri-state `ThreadUpdateValue`、NullableThreadType/Status、
+  `google.protobuf.Value`/`Struct`/`Timestamp`）；错误映射固定安全文案。
+- `topic_share_handler.go`：`TopicShareHandler` 实现 6 个 TopicShare RPC，每请求构造
+  scoped `TopicShareStore`；`topic_share_mapping.go` / `topic_share_errors.go`：proto ↔
+  store 映射与 Connect 错误码翻译。
+- `conversation_handler.go`：`ConversationHandler` 由 Topic + Message + Thread +
+  TopicShare 四个 handler 组合，`NewConversationHandler(db)`/`Mount` 暴露全部 52 个 RPC；
+  `NewTopicHandler(db)` 仍挂载完整 `ConversationService`，Topic/Message 已有 RPC 行为不变。
+
+| RPC | 请求 → store | 基线 / 行为 |
+| --- | --- | --- |
+| `GetThread` | `id` → `FindByID` | `ThreadModel.findById`；缺失/软删/不可见 → NotFound |
+| `ListThreads` | filters/pagination → `Query` | `ThreadModel.query` 扩展；topic/parent/agent/group 三态（present 空串匹配 NULL）、types/statuses、`updated_at DESC, id ASC`、default 100、present >100 或负值/未知枚举 → InvalidArgument |
+| `CreateThread` | `ThreadCreateInput` → `Create` | `ThreadModel.create`；`thd_<16>` 或显式 id、默认 status active、引用同作用域校验；冲突 AlreadyExists、缺失引用 NotFound |
+| `UpdateThread` | `id` + value → `Update` | `ThreadModel.update`；tri-state 清 NULL（type 不可清）、空 value 推进 updated_at；不可见 → NotFound |
+| `DeleteThread` | `id` → `Delete` | `ThreadModel.delete`；硬删，affected 0 → NotFound |
+| `DeleteAllThreads` | — → `DeleteAll` | `ThreadModel.deleteAll`/`mine`；仅删调用者创建的 live 线程 |
+| `EnableTopicShare` | `topic_id` + optional visibility → `Enable` | `TopicShareModel.create`；默认 private，owner 保持 topic 创建者，幂等返回已有 share，缺失/不可见 topic → NotFound |
+| `DisableTopicShare` | `topic_id` → `DeleteByTopicID` | `TopicShareModel.deleteByTopicId`；先校验 topic 可见性，缺失/不可见 → NotFound，可见无 share → deleted=0 |
+| `GetTopicShare` | `topic_id` → `GetByTopicID` | `TopicShareModel.getByTopicId`；无 share/不可见 → NotFound |
+| `UpdateTopicShareVisibility` | `topic_id` + visibility → `UpdateVisibility` | `TopicShareModel.updateVisibility`；显式 private/link，缺失/不可见 → NotFound |
+| `GetTopicShareAccess` | `share_id` → `FindByShareID` + `ResolveAccess` | `TopicShareModel.findByShareIdWithAccessCheck`；join live non-trashed topic；private 非 owner → PermissionDenied，missing/trashed → NotFound |
+| `RecordTopicShareView` | `share_id` → `ResolveAccess` + `IncrementPageView` | `TopicShareModel.incrementPageViewCount`；先访问校验再 +1，返回更新后 share |
+
+### 8.2 Produced proto 与错误码
+
+`proto/lobehub/v1/conversation/conversation.proto` 追加 `Thread`/`ThreadCreateInput`/
+`ThreadUpdateValue`/`ListThreadsRequest/Response`、`TopicShare`/
+`TopicShareAccessMetadata` 等消息与 `ThreadType`/`ThreadStatus`/`TopicShareVisibility`
+枚举（含 `NullableThreadType`/`NullableThreadStatus` 三态包装）；Go/Rust/TS 生成物随提交
+并纳入 `make gen-check`。
+
+错误映射沿用 handler 安全文案约定：
+
+- `ErrThreadIDConflict` → AlreadyExists `"thread id already exists"`；
+  `ErrThreadClientIDConflict` → AlreadyExists
+  `"thread client id already exists for user"`；`ErrConflict` → AlreadyExists。
+- `ErrTopicShareIDConflict`/`ErrTopicShareTopicConflict` → AlreadyExists；`ErrTopicNotFound`
+  → NotFound `"topic not found"`。
+- `ErrReferenceViolation` → NotFound `"referenced record not found"`；`ErrInvalidInput` →
+  InvalidArgument（Thread `"invalid thread input"`，TopicShare `"invalid topic share input"`）。
+- `app.ErrTopicShareForbidden` → PermissionDenied `"topic share is private"`。
+- `context.Canceled`/`DeadlineExceeded` → Canceled/DeadlineExceeded；`ErrNilDB`/`ErrDatabase`/
+  未知 → Internal `"internal error"`。不附加 store cause/SQL/绑定值。
+
+### 8.3 Actor、作用域与测试
+
+- 所有 12 个 RPC 缺失 actor、anonymous 或非法 principal → Unauthenticated
+  `"authentication required"`；请求体无 user/workspace 字段，作用域只来自 actor；
+  `X-User-Id`/`X-Workspace-Id` 伪造头无效；nil DB → 通用 Internal。
+- 参数校验在 handler：空 id/topicId/shareId、unknown/unspecified 枚举、负 current、
+  负 pageSize、pageSize>100、`NullableThreadType` present without value、`NullableThreadStatus`
+  present without value 清 NULL 等 → InvalidArgument 固定安全文案。
+- 真实 PG 测试（`lobe_native_conversation_api_*` 临时库，结束 DROP 并查残留）：
+  `thread_topic_share_handler_auth_test.go`（全部 12 RPC 的 auth/anonymous/nil DB/非法参数）、
+  `thread_handler_pg_test.go`（CRUD 全字段/默认/清 NULL/空 patch、自引用/clear type 校验、
+  引用缺失或跨 scope、id/clientId 冲突、删除/DeleteAll、列表过滤/排序/分页/total、
+  personal/workspace/private topic/visitor/trashed/软删线程隔离、队友 public 更新、
+  伪造头无效）、`topic_share_handler_pg_test.go`（默认 private/link、幂等 enable、owner
+  保持 topic 创建者、workspace/private/visitor/trashed 隔离、get/update/disable、公开
+  link/private 访问元数据与 PermissionDenied、record view 计数、伪造头无效）。
+- 缺口（不在本轮范围）：TopicShare 公开访问 HTTP 路由/中间件与未认证匿名访问端点
+  （当前 RPC 需已验证 actor；app 层 `CanAccessTopicShare` 支持空 caller）、
+  `findByShareId` 的 agent/group 头像名称与成员装配、审计日志、agent publish 限制、
+  workspace 成员/角色 RBAC、Thread `queryByTopicId` subagent metrics / onboarding /
+  `agent_operations` 过滤、CAS 运行状态方法、trash/worktree/实时编辑锁/edge 装配。

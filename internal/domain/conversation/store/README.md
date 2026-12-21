@@ -280,9 +280,9 @@ sentinel。
 
 范围外/未实现（按基线能力列出，后续任务继续补齐）：
 
-1. **其它表与 API**：未实现 `messages` / `threads` / `topic_shares` / `topic_documents` /
-   `topic_goals` / `topic_comments` / `topic_analyses` 等读写与 proto / ConnectRPC /
-   tRPC 路由；本任务只交付 `topics` store。
+1. **其它表与 API**：`messages`（§6）、`threads` 与 `topic_shares`（§7）已交付；仍未实现
+   `topic_documents` / `topic_goals` / `topic_comments` / `topic_analyses` 等读写与 proto /
+   ConnectRPC / tRPC 路由。
 2. **TopicModel 其它方法**：`queryTopics`（recent/statuses feed）、`queryByKeyword`（BM25
    全文）、`queryRecent`、`rank`、`countTopics`、`getCronTopicsGroupedByCronJob`、
    `findByAgentAndDocumentTrigger`、`findRunInitiators`、`findByWebhookThread`、
@@ -493,3 +493,138 @@ server-owned metadata 清理；`MessagePluginStore`/`MessageToolMutations`/`Mess
 分支快照；topic usage 重算（deleted/usage update 触发）；`softDeleteTopicless`；按
 session/group/agent 的批量硬删/软删（`deleteMessagesBySession`/`batchDeleteByAgentId`）。
 完整缺口与 API 限制见 `api/README.md` §7。
+
+
+## 7. Thread 与 TopicShare 持久化（L3 conversation 域 B）
+
+基线 `2d31a0f26ad`（schema 冻结 `db/schema.sql`）。新增 `ThreadStore`、`TopicShareStore`
+与纯规则 `core/thread.go` / `core/topic_share.go`；未新增迁移，未改动 Topic/Message
+已交付存储行为。
+
+### 7.1 导出 API
+
+```go
+// core/thread.go / core/topic_share.go
+func IsValidThreadType(value string) bool
+func IsValidThreadStatus(value string) bool
+func DefaultThreadStatus(value *string) (string, bool)
+func NormalizeThreadQueryType(value string) (string, bool)
+func IsValidTopicShareVisibility(value string) bool
+func ResolveTopicShareVisibility(value *string) (string, bool)
+func CanAccessTopicShare(visibility, ownerID, callerUserID string) bool
+
+// store/thread_records.go / store/topic_share_records.go
+type ThreadStoreOptions struct { UserID string; WorkspaceID *string; IncludeShareVisitor bool; Clock func() time.Time }
+type ThreadRecord struct { ID, Type, TopicID, UserID string; Status, Title, Content, SourceMessageID, ParentThreadID, ClientID, AgentID, GroupID, WorkspaceID *string; EditorData any; Metadata map[string]any; LastActiveAt, DeletedAt *time.Time; AccessedAt, CreatedAt, UpdatedAt time.Time; IsDeleted *bool }
+type CreateThreadInput struct { ID string; Title, Content *string; EditorData any; Type, Status, TopicID, SourceMessageID, ParentThreadID, ClientID, AgentID, GroupID *string; Metadata map[string]any }
+type ThreadUpdate struct { Title, Content, EditorData, Type, Status, SourceMessageID, ParentThreadID, ClientID, AgentID, GroupID, Metadata Optional[...] }
+type QueryThreadsParams struct { TopicID, ParentThreadID, AgentID, GroupID *string; Types, Statuses []string; Current, PageSize int }
+type QueryThreadsResult struct { Items []*ThreadRecord; Total int64 }
+const DefaultThreadQueryPageSize = 100
+
+type TopicShareStoreOptions struct { UserID string; WorkspaceID *string; IncludeShareVisitor bool; Clock func() time.Time }
+type TopicShareRecord struct { ID, TopicID, UserID, Visibility string; PageViewCount int32; AccessedAt, CreatedAt, UpdatedAt time.Time; WorkspaceID *string }
+type TopicShareAccessRecord struct { ShareID, TopicID, OwnerID, Visibility string; PageViewCount int32; WorkspaceID, Title, AgentID, GroupID *string }
+
+// store/thread_store.go / thread_query.go / topic_share_store.go
+func NewThreadStore(db *sql.DB, opts ThreadStoreOptions) *ThreadStore
+func (s *ThreadStore) Create(ctx, CreateThreadInput) (*ThreadRecord, error)
+func (s *ThreadStore) FindByID(ctx, id string) (*ThreadRecord, error)
+func (s *ThreadStore) Query(ctx, QueryThreadsParams) (QueryThreadsResult, error)
+func (s *ThreadStore) Update(ctx, id string, patch ThreadUpdate) (*ThreadRecord, error)
+func (s *ThreadStore) Delete(ctx, id string) (int64, error)
+func (s *ThreadStore) DeleteAll(ctx) (int64, error)
+
+func NewTopicShareStore(db *sql.DB, opts TopicShareStoreOptions) *TopicShareStore
+func (s *TopicShareStore) Enable(ctx, topicID string, visibility *string) (*TopicShareRecord, error)
+func (s *TopicShareStore) GetByTopicID(ctx, topicID string) (*TopicShareRecord, error)
+func (s *TopicShareStore) UpdateVisibility(ctx, topicID string, visibility *string) (*TopicShareRecord, error)
+func (s *TopicShareStore) DeleteByTopicID(ctx, topicID string) (int64, error)
+func (s *TopicShareStore) FindByShareID(ctx, shareID string) (*TopicShareAccessRecord, error)
+func (s *TopicShareStore) IncrementPageView(ctx, shareID string) (*TopicShareRecord, error)
+```
+
+### 7.2 基线映射
+
+- 表：`db/schema.sql:4770-4799` `public.threads`（PK `threads_pkey` `:7965-7970`，
+  唯一 `threads_client_id_user_id_unique` `:14999-15003`，索引 topic/parent/agent/group/
+  user/workspace/type）；`db/schema.sql:4890-4900` `public.topic_shares`（PK
+  `topic_shares_pkey` `:8005-8010`，唯一 `topic_shares_topic_id_unique`
+  `:15188-15192`，索引 user/workspace）。`threads` 无 visibility 列、有软删双列；
+  `topic_shares.visibility` 是分享语义 `private|link`，不是 workspace 行可见性。
+- 基线模型：`packages/database/src/models/thread.ts`（`create`、`findById`、`query`、
+  `queryByTopicId`、`update`、`delete`、`deleteAll`、`mine`、`ownership`）；
+  `packages/database/src/models/topicShare.ts`（`create`、`getByTopicId`、
+  `updateVisibility`、`deleteByTopicId`、`findByShareId`、
+  `findByShareIdWithAccessCheck`、`incrementPageViewCount`）；路由
+  `apps/server/src/routers/lambda/thread.ts` 与 `topic/share.ts`；守卫
+  `_helpers/topicShareGuard.ts`、`_helpers/conversationResourceGuard.ts`；类型
+  `types/src/topic/thread.ts`、`schemas/topic.ts`（`THREAD_TYPE`、`THREAD_STATUS`、
+  `createThreadSchema`、`updateThreadSchema`）、`types/src/topic/topic.ts`
+  （`ShareVisibility`）。工具 `utils/workspace.ts` `buildWorkspacePayload` /
+  `buildWorkspaceWhere`、`utils/softDelete.ts` `notTrashed`、`utils/shareVisitor.ts`。
+
+### 7.3 语义与差异
+
+- **作用域**：`ThreadStore` 按 per-request `UserID`/`WorkspaceID` 构造；personal 要求
+  `threads.user_id=caller AND threads.workspace_id IS NULL`，workspace 要求
+  `threads.workspace_id=ws` 且 `is_deleted IS NOT TRUE`，并叠加 live 可见父 topic 的
+  ownership fence（private 仅本人、visitor 主题默认排除、trashed 主题隐藏线程）。
+  `TopicShareStore` 管理面按 `topic_shares.user_id/workspace_id` 作用域再加同一 topic
+  fence；`FindByShareID`/`IncrementPageView` 按公开 share id 无用户作用域解析，由调用者
+  应用 `CanAccessTopicShare`（owner 或 link）。`DeleteByTopicID` 先校验 topic 可见性，
+  missing/不可见返回 `ErrTopicNotFound`，可见无 share 返回 0。
+- **Thread 写入**：`ThreadStore.Create` 生成 `thd_<16>`（`kernel.NamespaceThreads`），
+  `status` 缺省 `active`，`created_at/updated_at/accessed_at/last_active_at` 取 store
+  Clock，空白 `source_message_id`/`parent_thread_id`/`agent_id`/`group_id` 统一写 NULL；
+  校验 type/status 基线枚举、禁止自引用为 parent，并校验 topic、source message、parent
+  thread、agent、group 在调用者作用域存在（缺失/越域返回 `ErrReferenceViolation`）。
+  `Update` 支持 tri-state 清 NULL（type 不可清，status 可清），始终推进 `updated_at`；
+  空白 `Update` 也推进 `updated_at`。`Delete`/`DeleteAll` 硬删，`DeleteAll` 仅删本人
+  (`threads.user_id=caller`) live 线程。未复制基线 `queryByTopicId` 的 subagent
+  aggregate / onboarding-filter / `agent_operations` trigger 排除与
+  `claimForRun`/`settleRun`/`attachRunOperation` 并发 CAS 方法；未实现 `removeChildren`
+  选项、RBAC 角色与 `assertWorkspaceRowManageable`；未校验 parent 环（仅 self-parent）。
+- **Thread Query**：按 `updated_at DESC, id ASC` 排序；过滤支持 topic、parent/agent/group
+  三态（nil=不过滤，present 空串匹配 SQL NULL）、types/statuses 正向过滤；分页
+  `Current` 0-based 与 `PageSize` 默认 100（API 层 >100 拒绝）；返回整行 `ThreadRecord`
+  与 LIMIT/OFFSET 前 `Total`。未复制基线 `queryByTopicId` 的 metrics/filter 与 view 投影。
+- **TopicShare**：`Enable` 校验 topic 可见后生成 22 字符 base64url(`16 random bytes`)
+  share id，`visibility` 缺省 `private`，`ON CONFLICT (topic_id) DO NOTHING` 幂等返回已有
+  share；owner 固定为 topic 创建者 `topics.user_id`（workspace 管理员启用队友 topic 也不
+  改写）；`GetByTopicID`/`UpdateVisibility`/`DeleteByTopicID` 均受作用域与 topic fence
+  保护；`FindByShareID` inner join live topic（`is_deleted IS NOT TRUE`，沿用基线
+  `notTrashed`；仅 `deleted_at` 非空不算 trash）返回 title/agentId/groupId/workspaceId/
+  pageViewCount；`IncrementPageView` 原子 +1 且不推进 updated_at/accessed_at。未复制基线
+  findByShareId 的 agent/group 头像名称与 membership 装配、审计日志
+  `recordTopicShareAudit`、agent `topicSharePolicy` 发布限制与其他 workspace RBAC 规则。
+- **错误与安全**：新增 `ErrThreadIDConflict`、`ErrThreadClientIDConflict`、
+  `ErrTopicShareIDConflict`、`ErrTopicShareTopicConflict`、`ErrTopicNotFound`；`Error()`
+  仅输出 op/分类/SQLSTATE/约束名，不包含 SQL、绑定值或驱动消息；所有查询参数化绑定。
+
+### 7.4 测试与缺口
+
+真实 PG 测试（复用 `lobe_native_conversation_store_*` 临时库 harness，`-p 1`）：
+
+- `TestThreadStoreCreateFindUpdateDeleteRoundTrip`：全字段创建/默认值/`thd_` id/时间戳/
+  显式清 NULL/空 patch 推进 updated_at/校验拒绝/硬删幂等/DeleteAll 仅本人。
+- `TestThreadStoreQueryFiltersPaginationAndOrdering`：排序、topic/parent/agent/group/
+  type/status 过滤、分页与 total、负分页/非法枚举错误。
+- `TestThreadStoreScopeIsolationPersonalAndWorkspace`：personal/workspace/跨用户/跨
+  workspace/private topic/visitor 默认与 opt-in/trashed topic/软删线程隔离、DeleteAll
+  范围。
+- `TestThreadStoreReferencesConflictsAndErrors`：topic/source message/parent/agent/group
+  缺失与越域引用、`threads_pkey` 与 `threads_client_id_user_id_unique` 冲突、无效类型/
+  状态/自引用、错误不泄漏 SQL/绑定值。
+- `TestTopicShareStoreEnableGetUpdateDisable`：默认 private/link、22 字符 token、幂等
+  enable、owner 保持 topic 创建者、workspace 可见性隔离、get/update/disable、
+  missing/trashed/visitor topic 错误。
+- `TestTopicShareStoreAccessMetadataAndPageView`：metadata 字段、trashed 与
+  deleted_at-only 语义、无用户作用域查找、page view +1 不改时间戳。
+- `TestThreadStoreNilDatabaseAndCanceledContext`、
+  `TestTopicShareStoreNilDatabaseCanceledAndErrors`：nil DB/空输入/canceled context。
+- `TestConflictSentinelsThreadAndTopicShare`：冲突约束 sentinel 与错误脱敏。
+
+不在本轮范围：TopicShare 公开访问 HTTP 路由/中间件、TopicComment、TopicDocument、
+TopicGoal、TopicAnalysis、trash 编排、worktree 投影、实时编辑锁、edge 路由/中间件、
+cmd 装配。
